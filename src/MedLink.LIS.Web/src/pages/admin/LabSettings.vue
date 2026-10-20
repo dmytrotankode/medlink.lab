@@ -94,7 +94,7 @@
 
         <div class="medlink-card q-pa-md">
           <div class="section-title">Поточний контекст</div>
-          <div class="text-caption">Працюю як: <b>{{ me ? (me.fullName || me.name) : '—' }}</b> · роль {{ roleLabel }} · заголовок <code>X-MedLink-Employee-Id: {{ employeeId || '(не задано — сервер використає Lab:DefaultEmployeeId)' }}</code></div>
+          <div class="text-caption">Співробітник профілю: <b>{{ me ? (me.fullName || me.name) : '—' }}</b> · роль {{ roleLabel }} · профіль <b>{{ profileCaption || '—' }}</b> (вхід через сервер ідентифікації, <code>Authorization: Bearer</code>)</div>
           <div class="text-caption q-mt-xs">API: <code>{{ apiBase }}</code> · <a :href="apiBase.replace(/\/api\/v1\/lab$/, '') + '/swagger'" target="_blank" class="text-primary">Swagger</a> · <a :href="apiBase.replace(/\/api\/v1\/lab$/, '') + '/health'" target="_blank" class="text-primary">/health</a></div>
         </div>
       </div>
@@ -120,7 +120,7 @@ export default {
   computed: {
     me () { return this.$store.getters['context/currentEmployee']; },
     roleLabel () { return ROLE[this.$store.getters['context/currentRole']] || '—'; },
-    employeeId () { return this.$store.state.context.employeeId; },
+    profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
     apiBase () { return API_BASE.startsWith('http') ? API_BASE : window.location.origin + API_BASE; },
     logoSrc () { const b = this.form.logoBase64 || ''; return b.startsWith('data:') ? b : `data:image/png;base64,${b}`; }
   },

@@ -4,13 +4,19 @@
  * Node 22: NODE_OPTIONS=--openssl-legacy-provider задається у npm-скриптах (cross-env).
  */
 
+const path = require('path');
+const envparser = require('./config/envparser.js');
+
 module.exports = function (ctx) {
+  const envs = envparser(ctx);
+
   return {
     supportTS: false,
 
     boot: [
       'fonts',
       'axios',
+      'oidc',
       'components'
     ],
 
@@ -45,20 +51,25 @@ module.exports = function (ctx) {
     build: {
       vueRouterMode: 'history',
       distDir: 'dist/spa',
-      env: {
-        API_BASE: JSON.stringify(process.env.API_BASE || '/api/v1/lab')
-      },
+      env: envs,
       extendWebpack (cfg) {
         cfg.resolve.alias = {
           ...cfg.resolve.alias,
-          '@': require('path').resolve(__dirname, './src')
+          '@': path.resolve(__dirname, './src')
         };
+        const CopyWebpackPlugin = require('copy-webpack-plugin');
+        cfg.plugins.push(new CopyWebpackPlugin([
+          {
+            from: path.resolve(__dirname, 'node_modules/oidc-client/dist/oidc-client.min.js'),
+            to: 'statics/oidc-client.min.js'
+          }
+        ]));
       }
     },
 
     devServer: {
       https: false,
-      port: 8080,
+      port: Number(process.env.LAB_DEV_PORT) || 8082,
       open: false,
       proxy: {
         '/api': {

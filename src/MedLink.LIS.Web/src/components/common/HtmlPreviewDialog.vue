@@ -5,8 +5,8 @@
         <q-icon name="description" class="q-mr-sm" />
         <div class="text-subtitle1 text-weight-bold">{{ title }}</div>
         <q-space />
-        <q-btn v-if="url" flat dense no-caps icon="open_in_new" label="У новій вкладці" type="a" :href="url" target="_blank" class="q-mr-sm" />
-        <q-btn v-if="pdfUrl" flat dense no-caps icon="picture_as_pdf" label="PDF" type="a" :href="pdfUrl" target="_blank" class="q-mr-sm" />
+        <q-btn v-if="url" flat dense no-caps icon="open_in_new" label="У новій вкладці" class="q-mr-sm" @click="$openApiFile(url)" />
+        <q-btn v-if="pdfUrl" flat dense no-caps icon="picture_as_pdf" label="PDF" class="q-mr-sm" @click="$openApiFile(pdfUrl)" />
         <q-btn flat dense no-caps icon="print" label="Друк" class="q-mr-sm" @click="print" />
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>

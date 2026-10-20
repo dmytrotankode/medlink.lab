@@ -18,7 +18,7 @@
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
             <q-btn flat dense round size="sm" icon="visibility" color="grey-8" @click="openConnectorCard(props.row)"><q-tooltip>Картка / журнал</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="download" color="primary" type="a" :href="$api.connectorDownloadUrl(props.row.id)" target="_blank"><q-tooltip>Завантажити ZIP (appsettings + інструкція)</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="download" color="primary" @click="$openApiFile($api.connectorDownloadUrl(props.row.id), { download: true })"><q-tooltip>Завантажити ZIP (appsettings + інструкція)</q-tooltip></q-btn>
             <q-btn flat dense round size="sm" icon="vpn_key" color="orange-8" @click="rotateKey(props.row)"><q-tooltip>Перевипустити ключ</q-tooltip></q-btn>
             <q-btn flat dense round size="sm" icon="edit" color="primary" @click="editConnector(props.row)" />
             <q-btn flat dense round size="sm" icon="power_off" color="negative" :disable="props.row.status === 'DISABLED'" @click="disableConnector(props.row)"><q-tooltip>Вимкнути</q-tooltip></q-btn>
@@ -64,7 +64,7 @@
           <div class="row items-center no-wrap"><div class="mono text-h6 q-mr-sm" data-testid="installKey">{{ created.installKey }}</div><q-btn flat dense round icon="content_copy" @click="copy(created.installKey)" /></div>
           <div class="text-caption text-grey-7">Команда налаштування на ПК лабораторії</div>
           <div class="row items-center no-wrap bg-grey-2 q-pa-sm rounded-borders"><code class="mono col" style="font-size: 12px; word-break: break-all">{{ created.setupCommand || `MedLink.LabConnector setup --server ${origin} --install-key ${created.installKey} --name "${newConnectorName}"` }}</code><q-btn flat dense round icon="content_copy" @click="copy(created.setupCommand || `MedLink.LabConnector setup --server ${origin} --install-key ${created.installKey}`)" /></div>
-          <q-btn color="primary" icon="download" label="Завантажити ZIP (appsettings.json + інструкція)" type="a" :href="$api.connectorDownloadUrl(created.id)" target="_blank" class="full-width" />
+          <q-btn color="primary" icon="download" label="Завантажити ZIP (appsettings.json + інструкція)" class="full-width" @click="$openApiFile($api.connectorDownloadUrl(created.id), { download: true })" />
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1">
           <q-btn v-if="!created" flat label="Скасувати" v-close-popup />

@@ -1,12 +1,20 @@
 // =============================================================================
-// MedLink LIS 4.0 — ASP.NET Core 8 Web API (SQLite, EF Core 8, без автентифікації користувачів)
+// MedLink LIS 4.0 — ASP.NET Core 8 Web API (SQLite, EF Core 8). Автентифікація та профілі:
+// гібридний JWT/introspection + Redis, ApiAuthorizationFilter на всіх контролерах.
 // =============================================================================
 using System.Text.Json.Serialization;
+using Core.Security.Models;
+using Core.Services;
+using Core.Services.DistributedCacheService;
+using Core.ThirdParty.Redis;
+using MedLink.LIS.Api.Configuration;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Domain;
+using MedLink.LIS.Api.Filters;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Api.Services.ApplicationServices;
 using MedLink.LIS.Api.Services.Parsing;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -26,8 +34,20 @@ static string ResolveSqlitePath(IConfiguration cfg, IHostEnvironment env)
 builder.Services.AddDbContext<LisDbContext>((sp, o) =>
     o.UseSqlite($"Data Source={ResolveSqlitePath(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>())}"));
 
+builder.Services.AddMemoryCache();
+builder.Services.AddStackExchangeRedisCache(o => o.Configuration = builder.Configuration.GetConnectionString("Redis"));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHybridJwtAndReferenceTokenAuthentication(builder.Configuration);
+ConfigureCors(builder.Services, builder.Configuration);
+builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IRedisDatabaseProvider, RedisDatabaseProvider>();
+builder.Services.AddScoped<IDistributedCacheService, DistributedCacheService>();
+builder.Services.AddScoped<ISecurityDbContext>(sp => sp.GetRequiredService<LisDbContext>());
+builder.Services.AddScoped<IUserInfoService, UserInfoService>();
+builder.Services.AddScoped<AccountService>();
+
 // --- MVC / JSON / ProblemDetails ---
-builder.Services.AddControllers()
+builder.Services.AddControllers(o => o.Filters.Add<ApiAuthorizationFilter>())
     .AddJsonOptions(o =>
     {
         o.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
@@ -52,14 +72,13 @@ builder.Services.AddSwaggerGen(c =>
     {
         Title = "MedLink LIS 4.0 API",
         Version = "v1",
-        Description = "Лабораторна інформаційна система для МІС MedLink (evomis): замовлення, проби, робочий лист, каскад норм Simplex, ВКЯ (Вестгард), коннектор аналізаторів, біобанк, мікробіологія (EUCAST), аналітика TAT. Без автентифікації користувачів — контекст співробітника у заголовку X-MedLink-Employee-Id."
+        Description = "Лабораторна інформаційна система для МІС MedLink (evomis): замовлення, проби, робочий лист, каскад норм Simplex, ВКЯ (Вестгард), коннектор аналізаторів, біобанк, мікробіологія (EUCAST), аналітика TAT. Вхід — через сервер ідентифікації (Authorization: Bearer), далі вибір профілю: /api/account/try-authenticate/ або /api/account/authenticate/. Коннектор — X-MedLink-ApiKey."
     });
     c.OperationFilter<SwaggerHeaderFilter>();
     var xml = Path.Combine(AppContext.BaseDirectory, "MedLink.LIS.Api.xml");
     if (File.Exists(xml)) c.IncludeXmlComments(xml, true);
     c.CustomSchemaIds(t => t.FullName!.Replace("+", "."));
 });
-builder.Services.AddCors(o => o.AddPolicy("AllowAll", p => p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("Content-Disposition", "X-MedLink-Pdf-Fallback")));
 
 // --- Сервіси домену ---
 builder.Services.AddScoped<ICurrentEmployee, CurrentEmployee>();
@@ -147,13 +166,15 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseMiddleware<ProblemDetailsMiddleware>();
-app.UseCors("AllowAll");
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseSwagger();
 app.UseSwaggerUI(c => { c.SwaggerEndpoint("/swagger/v1/swagger.json", "MedLink LIS 4.0 API v1"); c.RoutePrefix = "swagger"; c.DocumentTitle = "MedLink LIS 4.0 — API"; });
-app.UseMiddleware<CurrentEmployeeMiddleware>();
 app.UseRouting();
+app.UseCors(CorsPolicyName(app.Configuration));
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<CurrentEmployeeMiddleware>();
 app.MapControllers();
 
 // Health
@@ -191,6 +212,28 @@ app.MapFallback(async ctx =>
 
 app.Logger.LogInformation("MedLink LIS 4.0 API запущено. Swagger: /swagger · БД: {Db}", ResolveSqlitePath(app.Configuration, app.Environment));
 app.Run();
+
+static string CorsPolicyName(IConfiguration cfg) => cfg.GetValue<string>("Cors:PolicyName") ?? "Default";
+
+static void ConfigureCors(IServiceCollection services, IConfiguration cfg)
+{
+    services.AddCors();
+    var cors = cfg.GetSection("Cors");
+    var allowAnyOrigin = cors.GetValue<bool>("AllowAnyOrigin");
+    var allowAnyMethod = cors.GetValue<bool>("AllowAnyMethod");
+    var allowAnyHeader = cors.GetValue<bool>("AllowAnyHeader");
+    var allowCredentials = cors.GetValue<bool>("AllowCredentials");
+    var allowedOrigins = cfg.GetSection("Cors:AllowedOrigins").Get<string[]>()?.Where(o => !string.IsNullOrWhiteSpace(o)).ToArray();
+    if (!allowAnyOrigin && (allowedOrigins == null || allowedOrigins.Length == 0)) return;
+    services.AddCors(options => options.AddPolicy(CorsPolicyName(cfg), b =>
+    {
+        if (allowAnyOrigin) b.AllowAnyOrigin(); else b.WithOrigins(allowedOrigins!);
+        if (allowAnyMethod) b.AllowAnyMethod();
+        if (allowAnyHeader) b.AllowAnyHeader();
+        if (allowCredentials) b.AllowCredentials();
+        b.WithExposedHeaders(AuthenticationExtensions.IdentityChallengeHeader, "Content-Disposition", "X-MedLink-Pdf-Fallback");
+    }));
+}
 
 /// <summary>Точка входу (для WebApplicationFactory в інтеграційних тестах).</summary>
 public partial class Program { }

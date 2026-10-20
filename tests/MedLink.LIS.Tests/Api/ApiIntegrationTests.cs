@@ -1,22 +1,41 @@
 // Інтеграційні тести API: WebApplicationFactory + тимчасова SQLite, повний процес за ролями, негативні переходи, ВКЯ lockout
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Core.Services.DistributedCacheService;
+using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Seed;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using SecurityProfile = Core.Security.Models.Profile;
+using SecurityUserProfile = Core.Security.Models.UserProfile;
 
 namespace MedLink.LIS.Tests.Api;
 
 public sealed class LisApiFactory : WebApplicationFactory<Program>
 {
+    public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
+    public static readonly Guid AdminProfileId = Guid.Parse("5ec00000-0000-0000-0000-000000000001");
+    public static readonly Guid TestProfileId = Guid.Parse("5ec00000-0000-0000-0000-0000000000f1");
+
+    private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar };
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"medlink-lis-test-{Guid.NewGuid():N}.db");
+    private readonly ConcurrentDictionary<string, bool> _selected = new();
+
+    public static string IdentityFor(string employeeId) => employeeId == DemoDataSeeder.Admin ? AdminIdentityUserId : "test-user-" + employeeId;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("Identity:IntrospectionClientSecret", "test-only-secret");
         builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Database:SqlitePath"] = _dbPath,
@@ -24,12 +43,56 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
             ["Lab:PublicBaseUrl"] = "http://localhost:5055",
             ["Logging:LogLevel:Default"] = "Warning"
         }));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddAuthentication(o =>
+            {
+                o.DefaultScheme = TestAuthHandler.SchemeName;
+                o.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
+                o.DefaultChallengeScheme = TestAuthHandler.SchemeName;
+            }).AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+            services.AddSingleton<InMemoryDistributedCacheService>();
+            services.AddSingleton<IDistributedCacheService>(sp => sp.GetRequiredService<InMemoryDistributedCacheService>());
+        });
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        if (!db.SecurityProfiles!.Any(p => p.Id == TestProfileId))
+            db.SecurityProfiles!.Add(new SecurityProfile { Id = TestProfileId, Caption = "Тестовий профіль", IsActive = true });
+        foreach (var employeeId in DemoEmployees.Where(e => e != DemoDataSeeder.Admin))
+        {
+            var employee = db.Employees.First(e => e.Id == employeeId);
+            db.Persons.First(p => p.Id == employee.PersonId).UserId = IdentityFor(employeeId);
+            db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = TestProfileId });
+        }
+        db.SaveChanges();
+        return host;
+    }
+
+    public HttpClient AsIdentity(string identityUserId)
+    {
+        var c = CreateClient();
+        c.DefaultRequestHeaders.Add(TestAuthHandler.Header, identityUserId);
+        return c;
     }
 
     public HttpClient As(string employeeId)
     {
-        var c = CreateClient();
-        c.DefaultRequestHeaders.Add("X-MedLink-Employee-Id", employeeId);
+        var c = AsIdentity(IdentityFor(employeeId));
+        if (DemoEmployees.Contains(employeeId) && _selected.TryAdd(employeeId, true))
+        {
+            var profileId = employeeId == DemoDataSeeder.Admin ? AdminProfileId : TestProfileId;
+            var r = Task.Run(() => c.PostAsJsonAsync("/api/account/authenticate/", new { profileId, userId = employeeId })).GetAwaiter().GetResult();
+            if (!r.IsSuccessStatusCode)
+            {
+                _selected.TryRemove(employeeId, out _);
+                throw new InvalidOperationException($"Вибір профілю для {employeeId}: {(int)r.StatusCode} {r.Content.ReadAsStringAsync().GetAwaiter().GetResult()}");
+            }
+        }
         return c;
     }
 
@@ -66,7 +129,7 @@ public class ApiIntegrationTests
     [Fact]
     public async Task Health_swagger_worklist_orders_respond()
     {
-        var c = _f.CreateClient();
+        var c = _f.As(DemoDataSeeder.Admin);
         var health = await Json(await c.GetAsync("/health"));
         Assert.Equal("Healthy", health["status"]!.GetValue<string>());
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/swagger/v1/swagger.json")).StatusCode);
@@ -189,7 +252,7 @@ public class ApiIntegrationTests
         Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
 
         // Портал: усі тести відкриті, прогрес 100%
-        var portal = await Json(await anon.GetAsync($"/api/v1/lab/portal/0b000000-0000-0000-0000-000000000003/orders/{orderId}"));
+        var portal = await Json(await admin.GetAsync($"/api/v1/lab/portal/0b000000-0000-0000-0000-000000000003/orders/{orderId}"));
         Assert.Equal(100, portal["progress"]!["percent"]!.GetValue<int>());
         Assert.True(portal["tests"]!.AsArray().Count >= 8);
 
@@ -288,9 +351,9 @@ public class ApiIntegrationTests
     }
 
     [Fact]
-    public async Task Unknown_employee_is_forbidden_for_mutations()
+    public async Task Unknown_identity_user_without_profile_is_forbidden_for_mutations()
     {
-        var ghost = _f.As("no-such-employee");
+        var ghost = _f.AsIdentity("no-such-identity-user");
         await AssertProblem(await ghost.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000001", testIds = new[] { "GLU" } }), HttpStatusCode.Forbidden);
     }
 }

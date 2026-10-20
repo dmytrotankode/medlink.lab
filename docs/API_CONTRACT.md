@@ -9,8 +9,8 @@
 | Тема | Рішення |
 |---|---|
 | Базовий URL | `/api/v1/lab` (REST, JSON, camelCase) |
-| Автентифікація користувачів | **ВІДСУТНЯ** (за вимогою замовника: модуль вбудовується в evomis, де є власний IdentityServer). Поточний співробітник передається необов'язковим заголовком `X-MedLink-Employee-Id: <org_employee.id>`; якщо відсутній — береться співробітник за замовчуванням із налаштувань (`Lab:DefaultEmployeeId`). У UI — перемикач «Працюю як…» (лікар-лаборант / лаборант / медсестра / адміністратор) без пароля. Жодних `[Authorize]`, JWT, логінів |
-| Автентифікація коннектора | Заголовок `X-MedLink-ApiKey: <apiKey>` (технічний ключ інсталяції, видається при реєстрації; це не користувацька авторизація, а ідентифікація пристрою) |
+| Автентифікація користувачів | Розд. 2.0. Кожен запит `/api/*` несе `Authorization: Bearer <access token>` сервера ідентифікації evomis (identity-server; JWT або reference-токен — перевірка через Redis `IDS:*` або introspection клієнтом `MisApiScope`). Після входу користувач обирає профіль безпеки (`/api/account/try-authenticate/`, `/api/account/authenticate/`); поточний співробітник — співробітник обраного профілю (`sys_user_profile.user_id = org_employee.id`), він же автор у `created_by`/`modified_by` і `lab_audit_log.userId` (як app.core `BaseDbContext`: автор — `UserInfo.UserId` обраного профілю, навіть якщо запис `org_employee` уже неактивний; ролі неактивному співробітнику не надаються — **403**). Без токена — **401**; з токеном, але без обраного профілю — **403** (`ProblemDetails`). Заголовок `X-Auth-Source: IdentityServer` (CORS його експонує) додають лише виклики introspection/JWT; у режимі перевірки через Redis (`UseRedisActiveTokenValidation: true`) і з фільтра авторизації 401 приходить без нього. Заголовок `X-MedLink-Employee-Id` і `Lab:DefaultEmployeeId` скасовано. Без входу: `GET /health`, `GET /verify/{token}` і `GET /api/v1/lab/verify/{token}` (QR-перевірка бланка без ПІБ), `api/account/logout/`, `api/account/info`, API коннектора (`X-MedLink-ApiKey`). Лише токен, без профілю: `api/account/try-authenticate/`, `api/account/authenticate/`. Права на операції та рівень записів — наступний етап (permissions) |
+| Автентифікація коннектора | Заголовок `X-MedLink-ApiKey: <apiKey>` (технічний ключ інсталяції, видається при реєстрації; це не користувацька авторизація, а ідентифікація пристрою). Токен користувача не потрібен (`[AllowAnonymous]` + власний фільтр ключа). Дії коннектора виконуються в системному контексті (`created_by` — нульовий GUID) |
 | Ролі | Довідкові (для UI та аудиту, не для обмеження доступу): `LAB_ADMIN`, `LAB_DOCTOR`, `LAB_TECHNICIAN`, `PHLEBOTOMIST`, `LOGISTICS_COURIER`, `REGISTRAR`. Беруться з `org_employee.lab_role`. У бойовому evomis мапляться на claims IdentityServer |
 | Ідентифікатори | GUID у вигляді рядка (`"018f4a12-..."`). Довідники з `int` id |
 | Дати | ISO 8601 UTC (`2026-10-07T08:15:00Z`) |
@@ -19,7 +19,7 @@
 | Аудит | Кожна мутація пише `lab_audit_log` (userId, action, entity, entityId, before, after, at, ip) |
 | Локаль | Усі тексти UI українською. Серверні повідомлення помилок українською |
 | БД | EF Core 8 + **SQLite** (файл `App_Data/medlink_lis.db`). Схема створюється `EnsureCreated()` і дооновлюється `SchemaUpgrader`; сід — з `db/seed/*.json`. Іменування та службові колонки — як в evomis: `snake_case`, ключі `uuid` (у SQLite — рядок GUID), `created_on`, `created_by uuid`, `modified_on`, `modified_by uuid`, `record_state` (2 — активний, 4 — видалений). DDL PostgreSQL генерується з моделі: `db/postgres/medlink_lis_schema.sql` (ТЗ, розд. 20.2.7) |
-| Сутності MedLink | Мінімальна підмножина таблиць evomis у тій самій структурі ([MedLink]): `cmn_enum_record`, `cmn_person`, `org_organization`, `org_department`, `org_employee`, `mis_patient_card` ([MedLink+]: латинізація ПІБ), `ehe_service_catalog_service`, `org_organization_service`, `ehe_incoming_medical_referral`, `mis_diagnostic_report`. Лабораторні атрибути — у [ЛІС] `lab_employee_settings`, `lab_department_settings`. Відповідність сутностей — ТЗ, розд. 20.2.3 |
+| Сутності MedLink | Мінімальна підмножина таблиць evomis у тій самій структурі ([MedLink]): `cmn_enum_record`, `cmn_person`, `org_organization`, `org_department`, `org_employee`, `mis_patient_card` ([MedLink+]: латинізація ПІБ), `ehe_service_catalog_service`, `org_organization_service`, `ehe_incoming_medical_referral`, `mis_diagnostic_report`; безпека (app.core `Core.Security`): `sys_profile`, `sys_user_profile`, `sys_role`, `sys_profile_role`, `sys_right`, `sys_profile_right`, `sys_role_right`, `sys_field_right`, `sys_operation_right`, `sys_profile_operation_right`, `sys_role_operation_right`, `sys_row_level_right`, `sys_row_level_security_object`, `sys_application_row_level_right`, `sys_user_default_value`; `cmn_person.user_id` — користувач сервера ідентифікації (claim `sub`). Лабораторні атрибути — у [ЛІС] `lab_employee_settings`, `lab_department_settings`. Відповідність сутностей — ТЗ, розд. 20.2.3 |
 | Статика | API віддає зібраний фронтенд із `wwwroot/` та SPA fallback на `index.html` для не-`/api` шляхів |
 | Swagger | `/swagger` |
 | Health | `GET /health` → `{status:"Healthy", db:"ok", version:"4.0.0"}` |
@@ -72,13 +72,56 @@
 
 ## 2. REST API (користувацька частина)
 
-### 2.1. Контекст користувача (без автентифікації)
+### 2.0. Вхід і профіль `/api/account/*` (поза `/api/v1/lab`)
+Ланцюжок: `sub` токена → `cmn_person.user_id` → `org_employee.person_id` → `sys_user_profile.user_id` (= `org_employee.id`) → `sys_profile`. Вибраний профіль зберігається в кеші користувача в Redis (app.core `UserInfoService`: ключі `{sub}_userInfo`, `{sub}_userRights`, строк — `Caching:UserInfo`/`Caching:Rights`). Помилки — `ProblemDetails` українською.
+
+| Метод | Шлях | Доступ | Тіло/параметри | Відповідь |
+|---|---|---|---|---|
+| POST | `/api/account/try-authenticate/` | токен, профіль не потрібен | `?organizationId=&roleName=` (необов'язкові: відбір за закладом і кодом ролі профілю) | один профіль → обирається, **200** як `authenticate/`; кілька → **300** `[UserProfileSelectLoginDto]`; немає/помилка → **401** |
+| POST | `/api/account/authenticate/` | токен, профіль не потрібен | `{profileId, userId, ehealthEmployeeId?, specialityEhealthId?, email?, legalEntityTypeCode?}` (`userId` — `org_employee.id`; поля eHealth у ЛІС — `null`) | **200** `{userProfileData: UserProfileLoginDto, ehealthInfo: EhealthInfoDto, isAuthInEhealth: false}`; профіль не належить користувачу → **400** |
+| GET | `/api/account/info` | без входу | — | `UserFullProfileDto`; без токена — **204** (null); профіль не обрано — порожня модель (`profileId` = нульовий GUID) |
+| GET | `/api/account/users` | токен + обраний профіль | `?pageSize=&pageNumber=&orderBy=` (поля через кому, `-` — за спаданням) + фільтри за полями `UsersListDto` (`id`, `departmentId`, `organizationId`, `positionTypeId` — рівність, `[a,b]` — перелік; `caption`, `departmentCaption`, `organizationCaption`, `positionTypeCaption` — підрядок без урахування регістру); `calculateTotalRecords` — лише перший запис із `totalRecordCount` | **200** `[UsersListDto]` (активні співробітники); некоректний фільтр/поле сортування → **400** (`detail` «Error occurred (details hidden)») |
+| GET | `/api/account/users/ext/{id}` | токен + обраний профіль | `id` — `org_employee.id` | **200** `UsersListDto`; немає активного співробітника → **400** з `status` 404 і `detail` «Пацієнта було видалено із системи!» (як app.core `CommonApiController.Details`) |
+| GET | `/api/account/userProfiles` | токен + обраний профіль | — | `[UserProfileSelectLoginDto]` (перемикання профілю) |
+| GET | `/api/account/logout/` | без входу | — | **200**; кеш користувача очищено (далі знову вибір профілю) |
+
+```jsonc
+// UserProfileSelectLoginDto
+{ "profileId": "…", "userId": "<org_employee.id>", "organizationId": "…", "roleName": "", "profileCaption": "Адміністратор лабораторії",
+  "userCaption": "ПІБ співробітника", "organizationCaption": "…", "isActive": true, "userOuterId": "<sub>",
+  "ehealthSpecialityId": null, "specialityEhealthId": null, "ehealthSpecialityCode": "", "ehealthSpecialityName": "",
+  "ehealthEmployeeId": null, "ehealthPositionCaption": null, "divisionCaption": "", "email": "", "legalEntityTypeCode": "" }
+// UserProfileLoginDto (userProfileData): profileId, userId, personId, isActive, userOuterId, typeId, organizationId, roleName,
+//   поля eHealth (ehealthEmployeeId, ehealthSpecialityId, ehealthOrganizationId, … — null/""), canUseTerraLab=false, terraLabId=""
+// EhealthInfoDto (ehealthInfo): поля із значеннями за замовчуванням (ЛІС не має eHealth-профілю співробітника)
+// UserFullProfileDto (info)
+{ "employeeId": "…", "employeeCaption": "…", "departmentId": "…", "departmentCaption": "…", "specialityId": null, "specialityCaption": null,
+  "organizationId": "…", "organizationCaption": "…", "personName": "…", "personMiddleName": "…", "personLastName": "…",
+  "profileId": "…", "profileCaption": "…", "userId": "<sub>", "rights": { "entityRights": {}, "rowLevelRights": {}, "operationRights": {}, "hasFullRights": false },
+  "subscribedToNotifications": false, "isXlsxDownloadAccess": false, "isPaidServicesAccess": false, "allowsOperatingWithoutEhealth": false,
+  "personId": "…", "isQualityIndicatorsEnabledForOrganization": false, "isFinancialIndicatorsEnabledForOrganization": false }
+// rights (app.core UserApplicationRights, Newtonsoft без StringEnumConverter): властивості camelCase,
+// ключі словників без змін (назви сутностей/полів/операцій), рівні доступу — ЧИСЛА, попри рядкові переліки решти API ЛІС:
+//   entityAccessLevel: 0 No, 1 Read, 2 Partial, 3 Write; fieldRights та operationRights: 0 No, 1 Read, 2 Write;
+//   rowLevelRights[*].permissionType: 0 No, 1 Specified, 2 Except, 3 All
+"rights": { "entityRights": { "LabOrder": { "entityName": "LabOrder", "entityAccessLevel": 2, "fieldRights": { "Status": 2 } } },
+            "rowLevelRights": { "Organization": [ { "mainEntityName": "", "permissionType": 1, "entityName": "Organization", "entities": ["…"] } ] },
+            "operationRights": { "SomeOperation": 1 }, "hasFullRights": false }
+// UsersListDto (users, users/ext/{id}: org_employee з record_state = 2 ⟕ заклад, відділення, тип посади;
+//   підписи — "" якщо немає). Права на тип і RLS ([RlsRight] Organization/Employee/Department) — етап permissions
+{ "id": "<org_employee.id>", "caption": "ПІБ співробітника", "departmentId": "…" /* або null */, "departmentCaption": "…",
+  "organizationId": "…", "organizationCaption": "…", "positionTypeId": "…", "positionTypeCaption": "Лікарі", "totalRecordCount": 0 }
+```
+
+Локальна розробка: сервер ідентифікації `https://localhost:5001`, Redis `localhost:6390`, клієнт фронтенду `MisFront`, ресурс API `MisApiScope`. Користувач `lab.admin@medlink.local` (`00000000-0000-4000-8000-00000000a001`) засіяний у ЛІС (`db/seed/security.json`) з профілем «Адміністратор лабораторії» → співробітник `0e000000-…-000000000001` (LAB_ADMIN).
+
+### 2.1. Контекст користувача (співробітник обраного профілю)
 | Метод | Шлях | Тіло/параметри | Відповідь |
 |---|---|---|---|
-| GET | `/context/me` | заголовок `X-MedLink-Employee-Id?` | `{employee:{id, fullName, position, labRole, departmentId}, lab:{name,...}}` |
-| GET | `/context/employees` | — | список співробітників `org_employee` для перемикача «Працюю як…» |
+| GET | `/context/me` | — (співробітник із профілю) | `{employee:{id, fullName, position, labRole, departmentId}, requestedEmployeeId, isResolved, lab:{name,...}}` |
+| GET | `/context/employees` | — | список співробітників `org_employee` (довідник; перемикач «Працюю як…» скасовано — співробітник визначається профілем) |
 
-Сід `org_employee`: адміністратор лабораторії, лікар-лаборант, фельдшер-лаборант, медсестра пункту забору, кур'єр, реєстратор. Кабінет пацієнта (`/portal/*`) приймає `patientId` у шляху (`/portal/{patientId}/orders`) — без OTP; у бойовому evomis підставляється пацієнт із сесії.
+Сід `org_employee`: адміністратор лабораторії, лікар-лаборант, фельдшер-лаборант, медсестра пункту забору, кур'єр, реєстратор. Кабінет пацієнта (`/portal/*`) приймає `patientId` у шляху (`/portal/{patientId}/orders`) — без OTP; це сторінки для персоналу (потрібні вхід і профіль, як для решти API).
 
 ### 2.2. Довідники `/dictionaries/*` (CRUD; GET — всі ролі; мутації — LAB_ADMIN)
 `biomaterials`, `tube-types`, `method-types`, `analyzer-types`, `tests`, `profiles`, `reflex-rules`, `organisms`, `antibiotics`, `eucast-breakpoints`, `departments`, `employees`.
@@ -176,7 +219,7 @@
 - `/portal/{patientId}/orders`, `/portal/{patientId}/orders/{id}`, `/portal/{patientId}/orders/{id}/report.pdf`, `/portal/{patientId}/trend/{testCode}`, `/portal/{patientId}/notifications`.
 - `/import/results` `multipart csv|xlsx|xml` + `?dryRun=true` → попередній перегляд, потім застосування.
 
-## 3. API коннектора `/api/v1/lab/connector/*` (авторизація `X-MedLink-ApiKey`)
+## 3. API коннектора `/api/v1/lab/connector/*` (авторизація `X-MedLink-ApiKey`, без токена користувача)
 
 | Метод | Шлях | Тіло | Відповідь |
 |---|---|---|---|
@@ -232,7 +275,7 @@
 ## 5. Фронтенд `src/MedLink.LIS.Web`
 
 - Стек **строго як в evomis/src/App.View**: Quasar CLI v1 (`@quasar/app` 1.x, webpack) + Quasar Framework **1.15.3** + Vue **2.6**, Vue Router 3, Vuex 3, axios, `quasar.variables.styl` (stylus) із токенами evomis (`$primary: #4274A7`, градієнт `#0178BC→#318F94→#5EC58C`, темний drawer `#212121`, Source Sans Pro, Material Icons + Font Awesome 5). Структура каталогів повторює evomis: `src/layouts/baseLayout/BaseLayout.vue`, `src/components/baseElements/menuDrawer.vue`, `src/pages/laboratory/*`, `src/pages/dictionaries/*`, `src/router/routes.js` (+ `laboratoryRoutes.js`), `src/store/modules/laboratory.js`, `src/services/labApiService.js`, `src/boot/axios.js`. Node 22 → `NODE_OPTIONS=--openssl-legacy-provider` у npm-скриптах.
-- `process.env.API_BASE` (`/api/v1/lab`), заголовок `X-MedLink-Employee-Id` з Vuex `context.employeeId` (перемикач у хедері). Логіну немає.
+- `process.env.API_BASE` (`/api/v1/lab`); вхід через сервер ідентифікації (`oidc-client`, клієнт `MisFront`), токен у `Authorization: Bearer`, вибір профілю через `/api/account/*` (розд. 2.0). Заголовок `X-MedLink-Employee-Id` скасовано.
 - Маршрути: `/laboratory/dashboard`, `/laboratory/orders` (реєстрація + черга), `/laboratory/orders/:id`, `/laboratory/phlebotomy`, `/laboratory/logistics`, `/laboratory/workstation`, `/laboratory/validation`, `/laboratory/quality-control`, `/laboratory/biobank`, `/laboratory/reagents`, `/laboratory/microbiology`, `/laboratory/analytics-tat`, `/laboratory/analyzers` (аналізатори + коннектори + журнал обміну + симулятор), `/laboratory/norms` (каталог послуг, картка послуги, резолвер), `/laboratory/dictionaries/*`, `/laboratory/admin/users`, `/laboratory/admin/settings`, `/laboratory/audit`, `/portal` (кабінет пацієнта: OTP, список, результат, тренд, PDF).
 - Збірка: `quasar build` → `dist/spa` копіюється в `src/MedLink.LIS.Api/wwwroot` (скрипт `build.sh` / `build.ps1` у корені). Перенесення в evomis: копіювання `src/pages/laboratory`, `src/pages/dictionaries`, `src/store/modules/laboratory.js`, `src/services/labApiService.js`, реєстрація `laboratoryRoutes.js` та пункту меню в `menuDrawer.vue`.
 

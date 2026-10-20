@@ -3,8 +3,8 @@
     <div class="row items-center q-mb-sm">
       <q-btn flat dense icon="arrow_back" label="До списку" no-caps :to="{ name: 'portal-orders', params: { patientId } }" />
       <q-space />
-      <q-btn v-if="order && order.status === 'RELEASED'" outline dense color="primary" icon="picture_as_pdf" label="Остаточний бланк (PDF)" type="a" :href="$api.portalPdfUrl(patientId, id)" target="_blank" data-testid="portalPdf" />
-      <q-btn v-else-if="order && releasedCount > 0" outline dense color="orange-8" icon="hourglass_top" label="Попередній бланк (PDF)" type="a" :href="$api.portalPdfUrl(patientId, id) + '?variant=preliminary'" target="_blank" data-testid="portalPdfPreliminary" />
+      <q-btn v-if="order && order.status === 'RELEASED'" outline dense color="primary" icon="picture_as_pdf" label="Остаточний бланк (PDF)" data-testid="portalPdf" @click="$openApiFile($api.portalPdfUrl(patientId, id))" />
+      <q-btn v-else-if="order && releasedCount > 0" outline dense color="orange-8" icon="hourglass_top" label="Попередній бланк (PDF)" data-testid="portalPdfPreliminary" @click="$openApiFile($api.portalPdfUrl(patientId, id) + '?variant=preliminary')" />
     </div>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />

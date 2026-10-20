@@ -172,7 +172,7 @@ mis_patient_card, org_employee, org_department, ehe_incoming_medical_referral, m
 |---|---|---|
 | AR-01 | Бекенд .NET 8 Web API + EF Core 8 | Проєкти `src/MedLink.LIS.Api` (API), `src/MedLink.LIS.Core` (спільна бібліотека без залежності від ASP.NET: протоколи, клінічні правила, штрихкоди, DTO), `src/MedLink.LabConnector` (Worker Service), `tests/MedLink.LIS.Tests` |
 | AR-02 | Фронтенд Quasar CLI v1 (`@quasar/app` 1.x, webpack) + Quasar 1.15.3 + Vue 2.6 + Vue Router 3 + Vuex 3 + axios | Структура каталогів, токени стилю та компоненти як у `evomis/src/App.View` (розд. 9) |
-| AR-03 | Без авторизації користувачів | Жодних `[Authorize]`, JWT, логінів. Заголовок `X-MedLink-Employee-Id` (необов'язковий; типово `Lab:DefaultEmployeeId`). Ролі — довідкові (`org_employee.lab_role`) для UI та аудиту |
+| AR-03 | Автентифікація | Вхід через сервер ідентифікації (OIDC, клієнт `MisFront`), `Authorization: Bearer`, вибір профілю безпеки (`/api/account/*`); співробітник — із профілю (розд. 3.1). Заголовок `X-MedLink-Employee-Id` скасовано. Ролі — довідкові (`org_employee.lab_role`) для UI та аудиту |
 | AR-04 | Ідентифікація коннектора | Технічний ключ інсталяції `X-MedLink-ApiKey` (не користувацька авторизація) |
 | AR-05 | SQLite у v4, PostgreSQL у бойовому середовищі | `App_Data/medlink_lis.db`, `EnsureCreated()` + сідери `db/seed/*.json`; типи колонок TEXT/INTEGER/REAL/NUMERIC, дати ISO-8601; DDL PostgreSQL у `db/postgres` |
 | AR-06 | Іменування як в evomis | Таблиці/колонки `snake_case`, ключі `uuid` (рядок GUID), службові колонки `created_on, created_by, modified_on, modified_by, is_deleted` |
@@ -367,14 +367,26 @@ mis_patient_card, org_employee, org_department, ehe_incoming_medical_referral, m
 
 ## 3. Ролі та сценарії
 
-### 3.1. Модель без авторизації
+### 3.1. Вхід і вибір профілю
 
-У модулі відсутня автентифікація (AR-03). Поточний співробітник визначається так:
+Автентифікацію надає сервер ідентифікації identity-server (AR-03, контракт API розд. 0 і 2.0).
 
-1. Фронтенд зберігає `context.employeeId` у Vuex (ініціалізується з `GET /context/employees`, перемикач «Працюю як…» у хедері).
-2. Кожен запит до API несе заголовок `X-MedLink-Employee-Id`.
-3. Якщо заголовок відсутній або невідомий — сервер підставляє `Lab:DefaultEmployeeId` і пише в аудит ознаку `isDefaultEmployee=true`.
-4. У бойовому evomis перемикач прибирається, а `employeeId` береться з claims IdentityServer (`sub` → `org_employee.id`); ролі ЛІС читаються з `org_employee.lab_role` або мапляться з claims (таблиця 3.3).
+| ID | Вимога | Пріоритет |
+|---|---|---|
+| FR-AUTH-001 | Вхід через сервер ідентифікації за OIDC: клієнт `MisFront`, `response_type=code` (+ PKCE), скоуп `MisFrontScope IdentityApiScope MisApiScope openid offline_access`, бібліотека `oidc-client` 1.7.1. Без входу доступна лише QR-перевірка бланка `/verify/{token}` | Must |
+| FR-AUTH-002 | Кожен запит до API ЛІС несе `Authorization: Bearer <access token>`; файли (PDF, друк, XLSX, ZIP) завантажуються запитом із токеном. Токен оновлюється тихо (refresh-токен / `statics/silent-renew.html`); після закінчення сеансу — діалог «Сеанс завершено» і повторний вхід; 401 від сервера ідентифікації (`X-Auth-Source: IdentityServer`) — повторний вхід | Must |
+| FR-AUTH-003 | Після входу (`/callback`) — `POST /api/account/try-authenticate/`: один активний профіль безпеки обирається автоматично; кілька — екран «Оберіть профіль для користувача …» (профіль, ПІБ співробітника, заклад) → `POST /api/account/authenticate/`; немає профілю або помилка — сторінка «У доступі відмовлено» з кнопкою «Назад» (вихід) | Must |
+| FR-AUTH-004 | Поточний співробітник — співробітник обраного профілю (`GET /api/account/info` → `employeeId`, `GET /context/me`); він же автор у аудиті. Заголовок `X-MedLink-Employee-Id`, `Lab:DefaultEmployeeId` і перемикач «Працюю як…» скасовано | Must |
+| FR-AUTH-005 | Хедер показує ПІБ, профіль і роль; меню користувача: «Змінити профіль» (`GET /api/account/userProfiles` → `authenticate/`, перезавантаження) і «Вийти» (`GET /api/account/logout/` + вихід на сервері ідентифікації) | Must |
+| FR-AUTH-006 | Локальна розробка: `docker compose up -d` у `laboratory/` (`docker-compose.yml`: `identity-server` на https://localhost:5001, `identity-db`, `identity-redis`, `identity-mailhog`, `lab-db`); ЛІС — http://localhost:5055, dev-сервер фронтенду — http://localhost:8082; тестовий користувач `lab.admin@medlink.local` (README) | Must |
+| FR-AUTH-007 | Перелік користувачів (співробітників) для адміністрування: `GET /api/account/users` (сторінки, сортування, фільтри за полями, `calculateTotalRecords`) і `GET /api/account/users/ext/{id}`; доступні з обраним профілем; права на перегляд і RLS — етап permissions | Must |
+
+Ролі ЛІС читаються з `org_employee.lab_role` співробітника профілю; права на операції та рівень записів — наступний етап (permissions), мапінг ролей — таблиця 3.3.
+
+Скріншоти (локальний сервер ідентифікації, користувач `lab.admin@medlink.local`): вхід — `docs/screenshots/app_login.png`; хедер із меню користувача («Змінити профіль», «Вийти») — `docs/screenshots/app_profile_menu.png`. Екран вибору з кількох профілів — без скріншота (у тестового користувача один профіль, він обирається автоматично).
+
+![Вхід через сервер ідентифікації](screenshots/app_login.png)
+![Меню користувача і профілю](screenshots/app_profile_menu.png)
 
 Пацієнтський портал приймає `patientId` у шляху (`/portal/{patientId}/...`); у бойовому середовищі пацієнт підставляється із сесії evomis, тому у v4 без OTP.
 
@@ -1404,7 +1416,7 @@ MedLink.LabConnector (Worker Service, .NET 8)
 
 ### 8.2. Приклади запитів і відповідей
 
-**1. `GET /context/me`** (заголовок `X-MedLink-Employee-Id: 0f3c…`)
+**1. `GET /context/me`** (`Authorization: Bearer …`, співробітник обраного профілю)
 ```json
 { "employee": { "id": "0f3c…", "fullName": "Мельник Віктор Сергійович", "position": "Завідувач КДЛ", "labRole": "LAB_DOCTOR", "departmentId": "dep-lab" },
   "lab": { "name": "КДЛ КНП «Центральна міська клінічна лікарня»", "edrpou": "12345678" } }
@@ -1516,7 +1528,7 @@ MedLink.LabConnector (Worker Service, .NET 8)
 
 - Quasar CLI v1 (`@quasar/app` 1.x, webpack), Quasar Framework 1.15.3, Vue 2.6, Vue Router 3, Vuex 3, axios; `quasar.variables.styl` (stylus); Node 22 → `NODE_OPTIONS=--openssl-legacy-provider`.
 - Каталоги: `src/layouts/baseLayout/BaseLayout.vue`, `src/components/baseElements/menuDrawer.vue`, `src/pages/laboratory/*` (12 сторінок процесів + `OrdersPage.vue`, `OrderCard.vue`, `DashboardPage.vue`), `src/pages/dictionaries/*` (біоматеріали, пробірки, типи аналізаторів, показники та профілі, методики, мікробіологія), `src/pages/admin/*` (налаштування, користувачі, аудит), `src/pages/portal/*`, `src/router/routes.js` + `laboratoryRoutes.js`, `src/store/modules/laboratory.js` (+ `context.js`), `src/services/labApiService.js`, `src/boot/axios.js`.
-- `process.env.API_BASE = /api/v1/lab`; інтерсептор додає `X-MedLink-Employee-Id` з `store.state.context.employeeId`; помилки RFC 7807 показуються `Notify` з `detail`.
+- `process.env.API_BASE = /api/v1/lab`; інтерсептор додає `Authorization: Bearer <access token>` (oidc-client); вхід і профіль — розд. 3.1; помилки RFC 7807 показуються `Notify` з `detail`.
 - Збірка `quasar build` → `dist/spa` → `src/MedLink.LIS.Api/wwwroot` (`build.sh`/`build.ps1`).
 
 ### 9.2. Дизайн-токени MedLink
@@ -2123,7 +2135,7 @@ FR-PRE-004, FR-PRE-005, FR-PRE-001 (розд. 18) → FR-GAP-001, 003, 010, 011,
    - **[MedLink+]** — сутність evomis, до якої ЛІС додає колонки (додаткові колонки перелічено явно);
    - **[ЛІС]** — нова таблиця модуля «Лабораторія», що переноситься в схему MedLink як є.
    - **[MedLink-new]** — нова **загальна** сутність МІС, потрібна не лише лабораторії (наприклад, страховий поліс пацієнта); пропонується до ядра MedLink.
-4. **Без авторизації.** Користувача задає заголовок `X-MedLink-Employee-Id` (умовний співробітник з `org_employee`). Роль визначає доступні дії. В evomis цей механізм замінюється штатною автентифікацією.
+4. **Автентифікація.** Користувач входить через сервер ідентифікації evomis і обирає профіль безпеки; співробітник — із профілю (розд. 3.1). Роль визначає доступні дії.
 5. **Міграції для перенесення.** Кожна зміна схеми супроводжується:
    - автоматичним дооновленням SQLite (клас `SchemaUpgrader`: відсутні таблиці та колонки додаються при запуску, наявні дані зберігаються);
    - SQL-скриптом PostgreSQL для evomis у `db/migrations/R1.1/NNN_*.sql` із тими самими позначками [MedLink]/[MedLink+]/[ЛІС].

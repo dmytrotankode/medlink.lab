@@ -67,7 +67,7 @@
             <template v-slot:body-cell-ready="props"><q-td :props="props">{{ props.row.testsReady }}/{{ props.row.testsTotal }} <q-icon v-if="props.row.reportUrl" name="picture_as_pdf" color="red-6" /></q-td></template>
           </q-table>
           <div v-if="invoices.length" class="q-mt-sm text-caption">Рахунки/акти:
-            <a v-for="i in invoices" :key="i.id" :href="i.printUrl" target="_blank" class="q-mr-md text-primary">{{ i.number }} — {{ i.amount | money }}</a>
+            <a v-for="i in invoices" :key="i.id" href="#" class="q-mr-md text-primary" @click.prevent="$openApiFile(i.printUrl)">{{ i.number }} — {{ i.amount | money }}</a>
           </div>
         </div>
       </div>
@@ -122,7 +122,7 @@ export default {
     },
     async act () {
       const res = await this.callApi(() => http.post(`/payers/${this.current.id}/invoices/period`, { from: this.from, to: this.to }).then(r => r.data), { success: 'Акт сформовано' });
-      if (res) { window.open(res.printUrl, '_blank'); this.load(); this.loadOrders(); }
+      if (res) { this.$openApiFile(res.printUrl); this.load(); this.loadOrders(); }
     }
   }
 };

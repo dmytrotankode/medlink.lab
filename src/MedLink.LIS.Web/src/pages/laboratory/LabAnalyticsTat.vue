@@ -2,7 +2,7 @@
   <div class="tat-page" data-testid="tatPage">
     <page-header title="Аналітика TAT" icon="fas fa-chart-pie" subtitle="Turnaround Time: етапи order → collected → received → resulted → verified → released, медіана / P90, SLA" :breadcrumbs="[{ label: 'Аналітика TAT' }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-      <q-btn outline dense color="positive" icon="table_view" label="Експорт XLSX" type="a" :href="$api.exportXlsxUrl('tat', { from: filters.from, to: filters.to, profileId: filters.profileId, cito: filters.cito || null })" target="_blank" />
+      <q-btn outline dense color="positive" icon="table_view" label="Експорт XLSX" @click="$openApiFile($api.exportXlsxUrl('tat', { from: filters.from, to: filters.to, profileId: filters.profileId, cito: filters.cito || null }), { download: true })" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />

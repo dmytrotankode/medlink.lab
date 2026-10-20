@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Controllers;
 
-/// <summary>Контекст поточного співробітника (без автентифікації).</summary>
+/// <summary>Контекст поточного співробітника (співробітник обраного профілю безпеки).</summary>
 public sealed class ContextController : LisControllerBase
 {
     private readonly LisDbContext _db;
@@ -20,7 +20,7 @@ public sealed class ContextController : LisControllerBase
     private readonly IRolePolicy _policy;
     public ContextController(LisDbContext db, ICurrentEmployee current, IRolePolicy policy) { _db = db; _current = current; _policy = policy; }
 
-    /// <summary>Поточний співробітник (X-MedLink-Employee-Id або Lab:DefaultEmployeeId) та лабораторія.</summary>
+    /// <summary>Поточний співробітник (з обраного профілю) та лабораторія.</summary>
     [HttpGet("context/me")]
     public async Task<IActionResult> Me()
     {

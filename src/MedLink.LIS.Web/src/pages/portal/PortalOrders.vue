@@ -41,8 +41,8 @@
         </template>
       </div>
       <div class="row justify-end q-mt-sm q-gutter-xs" @click.stop>
-        <q-btn v-if="o.status === 'RELEASED'" dense outline color="primary" icon="picture_as_pdf" label="Остаточний бланк" type="a" :href="$api.portalPdfUrl(patientId, o.id)" target="_blank" />
-        <q-btn v-else-if="progress(o) && progress(o).released > 0" dense outline color="orange-8" icon="hourglass_top" label="Попередній бланк" type="a" :href="$api.portalPdfUrl(patientId, o.id) + '?variant=preliminary'" target="_blank" />
+        <q-btn v-if="o.status === 'RELEASED'" dense outline color="primary" icon="picture_as_pdf" label="Остаточний бланк" @click="$openApiFile($api.portalPdfUrl(patientId, o.id))" />
+        <q-btn v-else-if="progress(o) && progress(o).released > 0" dense outline color="orange-8" icon="hourglass_top" label="Попередній бланк" @click="$openApiFile($api.portalPdfUrl(patientId, o.id) + '?variant=preliminary')" />
         <q-btn dense flat color="primary" icon="visibility" label="Переглянути" @click="open(o)" />
       </div>
     </div>

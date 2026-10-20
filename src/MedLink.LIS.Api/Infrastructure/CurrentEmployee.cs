@@ -1,4 +1,7 @@
-// Поточний співробітник: заголовок X-MedLink-Employee-Id або Lab:DefaultEmployeeId (без автентифікації)
+// Поточний співробітник — із профілю, обраного після входу
+// (IUserInfoService.GetCurrentUserInfoAsync().UserId → org_employee). Для анонімних викликів (коннектор, account/*) і
+// фонових задач співробітник не визначений — системний контекст (created_by = нульовий GUID).
+using Core.Services;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -38,20 +41,26 @@ public sealed class CurrentEmployee : ICurrentEmployee
 
 public sealed class CurrentEmployeeMiddleware
 {
-    public const string HeaderName = "X-MedLink-Employee-Id";
     private readonly RequestDelegate _next;
 
     public CurrentEmployeeMiddleware(RequestDelegate next) => _next = next;
 
-    public async Task InvokeAsync(HttpContext context, ICurrentEmployee current, LisDbContext db, IConfiguration config)
+    public async Task InvokeAsync(HttpContext context, ICurrentEmployee current, LisDbContext db)
     {
-        var requested = context.Request.Headers[HeaderName].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(requested)) requested = config["Lab:DefaultEmployeeId"] ?? "";
+        var ip = context.Connection.RemoteIpAddress?.ToString();
+        var employeeId = "";
         OrgEmployee? employee = null;
-        if (!string.IsNullOrWhiteSpace(requested) && context.Request.Path.StartsWithSegments("/api"))
-            employee = await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == requested);
-        current.Set(employee, requested, context.Connection.RemoteIpAddress?.ToString());
-        db.CurrentUserId = current.EmployeeId;
+        if (context.User?.Identity?.IsAuthenticated == true && context.Request.Path.StartsWithSegments("/api"))
+        {
+            var userInfo = await context.RequestServices.GetRequiredService<IUserInfoService>().GetCurrentUserInfoAsync();
+            if (userInfo != null && userInfo.ProfileId != Guid.Empty && userInfo.UserId != Guid.Empty)
+            {
+                employeeId = userInfo.UserId.ToString();
+                employee = await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId && e.RecordState == RecordStates.Active);
+            }
+        }
+        current.Set(employee, employeeId, ip);
+        db.CurrentUserId = string.IsNullOrEmpty(employeeId) ? null : employeeId;
         await _next(context);
     }
 }

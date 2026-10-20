@@ -21,7 +21,7 @@
           </q-item>
         </q-list>
       </q-btn-dropdown>
-      <q-btn outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" type="a" :href="order ? $api.orderReportPdfUrl(order.id, reportVariant) : '#'" target="_blank" />
+      <q-btn outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" @click="$openApiFile($api.orderReportPdfUrl(order.id, reportVariant))" />
       <q-btn-dropdown outline dense color="grey-8" icon="more_horiz" :disable="!order">
         <q-list dense>
           <q-item clickable v-close-popup @click="editOpen = true" data-testid="orderEdit"><q-item-section avatar><q-icon name="edit" /></q-item-section><q-item-section>Редагувати замовлення</q-item-section></q-item>
@@ -70,7 +70,7 @@
       <div v-if="attachments.length" class="medlink-card q-mb-md" data-testid="attachments">
         <div class="medlink-card__title"><span><q-icon name="attach_file" class="q-mr-xs" />Бланки та файли ({{ attachments.length }})</span></div>
         <q-list dense separator>
-          <q-item v-for="a in attachments" :key="a.id" clickable tag="a" :href="$api.attachmentUrl(a.id)" target="_blank">
+          <q-item v-for="a in attachments" :key="a.id" clickable @click="$openApiFile($api.attachmentUrl(a.id))">
             <q-item-section avatar><q-icon name="picture_as_pdf" color="red-6" /></q-item-section>
             <q-item-section><q-item-label>{{ a.fileName }}</q-item-label><q-item-label caption>{{ a.performerName || 'Файл' }} · {{ formatDateTime(a.uploadedAt) }} · SHA-256 {{ a.sha256.slice(0, 12) }}…</q-item-label></q-item-section>
           </q-item>

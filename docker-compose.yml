@@ -1,0 +1,184 @@
+name: medlink-lab
+
+networks:
+  identity: {}
+  lab: {}
+
+volumes:
+  identity-db-data: {}
+  lab-db-data:
+    external: true
+    name: b78b2e6d6154327eb4ca482f3c76448e969f78ca542352659ad07a6e7f9f4d79
+
+configs:
+  identity-server-appsettings:
+    content: |
+      {
+        "Urls": "https://0.0.0.0:5000",
+        "Kestrel": {
+          "Certificates": {
+            "Default": {
+              "Path": "/https/aspnetapp.pfx",
+              "Password": "identity-local-cert"
+            }
+          }
+        },
+        "Authority": "https://localhost:5001",
+        "Client": "MisFront",
+        "ClientScope": "IdentityApiScope",
+        "Medinet": "",
+        "Telemed": "",
+        "ConnectionStrings": {
+          "DefaultConnection": "Host=identity-db;Port=5432;Database=identity;Username=identity;Password=identity-local-only",
+          "Redis": "identity-redis:6379"
+        },
+        "Logging": {
+          "IncludeScopes": false,
+          "LogLevel": {
+            "Default": "Information",
+            "System": "Warning",
+            "Microsoft": "Warning"
+          }
+        },
+        "BsgApiSettings": {
+          "Uri": "",
+          "ApiKey": "",
+          "Originator": "",
+          "ViberAlphaName": ""
+        },
+        "SMTPSettings": {
+          "SMTPClientHost": "identity-mailhog",
+          "MailAddress": "identity@medlink.local",
+          "UserName": "",
+          "Password": ""
+        },
+        "TwoFactor": {
+          "KepOrTwoFactorRequired": false,
+          "PasswordOnlyRedirectHosts": [ "localhost" ],
+          "SmsCodeLifetimeSeconds": 60
+        },
+        "CorsPolicyUrls": [
+          "http://localhost:5055",
+          "http://localhost:8082"
+        ],
+        "KepEUSign": {
+          "Enabled": false,
+          "UseNativeGetSignerInfoOnLinux": false,
+          "UseOcsp": false,
+          "UseTsp": false,
+          "DefaultOcspServer": "localhost",
+          "DefaultTspServer": "localhost",
+          "UseProxy": false
+        },
+        "DataProtection": {
+          "ApplicationName": "Medlink.IdentityServer"
+        },
+        "ReferenceTokens": {
+          "Enabled": true,
+          "TargetClientId": "MisFront",
+          "ApiResourceName": "MisApiScope",
+          "ApiResourceSecret": "lab-local-introspection-secret"
+        },
+        "LegacyMisFrontImplicit": {
+          "Enabled": false
+        },
+        "SessionControl": {
+          "Enabled": true,
+          "Redis": {
+            "Enabled": true,
+            "ConnectionString": "identity-redis:6379",
+            "ActiveTokenKeyPrefix": "IDS:ACTIVE_TOKEN:",
+            "TokenByHashKeyPrefix": "IDS:TOKEN_BY_HASH:"
+          }
+        },
+        "Authentication": {
+          "Google": {
+            "AppId": "local-unused",
+            "AppSecret": "local-unused"
+          },
+          "Facebook": {
+            "AppId": "local-unused",
+            "AppSecret": "local-unused"
+          }
+        }
+      }
+
+services:
+  lab-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: medlink_lis
+    volumes:
+      - lab-db-data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+    networks:
+      - lab
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d medlink_lis"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    restart: unless-stopped
+
+  identity-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: identity
+      POSTGRES_USER: identity
+      POSTGRES_PASSWORD: identity-local-only
+    volumes:
+      - identity-db-data:/var/lib/postgresql/data
+    networks:
+      - identity
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U identity -d identity"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    restart: unless-stopped
+
+  identity-redis:
+    image: redis:7
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6390:6379"
+    networks:
+      - identity
+    mem_limit: 256m
+    restart: unless-stopped
+
+  identity-mailhog:
+    image: mailhog/mailhog
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:8026:8025"
+    networks:
+      - identity
+    mem_limit: 128m
+    restart: unless-stopped
+
+  identity-server:
+    image: medlink-identity-server:local
+    platform: linux/amd64
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    configs:
+      - source: identity-server-appsettings
+        target: /id.server/appsettings.json
+    volumes:
+      - ${HOME}/.aspnet/https:/https:ro
+    ports:
+      - "127.0.0.1:5001:5000"
+    networks:
+      - identity
+    depends_on:
+      identity-db:
+        condition: service_healthy
+      identity-redis:
+        condition: service_started
+    cpus: 2
+    mem_limit: 2g
+    restart: unless-stopped

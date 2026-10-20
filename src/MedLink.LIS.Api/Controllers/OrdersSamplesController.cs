@@ -97,6 +97,7 @@ public sealed class OrdersController : LisControllerBase
 
     /// <summary>Публічна перевірка автентичності бланка за QR-токеном (без ПІБ).</summary>
     [HttpGet("verify/{token}")]
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     public async Task<IActionResult> Verify(string token) => Ok(await _orders.VerifyByTokenAsync(token) ?? throw new NotFoundException("Токен недійсний або результати ще не видано"));
 }
 

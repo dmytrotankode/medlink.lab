@@ -1,7 +1,6 @@
 /**
  * MedLink LIS 4.0 — сервісний шар REST API (docs/API_CONTRACT.md, розділ 2).
  * Одна функція на кожен ендпоінт контракту. Усі функції повертають response.data.
- * Базовий URL: /api/v1/lab. Поточний співробітник — заголовок X-MedLink-Employee-Id (boot/axios.js).
  */
 import { http, API_BASE } from './http';
 

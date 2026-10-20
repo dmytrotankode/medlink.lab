@@ -1,4 +1,4 @@
-// Рольова політика (без автентифікації): вирішує, чи може поточний співробітник виконати дію.
+// Рольова політика: чи може поточний співробітник (з обраного профілю безпеки) виконати дію за лабораторною роллю.
 // Повертає 403 ProblemDetails з українським текстом.
 using MedLink.LIS.Api.Infrastructure;
 
@@ -33,7 +33,7 @@ public sealed class RolePolicy : IRolePolicy
     public void Require(string actionLabel, params string[] roles)
     {
         if (!_current.IsResolved)
-            throw new ForbiddenException($"Співробітника '{_current.EmployeeId}' не знайдено. Передайте коректний заголовок {CurrentEmployeeMiddleware.HeaderName}");
+            throw new ForbiddenException(NotResolvedMessage(_current));
         if (!Can(roles))
             throw new ForbiddenException($"Дія «{actionLabel}» недоступна для ролі {CurrentRole}. Потрібна роль: {string.Join(" / ", roles)}");
     }
@@ -41,11 +41,15 @@ public sealed class RolePolicy : IRolePolicy
     public ActionRule Ensure(string entity, string action, string currentStatus, string? objectLabel = null)
     {
         if (!_current.IsResolved)
-            throw new ForbiddenException($"Співробітника '{_current.EmployeeId}' не знайдено. Передайте коректний заголовок {CurrentEmployeeMiddleware.HeaderName}");
+            throw new ForbiddenException(NotResolvedMessage(_current));
         return LisStateMachine.Ensure(entity, action, currentStatus, CurrentRole, objectLabel);
     }
 
     public List<AllowedActionDto> AllowedActions(string entity, string status) => LisStateMachine.AllowedActions(entity, status, CurrentRole);
+
+    private static string NotResolvedMessage(ICurrentEmployee current) => string.IsNullOrEmpty(current.EmployeeId)
+        ? "Співробітника не визначено: увійдіть і оберіть профіль (api/account/authenticate/)"
+        : $"Співробітника '{current.EmployeeId}' обраного профілю не знайдено";
 }
 
 /// <summary>Політика для технічного актора (коннектор) — усі дії дозволені.</summary>

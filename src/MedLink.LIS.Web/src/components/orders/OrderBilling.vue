@@ -35,9 +35,9 @@
         <q-space />
         <q-btn v-if="b.due > 0" dense unelevated color="positive" icon="point_of_sale" label="Прийняти оплату" data-testid="payBtn" @click="pay" />
         <q-btn v-if="b.refundDue > 0" dense unelevated color="deep-orange-6" icon="undo" label="Повернення коштів" @click="refund" />
-        <q-btn dense outline color="primary" icon="receipt_long" label="Квитанція" :href="$api.receiptUrl(orderId)" target="_blank" />
+        <q-btn dense outline color="primary" icon="receipt_long" label="Квитанція" @click="$openApiFile($api.receiptUrl(orderId))" />
         <q-btn v-if="b.payerKind !== 'PATIENT' && !b.invoices.length" dense outline color="purple-6" icon="request_quote" label="Рахунок платнику" @click="invoice" />
-        <q-btn v-for="i in b.invoices" :key="i.id" dense flat color="purple-6" icon="print" :label="i.number" :href="$api.invoicePrintUrl(i.id)" target="_blank" />
+        <q-btn v-for="i in b.invoices" :key="i.id" dense flat color="purple-6" icon="print" :label="i.number" @click="$openApiFile($api.invoicePrintUrl(i.id))" />
         <q-btn dense flat color="grey-8" icon="swap_horiz" label="Змінити платника" @click="changePayer" />
       </div>
       <div v-if="b.payments.length" class="text-caption text-grey-7 q-mt-xs">Оплати: <span v-for="p in b.payments" :key="p.id" class="q-mr-sm">{{ p.receiptNumber }} — {{ p.amount | money }} ({{ p.method }})</span></div>

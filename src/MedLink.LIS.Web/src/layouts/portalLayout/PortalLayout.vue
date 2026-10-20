@@ -23,7 +23,11 @@
     <q-page-container>
       <q-page class="q-pa-md portal-page">
         <api-error-banner v-if="apiOffline" offline-only @retry="retry" />
-        <router-view :key="$route.fullPath" />
+        <router-view v-if="showPageContent" :key="$route.fullPath" />
+        <div v-else class="text-center q-pa-xl" data-testid="authInProgress">
+          <q-spinner-dots color="primary" size="3em" />
+          <div class="text-subtitle2 text-uppercase q-mt-sm">Триває процес авторизації</div>
+        </div>
       </q-page>
     </q-page-container>
 
@@ -34,15 +38,23 @@
 </template>
 
 <script>
+import authLayoutMixin from '../../mixins/authLayoutMixin';
+
 export default {
   name: 'PortalLayout',
+  mixins: [authLayoutMixin],
   computed: {
     patientId () { return this.$route.params.patientId || null; },
     apiOffline () { return this.$store.state.laboratory.apiOffline; },
     labName () { return this.$store.getters['context/labName']; }
   },
   created () {
-    this.$store.dispatch('context/loadMe').catch(() => {});
+    this.onAuthCreated().then(userInfo => {
+      if (userInfo) this.$store.dispatch('context/loadMe').catch(() => {});
+    });
+  },
+  mounted () {
+    this.onAuthMounted();
   },
   methods: {
     retry () { this.$router.go(0); }

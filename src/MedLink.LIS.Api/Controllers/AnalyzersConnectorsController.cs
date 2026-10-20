@@ -97,6 +97,7 @@ public sealed class ConnectorsController : LisControllerBase
 }
 
 /// <summary>API коннектора (авторизація X-MedLink-ApiKey; /register — за install key).</summary>
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
 [ServiceFilter(typeof(ConnectorApiKeyFilter))]
 public sealed class ConnectorApiController : LisControllerBase
 {

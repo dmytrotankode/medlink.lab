@@ -1,6 +1,6 @@
 <template>
   <q-layout view="hHh LpR fFf" class="base-layout">
-    <q-header id="main-header" reveal-offset="80">
+    <q-header id="main-header" :reveal-offset="80">
       <div class="brand-gradient-line" />
       <q-toolbar class="q-px-sm" style="min-height: 52px">
         <q-btn flat dense round icon="menu" color="grey-8" aria-label="Меню" @click="toggleDrawer" />
@@ -54,42 +54,31 @@
           <span>ВКЯ Lockout: {{ lockoutCount }}</span>
         </router-link>
 
-        <!-- Працюю як… -->
-        <q-select
-          v-model="employeeId"
-          :options="employeeOptions"
-          dense
-          outlined
-          emit-value
-          map-options
-          bg-color="white"
-          class="header-employee"
-          :loading="contextLoading"
-          :label="employeeOptions.length ? undefined : 'Працюю як…'"
-        >
-          <template v-slot:prepend>
-            <q-avatar color="primary" text-color="white" size="26px" icon="person" />
-          </template>
-          <template v-slot:selected-item="scope">
-            <div class="column no-wrap" style="line-height: 1.1">
-              <div class="text-weight-bold ellipsis" style="font-size: 13px; max-width: 190px">{{ scope.opt.label }}</div>
-              <div class="text-caption text-grey-7 ellipsis" style="font-size: 11px; max-width: 190px">{{ roleLabel(scope.opt.labRole) || scope.opt.caption }}</div>
-            </div>
-          </template>
-          <template v-slot:option="scope">
-            <q-item v-bind="scope.itemProps" v-on="scope.itemEvents">
-              <q-item-section avatar><q-icon name="person" /></q-item-section>
-              <q-item-section>
-                <q-item-label>{{ scope.opt.label }}</q-item-label>
-                <q-item-label caption>{{ roleLabel(scope.opt.labRole) || scope.opt.caption }}</q-item-label>
-              </q-item-section>
-            </q-item>
-          </template>
-          <template v-slot:no-option>
-            <q-item><q-item-section class="text-grey">Співробітники недоступні (API)</q-item-section></q-item>
-          </template>
-          <q-tooltip>Працюю як… (без пароля; заголовок X-MedLink-Employee-Id)</q-tooltip>
-        </q-select>
+        <q-btn v-if="hasActiveUser" flat no-caps dense class="header-user" data-testid="headerUser">
+          <q-avatar color="primary" text-color="white" size="28px" icon="person" class="q-mr-sm" />
+          <div class="column items-start no-wrap text-left" style="line-height: 1.1">
+            <div class="text-weight-bold ellipsis" style="font-size: 13px; max-width: 200px">{{ userName }}</div>
+            <div class="text-caption text-grey-7 ellipsis" style="font-size: 11px; max-width: 200px">{{ profileLabel }}</div>
+          </div>
+          <q-menu anchor="bottom right" self="top right">
+            <q-list style="min-width: 260px">
+              <q-item>
+                <q-item-section avatar><q-icon name="badge" /></q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ user.employeeCaption || userName }}</q-item-label>
+                  <q-item-label caption>{{ user.profileCaption }}</q-item-label>
+                  <q-item-label caption v-if="user.organizationCaption">{{ user.organizationCaption }}</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-separator />
+              <profiles-menu />
+              <q-item clickable v-close-popup data-testid="logout" @click="logOut">
+                <q-item-section side class="q-pl-sm"><q-icon name="logout" /></q-item-section>
+                <q-item-section>Вийти</q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
       </q-toolbar>
     </q-header>
 
@@ -98,7 +87,11 @@
     <q-page-container>
       <q-page class="q-pa-md" style="min-height: calc(100vh - 56px)">
         <api-error-banner v-if="apiOffline" offline-only @retry="refreshStatus" />
-        <router-view :key="$route.fullPath" />
+        <router-view v-if="showPageContent" :key="$route.fullPath" />
+        <div v-else class="text-center q-pa-xl" data-testid="authInProgress">
+          <q-spinner-dots color="primary" size="3em" />
+          <div class="text-subtitle2 text-uppercase q-mt-sm">Триває процес авторизації</div>
+        </div>
       </q-page>
     </q-page-container>
   </q-layout>
@@ -107,11 +100,14 @@
 <script>
 import { mapState, mapGetters } from 'vuex';
 import MenuDrawer from '../../components/baseElements/menuDrawer.vue';
+import ProfilesMenu from '../../components/baseElements/profilesMenu.vue';
+import authLayoutMixin from '../../mixins/authLayoutMixin';
 import { ROLE } from '../../utils/statuses';
 
 export default {
   name: 'BaseLayout',
-  components: { MenuDrawer },
+  components: { MenuDrawer, ProfilesMenu },
+  mixins: [authLayoutMixin],
   data () {
     return {
       drawerOpen: this.$q.screen.gt.sm,
@@ -122,16 +118,10 @@ export default {
   computed: {
     ...mapState('laboratory', ['apiOffline']),
     ...mapGetters('laboratory', ['panicCount', 'gatewayOnline', 'gatewayTotal', 'analyzersOnline', 'lockoutCount']),
-    ...mapGetters('context', ['employeeOptions', 'labName']),
-    contextLoading () { return this.$store.state.context.loading; },
-    employeeId: {
-      get () { return this.$store.state.context.employeeId; },
-      set (v) {
-        if (v && v !== this.$store.state.context.employeeId) {
-          this.$store.dispatch('context/switchEmployee', v);
-          this.$q.notify({ type: 'info', message: 'Співробітника змінено. Заголовок X-MedLink-Employee-Id оновлено.' });
-        }
-      }
+    ...mapGetters('context', ['labName', 'currentRole']),
+    profileLabel () {
+      const role = ROLE[this.currentRole];
+      return [this.user && this.user.profileCaption, role].filter(Boolean).join(' · ');
     },
     gatewayLabel () {
       if (this.apiOffline) return 'немає зв’язку';
@@ -145,8 +135,14 @@ export default {
     }
   },
   created () {
-    this.$store.dispatch('context/init');
-    this.$store.dispatch('laboratory/startPolling');
+    this.onAuthCreated().then(userInfo => {
+      if (!userInfo) return;
+      this.$store.dispatch('context/init');
+      this.$store.dispatch('laboratory/startPolling');
+    });
+  },
+  mounted () {
+    this.onAuthMounted();
   },
   beforeDestroy () {
     this.$store.dispatch('laboratory/stopPolling');
@@ -201,15 +197,9 @@ export default {
     height 36px
   .q-field__marginal
     height 36px
-.header-employee
-  min-width 230px
+.header-user
+  min-width 200px
   max-width 290px
-  .q-field__control
-    height 40px
-  .q-field__marginal
-    height 40px
-  .q-field__native
-    padding 0
 @media (max-width: 1100px)
   .header-barcode
     width 190px

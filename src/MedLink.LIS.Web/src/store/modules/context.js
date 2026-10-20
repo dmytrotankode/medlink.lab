@@ -1,30 +1,22 @@
-/**
- * Контекст користувача: поточний співробітник («Працюю як…»), список співробітників, лабораторія.
- * Автентифікації немає — employeeId передається заголовком X-MedLink-Employee-Id (boot/axios.js).
- */
 import labApi from '../../services/labApiService';
+import { getUserInfo } from '../../services/accountApiService';
 
-const STORAGE_KEY = 'medlink.lis.employeeId';
+const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
 
-function readStored () {
+function readAuthenticated () {
   try {
-    const v = window.localStorage.getItem(STORAGE_KEY) || null;
-    // До вирівнювання з MedLink демо-ключі мали вигляд emp-0000-…; тепер — uuid 0e000000-…
-    return v && v.startsWith('emp-0000-') ? v.replace('emp-0000-', '0e000000-') : v;
+    return JSON.parse(window.localStorage.getItem('marvel.authenticated')) === true;
   } catch (e) {
-    return null;
+    return false;
   }
 }
 
-function writeStored (value) {
-  try {
-    if (value) window.localStorage.setItem(STORAGE_KEY, value);
-    else window.localStorage.removeItem(STORAGE_KEY);
-  } catch (e) { /* private mode */ }
-}
-
 const state = {
-  employeeId: readStored(),
+  user: null,
+  rights: null,
+  authenticated: readAuthenticated(),
+  userName: 'Не авторизовано',
+  employeeId: null,
   employees: [],
   employee: null,
   lab: null,
@@ -37,6 +29,7 @@ const getters = {
   currentEmployee: s => s.employee || s.employees.find(e => e.id === s.employeeId) || null,
   currentRole: (s, g) => (g.currentEmployee && (g.currentEmployee.labRole || g.currentEmployee.role)) || null,
   labName: s => (s.lab && s.lab.name) || 'Клініко-діагностична лабораторія',
+  hasProfile: s => !!(s.user && s.user.profileId && s.user.profileId !== EMPTY_GUID),
   employeeOptions: s => s.employees.map(e => ({
     value: e.id,
     label: e.fullName || e.name || e.id,
@@ -46,10 +39,13 @@ const getters = {
 };
 
 const mutations = {
-  SET_EMPLOYEE_ID (s, id) {
-    s.employeeId = id;
-    writeStored(id);
+  SET_USER_INFO (s, user) {
+    s.user = user || null;
+    s.employeeId = (user && user.employeeId && user.employeeId !== EMPTY_GUID) ? user.employeeId : null;
   },
+  SET_RIGHTS (s, rights) { s.rights = rights || null; },
+  SET_AUTHENTICATED (s, v) { s.authenticated = !!v; },
+  SET_USER_NAME (s, name) { s.userName = name; },
   SET_EMPLOYEES (s, list) { s.employees = Array.isArray(list) ? list : (list && list.items) || []; },
   SET_ME (s, me) {
     s.employee = (me && me.employee) || null;
@@ -61,17 +57,55 @@ const mutations = {
 };
 
 const actions = {
-  async loadEmployees ({ commit, state: s, dispatch }) {
+  fetchUserInfo () {
+    return getUserInfo();
+  },
+
+  initUser ({ dispatch }) {
+    return dispatch('fetchUserInfo').then(response => {
+      const data = response && response.data;
+      if (!data) return null;
+      return dispatch('setUserInfo', data).then(() => data);
+    });
+  },
+
+  setUserInfo ({ commit, dispatch }, user) {
+    if (user) {
+      commit('SET_RIGHTS', user.rights);
+      const withoutRights = {};
+      Object.keys(user).forEach(key => {
+        if (key !== 'rights') withoutRights[key] = user[key];
+      });
+      commit('SET_USER_INFO', withoutRights);
+    } else {
+      commit('SET_RIGHTS', null);
+      commit('SET_USER_INFO', null);
+    }
+    return dispatch('transformName', user);
+  },
+
+  setAuthenticated ({ commit }, authenticated) {
+    try { window.localStorage.setItem('marvel.authenticated', authenticated); } catch (e) { }
+    commit('SET_AUTHENTICATED', authenticated);
+  },
+
+  transformName ({ commit }, data) {
+    if (data && data.personLastName) {
+      const name = data.personLastName + ' ' +
+        (data.personName ? data.personName.charAt(0) + '. ' : '') +
+        (data.personMiddleName ? data.personMiddleName.charAt(0) + '.' : '');
+      commit('SET_USER_NAME', name.trim());
+    } else if (data && data.employeeCaption) {
+      commit('SET_USER_NAME', data.employeeCaption);
+    } else {
+      commit('SET_USER_NAME', 'Не авторизовано');
+    }
+  },
+
+  async loadEmployees ({ commit }) {
     const list = await labApi.getEmployees();
     commit('SET_EMPLOYEES', list);
-    const items = Array.isArray(list) ? list : (list && list.items) || [];
-    if (!s.employeeId && items.length) {
-      // За замовчуванням — перший співробітник (адміністратор лабораторії у сіді)
-      commit('SET_EMPLOYEE_ID', items[0].id);
-    } else if (s.employeeId && items.length && !items.find(e => e.id === s.employeeId)) {
-      commit('SET_EMPLOYEE_ID', items[0].id);
-    }
-    return items;
+    return Array.isArray(list) ? list : (list && list.items) || [];
   },
 
   async loadMe ({ commit }) {
@@ -97,19 +131,9 @@ const actions = {
 
   async init ({ dispatch }) {
     try {
-      await dispatch('loadEmployees');
+      await dispatch('loadMe');
     } catch (e) { /* банер API покаже стан */ }
-    try {
-      await dispatch('loadMe');
-    } catch (e) { /* ignore */ }
     dispatch('loadLabSettings');
-  },
-
-  async switchEmployee ({ commit, dispatch }, id) {
-    commit('SET_EMPLOYEE_ID', id);
-    try {
-      await dispatch('loadMe');
-    } catch (e) { /* ignore */ }
   }
 };
 

@@ -23,7 +23,7 @@
               <template v-slot:body-cell-status="props"><q-td :props="props"><status-chip :value="props.row.status" type="batch" /></q-td></template>
               <template v-slot:body-cell-actions="props">
                 <q-td :props="props" class="text-right">
-                  <q-btn flat dense round size="sm" icon="print" color="primary" type="a" :href="$api.batchPrintUrl(props.row.id)" target="_blank"><q-tooltip>Друк робочого листа</q-tooltip></q-btn>
+                  <q-btn flat dense round size="sm" icon="print" color="primary" @click="$openApiFile($api.batchPrintUrl(props.row.id))"><q-tooltip>Друк робочого листа</q-tooltip></q-btn>
                   <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="deleteBatch(props.row)"><q-tooltip>Видалити</q-tooltip></q-btn>
                 </q-td>
               </template>
@@ -70,7 +70,7 @@ export default {
       try {
         const res = await this.$api.createBatch({ analyzerId: this.analyzerId, batchCode: this.batchCode || null, orderTestIds: this.items.map(i => i.orderTestId), items: this.items.map(i => i.orderTestId) });
         this.$q.notify({ type: 'positive', message: `Батч ${res && res.batchCode ? res.batchCode : ''} створено` });
-        if (res && res.id) window.open(this.$api.batchPrintUrl(res.id), '_blank');
+        if (res && res.id) this.$openApiFile(this.$api.batchPrintUrl(res.id));
         this.$emit('created', res);
         this.loadBatches();
         this.tab = 'list';
