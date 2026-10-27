@@ -1,6 +1,7 @@
 // Мапінг сутностей → DTO (з allowedActions за машиною станів та роллю)
 using System.Globalization;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Core.Clinical;
@@ -9,9 +10,9 @@ namespace MedLink.LIS.Api.Services;
 
 public static class DtoMapper
 {
-    public static PatientDto ToDto(MisPatientCard p, DateTime? at = null) => MedLinkPeople.ToDto(p, at);
+    public static PatientDto ToDto(OrdPatient p, DateTime? at = null) => MedLinkPeople.ToDto(p, at);
 
-    public static string AgeGender(MisPatientCard? p, DateTime at) => p == null ? "" : AgeGender(p.Birthday, p.Gender, at);
+    public static string AgeGender(OrdPatient? p, DateTime at) => p == null ? "" : AgeGender(p.Birthday, p.Gender, at);
 
     public static string AgeGender(DateTime? birthday, string? genderCode, DateTime at)
     {
@@ -39,18 +40,25 @@ public static class DtoMapper
         EnteredAt = r.EnteredAt, Version = r.Version
     };
 
-    public static OrderTestDto ToDto(LabOrderTest t, IRolePolicy policy) => new()
+    public static bool CanReadResults(IRolePolicy policy) => policy.Can(nameof(ApplicationOperations.ResultsRead));
+
+    public static OrderTestDto ToDto(LabOrderTest t, IRolePolicy policy)
     {
-        Id = t.Id, OrderId = t.OrderId, SampleId = t.SampleId, Barcode = t.Sample?.Barcode, ProfileId = t.ProfileId, ProfileCode = t.Profile?.Code,
-        TestId = t.TestId, TestCode = t.TestCode, TestName = t.TestName, Unit = t.Test?.Unit, ResultType = t.Test?.ResultType ?? "NUMERIC",
-        DropdownOptions = t.Test?.ResultType == "DROPDOWN" ? t.Test.DropdownOptions : null,
-        Status = t.Status, AssignedAnalyzerId = t.AssignedAnalyzerId, AnalyzerName = t.AssignedAnalyzer?.Name ?? t.Result?.Analyzer?.Name,
-        IsReflex = t.IsReflex, ReflexFromTestId = t.ReflexFromTestId, ReflexNeedsConfirmation = t.ReflexNeedsConfirmation, RejectReason = t.RejectReason,
-        DisplayOrder = t.DisplayOrder, ReleasedAt = t.ReleasedAt, LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name,
-        PerformerId = t.PerformerId, PerformerName = t.Performer?.Name,
-        Result = t.Result == null ? null : ToDto(t.Result, t.Test?.DecimalPlaces ?? 2),
-        AllowedActions = policy.AllowedActions(LisEntities.OrderTest, t.Status)
-    };
+        var canReadResults = CanReadResults(policy);
+        return new OrderTestDto
+        {
+            Id = t.Id, OrderId = t.OrderId, SampleId = t.SampleId, Barcode = t.Sample?.Barcode, ProfileId = t.ProfileId, ProfileCode = t.Profile?.Code,
+            TestId = t.TestId, TestCode = t.TestCode, TestName = t.TestName, Unit = t.Test?.Unit, ResultType = t.Test?.ResultType ?? "NUMERIC",
+            DropdownOptions = t.Test?.ResultType == "DROPDOWN" ? t.Test.DropdownOptions : null,
+            Status = t.Status, AssignedAnalyzerId = t.AssignedAnalyzerId, AnalyzerName = t.AssignedAnalyzer?.Name ?? (canReadResults ? t.Result?.Analyzer?.Name : null),
+            IsReflex = canReadResults && t.IsReflex, ReflexFromTestId = canReadResults ? t.ReflexFromTestId : null,
+            ReflexNeedsConfirmation = canReadResults && t.ReflexNeedsConfirmation, RejectReason = canReadResults ? t.RejectReason : null,
+            DisplayOrder = t.DisplayOrder, ReleasedAt = t.ReleasedAt, LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name,
+            PerformerId = t.PerformerId, PerformerName = t.Performer?.Name,
+            Result = t.Result == null || !canReadResults ? null : ToDto(t.Result, t.Test?.DecimalPlaces ?? 2),
+            AllowedActions = policy.AllowedActions(LisEntities.OrderTest, t.Status)
+        };
+    }
 
     public static SampleDto ToDto(LabOrderSample s, IEnumerable<LabOrderTest> tests, IRolePolicy policy) => new()
     {
@@ -70,7 +78,7 @@ public static class DtoMapper
     public static OrderDto ToDto(LabOrder o, IRolePolicy policy) => new()
     {
         Id = o.Id, OrderNumber = o.OrderNumber, PatientId = o.PatientId, Patient = o.Patient == null ? null : ToDto(o.Patient, o.OrderDatetime),
-        DoctorId = o.DoctorId, DoctorName = o.Doctor?.Caption, DepartmentId = o.DepartmentId, DepartmentName = o.Department?.Caption,
+        DoctorId = o.DoctorId, DoctorName = o.Doctor?.Caption, DepartmentId = o.DepartmentId, DepartmentName = o.Department?.Name,
         OrderDatetime = o.OrderDatetime, Status = o.Status, IsUrgentCito = o.IsUrgentCito, EhealthReferralId = o.EhealthReferralId, ReferralType = o.ReferralType, PayerId = o.PayerId, PayerName = o.Payer?.Name, PayerKind = o.Payer?.Kind, InsurancePolicyNumber = o.InsurancePolicyNumber, PayerAmount = o.PayerAmount, PatientAmount = o.PatientAmount, PaidAmount = o.PaidAmount, ReferralTypeName = ReferralTypes.Label(o.ReferralType), ReferralNumber = o.Referral?.RegNumber ?? o.PaperReferral?.RegNumber ?? o.ReferrerNumber, ReferralStatus = o.Referral?.Status?.Caption, ReferrerOrganizationName = o.ReferrerOrganizationName, ReferrerDoctorName = o.ReferrerDoctorName ?? (o.ReferralType == ReferralTypes.Internal ? o.Doctor?.Caption : null), ClinicalNotes = o.ClinicalNotes,
         IsPregnant = o.IsPregnant, PregnancyWeek = o.PregnancyWeek, MenstrualPhase = o.MenstrualPhase, Icd10Code = o.Icd10Code, TotalPrice = o.TotalPrice,
         CreatedById = o.CreatedById, CreatedOn = o.CreatedOn, CompletedAt = o.CompletedAt, ReleasedAt = o.ReleasedAt, VerifyToken = o.VerifyToken, CancelReason = o.CancelReason,

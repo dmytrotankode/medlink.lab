@@ -36,7 +36,14 @@ const mutations = {
   SET_API_OFFLINE (s, v) { s.apiOffline = !!v; },
   SET_LAST_ERROR (s, v) { s.lastError = v; },
   SET_REFRESHING (s, v) { s.refreshing = v; },
-  SET_REFRESHED (s) { s.lastRefreshAt = new Date().toISOString(); }
+  SET_REFRESHED (s) { s.lastRefreshAt = new Date().toISOString(); },
+  RESET (s) {
+    s.summary = { pending: 0, needsReview: 0, panic: 0, cito: 0, autoVerifiedToday: 0 };
+    s.connectors = [];
+    s.analyzers = [];
+    s.activeLockouts = [];
+    s.lastRefreshAt = null;
+  }
 };
 
 const actions = {
@@ -60,6 +67,10 @@ const actions = {
     if (pollTimer) return;
     dispatch('refreshStatus');
     pollTimer = setInterval(() => dispatch('refreshStatus'), POLL_MS);
+  },
+
+  reset ({ commit }) {
+    commit('RESET');
   },
 
   stopPolling () {

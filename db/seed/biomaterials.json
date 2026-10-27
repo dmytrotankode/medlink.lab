@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "code": "SERUM",
+    "name": "Сироватка крові",
+    "defaultContainer": "Пробірка із гелем",
+    "stabilityHours": 48,
+    "temperatureRegime": "+2..+8°C"
+  },
+  {
+    "id": 2,
+    "code": "WB_EDTA",
+    "name": "Цільна кров (EDTA)",
+    "defaultContainer": "Пробірка EDTA",
+    "stabilityHours": 24,
+    "temperatureRegime": "+2..+8°C"
+  },
+  {
+    "id": 3,
+    "code": "PLASMA_CIT",
+    "name": "Плазма (цитрат)",
+    "defaultContainer": "Пробірка цитрат",
+    "stabilityHours": 4,
+    "temperatureRegime": "+15..+25°C"
+  },
+  {
+    "id": 4,
+    "code": "URINE",
+    "name": "Сеча",
+    "defaultContainer": "Контейнер для сечі",
+    "stabilityHours": 4,
+    "temperatureRegime": "+2..+8°C"
+  },
+  {
+    "id": 5,
+    "code": "URINE_STERILE",
+    "name": "Сеча (стерильна)",
+    "defaultContainer": "Стерильний контейнер",
+    "stabilityHours": 2,
+    "temperatureRegime": "+2..+8°C"
+  }
+]

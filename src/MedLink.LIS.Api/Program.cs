@@ -1,5 +1,5 @@
 // =============================================================================
-// MedLink LIS 4.0 — ASP.NET Core 8 Web API (SQLite, EF Core 8). Автентифікація та профілі:
+// MedLink LIS 4.0 — ASP.NET Core 8 Web API (PostgreSQL, EF Core 8). Автентифікація та профілі:
 // гібридний JWT/introspection + Redis, ApiAuthorizationFilter на всіх контролерах.
 // =============================================================================
 using System.Text.Json.Serialization;
@@ -16,23 +16,18 @@ using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
 using MedLink.LIS.Api.Services.ApplicationServices;
 using MedLink.LIS.Api.Services.Parsing;
+using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// --- База даних: SQLite (Database:SqlitePath, типово App_Data/medlink_lis.db відносно content root) ---
-// Шлях обчислюється ліниво з IConfiguration контейнера, щоб перевизначення (WebApplicationFactory у тестах) застосовувались
-static string ResolveSqlitePath(IConfiguration cfg, IHostEnvironment env)
-{
-    var path = cfg["Database:SqlitePath"] ?? "App_Data/medlink_lis.db";
-    if (!Path.IsPathRooted(path)) path = Path.Combine(env.ContentRootPath, path);
-    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-    return path;
-}
-builder.Services.AddDbContext<LisDbContext>((sp, o) =>
-    o.UseSqlite($"Data Source={ResolveSqlitePath(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>())}"));
+static string ConnectionString(IConfiguration cfg) => cfg.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+builder.Services.AddSingleton<ITenantContext, TenantContext>();
+builder.Services.AddSingleton<IDivisionContext, DivisionContext>();
+builder.Services.AddDbContext<LisDbContext>((sp, o) => o.UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>())));
 
 builder.Services.AddMemoryCache();
 builder.Services.AddStackExchangeRedisCache(o => o.Configuration = builder.Configuration.GetConnectionString("Redis"));
@@ -148,19 +143,21 @@ if (ddlArg >= 0)
     return;
 }
 
-// --- Створення схеми та сід (ідемпотентно, лише порожні таблиці) ---
+// --- Сід (ідемпотентно, лише порожні таблиці) ---
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-    var legacyBackup = await SchemaUpgrader.BackupIfIncompatibleAsync(db);
-    if (legacyBackup != null) app.Logger.LogWarning("БД попередньої структури (до вирівнювання з MedLink) збережено як {Backup}; створюється нова БД", legacyBackup);
-    await db.Database.EnsureCreatedAsync();
-    foreach (var change in await SchemaUpgrader.UpgradeAsync(db)) app.Logger.LogWarning("Оновлення схеми БД: {Sql}", change);
-    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
-    await scope.ServiceProvider.GetRequiredService<SeedService>().SeedAsync();
+    var seedDb = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+    var tenantIds = await seedDb.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync();
+    var seedTenantId = tenantIds.Count switch
+    {
+        1 => tenantIds[0],
+        0 => MedLink.LIS.Api.Data.Entities.UuidV7.New(),
+        _ => throw new InvalidOperationException($"tn_tenant: очікувався один рядок, знайдено {tenantIds.Count}")
+    };
+    await seedDb.RunAsTenantAsync(seedTenantId, () => scope.ServiceProvider.GetRequiredService<SeedService>().SeedAsync());
     if (app.Configuration.GetValue<bool?>("Lab:SeedDemoData") ?? true)
     {
-        try { await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync(); }
+        try { await seedDb.RunAsTenantAsync(seedTenantId, () => scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync()); }
         catch (Exception ex) { app.Logger.LogError(ex, "Помилка створення демо-даних"); }
     }
 }
@@ -174,6 +171,7 @@ app.UseRouting();
 app.UseCors(CorsPolicyName(app.Configuration));
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseMiddleware<CurrentEmployeeMiddleware>();
 app.MapControllers();
 
@@ -210,8 +208,9 @@ app.MapFallback(async ctx =>
     else { ctx.Response.StatusCode = 404; await ctx.Response.WriteAsync("Фронтенд не зібрано (wwwroot/index.html відсутній)"); }
 });
 
-app.Logger.LogInformation("MedLink LIS 4.0 API запущено. Swagger: /swagger · БД: {Db}", ResolveSqlitePath(app.Configuration, app.Environment));
-app.Run();
+var dbConnection = new Npgsql.NpgsqlConnectionStringBuilder(ConnectionString(app.Configuration));
+app.Logger.LogInformation("MedLink LIS 4.0 API запущено. Swagger: /swagger · БД: {Db}", $"{dbConnection.Host}:{dbConnection.Port}/{dbConnection.Database}");
+await app.RunAsync();
 
 static string CorsPolicyName(IConfiguration cfg) => cfg.GetValue<string>("Cors:PolicyName") ?? "Default";
 

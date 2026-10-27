@@ -1,6 +1,7 @@
 // Матриця замовлення для лікарів/медсестер: тести та профілі за секціями й категоріями (для чекбокс-сітки) + обрані набори
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +30,7 @@ public sealed class OrderMatrixService
     {
         var tests = await _db.Tests.AsNoTracking().Include(t => t.BiomaterialType).Include(t => t.TubeType).Include(t => t.LabSection).ThenInclude(s => s!.Department)
             .Where(t => includeInactive || t.IsActive).OrderBy(t => t.Category).ThenBy(t => t.Code).ToListAsync();
-        var profiles = await _db.Profiles.AsNoTracking().Include(p => p.Items).ThenInclude(i => i.Test).Include(p => p.OrganizationService).Include(p => p.EhealthService).Where(p => includeInactive || p.IsActive).OrderBy(p => p.Name).ToListAsync();
+        var profiles = await _db.Profiles.AsNoTracking().Include(p => p.Items).ThenInclude(i => i.Test).Include(p => p.EhealthService).Where(p => includeInactive || p.IsActive).OrderBy(p => p.Name).ToListAsync();
         var sections = await _db.Sections.AsNoTracking().Include(s => s.Department).Where(s => s.IsActive).OrderBy(s => s.Name).ToListAsync();
         var bm = await _db.BiomaterialTypes.AsNoTracking().ToDictionaryAsync(b => b.Id, b => b.Name);
         var tubes = await _db.TubeTypes.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t);
@@ -49,15 +50,15 @@ public sealed class OrderMatrixService
                 id = p.Id, code = p.Code, name = p.Name, shortName = (string?)null, isProfile = true, category = p.Category, labSectionId = section?.Id, labSectionName = section?.Name,
                 biomaterial = p.DefaultBiomaterialTypeId.HasValue && bm.TryGetValue(p.DefaultBiomaterialTypeId.Value, out var b) ? b : null,
                 tubeColor = p.DefaultTubeTypeId.HasValue && tubes.TryGetValue(p.DefaultTubeTypeId.Value, out var tb) ? tb.ColorCode : null, tubeName = p.DefaultTubeTypeId.HasValue && tubes.TryGetValue(p.DefaultTubeTypeId.Value, out var tn) ? tn.Name : null,
-                price = p.OrganizationService?.Price ?? p.Price, tatHours = (int?)p.TurnaroundHours, unit = (string?)null, resultType = "PROFILE",
+                price = p.Price, tatHours = (int?)p.TurnaroundHours, unit = (string?)null, resultType = "PROFILE",
                 memberTestCodes = p.Items.OrderBy(i => i.DisplayOrder).Select(i => i.Test?.Code ?? "").Where(c => c != "").ToArray(), isActive = p.IsActive,
-                organizationServiceId = p.OrganizationServiceId, ehealthServiceCode = p.EhealthService?.Code, fastingRequired = p.FastingRequired
+                organizationServiceId = (string?)null, ehealthServiceCode = p.EhealthService?.Code, fastingRequired = p.FastingRequired
             };
         }
 
         var groups = sections.Select(s => new
         {
-            sectionId = s.Id, sectionCode = s.Code, sectionName = s.Name, sectionType = s.SectionType, departmentId = s.DepartmentId, departmentName = s.Department?.Caption,
+            sectionId = s.Id, sectionCode = s.Code, sectionName = s.Name, sectionType = s.SectionType, departmentId = s.DepartmentId, departmentName = s.Department?.Name,
             categories = tests.Where(t => t.LabSectionId == s.Id).GroupBy(t => t.Category).Select(g => new
             {
                 category = g.Key,
@@ -86,8 +87,8 @@ public sealed class OrderMatrixService
     public async Task<List<object>> SaveFavoritesAsync(string? employeeId, List<FavoriteSetRequest> sets)
     {
         var emp = string.IsNullOrWhiteSpace(employeeId) ? _current.EmployeeId : employeeId;
-        if (emp != _current.EmployeeId) _policy.Require("Редагування обраних іншого співробітника", LabRoles.Admin);
-        else _policy.Require("Збереження обраних наборів", LabRoles.All);
+        if (emp != _current.EmployeeId) _policy.Require(nameof(ApplicationOperations.FavoritesEditOther));
+        else _policy.Require(nameof(ApplicationOperations.FavoritesSave));
         var existing = await _db.OrderFavorites.Where(f => f.EmployeeId == emp).ToListAsync();
         var keep = new HashSet<string>();
         var order = 0;
@@ -110,7 +111,7 @@ public sealed class OrderMatrixService
     public async Task DeleteFavoriteAsync(string id)
     {
         var f = await _db.OrderFavorites.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Обраний набір", id);
-        if (f.EmployeeId != _current.EmployeeId) _policy.Require("Видалення обраних іншого співробітника", LabRoles.Admin);
+        if (f.EmployeeId != _current.EmployeeId) _policy.Require(nameof(ApplicationOperations.FavoritesDeleteOther));
         _db.OrderFavorites.Remove(f);
         _audit.Log("DELETE", "lab_order_favorite", id, new { f.Name }, null);
         await _db.SaveChangesAsync();

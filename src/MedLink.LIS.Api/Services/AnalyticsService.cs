@@ -1,7 +1,10 @@
 // Аналітика: TAT (медіана/P90 за етапами, профілями, CITO, SLA), обсяги, експорт XLSX
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using ClosedXML.Excel;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Core.Clinical;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +13,13 @@ namespace MedLink.LIS.Api.Services;
 
 public sealed class AnalyticsService
 {
+    private static readonly string[] ResultAuditEntities = { "lab_test_result", "lab_panic_call", "lab_unmatched_result", "lab_culture_order", "lab_isolate", "lab_susceptibility_result", "lab_order_attachment" };
+    private const string TestAuditEntity = "lab_order_test";
+    private static readonly string[] OrderAuditEntities = { "lab_order", "lab_order_sample", "lab_sample_stage_event", "lab_send_out", "lab_send_out_item", "ehe_incoming_medical_referral" };
+    private static readonly string[] FreeTextKeys = { "reason", "comment", "note", "notes", "description" };
     private readonly LisDbContext _db;
-    public AnalyticsService(LisDbContext db) => _db = db;
+    private readonly IRolePolicy _policy;
+    public AnalyticsService(LisDbContext db, IRolePolicy policy) { _db = db; _policy = policy; }
 
     private sealed record OrderTat(string OrderId, string OrderNumber, bool Cito, string? ProfileId, string? ProfileName, int SlaHours, TatBreakdown Tat);
 
@@ -88,13 +96,23 @@ public sealed class AnalyticsService
             "department" => tests.GroupBy(x => x.Order!.DepartmentId ?? "—"),
             _ => tests.GroupBy(x => x.Profile?.Name ?? "Окремі тести")
         };
-        var rows = groups.Select(g => new
+        var canReadResults = DtoMapper.CanReadResults(_policy);
+        var rows = groups.OrderByDescending(g => g.Count()).Select(g =>
         {
-            key = g.Key, tests = g.Count(), orders = g.Select(x => x.OrderId).Distinct().Count(), resulted = g.Count(x => x.Result != null),
-            verified = g.Count(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)), autoVerified = g.Count(x => x.Result?.IsAutoVerified == true),
-            critical = g.Count(x => x.Result != null && ResultFlags.IsCritical(x.Result.Flag)), abnormal = g.Count(x => x.Result != null && ResultFlags.IsAbnormal(x.Result.Flag)),
-            cito = g.Count(x => x.Order!.IsUrgentCito), revenue = g.Where(x => x.ProfileId == null).Sum(x => (decimal?)0) ?? 0
-        }).OrderByDescending(r => r.tests).ToList();
+            var row = new Dictionary<string, object>
+            {
+                ["key"] = g.Key, ["tests"] = g.Count(), ["orders"] = g.Select(x => x.OrderId).Distinct().Count(), ["resulted"] = g.Count(x => x.Result != null),
+                ["verified"] = g.Count(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)), ["autoVerified"] = g.Count(x => x.Result?.IsAutoVerified == true)
+            };
+            if (canReadResults)
+            {
+                row["critical"] = g.Count(x => x.Result != null && ResultFlags.IsCritical(x.Result.Flag));
+                row["abnormal"] = g.Count(x => x.Result != null && ResultFlags.IsAbnormal(x.Result.Flag));
+            }
+            row["cito"] = g.Count(x => x.Order!.IsUrgentCito);
+            row["revenue"] = g.Where(x => x.ProfileId == null).Sum(x => (decimal?)0) ?? 0;
+            return row;
+        }).ToList();
         var revenue = await _db.Orders.AsNoTracking().Where(o => o.OrderDatetime >= f && o.OrderDatetime <= t && o.Status != OrderStatuses.Cancelled).SumAsync(o => o.TotalPrice);
         return new { from = f, to = t, groupBy, totalTests = tests.Count, totalOrders = tests.Select(x => x.OrderId).Distinct().Count(), totalRevenue = revenue, rows };
     }
@@ -128,14 +146,19 @@ public sealed class AnalyticsService
                 var ws = wb.AddWorksheet("Обсяги");
                 var tests = await _db.OrderTests.AsNoTracking().Include(x => x.Order).Include(x => x.Profile).Include(x => x.Result).ThenInclude(r => r!.Analyzer)
                     .Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled).ToListAsync();
-                var headers = new[] { "Профіль", "Тест", "Кількість", "З результатом", "Верифіковано", "Автоверифіковано", "Критичних", "CITO" };
+                var canReadResults = DtoMapper.CanReadResults(_policy);
+                var headers = canReadResults
+                    ? new[] { "Профіль", "Тест", "Кількість", "З результатом", "Верифіковано", "Автоверифіковано", "Критичних", "CITO" }
+                    : new[] { "Профіль", "Тест", "Кількість", "З результатом", "Верифіковано", "Автоверифіковано", "CITO" };
                 for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
                 var row = 2;
                 foreach (var g in tests.GroupBy(x => new { profile = x.Profile?.Name ?? "Окремі тести", x.TestCode }).OrderBy(g => g.Key.profile).ThenBy(g => g.Key.TestCode))
                 {
-                    ws.Cell(row, 1).Value = g.Key.profile; ws.Cell(row, 2).Value = g.Key.TestCode; ws.Cell(row, 3).Value = g.Count(); ws.Cell(row, 4).Value = g.Count(x => x.Result != null);
-                    ws.Cell(row, 5).Value = g.Count(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)); ws.Cell(row, 6).Value = g.Count(x => x.Result?.IsAutoVerified == true);
-                    ws.Cell(row, 7).Value = g.Count(x => x.Result != null && ResultFlags.IsCritical(x.Result.Flag)); ws.Cell(row, 8).Value = g.Count(x => x.Order!.IsUrgentCito);
+                    var c = 1;
+                    ws.Cell(row, c++).Value = g.Key.profile; ws.Cell(row, c++).Value = g.Key.TestCode; ws.Cell(row, c++).Value = g.Count(); ws.Cell(row, c++).Value = g.Count(x => x.Result != null);
+                    ws.Cell(row, c++).Value = g.Count(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)); ws.Cell(row, c++).Value = g.Count(x => x.Result?.IsAutoVerified == true);
+                    if (canReadResults) ws.Cell(row, c++).Value = g.Count(x => x.Result != null && ResultFlags.IsCritical(x.Result.Flag));
+                    ws.Cell(row, c).Value = g.Count(x => x.Order!.IsUrgentCito);
                     row++;
                 }
                 break;
@@ -168,7 +191,7 @@ public sealed class AnalyticsService
                 {
                     ws.Cell(row, 1).Value = o.OrderNumber; ws.Cell(row, 2).Value = o.OrderDatetime; ws.Cell(row, 3).Value = o.Patient?.Caption ?? ""; ws.Cell(row, 4).Value = o.Patient?.Gender ?? "";
                     if (o.Patient?.Birthday != null) ws.Cell(row, 5).Value = o.Patient.Birthday.Value;
-                    ws.Cell(row, 6).Value = o.Department?.Caption ?? ""; ws.Cell(row, 7).Value = o.Status; ws.Cell(row, 8).Value = o.IsUrgentCito ? "Так" : ""; ws.Cell(row, 9).Value = o.Tests.Count; ws.Cell(row, 10).Value = o.TotalPrice;
+                    ws.Cell(row, 6).Value = o.Department?.Name ?? ""; ws.Cell(row, 7).Value = o.Status; ws.Cell(row, 8).Value = o.IsUrgentCito ? "Так" : ""; ws.Cell(row, 9).Value = o.Tests.Count; ws.Cell(row, 10).Value = o.TotalPrice;
                     row++;
                 }
                 break;
@@ -189,6 +212,60 @@ public sealed class AnalyticsService
         if (!string.IsNullOrWhiteSpace(action)) q = q.Where(a => a.Action == action);
         if (from.HasValue) q = q.Where(a => a.At >= from.Value);
         if (to.HasValue) q = q.Where(a => a.At <= to.Value);
-        return await q.OrderByDescending(a => a.At).ToPagedAsync(paging);
+        var page = await q.OrderByDescending(a => a.At).ToPagedAsync(paging);
+        if (!DtoMapper.CanReadResults(_policy))
+            foreach (var a in page.Items) HideResultContent(a);
+        return page;
+    }
+
+    private static void HideResultContent(LabAuditLog a)
+    {
+        if (ResultAuditEntities.Contains(a.Entity))
+        {
+            a.BeforeJson = null; a.AfterJson = null; a.Comment = null;
+        }
+        else if (a.Entity == TestAuditEntity)
+        {
+            a.BeforeJson = StatusOnly(a.BeforeJson); a.AfterJson = StatusOnly(a.AfterJson); a.Comment = null;
+        }
+        else if (OrderAuditEntities.Contains(a.Entity))
+        {
+            a.BeforeJson = WithoutFreeText(a.BeforeJson); a.AfterJson = WithoutFreeText(a.AfterJson); a.Comment = null;
+        }
+    }
+
+    private static JsonNode? ParseOrNull(string json)
+    {
+        try { return JsonNode.Parse(json); }
+        catch (JsonException) { return null; }
+    }
+
+    private static string? StatusOnly(string? json)
+    {
+        if (string.IsNullOrEmpty(json) || ParseOrNull(json) is not JsonObject source) return null;
+        var kept = new JsonObject();
+        foreach (var (key, value) in source.Where(p => string.Equals(p.Key, "status", StringComparison.OrdinalIgnoreCase)).ToList())
+            kept[key] = value?.DeepClone();
+        return kept.Count == 0 ? null : kept.ToJsonString();
+    }
+
+    private static string? WithoutFreeText(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return json;
+        var node = ParseOrNull(json);
+        if (node == null) return null;
+        RemoveFreeText(node);
+        return node.ToJsonString();
+    }
+
+    private static void RemoveFreeText(JsonNode? node)
+    {
+        if (node is JsonObject o)
+        {
+            foreach (var key in o.Select(p => p.Key).Where(k => FreeTextKeys.Contains(k, StringComparer.OrdinalIgnoreCase)).ToList()) o.Remove(key);
+            foreach (var (_, value) in o) RemoveFreeText(value);
+        }
+        else if (node is JsonArray arr)
+            foreach (var item in arr) RemoveFreeText(item);
     }
 }

@@ -1,7 +1,9 @@
 // Глобальна обробка винятків у форматі RFC 7807
 using System.Text.Json;
+using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace MedLink.LIS.Api.Infrastructure;
 
@@ -27,6 +29,14 @@ public sealed class ProblemDetailsMiddleware
         {
             await WriteAsync(context, ex.StatusCode, ex.Title, ex.Message, ex.Errors);
         }
+        catch (Exception ex) when (Find<TenantNotSetException>(ex) != null || Find<PostgresException>(ex)?.SqlState == PostgresErrorCodes.UndefinedObject)
+        {
+            await WriteAsync(context, 400, TenantRequiredTitle, new TenantNotSetException().Message, null, TenantRequiredCode);
+        }
+        catch (Exception ex) when (Find<TenantMismatchException>(ex) != null || Find<DepartmentNotAllowedException>(ex) != null || IsRowLevelSecurityViolation(ex))
+        {
+            await WriteAsync(context, 404, NotFoundTitle, NotFoundDetail, null);
+        }
         catch (DbUpdateException ex)
         {
             _logger.LogWarning(ex, "Помилка збереження у БД");
@@ -39,7 +49,21 @@ public sealed class ProblemDetailsMiddleware
         }
     }
 
-    private static async Task WriteAsync(HttpContext ctx, int status, string title, string detail, IDictionary<string, string[]>? errors)
+    public const string TenantRequiredTitle = "Організацію не визначено";
+    public const string TenantRequiredCode = "tenant_required";
+    public const string NotFoundTitle = "Не знайдено";
+    public const string NotFoundDetail = "Об'єкт не знайдено";
+
+    private static T? Find<T>(Exception? ex) where T : Exception
+    {
+        for (; ex != null; ex = ex.InnerException)
+            if (ex is T match) return match;
+        return null;
+    }
+
+    private static bool IsRowLevelSecurityViolation(Exception ex) => Find<PostgresException>(ex)?.SqlState == PostgresErrorCodes.InsufficientPrivilege;
+
+    private static async Task WriteAsync(HttpContext ctx, int status, string title, string detail, IDictionary<string, string[]>? errors, string? code = null)
     {
         if (ctx.Response.HasStarted) return;
         ctx.Response.Clear();
@@ -53,6 +77,7 @@ public sealed class ProblemDetailsMiddleware
             Detail = detail,
             Instance = ctx.Request.Path
         };
+        if (code != null) pd.Extensions["code"] = code;
         if (errors != null) pd.Extensions["errors"] = errors;
         pd.Extensions["traceId"] = ctx.TraceIdentifier;
         await ctx.Response.WriteAsync(JsonSerializer.Serialize(pd, JsonOptions));

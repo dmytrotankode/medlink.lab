@@ -43,7 +43,6 @@ public sealed class SusceptibilityRequest
 
 public sealed class MicrobiologyService
 {
-    private static readonly string[] Roles = { LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician };
     private readonly LisDbContext _db;
     private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
@@ -85,7 +84,6 @@ public sealed class MicrobiologyService
 
     public async Task<object> CreateAsync(CultureRequest req)
     {
-        _policy.Require("Створення посіву", Roles);
         if (string.IsNullOrWhiteSpace(req.OrderTestId)) throw ValidationException.Field("orderTestId", "Вкажіть тест замовлення (посів)");
         var test = await _db.OrderTests.Include(t => t.Order).FirstOrDefaultAsync(t => t.Id == req.OrderTestId) ?? throw NotFoundException.For("Тест замовлення", req.OrderTestId);
         if (await _db.Cultures.AnyAsync(c => c.OrderTestId == test.Id && c.RecordState != RecordStates.Deleted)) throw new ConflictException("Для цього тесту посів уже створено");
@@ -257,7 +255,7 @@ public sealed class MicrobiologyService
     public async Task<string> ReportHtmlAsync(string id)
     {
         var c = await LoadAsync(id);
-        var lab = await _db.Settings.AsNoTracking().FirstOrDefaultAsync();
+        var lab = await _db.LabSettingsAsync();
         var sb = new System.Text.StringBuilder();
         string H(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
         sb.Append("<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><title>Бактеріологічне дослідження</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:20mm}h1{font-size:16px;color:#4274A7}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #999;padding:4px 6px}th{background:#eef}.S{color:#15803d;font-weight:bold}.I{color:#b45309;font-weight:bold}.R{color:#b91c1c;font-weight:bold}.alert{background:#fee2e2;padding:6px;border:1px solid #b91c1c}@page{size:A4}</style></head><body>");

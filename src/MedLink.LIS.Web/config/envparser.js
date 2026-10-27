@@ -1,6 +1,6 @@
 module.exports = function (ctx) {
   const isDev = !!(ctx && ctx.dev);
-  const devPort = Number(process.env.LAB_DEV_PORT) || 8082;
+  const devPort = Number(process.env.LAB_DEV_PORT) || 8085;
   const LAB_ORIGIN = (process.env.LAB_ORIGIN || (isDev ? `http://localhost:${devPort}` : 'http://localhost:5055')).replace(/\/$/, '');
   const BASE_ID_URI = (process.env.OIDC_AUTHORITY || 'https://localhost:5001').replace(/\/$/, '');
 

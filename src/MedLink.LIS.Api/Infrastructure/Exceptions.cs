@@ -38,6 +38,11 @@ public sealed class ForbiddenException : LisException
     public ForbiddenException(string detail) : base(403, "Дія заборонена для ролі", detail) { }
 }
 
+public sealed class OperationDeniedException : LisException
+{
+    public OperationDeniedException(string detail) : base(403, Filters.ApiAuthorizationFilter.OperationDeniedTitle, detail) { }
+}
+
 public sealed class ForbiddenConnectorException : LisException
 {
     public ForbiddenConnectorException(string detail) : base(401, "Коннектор не авторизований", detail) { }

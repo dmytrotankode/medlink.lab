@@ -66,7 +66,7 @@
 import OrderActionsBar from '../../../components/orders/OrderActionsBar.vue';
 import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber } from '../../../utils/format';
-import { resolveActions } from '../../../utils/orderActions';
+import { resolveActions, allowedActionsOf } from '../../../utils/orderActions';
 
 export default {
   name: 'WorklistDetail',
@@ -84,7 +84,7 @@ export default {
     valueClass () { return this.row && this.row.value !== null && this.row.value !== undefined ? flagMeta(this.row.flag || 'NONE').css : 'val-empty'; },
     orderStatus () { return (this.order && this.order.status) || (this.row && this.row.orderStatus) || ''; },
     resolved () {
-      if (this.row && Array.isArray(this.row.allowedActions)) return { actions: this.row.allowedActions, source: 'api' };
+      if (this.row && Array.isArray(this.row.allowedActions)) return { actions: allowedActionsOf(this.row), source: 'api' };
       return resolveActions(this.order || { status: this.orderStatus || 'IN_PROGRESS' }, null);
     },
     actions () { return this.resolved.actions; },

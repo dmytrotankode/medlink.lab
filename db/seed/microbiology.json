@@ -1,0 +1,244 @@
+{
+  "organisms": [
+    {
+      "id": 1,
+      "code": "ECOL",
+      "latinName": "Escherichia coli",
+      "commonName": "Кишкова паличка",
+      "kingdom": "BACTERIA",
+      "gramStain": "NEGATIVE",
+      "morphology": "ROD",
+      "isPathogen": true
+    },
+    {
+      "id": 2,
+      "code": "KPNE",
+      "latinName": "Klebsiella pneumoniae",
+      "commonName": "Клебсієла",
+      "kingdom": "BACTERIA",
+      "gramStain": "NEGATIVE",
+      "morphology": "ROD",
+      "isPathogen": true
+    },
+    {
+      "id": 3,
+      "code": "SAUR",
+      "latinName": "Staphylococcus aureus",
+      "commonName": "Золотистий стафілокок",
+      "kingdom": "BACTERIA",
+      "gramStain": "POSITIVE",
+      "morphology": "COCCI",
+      "isPathogen": true
+    },
+    {
+      "id": 4,
+      "code": "PAER",
+      "latinName": "Pseudomonas aeruginosa",
+      "commonName": "Синьогнійна паличка",
+      "kingdom": "BACTERIA",
+      "gramStain": "NEGATIVE",
+      "morphology": "ROD",
+      "isPathogen": true
+    },
+    {
+      "id": 5,
+      "code": "ENFA",
+      "latinName": "Enterococcus faecalis",
+      "commonName": "Ентерокок",
+      "kingdom": "BACTERIA",
+      "gramStain": "POSITIVE",
+      "morphology": "COCCI",
+      "isPathogen": true
+    },
+    {
+      "id": 6,
+      "code": "PMIR",
+      "latinName": "Proteus mirabilis",
+      "commonName": "Протей",
+      "kingdom": "BACTERIA",
+      "gramStain": "NEGATIVE",
+      "morphology": "ROD",
+      "isPathogen": true
+    },
+    {
+      "id": 7,
+      "code": "ABAU",
+      "latinName": "Acinetobacter baumannii",
+      "commonName": "Ацинетобактер",
+      "kingdom": "BACTERIA",
+      "gramStain": "NEGATIVE",
+      "morphology": "COCCOBACILLI",
+      "isPathogen": true
+    },
+    {
+      "id": 8,
+      "code": "SEPI",
+      "latinName": "Staphylococcus epidermidis",
+      "commonName": "Епідермальний стафілокок",
+      "kingdom": "BACTERIA",
+      "gramStain": "POSITIVE",
+      "morphology": "COCCI",
+      "isPathogen": true
+    },
+    {
+      "id": 9,
+      "code": "CALB",
+      "latinName": "Candida albicans",
+      "commonName": "Кандида",
+      "kingdom": "FUNGI",
+      "gramStain": null,
+      "morphology": "YEAST",
+      "isPathogen": true
+    }
+  ],
+  "antibiotics": [
+    {
+      "id": 1,
+      "code": "CIP",
+      "name": "Ципрофлоксацин",
+      "groupName": "Фторхінолони",
+      "atcCode": "J01MA02",
+      "eucastCode": "CIP"
+    },
+    {
+      "id": 2,
+      "code": "CTX",
+      "name": "Цефотаксим",
+      "groupName": "Цефалоспорини",
+      "atcCode": "J01DD01",
+      "eucastCode": "CTX"
+    },
+    {
+      "id": 3,
+      "code": "CAZ",
+      "name": "Цефтазидим",
+      "groupName": "Цефалоспорини",
+      "atcCode": "J01DD02",
+      "eucastCode": "CAZ"
+    },
+    {
+      "id": 4,
+      "code": "MEM",
+      "name": "Меропенем",
+      "groupName": "Карбапенеми",
+      "atcCode": "J01DH02",
+      "eucastCode": "MEM"
+    },
+    {
+      "id": 5,
+      "code": "NIT",
+      "name": "Нітрофурантоїн",
+      "groupName": "Нітрофурани",
+      "atcCode": "J01XE01",
+      "eucastCode": "NIT"
+    },
+    {
+      "id": 6,
+      "code": "GEN",
+      "name": "Гентаміцин",
+      "groupName": "Аміноглікозиди",
+      "atcCode": "J01GB03",
+      "eucastCode": "GEN"
+    },
+    {
+      "id": 7,
+      "code": "AMP",
+      "name": "Ампіцилін",
+      "groupName": "Пеніциліни",
+      "atcCode": "J01CA01",
+      "eucastCode": "AMP"
+    },
+    {
+      "id": 8,
+      "code": "AMC",
+      "name": "Амоксицилін/клавуланат",
+      "groupName": "Пеніциліни",
+      "atcCode": "J01CR02",
+      "eucastCode": "AMC"
+    },
+    {
+      "id": 9,
+      "code": "TZP",
+      "name": "Піперацилін/тазобактам",
+      "groupName": "Пеніциліни",
+      "atcCode": "J01CR05",
+      "eucastCode": "TZP"
+    },
+    {
+      "id": 10,
+      "code": "CRO",
+      "name": "Цефтріаксон",
+      "groupName": "Цефалоспорини",
+      "atcCode": "J01DD04",
+      "eucastCode": "CRO"
+    },
+    {
+      "id": 11,
+      "code": "SXT",
+      "name": "Ко-тримоксазол",
+      "groupName": "Сульфаніламіди",
+      "atcCode": "J01EE01",
+      "eucastCode": "SXT"
+    },
+    {
+      "id": 12,
+      "code": "FOS",
+      "name": "Фосфоміцин",
+      "groupName": "Інші",
+      "atcCode": "J01XX01",
+      "eucastCode": "FOS"
+    },
+    {
+      "id": 13,
+      "code": "LVX",
+      "name": "Левофлоксацин",
+      "groupName": "Фторхінолони",
+      "atcCode": "J01MA12",
+      "eucastCode": "LVX"
+    }
+  ],
+  "breakpoints": [
+    {
+      "organismCode": "ECOL",
+      "antibioticCode": "CIP",
+      "eucastVersion": "v14.0_2024",
+      "zoneSusceptibleGe": 25,
+      "zoneResistantLt": 22
+    },
+    {
+      "organismCode": "ECOL",
+      "antibioticCode": "CTX",
+      "eucastVersion": "v14.0_2024",
+      "zoneSusceptibleGe": 20,
+      "zoneResistantLt": 17
+    },
+    {
+      "organismCode": "ECOL",
+      "antibioticCode": "CAZ",
+      "eucastVersion": "v14.0_2024",
+      "zoneSusceptibleGe": 22,
+      "zoneResistantLt": 19
+    },
+    {
+      "organismCode": "ECOL",
+      "antibioticCode": "MEM",
+      "eucastVersion": "v14.0_2024",
+      "zoneSusceptibleGe": 22,
+      "zoneResistantLt": 16
+    },
+    {
+      "organismCode": "ECOL",
+      "antibioticCode": "NIT",
+      "eucastVersion": "v14.0_2024",
+      "zoneSusceptibleGe": 11,
+      "zoneResistantLt": 11
+    },
+    {
+      "organismCode": "ECOL",
+      "antibioticCode": "GEN",
+      "eucastVersion": "v14.0_2024",
+      "zoneSusceptibleGe": 17,
+      "zoneResistantLt": 17
+    }
+  ]
+}

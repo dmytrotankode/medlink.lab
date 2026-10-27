@@ -1,0 +1,83 @@
+[
+  {
+    "id": 1,
+    "code": "SERUM_GEL",
+    "name": "Сироватка з гелем (жовта)",
+    "colorCode": "#E8C547",
+    "anticoagulant": null,
+    "volumeMl": 5.0,
+    "orderOfDrawIndex": 3,
+    "inversionsCount": 5,
+    "usableVolumeMl": 1.2
+  },
+  {
+    "id": 2,
+    "code": "EDTA_CBC",
+    "name": "EDTA (фіолетова)",
+    "colorCode": "#8E5BB5",
+    "anticoagulant": "EDTA K2",
+    "volumeMl": 3.0,
+    "orderOfDrawIndex": 5,
+    "inversionsCount": 8
+  },
+  {
+    "id": 3,
+    "code": "CITRATE",
+    "name": "Цитрат натрію (блакитна)",
+    "colorCode": "#4A90D9",
+    "anticoagulant": "Цитрат 3.2%",
+    "volumeMl": 2.7,
+    "orderOfDrawIndex": 2,
+    "inversionsCount": 3
+  },
+  {
+    "id": 4,
+    "code": "URINE_CONTAINER",
+    "name": "Контейнер для сечі",
+    "colorCode": "#F5F5F5",
+    "anticoagulant": null,
+    "volumeMl": 10.0,
+    "orderOfDrawIndex": 99,
+    "inversionsCount": 0
+  },
+  {
+    "id": 5,
+    "code": "URINE_STERILE",
+    "name": "Стерильний контейнер",
+    "colorCode": "#E0F2F1",
+    "anticoagulant": null,
+    "volumeMl": 10.0,
+    "orderOfDrawIndex": 99,
+    "inversionsCount": 0
+  },
+  {
+    "id": 6,
+    "code": "FLUORIDE",
+    "name": "Фторид натрію (сіра)",
+    "colorCode": "#9E9E9E",
+    "anticoagulant": "NaF/оксалат",
+    "volumeMl": 2.0,
+    "orderOfDrawIndex": 6,
+    "inversionsCount": 8
+  },
+  {
+    "id": 7,
+    "code": "HEPARIN",
+    "name": "Гепарин (зелена)",
+    "colorCode": "#43A047",
+    "anticoagulant": "Li-гепарин",
+    "volumeMl": 4.0,
+    "orderOfDrawIndex": 4,
+    "inversionsCount": 8
+  },
+  {
+    "id": 8,
+    "code": "STOOL_CONTAINER",
+    "name": "Контейнер для калу",
+    "colorCode": "#8D6E63",
+    "anticoagulant": null,
+    "volumeMl": 30.0,
+    "orderOfDrawIndex": 99,
+    "inversionsCount": 0
+  }
+]

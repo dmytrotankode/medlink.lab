@@ -137,11 +137,14 @@ public sealed class EhealthClient : IEhealthClient
     {
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        db.EhealthExchangeLog.Add(new LabEhealthExchangeLog
+        await db.RunInTenantAsync(async () =>
         {
-            Mode = _options.IsMock ? "MOCK" : "LIVE", Method = method, Url = url, RequestJson = request, StatusCode = status, ResponseJson = response.Length > 8000 ? response[..8000] : response,
-            DurationMs = (int)(DateTime.UtcNow - started).TotalMilliseconds, At = started
+            db.EhealthExchangeLog.Add(new LabEhealthExchangeLog
+            {
+                Mode = _options.IsMock ? "MOCK" : "LIVE", Method = method, Url = url, RequestJson = request, StatusCode = status, ResponseJson = response.Length > 8000 ? response[..8000] : response,
+                DurationMs = (int)(DateTime.UtcNow - started).TotalMilliseconds, At = started
+            });
+            await db.SaveChangesAsync();
         });
-        await db.SaveChangesAsync();
     }
 }

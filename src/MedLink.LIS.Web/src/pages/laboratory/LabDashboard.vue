@@ -52,7 +52,7 @@
       </div>
 
       <!-- Панічні значення без дзвінка -->
-      <div class="col-12 col-lg-6">
+      <div v-if="canReadResults" class="col-12 col-lg-6">
         <div class="medlink-card">
           <div class="medlink-card__title">
             <span><q-icon name="priority_high" color="negative" class="q-mr-xs" />Панічні значення без дзвінка</span>
@@ -176,6 +176,7 @@
 import { mapState } from 'vuex';
 import apiMixin from '../../mixins/apiMixin';
 import { todayIso } from '../../utils/format';
+import { getOperationAccessLevel } from '../../services/securityService';
 
 const STAGE_LABELS = {
   order: 'Замовлення',
@@ -217,13 +218,14 @@ export default {
   computed: {
     ...mapState('laboratory', ['summary', 'connectors', 'analyzers', 'activeLockouts']),
     lockouts () { return this.activeLockouts; },
+    canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     subtitle () {
       const me = this.$store.getters['context/currentEmployee'];
       return me ? `Працюю як: ${me.fullName || me.name}` : 'Операційний стан лабораторії за сьогодні';
     },
     tiles () {
       const s = this.summary || {};
-      return [
+      const tiles = [
         { key: 'pending', label: 'Очікують', value: s.pending || 0, hint: 'тестів у роботі', cls: 'kpi-tile--accent', to: { name: 'lab-workstation' } },
         { key: 'review', label: 'Очікує лікаря', value: s.needsReview || 0, hint: 'на верифікацію', cls: 'kpi-tile--warning', to: { name: 'lab-validation' } },
         { key: 'panic', label: 'Паніка', value: s.panic || 0, hint: 'критичних без дзвінка', cls: 'kpi-tile--negative', to: { name: 'lab-validation', query: { tab: 'panic' } } },
@@ -231,6 +233,7 @@ export default {
         { key: 'auto', label: 'Автоверифіковано', value: s.autoVerifiedToday || 0, hint: 'сьогодні', cls: 'kpi-tile--positive', to: { name: 'lab-workstation', query: { status: 'AUTO_VERIFIED' } } },
         { key: 'lock', label: 'Lockout ВКЯ', value: this.lockouts.length, hint: 'активних блокувань', cls: 'kpi-tile--warning', to: { name: 'lab-qc', query: { tab: 'lockouts' } } }
       ];
+      return this.canReadResults ? tiles : tiles.filter(t => !['pending', 'review', 'panic', 'auto'].includes(t.key));
     }
   },
   created () {
@@ -243,7 +246,7 @@ export default {
       await this.$store.dispatch('laboratory/refreshStatus');
       const results = await Promise.allSettled([
         this.$api.getOrders({ cito: true, pageSize: 8, status: 'NEW,COLLECTED,IN_TRANSIT,RECEIVED,IN_PROGRESS' }),
-        this.$api.panicPending(),
+        this.canReadResults ? this.$api.panicPending() : Promise.resolve([]),
         this.$api.tat({ from: todayIso(), to: todayIso() })
       ]);
       if (results[0].status === 'fulfilled') this.citoOrders = this.asList(results[0].value);

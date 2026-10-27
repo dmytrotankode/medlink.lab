@@ -1,4 +1,6 @@
 // Робочий лист, результати, панічні дзвінки, незв'язані результати, батчі; ВКЯ (Вестгард, Леві-Дженнінгс, lockout)
+using Core.Security;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Api.Services;
@@ -15,6 +17,7 @@ public sealed class WorklistController : LisControllerBase
 
     /// <summary>Рядки робочого листа (join + projection, пагінація).</summary>
     [HttpGet("worklist")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Query([FromQuery] WorklistFilter filter, [FromQuery] PagingQuery paging) => Ok(await _worklist.QueryAsync(filter, paging));
 
     [HttpGet("worklist/summary")]
@@ -22,21 +25,26 @@ public sealed class WorklistController : LisControllerBase
 
     /// <summary>Повторна автоверифікація вибраних (або всіх RESULTED) тестів.</summary>
     [HttpPost("worklist/autoverify")]
+    [OperationRight(nameof(ApplicationOperations.ResultsAutoVerify))]
     public async Task<IActionResult> AutoVerify([FromBody] AutoVerifyRequest? req) => Ok(await _pipeline.AutoVerifyAsync(req?.OrderTestIds));
 
     [HttpGet("worklist/batches")]
     public async Task<IActionResult> Batches([FromQuery] string? status) => Ok(await _worklist.BatchesAsync(status));
 
     [HttpPost("worklist/batches")]
+    [OperationRight(nameof(ApplicationOperations.WorklistBatchCreate))]
     public async Task<IActionResult> CreateBatch([FromBody] BatchRequest req) => StatusCode(201, await _worklist.CreateBatchAsync(req));
 
     [HttpPut("worklist/batches/{id}")]
+    [OperationRight(nameof(ApplicationOperations.WorklistBatchUpdate))]
     public async Task<IActionResult> UpdateBatch(string id, [FromBody] BatchRequest req) => Ok(await _worklist.UpdateBatchAsync(id, req));
 
     [HttpDelete("worklist/batches/{id}")]
+    [OperationRight(nameof(ApplicationOperations.WorklistBatchDelete))]
     public async Task<IActionResult> DeleteBatch(string id) { await _worklist.DeleteBatchAsync(id); return NoContent(); }
 
     [HttpGet("worklist/batches/{id}/print")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     [Produces("text/html")]
     public async Task<IActionResult> PrintBatch(string id) => Content(await _worklist.BatchPrintHtmlAsync(id), "text/html; charset=utf-8");
 
@@ -47,6 +55,7 @@ public sealed class WorklistController : LisControllerBase
         => Ok(await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = orderTestId, NumericValue = req.NumericValue, StringValue = req.StringValue, ReportText = req.ReportText, Comment = req.Comment, Unit = req.Unit, AnalyzerId = req.AnalyzerId }));
 
     [HttpGet("results/{orderTestId}")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Row(string orderTestId) => Ok(await _pipeline.RowAsync(orderTestId));
 
     /// <summary>Верифікація (LAB_DOCTOR/LAB_ADMIN); при CRIT_* коментар обов'язковий; lockout → override.</summary>
@@ -77,33 +86,42 @@ public sealed class WorklistController : LisControllerBase
     public async Task<IActionResult> Transition(string orderTestId, [FromBody] TransitionRequest req) => Ok(await _pipeline.TransitionAsync(orderTestId, req.Status, req.Comment));
 
     [HttpGet("results/{orderTestId}/history")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> History(string orderTestId) => Ok(await _pipeline.HistoryAsync(orderTestId));
 
     // ------------------------------------------------------------------ unmatched
     [HttpGet("results/unmatched")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Unmatched([FromQuery] bool includeLinked = false) => Ok(await _worklist.UnmatchedAsync(includeLinked));
 
     [HttpPost("results/unmatched/{id}/link")]
+    [OperationRight(nameof(ApplicationOperations.UnmatchedResultLink))]
     public async Task<IActionResult> Link(string id, [FromBody] LinkRequest req) => Ok(await _worklist.LinkUnmatchedAsync(id, req.OrderTestId));
 
     [HttpDelete("results/unmatched/{id}")]
+    [OperationRight(nameof(ApplicationOperations.UnmatchedResultDelete))]
     public async Task<IActionResult> DeleteUnmatched(string id) { await _worklist.DeleteUnmatchedAsync(id); return NoContent(); }
 
     // ------------------------------------------------------------------ panic
     [HttpGet("panic-calls")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> PanicCalls([FromQuery] DateTime? from, [FromQuery] DateTime? to) => Ok(await _worklist.PanicCallsAsync(from, to));
 
     [HttpPost("panic-calls")]
+    [OperationRight(nameof(ApplicationOperations.PanicCallCreate))]
     public async Task<IActionResult> CreatePanicCall([FromBody] PanicCallRequest req) => StatusCode(201, await _worklist.CreatePanicCallAsync(req));
 
     [HttpPut("panic-calls/{id}")]
+    [OperationRight(nameof(ApplicationOperations.PanicCallUpdate))]
     public async Task<IActionResult> UpdatePanicCall(string id, [FromBody] PanicCallRequest req) => Ok(await _worklist.UpdatePanicCallAsync(id, req));
 
     [HttpDelete("panic-calls/{id}")]
+    [OperationRight(nameof(ApplicationOperations.PanicCallDelete))]
     public async Task<IActionResult> DeletePanicCall(string id) { await _worklist.DeletePanicCallAsync(id); return NoContent(); }
 
     /// <summary>Критичні результати без зареєстрованого дзвінка.</summary>
     [HttpGet("panic/pending")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> PanicPending() => Ok(await _worklist.PanicPendingAsync());
 }
 
@@ -121,15 +139,19 @@ public sealed class QcController : LisControllerBase
     public async Task<IActionResult> Material(string id) => Ok(await _qc.MaterialAsync(id));
 
     [HttpPost("qc/materials")]
+    [OperationRight(nameof(ApplicationOperations.QcMaterialCreate))]
     public async Task<IActionResult> CreateMaterial([FromBody] QcMaterialRequest req) => StatusCode(201, await _qc.CreateMaterialAsync(req));
 
     [HttpPut("qc/materials/{id}")]
+    [OperationRight(nameof(ApplicationOperations.QcMaterialUpdate))]
     public async Task<IActionResult> UpdateMaterial(string id, [FromBody] QcMaterialRequest req) => Ok(await _qc.UpdateMaterialAsync(id, req));
 
     [HttpDelete("qc/materials/{id}")]
+    [OperationRight(nameof(ApplicationOperations.QcMaterialDelete))]
     public async Task<IActionResult> DeleteMaterial(string id) { await _qc.DeleteMaterialAsync(id); return NoContent(); }
 
     [HttpDelete("qc/materials/{id}/targets/{targetId}")]
+    [OperationRight(nameof(ApplicationOperations.QcTargetDelete))]
     public async Task<IActionResult> DeleteTarget(string id, string targetId) { await _qc.DeleteTargetAsync(id, targetId); return NoContent(); }
 
     /// <summary>Дані карти Леві-Дженнінгса з оцінкою правил і статусом (OK|WARNING|LOCKOUT).</summary>
@@ -142,25 +164,31 @@ public sealed class QcController : LisControllerBase
 
     /// <summary>Внесення контрольного результату → оцінка Вестгарда → lockout при бракувальних правилах.</summary>
     [HttpPost("qc/results")]
+    [OperationRight(nameof(ApplicationOperations.QcResultAdd))]
     public async Task<IActionResult> AddResult([FromBody] QcResultRequest req) => StatusCode(201, await _qc.AddResultAsync(req));
 
     [HttpPut("qc/results/{id}")]
+    [OperationRight(nameof(ApplicationOperations.QcResultUpdate))]
     public async Task<IActionResult> UpdateResult(string id, [FromBody] QcResultRequest req) => Ok(await _qc.UpdateResultAsync(id, req));
 
     [HttpDelete("qc/results/{id}")]
+    [OperationRight(nameof(ApplicationOperations.QcResultDelete))]
     public async Task<IActionResult> DeleteResult(string id) { await _qc.DeleteResultAsync(id); return NoContent(); }
 
     [HttpGet("qc/lockouts")]
     public async Task<IActionResult> Lockouts([FromQuery] bool? active, [FromQuery] string? analyzerId) => Ok(await _qc.LockoutsAsync(active, analyzerId));
 
     [HttpPost("qc/lockouts")]
+    [OperationRight(nameof(ApplicationOperations.LockoutCreate))]
     public async Task<IActionResult> CreateLockout([FromBody] LockoutCreateRequest req) => StatusCode(201, await _qc.CreateLockoutAsync(req.AnalyzerId, req.TestCode, req.Reason));
 
     /// <summary>Розблокування з протоколом (причина + коригувальна дія).</summary>
     [HttpPost("qc/lockouts/{id}/resolve")]
+    [OperationRight(nameof(ApplicationOperations.LockoutResolve))]
     public async Task<IActionResult> Resolve(string id, [FromBody] LockoutResolveRequest req) => Ok(await _qc.ResolveLockoutAsync(id, req));
 
     [HttpDelete("qc/lockouts/{id}")]
+    [OperationRight(nameof(ApplicationOperations.LockoutDelete))]
     public async Task<IActionResult> DeleteLockout(string id) { await _qc.DeleteLockoutAsync(id); return NoContent(); }
 
     [HttpGet("qc/report")]

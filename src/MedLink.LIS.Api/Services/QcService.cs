@@ -49,15 +49,13 @@ public sealed class LockoutResolveRequest
 
 public sealed class QcService
 {
-    private static readonly string[] QcRoles = { LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician };
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
 
-    public QcService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current)
+    public QcService(LisDbContext db, IAuditService audit, ICurrentEmployee current)
     {
-        _db = db; _policy = policy; _audit = audit; _current = current;
+        _db = db; _audit = audit; _current = current;
     }
 
     // ------------------------------------------------------------------ materials
@@ -71,7 +69,6 @@ public sealed class QcService
 
     public async Task<LabQcMaterial> CreateMaterialAsync(QcMaterialRequest req)
     {
-        _policy.Require("Створення контрольного матеріалу", QcRoles);
         if (!await _db.Analyzers.AnyAsync(a => a.Id == req.AnalyzerId)) throw ValidationException.Field("analyzerId", "Аналізатор не знайдено");
         if (string.IsNullOrWhiteSpace(req.LotNumber)) throw ValidationException.Field("lotNumber", "Вкажіть номер лоту");
         var m = new LabQcMaterial { AnalyzerId = req.AnalyzerId, Name = req.Name, Level = req.Level, LotNumber = req.LotNumber, Manufacturer = req.Manufacturer, ExpiryDate = req.ExpiryDate, OpenedAt = req.OpenedAt, OpenStabilityDays = req.OpenStabilityDays, IsActive = req.IsActive };
@@ -84,7 +81,6 @@ public sealed class QcService
 
     public async Task<LabQcMaterial> UpdateMaterialAsync(string id, QcMaterialRequest req)
     {
-        _policy.Require("Редагування контрольного матеріалу", QcRoles);
         var m = await _db.QcMaterials.Include(x => x.Targets).FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Контрольний матеріал", id);
         var before = new { m.Name, m.Level, m.LotNumber, m.ExpiryDate, m.IsActive, targets = m.Targets.Select(t => new { t.TestCode, t.TargetMean, t.TargetSd }) };
         if (!string.IsNullOrWhiteSpace(req.AnalyzerId)) m.AnalyzerId = req.AnalyzerId;
@@ -113,7 +109,6 @@ public sealed class QcService
 
     public async Task DeleteMaterialAsync(string id)
     {
-        _policy.Require("Видалення контрольного матеріалу", LabRoles.Admin, LabRoles.Doctor);
         var m = await _db.QcMaterials.Include(x => x.Targets).FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Контрольний матеріал", id);
         if (await _db.QcResults.AnyAsync(r => r.QcMaterialId == id)) { m.IsActive = false; m.RecordState = RecordStates.Deleted; _audit.Log("SOFT_DELETE", "lab_qc_material", id, null, null, "Є результати ВКЯ — деактивовано"); }
         else { _db.QcMaterials.Remove(m); _audit.Log("DELETE", "lab_qc_material", id, new { m.Name, m.LotNumber }, null); }
@@ -122,7 +117,6 @@ public sealed class QcService
 
     public async Task DeleteTargetAsync(string materialId, string targetId)
     {
-        _policy.Require("Видалення цільового значення", QcRoles);
         var t = await _db.QcTargets.FirstOrDefaultAsync(x => x.Id == targetId && x.QcMaterialId == materialId) ?? throw NotFoundException.For("Цільове значення", targetId);
         _db.QcTargets.Remove(t);
         _audit.Log("DELETE", "lab_qc_target", targetId, new { t.TestCode }, null);
@@ -138,7 +132,6 @@ public sealed class QcService
     // ------------------------------------------------------------------ results
     public async Task<LabQcResult> AddResultAsync(QcResultRequest req, bool isSystem = false)
     {
-        if (!isSystem) _policy.Require("Внесення результату ВКЯ", QcRoles);
         var material = await _db.QcMaterials.Include(m => m.Targets).FirstOrDefaultAsync(m => m.Id == req.QcMaterialId) ?? throw NotFoundException.For("Контрольний матеріал", req.QcMaterialId);
         var target = material.Targets.FirstOrDefault(t => t.TestCode == req.TestCode) ?? throw new ValidationException($"Для матеріалу {material.Name} немає цільового значення тесту {req.TestCode}");
         var runAt = req.RunAt ?? DateTime.UtcNow;
@@ -181,7 +174,6 @@ public sealed class QcService
 
     public async Task<LabQcResult> UpdateResultAsync(string id, QcResultRequest req)
     {
-        _policy.Require("Редагування результату ВКЯ", LabRoles.Admin, LabRoles.Doctor);
         var r = await _db.QcResults.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Результат ВКЯ", id);
         var before = new { r.MeasuredValue, r.RunAt, r.ZScore };
         r.MeasuredValue = req.MeasuredValue;
@@ -194,7 +186,6 @@ public sealed class QcService
 
     public async Task DeleteResultAsync(string id)
     {
-        _policy.Require("Видалення результату ВКЯ", LabRoles.Admin, LabRoles.Doctor);
         var r = await _db.QcResults.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Результат ВКЯ", id);
         if (r.LockoutEnforced && await _db.Lockouts.AnyAsync(l => l.Id == r.LockoutId && l.ResolvedAt == null)) throw new ConflictException("Результат спричинив активний lockout — спочатку розблокуйте аналізатор");
         _db.QcResults.Remove(r);
@@ -242,7 +233,6 @@ public sealed class QcService
 
     public async Task<LabAnalyzerLockout> CreateLockoutAsync(string analyzerId, string? testCode, string reason)
     {
-        _policy.Require("Ручне блокування аналізатора", LabRoles.Admin, LabRoles.Doctor);
         if (!await _db.Analyzers.AnyAsync(a => a.Id == analyzerId)) throw NotFoundException.For("Аналізатор", analyzerId);
         if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину блокування");
         if (await _db.Lockouts.AnyAsync(l => l.AnalyzerId == analyzerId && l.TestCode == testCode && l.ResolvedAt == null)) throw new ConflictException("Активний lockout для цього аналізатора/тесту вже існує");
@@ -255,7 +245,6 @@ public sealed class QcService
 
     public async Task<LabAnalyzerLockout> ResolveLockoutAsync(string id, LockoutResolveRequest req)
     {
-        _policy.Require("Розблокування аналізатора", LabRoles.Admin, LabRoles.Doctor);
         if (string.IsNullOrWhiteSpace(req.Cause) || string.IsNullOrWhiteSpace(req.Action)) throw new ValidationException("Вкажіть причину (cause) та коригувальну дію (action)");
         var l = await _db.Lockouts.Include(x => x.Analyzer).FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Lockout", id);
         if (l.ResolvedAt != null) throw new ConflictException("Lockout уже розблоковано");
@@ -276,7 +265,6 @@ public sealed class QcService
 
     public async Task DeleteLockoutAsync(string id)
     {
-        _policy.Require("Видалення lockout", LabRoles.Admin);
         var l = await _db.Lockouts.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Lockout", id);
         if (l.ResolvedAt == null) throw new ConflictException("Активний lockout не видаляється — спочатку розблокуйте з протоколом");
         _db.Lockouts.Remove(l);

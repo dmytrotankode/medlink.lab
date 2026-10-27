@@ -1,0 +1,183 @@
+{
+  "nszuProgramId": "0a0a0000-0000-0000-0000-000000000001",
+  "priceLists": [
+    {
+      "code": "RETAIL",
+      "name": "Роздрібний прайс",
+      "isDefault": true,
+      "validFrom": "2024-01-01T00:00:00Z",
+      "items": {
+        "PROF_BIOCHEM_BASE": 420,
+        "PROF_LIPID": 380,
+        "PROF_CBC": 250,
+        "PROF_COAG": 300,
+        "PROF_THYROID": 280,
+        "PROF_URINE": 180,
+        "GLU": 60,
+        "CREAT": 55,
+        "UREA": 50,
+        "ALT": 55,
+        "AST": 55,
+        "BIL_TOT": 55,
+        "PROT_TOT": 50,
+        "CHOL": 60,
+        "HDL": 70,
+        "LDL": 70,
+        "TG": 60,
+        "K": 50,
+        "NA": 50,
+        "WBC": 45,
+        "HGB": 45,
+        "RBC": 45,
+        "PLT": 45,
+        "PT": 70,
+        "INR": 70,
+        "APTT": 70,
+        "FIBRINOGEN": 70,
+        "ALB": 45,
+        "GGT": 55,
+        "ALP": 55,
+        "AMYL": 55,
+        "URIC": 50,
+        "CRP": 90,
+        "CL": 40,
+        "CA": 45,
+        "FE": 60,
+        "TROP_I": 220,
+        "VITD": 400,
+        "AMH": 650,
+        "PSA": 180,
+        "FPSA": 180,
+        "TSH": 150,
+        "FT4": 150,
+        "U_SG": 20,
+        "U_PH": 20,
+        "U_COLOR": 20,
+        "U_CLARITY": 20,
+        "U_PRO": 20,
+        "U_GLU": 20,
+        "U_KET": 20,
+        "U_LEU": 20,
+        "U_ERY": 20,
+        "U_NIT": 20,
+        "URINE_CULTURE": 250
+      },
+      "packages": [
+        {
+          "code": "CHECKUP-BASE",
+          "name": "Check-up базовий",
+          "price": 800,
+          "members": [
+            "PROF_CBC",
+            "PROF_BIOCHEM_BASE",
+            "PROF_URINE"
+          ]
+        }
+      ]
+    },
+    {
+      "code": "UNIQA",
+      "name": "Прайс УНІКА",
+      "isDefault": false,
+      "validFrom": "2024-01-01T00:00:00Z",
+      "items": {
+        "PROF_CBC": 230,
+        "PROF_LIPID": 350,
+        "PROF_URINE": 160
+      },
+      "packages": []
+    },
+    {
+      "code": "INGO",
+      "name": "Прайс ІНГО",
+      "isDefault": false,
+      "validFrom": "2024-01-01T00:00:00Z",
+      "items": {
+        "PROF_THYROID": 330,
+        "PROF_URINE": 115
+      },
+      "packages": []
+    },
+    {
+      "code": "NSZU",
+      "name": "Тарифи НСЗУ (ПМГ)",
+      "isDefault": false,
+      "validFrom": "2024-01-01T00:00:00Z",
+      "items": {
+        "PROF_CBC": 250
+      },
+      "packages": []
+    },
+    {
+      "code": "CLINIC-ZD",
+      "name": "Договірний прайс клініки «Здоров'я»",
+      "isDefault": false,
+      "validFrom": "2024-01-01T00:00:00Z",
+      "items": {
+        "PROF_CBC": 200,
+        "VITD": 360,
+        "GLU": 40
+      },
+      "packages": []
+    }
+  ],
+  "payers": [
+    {
+      "code": "PATIENT",
+      "name": "Пацієнт (каса)",
+      "kind": "PATIENT",
+      "priceListCode": "RETAIL",
+      "coveragePct": 0
+    },
+    {
+      "code": "NSZU-PMG",
+      "name": "НСЗУ — програма медичних гарантій",
+      "kind": "NSZU",
+      "priceListCode": "NSZU",
+      "coveragePct": 100,
+      "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001"
+    },
+    {
+      "code": "UNIQA-GOLD",
+      "name": "УНІКА Gold (ДМС)",
+      "organizationName": "УНІКА",
+      "kind": "INSURANCE",
+      "priceListCode": "UNIQA",
+      "coveragePct": 90,
+      "requiresPolicy": true,
+      "contractNumber": "UQ-2026",
+      "contractValidTo": "2035-12-31T00:00:00Z"
+    },
+    {
+      "code": "INGO-BASIC",
+      "name": "ІНГО Basic (ДМС)",
+      "organizationName": "ІНГО",
+      "kind": "INSURANCE",
+      "priceListCode": "INGO",
+      "coveragePct": 100,
+      "franchiseAmount": 150,
+      "requiresAuthorization": true,
+      "contractNumber": "INGO-2026",
+      "contractValidTo": "2035-12-31T00:00:00Z"
+    },
+    {
+      "code": "CLINIC-ZD",
+      "name": "Клініка «Здоров'я»",
+      "organizationName": "Клініка «Здоров'я»",
+      "kind": "CLINIC",
+      "priceListCode": "CLINIC-ZD",
+      "coveragePct": 100,
+      "contractNumber": "ZD-2026",
+      "contractValidTo": "2035-12-31T00:00:00Z"
+    }
+  ],
+  "policies": [
+    {
+      "patientId": "0b000000-0000-0000-0000-000000000003",
+      "payerCode": "UNIQA-GOLD",
+      "policyNumber": "UQ-778812",
+      "validFrom": "2024-01-01T00:00:00Z",
+      "validTo": "2035-12-31T00:00:00Z"
+    }
+  ]
+}

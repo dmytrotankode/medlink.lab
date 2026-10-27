@@ -11,7 +11,7 @@ Quasar CLI v1 (`@quasar/app` 1.9.6, webpack 4) · Quasar Framework **1.15.3** ·
 ```bash
 cd src/MedLink.LIS.Web
 npm install                 # Node 22: NODE_OPTIONS=--openssl-legacy-provider задано у скриптах через cross-env
-npm run dev                 # quasar dev → http://localhost:8082 (LAB_DEV_PORT), проксі /api, /health, /verify → http://localhost:5055
+npm run dev                 # quasar dev → http://localhost:8085 (LAB_DEV_PORT), проксі /api, /health, /verify → http://localhost:5055
 npm run build               # dist/spa
 ```
 
@@ -36,7 +36,7 @@ node tools/serve-dist.js 8085                       # без API: /api → 502 �
   `OIDC_AUTHORITY` (https://localhost:5001), `OIDC_CLIENTID` (`MisFront`), `OIDC_REDIRECT_URI` (`<origin>/callback`),
   `OIDC_POST_LOGOUT_REDIRECT_URI`, `OIDC_RESPONSE_TYPE` (`code`), `OIDC_SCOPE`
   (`MisFrontScope IdentityApiScope MisApiScope openid offline_access`), `OIDC_SILENT_REDIREC_URI`, `OIDC_ISSUER` та endpoint-и,
-  `API_BASE`, `ACCOUNT_API_BASE`; `LAB_DEV_PORT` (8082) і `LAB_ORIGIN` (dev — http://localhost:8082, збірка — http://localhost:5055).
+  `API_BASE`, `ACCOUNT_API_BASE`; `LAB_DEV_PORT` (8085) і `LAB_ORIGIN` (dev — http://localhost:8085, збірка — http://localhost:5055).
 - `src/boot/axios.js` — `Authorization: Bearer <access_token>` (ключ `oidc.user:<issuer>:MisFront`) у кожному запиті `http` і `httpRoot`;
   401 із `X-Auth-Source: IdentityServer` → повторний вхід. Файли API (PDF, друк, XLSX, ZIP) — `this.$openApiFile(url)` (axios blob з токеном),
   а не `<a href>`.
@@ -76,7 +76,7 @@ tests/e2e/         Playwright: ui-smoke, dictionaries (CRUD), process (ролі 
 ```bash
 npm run e2e:mock      # ui-smoke на mock API (піднімає tools/mock-api.js + serve-dist автоматично)
 npm run e2e           # усі спеки проти API на http://localhost:5055 (API віддає wwwroot) — потрібен бекенд із сідом
-E2E_BASE=http://localhost:8082 npm run e2e   # проти quasar dev
+E2E_BASE=http://localhost:8085 npm run e2e   # проти quasar dev
 ```
 Браузери: `PLAYWRIGHT_BROWSERS_PATH`/`CHROME` (executablePath) — див. `playwright.config.js`.
 

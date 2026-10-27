@@ -69,7 +69,7 @@ module.exports = function (ctx) {
 
     devServer: {
       https: false,
-      port: Number(process.env.LAB_DEV_PORT) || 8082,
+      port: Number(process.env.LAB_DEV_PORT) || 8085,
       open: false,
       proxy: {
         '/api': {

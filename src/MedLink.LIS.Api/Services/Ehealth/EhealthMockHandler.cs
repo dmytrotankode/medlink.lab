@@ -94,7 +94,7 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         if (string.IsNullOrWhiteSpace(requisition)) return Error((HttpStatusCode)422, "requisition is required");
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        var rows = await db.Referrals.AsNoTracking().Include(r => r.ServiceCatalogService).Where(r => r.RegNumber == requisition && r.RecordState != RecordStates.Deleted).ToListAsync();
+        var rows = await db.RunInTenantAsync(() => db.Referrals.AsNoTracking().Include(r => r.ServiceCatalogService).Include(r => r.Status).Where(r => r.RegNumber == requisition && r.RecordState != RecordStates.Deleted).ToListAsync());
         var data = new JsonArray();
         foreach (var r in rows)
         {
@@ -122,14 +122,14 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         if (_state.ServiceRequests.TryGetValue(id, out var s)) return s;
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        var r = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(x => x.EhealthId == id || x.Id == id);
+        var r = await db.RunInTenantAsync(() => db.Referrals.AsNoTracking().Include(x => x.Status).FirstOrDefaultAsync(x => x.EhealthId == id || x.Id == id));
         return r == null ? null : State(id, r);
     }
 
     private EhealthMockState.ServiceRequestState State(string id, EheIncomingMedicalReferral r) =>
         _state.ServiceRequests.GetOrAdd(id, _ => new EhealthMockState.ServiceRequestState
         {
-            Status = r.StatusId == MedLinkEnums.ReferralStatusCompleted ? "completed" : r.StatusId == MedLinkEnums.ReferralStatusRecalled ? "recalled" : "active"
+            Status = (r.Status?.Code ?? throw new InvalidOperationException($"ehe_incoming_medical_referral {r.Id}: статус {r.StatusId} не знайдено")) switch { "active" => "active", "completed" => "completed", "recalled" => "recalled", var code => throw new InvalidOperationException($"ehe_incoming_medical_referral {r.Id}: статус {code} не підтримується") }
         });
 
     private static JsonObject JobJson(string jobId, string? entityId) => new()

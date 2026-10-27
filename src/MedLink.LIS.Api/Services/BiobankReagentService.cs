@@ -48,7 +48,6 @@ public sealed class ReagentLotRequest
 
 public sealed class BiobankService
 {
-    private static readonly string[] Roles = { LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician };
     private readonly LisDbContext _db;
     private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
@@ -78,7 +77,6 @@ public sealed class BiobankService
 
     public async Task<object> CreateRackAsync(RackRequest req)
     {
-        _policy.Require("Створення штатива", Roles);
         if (string.IsNullOrWhiteSpace(req.Code)) throw ValidationException.Field("code", "Вкажіть код штатива");
         if (await _db.Racks.AnyAsync(r => r.Code == req.Code && r.RecordState != RecordStates.Deleted)) throw new ConflictException($"Штатив із кодом {req.Code} вже існує");
         if (req.RowsCount is < 1 or > 26 || req.ColsCount is < 1 or > 50) throw new ValidationException("Розмір штатива: рядків 1..26, колонок 1..50");
@@ -89,10 +87,15 @@ public sealed class BiobankService
         return RackDto(r);
     }
 
+    private async Task<LabArchiveRack> LoadRackWithAllCellsAsync(string id)
+    {
+        using var organizationWide = _db.Division.RunAs(null);
+        return await LoadRackAsync(id);
+    }
+
     public async Task<object> UpdateRackAsync(string id, RackRequest req)
     {
-        _policy.Require("Редагування штатива", Roles);
-        var r = await LoadRackAsync(id);
+        var r = await LoadRackWithAllCellsAsync(id);
         var before = new { r.Code, r.Name, r.RoomNumber, r.FreezerName, r.ShelfNumber, r.TemperatureCelsius, r.RowsCount, r.ColsCount, r.IsActive };
         var maxRow = r.Cells.Where(c => c.SampleId != null && !c.IsDisposed).Select(c => c.RowNum).DefaultIfEmpty(0).Max();
         var maxCol = r.Cells.Where(c => c.SampleId != null && !c.IsDisposed).Select(c => c.ColNum).DefaultIfEmpty(0).Max();
@@ -108,8 +111,7 @@ public sealed class BiobankService
 
     public async Task DeleteRackAsync(string id)
     {
-        _policy.Require("Видалення штатива", LabRoles.Admin, LabRoles.Doctor);
-        var r = await LoadRackAsync(id);
+        var r = await LoadRackWithAllCellsAsync(id);
         if (r.Cells.Any(c => c.SampleId != null && !c.IsDisposed)) throw new ConflictException("Штатив містить зразки — спочатку вилучіть їх");
         _db.Racks.Remove(r);
         _audit.Log("DELETE", "lab_archive_rack", id, new { r.Code }, null);
@@ -137,7 +139,6 @@ public sealed class BiobankService
 
     public async Task<object> PlaceAsync(PlaceCellRequest req)
     {
-        _policy.Require("Розміщення зразка в біобанку", Roles);
         var rack = await LoadRackAsync(req.RackId);
         var row = ParseRow(req.Row);
         if (row < 1 || row > rack.RowsCount || req.Col < 1 || req.Col > rack.ColsCount) throw new ValidationException($"Координата поза межами штатива {rack.RowsCount}×{rack.ColsCount}");
@@ -157,7 +158,6 @@ public sealed class BiobankService
 
     public async Task<object> RemoveAsync(string cellId, string reason)
     {
-        _policy.Require("Вилучення зразка з біобанку", Roles);
         var cell = await _db.Cells.Include(c => c.Sample).ThenInclude(s => s!.Order).FirstOrDefaultAsync(c => c.Id == cellId) ?? throw NotFoundException.For("Комірка", cellId);
         if (cell.SampleId == null || cell.IsDisposed) throw new ConflictException("Комірка порожня");
         cell.IsDisposed = true; cell.DisposedAt = DateTime.UtcNow; cell.DisposalReason = reason;
@@ -169,7 +169,6 @@ public sealed class BiobankService
 
     public async Task<object> UpdateCellAsync(string cellId, DateTime? expiryAt)
     {
-        _policy.Require("Редагування комірки", Roles);
         var cell = await _db.Cells.FirstOrDefaultAsync(c => c.Id == cellId) ?? throw NotFoundException.For("Комірка", cellId);
         var before = cell.ExpiryAt;
         cell.ExpiryAt = expiryAt;
@@ -180,7 +179,6 @@ public sealed class BiobankService
 
     public async Task DeleteCellAsync(string cellId)
     {
-        _policy.Require("Видалення комірки", LabRoles.Admin, LabRoles.Doctor);
         var cell = await _db.Cells.FirstOrDefaultAsync(c => c.Id == cellId) ?? throw NotFoundException.For("Комірка", cellId);
         if (cell.SampleId != null && !cell.IsDisposed) throw new ConflictException("Комірка зайнята — спочатку вилучіть зразок");
         _db.Cells.Remove(cell);
@@ -219,12 +217,10 @@ public sealed class BiobankService
 
 public sealed class ReagentService
 {
-    private static readonly string[] Roles = { LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician };
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
 
-    public ReagentService(LisDbContext db, IRolePolicy policy, IAuditService audit) { _db = db; _policy = policy; _audit = audit; }
+    public ReagentService(LisDbContext db, IAuditService audit) { _db = db; _audit = audit; }
 
     public async Task<List<LabReagentLot>> ListAsync(string? analyzerId, bool? isActive) =>
         await _db.ReagentLots.AsNoTracking().Include(l => l.Analyzer).Where(l => l.RecordState != RecordStates.Deleted && (analyzerId == null || l.AnalyzerId == analyzerId) && (isActive == null || l.IsActive == isActive))
@@ -234,7 +230,6 @@ public sealed class ReagentService
 
     public async Task<LabReagentLot> CreateAsync(ReagentLotRequest req)
     {
-        _policy.Require("Створення лоту реагенту", Roles);
         if (string.IsNullOrWhiteSpace(req.ReagentName) || string.IsNullOrWhiteSpace(req.LotNumber)) throw new ValidationException("Вкажіть назву реагенту та номер лоту");
         if (req.TestsInitial <= 0) throw ValidationException.Field("testsInitial", "Кількість тестів має бути > 0");
         if (req.AnalyzerId != null && !await _db.Analyzers.AnyAsync(a => a.Id == req.AnalyzerId)) throw ValidationException.Field("analyzerId", "Аналізатор не знайдено");
@@ -251,7 +246,6 @@ public sealed class ReagentService
 
     public async Task<LabReagentLot> UpdateAsync(string id, ReagentLotRequest req)
     {
-        _policy.Require("Редагування лоту реагенту", Roles);
         var lot = await _db.ReagentLots.FirstOrDefaultAsync(l => l.Id == id && l.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Лот реагенту", id);
         var before = new { lot.ReagentName, lot.LotNumber, lot.TestsRemaining, lot.MinimumTests, lot.ExpiryDate, lot.IsActive };
         if (!string.IsNullOrWhiteSpace(req.ReagentName)) lot.ReagentName = req.ReagentName;
@@ -269,7 +263,6 @@ public sealed class ReagentService
 
     public async Task DeleteAsync(string id)
     {
-        _policy.Require("Видалення лоту реагенту", LabRoles.Admin, LabRoles.Doctor);
         var lot = await _db.ReagentLots.FirstOrDefaultAsync(l => l.Id == id) ?? throw NotFoundException.For("Лот реагенту", id);
         if (lot.TestsRemaining != lot.TestsInitial) { lot.IsActive = false; lot.RecordState = RecordStates.Deleted; _audit.Log("SOFT_DELETE", "lab_reagent_lot", id, null, null, "Лот частково використано — деактивовано"); }
         else { _db.ReagentLots.Remove(lot); _audit.Log("DELETE", "lab_reagent_lot", id, new { lot.LotNumber }, null); }
@@ -278,7 +271,6 @@ public sealed class ReagentService
 
     public async Task<LabReagentLot> ConsumeAsync(string id, int tests)
     {
-        _policy.Require("Списання реагенту", Roles);
         if (tests <= 0) throw ValidationException.Field("tests", "Кількість має бути > 0");
         var lot = await _db.ReagentLots.FirstOrDefaultAsync(l => l.Id == id && l.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Лот реагенту", id);
         if (!lot.IsActive) throw new ConflictException("Лот неактивний");

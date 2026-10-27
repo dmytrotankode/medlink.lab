@@ -1,0 +1,108 @@
+{
+  "connectors": [
+    {
+      "id": "0c0c0000-0000-0000-0000-000000000001",
+      "name": "Демо-коннектор (mock)",
+      "installKey": "DEMO-INSTALL-KEY-0001",
+      "status": "PENDING"
+    }
+  ],
+  "analyzers": [
+    {
+      "id": "0a2a0000-0000-0000-0000-000000000001",
+      "code": "SYSMEX-XN-1",
+      "name": "Sysmex XN-1000 (mock)",
+      "analyzerTypeCode": "SYSMEXXN",
+      "connectorInstallKey": "DEMO-INSTALL-KEY-0001",
+      "departmentCode": "LAB-MAIN",
+      "connectionMode": "TCP",
+      "tcpHost": "127.0.0.1",
+      "tcpPort": 5001,
+      "isTcpServer": true,
+      "parameterMap": [
+        {
+          "analyzerCode": "WBC",
+          "testCode": "WBC"
+        },
+        {
+          "analyzerCode": "HGB",
+          "testCode": "HGB"
+        },
+        {
+          "analyzerCode": "RBC",
+          "testCode": "RBC"
+        },
+        {
+          "analyzerCode": "PLT",
+          "testCode": "PLT"
+        }
+      ]
+    },
+    {
+      "id": "0a2a0000-0000-0000-0000-000000000002",
+      "code": "MINDRAY-BS-1",
+      "name": "Mindray BS-300 (mock)",
+      "analyzerTypeCode": "MINDRAYBS30",
+      "connectorInstallKey": "DEMO-INSTALL-KEY-0001",
+      "departmentCode": "LAB-MAIN",
+      "connectionMode": "TCP",
+      "tcpHost": "127.0.0.1",
+      "tcpPort": 5002,
+      "isTcpServer": true,
+      "parameterMap": [
+        {
+          "analyzerCode": "K",
+          "testCode": "K"
+        },
+        {
+          "analyzerCode": "Na",
+          "testCode": "NA"
+        },
+        {
+          "analyzerCode": "Crea",
+          "testCode": "CREAT"
+        },
+        {
+          "analyzerCode": "Urea",
+          "testCode": "UREA"
+        },
+        {
+          "analyzerCode": "ALT",
+          "testCode": "ALT"
+        },
+        {
+          "analyzerCode": "AST",
+          "testCode": "AST"
+        },
+        {
+          "analyzerCode": "TBIL",
+          "testCode": "BIL_TOT"
+        },
+        {
+          "analyzerCode": "TP",
+          "testCode": "PROT_TOT"
+        },
+        {
+          "analyzerCode": "GLU",
+          "testCode": "GLU"
+        },
+        {
+          "analyzerCode": "CHOL",
+          "testCode": "CHOL"
+        },
+        {
+          "analyzerCode": "HDL",
+          "testCode": "HDL"
+        },
+        {
+          "analyzerCode": "LDL",
+          "testCode": "LDL"
+        },
+        {
+          "analyzerCode": "TG",
+          "testCode": "TG"
+        }
+      ]
+    }
+  ]
+}

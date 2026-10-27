@@ -10,12 +10,10 @@ namespace MedLink.LIS.Api.Services;
 
 public sealed class PatientService
 {
-    private static readonly string[] EditorRoles = { LabRoles.Admin, LabRoles.Registrar, LabRoles.Doctor, LabRoles.Phlebotomist };
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
 
-    public PatientService(LisDbContext db, IRolePolicy policy, IAuditService audit) { _db = db; _policy = policy; _audit = audit; }
+    public PatientService(LisDbContext db, IAuditService audit) { _db = db; _audit = audit; }
 
     public async Task<PagedResult<PatientDto>> SearchAsync(string? search, PagingQuery paging)
     {
@@ -23,48 +21,43 @@ public sealed class PatientService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();
-            q = q.Where(p => (p.Caption != null && p.Caption.Contains(s)) || (p.Person!.Phone != null && p.Person.Phone.Contains(s)) || (p.Person.Ipn != null && p.Person.Ipn.Contains(s)));
+            q = q.Where(p => (p.Caption != null && p.Caption.Contains(s)) || (p.Phone != null && p.Phone.Contains(s)) || (p.Ipn != null && p.Ipn.Contains(s)));
         }
         var paged = await q.OrderBy(p => p.Caption).ToPagedAsync(paging);
         return new PagedResult<PatientDto> { Total = paged.Total, Page = paged.Page, PageSize = paged.PageSize, Items = paged.Items.Select(p => DtoMapper.ToDto(p)).ToList() };
     }
 
-    public async Task<MisPatientCard> LoadAsync(string id) => await _db.Patients.FirstOrDefaultAsync(p => p.Id == id && p.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Пацієнт", id);
+    public async Task<OrdPatient> LoadAsync(string id) => await _db.Patients.FirstOrDefaultAsync(p => p.Id == id && p.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Пацієнт", id);
     public async Task<PatientDto> GetAsync(string id) => DtoMapper.ToDto(await LoadAsync(id));
 
     public async Task<PatientDto> CreateAsync(NewPatientRequest req)
     {
-        _policy.Require("Створення картки пацієнта", EditorRoles);
         if (string.IsNullOrWhiteSpace(req.LastName) || string.IsNullOrWhiteSpace(req.FirstName)) throw new ValidationException("Прізвище та ім'я обов'язкові");
         req.Gender = OrderService.NormalizeGender(req.Gender);
-        var p = MedLinkPeople.NewPatient(req, MedLinkDefaults.OrganizationId);
+        var p = MedLinkPeople.NewPatient(req, _db.CurrentTenantId);
         _db.Patients.Add(p);
-        _audit.Log("CREATE", "mis_patient_card", p.Id, null, req);
+        _audit.Log("CREATE", "ord_patient", p.Id, null, req);
         await _db.SaveChangesAsync();
         return DtoMapper.ToDto(p);
     }
 
     public async Task<PatientDto> UpdateAsync(string id, NewPatientRequest req)
     {
-        _policy.Require("Редагування картки пацієнта", EditorRoles);
         var p = await LoadAsync(id);
         var before = MedLinkPeople.ToDto(p);
         if (!string.IsNullOrWhiteSpace(req.Gender)) req.Gender = OrderService.NormalizeGender(req.Gender);
         MedLinkPeople.Apply(p, req, isNew: false);
-        _audit.Log("UPDATE", "mis_patient_card", p.Id, before, req);
+        _audit.Log("UPDATE", "ord_patient", p.Id, before, req);
         await _db.SaveChangesAsync();
         return DtoMapper.ToDto(p);
     }
 
     public async Task DeleteAsync(string id)
     {
-        _policy.Require("Видалення картки пацієнта", LabRoles.Admin, LabRoles.Registrar);
         var p = await LoadAsync(id);
         if (await _db.Orders.AnyAsync(o => o.PatientId == id)) throw new ConflictException("Пацієнт має замовлення — видалення неможливе (картку деактивовано)");
         _db.Patients.Remove(p);
-        if (p.Person != null && !await _db.Patients.AnyAsync(x => x.PersonId == p.PersonId && x.Id != p.Id) && !await _db.Employees.AnyAsync(e => e.PersonId == p.PersonId))
-            _db.Persons.Remove(p.Person);
-        _audit.Log("DELETE", "mis_patient_card", id, new { p.Caption }, null);
+        _audit.Log("DELETE", "ord_patient", id, new { p.Caption }, null);
         await _db.SaveChangesAsync();
     }
 
@@ -134,18 +127,19 @@ public sealed class NumeratorRequest
 public sealed class SettingsService
 {
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
 
-    public SettingsService(LisDbContext db, IRolePolicy policy, IAuditService audit) { _db = db; _policy = policy; _audit = audit; }
+    public SettingsService(LisDbContext db, IAuditService audit) { _db = db; _audit = audit; }
 
-    public async Task<LabSettings> GetAsync() => await _db.Settings.AsNoTracking().FirstOrDefaultAsync() ?? new LabSettings();
+    public async Task<LabSettings> GetAsync() => await _db.LabSettingsAsync() ?? new LabSettings();
 
     public async Task<LabSettings> UpdateAsync(LabSettingsRequest req)
     {
-        _policy.Require("Зміна налаштувань лабораторії", LabRoles.Admin);
         var s = await _db.Settings.FirstOrDefaultAsync();
         if (s == null) { s = new LabSettings(); _db.Settings.Add(s); }
+        var r = await _db.Requisites.FirstOrDefaultAsync();
+        if (r == null) { r = new TnRequisites { LegalName = s.Name }; _db.Requisites.Add(r); }
+        s.Name = r.LegalName; s.Edrpou = r.Edrpou; s.Address = r.Address; s.Phone = r.Phone; s.Email = r.Email; s.LicenseNumber = r.LicenseNumber; s.LogoBase64 = r.LogoUrl;
         var before = new { s.Name, s.Edrpou, s.Address, s.Phone, s.Email, s.LicenseNumber, s.DirectorName, s.OrderNumberMask, s.PanicPhone, s.ColdChainMinC, s.ColdChainMaxC };
         if (req.Name != null) s.Name = req.Name; if (req.Edrpou != null) s.Edrpou = req.Edrpou; if (req.Address != null) s.Address = req.Address; if (req.Phone != null) s.Phone = req.Phone;
         if (req.Email != null) s.Email = req.Email; if (req.LicenseNumber != null) s.LicenseNumber = req.LicenseNumber; if (req.LogoBase64 != null) s.LogoBase64 = req.LogoBase64;
@@ -161,21 +155,42 @@ public sealed class SettingsService
             var num = await _db.Numerators.FirstOrDefaultAsync(n => n.Code == NumeratorService.OrderNumerator);
             if (num != null) num.Mask = req.OrderNumberMask;
         }
+        r.LegalName = s.Name; r.Edrpou = s.Edrpou; r.Address = s.Address; r.Phone = s.Phone; r.Email = s.Email; r.LicenseNumber = s.LicenseNumber; r.LogoUrl = s.LogoBase64;
         _audit.Log("UPDATE", "lab_settings", s.Id, before, req);
         await _db.SaveChangesAsync();
         return s;
     }
 
-    public async Task<List<LabNumerator>> NumeratorsAsync() => await _db.Numerators.AsNoTracking().OrderBy(n => n.Code).ToListAsync();
+    public async Task<List<LabNumerator>> NumeratorsAsync()
+    {
+        var numerators = await _db.Numerators.AsNoTracking().OrderBy(n => n.Code).ToListAsync();
+        foreach (var n in numerators) await FillSequenceAsync(n);
+        return numerators;
+    }
+
+    private async Task<TnSequence?> FillSequenceAsync(LabNumerator n)
+    {
+        var rows = await _db.Sequences.Where(s => s.Key == n.Code).ToListAsync();
+        var scope = NumeratorService.ScopeKey(n, DateTime.UtcNow);
+        var row = rows.FirstOrDefault(s => s.ScopeKey == scope) ?? rows.OrderByDescending(s => s.ScopeKey, StringComparer.Ordinal).FirstOrDefault();
+        n.PeriodKey = row?.ScopeKey ?? scope;
+        n.CurrentValue = row?.Value ?? 0;
+        return row;
+    }
 
     public async Task<LabNumerator> UpdateNumeratorAsync(string code, NumeratorRequest req)
     {
-        _policy.Require("Зміна нумератора", LabRoles.Admin);
         var n = await _db.Numerators.FirstOrDefaultAsync(x => x.Code == code) ?? throw NotFoundException.For("Нумератор", code);
+        var row = await FillSequenceAsync(n);
         var before = new { n.Name, n.Mask, n.CurrentValue, n.ResetByPeriod };
         if (req.Name != null) n.Name = req.Name;
         if (!string.IsNullOrWhiteSpace(req.Mask)) n.Mask = req.Mask;
-        if (req.CurrentValue.HasValue) n.CurrentValue = req.CurrentValue.Value;
+        if (req.CurrentValue.HasValue)
+        {
+            if (row == null) _db.Sequences.Add(new TnSequence { Key = code, ScopeKey = n.PeriodKey!, Value = req.CurrentValue.Value });
+            else row.Value = req.CurrentValue.Value;
+            n.CurrentValue = req.CurrentValue.Value;
+        }
         if (req.ResetByPeriod.HasValue) n.ResetByPeriod = req.ResetByPeriod.Value;
         n.ModifiedOn = DateTime.UtcNow;
         _audit.Log("UPDATE", "lab_numerator", code, before, req);
@@ -183,5 +198,11 @@ public sealed class SettingsService
         return n;
     }
 
-    public async Task<List<LabCounter>> CountersAsync() => await _db.Counters.AsNoTracking().OrderBy(c => c.CounterCode).ToListAsync();
+    public async Task<List<LabCounterView>> CountersAsync()
+    {
+        var numerators = await _db.Numerators.AsNoTracking().Select(n => n.Code).ToListAsync();
+        return await _db.Sequences.AsNoTracking().Where(s => !numerators.Contains(s.Key)).OrderBy(s => s.Key).Select(s => new LabCounterView(s.Key, s.Value)).ToListAsync();
+    }
 }
+
+public sealed record LabCounterView(string CounterCode, long CounterValue);

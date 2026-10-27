@@ -1,11 +1,12 @@
 // =============================================================================
-// MedLink LIS 4.0 — ЄДИНЕ МІСЦЕ ВИЗНАЧЕННЯ МАШИНИ СТАНІВ ТА РОЛЬОВИХ ПРАВИЛ.
+// MedLink LIS 4.0 — ЄДИНЕ МІСЦЕ ВИЗНАЧЕННЯ МАШИНИ СТАНІВ ТА ПРАВИЛ ДОСТУПУ ДО ДІЙ.
 // Сутності: Order, Sample, OrderTest, Manifest (логістика), Culture (посів), Connector.
 // Кожна дія (ActionRule) описує: з яких статусів дозволена, у який статус переводить,
-// які ролі (org_employee.lab_role) можуть її виконати. LAB_ADMIN може все.
-// Невалідний перехід → 409 (ConflictException), заборонена роль → 403 (ForbiddenException).
+// яке право на операцію (ApplicationOperations) потрібне в профілі безпеки поточного користувача.
+// Невалідний перехід → 409 (ConflictException), немає права → 403 (OperationDeniedException).
 // =============================================================================
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Infrastructure;
 
 namespace MedLink.LIS.Api.Domain;
@@ -19,6 +20,10 @@ public static class LabRoles
     public const string Courier = "LOGISTICS_COURIER";
     public const string Registrar = "REGISTRAR";
     public static readonly string[] All = { Admin, Doctor, Technician, Phlebotomist, Courier, Registrar };
+    private static readonly Dictionary<string, int> Ranks = new() { [Admin] = 3, [Doctor] = 2, [Technician] = 1, [Phlebotomist] = 1, [Courier] = 1, [Registrar] = 1 };
+    public static int Rank(string? role) => role != null && Ranks.TryGetValue(role, out var rank) ? rank : 0;
+    public static bool CanManage(string? ownRole, string? targetRole) => ownRole == Admin || Rank(targetRole) < Rank(ownRole);
+    public static string[] AssignableBy(string? ownRole) => All.Where(r => CanManage(ownRole, r)).ToArray();
     /// <summary>Технічний актор (коннектор/система) — не підлягає рольовим обмеженням.</summary>
     public const string System = "SYSTEM";
 }
@@ -27,7 +32,7 @@ public sealed record ActionRule(
     string Action,
     string[] FromStatuses,
     string? ToStatus,
-    string[] Roles,
+    string Operation,
     string Label,
     /// <summary>Дія не змінює статус (редагування, друк).</summary>
     bool IsNonTransition = false);
@@ -78,105 +83,97 @@ public static class ConnectorActions
 
 public static class LisStateMachine
 {
-    private static readonly string[] AllRoles = LabRoles.All;
-    private static readonly string[] AdminDoctor = { LabRoles.Admin, LabRoles.Doctor };
-    private static readonly string[] AdminDoctorTech = { LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician };
-    private static readonly string[] AdminRegistrarDoctor = { LabRoles.Admin, LabRoles.Registrar, LabRoles.Doctor };
-    private static readonly string[] Collectors = { LabRoles.Admin, LabRoles.Phlebotomist, LabRoles.Technician };
-    private static readonly string[] Couriers = { LabRoles.Admin, LabRoles.Courier, LabRoles.Phlebotomist };
-    private static readonly string[] Receivers = { LabRoles.Admin, LabRoles.Technician, LabRoles.Doctor, LabRoles.Courier };
-
     // ------------------------------------------------------------------ ORDER
     public static readonly ActionRule[] OrderRules =
     {
-        new(OrderActions.Edit, new[]{ OrderStatuses.New }, null, AdminRegistrarDoctor, "Редагувати замовлення", true),
-        new(OrderActions.AddTest, new[]{ OrderStatuses.New, OrderStatuses.Collected, OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted }, null, AdminRegistrarDoctor, "Додати тест", true),
-        new(OrderActions.RemoveTest, new[]{ OrderStatuses.New }, null, AdminRegistrarDoctor, "Прибрати тест", true),
-        new(OrderActions.AddSample, new[]{ OrderStatuses.New, OrderStatuses.Collected }, null, new[]{ LabRoles.Admin, LabRoles.Registrar, LabRoles.Phlebotomist, LabRoles.Technician }, "Додати пробірку", true),
-        new(OrderActions.Collect, new[]{ OrderStatuses.New }, OrderStatuses.Collected, Collectors, "Забір біоматеріалу"),
-        new(OrderActions.Dispatch, new[]{ OrderStatuses.Collected }, OrderStatuses.InTransit, Couriers, "Відправити в лабораторію"),
-        new(OrderActions.Receive, new[]{ OrderStatuses.Collected, OrderStatuses.InTransit }, OrderStatuses.Received, Receivers, "Прийняти в лабораторії"),
-        new(OrderActions.EnterResult, new[]{ OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted }, OrderStatuses.InProgress, AdminDoctorTech, "Ввести результат"),
-        new(OrderActions.Verify, new[]{ OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted, OrderStatuses.Completed }, null, AdminDoctor, "Верифікувати результати", true),
-        new(OrderActions.Complete, new[]{ OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted }, OrderStatuses.Completed, AdminDoctorTech, "Завершити (усі тести верифіковано)"),
-        new(OrderActions.Release, new[]{ OrderStatuses.Completed }, OrderStatuses.Released, AdminDoctor, "Видати результати пацієнту"),
-        new(OrderActions.Reopen, new[]{ OrderStatuses.Completed, OrderStatuses.Released }, OrderStatuses.InProgress, AdminDoctor, "Повернути в роботу"),
-        new(OrderActions.Cancel, new[]{ OrderStatuses.New, OrderStatuses.Collected, OrderStatuses.InTransit, OrderStatuses.Received }, OrderStatuses.Cancelled, AdminRegistrarDoctor, "Скасувати замовлення"),
-        new(OrderActions.Reject, new[]{ OrderStatuses.Collected, OrderStatuses.InTransit, OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted }, OrderStatuses.Rejected, AdminDoctorTech, "Відхилити (брак біоматеріалу)"),
-        new(OrderActions.Delete, new[]{ OrderStatuses.New, OrderStatuses.Cancelled }, null, new[]{ LabRoles.Admin, LabRoles.Registrar }, "Видалити замовлення", true),
-        new(OrderActions.PrintLabels, new[]{ OrderStatuses.New, OrderStatuses.Collected, OrderStatuses.InTransit, OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted, OrderStatuses.Completed, OrderStatuses.Released }, null, AllRoles, "Друк етикеток", true),
-        new(OrderActions.PrintReport, new[]{ OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted, OrderStatuses.Completed, OrderStatuses.Released }, null, AllRoles, "Друк бланка", true),
+        new(OrderActions.Edit, new[]{ OrderStatuses.New }, null, nameof(ApplicationOperations.OrderEdit), "Редагувати замовлення", true),
+        new(OrderActions.AddTest, new[]{ OrderStatuses.New, OrderStatuses.Collected, OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted }, null, nameof(ApplicationOperations.OrderAddTest), "Додати тест", true),
+        new(OrderActions.RemoveTest, new[]{ OrderStatuses.New }, null, nameof(ApplicationOperations.OrderRemoveTest), "Прибрати тест", true),
+        new(OrderActions.AddSample, new[]{ OrderStatuses.New, OrderStatuses.Collected }, null, nameof(ApplicationOperations.OrderAddSample), "Додати пробірку", true),
+        new(OrderActions.Collect, new[]{ OrderStatuses.New }, OrderStatuses.Collected, nameof(ApplicationOperations.OrderCollect), "Забір біоматеріалу"),
+        new(OrderActions.Dispatch, new[]{ OrderStatuses.Collected }, OrderStatuses.InTransit, nameof(ApplicationOperations.OrderDispatch), "Відправити в лабораторію"),
+        new(OrderActions.Receive, new[]{ OrderStatuses.Collected, OrderStatuses.InTransit }, OrderStatuses.Received, nameof(ApplicationOperations.OrderReceive), "Прийняти в лабораторії"),
+        new(OrderActions.EnterResult, new[]{ OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted }, OrderStatuses.InProgress, nameof(ApplicationOperations.OrderEnterResult), "Ввести результат"),
+        new(OrderActions.Verify, new[]{ OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted, OrderStatuses.Completed }, null, nameof(ApplicationOperations.OrderVerify), "Верифікувати результати", true),
+        new(OrderActions.Complete, new[]{ OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted }, OrderStatuses.Completed, nameof(ApplicationOperations.OrderComplete), "Завершити (усі тести верифіковано)"),
+        new(OrderActions.Release, new[]{ OrderStatuses.Completed }, OrderStatuses.Released, nameof(ApplicationOperations.OrderRelease), "Видати результати пацієнту"),
+        new(OrderActions.Reopen, new[]{ OrderStatuses.Completed, OrderStatuses.Released }, OrderStatuses.InProgress, nameof(ApplicationOperations.OrderReopen), "Повернути в роботу"),
+        new(OrderActions.Cancel, new[]{ OrderStatuses.New, OrderStatuses.Collected, OrderStatuses.InTransit, OrderStatuses.Received }, OrderStatuses.Cancelled, nameof(ApplicationOperations.OrderCancel), "Скасувати замовлення"),
+        new(OrderActions.Reject, new[]{ OrderStatuses.Collected, OrderStatuses.InTransit, OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted }, OrderStatuses.Rejected, nameof(ApplicationOperations.OrderReject), "Відхилити (брак біоматеріалу)"),
+        new(OrderActions.Delete, new[]{ OrderStatuses.New, OrderStatuses.Cancelled }, null, nameof(ApplicationOperations.OrderDelete), "Видалити замовлення", true),
+        new(OrderActions.PrintLabels, new[]{ OrderStatuses.New, OrderStatuses.Collected, OrderStatuses.InTransit, OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted, OrderStatuses.Completed, OrderStatuses.Released }, null, nameof(ApplicationOperations.OrderPrintLabels), "Друк етикеток", true),
+        new(OrderActions.PrintReport, new[]{ OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted, OrderStatuses.Completed, OrderStatuses.Released }, null, nameof(ApplicationOperations.OrderPrintReport), "Друк бланка", true),
     };
 
     // ------------------------------------------------------------------ SAMPLE
     public static readonly ActionRule[] SampleRules =
     {
-        new(SampleActions.Collect, new[]{ SampleStatuses.Pending }, SampleStatuses.Collected, Collectors, "Забір пробірки"),
-        new(SampleActions.Uncollect, new[]{ SampleStatuses.Collected }, SampleStatuses.Pending, new[]{ LabRoles.Admin, LabRoles.Phlebotomist }, "Скасувати відмітку забору"),
-        new(SampleActions.Dispatch, new[]{ SampleStatuses.Collected }, SampleStatuses.InTransit, Couriers, "Відправити"),
-        new(SampleActions.Receive, new[]{ SampleStatuses.Collected, SampleStatuses.InTransit }, SampleStatuses.Received, Receivers, "Прийняти"),
-        new(SampleActions.Process, new[]{ SampleStatuses.Received }, SampleStatuses.Processing, AdminDoctorTech, "В обробці (центрифугування/аналіз)"),
-        new(SampleActions.Store, new[]{ SampleStatuses.Received, SampleStatuses.Processing }, SampleStatuses.Stored, AdminDoctorTech, "Розмістити в біобанку"),
-        new(SampleActions.Dispose, new[]{ SampleStatuses.Stored, SampleStatuses.Received, SampleStatuses.Processing, SampleStatuses.Rejected }, SampleStatuses.Disposed, AdminDoctorTech, "Утилізувати"),
-        new(SampleActions.Reject, new[]{ SampleStatuses.Collected, SampleStatuses.InTransit, SampleStatuses.Received, SampleStatuses.Processing }, SampleStatuses.Rejected, AdminDoctorTech, "Відбракувати пробірку"),
-        new(SampleActions.EditFlags, new[]{ SampleStatuses.Collected, SampleStatuses.InTransit, SampleStatuses.Received, SampleStatuses.Processing }, null, Receivers, "Відмітки гемоліз/ліпемія/іктеричність", true),
-        new(SampleActions.Replace, new[]{ SampleStatuses.Pending, SampleStatuses.Collected, SampleStatuses.Rejected }, null, new[]{ LabRoles.Admin, LabRoles.Phlebotomist, LabRoles.Technician }, "Замінити пробірку (новий штрихкод)", true),
-        new(SampleActions.Delete, new[]{ SampleStatuses.Pending }, null, new[]{ LabRoles.Admin, LabRoles.Registrar, LabRoles.Phlebotomist }, "Видалити пробірку", true),
+        new(SampleActions.Collect, new[]{ SampleStatuses.Pending }, SampleStatuses.Collected, nameof(ApplicationOperations.SampleCollect), "Забір пробірки"),
+        new(SampleActions.Uncollect, new[]{ SampleStatuses.Collected }, SampleStatuses.Pending, nameof(ApplicationOperations.SampleUncollect), "Скасувати відмітку забору"),
+        new(SampleActions.Dispatch, new[]{ SampleStatuses.Collected }, SampleStatuses.InTransit, nameof(ApplicationOperations.SampleDispatch), "Відправити"),
+        new(SampleActions.Receive, new[]{ SampleStatuses.Collected, SampleStatuses.InTransit }, SampleStatuses.Received, nameof(ApplicationOperations.SampleReceive), "Прийняти"),
+        new(SampleActions.Process, new[]{ SampleStatuses.Received }, SampleStatuses.Processing, nameof(ApplicationOperations.SampleProcess), "В обробці (центрифугування/аналіз)"),
+        new(SampleActions.Store, new[]{ SampleStatuses.Received, SampleStatuses.Processing }, SampleStatuses.Stored, nameof(ApplicationOperations.SampleStore), "Розмістити в біобанку"),
+        new(SampleActions.Dispose, new[]{ SampleStatuses.Stored, SampleStatuses.Received, SampleStatuses.Processing, SampleStatuses.Rejected }, SampleStatuses.Disposed, nameof(ApplicationOperations.SampleDispose), "Утилізувати"),
+        new(SampleActions.Reject, new[]{ SampleStatuses.Collected, SampleStatuses.InTransit, SampleStatuses.Received, SampleStatuses.Processing }, SampleStatuses.Rejected, nameof(ApplicationOperations.SampleReject), "Відбракувати пробірку"),
+        new(SampleActions.EditFlags, new[]{ SampleStatuses.Collected, SampleStatuses.InTransit, SampleStatuses.Received, SampleStatuses.Processing }, null, nameof(ApplicationOperations.SampleEditFlags), "Відмітки гемоліз/ліпемія/іктеричність", true),
+        new(SampleActions.Replace, new[]{ SampleStatuses.Pending, SampleStatuses.Collected, SampleStatuses.Rejected }, null, nameof(ApplicationOperations.SampleReplace), "Замінити пробірку (новий штрихкод)", true),
+        new(SampleActions.Delete, new[]{ SampleStatuses.Pending }, null, nameof(ApplicationOperations.SampleDelete), "Видалити пробірку", true),
     };
 
     // ------------------------------------------------------------------ ORDER TEST / RESULT
     public static readonly ActionRule[] TestRules =
     {
-        new(TestActions.StartAnalysis, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.Rerun }, OrderTestStatuses.InAnalysis, AdminDoctorTech, "Передати на аналізатор"),
-        new(TestActions.AssignAnalyzer, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Rerun }, null, AdminDoctorTech, "Призначити аналізатор", true),
-        new(TestActions.EnterResult, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Rerun, OrderTestStatuses.SentOut }, OrderTestStatuses.Resulted, AdminDoctorTech, "Ввести результат"),
-        new(TestActions.SendOut, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.Rerun }, OrderTestStatuses.SentOut, AdminDoctorTech, "Відправити в зовнішню лабораторію"),
-        new(TestActions.RecallSendOut, new[]{ OrderTestStatuses.SentOut }, OrderTestStatuses.Pending, AdminDoctorTech, "Відкликати з зовнішньої лабораторії"),
-        new(TestActions.EditResult, new[]{ OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview }, OrderTestStatuses.Resulted, AdminDoctorTech, "Виправити результат (нова версія)"),
-        new(TestActions.DeleteResult, new[]{ OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview }, OrderTestStatuses.Pending, AdminDoctor, "Видалити результат"),
-        new(TestActions.Verify, new[]{ OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview, OrderTestStatuses.AutoVerified }, OrderTestStatuses.Verified, AdminDoctor, "Верифікувати"),
-        new(TestActions.Reject, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview, OrderTestStatuses.Rerun, OrderTestStatuses.SentOut }, OrderTestStatuses.Rejected, AdminDoctorTech, "Відхилити тест"),
-        new(TestActions.Rerun, new[]{ OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview, OrderTestStatuses.AutoVerified }, OrderTestStatuses.Rerun, AdminDoctorTech, "Повторити дослідження"),
-        new(TestActions.Reopen, new[]{ OrderTestStatuses.Verified, OrderTestStatuses.AutoVerified, OrderTestStatuses.Rejected }, OrderTestStatuses.NeedsReview, AdminDoctor, "Відкрити повторно"),
-        new(TestActions.Remove, new[]{ OrderTestStatuses.Pending }, null, AdminRegistrarDoctor, "Прибрати тест із замовлення", true),
+        new(TestActions.StartAnalysis, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.Rerun }, OrderTestStatuses.InAnalysis, nameof(ApplicationOperations.OrderTestStartAnalysis), "Передати на аналізатор"),
+        new(TestActions.AssignAnalyzer, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Rerun }, null, nameof(ApplicationOperations.OrderTestAssignAnalyzer), "Призначити аналізатор", true),
+        new(TestActions.EnterResult, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Rerun, OrderTestStatuses.SentOut }, OrderTestStatuses.Resulted, nameof(ApplicationOperations.OrderTestEnterResult), "Ввести результат"),
+        new(TestActions.SendOut, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.Rerun }, OrderTestStatuses.SentOut, nameof(ApplicationOperations.OrderTestSendOut), "Відправити в зовнішню лабораторію"),
+        new(TestActions.RecallSendOut, new[]{ OrderTestStatuses.SentOut }, OrderTestStatuses.Pending, nameof(ApplicationOperations.OrderTestRecallSendOut), "Відкликати з зовнішньої лабораторії"),
+        new(TestActions.EditResult, new[]{ OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview }, OrderTestStatuses.Resulted, nameof(ApplicationOperations.OrderTestEditResult), "Виправити результат (нова версія)"),
+        new(TestActions.DeleteResult, new[]{ OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview }, OrderTestStatuses.Pending, nameof(ApplicationOperations.OrderTestDeleteResult), "Видалити результат"),
+        new(TestActions.Verify, new[]{ OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview, OrderTestStatuses.AutoVerified }, OrderTestStatuses.Verified, nameof(ApplicationOperations.OrderTestVerify), "Верифікувати"),
+        new(TestActions.Reject, new[]{ OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview, OrderTestStatuses.Rerun, OrderTestStatuses.SentOut }, OrderTestStatuses.Rejected, nameof(ApplicationOperations.OrderTestReject), "Відхилити тест"),
+        new(TestActions.Rerun, new[]{ OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview, OrderTestStatuses.AutoVerified }, OrderTestStatuses.Rerun, nameof(ApplicationOperations.OrderTestRerun), "Повторити дослідження"),
+        new(TestActions.Reopen, new[]{ OrderTestStatuses.Verified, OrderTestStatuses.AutoVerified, OrderTestStatuses.Rejected }, OrderTestStatuses.NeedsReview, nameof(ApplicationOperations.OrderTestReopen), "Відкрити повторно"),
+        new(TestActions.Remove, new[]{ OrderTestStatuses.Pending }, null, nameof(ApplicationOperations.OrderTestRemove), "Прибрати тест із замовлення", true),
     };
 
     // ------------------------------------------------------------------ MANIFEST (логістика)
     public const string ManifestCreated = "CREATED", ManifestDispatched = "DISPATCHED", ManifestReceived = "RECEIVED", ManifestRejected = "REJECTED";
     public static readonly ActionRule[] ManifestRules =
     {
-        new(ManifestActions.Edit, new[]{ ManifestCreated, ManifestDispatched }, null, Couriers, "Редагувати маніфест", true),
-        new(ManifestActions.Dispatch, new[]{ ManifestCreated }, ManifestDispatched, Couriers, "Відправити"),
-        new(ManifestActions.Receive, new[]{ ManifestDispatched }, ManifestReceived, Receivers, "Прийняти в лабораторії"),
-        new(ManifestActions.Reject, new[]{ ManifestDispatched }, ManifestRejected, Receivers, "Відхилити (порушення холодового ланцюга)"),
-        new(ManifestActions.Delete, new[]{ ManifestCreated, ManifestDispatched }, null, new[]{ LabRoles.Admin, LabRoles.Courier }, "Видалити маніфест", true),
+        new(ManifestActions.Edit, new[]{ ManifestCreated, ManifestDispatched }, null, nameof(ApplicationOperations.ManifestEdit), "Редагувати маніфест", true),
+        new(ManifestActions.Dispatch, new[]{ ManifestCreated }, ManifestDispatched, nameof(ApplicationOperations.ManifestDispatch), "Відправити"),
+        new(ManifestActions.Receive, new[]{ ManifestDispatched }, ManifestReceived, nameof(ApplicationOperations.ManifestReceive), "Прийняти в лабораторії"),
+        new(ManifestActions.Reject, new[]{ ManifestDispatched }, ManifestRejected, nameof(ApplicationOperations.ManifestReject), "Відхилити (порушення холодового ланцюга)"),
+        new(ManifestActions.Delete, new[]{ ManifestCreated, ManifestDispatched }, null, nameof(ApplicationOperations.ManifestDelete), "Видалити маніфест", true),
     };
 
     // ------------------------------------------------------------------ CULTURE (посів)
     public const string CultureIncubating = "INCUBATING", CulturePreliminary = "PRELIMINARY", CultureIsolated = "ISOLATED", CultureCompleted = "COMPLETED";
     public static readonly ActionRule[] CultureRules =
     {
-        new(CultureActions.Edit, new[]{ CultureIncubating, CulturePreliminary, CultureIsolated }, null, AdminDoctorTech, "Редагувати посів", true),
-        new(CultureActions.Preliminary, new[]{ CultureIncubating }, CulturePreliminary, AdminDoctorTech, "Попередній результат"),
-        new(CultureActions.AddIsolate, new[]{ CultureIncubating, CulturePreliminary, CultureIsolated }, null, AdminDoctorTech, "Додати ізолят", true),
-        new(CultureActions.Isolate, new[]{ CultureIncubating, CulturePreliminary }, CultureIsolated, AdminDoctorTech, "Ізоляти виділено"),
-        new(CultureActions.AddSusceptibility, new[]{ CulturePreliminary, CultureIsolated }, null, AdminDoctorTech, "Антибіотикограма", true),
-        new(CultureActions.Complete, new[]{ CulturePreliminary, CultureIsolated }, CultureCompleted, AdminDoctor, "Завершити посів"),
-        new(CultureActions.Delete, new[]{ CultureIncubating }, null, AdminDoctor, "Видалити посів", true),
+        new(CultureActions.Edit, new[]{ CultureIncubating, CulturePreliminary, CultureIsolated }, null, nameof(ApplicationOperations.CultureEdit), "Редагувати посів", true),
+        new(CultureActions.Preliminary, new[]{ CultureIncubating }, CulturePreliminary, nameof(ApplicationOperations.CulturePreliminary), "Попередній результат"),
+        new(CultureActions.AddIsolate, new[]{ CultureIncubating, CulturePreliminary, CultureIsolated }, null, nameof(ApplicationOperations.CultureAddIsolate), "Додати ізолят", true),
+        new(CultureActions.Isolate, new[]{ CultureIncubating, CulturePreliminary }, CultureIsolated, nameof(ApplicationOperations.CultureIsolate), "Ізоляти виділено"),
+        new(CultureActions.AddSusceptibility, new[]{ CulturePreliminary, CultureIsolated }, null, nameof(ApplicationOperations.CultureAddSusceptibility), "Антибіотикограма", true),
+        new(CultureActions.Complete, new[]{ CulturePreliminary, CultureIsolated }, CultureCompleted, nameof(ApplicationOperations.CultureComplete), "Завершити посів"),
+        new(CultureActions.Delete, new[]{ CultureIncubating }, null, nameof(ApplicationOperations.CultureDelete), "Видалити посів", true),
     };
 
     // ------------------------------------------------------------------ CONNECTOR
     public const string ConnectorPending = "PENDING", ConnectorActive = "ACTIVE", ConnectorOffline = "OFFLINE", ConnectorDisabled = "DISABLED";
     public static readonly ActionRule[] ConnectorRules =
     {
-        new(ConnectorActions.Register, new[]{ ConnectorPending }, ConnectorActive, new[]{ LabRoles.System }, "Реєстрація інсталяції"),
-        new(ConnectorActions.Heartbeat, new[]{ ConnectorActive, ConnectorOffline }, ConnectorActive, new[]{ LabRoles.System }, "Heartbeat"),
-        new(ConnectorActions.MarkOffline, new[]{ ConnectorActive }, ConnectorOffline, new[]{ LabRoles.System, LabRoles.Admin }, "Позначити офлайн"),
-        new(ConnectorActions.Disable, new[]{ ConnectorPending, ConnectorActive, ConnectorOffline }, ConnectorDisabled, new[]{ LabRoles.Admin }, "Вимкнути"),
-        new(ConnectorActions.Enable, new[]{ ConnectorDisabled }, ConnectorPending, new[]{ LabRoles.Admin }, "Увімкнути (повторна реєстрація)"),
-        new(ConnectorActions.RotateKey, new[]{ ConnectorActive, ConnectorOffline, ConnectorDisabled }, null, new[]{ LabRoles.Admin }, "Перевипустити ключ", true),
-        new(ConnectorActions.Edit, new[]{ ConnectorPending, ConnectorActive, ConnectorOffline, ConnectorDisabled }, null, new[]{ LabRoles.Admin }, "Редагувати", true),
-        new(ConnectorActions.Delete, new[]{ ConnectorPending, ConnectorDisabled }, null, new[]{ LabRoles.Admin }, "Видалити", true),
+        new(ConnectorActions.Register, new[]{ ConnectorPending }, ConnectorActive, nameof(ApplicationOperations.ConnectorRegister), "Реєстрація інсталяції"),
+        new(ConnectorActions.Heartbeat, new[]{ ConnectorActive, ConnectorOffline }, ConnectorActive, nameof(ApplicationOperations.ConnectorHeartbeat), "Heartbeat"),
+        new(ConnectorActions.MarkOffline, new[]{ ConnectorActive }, ConnectorOffline, nameof(ApplicationOperations.ConnectorMarkOffline), "Позначити офлайн"),
+        new(ConnectorActions.Disable, new[]{ ConnectorPending, ConnectorActive, ConnectorOffline }, ConnectorDisabled, nameof(ApplicationOperations.ConnectorDisable), "Вимкнути"),
+        new(ConnectorActions.Enable, new[]{ ConnectorDisabled }, ConnectorPending, nameof(ApplicationOperations.ConnectorEnable), "Увімкнути (повторна реєстрація)"),
+        new(ConnectorActions.RotateKey, new[]{ ConnectorActive, ConnectorOffline, ConnectorDisabled }, null, nameof(ApplicationOperations.ConnectorRotateKey), "Перевипустити ключ", true),
+        new(ConnectorActions.Edit, new[]{ ConnectorPending, ConnectorActive, ConnectorOffline, ConnectorDisabled }, null, nameof(ApplicationOperations.ConnectorEdit), "Редагувати", true),
+        new(ConnectorActions.Delete, new[]{ ConnectorPending, ConnectorDisabled }, null, nameof(ApplicationOperations.ConnectorDelete), "Видалити", true),
     };
 
     public static ActionRule[] RulesFor(string entity) => entity switch
@@ -201,37 +198,29 @@ public static class LisStateMachine
         _ => entity
     };
 
-    public static bool RoleAllowed(ActionRule rule, string? role)
-    {
-        if (role == LabRoles.System || role == LabRoles.Admin) return true;
-        return role != null && rule.Roles.Contains(role);
-    }
-
-    /// <summary>Дії, доступні для поточного статусу і ролі (для кнопок UI).</summary>
-    public static List<AllowedActionDto> AllowedActions(string entity, string status, string? role)
+    /// <summary>Дії, доступні для поточного статусу і прав користувача (для кнопок UI).</summary>
+    public static List<AllowedActionDto> AllowedActions(string entity, string status, Func<string, bool> canExecute)
     {
         return RulesFor(entity)
-            .Where(r => r.FromStatuses.Contains(status) && RoleAllowed(r, role))
+            .Where(r => r.FromStatuses.Contains(status) && canExecute(r.Operation))
             .Select(r => new AllowedActionDto(r.Action, r.Label, r.ToStatus))
             .ToList();
     }
 
     /// <summary>Усі переходи сутності (документація машини станів для UI/розробників).</summary>
     public static List<TransitionDto> Describe(string entity) =>
-        RulesFor(entity).Select(r => new TransitionDto(r.Action, r.Label, r.FromStatuses, r.ToStatus, r.Roles)).ToList();
+        RulesFor(entity).Select(r => new TransitionDto(r.Action, r.Label, r.FromStatuses, r.ToStatus, r.Operation)).ToList();
 
     /// <summary>
-    /// Перевіряє дію: статус (409) та роль (403). Повертає правило (з цільовим статусом).
+    /// Перевіряє статус дії (409). Повертає правило (з цільовим статусом і правом на операцію).
     /// </summary>
-    public static ActionRule Ensure(string entity, string action, string currentStatus, string? role, string? objectLabel = null)
+    public static ActionRule EnsureStatus(string entity, string action, string currentStatus, string? objectLabel = null)
     {
         var rule = RulesFor(entity).FirstOrDefault(r => r.Action == action)
                    ?? throw new ArgumentException($"Невідома дія '{action}' для {entity}");
         var label = objectLabel ?? EntityLabel(entity);
         if (!rule.FromStatuses.Contains(currentStatus))
             throw new ConflictException($"{label}: дія «{rule.Label}» неможлива у статусі {currentStatus}. Дозволені статуси: {string.Join(", ", rule.FromStatuses)}");
-        if (!RoleAllowed(rule, role))
-            throw new ForbiddenException($"Дія «{rule.Label}» недоступна для ролі {role ?? "невідомо"}. Потрібна роль: {string.Join(" / ", rule.Roles)}");
         return rule;
     }
 
@@ -241,4 +230,4 @@ public static class LisStateMachine
 }
 
 public sealed record AllowedActionDto(string Action, string Label, string? ToStatus);
-public sealed record TransitionDto(string Action, string Label, string[] FromStatuses, string? ToStatus, string[] Roles);
+public sealed record TransitionDto(string Action, string Label, string[] FromStatuses, string? ToStatus, string Operation);

@@ -66,6 +66,7 @@
 
 <script>
 import { mapGetters, mapState } from 'vuex';
+import { getOperationAccessLevel } from '../../services/securityService';
 
 export default {
   name: 'MenuDrawer',
@@ -75,8 +76,9 @@ export default {
   computed: {
     ...mapGetters('laboratory', ['panicCount', 'citoCount', 'needsReviewCount', 'lockoutCount']),
     ...mapState('laboratory', ['lastRefreshAt', 'summary']),
+    ...mapState('context', ['rights']),
     groups () {
-      return [
+      const groups = [
         {
           title: 'Процеси',
           items: [
@@ -89,12 +91,12 @@ export default {
             { name: 'logistics', label: 'Логістика', icon: 'fas fa-truck', to: { name: 'lab-logistics' } },
             { name: 'clients', label: 'Клієнти (клініки)', icon: 'fas fa-handshake', to: { name: 'lab-clients' } },
             { name: 'send-out', label: 'Зовнішні лабораторії', icon: 'fas fa-share-square', to: { name: 'lab-send-out' } },
-            { name: 'workstation', label: 'Робочий стіл лаборанта', icon: 'fas fa-microscope', to: { name: 'lab-workstation' }, badgeKey: 'pending' },
-            { name: 'validation', label: 'Валідація та паніка', icon: 'fas fa-user-check', to: { name: 'lab-validation' }, badgeKey: 'panic' },
+            { name: 'workstation', label: 'Робочий стіл лаборанта', icon: 'fas fa-microscope', to: { name: 'lab-workstation' }, badgeKey: 'pending', operation: 'ResultsRead' },
+            { name: 'validation', label: 'Валідація та паніка', icon: 'fas fa-user-check', to: { name: 'lab-validation' }, badgeKey: 'panic', operation: 'ResultsRead' },
             { name: 'qc', label: 'Контроль якості', icon: 'fas fa-chart-line', to: { name: 'lab-qc' }, badgeKey: 'lockout' },
             { name: 'biobank', label: 'Біобанк', icon: 'fas fa-snowflake', to: { name: 'lab-biobank' } },
             { name: 'reagents', label: 'Реагенти', icon: 'fas fa-boxes', to: { name: 'lab-reagents' } },
-            { name: 'microbiology', label: 'Мікробіологія', icon: 'fas fa-bacterium', to: { name: 'lab-microbiology' } },
+            { name: 'microbiology', label: 'Мікробіологія', icon: 'fas fa-bacterium', to: { name: 'lab-microbiology' }, operation: 'ResultsRead' },
             { name: 'tat', label: 'Аналітика TAT', icon: 'fas fa-chart-pie', to: { name: 'lab-analytics-tat' } }
           ]
         },
@@ -117,7 +119,7 @@ export default {
           title: 'Інтеграції',
           items: [
             { name: 'analyzers', label: 'Аналізатори та коннектори', icon: 'fas fa-network-wired', to: { name: 'lab-analyzers' }, exact: true },
-            { name: 'messages', label: 'Журнал обміну', icon: 'fas fa-exchange-alt', to: { name: 'lab-analyzer-messages' } },
+            { name: 'messages', label: 'Журнал обміну', icon: 'fas fa-exchange-alt', to: { name: 'lab-analyzer-messages' }, operation: 'ResultsRead' },
             { name: 'import', label: 'Імпорт результатів', icon: 'fas fa-file-import', to: { name: 'lab-import' } }
           ]
         },
@@ -130,6 +132,7 @@ export default {
           ]
         }
       ];
+      return groups.map(g => ({ ...g, items: g.items.filter(i => !i.operation || getOperationAccessLevel(this.rights, i.operation) > 0) }));
     }
   },
   methods: {

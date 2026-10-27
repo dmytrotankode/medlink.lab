@@ -157,6 +157,7 @@ export const DICTIONARIES = {
       { name: 'departmentId', label: 'Відділення', type: 'dict', dict: 'departments', col: 6 },
       { name: 'phone', label: 'Телефон', type: 'text', col: 6 },
       { name: 'email', label: 'E-mail', type: 'text', col: 6 },
+      { name: 'allowedDepartmentIds', label: 'Доступні підрозділи (порожньо — уся організація)', type: 'dictMulti', dict: 'departments', col: 12 },
       active]
   }
 };

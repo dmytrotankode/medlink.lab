@@ -19,7 +19,9 @@ const state = {
   employeeId: null,
   employees: [],
   employee: null,
+  assignableRoles: [],
   lab: null,
+  organization: null,
   labSettings: null, // GET /settings/lab (принтер етикеток, бланки, retention)
   loaded: false,
   loading: false
@@ -29,6 +31,7 @@ const getters = {
   currentEmployee: s => s.employee || s.employees.find(e => e.id === s.employeeId) || null,
   currentRole: (s, g) => (g.currentEmployee && (g.currentEmployee.labRole || g.currentEmployee.role)) || null,
   labName: s => (s.lab && s.lab.name) || 'Клініко-діагностична лабораторія',
+  organizationName: s => (s.user && s.user.organizationCaption) || (s.organization && s.organization.name) || '',
   hasProfile: s => !!(s.user && s.user.profileId && s.user.profileId !== EMPTY_GUID),
   employeeOptions: s => s.employees.map(e => ({
     value: e.id,
@@ -49,8 +52,19 @@ const mutations = {
   SET_EMPLOYEES (s, list) { s.employees = Array.isArray(list) ? list : (list && list.items) || []; },
   SET_ME (s, me) {
     s.employee = (me && me.employee) || null;
+    s.assignableRoles = (me && me.assignableRoles) || [];
     s.lab = (me && me.lab) || null;
+    s.organization = (me && me.organization) || null;
     s.loaded = true;
+  },
+  RESET_ORGANIZATION_DATA (s) {
+    s.employees = [];
+    s.employee = null;
+    s.assignableRoles = [];
+    s.lab = null;
+    s.organization = null;
+    s.labSettings = null;
+    s.loaded = false;
   },
   SET_LAB_SETTINGS (s, v) { s.labSettings = v || null; },
   SET_LOADING (s, v) { s.loading = v; }
@@ -127,6 +141,11 @@ const actions = {
     } catch (e) {
       return null;
     }
+  },
+
+  resetOrganizationData ({ commit, dispatch }) {
+    commit('RESET_ORGANIZATION_DATA');
+    return Promise.all([dispatch('dictionaries/reset', null, { root: true }), dispatch('laboratory/reset', null, { root: true })]);
   },
 
   async init ({ dispatch }) {

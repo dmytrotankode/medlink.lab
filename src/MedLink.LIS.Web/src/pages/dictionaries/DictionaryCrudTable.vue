@@ -6,7 +6,7 @@
       <div class="col-6 col-md-5 row justify-end q-gutter-xs">
         <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
         <q-btn v-if="allowImport" outline dense color="grey-8" icon="upload_file" label="Імпорт" @click="importOpen = true" />
-        <q-btn unelevated dense color="primary" icon="add" label="Створити" data-testid="dictCreate" @click="openForm(null)" />
+        <q-btn v-if="name !== 'employees' || assignableRoles.length" unelevated dense color="primary" icon="add" label="Створити" data-testid="dictCreate" @click="openForm(null)" />
       </div>
     </div>
 
@@ -30,8 +30,8 @@
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap" @click.stop>
             <q-btn flat dense round size="sm" icon="visibility" color="grey-8" @click="openView(props.row)"><q-tooltip>Картка</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="edit" color="primary" :data-testid="`edit-${props.row.code || props.row.id}`" @click="openForm(props.row)" />
-            <q-btn flat dense round size="sm" icon="delete" color="grey-7" :data-testid="`delete-${props.row.code || props.row.id}`" @click="askDelete(props.row)" />
+            <q-btn v-if="canEdit(props.row)" flat dense round size="sm" icon="edit" color="primary" :data-testid="`edit-${props.row.code || props.row.id}`" @click="openForm(props.row)" />
+            <q-btn v-if="canDelete" flat dense round size="sm" icon="delete" color="grey-7" :data-testid="`delete-${props.row.code || props.row.id}`" @click="askDelete(props.row)" />
           </q-td>
         </template>
       </q-table>
@@ -51,7 +51,7 @@
           </q-markup-table>
           <div v-if="name === 'tests' && usedIn.length" class="q-mt-sm text-caption">Використовується у профілях: <b>{{ usedIn.map(p => p.name || p.code).join(', ') }}</b></div>
         </q-card-section>
-        <q-card-actions align="right" class="bg-grey-1"><q-btn flat color="primary" icon="edit" label="Редагувати" @click="viewOpen = false; openForm(active)" /><q-btn flat label="Закрити" v-close-popup /></q-card-actions>
+        <q-card-actions align="right" class="bg-grey-1"><q-btn v-if="active && canEdit(active)" flat color="primary" icon="edit" label="Редагувати" @click="viewOpen = false; openForm(active)" /><q-btn flat label="Закрити" v-close-popup /></q-card-actions>
       </q-card>
     </q-dialog>
 
@@ -75,6 +75,7 @@ import apiMixin from '../../mixins/apiMixin';
 import DictionaryFormDialog from './DictionaryFormDialog.vue';
 import { DICTIONARIES, columnLabel } from './dictionarySchemas';
 import { ROLE, ANALYZER_CATEGORIES } from '../../utils/statuses';
+import { getOperationAccessLevel } from '../../services/securityService';
 
 export default {
   name: 'DictionaryCrudTable',
@@ -86,6 +87,8 @@ export default {
   },
   computed: {
     schema () { return DICTIONARIES[this.name] || { title: this.name, fields: [], columns: ['code', 'name'], icon: 'list' }; },
+    assignableRoles () { return this.$store.state.context.assignableRoles || []; },
+    canDelete () { return getOperationAccessLevel(this.$store.state.context.rights, 'DictionaryEntryDelete') > 0; },
     columns () {
       return [...this.schema.columns.map(c => ({ name: c, label: columnLabel(this.schema, c), field: c === 'itemsCount' ? r => (r.items || []).length : c, align: 'left', sortable: true })), { name: 'actions', label: '', align: 'right' }];
     },
@@ -98,6 +101,7 @@ export default {
   created () { this.load(); },
   methods: {
     roleLabel (r) { return ROLE[r] || r || '—'; },
+    canEdit (row) { return this.name !== 'employees' || this.assignableRoles.includes(row.labRole); },
     categoryLabel (c) { const x = ANALYZER_CATEGORIES.find(a => a.value === c); return x ? x.label : c; },
     refLabel (col, id) {
       if (id === null || id === undefined) return '—';

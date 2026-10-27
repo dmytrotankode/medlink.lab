@@ -1,4 +1,6 @@
 // FR-REF-002: лабораторія як виконавець для клінік — клієнти, реєстр замовлень клініки, замовлення клієнта, рахунки/акти за період
+using Core.Security;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +20,7 @@ public sealed class ClientsController : LisControllerBase
 
     /// <summary>Імпорт реєстру замовлень клініки (CSV/XLSX). dryRun=true — перевірка без створення.</summary>
     [HttpPost("clients/{id}/registry")]
+    [OperationRight(nameof(ApplicationOperations.ClientRegistryImport))]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(20_000_000)]
     public async Task<IActionResult> Registry(string id, IFormFile file, [FromQuery] bool dryRun = true)
@@ -28,6 +31,6 @@ public sealed class ClientsController : LisControllerBase
     }
 
     /// <summary>Зведений рахунок/акт платнику (клініка, страхова, підприємство, НСЗУ) за період по невиставлених нарахуваннях.</summary>
-    [HttpPost("payers/{id}/invoices/period")] public async Task<IActionResult> PeriodInvoice(string id, [FromBody] PeriodInvoiceRequest req) => StatusCode(201, await _svc.PeriodInvoiceAsync(id, req));
+    [HttpPost("payers/{id}/invoices/period")] [OperationRight(nameof(ApplicationOperations.PayerPeriodInvoice))] public async Task<IActionResult> PeriodInvoice(string id, [FromBody] PeriodInvoiceRequest req) => StatusCode(201, await _svc.PeriodInvoiceAsync(id, req));
     [HttpGet("payers/{id}/invoices")] public async Task<IActionResult> Invoices(string id) => Ok(await _svc.InvoicesAsync(id));
 }

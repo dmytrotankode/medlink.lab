@@ -28,18 +28,16 @@ public sealed class ImportRow
 public sealed class ImportService
 {
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
     private readonly ResultPipelineService _pipeline;
 
-    public ImportService(LisDbContext db, IRolePolicy policy, IAuditService audit, ResultPipelineService pipeline)
+    public ImportService(LisDbContext db, IAuditService audit, ResultPipelineService pipeline)
     {
-        _db = db; _policy = policy; _audit = audit; _pipeline = pipeline;
+        _db = db; _audit = audit; _pipeline = pipeline;
     }
 
     public async Task<object> ImportAsync(Stream stream, string fileName, bool dryRun, string? analyzerId)
     {
-        _policy.Require("Імпорт результатів", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         var rows = ext switch
         {

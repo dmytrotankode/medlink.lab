@@ -1,0 +1,222 @@
+{
+  "departments": [
+    {
+      "id": "0d000000-0000-0000-0000-000000000001",
+      "code": "LAB-MAIN",
+      "name": "Центральна лабораторія",
+      "address": "м. Київ, вул. Тестова, 1",
+      "departmentType": "LABORATORY",
+      "phone": "+380441000010"
+    },
+    {
+      "id": "0d000000-0000-0000-0000-000000000002",
+      "code": "CP-1",
+      "name": "Пункт забору №1",
+      "address": "м. Київ, вул. Тестова, 5",
+      "departmentType": "COLLECTION_POINT",
+      "phone": "+380441000011"
+    }
+  ],
+  "employees": [
+    {
+      "id": "0e000000-0000-0000-0000-000000000001",
+      "fullName": "Адміністратор Лабораторії Тест",
+      "phone": "+380501000001",
+      "email": "emp1@example.com",
+      "labRole": "LAB_ADMIN",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Завідувач лабораторії"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000002",
+      "fullName": "Лікар Лаборант Тест",
+      "phone": "+380501000002",
+      "email": "emp2@example.com",
+      "labRole": "LAB_DOCTOR",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Лікар-лаборант"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000003",
+      "fullName": "Лаборант Тест Тестович",
+      "phone": "+380501000003",
+      "email": "emp3@example.com",
+      "labRole": "LAB_TECHNICIAN",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Лаборант"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000004",
+      "fullName": "Медсестра Забору Тест",
+      "phone": "+380501000004",
+      "email": "emp4@example.com",
+      "labRole": "PHLEBOTOMIST",
+      "departmentCode": "CP-1",
+      "positionName": "Процедурна медсестра"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000005",
+      "fullName": "Кур'єр Логіст Тест",
+      "phone": "+380501000005",
+      "email": "emp5@example.com",
+      "labRole": "LOGISTICS_COURIER",
+      "departmentCode": "CP-1",
+      "positionName": "Кур'єр"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000006",
+      "fullName": "Реєстратор Тест Тестівна",
+      "phone": "+380501000006",
+      "email": "emp6@example.com",
+      "labRole": "REGISTRAR",
+      "departmentCode": "CP-1",
+      "positionName": "Реєстратор"
+    }
+  ],
+  "patients": [
+    {
+      "id": "0b000000-0000-0000-0000-000000000001",
+      "lastName": "Коваленко",
+      "firstName": "Олег",
+      "secondName": "Іванович",
+      "birthDate": "1958-03-12T00:00:00Z",
+      "gender": "M",
+      "phone": "+380672000001",
+      "email": null,
+      "taxId": null,
+      "address": "м. Київ"
+    },
+    {
+      "id": "0b000000-0000-0000-0000-000000000002",
+      "lastName": "Шевченко",
+      "firstName": "Марія",
+      "secondName": "Петрівна",
+      "birthDate": "1985-07-21T00:00:00Z",
+      "gender": "F",
+      "phone": "+380672000002",
+      "email": null,
+      "taxId": null,
+      "address": "м. Київ"
+    },
+    {
+      "id": "0b000000-0000-0000-0000-000000000003",
+      "lastName": "Бондаренко",
+      "firstName": "Андрій",
+      "secondName": "Сергійович",
+      "birthDate": "1970-11-02T00:00:00Z",
+      "gender": "M",
+      "phone": "+380672000003",
+      "email": null,
+      "taxId": null,
+      "address": "м. Київ"
+    },
+    {
+      "id": "0b000000-0000-0000-0000-000000000004",
+      "lastName": "Мельник",
+      "firstName": "Ірина",
+      "secondName": "Олексіївна",
+      "birthDate": "1996-05-30T00:00:00Z",
+      "gender": "F",
+      "phone": "+380672000004",
+      "email": null,
+      "taxId": null,
+      "address": "м. Київ"
+    },
+    {
+      "id": "0b000000-0000-0000-0000-000000000005",
+      "lastName": "Ткаченко",
+      "firstName": "Максим",
+      "secondName": "Дмитрович",
+      "birthDate": "2024-02-14T00:00:00Z",
+      "gender": "M",
+      "phone": "+380672000005",
+      "email": null,
+      "taxId": null,
+      "address": "м. Київ"
+    },
+    {
+      "id": "0b000000-0000-0000-0000-000000000006",
+      "lastName": "Кравчук",
+      "firstName": "Василь",
+      "secondName": "Степанович",
+      "birthDate": "1944-09-09T00:00:00Z",
+      "gender": "M",
+      "phone": "+380672000006",
+      "email": null,
+      "taxId": null,
+      "address": "м. Київ"
+    },
+    {
+      "id": "0b000000-0000-0000-0000-000000000007",
+      "lastName": "Мельник",
+      "firstName": "Юрій",
+      "secondName": "Володимирович",
+      "birthDate": "1982-04-12T00:00:00Z",
+      "gender": "M",
+      "phone": "+380672000007",
+      "email": null,
+      "taxId": null,
+      "address": "м. Київ"
+    }
+  ],
+  "services": [
+    {
+      "id": "05e00000-0000-0000-0000-000000000001",
+      "code": "LAB-BIOCHEM",
+      "name": "Біохімія: базовий профіль",
+      "price": 420,
+      "labProfileCode": "PROF_BIOCHEM_BASE"
+    },
+    {
+      "id": "05e00000-0000-0000-0000-000000000002",
+      "code": "LAB-LIPID",
+      "name": "Ліпідограма",
+      "price": 380,
+      "labProfileCode": "PROF_LIPID"
+    },
+    {
+      "id": "05e00000-0000-0000-0000-000000000003",
+      "code": "LAB-CBC",
+      "name": "Загальний аналіз крові",
+      "price": 250,
+      "labProfileCode": "PROF_CBC"
+    },
+    {
+      "id": "05e00000-0000-0000-0000-000000000004",
+      "code": "LAB-COAG",
+      "name": "Коагулограма",
+      "price": 300,
+      "labProfileCode": "PROF_COAG"
+    },
+    {
+      "id": "05e00000-0000-0000-0000-000000000005",
+      "code": "LAB-THYROID",
+      "name": "Щитоподібна залоза",
+      "price": 280,
+      "labProfileCode": "PROF_THYROID"
+    },
+    {
+      "id": "05e00000-0000-0000-0000-000000000006",
+      "code": "LAB-URINE",
+      "name": "Загальний аналіз сечі",
+      "price": 180,
+      "labProfileCode": "PROF_URINE"
+    }
+  ],
+  "referrals": [
+    {
+      "id": "0c0f0000-0000-0000-0000-000000000001",
+      "patientId": "0b000000-0000-0000-0000-000000000001",
+      "referralCode": "MOCK-0001-0001",
+      "serviceName": "Біохімія: базовий профіль",
+      "serviceCode": "LAB-BIOCHEM"
+    },
+    {
+      "id": "0c0f0000-0000-0000-0000-000000000002",
+      "patientId": "0b000000-0000-0000-0000-000000000002",
+      "referralCode": "MOCK-0002-0002",
+      "serviceName": "Біохімія: базовий профіль",
+      "serviceCode": "LAB-BIOCHEM"
+    }
+  ]
+}

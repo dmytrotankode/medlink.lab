@@ -1,4 +1,6 @@
 // Замовлення (повний життєвий цикл), проби (забір/прийом/відбраковка/алікотування/етапи), логістика, секції/журнали
+using Core.Security;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Api.Services;
@@ -17,18 +19,22 @@ public sealed class OrdersController : LisControllerBase
 
     /// <summary>Черга замовлень із фільтрами та пагінацією.</summary>
     [HttpGet("orders")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] bool? cito, [FromQuery] string? departmentId, [FromQuery] string? patientId, [FromQuery] string? search, [FromQuery] PagingQuery paging)
         => Ok(await _orders.ListAsync(status, from, to, cito, departmentId, patientId, search, paging));
 
     /// <summary>Пошук замовлення за штрихкодом пробірки.</summary>
     [HttpGet("orders/by-barcode/{barcode}")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     public async Task<IActionResult> ByBarcode(string barcode) => Ok(await _orders.GetByBarcodeAsync(barcode) ?? throw NotFoundException.For("Замовлення за штрихкодом", barcode));
 
     [HttpGet("orders/{id}")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     public async Task<IActionResult> Get(string id) => Ok(await _orders.GetAsync(id));
 
     /// <summary>Дозволені дії для поточного статусу та ролі + опис машини станів.</summary>
     [HttpGet("orders/{id}/transitions")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     public async Task<IActionResult> Transitions(string id) => Ok(await _orders.TransitionsAsync(id));
 
     /// <summary>Попередній план пробірок (FR-PRE-004) для обраних профілів/тестів; з orderId — для дозамовлення до наявних пробірок. Нічого не зберігає.</summary>
@@ -36,9 +42,11 @@ public sealed class OrdersController : LisControllerBase
     public async Task<IActionResult> TubePlan([FromBody] TubePlanRequest req) => Ok(await _tubePlan.PreviewAsync(req));
 
     [HttpPost("orders")]
+    [OperationRight(nameof(ApplicationOperations.OrderCreate))]
     public async Task<IActionResult> Create([FromBody] CreateOrderRequest req) { var o = await _orders.CreateAsync(req); return CreatedAtAction(nameof(Get), new { id = o.Id }, o); }
 
     [HttpPost("orders/batch")]
+    [OperationRight(nameof(ApplicationOperations.OrderCreateBatch))]
     public async Task<IActionResult> CreateBatch([FromBody] List<CreateOrderRequest> reqs) => StatusCode(201, await _orders.CreateBatchAsync(reqs));
 
     /// <summary>Редагування шапки замовлення (до забору).</summary>
@@ -72,11 +80,13 @@ public sealed class OrdersController : LisControllerBase
 
     /// <summary>HTML-бланк A4. ?variant=final|preliminary|cito.</summary>
     [HttpGet("orders/{id}/report")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     [Produces("text/html")]
     public async Task<IActionResult> Report(string id, [FromQuery] string? variant) => Content(await _reports.HtmlAsync(id, Request.Host.Value, variant), "text/html; charset=utf-8");
 
     /// <summary>PDF-бланк (QuestPDF). Якщо PDF недоступний — HTML із заголовком X-MedLink-Pdf-Fallback.</summary>
     [HttpGet("orders/{id}/report.pdf")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant)
     {
         var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant);
@@ -93,6 +103,7 @@ public sealed class OrdersController : LisControllerBase
     public async Task<IActionResult> Labels(string id) => Ok(await _samples.LabelsForOrderAsync(id));
 
     [HttpGet("orders/{id}/journal-entries")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     public async Task<IActionResult> JournalEntries(string id) => Ok(await _journal.OrderEntriesAsync(id));
 
     /// <summary>Публічна перевірка автентичності бланка за QR-токеном (без ПІБ).</summary>
@@ -147,6 +158,7 @@ public sealed class SamplesController : LisControllerBase
 
     /// <summary>Алікотування / касети / блоки / скельця: дочірні проби з похідними штрихкодами.</summary>
     [HttpPost("samples/{barcode}/split")]
+    [OperationRight(nameof(ApplicationOperations.SampleSplit))]
     public async Task<IActionResult> Split(string barcode, [FromBody] SplitSampleRequest req) => StatusCode(201, await _processing.SplitAsync(barcode, req));
 
     [HttpGet("samples/{barcode}/tree")]
@@ -154,18 +166,21 @@ public sealed class SamplesController : LisControllerBase
 
     /// <summary>Фіксація етапу обробки за шаблоном робочого процесу секції.</summary>
     [HttpPost("samples/{barcode}/stage")]
+    [OperationRight(nameof(ApplicationOperations.SampleStageAdd))]
     public async Task<IActionResult> Stage(string barcode, [FromBody] StageRequest req) => Ok(await _processing.AddStageAsync(barcode, req));
 
     [HttpGet("samples/{barcode}/stages")]
     public async Task<IActionResult> Stages(string barcode) => Ok(await _processing.StagesAsync(barcode));
 
     [HttpDelete("samples/stage-events/{eventId}")]
+    [OperationRight(nameof(ApplicationOperations.SampleStageEventDelete))]
     public async Task<IActionResult> DeleteStage(string eventId) { await _processing.DeleteStageEventAsync(eventId); return NoContent(); }
 
     [HttpGet("workflow-templates")]
     public async Task<IActionResult> Templates() => Ok(await _processing.TemplatesAsync());
 
     [HttpPut("workflow-templates/{code}")]
+    [OperationRight(nameof(ApplicationOperations.WorkflowTemplateEdit))]
     public async Task<IActionResult> UpsertTemplate(string code, [FromBody] WorkflowTemplateRequest req) => Ok(await _processing.UpsertTemplateAsync(code, req.Name, req.Stages));
 }
 
@@ -188,6 +203,7 @@ public sealed class LogisticsController : LisControllerBase
 
     /// <summary>Створення маніфесту → DISPATCHED (проби → IN_TRANSIT); dispatchNow=false — чернетка.</summary>
     [HttpPost("logistics/manifests")]
+    [OperationRight(nameof(ApplicationOperations.ManifestCreate))]
     public async Task<IActionResult> Create([FromBody] ManifestRequest req) => StatusCode(201, await _logistics.CreateAsync(req));
 
     [HttpPut("logistics/manifests/{id}")]
@@ -222,12 +238,15 @@ public sealed class SectionsController : LisControllerBase
     public async Task<IActionResult> Get(string id) => Ok(await _sections.GetAsync(id));
 
     [HttpPost("sections")]
+    [OperationRight(nameof(ApplicationOperations.SectionCreate))]
     public async Task<IActionResult> Create([FromBody] SectionRequest req) => StatusCode(201, await _sections.CreateAsync(req));
 
     [HttpPut("sections/{id}")]
+    [OperationRight(nameof(ApplicationOperations.SectionUpdate))]
     public async Task<IActionResult> Update(string id, [FromBody] SectionRequest req) => Ok(await _sections.UpdateAsync(id, req));
 
     [HttpDelete("sections/{id}")]
+    [OperationRight(nameof(ApplicationOperations.SectionDelete))]
     public async Task<IActionResult> Delete(string id) => Ok(await _sections.DeleteAsync(id));
 
     /// <summary>Журнал відділення за датою/періодом.</summary>
@@ -241,6 +260,7 @@ public sealed class SectionsController : LisControllerBase
         => Ok(await _sections.RenumberPreviewAsync(id, req?.Mask, req?.ResetPeriod, req?.At, req?.Count ?? 5));
 
     [HttpPut("sections/journal-entries/{entryId}/status")]
+    [OperationRight(nameof(ApplicationOperations.JournalEntryStatusChange))]
     public async Task<IActionResult> EntryStatus(string entryId, [FromBody] TransitionRequest req) => Ok(await _sections.UpdateEntryStatusAsync(entryId, req.Status));
 }
 

@@ -24,7 +24,8 @@ const mutations = {
     const next = { ...s.cache };
     delete next[name];
     s.cache = next;
-  }
+  },
+  RESET (s) { s.cache = {}; }
 };
 
 const actions = {
@@ -44,6 +45,9 @@ const actions = {
   },
   invalidate ({ commit }, name) {
     commit('INVALIDATE', name);
+  },
+  reset ({ commit }) {
+    commit('RESET');
   }
 };
 

@@ -24,9 +24,10 @@
                 <template v-slot:append><q-icon name="colorize" class="cursor-pointer"><q-popup-proxy transition-show="scale" transition-hide="scale"><q-color v-model="form[f.name]" default-view="palette" no-header format-model="hex" /></q-popup-proxy></q-icon></template>
               </q-input>
               <!-- select -->
-              <q-select v-else-if="f.type === 'select'" v-model="form[f.name]" outlined dense :label="f.label + (f.required ? ' *' : '')" :options="normalizeOptions(f.options)" emit-value map-options clearable :use-input="!!f.allowCustom" :new-value-mode="f.allowCustom ? 'add-unique' : undefined" :data-testid="`f-${f.name}`" />
+              <q-select v-else-if="f.type === 'select'" v-model="form[f.name]" outlined dense :label="f.label + (f.required ? ' *' : '')" :options="fieldOptions(f)" emit-value map-options clearable :use-input="!!f.allowCustom" :new-value-mode="f.allowCustom ? 'add-unique' : undefined" :data-testid="`f-${f.name}`" />
               <!-- dict -->
               <q-select v-else-if="f.type === 'dict'" v-model="form[f.name]" outlined dense :label="f.label + (f.required ? ' *' : '')" :options="dictOptions(f)" emit-value map-options clearable use-input input-debounce="0" @filter="(val, update) => filterDict(f, val, update)" :data-testid="`f-${f.name}`" />
+              <q-select v-else-if="f.type === 'dictMulti'" v-model="form[f.name]" outlined dense multiple use-chips :label="f.label" :options="dictOptions(f)" emit-value map-options use-input input-debounce="0" @filter="(val, update) => filterDict(f, val, update)" :data-testid="`f-${f.name}`" />
               <!-- chips -->
               <q-select v-else-if="f.type === 'chips'" v-model="form[f.name]" outlined dense multiple use-chips use-input hide-dropdown-icon new-value-mode="add-unique" :label="f.label + ' (Enter — додати)'" :options="[]" :data-testid="`f-${f.name}`" />
               <!-- profile items -->
@@ -92,22 +93,27 @@ export default {
       if (v) {
         this.error = '';
         const base = {};
-        this.schema.fields.forEach(f => { base[f.name] = f.default !== undefined ? f.default : (f.type === 'toggle' ? false : (f.type === 'chips' ? [] : (f.type === 'profileItems' ? [] : null))); });
+        this.schema.fields.forEach(f => { base[f.name] = f.default !== undefined ? f.default : (f.type === 'toggle' ? false : (f.type === 'chips' || f.type === 'dictMulti' ? [] : (f.type === 'profileItems' ? [] : null))); });
         const src = this.item ? JSON.parse(JSON.stringify(this.item)) : {};
         this.form = { ...base, ...src };
         this.schema.fields.filter(f => f.type === 'decimal').forEach(f => { if (this.form[f.name] !== null && this.form[f.name] !== undefined) this.form[f.name] = String(this.form[f.name]).replace('.', ','); });
         if (this.schema.fields.some(f => f.type === 'profileItems')) { this.$store.dispatch('dictionaries/load', 'tests'); if (!Array.isArray(this.form.items)) this.$set(this.form, 'items', []); }
-        this.schema.fields.filter(f => f.type === 'dict').forEach(f => this.$store.dispatch('dictionaries/load', f.dict));
+        this.schema.fields.filter(f => f.type === 'dict' || f.type === 'dictMulti').forEach(f => this.$store.dispatch('dictionaries/load', f.dict));
       }
     }
   },
   methods: {
     isReadonly (f) { return !!(f.readonly || (f.readonlyIf && f.readonlyIf(this.form))); },
     normalizeOptions (opts) { return (opts || []).map(o => typeof o === 'string' ? { value: o, label: o } : o); },
+    fieldOptions (f) {
+      const options = this.normalizeOptions(f.options);
+      return this.name === 'employees' && f.name === 'labRole' ? options.filter(o => this.$store.state.context.assignableRoles.includes(o.value)) : options;
+    },
     dictOptions (f) {
       const items = this.$store.getters['dictionaries/items'](f.dict);
       const q = (this.dictFilters[f.name] || '').toLowerCase();
-      return items.filter(i => i.isActive !== false || i.id === this.form[f.name]).map(i => ({ value: i[f.valueField || 'id'], label: f.labelField ? (f.labelField === 'code' ? `${i.code} — ${i.name}` : i[f.labelField]) : (i.name || i.fullName || i.code) }))
+      const selected = this.form[f.name];
+      return items.filter(i => i.isActive !== false || (Array.isArray(selected) ? selected.includes(i.id) : i.id === selected)).map(i => ({ value: i[f.valueField || 'id'], label: f.labelField ? (f.labelField === 'code' ? `${i.code} — ${i.name}` : i[f.labelField]) : (i.name || i.fullName || i.code) }))
         .filter(o => !q || String(o.label).toLowerCase().includes(q));
     },
     filterDict (f, val, update) { update(() => { this.$set(this.dictFilters, f.name, val || ''); }); },

@@ -13,7 +13,7 @@
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load"><q-tooltip>Оновити</q-tooltip></q-btn>
       <q-btn outline dense color="primary" icon="label" label="Етикетки" :disable="!order" @click="openLabels" />
       <q-btn unelevated dense color="primary" icon="print" label="Друк етикетки" :disable="!order" data-testid="printLabelsAgent" @click="printOrderLabels(order.id, { patientName, orderNumber: order.orderNumber })" />
-      <q-btn-dropdown outline dense color="primary" icon="description" :label="`Бланк: ${variantLabel}`" :disable="!order" data-testid="reportVariant">
+      <q-btn-dropdown v-if="canReadResults" outline dense color="primary" icon="description" :label="`Бланк: ${variantLabel}`" :disable="!order" data-testid="reportVariant">
         <q-list dense>
           <q-item v-for="v in reportVariants" :key="v.value" clickable v-close-popup :active="reportVariant === v.value" @click="reportVariant = v.value; openReport()">
             <q-item-section avatar><q-icon :name="v.icon" /></q-item-section>
@@ -21,12 +21,12 @@
           </q-item>
         </q-list>
       </q-btn-dropdown>
-      <q-btn outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" @click="$openApiFile($api.orderReportPdfUrl(order.id, reportVariant))" />
+      <q-btn v-if="canReadResults" outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" @click="$openApiFile($api.orderReportPdfUrl(order.id, reportVariant))" />
       <q-btn-dropdown outline dense color="grey-8" icon="more_horiz" :disable="!order">
         <q-list dense>
           <q-item clickable v-close-popup @click="editOpen = true" data-testid="orderEdit"><q-item-section avatar><q-icon name="edit" /></q-item-section><q-item-section>Редагувати замовлення</q-item-section></q-item>
-          <q-item clickable v-close-popup @click="goWorkstation"><q-item-section avatar><q-icon name="fas fa-microscope" /></q-item-section><q-item-section>Відкрити на робочому столі</q-item-section></q-item>
-          <q-item clickable v-close-popup @click="goPortal" :disable="!order || !order.patientId"><q-item-section avatar><q-icon name="person" /></q-item-section><q-item-section>Кабінет пацієнта</q-item-section></q-item>
+          <q-item v-if="canReadResults" clickable v-close-popup @click="goWorkstation"><q-item-section avatar><q-icon name="fas fa-microscope" /></q-item-section><q-item-section>Відкрити на робочому столі</q-item-section></q-item>
+          <q-item v-if="canReadResults" clickable v-close-popup @click="goPortal" :disable="!order || !order.patientId"><q-item-section avatar><q-icon name="person" /></q-item-section><q-item-section>Кабінет пацієнта</q-item-section></q-item>
           <q-separator />
           <q-item clickable v-close-popup class="text-negative" @click="deleteOpen = true" data-testid="orderDelete"><q-item-section avatar><q-icon name="delete" color="negative" /></q-item-section><q-item-section>Видалити замовлення</q-item-section></q-item>
         </q-list>
@@ -67,7 +67,7 @@
       </div>
 
       <!-- Бланки зовнішніх лабораторій -->
-      <div v-if="attachments.length" class="medlink-card q-mb-md" data-testid="attachments">
+      <div v-if="canReadResults && attachments.length" class="medlink-card q-mb-md" data-testid="attachments">
         <div class="medlink-card__title"><span><q-icon name="attach_file" class="q-mr-xs" />Бланки та файли ({{ attachments.length }})</span></div>
         <q-list dense separator>
           <q-item v-for="a in attachments" :key="a.id" clickable @click="$openApiFile($api.attachmentUrl(a.id))">
@@ -150,30 +150,30 @@
         <!-- Показники -->
         <q-tab-panel name="tests" class="q-pa-none">
           <div class="medlink-card">
-            <div class="row items-center q-pa-sm q-gutter-sm">
+            <div v-if="canReadResults" class="row items-center q-pa-sm q-gutter-sm">
               <q-btn dense outline color="green-8" icon="done_all" label="Верифікувати всі RESULTED" :disable="!resultedIds.length" @click="verifyBatch" data-testid="verifyBatch" />
               <q-btn dense outline color="teal-7" icon="verified" label="Автоверифікація" :disable="!resultedIds.length" @click="autoverify" />
               <q-space />
               <span class="text-caption text-grey-7">Подвійний клік по рядку — редагування результату</span>
             </div>
-            <q-table :data="tests" :columns="testColumns" row-key="id" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Показників немає">
+            <q-table :data="tests" :columns="visibleTestColumns" row-key="id" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Показників немає">
               <template v-slot:body="props">
-                <q-tr :props="props" :class="{ 'bg-red-1': isCritical(resultOf(props.row).flag) }" @dblclick="editResult(props.row)" :data-testid="`test-row-${props.row.testCode}`">
+                <q-tr :props="props" :class="{ 'bg-red-1': isCritical(resultOf(props.row).flag) }" @dblclick="canReadResults && editResult(props.row)" :data-testid="`test-row-${props.row.testCode}`">
                   <q-td key="testCode" :props="props">
                     <span class="text-weight-bold">{{ props.row.testCode }}</span>
                     <q-badge v-if="props.row.isReflex" color="purple-5" label="reflex" class="q-ml-xs" />
                   </q-td>
                   <q-td key="testName" :props="props">{{ props.row.testName }} <q-badge v-if="props.row.performerName" color="purple-5" :label="`→ ${props.row.performerName}`" data-testid="performerBadge"><q-tooltip>Виконує зовнішня лабораторія (send-out)</q-tooltip></q-badge></q-td>
                   <q-td key="sample" :props="props" class="mono">{{ sampleBarcode(props.row.sampleId) }}</q-td>
-                  <q-td key="value" :props="props" class="text-right">
+                  <q-td v-if="canReadResults" key="value" :props="props" class="text-right">
                     <span :class="flagCss(resultOf(props.row).flag)" class="text-weight-bold">{{ valueOf(props.row) }}</span>
                     <span class="text-caption text-grey-7 q-ml-xs">{{ resultOf(props.row).unit }}</span>
                   </q-td>
-                  <q-td key="reference" :props="props">{{ referenceDisplay(resultOf(props.row)) || '—' }}</q-td>
-                  <q-td key="flag" :props="props" class="text-center"><flag-marker :flag="resultOf(props.row).flag || 'NONE'" /></q-td>
-                  <q-td key="delta" :props="props" class="text-right" :class="resultOf(props.row).deltaAlert ? 'text-orange-9 text-weight-bold' : ''">{{ resultOf(props.row).deltaPercent | pct }}</q-td>
+                  <q-td v-if="canReadResults" key="reference" :props="props">{{ referenceDisplay(resultOf(props.row)) || '—' }}</q-td>
+                  <q-td v-if="canReadResults" key="flag" :props="props" class="text-center"><flag-marker :flag="resultOf(props.row).flag || 'NONE'" /></q-td>
+                  <q-td v-if="canReadResults" key="delta" :props="props" class="text-right" :class="resultOf(props.row).deltaAlert ? 'text-orange-9 text-weight-bold' : ''">{{ resultOf(props.row).deltaPercent | pct }}</q-td>
                   <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /></q-td>
-                  <q-td key="actions" :props="props" class="text-right no-wrap">
+                  <q-td v-if="canReadResults" key="actions" :props="props" class="text-right no-wrap">
                     <q-btn flat dense round size="sm" icon="edit_note" color="primary" @click="editResult(props.row)"><q-tooltip>Ввести / змінити результат</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="how_to_reg" color="green-8" :disable="!['RESULTED', 'NEEDS_REVIEW'].includes(props.row.status)" @click="verifyResult(props.row)"><q-tooltip>Верифікувати</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="replay" color="purple-6" @click="rerun(props.row)"><q-tooltip>Повтор (rerun)</q-tooltip></q-btn>
@@ -260,6 +260,7 @@ import VerifyResultDialog from '../../../components/results/VerifyResultDialog.v
 import EditOrderDialog from './EditOrderDialog.vue';
 import labelPrintMixin from '../../../mixins/labelPrintMixin';
 import { resolveActions } from '../../../utils/orderActions';
+import { getOperationAccessLevel } from '../../../services/securityService';
 import { isCritical, flagMeta, ROLE } from '../../../utils/statuses';
 import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirthDate, referenceDisplay } from '../../../utils/format';
 
@@ -347,7 +348,9 @@ export default {
     actionsSource () { return this.actionsResolved.source; },
     roleLabel () { return ROLE[this.$store.getters['context/currentRole']] || 'не визначено'; },
     resultedIds () { return this.tests.filter(t => ['RESULTED', 'NEEDS_REVIEW'].includes(t.status)).map(t => t.id); },
-    currentEmployeeId () { return this.$store.state.context.employeeId; }
+    currentEmployeeId () { return this.$store.state.context.employeeId; },
+    canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
+    visibleTestColumns () { return this.canReadResults ? this.testColumns : this.testColumns.filter(c => !['value', 'reference', 'flag', 'delta', 'actions'].includes(c.name)); }
   },
   watch: {
     currentEmployeeId () { this.loadTransitions(); }
@@ -370,7 +373,7 @@ export default {
       this.loadAttachments();
     },
     async loadAttachments () {
-      if (!this.order) return;
+      if (!this.order || !this.canReadResults) return;
       try { this.attachments = await this.$api.orderAttachments(this.order.id); } catch (e) { this.attachments = []; }
     },
     async loadJournal () {

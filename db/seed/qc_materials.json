@@ -1,0 +1,70 @@
+[
+  {
+    "id": "09c00000-0000-0000-0000-000000000001",
+    "analyzerCode": "MINDRAY-BS-1",
+    "name": "Біохімічний контроль L2 (mock)",
+    "level": "LEVEL_2_NORMAL",
+    "lotNumber": "QC-MOCK-001",
+    "manufacturer": "Mock",
+    "expiryDate": "2030-12-31T00:00:00Z",
+    "targets": [
+      {
+        "id": "09d00000-0000-0000-0000-000000000001",
+        "testCode": "GLU",
+        "targetMean": 8.0,
+        "targetSd": 0.3,
+        "unit": "ммоль/л"
+      },
+      {
+        "id": "09d00000-0000-0000-0000-000000000002",
+        "testCode": "CREAT",
+        "targetMean": 150,
+        "targetSd": 6,
+        "unit": "мкмоль/л"
+      }
+    ]
+  },
+  {
+    "id": "09c00000-0000-0000-0000-000000000002",
+    "analyzerCode": "SYSMEX-XN-1",
+    "name": "XN CHECK L2 (mock)",
+    "level": "LEVEL_2_NORMAL",
+    "lotNumber": "QC-MOCK-002",
+    "manufacturer": "Mock",
+    "expiryDate": "2030-12-31T00:00:00Z",
+    "targets": [
+      {
+        "id": "09d00000-0000-0000-0000-000000000003",
+        "testCode": "WBC",
+        "targetMean": 7.2,
+        "targetSd": 0.3,
+        "unit": "10^9/л"
+      },
+      {
+        "id": "09d00000-0000-0000-0000-000000000004",
+        "testCode": "HGB",
+        "targetMean": 138,
+        "targetSd": 1.5,
+        "unit": "г/л"
+      }
+    ]
+  },
+  {
+    "id": "09c00000-0000-0000-0000-000000000003",
+    "analyzerCode": "MINDRAY-BS-1",
+    "name": "Біохімічний контроль L1 (mock)",
+    "level": "LEVEL_1_LOW",
+    "lotNumber": "QC-MOCK-003",
+    "manufacturer": "Mock",
+    "expiryDate": "2030-12-31T00:00:00Z",
+    "targets": [
+      {
+        "id": "09d00000-0000-0000-0000-000000000005",
+        "testCode": "GLU",
+        "targetMean": 4.22,
+        "targetSd": 0.1,
+        "unit": "ммоль/л"
+      }
+    ]
+  }
+]

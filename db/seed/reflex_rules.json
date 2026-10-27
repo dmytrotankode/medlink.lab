@@ -1,0 +1,12 @@
+[
+  {
+    "id": "0f1e0000-0000-0000-0000-000000000001",
+    "triggerTestCode": "PSA",
+    "conditionOperator": ">",
+    "thresholdValue": 4.0,
+    "reflexTestCode": "FPSA",
+    "autoApprove": false,
+    "requiresSameSample": true,
+    "description": "ПСА > 4 нг/мл → додати вільний ПСА"
+  }
+]

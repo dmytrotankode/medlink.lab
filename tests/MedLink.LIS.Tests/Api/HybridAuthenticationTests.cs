@@ -24,7 +24,7 @@ namespace MedLink.LIS.Tests.Api;
 
 public class RealAuthLisApiFactory : WebApplicationFactory<Program>
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"medlink-lis-auth-{Guid.NewGuid():N}.db");
+    private readonly string _connectionString = TestDatabase.Create();
     public IDatabase RedisDb { get; }
     public FakeRedisDatabase Redis { get; }
     public FakeIdentityServerHandler IdentityServer { get; } = new();
@@ -42,7 +42,7 @@ public class RealAuthLisApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Identity:RedisActiveTokenFallbackToIntrospection", "false");
         builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Database:SqlitePath"] = _dbPath,
+            ["ConnectionStrings:DefaultConnection"] = TestDatabase.App(_connectionString),
             ["Lab:SeedDemoData"] = "false",
             ["Logging:LogLevel:Default"] = "Warning"
         }));
@@ -73,7 +73,7 @@ public class RealAuthLisApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        try { File.Delete(_dbPath); } catch { }
+        TestDatabase.Drop(_connectionString);
     }
 }
 

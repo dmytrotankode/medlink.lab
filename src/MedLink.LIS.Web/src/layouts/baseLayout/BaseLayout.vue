@@ -42,7 +42,7 @@
         </router-link>
 
         <!-- Паніка -->
-        <router-link :to="{ name: 'lab-validation', query: { tab: 'panic' } }" class="header-chip gt-xs q-mr-sm" :class="panicCount > 0 ? 'header-chip--bad' : 'header-chip--muted'" style="text-decoration: none">
+        <router-link v-if="canReadResults" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" class="header-chip gt-xs q-mr-sm" :class="panicCount > 0 ? 'header-chip--bad' : 'header-chip--muted'" style="text-decoration: none">
           <q-icon name="priority_high" size="15px" />
           <span>Паніка: {{ panicCount }}</span>
           <q-tooltip>Критичні результати без зареєстрованого дзвінка</q-tooltip>
@@ -53,6 +53,12 @@
           <q-icon name="lock" size="15px" />
           <span>ВКЯ Lockout: {{ lockoutCount }}</span>
         </router-link>
+
+        <div v-if="hasActiveUser && organizationName" class="header-chip header-chip--muted gt-xs q-mr-sm" data-testid="headerOrganization">
+          <q-icon name="business" size="15px" />
+          <span class="ellipsis" style="max-width: 220px">{{ organizationName }}</span>
+          <q-tooltip>Активна організація — змінюється вибором профілю</q-tooltip>
+        </div>
 
         <q-btn v-if="hasActiveUser" flat no-caps dense class="header-user" data-testid="headerUser">
           <q-avatar color="primary" text-color="white" size="28px" icon="person" class="q-mr-sm" />
@@ -103,6 +109,7 @@ import MenuDrawer from '../../components/baseElements/menuDrawer.vue';
 import ProfilesMenu from '../../components/baseElements/profilesMenu.vue';
 import authLayoutMixin from '../../mixins/authLayoutMixin';
 import { ROLE } from '../../utils/statuses';
+import { getOperationAccessLevel } from '../../services/securityService';
 
 export default {
   name: 'BaseLayout',
@@ -118,7 +125,8 @@ export default {
   computed: {
     ...mapState('laboratory', ['apiOffline']),
     ...mapGetters('laboratory', ['panicCount', 'gatewayOnline', 'gatewayTotal', 'analyzersOnline', 'lockoutCount']),
-    ...mapGetters('context', ['labName', 'currentRole']),
+    ...mapGetters('context', ['labName', 'currentRole', 'organizationName']),
+    canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     profileLabel () {
       const role = ROLE[this.currentRole];
       return [this.user && this.user.profileCaption, role].filter(Boolean).join(' · ');

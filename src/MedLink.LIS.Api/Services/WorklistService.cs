@@ -126,7 +126,9 @@ public sealed class WorklistService
         var ordersToday = await _db.Orders.AsNoTracking().CountAsync(o => o.OrderDatetime >= today);
         var lockouts = await _db.Lockouts.AsNoTracking().CountAsync(l => l.ResolvedAt == null);
         var unmatched = await _db.UnmatchedResults.AsNoTracking().CountAsync(u => !u.IsLinked);
-        return new { pending, resulted, needsReview, panic, cito, autoVerifiedToday, verifiedToday, ordersToday, activeLockouts = lockouts, unmatched };
+        if (!DtoMapper.CanReadResults(_policy))
+            return new { pending, resulted, needsReview, panic = (int?)null, cito, autoVerifiedToday = (int?)null, verifiedToday = (int?)null, ordersToday, activeLockouts = lockouts, unmatched = (int?)null };
+        return new { pending, resulted, needsReview, panic = (int?)panic, cito, autoVerifiedToday = (int?)autoVerifiedToday, verifiedToday = (int?)verifiedToday, ordersToday, activeLockouts = lockouts, unmatched = (int?)unmatched };
     }
 
     // ------------------------------------------------------------------ panic calls
@@ -140,7 +142,6 @@ public sealed class WorklistService
 
     public async Task<LabPanicCall> CreatePanicCallAsync(PanicCallRequest req)
     {
-        _policy.Require("Реєстрація панічного дзвінка", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         if (string.IsNullOrWhiteSpace(req.DoctorName)) throw ValidationException.Field("doctorName", "Вкажіть ПІБ лікаря, який прийняв повідомлення");
         if (string.IsNullOrWhiteSpace(req.Phone)) throw ValidationException.Field("phone", "Вкажіть телефон");
         var result = await _db.Results.Include(r => r.OrderTest).ThenInclude(t => t!.Order).ThenInclude(o => o!.Patient).FirstOrDefaultAsync(r => r.Id == req.ResultId)
@@ -160,7 +161,6 @@ public sealed class WorklistService
 
     public async Task<LabPanicCall> UpdatePanicCallAsync(string id, PanicCallRequest req)
     {
-        _policy.Require("Редагування панічного дзвінка", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var call = await _db.PanicCalls.FirstOrDefaultAsync(p => p.Id == id) ?? throw NotFoundException.For("Панічний дзвінок", id);
         var before = new { call.DoctorNotifiedName, call.Phone, call.Department, call.ReadbackConfirmed, call.Comments };
         if (!string.IsNullOrWhiteSpace(req.DoctorName)) call.DoctorNotifiedName = req.DoctorName;
@@ -175,7 +175,6 @@ public sealed class WorklistService
 
     public async Task DeletePanicCallAsync(string id)
     {
-        _policy.Require("Видалення панічного дзвінка", LabRoles.Admin, LabRoles.Doctor);
         var call = await _db.PanicCalls.FirstOrDefaultAsync(p => p.Id == id) ?? throw NotFoundException.For("Панічний дзвінок", id);
         _db.PanicCalls.Remove(call);
         _audit.Log("DELETE", "lab_panic_call", id, call, null);
@@ -197,7 +196,6 @@ public sealed class WorklistService
 
     public async Task<LabWorklistBatch> CreateBatchAsync(BatchRequest req)
     {
-        _policy.Require("Створення робочого листа", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var ids = req.OrderTestIds.Distinct().ToList();
         if (ids.Count == 0) throw ValidationException.Field("orderTestIds", "Виберіть тести для робочого листа");
         var found = await _db.OrderTests.Where(t => ids.Contains(t.Id)).ToListAsync();
@@ -217,7 +215,6 @@ public sealed class WorklistService
 
     public async Task<LabWorklistBatch> UpdateBatchAsync(string id, BatchRequest req)
     {
-        _policy.Require("Редагування робочого листа", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var batch = await _db.Batches.FirstOrDefaultAsync(b => b.Id == id) ?? throw NotFoundException.For("Робочий лист", id);
         if (batch.Status == "COMPLETED") throw new ConflictException("Завершений робочий лист не редагується");
         var before = new { batch.Status, batch.AnalyzerId, items = batch.Items };
@@ -237,7 +234,6 @@ public sealed class WorklistService
 
     public async Task DeleteBatchAsync(string id)
     {
-        _policy.Require("Видалення робочого листа", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var batch = await _db.Batches.FirstOrDefaultAsync(b => b.Id == id) ?? throw NotFoundException.For("Робочий лист", id);
         if (batch.Status == "COMPLETED") throw new ConflictException("Завершений робочий лист не видаляється");
         _db.Batches.Remove(batch);
@@ -271,7 +267,6 @@ public sealed class WorklistService
 
     public async Task<WorklistRowDto> LinkUnmatchedAsync(string id, string orderTestId)
     {
-        _policy.Require("Зв'язування результату", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var u = await _db.UnmatchedResults.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Незв'язаний результат", id);
         if (u.IsLinked) throw new ConflictException("Результат уже зв'язано");
         double? numeric = double.TryParse(u.Value.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
@@ -288,7 +283,6 @@ public sealed class WorklistService
 
     public async Task DeleteUnmatchedAsync(string id)
     {
-        _policy.Require("Видалення незв'язаного результату", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var u = await _db.UnmatchedResults.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Незв'язаний результат", id);
         _db.UnmatchedResults.Remove(u);
         _audit.Log("DELETE", "lab_unmatched_result", id, u, null);

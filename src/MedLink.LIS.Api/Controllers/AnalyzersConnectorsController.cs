@@ -1,4 +1,6 @@
 // Аналізатори (CRUD, журнал обміну, симулятор, попередній перегляд замовлення), інсталяції коннекторів, API коннектора
+using Core.Security;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
@@ -19,19 +21,24 @@ public sealed class AnalyzersController : LisControllerBase
     public async Task<IActionResult> Get(string id) => Ok(await _analyzers.GetAsync(id));
 
     [HttpPost("analyzers")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzerCreate))]
     public async Task<IActionResult> Create([FromBody] AnalyzerRequest req) => StatusCode(201, await _analyzers.CreateAsync(req));
 
     [HttpPut("analyzers/{id}")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzerUpdate))]
     public async Task<IActionResult> Update(string id, [FromBody] AnalyzerRequest req) => Ok(await _analyzers.UpdateAsync(id, req));
 
     [HttpDelete("analyzers/{id}")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzerDelete))]
     public async Task<IActionResult> Delete(string id) { await _analyzers.DeleteAsync(id); return NoContent(); }
 
     /// <summary>Журнал обміну (повний сирий текст повідомлень).</summary>
     [HttpGet("analyzers/{id}/messages")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Messages(string id, [FromQuery] string? direction, [FromQuery] PagingQuery paging) => Ok(await _analyzers.MessagesAsync(id, direction, paging));
 
     [HttpDelete("analyzers/{id}/messages/{messageId}")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzerMessageDelete))]
     public async Task<IActionResult> DeleteMessage(string id, string messageId) { await _analyzers.DeleteMessageAsync(id, messageId); return NoContent(); }
 
     /// <summary>Парсинг тестового повідомлення (ASTM/HL7) без збереження.</summary>
@@ -59,6 +66,7 @@ public sealed class ConnectorsController : LisControllerBase
 
     /// <summary>Створити інсталяцію → {id, installKey, setupCommand}.</summary>
     [HttpPost("connectors")]
+    [OperationRight(nameof(ApplicationOperations.ConnectorCreate))]
     public async Task<IActionResult> Create([FromBody] ConnectorCreateRequest req) => StatusCode(201, await _connectors.CreateAsync(req));
 
     [HttpPut("connectors/{id}")]
@@ -81,6 +89,7 @@ public sealed class ConnectorsController : LisControllerBase
     public async Task<IActionResult> RotateKey(string id) => Ok(await _connectors.RotateKeyAsync(id));
 
     [HttpPost("connectors/{id}/commands")]
+    [OperationRight(nameof(ApplicationOperations.ConnectorCommand))]
     public async Task<IActionResult> Command(string id, [FromBody] ConnectorCommandDto cmd) { await _connectors.QueueCommandAsync(id, cmd.Type, cmd.Payload); return Accepted(); }
 
     /// <summary>ZIP: appsettings.local.json (URL сервера, install key), README_UA.txt, скрипти встановлення.</summary>

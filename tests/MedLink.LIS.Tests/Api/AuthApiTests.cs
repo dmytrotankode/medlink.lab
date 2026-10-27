@@ -8,12 +8,13 @@ using MedLink.LIS.Api.Controllers.adm;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Dto.Administration;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -21,6 +22,7 @@ using SecurityFieldRight = Core.Security.Models.FieldRight;
 using SecurityOperationRight = Core.Security.Models.OperationRight;
 using SecurityProfile = Core.Security.Models.Profile;
 using SecurityProfileOperationRight = Core.Security.Models.ProfileOperationRight;
+using SecurityProfileRole = Core.Security.Models.ProfileRole;
 using SecurityProfileRight = Core.Security.Models.ProfileRight;
 using SecurityRight = Core.Security.Models.Right;
 using SecurityUserProfile = Core.Security.Models.UserProfile;
@@ -52,7 +54,9 @@ public class AuthApiTests
     private async Task Db(Func<LisDbContext, Task> f)
     {
         using var scope = _f.Services.CreateScope();
-        await f(scope.ServiceProvider.GetRequiredService<LisDbContext>());
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        await f(db);
     }
 
     private async Task<(string identity, string employeeId, Guid[] profiles)> NewStaffAsync(int profileCount)
@@ -60,6 +64,7 @@ public class AuthApiTests
         var identity = "test-user-" + Guid.NewGuid().ToString("N");
         var employeeId = Guid.NewGuid().ToString();
         var profiles = Enumerable.Range(0, profileCount).Select(_ => Guid.NewGuid()).ToArray();
+        var adminRoleId = _f.RoleId(LabRoles.Admin);
         await Db(async db =>
         {
             var person = new CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Профільна", Name = "Олена", UserId = identity, Email = "olena@example.com" };
@@ -67,13 +72,15 @@ public class AuthApiTests
             db.Persons.Add(person);
             db.Employees.Add(new OrgEmployee
             {
-                Id = employeeId, PersonId = person.Id, Caption = person.Caption, OrganizationId = MedLinkDefaults.OrganizationId, DepartmentId = DemoDataSeeder.Dept,
-                PositionTypeId = MedLinkEnums.PositionDoctors, LabSettings = new LabEmployeeSettings { EmployeeId = employeeId, LabRole = "LAB_ADMIN" }
+                Id = employeeId, PersonId = person.Id, Caption = person.Caption, TenantId = MedLinkDefaults.TenantId, DepartmentId = DemoDataSeeder.Dept,
+                PositionTypeId = MedLinkEnums.PositionDoctors, LabSettings = new LabEmployeeSettings { EmployeeId = employeeId, LabRole = "LAB_ADMIN" },
+                Membership = new IdMembership { Id = employeeId, TenantId = MedLinkDefaults.TenantId, UserId = person.Id }
             });
             for (var i = 0; i < profiles.Length; i++)
             {
                 db.SecurityProfiles!.Add(new SecurityProfile { Id = profiles[i], Caption = $"Профіль {i + 1}", IsActive = true });
                 db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = profiles[i] });
+                db.ProfileRoles!.Add(new SecurityProfileRole { Id = Guid.NewGuid(), ProfileId = profiles[i], RoleId = adminRoleId });
             }
             await db.SaveChangesAsync();
         });
@@ -121,7 +128,7 @@ public class AuthApiTests
         {
             Assert.Equal(employeeId, x!["userId"]!.GetValue<string>());
             Assert.Equal(identity, x["userOuterId"]!.GetValue<string>());
-            Assert.Equal(MedLinkDefaults.OrganizationId, x["organizationId"]!.GetValue<string>());
+            Assert.Equal(MedLinkDefaults.TenantId, x["organizationId"]!.GetValue<string>());
             Assert.True(x["isActive"]!.GetValue<bool>());
         });
         Assert.Contains(list, x => x!["profileId"]!.GetValue<string>() == profiles[1].ToString() && x["profileCaption"]!.GetValue<string>() == "Профіль 2");
@@ -217,7 +224,7 @@ public class AuthApiTests
             await db.SaveChangesAsync();
         });
 
-        var forbidden = await Problem(await c.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000001", testIds = new[] { "GLU" } }), HttpStatusCode.Forbidden);
+        var forbidden = await Problem(await c.PutAsJsonAsync("/api/v1/lab/dictionaries/order-matrix/favorites", new[] { new { name = "Набір", profileIds = Array.Empty<string>(), testIds = new[] { "GLU" } } }), HttpStatusCode.Forbidden);
         Assert.Contains(employeeId, forbidden["detail"]!.GetValue<string>());
 
         using var scope = _f.Services.CreateScope();
@@ -237,7 +244,7 @@ public class AuthApiTests
                 db.Persons.Add(person);
                 db.SecurityProfiles!.Add(profile);
                 await db.SaveChangesAsync();
-            }).InvokeAsync(http, current, db);
+            }).InvokeAsync(http, current, db, sp.GetRequiredService<ITenantContext>());
         }
         finally
         {
@@ -294,8 +301,9 @@ public class AuthApiTests
                 db.Persons.Add(person);
                 return new OrgEmployee
                 {
-                    Id = id, PersonId = person.Id, Caption = person.Caption, OrganizationId = MedLinkDefaults.OrganizationId,
-                    DepartmentId = departmentId, PositionTypeId = positionTypeId, RecordState = recordState
+                    Id = id, PersonId = person.Id, Caption = person.Caption, TenantId = MedLinkDefaults.TenantId,
+                    DepartmentId = departmentId, PositionTypeId = positionTypeId, RecordState = recordState,
+                    Membership = new IdMembership { Id = id, TenantId = MedLinkDefaults.TenantId, UserId = person.Id }
                 };
             }
             db.Employees.AddRange(
@@ -328,15 +336,15 @@ public class AuthApiTests
         string departmentCaption = "", organizationCaption = "", doctorsCaption = "";
         await Db(async db =>
         {
-            departmentCaption = (await db.Departments.AsNoTracking().FirstAsync(d => d.Id == DemoDataSeeder.Dept)).Caption ?? "";
-            organizationCaption = (await db.Organizations.AsNoTracking().FirstAsync(o => o.Id == MedLinkDefaults.OrganizationId)).Caption ?? "";
+            departmentCaption = (await db.Divisions.AsNoTracking().FirstAsync(d => d.Id == DemoDataSeeder.Dept)).Name;
+            organizationCaption = (await db.Tenants.AsNoTracking().FirstAsync(o => o.Id == MedLinkDefaults.TenantId)).Name;
             doctorsCaption = (await db.EnumRecords.AsNoTracking().FirstAsync(r => r.Id == MedLinkEnums.PositionDoctors)).Caption ?? "";
         });
         var alpha = all.AsArray().Single(x => x!["id"]!.GetValue<string>() == active[0])!;
         Assert.Equal(marker + " Альфа", alpha["caption"]!.GetValue<string>());
         Assert.Equal(DemoDataSeeder.Dept, alpha["departmentId"]!.GetValue<string>());
         Assert.Equal(departmentCaption, alpha["departmentCaption"]!.GetValue<string>());
-        Assert.Equal(MedLinkDefaults.OrganizationId, alpha["organizationId"]!.GetValue<string>());
+        Assert.Equal(MedLinkDefaults.TenantId, alpha["organizationId"]!.GetValue<string>());
         Assert.Equal(organizationCaption, alpha["organizationCaption"]!.GetValue<string>());
         Assert.Equal(MedLinkEnums.PositionDoctors, alpha["positionTypeId"]!.GetValue<string>());
         Assert.Equal(doctorsCaption, alpha["positionTypeCaption"]!.GetValue<string>());
@@ -411,35 +419,5 @@ public class AuthApiTests
         var job = _f.Services.GetRequiredService<RetentionCleanupService>();
         var (messages, logs) = await job.RunOnceAsync();
         Assert.True(messages >= 0 && logs >= 0);
-    }
-
-    [Fact]
-    public async Task Schema_upgrade_adds_security_tables_and_person_user_id_to_existing_database()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"medlink-lis-upgrade-{Guid.NewGuid():N}.db");
-        var options = new DbContextOptionsBuilder<LisDbContext>().UseSqlite($"Data Source={path}").Options;
-        try
-        {
-            await using (var db = new LisDbContext(options))
-            {
-                await db.Database.EnsureCreatedAsync();
-                await db.Database.ExecuteSqlRawAsync("DROP INDEX ix_cmn_person_user_id; DROP TABLE sys_user_profile; DROP TABLE sys_profile_role; DROP TABLE sys_profile_right; DROP TABLE sys_profile_operation_right; DROP TABLE sys_row_level_security_object; DROP TABLE sys_row_level_right; DROP TABLE sys_profile; ALTER TABLE cmn_person DROP COLUMN user_id;");
-            }
-            await using (var db = new LisDbContext(options))
-            {
-                var applied = await SchemaUpgrader.UpgradeAsync(db);
-                Assert.Contains(applied, s => s.Contains("sys_user_profile"));
-                Assert.Contains(applied, s => s.Contains("cmn_person") && s.Contains("user_id"));
-                db.SecurityProfiles!.Add(new SecurityProfile { Id = Guid.NewGuid(), Caption = "Після оновлення", IsActive = true });
-                await db.SaveChangesAsync();
-                Assert.Equal(1, await db.SecurityProfiles!.CountAsync());
-                Assert.Equal(0, await db.Persons.CountAsync(p => p.UserId != null));
-            }
-        }
-        finally
-        {
-            SqliteConnection.ClearAllPools();
-            try { File.Delete(path); } catch { }
-        }
     }
 }

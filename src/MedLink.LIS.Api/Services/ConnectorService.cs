@@ -79,7 +79,6 @@ public sealed class ConnectorService
 
     public async Task<object> CreateAsync(ConnectorCreateRequest req)
     {
-        _policy.Require("Створення інсталяції коннектора", LabRoles.Admin);
         if (string.IsNullOrWhiteSpace(req.Name)) throw ValidationException.Field("name", "Вкажіть назву інсталяції");
         var c = new LabConnectorInstallation { Name = req.Name.Trim(), InstallKey = NewInstallKey(), Status = LisStateMachine.ConnectorPending, PollIntervalSec = req.PollIntervalSec, HeartbeatIntervalSec = req.HeartbeatIntervalSec };
         _db.Connectors.Add(c);
@@ -144,7 +143,6 @@ public sealed class ConnectorService
 
     public async Task QueueCommandAsync(string id, string type, string? payload)
     {
-        _policy.Require("Команда коннектору", LabRoles.Admin);
         await LoadAsync(id);
         _db.ConnectorCommands.Add(new LabConnectorCommand { ConnectorId = id, Type = type, Payload = payload });
         _audit.Log("COMMAND", "lab_connector_installation", id, null, new { type, payload });
@@ -222,7 +220,7 @@ $@"MedLink LabConnector — інструкція з встановлення (і
                 ?? throw new ForbiddenConnectorException("Невідомий ключ інсталяції");
         if (c.InstallKeyUsed || c.Status != LisStateMachine.ConnectorPending)
             throw new ConflictException($"Ключ інсталяції вже використано (статус {c.Status}). Адміністратор може перевипустити ключ (Enable/Rotate key)");
-        LisStateMachine.Ensure(LisEntities.Connector, ConnectorActions.Register, c.Status, LabRoles.System);
+        new SystemRolePolicy().Ensure(LisEntities.Connector, ConnectorActions.Register, c.Status);
         var apiKey = NewApiKey();
         c.ApiKeyHash = Hash(apiKey);
         c.InstallKeyUsed = true;
@@ -318,8 +316,8 @@ $@"MedLink LabConnector — інструкція з встановлення (і
             SampleType = SampleTypeCode(sample.BiomaterialType?.Name),
             Patient = new AnalyzerOrderPatientDto
             {
-                Id = order.PatientId, LastName = p?.Person?.LastName ?? "", FirstName = p?.Person?.Name ?? "", BirthDate = p?.Birthday, Gender = p?.Gender ?? "U",
-                LastNameLatin = p?.LastNameLatin ?? TransliterationKmu2010.ToLatin(p?.Person?.LastName ?? ""), FirstNameLatin = p?.FirstNameLatin ?? TransliterationKmu2010.ToLatin(p?.Person?.Name ?? "")
+                Id = order.PatientId, LastName = p?.LastName ?? "", FirstName = p?.Name ?? "", BirthDate = p?.Birthday, Gender = p?.Gender ?? "U",
+                LastNameLatin = p?.LastNameLatin ?? TransliterationKmu2010.ToLatin(p?.LastName ?? ""), FirstNameLatin = p?.FirstNameLatin ?? TransliterationKmu2010.ToLatin(p?.Name ?? "")
             },
             Tests = tests.Select(t => new AnalyzerOrderTestDto { TestCode = t.TestCode, AnalyzerCode = map.FirstOrDefault(m => m.TestCode == t.TestCode)?.AnalyzerCode ?? t.TestCode }).ToList()
         };

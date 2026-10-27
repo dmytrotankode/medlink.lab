@@ -1,0 +1,58 @@
+[
+  {
+    "id": "0f0f0000-0000-0000-0000-000000000001",
+    "code": "OWN",
+    "name": "Власна лабораторія",
+    "kind": "INTERNAL",
+    "exchangeMode": "MANUAL",
+    "defaultTatHours": 24,
+    "tests": []
+  },
+  {
+    "id": "0f0f0000-0000-0000-0000-000000000002",
+    "code": "SYNEVO",
+    "name": "ТОВ «Сінево Україна»",
+    "kind": "EXTERNAL",
+    "exchangeMode": "FILE",
+    "edrpou": "00000001",
+    "defaultTatHours": 72,
+    "address": "м. Київ",
+    "reportNote": "Дослідження виконано зовнішньою лабораторією: ТОВ «Сінево Україна».",
+    "tests": [
+      {
+        "testCode": "VITD",
+        "externalCode": "SY-1043",
+        "externalName": "25-OH Vitamin D",
+        "cost": 250,
+        "tatHours": 48,
+        "isDefaultRoute": true
+      },
+      {
+        "testCode": "AMH",
+        "externalCode": "SY-1044",
+        "externalName": "AMH",
+        "cost": 420,
+        "tatHours": 48,
+        "isDefaultRoute": true
+      },
+      {
+        "testCode": "TSH",
+        "externalCode": "SY-2001",
+        "externalName": "TSH",
+        "cost": 90,
+        "tatHours": 24,
+        "isDefaultRoute": false
+      }
+    ]
+  },
+  {
+    "id": "0f0f0000-0000-0000-0000-000000000003",
+    "code": "TERRALAB",
+    "name": "TerraLab (mock, обмін через MedLink)",
+    "kind": "EXTERNAL",
+    "exchangeMode": "API",
+    "medlinkProvider": "TERRALAB",
+    "defaultTatHours": 72,
+    "tests": []
+  }
+]

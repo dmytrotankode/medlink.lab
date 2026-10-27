@@ -20,7 +20,7 @@
         <q-tooltip>
           <b>{{ meta(code).label }}</b><br>
           <span v-if="isAllowed(code)">{{ meta(code).hint }}</span>
-          <span v-else>Недоступно для статусу «{{ statusLabel }}» або ролі «{{ roleLabel }}»</span>
+          <span v-else>Недоступно для статусу «{{ statusLabel }}»</span>
         </q-tooltip>
       </q-btn>
     </template>
@@ -29,8 +29,10 @@
 </template>
 
 <script>
+import { mapState } from 'vuex';
 import { ORDER_ACTIONS, ACTION_ORDER } from '../../utils/orderActions';
-import { ORDER_STATUS, ROLE } from '../../utils/statuses';
+import { ORDER_STATUS } from '../../utils/statuses';
+import { getOperationAccessLevel } from '../../services/securityService';
 
 export default {
   name: 'OrderActionsBar',
@@ -43,16 +45,17 @@ export default {
     only: { type: Array, default: null }
   },
   computed: {
+    ...mapState('context', ['rights']),
     visibleCodes () {
       const codes = this.only || ACTION_ORDER;
-      return codes.filter(c => ORDER_ACTIONS[c]);
+      return codes.filter(c => ORDER_ACTIONS[c] && this.accessLevel(c) > 0);
     },
-    statusLabel () { return (ORDER_STATUS[this.status] || {}).label || this.status; },
-    roleLabel () { return ROLE[this.$store.getters['context/currentRole']] || 'не визначено'; }
+    statusLabel () { return (ORDER_STATUS[this.status] || {}).label || this.status; }
   },
   methods: {
     meta (code) { return ORDER_ACTIONS[code]; },
-    isAllowed (code) { return this.allowed.includes(code); }
+    accessLevel (code) { return getOperationAccessLevel(this.rights, ORDER_ACTIONS[code].operation); },
+    isAllowed (code) { return this.accessLevel(code) === 2 && this.allowed.includes(code); }
   }
 };
 </script>

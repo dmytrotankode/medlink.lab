@@ -60,7 +60,7 @@ export default {
   },
 
   methods: {
-    ...mapActions('context', ['setAuthenticated', 'initUser']),
+    ...mapActions('context', ['setAuthenticated', 'initUser', 'resetOrganizationData']),
 
     setUserProfiles (userProfiles) {
       this.profiles = userProfiles;
@@ -96,7 +96,8 @@ export default {
     },
 
     initCurrentUser () {
-      this.initUser()
+      this.resetOrganizationData()
+        .then(() => this.initUser())
         .then(() => this.setAuthenticated(true))
         .then(this.goToMainPageRoute);
     },

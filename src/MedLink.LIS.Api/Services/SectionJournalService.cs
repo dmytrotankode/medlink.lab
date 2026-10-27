@@ -1,5 +1,5 @@
 // Підрозділи лабораторії (секції) та журнали відділень: нумерація за маскою з атомарними лічильниками
-// lab_numerator (ключ секція+період), реєстрація при прийомі проби (одна позиція на замовлення+секція+проба)
+// tn_sequence (ключ секція+період), реєстрація при прийомі проби (одна позиція на замовлення+секція+проба)
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MedLink.LIS.Api.Data;
@@ -27,13 +27,13 @@ public sealed class SectionRequest
 public sealed class SectionJournalService
 {
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
+    private readonly IRolePolicy _policy;
 
-    public SectionJournalService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current)
+    public SectionJournalService(LisDbContext db, IAuditService audit, ICurrentEmployee current, IRolePolicy policy)
     {
-        _db = db; _policy = policy; _audit = audit; _current = current;
+        _db = db; _audit = audit; _current = current; _policy = policy;
     }
 
     // ------------------------------------------------------------------ sections CRUD
@@ -55,13 +55,12 @@ public sealed class SectionJournalService
 
     private static object ToDto(LabSection s, int testsCount) => new
     {
-        s.Id, s.Code, s.Name, s.SectionType, s.DepartmentId, departmentName = s.Department?.Caption, s.JournalMask, s.JournalResetPeriod, s.SecondaryMask,
+        s.Id, s.Code, s.Name, s.SectionType, s.DepartmentId, departmentName = s.Department?.Name, s.JournalMask, s.JournalResetPeriod, s.SecondaryMask,
         s.AutoReleaseVerified, s.WorkflowTemplateCode, s.IsActive, s.CreatedOn, testsCount, sampleNumber = FormatMask(s.JournalMask, DateTime.UtcNow, 1, 1)
     };
 
     public async Task<object> CreateAsync(SectionRequest req)
     {
-        _policy.Require("Створення підрозділу лабораторії", LabRoles.Admin);
         Validate(req);
         if (await _db.Sections.AnyAsync(s => s.Code == req.Code && s.RecordState != RecordStates.Deleted)) throw new ConflictException($"Підрозділ із кодом {req.Code} вже існує");
         var s = new LabSection();
@@ -74,7 +73,6 @@ public sealed class SectionJournalService
 
     public async Task<object> UpdateAsync(string id, SectionRequest req)
     {
-        _policy.Require("Редагування підрозділу лабораторії", LabRoles.Admin);
         var s = await LoadAsync(id);
         if (string.IsNullOrWhiteSpace(req.Code)) req.Code = s.Code;
         if (string.IsNullOrWhiteSpace(req.Name)) req.Name = s.Name;
@@ -89,9 +87,10 @@ public sealed class SectionJournalService
 
     public async Task<object> DeleteAsync(string id)
     {
-        _policy.Require("Видалення підрозділу лабораторії", LabRoles.Admin);
         var s = await LoadAsync(id);
-        var deps = await _db.Tests.CountAsync(t => t.LabSectionId == s.Id) + await _db.JournalEntries.CountAsync(j => j.LabSectionId == s.Id);
+        int deps;
+        using (_db.Division.RunAs(null))
+            deps = await _db.Tests.CountAsync(t => t.LabSectionId == s.Id) + await _db.JournalEntries.CountAsync(j => j.LabSectionId == s.Id);
         if (deps > 0) { s.IsActive = false; _audit.Log("SOFT_DELETE", "lab_section", s.Id, null, new { deps }); await _db.SaveChangesAsync(); return new { id = s.Id, deleted = false, deactivated = true, dependencies = deps }; }
         _db.Sections.Remove(s);
         _audit.Log("DELETE", "lab_section", s.Id, new { s.Code }, null);
@@ -140,12 +139,10 @@ public sealed class SectionJournalService
     {
         if (!await _db.Numerators.AsNoTracking().AnyAsync(n => n.Code == code))
         {
-            _db.Numerators.Add(new LabNumerator { Code = code, Name = name, Mask = "{seq}", CurrentValue = 0, PeriodKey = periodKey, ResetByPeriod = true });
+            _db.Numerators.Add(new LabNumerator { Code = code, Name = name, Mask = "{seq}", ResetByPeriod = true });
             await _db.SaveChangesAsync();
         }
-        await _db.Database.ExecuteSqlInterpolatedAsync($"UPDATE lab_numerator SET current_value = 0, period_key = {periodKey} WHERE code = {code} AND (period_key IS NULL OR period_key <> {periodKey})");
-        await _db.Database.ExecuteSqlInterpolatedAsync($"UPDATE lab_numerator SET current_value = current_value + 1, modified_on = {DateTime.UtcNow} WHERE code = {code}");
-        return await _db.Numerators.AsNoTracking().Where(n => n.Code == code).Select(n => n.CurrentValue).FirstAsync();
+        return await NumeratorService.NextSequenceAsync(_db, code, periodKey);
     }
 
     public async Task<(string number, long seq, int daySeq, string? secondary, string periodKey)> NextJournalNumberAsync(LabSection section, DateTime at)
@@ -166,10 +163,8 @@ public sealed class SectionJournalService
         var period = string.IsNullOrWhiteSpace(resetPeriod) ? section.JournalResetPeriod : resetPeriod;
         var date = at ?? DateTime.UtcNow;
         var periodKey = PeriodKey(period, date);
-        var num = await _db.Numerators.AsNoTracking().FirstOrDefaultAsync(n => n.Code == $"journal:{section.Code}");
-        var day = await _db.Numerators.AsNoTracking().FirstOrDefaultAsync(n => n.Code == $"journal_day:{section.Code}");
-        var seqStart = num == null || num.PeriodKey != periodKey ? 0 : num.CurrentValue;
-        var dayStart = day == null || day.PeriodKey != PeriodKey(JournalResetPeriods.Day, date) ? 0 : day.CurrentValue;
+        var seqStart = await NumeratorService.CurrentSequenceAsync(_db, $"journal:{section.Code}", periodKey);
+        var dayStart = await NumeratorService.CurrentSequenceAsync(_db, $"journal_day:{section.Code}", PeriodKey(JournalResetPeriods.Day, date));
         var n = Math.Clamp(count, 1, 50);
         return new
         {
@@ -227,6 +222,7 @@ public sealed class SectionJournalService
         var items = await q.OrderByDescending(j => j.RegisteredAt).Skip((paging.SafePage - 1) * paging.SafePageSize).Take(paging.SafePageSize).ToListAsync();
         var testIds = items.SelectMany(j => j.OrderTestIds).Distinct().ToList();
         var tests = await _db.OrderTests.AsNoTracking().Include(t => t.Result).Where(t => testIds.Contains(t.Id)).ToListAsync();
+        var canReadResults = DtoMapper.CanReadResults(_policy);
         return new PagedResult<object>
         {
             Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize,
@@ -234,7 +230,7 @@ public sealed class SectionJournalService
             {
                 j.Id, j.JournalNumber, j.DayNumber, j.SecondaryNumber, j.RegisteredAt, j.RegisteredById, j.Status, j.OrderId, orderNumber = j.Order?.OrderNumber, isCito = j.Order?.IsUrgentCito,
                 patientName = j.Order?.Patient?.Caption, patientAgeGender = DtoMapper.AgeGender(j.Order?.Patient, j.RegisteredAt), barcode = j.Sample?.Barcode, sampleStatus = j.Sample?.Status,
-                tests = tests.Where(t => j.OrderTestIds.Contains(t.Id)).Select(t => new { t.Id, t.TestCode, t.TestName, t.Status, value = t.Result == null ? null : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, 2), flag = t.Result?.Flag, t.ReleasedAt })
+                tests = tests.Where(t => j.OrderTestIds.Contains(t.Id)).Select(t => new { t.Id, t.TestCode, t.TestName, t.Status, value = t.Result == null || !canReadResults ? null : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, 2), flag = canReadResults ? t.Result?.Flag : null, t.ReleasedAt })
             }).ToList()
         };
     }
@@ -248,7 +244,6 @@ public sealed class SectionJournalService
 
     public async Task<object> UpdateEntryStatusAsync(string entryId, string status)
     {
-        _policy.Require("Зміна статусу позиції журналу", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var e = await _db.JournalEntries.FirstOrDefaultAsync(j => j.Id == entryId) ?? throw NotFoundException.For("Позиція журналу", entryId);
         var next = status.ToUpperInvariant();
         if (!new[] { "REGISTERED", "IN_PROGRESS", "COMPLETED", "CANCELLED" }.Contains(next)) throw ValidationException.Field("status", "REGISTERED | IN_PROGRESS | COMPLETED | CANCELLED");

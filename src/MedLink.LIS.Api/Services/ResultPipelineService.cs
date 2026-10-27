@@ -248,7 +248,7 @@ public sealed class ResultPipelineService
         return await RowAsync(test.Id);
     }
 
-    internal static PatientContext BuildPatientContext(LabOrder order, MisPatientCard? patient, LabTestDefinition def)
+    internal static PatientContext BuildPatientContext(LabOrder order, OrdPatient? patient, LabTestDefinition def)
     {
         var at = order.OrderDatetime;
         return new PatientContext
@@ -430,7 +430,6 @@ public sealed class ResultPipelineService
     /// <summary>Повторна спроба автоверифікації для вказаних (або всіх RESULTED) тестів.</summary>
     public async Task<object> AutoVerifyAsync(List<string>? ids)
     {
-        _policy.Require("Автоверифікація", LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician);
         var q = RowQuery().Where(t => t.Result != null && (t.Status == OrderTestStatuses.Resulted || t.Status == OrderTestStatuses.NeedsReview));
         if (ids != null && ids.Count > 0) q = q.Where(t => ids.Contains(t.Id));
         var tests = await q.ToListAsync();

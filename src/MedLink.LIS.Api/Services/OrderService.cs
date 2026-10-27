@@ -25,8 +25,6 @@ public sealed class OrderService
         _db = db; _numerators = numerators; _audit = audit; _policy = policy; _current = current; _state = state; _tubes = tubes; _referrals = referrals; _billing = billing;
     }
 
-    public static readonly string[] CreatorRoles = { LabRoles.Admin, LabRoles.Registrar, LabRoles.Doctor, LabRoles.Phlebotomist, LabRoles.Technician };
-
     // ------------------------------------------------------------------ queries
     public IQueryable<LabOrder> FullQuery() => _db.Orders
         .Include(o => o.Patient).Include(o => o.Doctor).Include(o => o.Department)
@@ -65,7 +63,7 @@ public sealed class OrderService
         {
             var s = search.Trim();
             q = q.Where(o => o.OrderNumber.Contains(s) || (o.Patient!.Caption != null && o.Patient.Caption.Contains(s))
-                             || (o.Patient.Person!.Phone != null && o.Patient.Person.Phone.Contains(s)) || (o.Patient.Person.Ipn != null && o.Patient.Person.Ipn.Contains(s))
+                             || (o.Patient.Phone != null && o.Patient.Phone.Contains(s)) || (o.Patient.Ipn != null && o.Patient.Ipn.Contains(s))
                              || o.Samples.Any(sm => sm.Barcode == s));
         }
         q = paging.Sort?.ToLowerInvariant() switch
@@ -81,21 +79,22 @@ public sealed class OrderService
             .Select(o => new
             {
                 o.Id, o.OrderNumber, o.PatientId, PatientName = o.Patient!.Caption ?? "",
-                o.Patient.Birthday, o.Patient.GenderId, o.OrderDatetime, o.Status, o.IsUrgentCito, DepartmentName = o.Department!.Caption, DoctorName = o.Doctor!.Caption,
+                o.Patient.Birthday, o.Patient.Sex, o.OrderDatetime, o.Status, o.IsUrgentCito, DepartmentName = o.Department!.Name, DoctorName = o.Doctor!.Caption,
                 TestsTotal = o.Tests.Count, TestsVerified = o.Tests.Count(t => t.Status == OrderTestStatuses.Verified || t.Status == OrderTestStatuses.AutoVerified),
                 SamplesCount = o.Samples.Count, HasCritical = o.Tests.Any(t => t.Result != null && (t.Result.Flag == "CRIT_HIGH" || t.Result.Flag == "CRIT_LOW")),
                 o.TotalPrice
             }).ToListAsync();
 
+        var canReadResults = DtoMapper.CanReadResults(_policy);
         return new PagedResult<OrderListItemDto>
         {
             Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize,
             Items = items.Select(o => new OrderListItemDto
             {
                 Id = o.Id, OrderNumber = o.OrderNumber, PatientId = o.PatientId, PatientName = o.PatientName.Trim(),
-                PatientAgeGender = DtoMapper.AgeGender(o.Birthday, MedLinkEnums.GenderCode(o.GenderId), o.OrderDatetime),
+                PatientAgeGender = DtoMapper.AgeGender(o.Birthday, o.Sex switch { "male" => "M", "female" => "F", _ => "U" }, o.OrderDatetime),
                 OrderDatetime = o.OrderDatetime, Status = o.Status, IsUrgentCito = o.IsUrgentCito, DepartmentName = o.DepartmentName, DoctorName = o.DoctorName,
-                TestsTotal = o.TestsTotal, TestsVerified = o.TestsVerified, SamplesCount = o.SamplesCount, HasCritical = o.HasCritical, TotalPrice = o.TotalPrice,
+                TestsTotal = o.TestsTotal, TestsVerified = o.TestsVerified, SamplesCount = o.SamplesCount, HasCritical = canReadResults && o.HasCritical, TotalPrice = o.TotalPrice,
                 AllowedActions = _policy.AllowedActions(LisEntities.Order, o.Status)
             }).ToList()
         };
@@ -112,7 +111,7 @@ public sealed class OrderService
         var order = await LoadAsync(id);
         return new
         {
-            orderId = order.Id, status = order.Status, role = _policy.CurrentRole,
+            orderId = order.Id, status = order.Status, role = _current.LabRole,
             allowedActions = _policy.AllowedActions(LisEntities.Order, order.Status),
             samples = order.Samples.Select(s => new { s.Id, s.Barcode, s.Status, allowedActions = _policy.AllowedActions(LisEntities.Sample, s.Status) }),
             tests = order.Tests.Select(t => new { t.Id, t.TestCode, t.Status, allowedActions = _policy.AllowedActions(LisEntities.OrderTest, t.Status) }),
@@ -123,7 +122,6 @@ public sealed class OrderService
     // ------------------------------------------------------------------ create
     public async Task<OrderDto> CreateAsync(CreateOrderRequest req)
     {
-        _policy.Require("Створення замовлення", CreatorRoles);
         var order = await BuildOrderAsync(req);
         await _db.SaveChangesAsync();
         return await GetAsync(order.Id);
@@ -131,7 +129,6 @@ public sealed class OrderService
 
     public async Task<List<OrderDto>> CreateBatchAsync(List<CreateOrderRequest> reqs)
     {
-        _policy.Require("Створення замовлень", CreatorRoles);
         var ids = new List<string>();
         foreach (var r in reqs) ids.Add((await BuildOrderAsync(r)).Id);
         await _db.SaveChangesAsync();
@@ -143,7 +140,7 @@ public sealed class OrderService
     internal async Task<LabOrder> BuildOrderAsync(CreateOrderRequest req, string? repeatOfOrderId = null)
     {
         // Пацієнт
-        MisPatientCard patient;
+        OrdPatient patient;
         if (!string.IsNullOrWhiteSpace(req.PatientId))
             patient = await _db.Patients.FirstOrDefaultAsync(p => p.Id == req.PatientId) ?? throw NotFoundException.For("Пацієнт", req.PatientId);
         else if (req.NewPatient != null)
@@ -151,7 +148,7 @@ public sealed class OrderService
             if (string.IsNullOrWhiteSpace(req.NewPatient.LastName) || string.IsNullOrWhiteSpace(req.NewPatient.FirstName))
                 throw ValidationException.Field("newPatient", "Прізвище та ім'я пацієнта обов'язкові");
             req.NewPatient.Gender = NormalizeGender(req.NewPatient.Gender);
-            patient = MedLinkPeople.NewPatient(req.NewPatient, MedLinkDefaults.OrganizationId);
+            patient = MedLinkPeople.NewPatient(req.NewPatient, _db.CurrentTenantId);
             _db.Patients.Add(patient);
             _audit.Log("CREATE", "mis_patient_card", patient.Id, null, req.NewPatient);
         }
@@ -178,7 +175,7 @@ public sealed class OrderService
             Icd10Code = NullIfEmpty(req.Icd10Code),
             CreatedById = _current.EmployeeId,
             RepeatOfOrderId = repeatOfOrderId,
-            OrganizationId = MedLinkDefaults.OrganizationId
+            TenantId = _db.CurrentTenantId
         };
         await ValidateRefsAsync(order);
         await _referrals.ApplyAsync(order, req, patient);
@@ -194,7 +191,7 @@ public sealed class OrderService
     private async Task ValidateRefsAsync(LabOrder order)
     {
         if (order.DoctorId != null && !await _db.Employees.AnyAsync(e => e.Id == order.DoctorId)) throw ValidationException.Field("doctorId", "Лікаря не знайдено");
-        if (order.DepartmentId != null && !await _db.Departments.AnyAsync(d => d.Id == order.DepartmentId)) throw ValidationException.Field("departmentId", "Підрозділ не знайдено");
+        if (order.DepartmentId != null && !await _db.Divisions.AnyAsync(d => d.Id == order.DepartmentId)) throw ValidationException.Field("departmentId", "Підрозділ не знайдено");
     }
 
     /// <summary>Додає тести/профілі до замовлення з плануванням пробірок за правилами тари (FR-PRE-004).</summary>
@@ -399,13 +396,15 @@ public sealed class OrderService
         var critical = order.Tests.Count(t => t.Result != null && Core.Clinical.ResultFlags.IsCritical(t.Result.Flag));
         var referral = order.EhealthReferralId == null ? null : await _db.Referrals.AsNoTracking().FirstOrDefaultAsync(r => r.Id == order.EhealthReferralId);
         var ehealthServiceId = order.Tests.Select(t => t.Profile?.EhealthServiceCatalogServiceId).FirstOrDefault(x => x != null)
-                               ?? referral?.ServiceCatalogServiceId ?? MedLinkEnums.EmptyGuid;
+                               ?? referral?.ServiceCatalogServiceId
+                               ?? await _db.ServiceCatalog.AsNoTracking().Where(s => s.Code == MedLinkDefaults.GenericLabServiceCode).Select(s => s.Id).SingleOrDefaultAsync()
+                               ?? throw new InvalidOperationException($"Послугу каталогу {MedLinkDefaults.GenericLabServiceCode} не знайдено");
         var performerName = (await _db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == performer))?.Caption;
         var report = new MisDiagnosticReport
         {
             RegNumber = order.OrderNumber, RegDate = now, Caption = string.Join("; ", order.Tests.Select(t => t.Profile?.Name ?? t.TestName).Distinct()),
-            Status = 0, PatientCardId = order.PatientId, OrganizationId = order.OrganizationId ?? MedLinkDefaults.OrganizationId,
-            LegalEntityId = order.OrganizationId ?? MedLinkDefaults.OrganizationId, DivisionId = MedLinkEnums.EmptyGuid, DocumentTypeId = MedLinkEnums.EmptyGuid,
+            Status = 0, PatientCardId = order.PatientId, TenantId = order.TenantId,
+            LegalEntityId = order.TenantId, DivisionId = order.DepartmentId ?? throw new InvalidOperationException($"Замовлення {order.OrderNumber}: підрозділ не задано"), DocumentTypeId = await _db.EnumRecordIdAsync("MedicalDocumentType", "DiagnosticReport"),
             EhealthServiceCatalogServiceId = ehealthServiceId, EhealthIncomingMedicalReferralId = order.EhealthReferralId,
             EffectiveDateTimeStart = order.Samples.Min(s => s.CollectedAt) ?? order.OrderDatetime, EffectiveDateTimeEnd = now, IssuedAt = now,
             PerformerString = performerName, IsPerformerString = true, IsPrimarySource = true,
@@ -415,7 +414,7 @@ public sealed class OrderService
         order.DiagnosticReportId = report.Id;
         await _referrals.CompleteAsync(order, report, now);
 
-        var channel = !string.IsNullOrWhiteSpace(order.Patient?.Person?.Email) ? "EMAIL" : "SMS";
+        var channel = !string.IsNullOrWhiteSpace(order.Patient?.Email) ? "EMAIL" : "SMS";
         _db.Notifications.Add(new LabPatientNotification
         {
             PatientId = order.PatientId, OrderId = order.Id, Channel = channel, Status = "QUEUED",
@@ -428,10 +427,16 @@ public sealed class OrderService
 
     public async Task<object?> VerifyByTokenAsync(string token)
     {
-        var order = await _db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.VerifyToken == token && o.Status == OrderStatuses.Released);
-        if (order == null) return null;
-        var lab = await _db.Settings.AsNoTracking().FirstOrDefaultAsync();
-        return new { orderNumber = order.OrderNumber, releasedAt = order.ReleasedAt, lab = lab?.Name, valid = true };
+        var tenantId = await _db.RunAsVerifyTokenAsync(token, () => _db.Orders.IgnoreQueryFilters().AsNoTracking()
+            .Where(o => o.VerifyToken == token && o.Status == OrderStatuses.Released).Select(o => o.TenantId).FirstOrDefaultAsync());
+        if (tenantId == null) return null;
+        return await _db.RunAsTenantAsync<object?>(tenantId, async () =>
+        {
+            var order = await _db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.VerifyToken == token && o.Status == OrderStatuses.Released);
+            if (order == null) return null;
+            var lab = await _db.LabSettingsAsync();
+            return new { orderNumber = order.OrderNumber, releasedAt = order.ReleasedAt, lab = lab?.Name, valid = true };
+        });
     }
 
     private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

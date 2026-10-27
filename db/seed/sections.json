@@ -1,0 +1,128 @@
+{
+  "workflowTemplates": [
+    {
+      "code": "CLINICAL",
+      "name": "Клінічний (стандартний)",
+      "stages": [
+        {
+          "code": "COLLECTED",
+          "name": "Зібрано",
+          "isRequired": false,
+          "allowedNext": []
+        },
+        {
+          "code": "RECEIVED",
+          "name": "Прийнято в лабораторії",
+          "isRequired": true,
+          "allowedNext": []
+        },
+        {
+          "code": "CENTRIFUGED",
+          "name": "Центрифуговано",
+          "isRequired": false,
+          "allowedNext": []
+        },
+        {
+          "code": "ALIQUOTED",
+          "name": "Алікотовано",
+          "isRequired": false,
+          "allowedNext": []
+        },
+        {
+          "code": "IN_ANALYSIS",
+          "name": "В аналізі",
+          "isRequired": false,
+          "allowedNext": []
+        },
+        {
+          "code": "STORED",
+          "name": "Архівовано",
+          "isRequired": false,
+          "allowedNext": []
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "05ec0000-0000-0000-0000-000000000001",
+      "code": "BIOCHEM",
+      "name": "Клінічна біохімія",
+      "sectionType": "CLINICAL_BIOCHEM",
+      "journalMask": "{yyyy}-{seq6}",
+      "journalResetPeriod": "YEAR",
+      "autoReleaseVerified": true,
+      "workflowTemplateCode": "CLINICAL"
+    },
+    {
+      "id": "05ec0000-0000-0000-0000-000000000002",
+      "code": "HEMA",
+      "name": "Гематологія",
+      "sectionType": "HEMATOLOGY",
+      "journalMask": "{yy}{MM}{dd}/{dayseq3}",
+      "journalResetPeriod": "DAY",
+      "autoReleaseVerified": true,
+      "workflowTemplateCode": "CLINICAL"
+    },
+    {
+      "id": "05ec0000-0000-0000-0000-000000000003",
+      "code": "COAG",
+      "name": "Коагулологія",
+      "sectionType": "COAG",
+      "journalMask": "{yyyy}-{seq6}",
+      "journalResetPeriod": "YEAR",
+      "autoReleaseVerified": true,
+      "workflowTemplateCode": "CLINICAL"
+    },
+    {
+      "id": "05ec0000-0000-0000-0000-000000000004",
+      "code": "IMMUNO",
+      "name": "Імунологія",
+      "sectionType": "IMMUNO",
+      "journalMask": "{yyyy}-{seq6}",
+      "journalResetPeriod": "YEAR",
+      "autoReleaseVerified": true,
+      "workflowTemplateCode": "CLINICAL"
+    },
+    {
+      "id": "05ec0000-0000-0000-0000-000000000005",
+      "code": "URINE",
+      "name": "Загальний аналіз сечі",
+      "sectionType": "URINALYSIS",
+      "journalMask": "{yyyy}-{seq6}",
+      "journalResetPeriod": "YEAR",
+      "autoReleaseVerified": true,
+      "workflowTemplateCode": "CLINICAL"
+    },
+    {
+      "id": "05ec0000-0000-0000-0000-000000000006",
+      "code": "MICRO",
+      "name": "Мікробіологія",
+      "sectionType": "MICROBIOLOGY",
+      "journalMask": "{yyyy}-{seq6}",
+      "journalResetPeriod": "YEAR",
+      "autoReleaseVerified": true,
+      "workflowTemplateCode": "CLINICAL"
+    },
+    {
+      "id": "05ec0000-0000-0000-0000-000000000007",
+      "code": "PATH",
+      "name": "Патоморфологія",
+      "sectionType": "PATHOLOGY",
+      "journalMask": "S{yy}-{seq5}",
+      "journalResetPeriod": "YEAR",
+      "autoReleaseVerified": true,
+      "workflowTemplateCode": "CLINICAL"
+    },
+    {
+      "id": "05ec0000-0000-0000-0000-000000000008",
+      "code": "GENETICS",
+      "name": "Генетика",
+      "sectionType": "GENETICS",
+      "journalMask": "{yyyy}-{seq6}",
+      "journalResetPeriod": "YEAR",
+      "autoReleaseVerified": true,
+      "workflowTemplateCode": "CLINICAL"
+    }
+  ]
+}

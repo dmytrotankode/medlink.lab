@@ -56,7 +56,7 @@ public sealed class LogisticsService
 
     private object ToDto(LabSampleLogistics m) => new
     {
-        m.Id, m.ManifestNumber, m.OriginDepartmentId, originDepartmentName = m.OriginDepartment?.Caption, m.DestinationDepartmentId, destinationDepartmentName = m.DestinationDepartment?.Caption,
+        m.Id, m.ManifestNumber, m.OriginDepartmentId, originDepartmentName = m.OriginDepartment?.Name, m.DestinationDepartmentId, destinationDepartmentName = m.DestinationDepartment?.Name,
         m.CourierName, m.CourierPhone, m.DispatchedAt, m.DispatchedById, m.TemperatureDispatch, m.ReceivedAt, m.ReceivedById, m.TemperatureReceipt, m.IsColdChainViolated, m.Status, m.Notes, m.CreatedOn,
         items = m.Items.Select(i => new { i.Id, i.SampleId, i.Barcode, i.Status }),
         allowedActions = _policy.AllowedActions(LisEntities.Manifest, m.Status), stateMachine = LisStateMachine.Describe(LisEntities.Manifest)
@@ -64,10 +64,9 @@ public sealed class LogisticsService
 
     public async Task<object> CreateAsync(ManifestRequest req)
     {
-        _policy.Require("Створення маніфесту", LabRoles.Admin, LabRoles.Courier, LabRoles.Phlebotomist);
         if (req.Barcodes.Count == 0) throw ValidationException.Field("barcodes", "Додайте хоча б одну пробірку");
-        if (!await _db.Departments.AnyAsync(d => d.Id == req.OriginDepartmentId)) throw ValidationException.Field("originDepartmentId", "Підрозділ-відправник не знайдено");
-        if (!await _db.Departments.AnyAsync(d => d.Id == req.DestinationDepartmentId)) throw ValidationException.Field("destinationDepartmentId", "Підрозділ-отримувач не знайдено");
+        if (!await _db.Divisions.AnyAsync(d => d.Id == req.OriginDepartmentId)) throw ValidationException.Field("originDepartmentId", "Підрозділ-відправник не знайдено");
+        if (!await _db.Divisions.AnyAsync(d => d.Id == req.DestinationDepartmentId)) throw ValidationException.Field("destinationDepartmentId", "Підрозділ-отримувач не знайдено");
         var m = new LabSampleLogistics
         {
             ManifestNumber = await _numerators.NextManifestNumberAsync(DateTime.UtcNow), OriginDepartmentId = req.OriginDepartmentId, DestinationDepartmentId = req.DestinationDepartmentId,
@@ -166,7 +165,7 @@ public sealed class LogisticsService
     {
         var m = await LoadAsync(id);
         var rule = _policy.Ensure(LisEntities.Manifest, ManifestActions.Receive, m.Status, $"Маніфест {m.ManifestNumber}");
-        var settings = await _db.Settings.AsNoTracking().FirstOrDefaultAsync();
+        var settings = await _db.LabSettingsAsync();
         var min = settings?.ColdChainMinC ?? 2.0; var max = settings?.ColdChainMaxC ?? 8.0;
         var now = DateTime.UtcNow;
         m.Status = rule.ToStatus!;

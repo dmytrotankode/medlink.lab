@@ -28,15 +28,28 @@ public sealed class RetentionCleanupService : BackgroundService
         }
     }
 
-    public async Task<(int messages, int logs)> RunOnceAsync(CancellationToken ct = default)
+    public Task<(int messages, int logs)> RunOnceAsync(CancellationToken ct = default) => RunAsync(null, ct);
+
+    public Task<(int messages, int logs)> RunForTenantAsync(string tenantId, CancellationToken ct = default) => RunAsync(tenantId, ct);
+
+    private async Task<(int messages, int logs)> RunAsync(string? onlyTenantId, CancellationToken ct)
     {
         var messageDays = _config.GetValue<int?>("Lab:MessageRetentionDays") ?? 90;
         var logDays = _config.GetValue<int?>("Lab:ConnectorLogRetentionDays") ?? 90;
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
         var now = DateTime.UtcNow;
-        var messages = messageDays > 0 ? await db.AnalyzerMessages.Where(m => m.ReceivedAt < now.AddDays(-messageDays)).ExecuteDeleteAsync(ct) : 0;
-        var logs = logDays > 0 ? await db.ConnectorLogs.Where(l => l.At < now.AddDays(-logDays)).ExecuteDeleteAsync(ct) : 0;
+        var messages = 0;
+        var logs = 0;
+        var tenantIds = onlyTenantId != null ? new List<string> { onlyTenantId } : await db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct), ct);
+        foreach (var tenantId in tenantIds)
+        {
+            await db.RunAsTenantAsync(tenantId, async () =>
+            {
+                messages += messageDays > 0 ? await db.AnalyzerMessages.Where(m => m.ReceivedAt < now.AddDays(-messageDays)).ExecuteDeleteAsync(ct) : 0;
+                logs += logDays > 0 ? await db.ConnectorLogs.Where(l => l.At < now.AddDays(-logDays)).ExecuteDeleteAsync(ct) : 0;
+            }, ct);
+        }
         if (messages + logs > 0) _logger.LogInformation("Очищення журналів: видалено {Messages} повідомлень аналізаторів та {Logs} записів логів коннектора", messages, logs);
         return (messages, logs);
     }

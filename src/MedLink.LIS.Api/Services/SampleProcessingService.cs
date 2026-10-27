@@ -33,16 +33,14 @@ public sealed class StageRequest
 
 public sealed class SampleProcessingService
 {
-    private static readonly string[] Roles = { LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician };
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
     private readonly SampleService _samples;
 
-    public SampleProcessingService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current, SampleService samples)
+    public SampleProcessingService(LisDbContext db, IAuditService audit, ICurrentEmployee current, SampleService samples)
     {
-        _db = db; _policy = policy; _audit = audit; _current = current; _samples = samples;
+        _db = db; _audit = audit; _current = current; _samples = samples;
     }
 
     public static string ChildBarcode(string parentBarcode, string derivationType, int index, string? stainCode) => derivationType switch
@@ -58,7 +56,6 @@ public sealed class SampleProcessingService
 
     public async Task<object> SplitAsync(string barcode, SplitSampleRequest req)
     {
-        _policy.Require("Алікотування / розділення проби", Roles);
         if (req.Count is < 1 or > 50) throw ValidationException.Field("count", "Кількість дочірніх проб 1..50");
         if (!DerivationTypes.All.Contains(req.DerivationType) || req.DerivationType == DerivationTypes.Primary) throw ValidationException.Field("derivationType", "ALIQUOT | CASSETTE | BLOCK | SLIDE | CULTURE_PLATE | DILUTION");
         var parent = await _samples.LoadByBarcodeAsync(barcode);
@@ -157,7 +154,6 @@ public sealed class SampleProcessingService
 
     public async Task<object> AddStageAsync(string barcode, StageRequest req)
     {
-        _policy.Require("Фіксація етапу обробки проби", Roles);
         if (string.IsNullOrWhiteSpace(req.StageCode)) throw ValidationException.Field("stageCode", "Вкажіть код етапу");
         var sample = await _samples.LoadByBarcodeAsync(barcode);
         var template = await TemplateForSampleAsync(sample);
@@ -208,7 +204,6 @@ public sealed class SampleProcessingService
 
     public async Task DeleteStageEventAsync(string eventId)
     {
-        _policy.Require("Видалення події етапу", LabRoles.Admin, LabRoles.Doctor);
         var ev = await _db.StageEvents.Include(e => e.Sample).FirstOrDefaultAsync(e => e.Id == eventId) ?? throw NotFoundException.For("Подія етапу", eventId);
         _db.StageEvents.Remove(ev);
         if (ev.Sample != null && ev.Sample.CurrentStage == ev.StageCode)
@@ -221,7 +216,6 @@ public sealed class SampleProcessingService
 
     public async Task<LabWorkflowTemplate> UpsertTemplateAsync(string code, string name, List<WorkflowStage> stages)
     {
-        _policy.Require("Редагування шаблону робочого процесу", LabRoles.Admin);
         if (stages.Count == 0) throw ValidationException.Field("stages", "Шаблон має містити хоча б один етап");
         var t = await _db.WorkflowTemplates.FirstOrDefaultAsync(x => x.Code == code.ToUpperInvariant());
         if (t == null) { t = new LabWorkflowTemplate { Code = code.ToUpperInvariant() }; _db.WorkflowTemplates.Add(t); }

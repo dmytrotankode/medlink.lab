@@ -90,33 +90,4 @@ public class TubePlanApiTests
         var plan = await Json(await admin.PostAsJsonAsync("/api/v1/lab/orders/tube-plan", new { testIds = new[] { "GLU", "ZZ_SEP_TUBE" } }));
         Assert.Equal(2, plan["tubes"]!.AsArray().Count);
     }
-
-    [Fact]
-    public async Task Schema_upgrader_adds_missing_columns_and_tables_to_old_database()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"medlink-lis-upgrade-{Guid.NewGuid():N}.db");
-        var options = new DbContextOptionsBuilder<LisDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
-        try
-        {
-            await using (var db = new LisDbContext(options))
-            {
-                await db.Database.EnsureCreatedAsync();
-                // Імітуємо БД попередньої версії
-                await db.Database.ExecuteSqlRawAsync("ALTER TABLE lab_test_definition DROP COLUMN requires_separate_tube");
-                await db.Database.ExecuteSqlRawAsync("ALTER TABLE lab_tube_type DROP COLUMN usable_volume_ml");
-                await db.Database.ExecuteSqlRawAsync("DROP TABLE lab_reagent_lot");
-            }
-            await using (var db = new LisDbContext(options))
-            {
-                var applied = await SchemaUpgrader.UpgradeAsync(db);
-                Assert.Contains(applied, s => s.Contains("requires_separate_tube") && s.Contains("NOT NULL DEFAULT 0"));
-                Assert.Contains(applied, s => s.Contains("usable_volume_ml"));
-                Assert.Contains(applied, s => s.Contains("CREATE TABLE \"lab_reagent_lot\""));
-                Assert.Equal(0, await db.Tests.CountAsync(t => t.RequiresSeparateTube));
-                Assert.Equal(0, await db.ReagentLots.CountAsync());
-                Assert.Empty(await SchemaUpgrader.UpgradeAsync(db)); // ідемпотентно
-            }
-        }
-        finally { try { File.Delete(path); } catch { /* ignore */ } }
-    }
 }

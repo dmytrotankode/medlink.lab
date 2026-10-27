@@ -9,7 +9,7 @@ public class PostgresDdlTests
 {
     private static string Generate()
     {
-        var options = new DbContextOptionsBuilder<LisDbContext>().UseSqlite("Data Source=:memory:").Options;
+        var options = new DbContextOptionsBuilder<LisDbContext>().UseNpgsql().Options;
         using var db = new LisDbContext(options);
         return PostgresDdlGenerator.Generate(db);
     }
@@ -25,17 +25,18 @@ public class PostgresDdlTests
         Assert.Contains("CREATE TABLE IF NOT EXISTS lab_employee_settings (", ddl);
         Assert.DoesNotContain("CREATE TABLE IF NOT EXISTS mis_patient_card", ddl);
         Assert.DoesNotContain("CREATE TABLE IF NOT EXISTS mis_diagnostic_report", ddl);
-        Assert.Contains("-- [MedLink-new] mis_patient_insurance", ddl); // нова загальна сутність МІС — створюється
+        Assert.Contains("CREATE TABLE IF NOT EXISTS ord_patient_insurance (", ddl);
         Assert.DoesNotContain("CREATE TABLE IF NOT EXISTS org_", ddl);
         Assert.DoesNotContain("CREATE TABLE IF NOT EXISTS cmn_", ddl);
-        Assert.Contains("ALTER TABLE mis_patient_card ADD COLUMN IF NOT EXISTS last_name_latin varchar(100); -- [MedLink+]", ddl);
+        Assert.Contains("CREATE TABLE IF NOT EXISTS ord_patient (", ddl);
+        Assert.Contains("    tenant_id uuid NOT NULL", ddl);
         Assert.Contains("-- [MedLink] cmn_person:", ddl);
         // Типи evomis
         Assert.Contains("    patient_id uuid NOT NULL", ddl);
         Assert.Contains("    created_by uuid NOT NULL", ddl);
         Assert.Contains("    record_state integer NOT NULL DEFAULT 2", ddl);
         Assert.Contains("    order_datetime timestamp without time zone NOT NULL", ddl);
-        Assert.Contains("REFERENCES mis_patient_card (id)", ddl);
+        Assert.Contains("REFERENCES ord_patient (id)", ddl);
         Assert.Contains("REFERENCES org_employee (id) ON DELETE CASCADE", ddl);
         Assert.DoesNotContain("is_deleted", ddl);
     }

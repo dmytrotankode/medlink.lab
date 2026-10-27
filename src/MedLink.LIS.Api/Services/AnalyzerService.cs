@@ -44,14 +44,13 @@ public sealed class AnalyzerRequest
 public sealed class AnalyzerService
 {
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
     private readonly IAnalyzerMessageParser _parser;
     private readonly ConnectorService _connectors;
 
-    public AnalyzerService(LisDbContext db, IRolePolicy policy, IAuditService audit, IAnalyzerMessageParser parser, ConnectorService connectors)
+    public AnalyzerService(LisDbContext db, IAuditService audit, IAnalyzerMessageParser parser, ConnectorService connectors)
     {
-        _db = db; _policy = policy; _audit = audit; _parser = parser; _connectors = connectors;
+        _db = db; _audit = audit; _parser = parser; _connectors = connectors;
     }
 
     private IQueryable<LabAnalyzer> Query() => _db.Analyzers.Include(a => a.AnalyzerType).Include(a => a.ParameterMap).Include(a => a.Connector).Include(a => a.Department);
@@ -75,7 +74,7 @@ public sealed class AnalyzerService
     private static object ToDto(LabAnalyzer a, List<LabAnalyzerLockout> lockouts) => new
     {
         a.Id, a.Code, a.Name, a.AnalyzerTypeId, analyzerTypeCode = a.AnalyzerType?.Code, analyzerTypeName = a.AnalyzerType?.Name, category = a.AnalyzerType?.Category, protocol = a.AnalyzerType?.ExchType,
-        orderTemplate = a.AnalyzerType?.OrderTemplate, a.ConnectorId, connectorName = a.Connector?.Name, a.DepartmentId, departmentName = a.Department?.Caption,
+        orderTemplate = a.AnalyzerType?.OrderTemplate, a.ConnectorId, connectorName = a.Connector?.Name, a.DepartmentId, departmentName = a.Department?.Name,
         a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.BaudRate, a.Parity, a.DataBits, a.StopBits, a.FlowControl, a.FilePath, a.FilePollSec,
         a.AutoQueryOrders, a.IsActive, a.IsOnline, a.LastMessageAt, a.LastError, a.CreatedOn,
         isLockedOut = lockouts.Count > 0, activeLockouts = lockouts.Select(l => new { l.Id, l.TestCode, l.Reason, l.StartedAt }),
@@ -84,7 +83,6 @@ public sealed class AnalyzerService
 
     public async Task<object> CreateAsync(AnalyzerRequest req)
     {
-        _policy.Require("Створення аналізатора", LabRoles.Admin);
         await ValidateAsync(req, null);
         var a = new LabAnalyzer();
         Apply(a, req);
@@ -97,7 +95,6 @@ public sealed class AnalyzerService
 
     public async Task<object> UpdateAsync(string id, AnalyzerRequest req)
     {
-        _policy.Require("Редагування аналізатора", LabRoles.Admin);
         var a = await LoadAsync(id);
         await ValidateAsync(req, id);
         var before = new { a.Code, a.Name, a.AnalyzerTypeId, a.ConnectorId, a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsActive, map = a.ParameterMap.Count };
@@ -112,9 +109,10 @@ public sealed class AnalyzerService
 
     public async Task DeleteAsync(string id)
     {
-        _policy.Require("Видалення аналізатора", LabRoles.Admin);
         var a = await LoadAsync(id);
-        var hasData = await _db.Results.AnyAsync(r => r.AnalyzerId == id) || await _db.QcMaterials.AnyAsync(m => m.AnalyzerId == id) || await _db.AnalyzerMessages.AnyAsync(m => m.AnalyzerId == id);
+        bool hasData;
+        using (_db.Division.RunAs(null))
+            hasData = await _db.Results.AnyAsync(r => r.AnalyzerId == id) || await _db.QcMaterials.AnyAsync(m => m.AnalyzerId == id) || await _db.AnalyzerMessages.AnyAsync(m => m.AnalyzerId == id);
         if (hasData) { a.IsActive = false; a.RecordState = RecordStates.Deleted; _audit.Log("SOFT_DELETE", "lab_analyzer", id, null, null, "Є пов'язані результати/ВКЯ — деактивовано"); }
         else { _db.Analyzers.Remove(a); _audit.Log("DELETE", "lab_analyzer", id, new { a.Code }, null); }
         await BumpConnectorConfig(a.ConnectorId);
@@ -127,7 +125,7 @@ public sealed class AnalyzerService
         if (await _db.Analyzers.AnyAsync(a => a.Code == req.Code && a.Id != id && a.RecordState != RecordStates.Deleted)) throw new ConflictException($"Аналізатор із кодом {req.Code} вже існує");
         if (!await _db.AnalyzerTypes.AnyAsync(t => t.Id == req.AnalyzerTypeId)) throw ValidationException.Field("analyzerTypeId", "Тип аналізатора не знайдено");
         if (req.ConnectorId != null && !await _db.Connectors.AnyAsync(c => c.Id == req.ConnectorId)) throw ValidationException.Field("connectorId", "Коннектор не знайдено");
-        if (req.DepartmentId != null && !await _db.Departments.AnyAsync(d => d.Id == req.DepartmentId)) throw ValidationException.Field("departmentId", "Підрозділ не знайдено");
+        if (req.DepartmentId != null && !await _db.Divisions.AnyAsync(d => d.Id == req.DepartmentId)) throw ValidationException.Field("departmentId", "Підрозділ не знайдено");
         if (!new[] { "TCP", "COM", "FILE" }.Contains(req.ConnectionMode)) throw ValidationException.Field("connectionMode", "Режим: TCP | COM | FILE");
         if (req.ConnectionMode == "TCP" && (req.TcpPort is null or <= 0)) throw ValidationException.Field("tcpPort", "Вкажіть TCP-порт");
         if (req.ConnectionMode == "COM" && string.IsNullOrWhiteSpace(req.ComPort)) throw ValidationException.Field("comPort", "Вкажіть COM-порт");
@@ -172,7 +170,6 @@ public sealed class AnalyzerService
 
     public async Task DeleteMessageAsync(string analyzerId, string messageId)
     {
-        _policy.Require("Видалення запису журналу", LabRoles.Admin);
         var m = await _db.AnalyzerMessages.FirstOrDefaultAsync(x => x.Id == messageId && x.AnalyzerId == analyzerId) ?? throw NotFoundException.For("Повідомлення", messageId);
         _db.AnalyzerMessages.Remove(m);
         await _db.SaveChangesAsync();

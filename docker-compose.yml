@@ -6,9 +6,7 @@ networks:
 
 volumes:
   identity-db-data: {}
-  lab-db-data:
-    external: true
-    name: b78b2e6d6154327eb4ca482f3c76448e969f78ca542352659ad07a6e7f9f4d79
+  lab-db-data: {}
 
 configs:
   identity-server-appsettings:
@@ -59,7 +57,7 @@ configs:
         },
         "CorsPolicyUrls": [
           "http://localhost:5055",
-          "http://localhost:8082"
+          "http://localhost:8085"
         ],
         "KepEUSign": {
           "Enabled": false,
@@ -107,15 +105,17 @@ services:
   lab-db:
     image: postgres:16
     environment:
-      POSTGRES_DB: medlink_lis
+      POSTGRES_DB: lis
+      POSTGRES_PASSWORD: postgres
     volumes:
       - lab-db-data:/var/lib/postgresql/data
+      - ./lis-db:/docker-entrypoint-initdb.d:ro
     ports:
       - "5434:5432"
     networks:
       - lab
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d medlink_lis"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lis"]
       interval: 5s
       timeout: 3s
       retries: 20

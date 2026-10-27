@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -87,21 +88,23 @@ public sealed class DictionaryService
     // ------------------------------------------------------------------ create / update
     public async Task<object> CreateAsync(string name, JsonElement body)
     {
-        _policy.Require($"Створення запису довідника {name}", LabRoles.Admin, LabRoles.Doctor);
+        if (name == "employees") return await _org.SaveEmployeeAsync(null, body);
+        _policy.Require(nameof(ApplicationOperations.DictionaryEntryCreate));
         var table = Table(name);
         object entity;
         switch (name)
         {
-            case "biomaterials": { var e = Deserialize<LabBiomaterialType>(body); if (e.Id == 0) e.Id = await NextIntId(_db.BiomaterialTypes.Select(x => x.Id)); await EnsureUniqueCode(_db.BiomaterialTypes.AnyAsync(x => x.Code == e.Code), e.Code); _db.BiomaterialTypes.Add(e); entity = e; break; }
-            case "tube-types": { var e = Deserialize<LabTubeType>(body); if (e.Id == 0) e.Id = await NextIntId(_db.TubeTypes.Select(x => x.Id)); await EnsureUniqueCode(_db.TubeTypes.AnyAsync(x => x.Code == e.Code), e.Code); _db.TubeTypes.Add(e); entity = e; break; }
-            case "method-types": { var e = Deserialize<LabMethodType>(body); if (e.Id == 0) e.Id = await NextIntId(_db.MethodTypes.Select(x => x.Id)); await EnsureUniqueCode(_db.MethodTypes.AnyAsync(x => x.Code == e.Code), e.Code); _db.MethodTypes.Add(e); entity = e; break; }
-            case "analyzer-types": { var e = Deserialize<LabAnalyzerType>(body); if (e.Id == 0) e.Id = await NextIntId(_db.AnalyzerTypes.Select(x => x.Id)); await EnsureUniqueCode(_db.AnalyzerTypes.AnyAsync(x => x.Code == e.Code), e.Code); _db.AnalyzerTypes.Add(e); entity = e; break; }
+            case "biomaterials": { var e = Deserialize<LabBiomaterialType>(body); if (e.Id == 0) e.Id = await NextIntId(_db.BiomaterialTypes.Select(x => x.Id)); await EnsureUniqueCode(() => _db.BiomaterialTypes.AnyAsync(x => x.Code == e.Code), e.Code); _db.BiomaterialTypes.Add(e); entity = e; break; }
+            case "tube-types": { var e = Deserialize<LabTubeType>(body); if (e.Id == 0) e.Id = await NextIntId(_db.TubeTypes.Select(x => x.Id)); await EnsureUniqueCode(() => _db.TubeTypes.AnyAsync(x => x.Code == e.Code), e.Code); _db.TubeTypes.Add(e); entity = e; break; }
+            case "method-types": { var e = Deserialize<LabMethodType>(body); if (e.Id == 0) e.Id = await NextIntId(_db.MethodTypes.Select(x => x.Id)); await EnsureUniqueCode(() => _db.MethodTypes.AnyAsync(x => x.Code == e.Code), e.Code); _db.MethodTypes.Add(e); entity = e; break; }
+            case "analyzer-types": { var e = Deserialize<LabAnalyzerType>(body); if (e.Id == 0) e.Id = await NextIntId(_db.AnalyzerTypes.Select(x => x.Id)); await EnsureUniqueCode(() => _db.AnalyzerTypes.AnyAsync(x => x.Code == e.Code), e.Code); _db.AnalyzerTypes.Add(e); entity = e; break; }
             case "tests":
             {
                 var e = Deserialize<LabTestDefinition>(body);
+                e.Id = Guid.NewGuid().ToString();
                 if (string.IsNullOrWhiteSpace(e.Code) || string.IsNullOrWhiteSpace(e.Name)) throw new ValidationException("Код та назва тесту обов'язкові");
                 e.Code = e.Code.ToUpperInvariant();
-                await EnsureUniqueCode(_db.Tests.AnyAsync(x => x.Code == e.Code), e.Code);
+                await EnsureUniqueCode(() => _db.Tests.AnyAsync(x => x.Code == e.Code), e.Code);
                 if (!await _db.BiomaterialTypes.AnyAsync(b => b.Id == e.BiomaterialTypeId)) throw ValidationException.Field("biomaterialTypeId", "Біоматеріал не знайдено");
                 if (body.TryGetProperty("dropdownOptions", out var opts) && opts.ValueKind == JsonValueKind.Array) e.DropdownOptions = opts.EnumerateArray().Select(o => o.GetString() ?? "").ToList();
                 e.BiomaterialType = null; e.TubeType = null; e.Method = null;
@@ -110,29 +113,31 @@ public sealed class DictionaryService
             case "profiles":
             {
                 var e = Deserialize<LabTestProfile>(body);
+                e.Id = Guid.NewGuid().ToString();
                 if (string.IsNullOrWhiteSpace(e.Code) || string.IsNullOrWhiteSpace(e.Name)) throw new ValidationException("Код та назва профілю обов'язкові");
-                await EnsureUniqueCode(_db.Profiles.AnyAsync(x => x.Code == e.Code), e.Code);
+                await EnsureUniqueCode(() => _db.Profiles.AnyAsync(x => x.Code == e.Code), e.Code);
                 e.Items = await BuildProfileItems(e.Id, body);
                 _db.Profiles.Add(e); entity = e; break;
             }
             case "reflex-rules":
             {
                 var e = Deserialize<LabReflexRule>(body);
+                e.Id = Guid.NewGuid().ToString();
                 if (!await _db.Tests.AnyAsync(t => t.Code == e.TriggerTestCode) || !await _db.Tests.AnyAsync(t => t.Code == e.ReflexTestCode)) throw new ValidationException("Коди тестів тригера/reflex мають існувати у довіднику тестів");
                 _db.ReflexRules.Add(e); entity = e; break;
             }
-            case "organisms": { var e = Deserialize<LabMicroOrganism>(body); if (e.Id == 0) e.Id = await NextIntId(_db.Organisms.Select(x => x.Id)); await EnsureUniqueCode(_db.Organisms.AnyAsync(x => x.Code == e.Code), e.Code); _db.Organisms.Add(e); entity = e; break; }
-            case "antibiotics": { var e = Deserialize<LabAntibiotic>(body); if (e.Id == 0) e.Id = await NextIntId(_db.Antibiotics.Select(x => x.Id)); await EnsureUniqueCode(_db.Antibiotics.AnyAsync(x => x.Code == e.Code), e.Code); _db.Antibiotics.Add(e); entity = e; break; }
+            case "organisms": { var e = Deserialize<LabMicroOrganism>(body); if (e.Id == 0) e.Id = await NextIntId(_db.Organisms.Select(x => x.Id)); await EnsureUniqueCode(() => _db.Organisms.AnyAsync(x => x.Code == e.Code), e.Code); _db.Organisms.Add(e); entity = e; break; }
+            case "antibiotics": { var e = Deserialize<LabAntibiotic>(body); if (e.Id == 0) e.Id = await NextIntId(_db.Antibiotics.Select(x => x.Id)); await EnsureUniqueCode(() => _db.Antibiotics.AnyAsync(x => x.Code == e.Code), e.Code); _db.Antibiotics.Add(e); entity = e; break; }
             case "eucast-breakpoints":
             {
                 var e = Deserialize<LabEucastBreakpoint>(body);
+                e.Id = Guid.NewGuid().ToString();
                 if (!await _db.Organisms.AnyAsync(o => o.Id == e.OrganismId) || !await _db.Antibiotics.AnyAsync(a => a.Id == e.AntibioticId)) throw new ValidationException("Збудник/антибіотик не знайдено");
                 if (await _db.EucastBreakpoints.AnyAsync(b => b.OrganismId == e.OrganismId && b.AntibioticId == e.AntibioticId && b.EucastVersion == e.EucastVersion)) throw new ConflictException("Breakpoint для цієї пари вже існує");
                 e.Organism = null; e.Antibiotic = null;
                 _db.EucastBreakpoints.Add(e); entity = e; break;
             }
             case "departments": return await _org.SaveDepartmentAsync(null, body);
-            case "employees": return await _org.SaveEmployeeAsync(null, body);
             default: throw new NotFoundException($"Довідник '{name}' не існує");
         }
         var id = IdOf(entity);
@@ -143,9 +148,9 @@ public sealed class DictionaryService
 
     public async Task<object> UpdateAsync(string name, string id, JsonElement body)
     {
-        _policy.Require($"Редагування запису довідника {name}", LabRoles.Admin, LabRoles.Doctor);
-        if (name == "departments") return await _org.SaveDepartmentAsync(id, body);
         if (name == "employees") return await _org.SaveEmployeeAsync(id, body);
+        _policy.Require(nameof(ApplicationOperations.DictionaryEntryUpdate));
+        if (name == "departments") return await _org.SaveDepartmentAsync(id, body);
         var table = Table(name);
         var existing = await GetTrackedAsync(name, id);
         var before = JsonSerializer.Serialize(existing, Json);
@@ -171,7 +176,6 @@ public sealed class DictionaryService
 
     public async Task<object> DeleteAsync(string name, string id)
     {
-        _policy.Require($"Видалення запису довідника {name}", LabRoles.Admin);
         if (name is "departments" or "employees") return await _org.DeleteAsync(name, id);
         var table = Table(name);
         var existing = await GetTrackedAsync(name, id);
@@ -212,7 +216,13 @@ public sealed class DictionaryService
         return item ?? throw NotFoundException.For($"Запис довідника {name}", id);
     }
 
-    private async Task<int> DependencyCountAsync(string name, object e) => name switch
+    private async Task<int> DependencyCountAsync(string name, object e)
+    {
+        using var organizationWide = _db.Division.RunAs(null);
+        return await CountDependenciesAsync(name, e);
+    }
+
+    private async Task<int> CountDependenciesAsync(string name, object e) => name switch
     {
         "biomaterials" => await _db.Tests.CountAsync(t => t.BiomaterialTypeId == ((LabBiomaterialType)e).Id) + await _db.Samples.CountAsync(s => s.BiomaterialTypeId == ((LabBiomaterialType)e).Id),
         "tube-types" => await _db.Tests.CountAsync(t => t.TubeTypeId == ((LabTubeType)e).Id) + await _db.Samples.CountAsync(s => s.TubeTypeId == ((LabTubeType)e).Id),
@@ -243,7 +253,7 @@ public sealed class DictionaryService
 
     private static T Deserialize<T>(JsonElement body) where T : new() => JsonSerializer.Deserialize<T>(body.GetRawText(), Json) ?? new T();
     private static async Task<int> NextIntId(IQueryable<int> ids) => (await ids.AnyAsync() ? await ids.MaxAsync() : 0) + 1;
-    private static async Task EnsureUniqueCode(Task<bool> exists, string code) { if (string.IsNullOrWhiteSpace(code)) throw ValidationException.Field("code", "Код обов'язковий"); if (await exists) throw new ConflictException($"Запис із кодом '{code}' вже існує"); }
+    private static async Task EnsureUniqueCode(Func<Task<bool>> exists, string code) { if (string.IsNullOrWhiteSpace(code)) throw ValidationException.Field("code", "Код обов'язковий"); if (await exists()) throw new ConflictException($"Запис із кодом '{code}' вже існує"); }
     private static string IdOf(object e) => e.GetType().GetProperty("Id")!.GetValue(e)!.ToString()!;
 
     public async Task<object> TestProfilesAsync(string code)
@@ -256,7 +266,6 @@ public sealed class DictionaryService
     /// <summary>Імпорт довідника (JSON-масив або CSV) з попереднім переглядом.</summary>
     public async Task<object> ImportAsync(string name, string content, bool dryRun)
     {
-        _policy.Require($"Імпорт довідника {name}", LabRoles.Admin);
         Table(name);
         List<JsonElement> rows;
         var trimmed = content.TrimStart();
@@ -310,7 +319,7 @@ public sealed class DictionaryService
         "profiles" => await _db.Profiles.AnyAsync(x => x.Code == code),
         "organisms" => await _db.Organisms.AnyAsync(x => x.Code == code),
         "antibiotics" => await _db.Antibiotics.AnyAsync(x => x.Code == code),
-        "departments" => await _db.Departments.AnyAsync(x => x.Code == code),
+        "departments" => await _db.Divisions.AnyAsync(x => x.Code == code),
         _ => false
     };
 }

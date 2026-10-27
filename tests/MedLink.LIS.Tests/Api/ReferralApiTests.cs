@@ -31,14 +31,16 @@ public class ReferralApiTests
     private async Task<T> Db<T>(Func<LisDbContext, Task<T>> f)
     {
         using var scope = _f.Services.CreateScope();
-        return await f(scope.ServiceProvider.GetRequiredService<LisDbContext>());
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        return await f(db);
     }
 
     private Task<string> NewReferralAsync(string number, string? patientId = Patient, DateTime? expires = null) => Db(async db =>
     {
         var r = new EheIncomingMedicalReferral
         {
-            RegNumber = number, Caption = "Біохімічний аналіз крові", OrganizationId = MedLinkDefaults.OrganizationId, PatientCardId = patientId,
+            RegNumber = number, Caption = "Біохімічний аналіз крові", TenantId = MedLinkDefaults.TenantId, PatientCardId = patientId,
             ServiceCatalogServiceId = await db.ServiceCatalog.Where(s => s.Code == "LAB-BIOCHEM").Select(s => s.Id).FirstAsync(),
             MedicalReferralCategoryId = MedLinkDefaults.ReferralCategoryLaboratoryId, StatusId = MedLinkEnums.ReferralStatusActive,
             ProcessingStatusInEhealthId = MedLinkEnums.ProcessingNew, PriorityId = MedLinkEnums.EmptyGuid, ExpirationDate = expires ?? DateTime.UtcNow.AddDays(30)

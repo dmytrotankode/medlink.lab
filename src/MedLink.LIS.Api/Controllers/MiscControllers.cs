@@ -1,10 +1,13 @@
 // Біобанк, реагенти, мікробіологія, аналітика/аудит, налаштування, портал пацієнта, імпорт результатів
+using Core.Security;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,15 +20,15 @@ public sealed class BiobankController : LisControllerBase
 
     [HttpGet("biobank/racks")] public async Task<IActionResult> Racks() => Ok(await _biobank.RacksAsync());
     [HttpGet("biobank/racks/{id}")] public async Task<IActionResult> Rack(string id) => Ok(await _biobank.RackAsync(id));
-    [HttpPost("biobank/racks")] public async Task<IActionResult> CreateRack([FromBody] RackRequest req) => StatusCode(201, await _biobank.CreateRackAsync(req));
-    [HttpPut("biobank/racks/{id}")] public async Task<IActionResult> UpdateRack(string id, [FromBody] RackRequest req) => Ok(await _biobank.UpdateRackAsync(id, req));
-    [HttpDelete("biobank/racks/{id}")] public async Task<IActionResult> DeleteRack(string id) { await _biobank.DeleteRackAsync(id); return NoContent(); }
+    [HttpPost("biobank/racks")] [OperationRight(nameof(ApplicationOperations.RackCreate))] public async Task<IActionResult> CreateRack([FromBody] RackRequest req) => StatusCode(201, await _biobank.CreateRackAsync(req));
+    [HttpPut("biobank/racks/{id}")] [OperationRight(nameof(ApplicationOperations.RackUpdate))] public async Task<IActionResult> UpdateRack(string id, [FromBody] RackRequest req) => Ok(await _biobank.UpdateRackAsync(id, req));
+    [HttpDelete("biobank/racks/{id}")] [OperationRight(nameof(ApplicationOperations.RackDelete))] public async Task<IActionResult> DeleteRack(string id) { await _biobank.DeleteRackAsync(id); return NoContent(); }
     /// <summary>Матриця комірок штатива (A01..H12).</summary>
     [HttpGet("biobank/racks/{id}/cells")] public async Task<IActionResult> Cells(string id) => Ok(await _biobank.CellsAsync(id));
-    [HttpPost("biobank/cells/place")] public async Task<IActionResult> Place([FromBody] PlaceCellRequest req) => StatusCode(201, await _biobank.PlaceAsync(req));
-    [HttpPost("biobank/cells/{id}/remove")] public async Task<IActionResult> Remove(string id, [FromBody] ReasonRequest req) => Ok(await _biobank.RemoveAsync(id, req.Reason));
-    [HttpPut("biobank/cells/{id}")] public async Task<IActionResult> UpdateCell(string id, [FromBody] CellUpdateRequest req) => Ok(await _biobank.UpdateCellAsync(id, req.ExpiryAt));
-    [HttpDelete("biobank/cells/{id}")] public async Task<IActionResult> DeleteCell(string id) { await _biobank.DeleteCellAsync(id); return NoContent(); }
+    [HttpPost("biobank/cells/place")] [OperationRight(nameof(ApplicationOperations.BiobankPlace))] public async Task<IActionResult> Place([FromBody] PlaceCellRequest req) => StatusCode(201, await _biobank.PlaceAsync(req));
+    [HttpPost("biobank/cells/{id}/remove")] [OperationRight(nameof(ApplicationOperations.BiobankRemove))] public async Task<IActionResult> Remove(string id, [FromBody] ReasonRequest req) => Ok(await _biobank.RemoveAsync(id, req.Reason));
+    [HttpPut("biobank/cells/{id}")] [OperationRight(nameof(ApplicationOperations.BiobankCellUpdate))] public async Task<IActionResult> UpdateCell(string id, [FromBody] CellUpdateRequest req) => Ok(await _biobank.UpdateCellAsync(id, req.ExpiryAt));
+    [HttpDelete("biobank/cells/{id}")] [OperationRight(nameof(ApplicationOperations.BiobankCellDelete))] public async Task<IActionResult> DeleteCell(string id) { await _biobank.DeleteCellAsync(id); return NoContent(); }
     [HttpGet("biobank/search")] public async Task<IActionResult> Search([FromQuery] string barcode) => Ok(await _biobank.SearchAsync(barcode) ?? throw NotFoundException.For("Зразок у біобанку", barcode));
     [HttpGet("biobank/expired")] public async Task<IActionResult> Expired() => Ok(await _biobank.ExpiredAsync());
 }
@@ -40,11 +43,11 @@ public sealed class ReagentsController : LisControllerBase
 
     [HttpGet("reagents/lots")] public async Task<IActionResult> List([FromQuery] string? analyzerId, [FromQuery] bool? isActive) => Ok(await _reagents.ListAsync(analyzerId, isActive));
     [HttpGet("reagents/lots/{id}")] public async Task<IActionResult> Get(string id) => Ok(await _reagents.GetAsync(id));
-    [HttpPost("reagents/lots")] public async Task<IActionResult> Create([FromBody] ReagentLotRequest req) => StatusCode(201, await _reagents.CreateAsync(req));
-    [HttpPut("reagents/lots/{id}")] public async Task<IActionResult> Update(string id, [FromBody] ReagentLotRequest req) => Ok(await _reagents.UpdateAsync(id, req));
-    [HttpDelete("reagents/lots/{id}")] public async Task<IActionResult> Delete(string id) { await _reagents.DeleteAsync(id); return NoContent(); }
+    [HttpPost("reagents/lots")] [OperationRight(nameof(ApplicationOperations.ReagentLotCreate))] public async Task<IActionResult> Create([FromBody] ReagentLotRequest req) => StatusCode(201, await _reagents.CreateAsync(req));
+    [HttpPut("reagents/lots/{id}")] [OperationRight(nameof(ApplicationOperations.ReagentLotUpdate))] public async Task<IActionResult> Update(string id, [FromBody] ReagentLotRequest req) => Ok(await _reagents.UpdateAsync(id, req));
+    [HttpDelete("reagents/lots/{id}")] [OperationRight(nameof(ApplicationOperations.ReagentLotDelete))] public async Task<IActionResult> Delete(string id) { await _reagents.DeleteAsync(id); return NoContent(); }
     /// <summary>Списання тест-доз.</summary>
-    [HttpPost("reagents/lots/{id}/consume")] public async Task<IActionResult> Consume(string id, [FromBody] ConsumeRequest req) => Ok(await _reagents.ConsumeAsync(id, req.Tests));
+    [HttpPost("reagents/lots/{id}/consume")] [OperationRight(nameof(ApplicationOperations.ReagentConsume))] public async Task<IActionResult> Consume(string id, [FromBody] ConsumeRequest req) => Ok(await _reagents.ConsumeAsync(id, req.Tests));
     /// <summary>Попередження: мінімум/термін/on-board стабільність.</summary>
     [HttpGet("reagents/alerts")] public async Task<IActionResult> Alerts() => Ok(await _reagents.AlertsAsync());
 }
@@ -56,9 +59,9 @@ public sealed class MicrobiologyController : LisControllerBase
     private readonly MicrobiologyService _micro;
     public MicrobiologyController(MicrobiologyService micro) => _micro = micro;
 
-    [HttpGet("microbiology/cultures")] public async Task<IActionResult> List([FromQuery] string? status) => Ok(await _micro.ListAsync(status));
-    [HttpGet("microbiology/cultures/{id}")] public async Task<IActionResult> Get(string id) => Ok(await _micro.GetAsync(id));
-    [HttpPost("microbiology/cultures")] public async Task<IActionResult> Create([FromBody] CultureRequest req) => StatusCode(201, await _micro.CreateAsync(req));
+    [HttpGet("microbiology/cultures")] [OperationRight(nameof(ApplicationOperations.ResultsRead))] public async Task<IActionResult> List([FromQuery] string? status) => Ok(await _micro.ListAsync(status));
+    [HttpGet("microbiology/cultures/{id}")] [OperationRight(nameof(ApplicationOperations.ResultsRead))] public async Task<IActionResult> Get(string id) => Ok(await _micro.GetAsync(id));
+    [HttpPost("microbiology/cultures")] [OperationRight(nameof(ApplicationOperations.CultureCreate))] public async Task<IActionResult> Create([FromBody] CultureRequest req) => StatusCode(201, await _micro.CreateAsync(req));
     [HttpPut("microbiology/cultures/{id}")] public async Task<IActionResult> Update(string id, [FromBody] CultureRequest req) => Ok(await _micro.UpdateAsync(id, req));
     [HttpDelete("microbiology/cultures/{id}")] public async Task<IActionResult> Delete(string id) { await _micro.DeleteAsync(id); return NoContent(); }
     /// <summary>Перехід статусу посіву: PRELIMINARY | ISOLATE | COMPLETE.</summary>
@@ -70,6 +73,7 @@ public sealed class MicrobiologyController : LisControllerBase
     [HttpPost("microbiology/isolates/{id}/susceptibility")] public async Task<IActionResult> AddSusceptibility(string id, [FromBody] SusceptibilityRequest req) => StatusCode(201, await _micro.AddSusceptibilityAsync(id, req));
     [HttpDelete("microbiology/susceptibility/{id}")] public async Task<IActionResult> DeleteSusceptibility(string id) { await _micro.DeleteSusceptibilityAsync(id); return NoContent(); }
     [HttpGet("microbiology/cultures/{id}/report")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     [Produces("text/html")]
     public async Task<IActionResult> Report(string id) => Content(await _micro.ReportHtmlAsync(id), "text/html; charset=utf-8");
 }
@@ -78,8 +82,8 @@ public sealed class AnalyticsController : LisControllerBase
 {
     private readonly AnalyticsService _analytics;
     private readonly RetentionCleanupService _retention;
-    private readonly IRolePolicy _policy;
-    public AnalyticsController(AnalyticsService analytics, RetentionCleanupService retention, IRolePolicy policy) { _analytics = analytics; _retention = retention; _policy = policy; }
+    private readonly ITenantContext _tenant;
+    public AnalyticsController(AnalyticsService analytics, RetentionCleanupService retention, ITenantContext tenant) { _analytics = analytics; _retention = retention; _tenant = tenant; }
 
     /// <summary>TAT: медіана/P90 за етапами, профілями, CITO; порушення SLA.</summary>
     [HttpGet("analytics/tat")]
@@ -100,7 +104,8 @@ public sealed class AnalyticsController : LisControllerBase
 
     /// <summary>Негайне очищення журналів за політикою зберігання (LAB_ADMIN).</summary>
     [HttpPost("maintenance/retention/run")]
-    public async Task<IActionResult> RunRetention() { _policy.Require("Очищення журналів", LabRoles.Admin); var (m, l) = await _retention.RunOnceAsync(); return Ok(new { deletedMessages = m, deletedLogs = l }); }
+    [OperationRight(nameof(ApplicationOperations.LogsRetentionRun))]
+    public async Task<IActionResult> RunRetention() { var (m, l) = await _retention.RunForTenantAsync(TenantIds.Require(_tenant.TenantId)); return Ok(new { deletedMessages = m, deletedLogs = l }); }
 }
 
 public sealed class SettingsController : LisControllerBase
@@ -111,17 +116,17 @@ public sealed class SettingsController : LisControllerBase
 
     /// <summary>Реквізити лабораторії, принтер етикеток (TCP/RAW 9100), шаблони бланків.</summary>
     [HttpGet("settings/lab")] public async Task<IActionResult> Lab() => Ok(await _settings.GetAsync());
-    [HttpPut("settings/lab")] public async Task<IActionResult> UpdateLab([FromBody] LabSettingsRequest req) => Ok(await _settings.UpdateAsync(req));
+    [HttpPut("settings/lab")] [OperationRight(nameof(ApplicationOperations.LabSettingsUpdate))] public async Task<IActionResult> UpdateLab([FromBody] LabSettingsRequest req) => Ok(await _settings.UpdateAsync(req));
 
     /// <summary>Користувачі = org_employee (CRUD, LAB_ADMIN).</summary>
     [HttpGet("settings/users")] public async Task<IActionResult> Users([FromQuery] string? search, [FromQuery] bool? isActive, [FromQuery] PagingQuery paging) => Ok(await _dict.ListAsync("employees", search, isActive, paging));
     [HttpGet("settings/users/{id}")] public async Task<IActionResult> User(string id) => Ok(await _dict.GetAsync("employees", id));
     [HttpPost("settings/users")] public async Task<IActionResult> CreateUser([FromBody] System.Text.Json.JsonElement body) => StatusCode(201, await _dict.CreateAsync("employees", body));
     [HttpPut("settings/users/{id}")] public async Task<IActionResult> UpdateUser(string id, [FromBody] System.Text.Json.JsonElement body) => Ok(await _dict.UpdateAsync("employees", id, body));
-    [HttpDelete("settings/users/{id}")] public async Task<IActionResult> DeleteUser(string id) => Ok(await _dict.DeleteAsync("employees", id));
+    [HttpDelete("settings/users/{id}")] [OperationRight(nameof(ApplicationOperations.DictionaryEntryDelete))] public async Task<IActionResult> DeleteUser(string id) => Ok(await _dict.DeleteAsync("employees", id));
 
     [HttpGet("settings/numerators")] public async Task<IActionResult> Numerators() => Ok(await _settings.NumeratorsAsync());
-    [HttpPut("settings/numerators/{code}")] public async Task<IActionResult> UpdateNumerator(string code, [FromBody] NumeratorRequest req) => Ok(await _settings.UpdateNumeratorAsync(code, req));
+    [HttpPut("settings/numerators/{code}")] [OperationRight(nameof(ApplicationOperations.NumeratorUpdate))] public async Task<IActionResult> UpdateNumerator(string code, [FromBody] NumeratorRequest req) => Ok(await _settings.UpdateNumeratorAsync(code, req));
     [HttpGet("settings/counters")] public async Task<IActionResult> Counters() => Ok(await _settings.CountersAsync());
 }
 
@@ -135,6 +140,7 @@ public sealed class PortalController : LisControllerBase
     public PortalController(LisDbContext db, OrderService orders, PatientService patients, ReportService reports) { _db = db; _orders = orders; _patients = patients; _reports = reports; }
 
     [HttpGet("portal/{patientId}/orders")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     public async Task<IActionResult> Orders(string patientId)
     {
         await _patients.LoadAsync(patientId);
@@ -143,6 +149,7 @@ public sealed class PortalController : LisControllerBase
     }
 
     [HttpGet("portal/{patientId}/orders/{id}")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Order(string patientId, string id)
     {
         var order = await _orders.FullQuery().AsNoTracking().FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId) ?? throw NotFoundException.For("Замовлення пацієнта", id);
@@ -151,6 +158,7 @@ public sealed class PortalController : LisControllerBase
 
     /// <summary>PDF бланка для пацієнта: доступний після повної видачі; інакше — попередній (лише відкриті тести).</summary>
     [HttpGet("portal/{patientId}/orders/{id}/report.pdf")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> ReportPdf(string patientId, string id)
     {
         var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId) ?? throw NotFoundException.For("Замовлення пацієнта", id);
@@ -162,6 +170,7 @@ public sealed class PortalController : LisControllerBase
     }
 
     [HttpGet("portal/{patientId}/trend/{testCode}")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Trend(string patientId, string testCode)
     {
         await _patients.LoadAsync(patientId);
@@ -172,6 +181,7 @@ public sealed class PortalController : LisControllerBase
     }
 
     [HttpGet("portal/{patientId}/history")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> History(string patientId) => Ok(await _patients.HistoryAsync(patientId, releasedOnly: true));
 
     [HttpGet("portal/{patientId}/notifications")]
@@ -189,6 +199,7 @@ public sealed class ImportController : LisControllerBase
 
     /// <summary>Імпорт результатів із CSV/XLSX/XML (multipart "file"), ?dryRun=true → попередній перегляд.</summary>
     [HttpPost("import/results")]
+    [OperationRight(nameof(ApplicationOperations.ResultsImport))]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(20_000_000)]
     public async Task<IActionResult> Results(IFormFile file, [FromQuery] bool dryRun = true, [FromQuery] string? analyzerId = null)

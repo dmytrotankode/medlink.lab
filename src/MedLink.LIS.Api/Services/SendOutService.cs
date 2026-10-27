@@ -8,6 +8,7 @@
 using System.Security.Cryptography;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
@@ -86,7 +87,6 @@ public sealed class SendOutService
     private readonly ResultPipelineService _pipeline;
     private readonly OrderStateService _state;
 
-    public static readonly string[] Operators = { LabRoles.Admin, LabRoles.Doctor, LabRoles.Technician };
     public const string SendOutNumerator = "lab_send_out_number";
 
     public SendOutService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current, INumeratorService numerators, ResultPipelineService pipeline, OrderStateService state)
@@ -110,7 +110,6 @@ public sealed class SendOutService
 
     public async Task<object> SavePerformerAsync(string? id, LabPerformer req)
     {
-        _policy.Require("Довідник лабораторій-виконавців", LabRoles.Admin, LabRoles.Doctor);
         if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name)) throw new ValidationException("Код і назва лабораторії обов'язкові");
         if (req.Kind is not (PerformerKinds.Internal or PerformerKinds.External)) throw ValidationException.Field("kind", "INTERNAL або EXTERNAL");
         if (!ExchangeModes.All.Contains(req.ExchangeMode)) throw ValidationException.Field("exchangeMode", string.Join(", ", ExchangeModes.All));
@@ -131,9 +130,10 @@ public sealed class SendOutService
 
     public async Task<object> DeletePerformerAsync(string id)
     {
-        _policy.Require("Видалення лабораторії-виконавця", LabRoles.Admin);
         var p = await LoadPerformerAsync(id);
-        var used = await _db.OrderTests.AnyAsync(t => t.PerformerId == p.Id) || await _db.SendOuts.AnyAsync(s => s.PerformerId == p.Id);
+        bool used;
+        using (_db.Division.RunAs(null))
+            used = await _db.OrderTests.AnyAsync(t => t.PerformerId == p.Id) || await _db.SendOuts.AnyAsync(s => s.PerformerId == p.Id);
         if (used) p.IsActive = false; else p.RecordState = RecordStates.Deleted;
         _audit.Log(used ? "SOFT_DELETE" : "DELETE", "lab_performer", p.Id, null, null);
         await _db.SaveChangesAsync();
@@ -143,7 +143,6 @@ public sealed class SendOutService
     /// <summary>Повна заміна переліку показників виконавця.</summary>
     public async Task<object> SetPerformerTestsAsync(string id, List<PerformerTestRequest> items)
     {
-        _policy.Require("Прайс зовнішньої лабораторії", LabRoles.Admin, LabRoles.Doctor);
         var p = await LoadPerformerAsync(id);
         if (p.Kind == PerformerKinds.Internal && items.Count > 0) throw new ValidationException("Власна лабораторія виконує всі показники довідника — прайс не потрібен");
         foreach (var dup in items.GroupBy(i => i.TestId).Where(g => g.Count() > 1)) throw new ValidationException($"Показник {dup.Key} вказано двічі");
@@ -175,7 +174,6 @@ public sealed class SendOutService
     // ------------------------------------------------------------------ маршрутизація тесту замовлення
     public async Task<object> RouteTestAsync(string orderTestId, RouteTestRequest req)
     {
-        _policy.Require("Зміна виконавця дослідження", Operators.Append(LabRoles.Registrar).ToArray());
         var t = await _db.OrderTests.Include(x => x.Order).Include(x => x.Test).FirstOrDefaultAsync(x => x.Id == orderTestId) ?? throw NotFoundException.For("Тест замовлення", orderTestId);
         if (t.Status is not (OrderTestStatuses.Pending or OrderTestStatuses.Rerun))
             throw new ConflictException($"Тест {t.TestCode} у статусі {t.Status}: змінити виконавця можна лише до відправки/виконання");
@@ -248,7 +246,6 @@ public sealed class SendOutService
 
     public async Task<object> CreateAsync(CreateSendOutRequest req)
     {
-        _policy.Require("Формування реєстру відправки", Operators);
         if (req.OrderTestIds.Count == 0) throw ValidationException.Field("orderTestIds", "Оберіть тести для відправки");
         var performer = await LoadPerformerAsync(req.PerformerId, tracking: false);
         if (performer.Kind != PerformerKinds.External) throw new ValidationException("Реєстр формується лише для зовнішньої лабораторії");
@@ -285,7 +282,6 @@ public sealed class SendOutService
 
     public async Task<object> DispatchAsync(string id, DispatchSendOutRequest req)
     {
-        _policy.Require("Відправка проб у зовнішню лабораторію", Operators.Append(LabRoles.Courier).ToArray());
         var so = await LoadAsync(id);
         if (so.Status != SendOutStatuses.Created) throw new ConflictException($"Реєстр {so.Number} у статусі {so.Status} — відправка неможлива");
         var active = so.Items.Where(i => i.Status == SendOutItemStatuses.Queued).ToList();
@@ -310,7 +306,6 @@ public sealed class SendOutService
 
     public async Task<object> AcceptAsync(string id, AcceptSendOutRequest req)
     {
-        _policy.Require("Підтвердження приймання зовнішньою лабораторією", Operators);
         var so = await LoadAsync(id);
         if (so.Status != SendOutStatuses.Dispatched) throw new ConflictException($"Реєстр {so.Number} у статусі {so.Status}");
         so.Status = SendOutStatuses.Accepted; so.AcceptedAt = DateTime.UtcNow; so.ExternalBatchNumber = req.ExternalBatchNumber ?? so.ExternalBatchNumber;
@@ -326,7 +321,6 @@ public sealed class SendOutService
 
     public async Task<object> CancelAsync(string id, string? reason)
     {
-        _policy.Require("Скасування реєстру відправки", Operators);
         var so = await LoadAsync(id);
         if (so.Status != SendOutStatuses.Created) throw new ConflictException("Скасувати можна лише ще не відправлений реєстр; для відправленого відкличте позиції");
         so.Status = SendOutStatuses.Cancelled;
@@ -339,7 +333,6 @@ public sealed class SendOutService
     /// <summary>Відкликати позицію (проба загублена/повернута) або зафіксувати відмову зовнішньої лабораторії.</summary>
     public async Task<object> RejectItemAsync(string itemId, SendOutItemRejectRequest req, bool recallOnly = false)
     {
-        _policy.Require("Відмова/відкликання позиції реєстру", Operators);
         if (string.IsNullOrWhiteSpace(req.Reason)) throw ValidationException.Field("reason", "Вкажіть причину");
         var item = await _db.SendOutItems.Include(i => i.SendOut).Include(i => i.OrderTest).ThenInclude(t => t!.Order).FirstOrDefaultAsync(i => i.Id == itemId) ?? throw NotFoundException.For("Позиція реєстру", itemId);
         if (!SendOutItemStatuses.Open.Contains(item.Status)) throw new ConflictException($"Позиція у статусі {item.Status}");
@@ -361,7 +354,7 @@ public sealed class SendOutService
     // ------------------------------------------------------------------ результати
     public async Task<object> EnterResultAsync(string itemId, SendOutResultRequest req)
     {
-        _policy.Require("Внесення результату зовнішньої лабораторії", Operators);
+        _policy.Require(nameof(ApplicationOperations.SendOutResultEnter));
         var item = await _db.SendOutItems.Include(i => i.SendOut).FirstOrDefaultAsync(i => i.Id == itemId) ?? throw NotFoundException.For("Позиція реєстру", itemId);
         if (item.SendOut!.Status is SendOutStatuses.Created or SendOutStatuses.Cancelled) throw new ConflictException("Реєстр ще не відправлено або скасовано");
         if (item.Status is SendOutItemStatuses.Rejected or SendOutItemStatuses.Recalled or SendOutItemStatuses.Queued) throw new ConflictException($"Позиція у статусі {item.Status}");
@@ -383,7 +376,6 @@ public sealed class SendOutService
     /// </summary>
     public async Task<object> ImportResultsAsync(string sendOutId, Stream stream, string fileName, bool dryRun)
     {
-        _policy.Require("Імпорт результатів зовнішньої лабораторії", Operators);
         var so = await LoadAsync(sendOutId, tracking: false);
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         var rows = ext switch { ".xlsx" => ImportService.ParseXlsx(stream), ".xml" => ImportService.ParseXml(stream), _ => ImportService.ParseCsv(stream) };
@@ -421,7 +413,6 @@ public sealed class SendOutService
     // ------------------------------------------------------------------ вкладення (PDF-бланки)
     public async Task<object> AddAttachmentAsync(string orderId, Stream stream, string fileName, string contentType, string? sendOutId, bool visibleToPatient)
     {
-        _policy.Require("Завантаження бланка результатів", Operators);
         var order = await _db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == orderId) ?? throw NotFoundException.For("Замовлення", orderId);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
@@ -467,9 +458,10 @@ public sealed class SendOutService
         tests = p.Tests.OrderBy(t => t.Test?.Code).Select(t => new { t.Id, t.TestId, testCode = t.Test?.Code, testName = t.Test?.Name, t.ExternalCode, t.ExternalName, t.Cost, t.TatHours, t.IsDefaultRoute, t.SpecimenRequirements, t.IsActive })
     };
 
-    private static object ToDto(LabSendOut s)
+    private object ToDto(LabSendOut s)
     {
         var now = DateTime.UtcNow;
+        var canReadResults = DtoMapper.CanReadResults(_policy);
         return new
         {
             s.Id, s.Number, s.PerformerId, performerName = s.Performer?.Name, performerCode = s.Performer?.Code, exchangeMode = s.Performer?.ExchangeMode, s.Status, s.ExternalBatchNumber,
@@ -482,7 +474,7 @@ public sealed class SendOutService
                 patientName = i.OrderTest?.Order?.Patient?.Caption, testCode = i.OrderTest?.TestCode, testName = i.OrderTest?.TestName, testStatus = i.OrderTest?.Status,
                 i.ExternalCode, i.ExternalOrderNumber, i.Status, i.DueAt, isOverdue = SendOutItemStatuses.Open.Contains(i.Status) && i.DueAt < now,
                 i.ResultReceivedAt, i.RejectReason,
-                result = i.OrderTest?.Result == null ? null : new { i.OrderTest.Result.NumericValue, i.OrderTest.Result.StringValue, i.OrderTest.Result.Unit, i.OrderTest.Result.Flag, i.OrderTest.Result.ReferenceDisplay }
+                result = i.OrderTest?.Result == null || !canReadResults ? null : new { i.OrderTest.Result.NumericValue, i.OrderTest.Result.StringValue, i.OrderTest.Result.Unit, i.OrderTest.Result.Flag, i.OrderTest.Result.ReferenceDisplay }
             })
         };
     }

@@ -76,7 +76,7 @@ public sealed class ReportService
         var order = await _orders.LoadAsync(orderId);
         if (order.Status is OrderStatuses.New or OrderStatuses.Collected or OrderStatuses.InTransit or OrderStatuses.Received)
             throw new ConflictException($"Бланк недоступний: замовлення {order.OrderNumber} у статусі {order.Status} (немає результатів)");
-        var lab = await _db.Settings.AsNoTracking().FirstOrDefaultAsync() ?? new LabSettings();
+        var lab = await _db.LabSettingsAsync() ?? new LabSettings();
         var employees = await _db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
         var baseUrl = (_config["Lab:PublicBaseUrl"] ?? (host != null ? $"http://{host}" : "http://localhost:5055")).TrimEnd('/');
         var token = order.VerifyToken ?? _state.VerifyToken(order.Id, order.ReleasedAt ?? order.CompletedAt ?? order.OrderDatetime);
@@ -106,7 +106,7 @@ public sealed class ReportService
         ResultFlags.Low => "↓", ResultFlags.High => "↑", ResultFlags.CritLow => "↓↓ КРИТ", ResultFlags.CritHigh => "↑↑ КРИТ", ResultFlags.Abnormal => "!", _ => ""
     };
 
-    private static string Age(MisPatientCard? p, DateTime at) => p?.Birthday == null ? "" : $"{AgeUnits.AgeYears(p.Birthday.Value, at)} р.";
+    private static string Age(OrdPatient? p, DateTime at) => p?.Birthday == null ? "" : $"{AgeUnits.AgeYears(p.Birthday.Value, at)} р.";
 
     public async Task<string> HtmlAsync(string orderId, string? host, string? variant = null)
     {
@@ -118,14 +118,14 @@ public sealed class ReportService
         sb.Append("<style>@page{size:A4;margin:15mm}body{font-family:'Source Sans Pro',Arial,sans-serif;font-size:11pt;color:#212121;margin:0}.hdr{display:flex;justify-content:space-between;border-bottom:3px solid #4274A7;padding-bottom:8px}.hdr h1{margin:0;font-size:15pt;color:#4274A7}.hdr .req{font-size:9pt;color:#555}.meta{display:flex;justify-content:space-between;margin:10px 0;font-size:10pt}.meta table td{padding:1px 8px 1px 0}table.res{width:100%;border-collapse:collapse;margin-top:8px}table.res th{background:#eef3f9;border:1px solid #bbb;padding:4px 6px;text-align:left;font-size:10pt}table.res td{border:1px solid #bbb;padding:3px 6px}.grp{background:#f7f7f7;font-weight:bold}.LOW,.HIGH,.ABNORMAL{color:#b45309;font-weight:bold}.CRIT_LOW,.CRIT_HIGH{color:#b91c1c;font-weight:bold;background:#fee2e2}.foot{margin-top:16px;display:flex;justify-content:space-between;align-items:flex-end;font-size:9.5pt}.prelim{color:#b91c1c;font-weight:bold;border:1px solid #b91c1c;padding:2px 6px;display:inline-block}.small{font-size:8.5pt;color:#555}.wm{position:fixed;top:40%;left:10%;right:10%;text-align:center;font-size:64pt;color:rgba(185,28,28,.12);transform:rotate(-25deg);pointer-events:none;font-weight:bold}.cito{display:inline-block;background:#b91c1c;color:#fff;font-weight:bold;padding:2px 10px;border-radius:4px;margin-left:8px}</style></head><body>");
         if (m.IsPreliminary) sb.Append("<div class=\"wm\">ПОПЕРЕДНІЙ</div>");
         sb.Append($"<div class=\"hdr\"><div><h1>{H(lab.Name)}</h1><div class=\"req\">{H(lab.Address)}<br>Тел.: {H(lab.Phone)} · {H(lab.Email)}<br>{H(lab.LicenseNumber)} · ЄДРПОУ {H(lab.Edrpou)}</div></div>");
-        if (!string.IsNullOrEmpty(lab.LogoBase64)) sb.Append($"<img src=\"data:image/png;base64,{lab.LogoBase64}\" style=\"height:48px\">");
+        if (!string.IsNullOrEmpty(lab.LogoBase64)) sb.Append($"<img src=\"{H(lab.LogoBase64)}\" style=\"height:48px\">");
         sb.Append("</div>");
         sb.Append($"<h2 style=\"text-align:center;margin:10px 0 4px;font-size:14pt\">РЕЗУЛЬТАТИ ЛАБОРАТОРНИХ ДОСЛІДЖЕНЬ № {H(o.OrderNumber)}{(m.ShowCitoBadge ? "<span class=\"cito\">CITO</span>" : "")}</h2>");
         if (m.IsPreliminary) sb.Append("<div style=\"text-align:center\"><span class=\"prelim\">ПОПЕРЕДНІЙ БЛАНК — результати не видано</span></div>");
         var p = o.Patient;
         sb.Append("<div class=\"meta\"><table>");
         sb.Append($"<tr><td><b>Пацієнт:</b></td><td>{H(p?.Caption)}</td></tr><tr><td><b>Дата народження:</b></td><td>{(p?.Birthday?.ToString("dd.MM.yyyy") ?? "—")} ({Age(p, o.OrderDatetime)}), стать: {(p?.Gender == "M" ? "чоловіча" : p?.Gender == "F" ? "жіноча" : "—")}</td></tr>");
-        sb.Append($"<tr><td><b>Телефон:</b></td><td>{H(p?.Person?.Phone)}</td></tr><tr><td><b>Напрямок:</b></td><td>{H(o.Doctor?.Caption ?? "—")} {(o.Department != null ? "· " + H(o.Department.Caption) : "")}</td></tr></table>");
+        sb.Append($"<tr><td><b>Телефон:</b></td><td>{H(p?.Phone)}</td></tr><tr><td><b>Напрямок:</b></td><td>{H(o.Doctor?.Caption ?? "—")} {(o.Department != null ? "· " + H(o.Department.Name) : "")}</td></tr></table>");
         sb.Append("<table>");
         sb.Append($"<tr><td><b>Замовлення:</b></td><td>{o.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm}{(o.IsUrgentCito ? " <b style=\"color:#b91c1c\">CITO</b>" : "")}</td></tr>");
         var collected = o.Samples.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min();
@@ -224,7 +224,7 @@ public sealed class ReportService
                 {
                     cc.Item().Text(t => { t.Span("Пацієнт: ").Bold(); t.Span(p?.Caption ?? ""); });
                     cc.Item().Text(t => { t.Span("Дата народження: ").Bold(); t.Span($"{p?.Birthday:dd.MM.yyyy} ({Age(p, o.OrderDatetime)}), стать: {(p?.Gender == "M" ? "чоловіча" : p?.Gender == "F" ? "жіноча" : "—")}"); });
-                    cc.Item().Text(t => { t.Span("Напрямок: ").Bold(); t.Span($"{o.Doctor?.Caption ?? "—"} {(o.Department != null ? "· " + o.Department.Caption : "")}"); });
+                    cc.Item().Text(t => { t.Span("Напрямок: ").Bold(); t.Span($"{o.Doctor?.Caption ?? "—"} {(o.Department != null ? "· " + o.Department.Name : "")}"); });
                 });
                 r.RelativeItem().Column(cc =>
                 {

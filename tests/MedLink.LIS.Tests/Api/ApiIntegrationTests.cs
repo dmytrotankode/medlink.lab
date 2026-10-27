@@ -1,4 +1,4 @@
-// Інтеграційні тести API: WebApplicationFactory + тимчасова SQLite, повний процес за ролями, негативні переходи, ВКЯ lockout
+// Інтеграційні тести API: WebApplicationFactory + тимчасова БД PostgreSQL, повний процес за ролями, негативні переходи, ВКЯ lockout
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
@@ -6,7 +6,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Core.Services.DistributedCacheService;
 using MedLink.LIS.Api.Data;
+using MedLink.LIS.Api.Services;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Domain;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -15,8 +18,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using SecurityProfile = Core.Security.Models.Profile;
-using SecurityUserProfile = Core.Security.Models.UserProfile;
 
 namespace MedLink.LIS.Tests.Api;
 
@@ -24,11 +25,20 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
 {
     public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
     public static readonly Guid AdminProfileId = Guid.Parse("5ec00000-0000-0000-0000-000000000001");
-    public static readonly Guid TestProfileId = Guid.Parse("5ec00000-0000-0000-0000-0000000000f1");
 
     private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar };
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"medlink-lis-test-{Guid.NewGuid():N}.db");
+    private readonly string _connectionString = TestDatabase.Create();
     private readonly ConcurrentDictionary<string, bool> _selected = new();
+    private readonly Dictionary<string, Guid> _roleIds = new();
+    private readonly Dictionary<string, Guid> _employeeProfileIds = new();
+
+    public Guid RoleId(string labRole)
+    {
+        EnsureServer();
+        return _roleIds[labRole];
+    }
+
+    private void EnsureServer() => _ = Server;
 
     public static string IdentityFor(string employeeId) => employeeId == DemoDataSeeder.Admin ? AdminIdentityUserId : "test-user-" + employeeId;
 
@@ -38,7 +48,7 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Identity:IntrospectionClientSecret", "test-only-secret");
         builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Database:SqlitePath"] = _dbPath,
+            ["ConnectionStrings:DefaultConnection"] = TestDatabase.App(_connectionString),
             ["Lab:SeedDemoData"] = "true",
             ["Lab:PublicBaseUrl"] = "http://localhost:5055",
             ["Logging:LogLevel:Default"] = "Warning"
@@ -61,16 +71,55 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
         var host = base.CreateHost(builder);
         using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        if (!db.SecurityProfiles!.Any(p => p.Id == TestProfileId))
-            db.SecurityProfiles!.Add(new SecurityProfile { Id = TestProfileId, Caption = "Тестовий профіль", IsActive = true });
-        foreach (var employeeId in DemoEmployees.Where(e => e != DemoDataSeeder.Admin))
+        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        foreach (var labRole in RightsSeedHelper.Security.LabRoles)
+            _roleIds[labRole.Code] = labRole.RoleId;
+        foreach (var employeeId in DemoEmployees)
         {
-            var employee = db.Employees.First(e => e.Id == employeeId);
-            db.Persons.First(p => p.Id == employee.PersonId).UserId = IdentityFor(employeeId);
-            db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = TestProfileId });
+            var employee = db.Employees.Include(e => e.LabSettings).First(e => e.Id == employeeId);
+            if (employeeId != DemoDataSeeder.Admin)
+                db.Persons.First(p => p.Id == employee.PersonId).UserId = IdentityFor(employeeId);
+            _employeeProfileIds[employeeId] = RightsSeedHelper.Security.ForRole(employee.LabSettings!.LabRole)!.ProfileId;
         }
         db.SaveChanges();
         return host;
+    }
+
+    public string OwnerConnectionString => _connectionString;
+    public string AppConnectionString => TestDatabase.App(_connectionString);
+
+    public async Task<TestTenant> CreateTenantAsync(string labRole = LabRoles.Admin)
+    {
+        EnsureServer();
+        var tenant = new TestTenant(UuidV7.New(), UuidV7.New(), UuidV7.New(),
+            "test-user-" + Guid.NewGuid().ToString("N"), RightsSeedHelper.Security.ForRole(labRole)!.ProfileId);
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        await db.RunAsTenantAsync(tenant.TenantId, async () =>
+        {
+            db.Tenants.Add(new TnTenant { Id = tenant.TenantId, Name = "Тестова організація " + tenant.TenantId[..8] });
+            db.Divisions.Add(new TnDivision { Id = tenant.DepartmentId, Code = "LAB", Name = "Лабораторія", Type = DivisionTypes.Laboratory, DepartmentTypeId = MedLinkEnums.DeptTypeDiagnostic });
+            var person = new CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Іншої", Name = "Організації", UserId = tenant.IdentityUserId };
+            person.Caption = CmnPerson.BuildCaption(person.LastName, person.Name, null);
+            db.Persons.Add(person);
+            db.Employees.Add(new OrgEmployee
+            {
+                Id = tenant.EmployeeId, PersonId = person.Id, Caption = person.Caption, DepartmentId = tenant.DepartmentId,
+                PositionTypeId = MedLinkEnums.PositionDoctors, LabSettings = new LabEmployeeSettings { EmployeeId = tenant.EmployeeId, LabRole = labRole },
+                Membership = new IdMembership { Id = tenant.EmployeeId, TenantId = tenant.TenantId, UserId = person.Id }
+            });
+            db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(tenant.EmployeeId), ProfileId = tenant.ProfileId });
+            await db.SaveChangesAsync();
+        });
+        return tenant;
+    }
+
+    public async Task<HttpClient> AsAsync(TestTenant tenant)
+    {
+        var c = AsIdentity(tenant.IdentityUserId);
+        var r = await c.PostAsJsonAsync("/api/account/authenticate/", new { profileId = tenant.ProfileId, userId = tenant.EmployeeId });
+        if (!r.IsSuccessStatusCode) throw new InvalidOperationException($"Вибір профілю для {tenant.EmployeeId}: {(int)r.StatusCode} {await r.Content.ReadAsStringAsync()}");
+        return c;
     }
 
     public HttpClient AsIdentity(string identityUserId)
@@ -85,7 +134,7 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
         var c = AsIdentity(IdentityFor(employeeId));
         if (DemoEmployees.Contains(employeeId) && _selected.TryAdd(employeeId, true))
         {
-            var profileId = employeeId == DemoDataSeeder.Admin ? AdminProfileId : TestProfileId;
+            var profileId = _employeeProfileIds[employeeId];
             var r = Task.Run(() => c.PostAsJsonAsync("/api/account/authenticate/", new { profileId, userId = employeeId })).GetAwaiter().GetResult();
             if (!r.IsSuccessStatusCode)
             {
@@ -99,9 +148,11 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        try { File.Delete(_dbPath); } catch { /* ignore */ }
+        TestDatabase.Drop(_connectionString);
     }
 }
+
+public sealed record TestTenant(string TenantId, string DepartmentId, string EmployeeId, string IdentityUserId, Guid ProfileId);
 
 [CollectionDefinition("api")]
 public class ApiCollection : ICollectionFixture<LisApiFactory> { }
@@ -291,7 +342,7 @@ public class ApiIntegrationTests
     [InlineData("organisms", """{"code":"TESTORG","latinName":"Testus organismus","kingdom":"BACTERIA"}""", """{"commonName":"Тестовий"}""")]
     [InlineData("antibiotics", """{"code":"TST","name":"Тестоміцин","groupName":"Test"}""", """{"defaultDiskContentMcg":10}""")]
     [InlineData("eucast-breakpoints", """{"organismId":9,"antibioticId":13,"micSusceptibleLe":1,"micResistantGt":2}""", """{"guidanceNotes":"оновлено"}""")]
-    [InlineData("departments", """{"code":"DEP_T1","name":"Тестовий підрозділ","departmentType":"BRANCH"}""", """{"phone":"+380000000000"}""")]
+    [InlineData("departments", """{"code":"DEP-T1","name":"Тестовий підрозділ","departmentType":"BRANCH"}""", """{"phone":"+380000000000"}""")]
     [InlineData("employees", """{"fullName":"Тестовий Співробітник","labRole":"LAB_TECHNICIAN","positionName":"Лаборант"}""", """{"labRole":"LAB_DOCTOR"}""")]
     public async Task Dictionary_crud(string name, string createJson, string updateJson)
     {

@@ -75,15 +75,12 @@ public sealed class BillingService
 {
     public const string PatientPayerCode = "PATIENT";
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
     private readonly INumeratorService _numerators;
 
-    public static readonly string[] Cashiers = { LabRoles.Admin, LabRoles.Registrar, LabRoles.Phlebotomist };
-
-    public BillingService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current, INumeratorService numerators)
-    { _db = db; _policy = policy; _audit = audit; _current = current; _numerators = numerators; }
+    public BillingService(LisDbContext db, IAuditService audit, ICurrentEmployee current, INumeratorService numerators)
+    { _db = db; _audit = audit; _current = current; _numerators = numerators; }
 
     // ------------------------------------------------------------------ умови
     private async Task<LabPayer> PatientPayerAsync() =>
@@ -97,7 +94,7 @@ public sealed class BillingService
         var patient = await PatientPayerAsync();
         var lists = await _db.PriceLists.AsNoTracking().Include(l => l.Items).Include(l => l.Packages).Where(l => l.RecordState != RecordStates.Deleted).ToListAsync();
         var retailList = lists.FirstOrDefault(l => l.IsDefault && ActiveAt(l, at));
-        var fallback = (await _db.Profiles.AsNoTracking().Include(p => p.OrganizationService).Select(p => new { p.Id, Price = p.OrganizationService != null && p.OrganizationService.Price != null ? p.OrganizationService.Price.Value : p.Price }).ToListAsync())
+        var fallback = (await _db.Profiles.AsNoTracking().Select(p => new { p.Id, p.Price }).ToListAsync())
             .ToDictionary(x => x.Id, x => x.Price);
         foreach (var t in await _db.Tests.AsNoTracking().Select(t => new { t.Id, t.Price }).ToListAsync()) fallback[t.Id] = t.Price;
         var retail = new RetailTerms
@@ -136,7 +133,7 @@ public sealed class BillingService
     public async Task ApplyPayerAsync(LabOrder order, string? payerId, string? patientInsuranceId, string? authorizationNumber)
     {
         LabPayer? payer = null;
-        MisPatientInsurance? policy = null;
+        OrdPatientInsurance? policy = null;
         if (!string.IsNullOrWhiteSpace(patientInsuranceId))
         {
             policy = await _db.PatientInsurances.Include(p => p.Payer).FirstOrDefaultAsync(p => p.Id == patientInsuranceId && p.PatientCardId == order.PatientId)
@@ -218,7 +215,6 @@ public sealed class BillingService
 
     public async Task<object> SetPayerAsync(string orderId, SetPayerRequest req)
     {
-        _policy.Require("Зміна платника замовлення", Cashiers.Append(LabRoles.Doctor).ToArray());
         var order = await LoadOrderAsync(orderId);
         if (order.Status == OrderStatuses.Cancelled) throw new ConflictException("Замовлення скасовано");
         if (await _db.Invoices.AnyAsync(i => i.OrderId == order.Id && i.Status != "CANCELLED")) throw new ConflictException("За замовленням виставлено рахунок платнику — спершу анулюйте рахунок");
@@ -233,7 +229,6 @@ public sealed class BillingService
     /// <summary>Пацієнт обрав сплатити позицію сам (або повернути на платника).</summary>
     public async Task<object> SetPatientChoiceAsync(string orderId, string chargeId, bool patientPays)
     {
-        _policy.Require("Зміна оплати позиції", Cashiers);
         var order = await LoadOrderAsync(orderId);
         var c = order.Charges.FirstOrDefault(x => x.Id == chargeId) ?? throw NotFoundException.For("Нарахування", chargeId);
         if (c.PackageId != null) throw new ConflictException("Пакет не можна розділити — оберіть окремі послуги");
@@ -247,7 +242,6 @@ public sealed class BillingService
 
     public async Task<object> AddPaymentAsync(string orderId, PaymentRequest req)
     {
-        _policy.Require("Прийом оплати", Cashiers);
         var order = await LoadOrderAsync(orderId);
         var method = (req.Method ?? "CASH").ToUpperInvariant();
         if (method is not ("CASH" or "CARD" or "TRANSFER" or "REFUND")) throw ValidationException.Field("method", "CASH | CARD | TRANSFER | REFUND");
@@ -267,7 +261,6 @@ public sealed class BillingService
     /// <summary>Рахунок платнику за замовленням (страхова/підприємство/клініка; для НСЗУ — реєстр, сума може бути 0).</summary>
     public async Task<object> IssueInvoiceAsync(string orderId)
     {
-        _policy.Require("Виставлення рахунку платнику", Cashiers.Append(LabRoles.Doctor).ToArray());
         var order = await LoadOrderAsync(orderId);
         if (order.PayerId == null) throw new ConflictException("Замовлення без платника");
         var payer = await _db.Payers.FirstAsync(p => p.Id == order.PayerId);
@@ -288,7 +281,6 @@ public sealed class BillingService
     /// <summary>Анулювання рахунку платнику (помилка, перевиставлення). Нарахування повертаються до невиставлених.</summary>
     public async Task<object> CancelInvoiceAsync(string invoiceId, string reason)
     {
-        _policy.Require("Анулювання рахунку", LabRoles.Admin, LabRoles.Registrar);
         if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину анулювання");
         var inv = await _db.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId || i.Number == invoiceId) ?? throw NotFoundException.For("Рахунок", invoiceId);
         if (inv.Status == "PAID") throw new ConflictException("Рахунок уже сплачено — анулювання неможливе");
@@ -302,7 +294,6 @@ public sealed class BillingService
     /// <summary>Позначка оплати рахунку платником (банківська виписка).</summary>
     public async Task<object> MarkInvoicePaidAsync(string invoiceId)
     {
-        _policy.Require("Оплата рахунку платником", LabRoles.Admin, LabRoles.Registrar);
         var inv = await _db.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId || i.Number == invoiceId) ?? throw NotFoundException.For("Рахунок", invoiceId);
         if (inv.Status != "ISSUED") throw new ConflictException($"Рахунок у статусі {inv.Status}");
         inv.Status = "PAID"; inv.PaidAt = DateTime.UtcNow;
@@ -334,7 +325,7 @@ public sealed class BillingService
     public async Task<string> OrderReceiptHtmlAsync(string orderId)
     {
         var o = await _db.Orders.AsNoTracking().Include(x => x.Patient).Include(x => x.Payer).Include(x => x.Charges).Include(x => x.Referral).Include(x => x.PaperReferral).FirstOrDefaultAsync(x => x.Id == orderId) ?? throw NotFoundException.For("Замовлення", orderId);
-        var lab = await _db.Settings.AsNoTracking().FirstOrDefaultAsync() ?? new LabSettings();
+        var lab = await _db.LabSettingsAsync() ?? new LabSettings();
         var payments = await _db.Payments.AsNoTracking().Where(p => p.OrderId == orderId).ToListAsync();
         var sb = Head($"Замовлення {o.OrderNumber}", lab);
         sb.Append($"<h2>Замовлення № {H(o.OrderNumber)} від {o.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm}</h2>");
@@ -355,7 +346,7 @@ public sealed class BillingService
         var inv = await _db.Invoices.AsNoTracking().Include(i => i.Payer).FirstOrDefaultAsync(i => i.Id == invoiceId || i.Number == invoiceId) ?? throw NotFoundException.For("Рахунок", invoiceId);
         var ids = System.Text.Json.JsonSerializer.Deserialize<List<string>>(inv.ChargeIdsJson) ?? new();
         var charges = await _db.OrderCharges.AsNoTracking().Include(c => c.Order).ThenInclude(o => o!.Patient).Where(c => ids.Contains(c.Id)).OrderBy(c => c.Order!.OrderNumber).ToListAsync();
-        var lab = await _db.Settings.AsNoTracking().FirstOrDefaultAsync() ?? new LabSettings();
+        var lab = await _db.LabSettingsAsync() ?? new LabSettings();
         var sb = Head($"Рахунок {inv.Number}", lab);
         sb.Append($"<h2>Рахунок № {H(inv.Number)} від {inv.IssuedAt.ToLocalTime():dd.MM.yyyy}</h2>");
         sb.Append($"<p><b>Платник:</b> {H(inv.Payer?.OrganizationName ?? inv.Payer?.Name)} (ЄДРПОУ {H(inv.Payer?.Edrpou)}) · програма/договір: {H(inv.Payer?.Name)} {H(inv.Payer?.ContractNumber)}</p>");
@@ -390,7 +381,6 @@ public sealed class BillingService
 
     public async Task<object> SavePayerAsync(string? id, LabPayer req)
     {
-        _policy.Require("Довідник платників", LabRoles.Admin);
         if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name)) throw new ValidationException("Код і назва платника обов'язкові");
         if (!PayerKinds.All.Contains(req.Kind)) throw ValidationException.Field("kind", string.Join(", ", PayerKinds.All));
         if (req.CoveragePct < 0 || req.CoveragePct > 100) throw ValidationException.Field("coveragePct", "0–100");
@@ -420,7 +410,6 @@ public sealed class BillingService
 
     public async Task<object> SavePriceListAsync(string? id, PriceListRequest req)
     {
-        _policy.Require("Прайс-листи", LabRoles.Admin);
         if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name)) throw new ValidationException("Код і назва прайс-листа обов'язкові");
         var code = req.Code.Trim().ToUpperInvariant();
         if (await _db.PriceLists.AnyAsync(l => l.Code == code && l.Id != id && l.RecordState != RecordStates.Deleted)) throw new ConflictException($"Прайс-лист {code} вже існує");
@@ -477,12 +466,11 @@ public sealed class BillingService
 
     public async Task<object> SavePatientInsuranceAsync(string patientId, string? id, PatientInsuranceRequest req)
     {
-        _policy.Require("Поліси пацієнта", Cashiers.Append(LabRoles.Doctor).ToArray());
         if (string.IsNullOrWhiteSpace(req.PolicyNumber)) throw ValidationException.Field("policyNumber", "Вкажіть номер полісу");
         var payer = await _db.Payers.FirstOrDefaultAsync(p => (p.Id == req.PayerId || p.Code == req.PayerId) && p.Kind == PayerKinds.Insurance) ?? throw ValidationException.Field("payerId", "Страхову програму не знайдено");
         if (!await _db.Patients.AnyAsync(p => p.Id == patientId)) throw NotFoundException.For("Пацієнт", patientId);
-        MisPatientInsurance ins;
-        if (id == null) { ins = new MisPatientInsurance { PatientCardId = patientId }; _db.PatientInsurances.Add(ins); }
+        OrdPatientInsurance ins;
+        if (id == null) { ins = new OrdPatientInsurance { PatientCardId = patientId }; _db.PatientInsurances.Add(ins); }
         else ins = await _db.PatientInsurances.FirstOrDefaultAsync(x => x.Id == id && x.PatientCardId == patientId) ?? throw NotFoundException.For("Поліс", id);
         ins.PayerId = payer.Id; ins.PolicyNumber = req.PolicyNumber.Trim(); ins.ValidFrom = req.ValidFrom; ins.ValidTo = req.ValidTo; ins.Note = req.Note; ins.IsActive = req.IsActive;
         _audit.Log(id == null ? "CREATE" : "UPDATE", "mis_patient_insurance", ins.Id, null, new { ins.PolicyNumber, payer = payer.Code });

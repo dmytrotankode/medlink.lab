@@ -22,6 +22,7 @@ public sealed class NumeratorService : INumeratorService
     public const string OrderNumerator = "lab_order_number";
     public const string ManifestNumerator = "lab_manifest_number";
     public const string BatchNumerator = "lab_batch_code";
+    public const string AllScope = "ALL";
 
     private readonly LisDbContext _db;
     public NumeratorService(LisDbContext db) => _db = db;
@@ -32,40 +33,31 @@ public sealed class NumeratorService : INumeratorService
 
     private async Task<string> NextFormattedAsync(string code, string defaultMask, DateTime at, CancellationToken ct)
     {
-        var numerator = await _db.Numerators.FirstOrDefaultAsync(n => n.Code == code, ct);
+        var numerator = await _db.Numerators.AsNoTracking().FirstOrDefaultAsync(n => n.Code == code, ct);
         if (numerator == null)
         {
-            numerator = new LabNumerator { Code = code, Name = code, Mask = defaultMask, CurrentValue = 0, ResetByPeriod = true };
+            numerator = new LabNumerator { Code = code, Name = code, Mask = defaultMask, ResetByPeriod = true };
             _db.Numerators.Add(numerator);
             await _db.SaveChangesAsync(ct);
+            _db.Entry(numerator).State = EntityState.Detached;
         }
-        var periodKey = PeriodKey(numerator.Mask, at);
-        if (numerator.ResetByPeriod && numerator.PeriodKey != periodKey)
-        {
-            // Атомарне скидання періоду
-            await _db.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE lab_numerator SET current_value = 0, period_key = {periodKey} WHERE code = {code} AND (period_key IS NULL OR period_key <> {periodKey})", ct);
-        }
-        // Атомарний інкремент (SQLite серіалізує записи; у PostgreSQL — рядкове блокування)
-        await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"UPDATE lab_numerator SET current_value = current_value + 1, modified_on = {DateTime.UtcNow} WHERE code = {code}", ct);
-        var value = await _db.Numerators.AsNoTracking().Where(n => n.Code == code).Select(n => n.CurrentValue).FirstAsync(ct);
-        _db.Entry(numerator).State = EntityState.Detached;
+        var value = await NextSequenceAsync(_db, code, ScopeKey(numerator, at), ct);
         return ApplyMask(numerator.Mask, at, value);
     }
 
-    public async Task<long> NextCounterAsync(string counterCode, CancellationToken ct = default)
+    public Task<long> NextCounterAsync(string counterCode, CancellationToken ct = default) => NextSequenceAsync(_db, counterCode, AllScope, ct);
+
+    public static string ScopeKey(LabNumerator numerator, DateTime at) => numerator.ResetByPeriod ? PeriodKey(numerator.Mask, at) : AllScope;
+
+    public static async Task<long> NextSequenceAsync(LisDbContext db, string key, string scopeKey, CancellationToken ct = default)
     {
-        var exists = await _db.Counters.AsNoTracking().AnyAsync(c => c.CounterCode == counterCode, ct);
-        if (!exists)
-        {
-            _db.Counters.Add(new LabCounter { CounterCode = counterCode, CounterValue = 0 });
-            await _db.SaveChangesAsync(ct);
-        }
-        await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"UPDATE lab_counter SET counter_value = counter_value + 1 WHERE counter_code = {counterCode}", ct);
-        return await _db.Counters.AsNoTracking().Where(c => c.CounterCode == counterCode).Select(c => c.CounterValue).FirstAsync(ct);
+        var tenantId = Guid.Parse(db.CurrentTenantId);
+        var values = await db.Database.SqlQuery<long>($"INSERT INTO tn_sequence (tenant_id, key, scope_key, value) VALUES ({tenantId}, {key}, {scopeKey}, 1) ON CONFLICT (tenant_id, key, scope_key) DO UPDATE SET value = tn_sequence.value + 1 RETURNING value AS \"Value\"").ToListAsync(ct);
+        return values.Single();
     }
+
+    public static Task<long> CurrentSequenceAsync(LisDbContext db, string key, string scopeKey, CancellationToken ct = default) =>
+        db.Sequences.AsNoTracking().Where(s => s.Key == key && s.ScopeKey == scopeKey).Select(s => s.Value).FirstOrDefaultAsync(ct);
 
     public async Task<string> NextTubeBarcodeAsync(CancellationToken ct = default)
     {
@@ -74,7 +66,10 @@ public sealed class NumeratorService : INumeratorService
         {
             var counter = await NextCounterAsync(TubeBarcodeGenerator.CounterCode, ct);
             var barcode = TubeBarcodeGenerator.Generate(counter);
-            if (!await _db.Samples.AsNoTracking().AnyAsync(s => s.Barcode == barcode, ct)) return barcode;
+            bool taken;
+            using (_db.Division.RunAs(null))
+                taken = await _db.Samples.AsNoTracking().AnyAsync(s => s.Barcode == barcode, ct);
+            if (!taken) return barcode;
         }
         throw new InvalidOperationException("Не вдалося згенерувати унікальний штрихкод пробірки");
     }

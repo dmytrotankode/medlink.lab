@@ -1,7 +1,9 @@
 // Контекст співробітника («Працюю як…»), довідники, матриця замовлення, норми, пацієнти
 using System.Text.Json;
+using Core.Security;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
@@ -18,20 +20,23 @@ public sealed class ContextController : LisControllerBase
     private readonly LisDbContext _db;
     private readonly ICurrentEmployee _current;
     private readonly IRolePolicy _policy;
-    public ContextController(LisDbContext db, ICurrentEmployee current, IRolePolicy policy) { _db = db; _current = current; _policy = policy; }
+    private readonly OrgDictionaryService _org;
+    public ContextController(LisDbContext db, ICurrentEmployee current, IRolePolicy policy, OrgDictionaryService org) { _db = db; _current = current; _policy = policy; _org = org; }
 
     /// <summary>Поточний співробітник (з обраного профілю) та лабораторія.</summary>
     [HttpGet("context/me")]
     public async Task<IActionResult> Me()
     {
         var emp = await _db.Employees.AsNoTracking().Include(e => e.Department).Include(e => e.PositionType).FirstOrDefaultAsync(e => e.Id == _current.EmployeeId);
-        var lab = await _db.Settings.AsNoTracking().FirstOrDefaultAsync();
+        var lab = await _db.LabSettingsAsync();
+        var organization = await _db.Tenants.AsNoTracking().Where(o => o.Id == _db.CurrentTenantId).Select(o => new { o.Id, name = o.Name }).FirstOrDefaultAsync();
         return Ok(new
         {
-            employee = emp == null ? null : new { emp.Id, fullName = emp.Caption, position = emp.LabSettings?.PositionName ?? emp.PositionType?.Caption, emp.LabRole, emp.DepartmentId, departmentName = emp.Department?.Caption, emp.Person?.Email, emp.Person?.Phone },
+            employee = emp == null ? null : new { emp.Id, fullName = emp.Caption, position = emp.LabSettings?.PositionName ?? emp.PositionType?.Caption, emp.LabRole, emp.DepartmentId, departmentName = emp.Department?.Name, emp.Person?.Email, emp.Person?.Phone },
+            organization,
             requestedEmployeeId = _current.EmployeeId, isResolved = _current.IsResolved,
             lab = lab == null ? null : new { lab.Name, lab.Edrpou, lab.Address, lab.Phone, lab.Email, lab.LicenseNumber, lab.DirectorName, lab.WorkingHours, lab.PanicPhone },
-            roles = LabRoles.All, stateMachine = new { order = LisStateMachine.Describe(LisEntities.Order), sample = LisStateMachine.Describe(LisEntities.Sample), orderTest = LisStateMachine.Describe(LisEntities.OrderTest), manifest = LisStateMachine.Describe(LisEntities.Manifest), culture = LisStateMachine.Describe(LisEntities.Culture), connector = LisStateMachine.Describe(LisEntities.Connector) }
+            roles = LabRoles.All, assignableRoles = _org.AssignableRoles(), stateMachine = new { order = LisStateMachine.Describe(LisEntities.Order), sample = LisStateMachine.Describe(LisEntities.Sample), orderTest = LisStateMachine.Describe(LisEntities.OrderTest), manifest = LisStateMachine.Describe(LisEntities.Manifest), culture = LisStateMachine.Describe(LisEntities.Culture), connector = LisStateMachine.Describe(LisEntities.Connector) }
         });
     }
 
@@ -40,7 +45,7 @@ public sealed class ContextController : LisControllerBase
     public async Task<IActionResult> Employees()
     {
         var list = await _db.Employees.AsNoTracking().Where(e => (e.LabSettings == null || e.LabSettings.IsActive) && e.RecordState != RecordStates.Deleted).OrderBy(e => e.Caption)
-            .Select(e => new { e.Id, fullName = e.Caption, position = e.LabSettings!.PositionName ?? e.PositionType!.Caption, labRole = e.LabSettings!.LabRole, e.DepartmentId, departmentName = e.Department!.Caption }).ToListAsync();
+            .Select(e => new { e.Id, fullName = e.Caption, position = e.LabSettings!.PositionName ?? e.PositionType!.Caption, labRole = e.LabSettings!.LabRole, e.DepartmentId, departmentName = e.Department!.Name }).ToListAsync();
         return Ok(list);
     }
 }
@@ -72,6 +77,7 @@ public sealed class DictionariesController : LisControllerBase
 
     /// <summary>Імпорт довідника (JSON-масив або CSV у тілі як text) з попереднім переглядом ?dryRun=true.</summary>
     [HttpPost("dictionaries/import")]
+    [OperationRight(nameof(ApplicationOperations.DictionaryImport))]
     [Consumes("application/json", "text/plain", "text/csv")]
     public async Task<IActionResult> Import([FromQuery] string name, [FromQuery] bool dryRun = true)
     {
@@ -99,6 +105,7 @@ public sealed class DictionariesController : LisControllerBase
 
     /// <summary>Soft delete (isActive=false) при залежностях, інакше фізичне видалення.</summary>
     [HttpDelete("dictionaries/{name}/{id}")]
+    [OperationRight(nameof(ApplicationOperations.DictionaryEntryDelete))]
     public async Task<IActionResult> Delete(string name, string id) => Ok(await _dict.DeleteAsync(name, id));
 }
 
@@ -122,9 +129,8 @@ public sealed class ResolveCascadeRequest
 public sealed class NormsController : LisControllerBase
 {
     private readonly LisDbContext _db;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
-    public NormsController(LisDbContext db, IRolePolicy policy, IAuditService audit) { _db = db; _policy = policy; _audit = audit; }
+    public NormsController(LisDbContext db, IAuditService audit) { _db = db; _audit = audit; }
 
     /// <summary>Шари норми тесту (priority desc), опційно за методикою.</summary>
     [HttpGet("norms/layers")]
@@ -150,9 +156,9 @@ public sealed class NormsController : LisControllerBase
 
     /// <summary>Створити (без id) або оновити (з id) шар норми.</summary>
     [HttpPost("norms/combinations")]
+    [OperationRight(nameof(ApplicationOperations.NormsEdit))]
     public async Task<IActionResult> Upsert([FromBody] LabReferenceLayer layer)
     {
-        _policy.Require("Редагування норм", LabRoles.Admin, LabRoles.Doctor);
         if (string.IsNullOrWhiteSpace(layer.TestCode)) throw ValidationException.Field("testCode", "Вкажіть testCode");
         var test = await _db.Tests.AsNoTracking().FirstOrDefaultAsync(t => t.Code == layer.TestCode) ?? throw ValidationException.Field("testCode", $"Тест {layer.TestCode} не знайдено");
         if (layer.NormLow.HasValue && layer.NormHigh.HasValue && layer.NormLow > layer.NormHigh) throw new ValidationException("normLow не може перевищувати normHigh");
@@ -165,7 +171,7 @@ public sealed class NormsController : LisControllerBase
         var existing = string.IsNullOrWhiteSpace(layer.Id) ? null : await _db.ReferenceLayers.FirstOrDefaultAsync(l => l.Id == layer.Id);
         if (existing == null)
         {
-            if (string.IsNullOrWhiteSpace(layer.Id)) layer.Id = Guid.NewGuid().ToString();
+            layer.Id = Guid.NewGuid().ToString();
             _db.ReferenceLayers.Add(layer);
             _audit.Log("CREATE", "lab_reference_layer", layer.Id, null, layer);
             await _db.SaveChangesAsync();
@@ -180,12 +186,13 @@ public sealed class NormsController : LisControllerBase
     }
 
     [HttpPut("norms/combinations/{id}")]
+    [OperationRight(nameof(ApplicationOperations.NormsEdit))]
     public async Task<IActionResult> Update(string id, [FromBody] LabReferenceLayer layer) { layer.Id = id; return await Upsert(layer); }
 
     [HttpDelete("norms/combinations/{id}")]
+    [OperationRight(nameof(ApplicationOperations.NormsDelete))]
     public async Task<IActionResult> Delete(string id)
     {
-        _policy.Require("Видалення норм", LabRoles.Admin, LabRoles.Doctor);
         var l = await _db.ReferenceLayers.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Шар норми", id);
         var used = await _db.Results.AnyAsync(r => r.AppliedLayerId == id);
         if (used) { l.IsActive = false; _audit.Log("SOFT_DELETE", "lab_reference_layer", id, null, null, "Шар застосовано у результатах — деактивовано"); }
@@ -228,7 +235,7 @@ public sealed class NormsController : LisControllerBase
     [HttpGet("norms/service-card/{profileId}")]
     public async Task<IActionResult> ServiceCard(string profileId)
     {
-        var p = await _db.Profiles.AsNoTracking().Include(x => x.OrganizationService).Include(x => x.EhealthService).Include(x => x.Items.OrderBy(i => i.DisplayOrder)).ThenInclude(i => i.Test).ThenInclude(t => t!.BiomaterialType)
+        var p = await _db.Profiles.AsNoTracking().Include(x => x.EhealthService).Include(x => x.Items.OrderBy(i => i.DisplayOrder)).ThenInclude(i => i.Test).ThenInclude(t => t!.BiomaterialType)
             .Include(x => x.Items).ThenInclude(i => i.Test).ThenInclude(t => t!.TubeType).Include(x => x.Items).ThenInclude(i => i.Test).ThenInclude(t => t!.Method)
             .Include(x => x.Items).ThenInclude(i => i.Test).ThenInclude(t => t!.LabSection)
             .FirstOrDefaultAsync(x => x.Id == profileId || x.Code == profileId) ?? throw NotFoundException.For("Профіль (послуга)", profileId);
@@ -242,9 +249,9 @@ public sealed class NormsController : LisControllerBase
             main = new
             {
                 p.Id, p.Code, p.Name, p.Category, p.IsActive, p.TurnaroundHours, p.FastingRequired,
-                organizationService = p.OrganizationService == null ? null : new { p.OrganizationService.Id, p.OrganizationService.Caption, p.OrganizationService.Price, p.OrganizationService.Duration },
+                organizationService = new { p.Id, Caption = p.Name, Price = (decimal?)p.Price, Duration = (short?)null },
                 ehealthService = p.EhealthService == null ? null : new { p.EhealthService.Id, p.EhealthService.Code, p.EhealthService.Name },
-                price = p.OrganizationService?.Price ?? p.Price, ordersCount = usage
+                price = p.Price, ordersCount = usage
             },
             tests = p.Items.Select(i => new { i.Test!.Id, i.Test.Code, i.Test.Name, i.Test.ShortName, i.Test.LoincCode, i.Test.Unit, i.Test.DecimalPlaces, i.Test.ResultType, i.Test.Category, method = i.Test.Method?.Name, i.Test.MethodCode, section = i.Test.LabSection?.Name, i.DisplayOrder, i.IsRequired, i.Test.DeltaCheckMaxPct, i.Test.DeltaCheckHours, i.Test.RequiresManualVerification, layersCount = layers.Count(l => l.TestCode == i.Test.Code) }),
             norms = layers,
@@ -273,18 +280,23 @@ public sealed class PatientsController : LisControllerBase
     public async Task<IActionResult> Get(string id) => Ok(await _patients.GetAsync(id));
 
     [HttpPost("patients")]
+    [OperationRight(nameof(ApplicationOperations.PatientCreate))]
     public async Task<IActionResult> Create([FromBody] NewPatientRequest req) => StatusCode(201, await _patients.CreateAsync(req));
 
     [HttpPut("patients/{id}")]
+    [OperationRight(nameof(ApplicationOperations.PatientUpdate))]
     public async Task<IActionResult> Update(string id, [FromBody] NewPatientRequest req) => Ok(await _patients.UpdateAsync(id, req));
 
     [HttpDelete("patients/{id}")]
+    [OperationRight(nameof(ApplicationOperations.PatientDelete))]
     public async Task<IActionResult> Delete(string id) { await _patients.DeleteAsync(id); return NoContent(); }
 
     /// <summary>Усі результати пацієнта з трендами.</summary>
     [HttpGet("patients/{id}/history")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> History(string id) => Ok(await _patients.HistoryAsync(id, releasedOnly: false));
 
     [HttpGet("patients/{id}/trend/{testCode}")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Trend(string id, string testCode) => Ok(await _patients.TrendAsync(id, testCode, releasedOnly: false));
 }

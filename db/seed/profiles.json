@@ -1,0 +1,229 @@
+[
+  {
+    "code": "PROF_BIOCHEM_BASE",
+    "name": "Біохімія: базовий профіль",
+    "category": "Біохімія",
+    "turnaroundHours": 24,
+    "fastingRequired": true,
+    "price": 420,
+    "biomaterialCode": "SERUM",
+    "tubeCode": "SERUM_GEL",
+    "items": [
+      {
+        "testCode": "GLU",
+        "displayOrder": 1,
+        "isRequired": true
+      },
+      {
+        "testCode": "CREAT",
+        "displayOrder": 2,
+        "isRequired": true
+      },
+      {
+        "testCode": "UREA",
+        "displayOrder": 3,
+        "isRequired": true
+      },
+      {
+        "testCode": "ALT",
+        "displayOrder": 4,
+        "isRequired": true
+      },
+      {
+        "testCode": "AST",
+        "displayOrder": 5,
+        "isRequired": true
+      },
+      {
+        "testCode": "BIL_TOT",
+        "displayOrder": 6,
+        "isRequired": true
+      },
+      {
+        "testCode": "PROT_TOT",
+        "displayOrder": 7,
+        "isRequired": true
+      }
+    ]
+  },
+  {
+    "code": "PROF_LIPID",
+    "name": "Ліпідограма",
+    "category": "Біохімія",
+    "turnaroundHours": 24,
+    "fastingRequired": true,
+    "price": 380,
+    "biomaterialCode": "SERUM",
+    "tubeCode": "SERUM_GEL",
+    "items": [
+      {
+        "testCode": "CHOL",
+        "displayOrder": 1,
+        "isRequired": true
+      },
+      {
+        "testCode": "HDL",
+        "displayOrder": 2,
+        "isRequired": true
+      },
+      {
+        "testCode": "LDL",
+        "displayOrder": 3,
+        "isRequired": true
+      },
+      {
+        "testCode": "TG",
+        "displayOrder": 4,
+        "isRequired": true
+      }
+    ]
+  },
+  {
+    "code": "PROF_CBC",
+    "name": "Загальний аналіз крові",
+    "category": "Гематологія",
+    "turnaroundHours": 4,
+    "fastingRequired": false,
+    "price": 250,
+    "biomaterialCode": "WB_EDTA",
+    "tubeCode": "EDTA_CBC",
+    "items": [
+      {
+        "testCode": "WBC",
+        "displayOrder": 1,
+        "isRequired": true
+      },
+      {
+        "testCode": "HGB",
+        "displayOrder": 2,
+        "isRequired": true
+      },
+      {
+        "testCode": "RBC",
+        "displayOrder": 3,
+        "isRequired": true
+      },
+      {
+        "testCode": "PLT",
+        "displayOrder": 4,
+        "isRequired": true
+      }
+    ]
+  },
+  {
+    "code": "PROF_COAG",
+    "name": "Коагулограма",
+    "category": "Коагулологія",
+    "turnaroundHours": 6,
+    "fastingRequired": false,
+    "price": 300,
+    "biomaterialCode": "PLASMA_CIT",
+    "tubeCode": "CITRATE",
+    "items": [
+      {
+        "testCode": "PT",
+        "displayOrder": 1,
+        "isRequired": true
+      },
+      {
+        "testCode": "INR",
+        "displayOrder": 2,
+        "isRequired": true
+      },
+      {
+        "testCode": "APTT",
+        "displayOrder": 3,
+        "isRequired": true
+      },
+      {
+        "testCode": "FIBRINOGEN",
+        "displayOrder": 4,
+        "isRequired": true
+      }
+    ]
+  },
+  {
+    "code": "PROF_THYROID",
+    "name": "Щитоподібна залоза",
+    "category": "Імунологія",
+    "turnaroundHours": 48,
+    "fastingRequired": true,
+    "price": 280,
+    "biomaterialCode": "SERUM",
+    "tubeCode": "SERUM_GEL",
+    "items": [
+      {
+        "testCode": "TSH",
+        "displayOrder": 1,
+        "isRequired": true
+      },
+      {
+        "testCode": "FT4",
+        "displayOrder": 2,
+        "isRequired": true
+      }
+    ]
+  },
+  {
+    "code": "PROF_URINE",
+    "name": "Загальний аналіз сечі",
+    "category": "Сеча",
+    "turnaroundHours": 4,
+    "fastingRequired": false,
+    "price": 180,
+    "biomaterialCode": "URINE",
+    "tubeCode": "URINE_CONTAINER",
+    "items": [
+      {
+        "testCode": "U_COLOR",
+        "displayOrder": 1,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_CLARITY",
+        "displayOrder": 2,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_SG",
+        "displayOrder": 3,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_PH",
+        "displayOrder": 4,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_PRO",
+        "displayOrder": 5,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_GLU",
+        "displayOrder": 6,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_KET",
+        "displayOrder": 7,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_LEU",
+        "displayOrder": 8,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_ERY",
+        "displayOrder": 9,
+        "isRequired": true
+      },
+      {
+        "testCode": "U_NIT",
+        "displayOrder": 10,
+        "isRequired": true
+      }
+    ]
+  }
+]

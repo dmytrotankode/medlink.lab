@@ -51,12 +51,11 @@ public sealed class ClientService
 {
     private readonly LisDbContext _db;
     private readonly OrderService _orders;
-    private readonly IRolePolicy _policy;
     private readonly IAuditService _audit;
     private readonly INumeratorService _numerators;
 
-    public ClientService(LisDbContext db, OrderService orders, IRolePolicy policy, IAuditService audit, INumeratorService numerators)
-    { _db = db; _orders = orders; _policy = policy; _audit = audit; _numerators = numerators; }
+    public ClientService(LisDbContext db, OrderService orders, IAuditService audit, INumeratorService numerators)
+    { _db = db; _orders = orders; _audit = audit; _numerators = numerators; }
 
     private async Task<LabPayer> ClientAsync(string id) =>
         await _db.Payers.FirstOrDefaultAsync(p => (p.Id == id || p.Code == id) && p.Kind == PayerKinds.Clinic && p.RecordState != RecordStates.Deleted)
@@ -66,12 +65,10 @@ public sealed class ClientService
     {
         var clients = await _db.Payers.AsNoTracking().Include(p => p.PriceList).Where(p => p.Kind == PayerKinds.Clinic && p.RecordState != RecordStates.Deleted).OrderBy(p => p.Name).ToListAsync();
         var ids = clients.Select(c => c.Id).ToList();
-        // Суми агрегуються в пам'яті: SQLite не підтримує SUM для decimal
-        var stats = (await _db.Orders.AsNoTracking().Where(o => o.PayerId != null && ids.Contains(o.PayerId) && o.RecordState != RecordStates.Deleted)
-                .Select(o => new { o.PayerId, o.Status, o.PayerAmount }).ToListAsync())
-            .GroupBy(o => o.PayerId!).Select(g => new { g.Key, Orders = g.Count(), Open = g.Count(o => o.Status != OrderStatuses.Released && o.Status != OrderStatuses.Cancelled), Amount = g.Sum(o => o.PayerAmount) }).ToList();
-        var invoiced = (await _db.Invoices.AsNoTracking().Where(i => ids.Contains(i.PayerId) && i.Status != "CANCELLED").Select(i => new { i.PayerId, i.Amount }).ToListAsync())
-            .GroupBy(i => i.PayerId).Select(g => new { g.Key, Amount = g.Sum(i => i.Amount) }).ToList();
+        var stats = await _db.Orders.AsNoTracking().Where(o => o.PayerId != null && ids.Contains(o.PayerId) && o.RecordState != RecordStates.Deleted)
+            .GroupBy(o => o.PayerId!).Select(g => new { g.Key, Orders = g.Count(), Open = g.Count(o => o.Status != OrderStatuses.Released && o.Status != OrderStatuses.Cancelled), Amount = g.Sum(o => o.PayerAmount) }).ToListAsync();
+        var invoiced = await _db.Invoices.AsNoTracking().Where(i => ids.Contains(i.PayerId) && i.Status != "CANCELLED")
+            .GroupBy(i => i.PayerId).Select(g => new { g.Key, Amount = g.Sum(i => i.Amount) }).ToListAsync();
         return clients.Select(c =>
         {
             var s = stats.FirstOrDefault(x => x.Key == c.Id);
@@ -91,7 +88,6 @@ public sealed class ClientService
     /// </summary>
     public async Task<object> ImportAsync(string clientId, Stream stream, string fileName, bool dryRun)
     {
-        _policy.Require("Імпорт реєстру клініки", LabRoles.Admin, LabRoles.Registrar, LabRoles.Technician);
         var client = await ClientAsync(clientId);
         var rows = Path.GetExtension(fileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase) ? ParseXlsx(stream) : ParseCsv(stream);
         if (rows.Count == 0) throw new ValidationException("Реєстр порожній");
@@ -103,7 +99,7 @@ public sealed class ClientService
             var unknown = r.Codes.Where(c => !profiles.Contains(c) && !tests.Contains(c)).ToList();
             if (r.Codes.Count == 0 || unknown.Count > 0) { r.Status = "ERROR"; r.Message = r.Codes.Count == 0 ? "Не вказано дослідження" : $"Невідомі коди: {string.Join(", ", unknown)}"; continue; }
             var bd = r.BirthDate.Value.Date;
-            var existing = await _db.Patients.AsNoTracking().Where(p => p.Person!.LastName == r.LastName && p.Person.Name == r.FirstName && p.Birthday != null && p.Birthday.Value.Date == bd).Select(p => p.Id).FirstOrDefaultAsync();
+            var existing = await _db.Patients.AsNoTracking().Where(p => p.LastName == r.LastName && p.Name == r.FirstName && p.Birthday != null && p.Birthday.Value.Date == bd).Select(p => p.Id).FirstOrDefaultAsync();
             r.PatientId = existing; r.NewPatient = existing == null;
             if (dryRun) continue;
             try
@@ -217,7 +213,6 @@ public sealed class ClientService
     // ------------------------------------------------------------------ акт / рахунок за період
     public async Task<object> PeriodInvoiceAsync(string payerId, PeriodInvoiceRequest req)
     {
-        _policy.Require("Рахунок/акт за період", LabRoles.Admin, LabRoles.Registrar);
         var payer = await _db.Payers.FirstOrDefaultAsync(p => (p.Id == payerId || p.Code == payerId) && p.Kind != PayerKinds.Patient) ?? throw NotFoundException.For("Платник", payerId);
         var from = DateTime.SpecifyKind(req.From.Date, DateTimeKind.Utc);
         var to = DateTime.SpecifyKind(req.To.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);

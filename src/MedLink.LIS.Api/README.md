@@ -1,4 +1,4 @@
-# MedLink LIS 4.0 — Backend (ASP.NET Core 8, EF Core 8, SQLite)
+# MedLink LIS 4.0 — Backend (ASP.NET Core 8, EF Core 8, PostgreSQL)
 
 Лабораторна інформаційна система для МІС MedLink (evomis). Контракт: `docs/API_CONTRACT.md`.
 Автентифікація: токен сервера ідентифікації (`Authorization: Bearer`, JWT або reference-токен через Redis/introspection),
@@ -14,17 +14,18 @@ dotnet run --project src/MedLink.LIS.Api --urls http://127.0.0.1:5055
 ```
 
 - Swagger: `/swagger`, health: `/health`, SPA: `wwwroot/index.html` (fallback для не-`/api` шляхів), QR-верифікація бланка: `/verify/{token}`.
-- При старті: `EnsureCreated()` + ідемпотентний сід довідників (`db/seed/*.json`, вбудовані ресурси) + демо-дані (`Lab:SeedDemoData`).
+- Схема БД: міграції EF Core (`Migrations/`), окремий крок перед запуском: `dotnet tool restore && dotnet tool run dotnet-ef database update --project src/MedLink.LIS.Api` (так робить `run.sh`).
+- При старті: ідемпотентний сід довідників (`db/seed/*.json`, вбудовані ресурси) + демо-дані (`Lab:SeedDemoData`).
 
 ## Конфігурація (`appsettings.json`)
 
 | Ключ | Призначення |
 |---|---|
-| `Database:SqlitePath` | файл SQLite (типово `App_Data/medlink_lis.db`, відносно content root) |
+| `ConnectionStrings:DefaultConnection` | PostgreSQL (локально `Host=localhost;Port=5434;Database=lis`) |
 | `Identity:*` | сервер ідентифікації: `Authority` (локально `https://localhost:5001`), `JwtBearerAudience`, `UseRefreshTokenFlow`, `UseRedisActiveTokenValidation`, префікси ключів Redis, `RedisActiveTokenFallbackToIntrospection`, `IntrospectionClientId` (`MisApiScope`), `IntrospectionClientSecret` (у `appsettings.Development.json` або env `REFERENCE_TOKEN_API_SECRET`), `UserDataUri` |
 | `ConnectionStrings:Redis`, `RedisConfiguration:*` | Redis (локально `localhost:6390`): активні токени `IDS:*` і кеш користувача/профілю |
 | `Caching:UserInfo`, `Caching:Rights` | строк життя кешу користувача та прав, с (`null` — без обмеження) |
-| `Cors:*` | CORS (`PolicyName` `AllowAll`, `AllowedOrigins`, серед них dev-сервер фронтенду http://localhost:8082) |
+| `Cors:*` | CORS (`PolicyName` `AllowAll`, `AllowedOrigins`, серед них dev-сервер фронтенду http://localhost:8085) |
 | `Lab:PublicBaseUrl` | база для QR-посилань та ZIP коннектора |
 | `Lab:VerifySecret` | HMAC-секрет токена бланка |
 | `Lab:SeedDemoData` | створювати демо-замовлення/ВКЯ/біобанк |
@@ -48,7 +49,7 @@ dotnet run --project src/MedLink.LIS.Api --urls http://127.0.0.1:5055
 
 ## Перехід в evomis / PostgreSQL
 
-1. `Microsoft.EntityFrameworkCore.Sqlite` → `Npgsql.EntityFrameworkCore.PostgreSQL`; у `Program.cs` `UseSqlite` → `UseNpgsql`. Типи колонок (TEXT/INTEGER/REAL/NUMERIC, дати UTC) сумісні; DDL — `db/postgres`.
+1. Провайдер — `Npgsql.EntityFrameworkCore.PostgreSQL` (`UseNpgsql`); DDL для перенесення — `db/postgres`.
 2. Mirror-сутності (`MisPatientCard`, `MisSpecimen`, `MisDiagnosticReport`, `OrgEmployee`, `OrgDepartment`, `EheIncomingMedicalReferral`, `DctService`) вказують на реальні таблиці evomis — лишити `[Table]`, прибрати їх із сідера (`Data/Seed/SeedService.SeedOrgAsync`).
 3. `LabTestProfile.MisServiceId` → `dct_service.id`: код/назва/ціна беруться з МІС (`GET /norms/service-card/{id}`), ЛІС зберігає лише лабораторні атрибути.
-4. `EnsureCreated()` замінити міграціями.
+4. Схема — міграції EF Core (`Migrations/`).

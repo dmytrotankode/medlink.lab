@@ -139,6 +139,7 @@ public sealed class AccountService
             _logger.LogWarning("Security profile is not set to current user, try relogin. User id at identity server: {IdentityUserId}", user.Id);
             return new UserFullProfileDto();
         }
+        if (_db.Tenant.TenantId == null) return null;
 
         var employeeId = user.UserId.ToString();
         var employee = await _db.Employees.AsNoTracking().Include(e => e.Department)
@@ -147,7 +148,7 @@ public sealed class AccountService
         if (employee == null || !hasProfile) return null;
 
         var profile = await _db.SecurityProfiles!.AsNoTracking().FirstOrDefaultAsync(p => p.Id == user.ProfileId);
-        var organization = await _db.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == employee.OrganizationId && o.RecordState == RecordStates.Active);
+        var organization = await _db.Tenants.AsNoTracking().FirstOrDefaultAsync(o => o.Id == employee.TenantId);
         var person = employee.Person != null && employee.Person.RecordState == RecordStates.Active ? employee.Person : null;
         var department = employee.Department != null && employee.Department.RecordState == RecordStates.Active ? employee.Department : null;
 
@@ -156,9 +157,9 @@ public sealed class AccountService
             EmployeeId = user.UserId,
             EmployeeCaption = employee.Caption,
             DepartmentId = ParseGuid(employee.DepartmentId),
-            DepartmentCaption = department?.Caption,
-            OrganizationId = ParseGuid(employee.OrganizationId),
-            OrganizationCaption = organization?.Caption,
+            DepartmentCaption = department?.Name,
+            OrganizationId = ParseGuid(employee.TenantId),
+            OrganizationCaption = organization?.Name,
             PersonName = person?.Name,
             PersonMiddleName = person?.MiddleName,
             PersonLastName = person?.LastName,
@@ -202,8 +203,8 @@ public sealed class AccountService
     private async Task<List<UsersListDto>> GetUsersListDataAsync()
     {
         var employees = await _db.Employees.AsNoTracking().IgnoreAutoIncludes().Where(e => e.RecordState == RecordStates.Active).ToListAsync();
-        var organizations = await _db.Organizations.AsNoTracking().ToDictionaryAsync(o => o.Id, o => o.Caption);
-        var departments = await _db.Departments.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.Caption);
+        var organizations = await _db.Tenants.AsNoTracking().ToDictionaryAsync(o => o.Id, o => o.Name);
+        var departments = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.Name);
         var positionTypeIds = employees.Select(e => e.PositionTypeId).Distinct().ToList();
         var positionTypes = await _db.EnumRecords.AsNoTracking().Where(r => positionTypeIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Caption);
 
@@ -213,8 +214,8 @@ public sealed class AccountService
             Caption = e.Caption!,
             DepartmentId = ParseGuid(e.DepartmentId),
             DepartmentCaption = (e.DepartmentId != null && departments.TryGetValue(e.DepartmentId, out var dep) ? dep : null) ?? "",
-            OrganizationId = ParseGuid(e.OrganizationId) ?? Guid.Empty,
-            OrganizationCaption = (organizations.TryGetValue(e.OrganizationId, out var org) ? org : null) ?? "",
+            OrganizationId = ParseGuid(e.TenantId) ?? Guid.Empty,
+            OrganizationCaption = (organizations.TryGetValue(e.TenantId, out var org) ? org : null) ?? "",
             PositionTypeId = ParseGuid(e.PositionTypeId) ?? Guid.Empty,
             PositionTypeCaption = (positionTypes.TryGetValue(e.PositionTypeId, out var pos) ? pos : null) ?? ""
         }).ToList();
@@ -288,10 +289,10 @@ public sealed class AccountService
     {
         var persons = await _db.Persons.AsNoTracking().Where(p => p.UserId == identityUserId && p.RecordState == RecordStates.Active).ToListAsync();
         var personIds = persons.Select(p => p.Id).ToList();
-        var employees = await _db.Employees.AsNoTracking().IgnoreAutoIncludes()
-            .Where(e => personIds.Contains(e.PersonId) && e.RecordState == RecordStates.Active).ToListAsync();
-        var organizationIds = employees.Select(e => e.OrganizationId).Distinct().ToList();
-        var organizations = await _db.Organizations.AsNoTracking().Where(o => organizationIds.Contains(o.Id) && o.RecordState == RecordStates.Active).ToDictionaryAsync(o => o.Id);
+        var employees = await _db.RunAsUserAsync(identityUserId, () => _db.Employees.IgnoreQueryFilters().AsNoTracking().IgnoreAutoIncludes()
+            .Where(e => personIds.Contains(e.PersonId) && e.RecordState == RecordStates.Active).ToListAsync());
+        var organizationIds = employees.Select(e => e.TenantId).Distinct().ToList();
+        var organizations = await _db.RunAsUserAsync(identityUserId, () => _db.Tenants.AsNoTracking().Where(o => organizationIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id));
         var employeeGuids = employees.Select(e => ParseGuid(e.Id)).Where(g => g.HasValue).Select(g => g!.Value).ToList();
         var userProfiles = await _db.UserProfiles!.AsNoTracking()
             .Where(u => employeeGuids.Contains(u.UserId) && u.RecordState == CoreRecordState.Active).ToListAsync();
@@ -312,7 +313,7 @@ public sealed class AccountService
             }
             foreach (var employee in personEmployees)
             {
-                organizations.TryGetValue(employee.OrganizationId, out var organization);
+                organizations.TryGetValue(employee.TenantId, out var organization);
                 var employeeGuid = ParseGuid(employee.Id);
                 var employeeProfiles = userProfiles.Where(u => u.UserId == employeeGuid).ToList();
                 if (employeeProfiles.Count == 0)
@@ -331,7 +332,7 @@ public sealed class AccountService
         return rows;
     }
 
-    private static UserProfileSelectLoginDto NewSelectDto(CmnPerson person, OrgEmployee? employee, OrgOrganization? organization,
+    private static UserProfileSelectLoginDto NewSelectDto(CmnPerson person, OrgEmployee? employee, TnTenant? organization,
         SecurityUserProfile? userProfile, SecurityProfile? profile, string? roleName) => new()
     {
         ProfileId = userProfile?.ProfileId ?? Guid.Empty,
@@ -340,8 +341,8 @@ public sealed class AccountService
         ProfileCaption = profile?.Caption ?? "",
         RoleName = roleName ?? "",
         IsActive = profile?.IsActive ?? false,
-        OrganizationId = ParseGuid(employee?.OrganizationId) ?? Guid.Empty,
-        OrganizationCaption = organization?.Caption ?? "",
+        OrganizationId = ParseGuid(employee?.TenantId) ?? Guid.Empty,
+        OrganizationCaption = organization?.Name ?? "",
         UserOuterId = person.UserId,
         Email = person.Email ?? ""
     };
@@ -351,7 +352,7 @@ public sealed class AccountService
         var rows = await GetUserProfileSelectDataAsync(identityUserId);
         var persons = await _db.Persons.AsNoTracking().Where(p => p.UserId == identityUserId && p.RecordState == RecordStates.Active).ToListAsync();
         var employeeIds = rows.Where(r => r.UserId != Guid.Empty).Select(r => r.UserId.ToString()).Distinct().ToList();
-        var employees = await _db.Employees.AsNoTracking().IgnoreAutoIncludes().Where(e => employeeIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id);
+        var employees = await _db.RunAsUserAsync(identityUserId, () => _db.Employees.IgnoreQueryFilters().AsNoTracking().IgnoreAutoIncludes().Where(e => employeeIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id));
         var profileIds = rows.Where(r => r.ProfileId != Guid.Empty).Select(r => r.ProfileId).Distinct().ToList();
         var profiles = await _db.SecurityProfiles!.AsNoTracking().Where(p => profileIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
 
@@ -370,7 +371,7 @@ public sealed class AccountService
                     UserOuterId = person.UserId,
                     TypeId = profile.TypeId,
                     RoleName = "",
-                    OrganizationId = ParseGuid(employee.OrganizationId)
+                    OrganizationId = ParseGuid(employee.TenantId)
                 };
             }).ToList();
     }
