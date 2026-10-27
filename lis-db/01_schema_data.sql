@@ -8,7 +8,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict qbaIerkapeBkWVspLzAGqlqqt7wWu7tWPYP30VaLUndPakZJdbordAwELf7TGls
+\restrict YrTKNCfYvO4Zoku2XaA3S7chduxNVbqHez3OQQ60U50WiHG31JKGNnoZOLxcxy2
 
 -- Dumped from database version 16.15 (Debian 16.15-1.pgdg13+2)
 -- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg13+2)
@@ -6189,9 +6189,9 @@ COPY public.sys_user_profile (id, user_id, profile_id, record_state, modified_by
 --
 
 COPY public.tn_division (id, tenant_id, code, name, type, address, is_active, phone, department_type_id, created_on, created_by, modified_on, modified_by, record_state) FROM stdin;
-0d000000-0000-0000-0000-000000000002	d0000000-0000-0000-0000-000000000001	CP-1	Пункт забору №1	collection_point	м. Київ, вул. Тестова, 5	t	\N	\N	2026-10-27 19:30:42.309041	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2
 d0000000-0000-0000-0000-000000000002	d0000000-0000-0000-0000-000000000001	MAIN	Основна лабораторія	Laboratory	\N	t	\N	e1434f29-c0a5-4d7c-9c00-e4c890b4040f	2026-10-27 19:30:42.309041	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2
 0d000000-0000-0000-0000-000000000001	d0000000-0000-0000-0000-000000000001	LAB-MAIN	Центральна лабораторія	laboratory	м. Київ, вул. Тестова, 1	t	\N	e1434f29-c0a5-4d7c-9c00-e4c890b4040f	2026-10-27 19:30:42.309041	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2
+0d000000-0000-0000-0000-000000000002	d0000000-0000-0000-0000-000000000001	CP-1	Пункт забору №1	collection_point	м. Київ, вул. Тестова, 5	t	\N	e1434f29-c0a5-4d7c-9c00-e4c890b4040f	2026-10-27 19:30:42.309041	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2
 \.
 
 
@@ -11823,7 +11823,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE lis IN SCHEMA public GRANT SELECT,INSERT,DELET
 -- PostgreSQL database dump complete
 --
 
-\unrestrict qbaIerkapeBkWVspLzAGqlqqt7wWu7tWPYP30VaLUndPakZJdbordAwELf7TGls
+\unrestrict YrTKNCfYvO4Zoku2XaA3S7chduxNVbqHez3OQQ60U50WiHG31JKGNnoZOLxcxy2
 
 
 --
