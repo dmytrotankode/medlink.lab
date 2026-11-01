@@ -20,6 +20,8 @@ build:
   image: docker:latest
   services:
     - docker:dind
+  variables:
+    GIT_SUBMODULE_STRATEGY: recursive
   script:
     - docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $CI_REGISTRY
 #    - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
