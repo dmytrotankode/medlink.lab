@@ -1,5 +1,6 @@
 stages:
   - build
+  - deploy-to-dev
 
 variables:
   IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_JOB_ID
@@ -28,3 +29,16 @@ build:
     - docker push $IMAGE_LATEST
   only:
     - dev  # Если нужно билдить только ветку dev
+
+deploy-to-dev:
+  stage: deploy-to-dev
+  script:
+    - apk add --update openssh-client bash
+    - sh -c 'eval $(ssh-agent -s)'
+    - bash -c 'ssh-add <(echo "$SSH_DEV_KEY")'
+    - ssh -t root@$IP_DEV "docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $CI_REGISTRY"
+    - cat $ENV_DEV| ssh root@$IP_DEV -T "cat > /root/lis-web-dev/laboratory/.env"
+    - ssh -t root@$IP_DEV "cd /root/lis-web-dev/laboratory && docker compose pull && docker compose up -d"
+  only:
+    - dev
+#  when: manual
