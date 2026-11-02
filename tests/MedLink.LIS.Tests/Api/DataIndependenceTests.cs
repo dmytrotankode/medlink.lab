@@ -18,7 +18,7 @@ namespace MedLink.LIS.Tests.Api;
 [Collection("api")]
 public class DataIndependenceTests
 {
-    private const string TenantA = MedLinkDefaults.TenantId;
+    private string TenantA => _f.TenantId;
     private const string Migration0003 = "20261023153440_0003_tenancy_foundation";
     private const string Migration0004 = "20261025195202_0004_lab_data_independence";
     private readonly LisApiFactory _f;
@@ -158,7 +158,7 @@ public class DataIndependenceTests
         {
             db.Patients.Add(patientA);
             db.PatientIdentifiers.Add(new OrdPatientIdentifier { PatientId = patientA.Id, System = "test:patient", Value = value });
-            db.Orders.Add(new LabOrder { OrderNumber = "ID-" + value[..10], PatientId = patientA.Id, DepartmentId = DemoDataSeeder.Dept });
+            db.Orders.Add(new LabOrder { OrderNumber = "ID-" + value[..10], PatientId = patientA.Id, DepartmentId = _f.DivisionId(DemoDataSeeder.DeptCode) });
             await db.SaveChangesAsync();
         });
         await db.RunAsTenantAsync(tenantB.TenantId, async () =>
@@ -180,9 +180,9 @@ public class DataIndependenceTests
         await db.RunAsTenantAsync(TenantA, async () =>
         {
             Assert.Equal(1, await db.PatientIdentifiers.AsNoTracking().CountAsync(i => i.Value == value));
-            using (db.Division.RunAs(new[] { DemoDataSeeder.Dept }))
+            using (db.Division.RunAs(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) }))
                 Assert.Equal(1, await db.PatientIdentifiers.AsNoTracking().CountAsync(i => i.Value == value));
-            using (db.Division.RunAs(new[] { DemoDataSeeder.CollectionPoint }))
+            using (db.Division.RunAs(new[] { _f.DivisionId(DemoDataSeeder.CollectionPointCode) }))
                 Assert.Equal(0, await db.PatientIdentifiers.AsNoTracking().CountAsync(i => i.Value == value));
         });
     }
@@ -194,8 +194,8 @@ public class DataIndependenceTests
             employee = "0e200000-0000-4000-8000-000000000001", person = "0f200000-0000-4000-8000-000000000001",
             female = "0b200000-0000-4000-8000-000000000001", male = "0b200000-0000-4000-8000-000000000002", other = "0b200000-0000-4000-8000-000000000003",
             payer = "0c200000-0000-4000-8000-000000000001", policy = "0c200000-0000-4000-8000-000000000002",
-            e = MedLinkEnums.EmptyGuid, dt = MedLinkEnums.DeptTypeDiagnostic, pt = MedLinkEnums.PositionDoctors,
-            gf = MedLinkEnums.GenderFemale, gm = MedLinkEnums.GenderMale;
+            e = MedLinkEnums.EmptyGuid;
+        string dt = Guid.NewGuid().ToString(), pt = Guid.NewGuid().ToString(), gf = Guid.NewGuid().ToString(), gm = Guid.NewGuid().ToString();
         const string newTables = "'id_user', 'id_permission', 'id_role', 'id_role_permission', 'id_membership_role', 'ord_patient_identifier', 'ord_order_identifier', 'ord_requester', 'ord_patient_insurance'";
         const string forced = "'ord_patient', 'id_membership', 'org_employee', 'lab_employee_settings', 'mis_patient_insurance'";
         const string newTenantTables = "'id_role', 'id_role_permission', 'id_membership_role', 'ord_patient_identifier', 'ord_order_identifier', 'ord_requester', 'ord_patient_insurance'";

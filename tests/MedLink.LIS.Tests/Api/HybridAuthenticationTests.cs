@@ -168,7 +168,10 @@ public class IntrospectionTests : IClassFixture<IntrospectionOnlyLisApiFactory>
     {
         _f.IdentityServer.ActiveTokens["introspected-token-1"] = LisApiFactory.AdminIdentityUserId;
         var c = _f.WithToken("introspected-token-1");
-        var r = await c.PostAsJsonAsync("/api/account/authenticate/", new { profileId = LisApiFactory.AdminProfileId, userId = DemoDataSeeder.Admin });
+        Guid adminProfileId;
+        using (var scope = _f.Services.CreateScope())
+            adminProfileId = scope.ServiceProvider.GetRequiredService<MedLink.LIS.Api.Data.LisDbContext>().SecurityProfiles!.Single(p => p.Caption == RightsSeedHelper.Security.ForRole(MedLink.LIS.Api.Domain.LabRoles.Admin)!.Caption).Id;
+        var r = await c.PostAsJsonAsync("/api/account/authenticate/", new { profileId = adminProfileId, userId = DemoDataSeeder.Admin });
         Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/api/v1/lab/orders")).StatusCode);
         Assert.True(_f.IdentityServer.IntrospectionCalls >= 2);

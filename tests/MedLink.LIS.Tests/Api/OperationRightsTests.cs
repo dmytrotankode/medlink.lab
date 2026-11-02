@@ -50,7 +50,7 @@ public class OperationRightsTests
         using (var scope = _f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-            using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+            using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
             var template = await db.Employees.AsNoTracking().FirstAsync(e => e.Id == DemoDataSeeder.Registrar);
             var person = new MedLink.LIS.Api.Data.Entities.CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Права", Name = "Тест", UserId = identity };
             db.Persons.Add(person);
@@ -186,7 +186,7 @@ public class OperationRightsTests
     {
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
         return await db.OrderTests.AsNoTracking().Where(t => t.Result != null && t.Result.Flag != "NONE").Select(t => t.OrderId).FirstAsync();
     }
 
@@ -199,7 +199,7 @@ public class OperationRightsTests
         using (var scope = _f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-            using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+            using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
             var marked = await db.OrderTests.FirstAsync(t => t.OrderId == orderId);
             marked.RejectReason = "K 9.8 — неправдоподібно";
             marked.IsReflex = true;
@@ -272,7 +272,7 @@ public class OperationRightsTests
             Assert.Equal(rankDenied, node["detail"]!.GetValue<string>());
         }
 
-        var created = await Json(await doctor.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Нижчий Лаборант Тест", labRole = LabRoles.Technician, departmentId = DemoDataSeeder.Dept }));
+        var created = await Json(await doctor.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Нижчий Лаборант Тест", labRole = LabRoles.Technician, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
         var technicianId = created["id"]!.GetValue<string>();
         await Json(await doctor.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{technicianId}", new { labRole = LabRoles.Registrar }));
 
@@ -280,18 +280,18 @@ public class OperationRightsTests
         await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Doctor}", new { phone = "+380000000000" }));
         await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Admin}", new { labRole = LabRoles.Technician }));
         await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{DemoDataSeeder.Admin}", new { phone = "+380000000000" }));
-        await AssertRankDenied(await doctor.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Рівний Лікар Тест", labRole = LabRoles.Doctor, departmentId = DemoDataSeeder.Dept }));
-        await AssertRankDenied(await doctor.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Новий Адмін Тест", labRole = LabRoles.Admin, departmentId = DemoDataSeeder.Dept }));
+        await AssertRankDenied(await doctor.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Рівний Лікар Тест", labRole = LabRoles.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
+        await AssertRankDenied(await doctor.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Новий Адмін Тест", labRole = LabRoles.Admin, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
         await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{technicianId}", new { labRole = LabRoles.Doctor }));
 
         var admin = _f.As(DemoDataSeeder.Admin);
-        var otherDoctor = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Інший Лікар Тест", labRole = LabRoles.Doctor, departmentId = DemoDataSeeder.Dept }));
+        var otherDoctor = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Інший Лікар Тест", labRole = LabRoles.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
         var otherDoctorId = otherDoctor["id"]!.GetValue<string>();
         await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherDoctorId}", new { labRole = LabRoles.Technician }));
 
         foreach (var role in LabRoles.All)
             await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherDoctorId}", new { labRole = role }));
-        await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Другий Адмін Тест", labRole = LabRoles.Admin, departmentId = DemoDataSeeder.Dept }));
+        await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Другий Адмін Тест", labRole = LabRoles.Admin, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
 
         var me = await Json(await doctor.GetAsync("/api/v1/lab/context/me"));
         Assert.Equal(new[] { LabRoles.Technician, LabRoles.Phlebotomist, LabRoles.Courier, LabRoles.Registrar }, me["assignableRoles"]!.AsArray().Select(r => r!.GetValue<string>()));
@@ -304,7 +304,7 @@ public class OperationRightsTests
     {
         var technician = _f.As(DemoDataSeeder.Technician);
         var caption = CaptionOf(LabRoles.Technician);
-        await Denied(await technician.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Без Права Тест", labRole = LabRoles.Courier, departmentId = DemoDataSeeder.Dept }), caption, nameof(ApplicationOperations.EmployeeSave));
+        await Denied(await technician.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Без Права Тест", labRole = LabRoles.Courier, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }), caption, nameof(ApplicationOperations.EmployeeSave));
         await Denied(await technician.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{DemoDataSeeder.Courier}", new { phone = "+380000000000" }), caption, nameof(ApplicationOperations.EmployeeSave));
         Assert.Equal(new[] { LabRoles.Admin, LabRoles.Doctor }, RightsSeedHelper.Security.OperationRoles[nameof(ApplicationOperations.EmployeeSave)]);
     }
@@ -317,7 +317,7 @@ public class OperationRightsTests
         using (var scope = _f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-            using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+            using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
             db.AuditLog.AddRange(
                 new MedLink.LIS.Api.Data.Entities.LabAuditLog { UserId = marker, Action = "REFLEX_CREATED", Entity = "lab_order_test", EntityId = "t1", AfterJson = $"{{\"id\":\"rule-1\",\"reason\":\"{value} (CRIT_HIGH)\",\"testCode\":\"K\"}}", Comment = $"Правило {value}" },
                 new MedLink.LIS.Api.Data.Entities.LabAuditLog { UserId = marker, Action = "REJECT", Entity = "lab_order_test", EntityId = "t2", BeforeJson = "{\"status\":\"RESULTED\"}", AfterJson = $"{{\"status\":\"REJECTED\",\"reason\":\"{value}\"}}" },
@@ -388,7 +388,7 @@ public class OperationRightsTests
         using (var scope = _f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-            using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+            using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
             var template = await db.Employees.AsNoTracking().FirstAsync(e => e.Id == DemoDataSeeder.Registrar);
             var person = new MedLink.LIS.Api.Data.Entities.CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Ранг", Name = "Тест", UserId = identity };
             db.Persons.Add(person);
@@ -399,11 +399,11 @@ public class OperationRightsTests
                 Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id }
             });
             foreach (var role in profileRoles)
-                db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = RightsSeedHelper.Security.ForRole(role)!.ProfileId });
+                db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = _f.ProfileId(role) });
             await db.SaveChangesAsync();
         }
         var c = _f.AsIdentity(identity);
-        await Json(await c.PostAsJsonAsync("/api/account/authenticate/", new { profileId = RightsSeedHelper.Security.ForRole(selectedRole)!.ProfileId, userId = employeeId }));
+        await Json(await c.PostAsJsonAsync("/api/account/authenticate/", new { profileId = _f.ProfileId(selectedRole), userId = employeeId }));
         return c;
     }
 
@@ -412,13 +412,13 @@ public class OperationRightsTests
         var employeeId = Guid.NewGuid().ToString();
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
         var template = await db.Employees.AsNoTracking().FirstAsync(e => e.Id == DemoDataSeeder.Registrar);
         var person = new MedLink.LIS.Api.Data.Entities.CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Без", Name = "Налаштувань" };
         db.Persons.Add(person);
         db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee { Id = employeeId, PersonId = person.Id, Caption = "Без Налаштувань", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId, Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id } });
         foreach (var role in profileRoles)
-            db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = RightsSeedHelper.Security.ForRole(role)!.ProfileId });
+            db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = _f.ProfileId(role) });
         await db.SaveChangesAsync();
         return employeeId;
     }
@@ -458,15 +458,15 @@ public class OperationRightsTests
         {
             var admin = await LabStaffAsync(null, withSettings, new[] { LabRoles.Admin }, LabRoles.Admin);
             Assert.Equal(LabRoles.All, await AssignableRoles(admin));
-            var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Адмін Без Ролі Тест", labRole = LabRoles.Admin, departmentId = DemoDataSeeder.Dept }));
+            var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Адмін Без Ролі Тест", labRole = LabRoles.Admin, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
             await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{created["id"]}", new { labRole = LabRoles.Doctor }));
         }
 
         var doctorByProfile = await LabStaffAsync(LabRoles.Admin, true, new[] { LabRoles.Doctor }, LabRoles.Doctor);
         Assert.Equal(new[] { LabRoles.Technician, LabRoles.Phlebotomist, LabRoles.Courier, LabRoles.Registrar }, await AssignableRoles(doctorByProfile));
-        await AssertRankDeniedFor(await doctorByProfile.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Рівний Лікар Тест", labRole = LabRoles.Doctor, departmentId = DemoDataSeeder.Dept }), LabRoles.Doctor);
+        await AssertRankDeniedFor(await doctorByProfile.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Рівний Лікар Тест", labRole = LabRoles.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }), LabRoles.Doctor);
         await AssertRankDeniedFor(await doctorByProfile.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Doctor}", new { phone = "+380000000002" }), LabRoles.Doctor);
-        await Json(await doctorByProfile.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Нижчий Кур'єр Тест", labRole = LabRoles.Courier, departmentId = DemoDataSeeder.Dept }));
+        await Json(await doctorByProfile.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Нижчий Кур'єр Тест", labRole = LabRoles.Courier, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
     }
 
     [Fact]

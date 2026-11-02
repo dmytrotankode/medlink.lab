@@ -28,7 +28,7 @@ public class MedLinkAlignmentTests
     {
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
         return await f(db);
     }
 
@@ -52,7 +52,7 @@ public class MedLinkAlignmentTests
         Assert.Equal("3300112233", card.Ipn);
         Assert.Equal("female", card.Sex);
         Assert.Equal("Петренко Ольга Іванівна", card.Caption);
-        Assert.Equal(MedLinkDefaults.TenantId, card.TenantId);
+        Assert.Equal(_f.TenantId, card.TenantId);
         Assert.Equal(RecordStates.Active, card.RecordState);
         Assert.Equal(DemoDataSeeder.Registrar, card.CreatedBy);
 
@@ -79,7 +79,7 @@ public class MedLinkAlignmentTests
         Assert.NotEqual(MedLinkEnums.EmptyGuid, report.EhealthServiceCatalogServiceId);
         Assert.True(await Db(db => db.ServiceCatalog.AnyAsync(s => s.Id == report.EhealthServiceCatalogServiceId)));
         Assert.NotNull(report.IssuedAt);
-        Assert.Equal(MedLinkDefaults.TenantId, order.TenantId);
+        Assert.Equal(_f.TenantId, order.TenantId);
     }
 
     [Fact]
@@ -115,12 +115,12 @@ public class MedLinkAlignmentTests
 
         var (d, e) = await Db(async db => (await db.Divisions.AsNoTracking().FirstAsync(x => x.Id == depId), await db.Employees.AsNoTracking().FirstAsync(x => x.Id == empId)));
         Assert.Equal("Пункт забору №77", d.Name);
-        Assert.Equal(MedLinkEnums.DeptTypeDiagnostic, d.DepartmentTypeId);
+        Assert.Equal(await Db(db => db.EnumRecordIdAsync("DepartmentType", "02")), d.DepartmentTypeId);
         Assert.Equal("COLLECTION_POINT", d.Type);
         Assert.Equal("Тестенко Тарас Петрович", e.Caption);
         Assert.Equal("Тестенко", e.Person!.LastName);
         Assert.Equal("Тарас", e.Person.Name);
-        Assert.Equal(MedLinkEnums.PositionNurses, e.PositionTypeId);
+        Assert.Equal(await Db(db => db.EnumRecordIdAsync("OrgPositionType", "0005")), e.PositionTypeId);
         Assert.Equal("PHLEBOTOMIST", e.LabSettings!.LabRole);
 
         // Видалення без залежностей співробітника — м'яке, record_state = 4 (як в evomis)

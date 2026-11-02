@@ -32,7 +32,7 @@ public class ReferralApiTests
     {
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
         return await f(db);
     }
 
@@ -40,10 +40,10 @@ public class ReferralApiTests
     {
         var r = new EheIncomingMedicalReferral
         {
-            RegNumber = number, Caption = "Біохімічний аналіз крові", TenantId = MedLinkDefaults.TenantId, PatientCardId = patientId,
+            RegNumber = number, Caption = "Біохімічний аналіз крові", TenantId = _f.TenantId, PatientCardId = patientId,
             ServiceCatalogServiceId = await db.ServiceCatalog.Where(s => s.Code == "LAB-BIOCHEM").Select(s => s.Id).FirstAsync(),
-            MedicalReferralCategoryId = MedLinkDefaults.ReferralCategoryLaboratoryId, StatusId = MedLinkEnums.ReferralStatusActive,
-            ProcessingStatusInEhealthId = MedLinkEnums.ProcessingNew, PriorityId = MedLinkEnums.EmptyGuid, ExpirationDate = expires ?? DateTime.UtcNow.AddDays(30)
+            MedicalReferralCategoryId = await db.ReferralCategoryIdAsync(MedLinkDefaults.ReferralCategoryLaboratoryCode), StatusId = await db.EnumRecordIdAsync("MedicalReferralStatus", "active"),
+            ProcessingStatusInEhealthId = await db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new"), PriorityId = MedLinkEnums.EmptyGuid, ExpirationDate = expires ?? DateTime.UtcNow.AddDays(30)
         };
         db.Referrals.Add(r);
         await db.SaveChangesAsync();
@@ -83,13 +83,13 @@ public class ReferralApiTests
         var o1 = await Json(await reg.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = Patient, ehealthReferralNumber = number, profileIds = new[] { "PROF_BIOCHEM_BASE" } }));
         Assert.Equal("EHEALTH", S(o1["referralType"]));
         Assert.Equal(number, S(o1["referralNumber"]));
-        Assert.Equal(MedLinkEnums.ProcessingInProgress, await Db(db => db.Referrals.Where(r => r.Id == refId).Select(r => r.ProcessingStatusInEhealthId).FirstAsync()));
+        Assert.Equal(await Db(db => db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "in_progress")), await Db(db => db.Referrals.Where(r => r.Id == refId).Select(r => r.ProcessingStatusInEhealthId).FirstAsync()));
         // Повторне використання — 409
         var dup = await reg.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = Patient, ehealthReferralNumber = number, testIds = new[] { "GLU" } });
         Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
         // Скасування замовлення звільняє направлення
         await Json(await reg.PostAsJsonAsync($"/api/v1/lab/orders/{S(o1["id"])}/cancel", new { reason = "Помилка реєстрації" }));
-        Assert.Equal(MedLinkEnums.ProcessingNew, await Db(db => db.Referrals.Where(r => r.Id == refId).Select(r => r.ProcessingStatusInEhealthId).FirstAsync()));
+        Assert.Equal(await Db(db => db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new")), await Db(db => db.Referrals.Where(r => r.Id == refId).Select(r => r.ProcessingStatusInEhealthId).FirstAsync()));
 
         // Нове замовлення → результат → видача → погашення висновком
         var o2 = await Json(await reg.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = Patient, ehealthReferralId = refId, testIds = new[] { "GLU" } }));
@@ -102,8 +102,8 @@ public class ReferralApiTests
         if (S(row["status"]) != "AUTO_VERIFIED") await Json(await doctor.PostAsJsonAsync($"/api/v1/lab/results/{testId}/verify", new { }));
         await Json(await doctor.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/release", new { }));
         var (r, reportId) = await Db(async db => (await db.Referrals.AsNoTracking().FirstAsync(x => x.Id == refId), await db.Orders.Where(o => o.Id == orderId).Select(o => o.DiagnosticReportId).FirstAsync()));
-        Assert.Equal(MedLinkEnums.ReferralStatusCompleted, r.StatusId);
-        Assert.Equal(MedLinkEnums.ProcessingCompleted, r.ProcessingStatusInEhealthId);
+        Assert.Equal(await Db(db => db.EnumRecordIdAsync("MedicalReferralStatus", "completed")), r.StatusId);
+        Assert.Equal(await Db(db => db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "completed")), r.ProcessingStatusInEhealthId);
         Assert.Equal(reportId, r.CompletedWithItemEntityId);
         Assert.Equal("DiagnosticReport", r.CompletedWithItemEntityName);
         Assert.NotNull(r.CompleteDateInEhealth);

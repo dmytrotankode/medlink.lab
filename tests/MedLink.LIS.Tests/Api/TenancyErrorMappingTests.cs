@@ -17,7 +17,7 @@ namespace MedLink.LIS.Tests.Api;
 
 public class TenancyErrorMappingTests : IClassFixture<LisApiFactory>
 {
-    private const string TenantA = MedLinkDefaults.TenantId;
+    private string TenantA => _f.TenantId;
     private readonly LisApiFactory _f;
     public TenancyErrorMappingTests(LisApiFactory f) => _f = f;
 
@@ -86,7 +86,7 @@ public class TenancyErrorMappingTests : IClassFixture<LisApiFactory>
         var adminB = await _f.AsAsync(tenantB);
         var code = "ISO" + Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
 
-        var foreign = await adminB.PostAsJsonAsync("/api/v1/lab/sections", new { code, name = "Чужий підрозділ", sectionType = "OTHER", departmentId = DemoDataSeeder.Dept });
+        var foreign = await adminB.PostAsJsonAsync("/api/v1/lab/sections", new { code, name = "Чужий підрозділ", sectionType = "OTHER", departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) });
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         var missing = await adminB.PostAsJsonAsync("/api/v1/lab/sections", new { code, name = "Неіснуючий підрозділ", sectionType = "OTHER", departmentId = Guid.NewGuid().ToString() });
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
@@ -94,7 +94,7 @@ public class TenancyErrorMappingTests : IClassFixture<LisApiFactory>
 
         await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"SELECT count(*) FROM lab_section WHERE code = '{code}' AND department_id = '{DemoDataSeeder.Dept}'", connection);
+        await using var command = new NpgsqlCommand($"SELECT count(*) FROM lab_section WHERE code = '{code}' AND department_id = '{_f.DivisionId(DemoDataSeeder.DeptCode)}'", connection);
         Assert.Equal(0L, await command.ExecuteScalarAsync());
     }
 

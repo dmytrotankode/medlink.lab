@@ -14,7 +14,7 @@ namespace MedLink.LIS.Tests.Api;
 
 public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
 {
-    private const string TenantA = MedLinkDefaults.TenantId;
+    private string TenantA => _f.TenantId;
     private readonly LisApiFactory _f;
     public DepartmentRestrictionTests(LisApiFactory f) => _f = f;
 
@@ -36,10 +36,10 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
         return values;
     }
 
-    private async Task<(HttpClient Client, string EmployeeId)> RestrictedAsync(string[] departments, string? homeDepartment = DemoDataSeeder.Dept)
+    private async Task<(HttpClient Client, string EmployeeId)> RestrictedAsync(string[] departments, string? homeDepartment = DemoDataSeeder.DeptCode)
     {
         var admin = _f.As(DemoDataSeeder.Admin);
-        var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Обмежений Підрозділом " + Guid.NewGuid().ToString("N")[..6], labRole = LabRoles.Admin, departmentId = homeDepartment, allowedDepartmentIds = departments }));
+        var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Обмежений Підрозділом " + Guid.NewGuid().ToString("N")[..6], labRole = LabRoles.Admin, departmentId = homeDepartment == null ? null : _f.DivisionId(homeDepartment), allowedDepartmentIds = departments }));
         var employeeId = created["id"]!.GetValue<string>();
         Assert.Equal(departments.OrderBy(d => d), created["allowedDepartmentIds"]!.AsArray().Select(d => d!.GetValue<string>()));
         var identity = "test-user-" + Guid.NewGuid().ToString("N");
@@ -53,8 +53,8 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
                 await db.SaveChangesAsync();
             });
         }
-        var profileId = RightsSeedHelper.Security.ForRole(LabRoles.Admin)!.ProfileId;
-        return (await _f.AsAsync(new TestTenant(TenantA, DemoDataSeeder.Dept, employeeId, identity, profileId)), employeeId);
+        var profileId = _f.ProfileId(LabRoles.Admin);
+        return (await _f.AsAsync(new TestTenant(TenantA, _f.DivisionId(DemoDataSeeder.DeptCode), employeeId, identity, profileId)), employeeId);
     }
 
     private Task<List<string>> OrdersOfAsync(string department) => OwnerColumnAsync($"SELECT id FROM lab_order WHERE department_id = '{department}' ORDER BY id");
@@ -63,10 +63,10 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     public async Task Employee_allowed_departments_are_administered_through_the_employees_api()
     {
         var admin = _f.As(DemoDataSeeder.Admin);
-        var (_, employeeId) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
+        var (_, employeeId) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
 
-        var both = await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { allowedDepartmentIds = new[] { DemoDataSeeder.Dept, DemoDataSeeder.CollectionPoint } }));
-        Assert.Equal(new[] { DemoDataSeeder.Dept, DemoDataSeeder.CollectionPoint }.OrderBy(d => d), both["allowedDepartmentIds"]!.AsArray().Select(d => d!.GetValue<string>()));
+        var both = await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { allowedDepartmentIds = new[] { _f.DivisionId(DemoDataSeeder.DeptCode), _f.DivisionId(DemoDataSeeder.CollectionPointCode) } }));
+        Assert.Equal(new[] { _f.DivisionId(DemoDataSeeder.DeptCode), _f.DivisionId(DemoDataSeeder.CollectionPointCode) }.OrderBy(d => d), both["allowedDepartmentIds"]!.AsArray().Select(d => d!.GetValue<string>()));
         var cleared = await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { allowedDepartmentIds = Array.Empty<string>() }));
         Assert.Empty(cleared["allowedDepartmentIds"]!.AsArray());
         Assert.Empty((await Json(await admin.GetAsync($"/api/v1/lab/dictionaries/employees/{employeeId}")))["allowedDepartmentIds"]!.AsArray());
@@ -79,31 +79,31 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     [Fact]
     public async Task Restricted_employee_cannot_grant_departments_beyond_its_own()
     {
-        var (restricted, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
+        var (restricted, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
         var admin = _f.As(DemoDataSeeder.Admin);
-        var (_, otherId) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
+        var (_, otherId) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
 
         Assert.Equal(HttpStatusCode.BadRequest, (await restricted.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherId}", new { allowedDepartmentIds = Array.Empty<string>() })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await restricted.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherId}", new { allowedDepartmentIds = new[] { DemoDataSeeder.CollectionPoint } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await restricted.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherId}", new { allowedDepartmentIds = new[] { _f.DivisionId(DemoDataSeeder.CollectionPointCode) } })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await restricted.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Без Обмеження", labRole = LabRoles.Technician })).StatusCode);
-        Assert.Equal(new[] { DemoDataSeeder.Dept }, (await Json(await admin.GetAsync($"/api/v1/lab/settings/users/{otherId}")))["allowedDepartmentIds"]!.AsArray().Select(d => d!.GetValue<string>()));
+        Assert.Equal(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) }, (await Json(await admin.GetAsync($"/api/v1/lab/settings/users/{otherId}")))["allowedDepartmentIds"]!.AsArray().Select(d => d!.GetValue<string>()));
     }
 
     [Fact]
     public async Task Departments_list_shows_only_allowed_departments_and_others_return_404()
     {
-        var (client, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
+        var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
         var departments = (await Json(await client.GetAsync("/api/v1/lab/dictionaries/departments")))["items"]!.AsArray().Select(d => d!["id"]!.GetValue<string>()).ToList();
-        Assert.Equal(new[] { DemoDataSeeder.Dept }, departments);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/lab/dictionaries/departments/{DemoDataSeeder.CollectionPoint}")).StatusCode);
+        Assert.Equal(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) }, departments);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/lab/dictionaries/departments/{_f.DivisionId(DemoDataSeeder.CollectionPointCode)}")).StatusCode);
     }
 
     [Fact]
     public async Task Orders_samples_and_results_of_other_departments_are_invisible_and_unchangeable()
     {
-        var (client, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
-        var allowed = await OrdersOfAsync(DemoDataSeeder.Dept);
-        var other = (await OrdersOfAsync(DemoDataSeeder.CollectionPoint)).First();
+        var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
+        var allowed = await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.DeptCode));
+        var other = (await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.CollectionPointCode))).First();
         var otherBarcode = (await OwnerColumnAsync($"SELECT barcode FROM lab_order_sample WHERE order_id = '{other}'")).First();
         var otherTest = (await OwnerColumnAsync($"SELECT id FROM lab_order_test WHERE order_id = '{other}'")).First();
 
@@ -116,7 +116,7 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/v1/lab/orders/{other}/cancel", new { reason = "Чужий підрозділ" })).StatusCode);
         Assert.DoesNotContain((await Json(await client.GetAsync("/api/v1/lab/worklist?pageSize=500")))["items"]!.AsArray(), i => i!.ToJsonString().Contains(other));
 
-        var foreignDepartment = await client.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000003", departmentId = DemoDataSeeder.CollectionPoint, testIds = new[] { "K" } });
+        var foreignDepartment = await client.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000003", departmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode), testIds = new[] { "K" } });
         Assert.Equal(HttpStatusCode.BadRequest, foreignDepartment.StatusCode);
         Assert.Equal(otherStatus, await OwnerColumnAsync($"SELECT status FROM lab_order WHERE id = '{other}'"));
     }
@@ -124,21 +124,21 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     [Fact]
     public async Task Order_without_an_allowed_department_returns_404()
     {
-        var (client, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept }, homeDepartment: null);
-        var before = await OrdersOfAsync(DemoDataSeeder.Dept);
+        var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) }, homeDepartment: null);
+        var before = await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.DeptCode));
         var response = await client.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000001", testIds = new[] { "K" } });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(before, await OrdersOfAsync(DemoDataSeeder.Dept));
-        var created = await Json(await client.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000001", departmentId = DemoDataSeeder.Dept, testIds = new[] { "K" } }));
-        Assert.Equal(DemoDataSeeder.Dept, (await OwnerColumnAsync($"SELECT department_id FROM lab_order WHERE id = '{created["id"]!.GetValue<string>()}'")).Single());
+        Assert.Equal(before, await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.DeptCode)));
+        var created = await Json(await client.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000001", departmentId = _f.DivisionId(DemoDataSeeder.DeptCode), testIds = new[] { "K" } }));
+        Assert.Equal(_f.DivisionId(DemoDataSeeder.DeptCode), (await OwnerColumnAsync($"SELECT department_id FROM lab_order WHERE id = '{created["id"]!.GetValue<string>()}'")).Single());
     }
 
     [Fact]
     public async Task Patients_are_visible_only_through_orders_in_allowed_departments()
     {
-        var (client, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
-        var visible = await OwnerColumnAsync($"SELECT DISTINCT patient_id FROM lab_order WHERE department_id = '{DemoDataSeeder.Dept}' ORDER BY 1");
-        var hidden = (await OwnerColumnAsync($"SELECT patient_id FROM lab_order GROUP BY patient_id HAVING bool_and(department_id IS DISTINCT FROM '{DemoDataSeeder.Dept}') ORDER BY 1")).First();
+        var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
+        var visible = await OwnerColumnAsync($"SELECT DISTINCT patient_id FROM lab_order WHERE department_id = '{_f.DivisionId(DemoDataSeeder.DeptCode)}' ORDER BY 1");
+        var hidden = (await OwnerColumnAsync($"SELECT patient_id FROM lab_order GROUP BY patient_id HAVING bool_and(department_id IS DISTINCT FROM '{_f.DivisionId(DemoDataSeeder.DeptCode)}') ORDER BY 1")).First();
 
         var listed = (await Json(await client.GetAsync("/api/v1/lab/patients?pageSize=200")))["items"]!.AsArray().Select(p => p!["id"]!.GetValue<string>()).OrderBy(id => id).ToList();
         Assert.Equal(visible, listed);
@@ -150,13 +150,13 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     [Fact]
     public async Task Statistics_count_only_allowed_departments()
     {
-        var (client, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
+        var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
         var admin = _f.As(DemoDataSeeder.Admin);
         const string range = "from=2000-01-01&to=2100-01-01";
 
         var volume = await Json(await client.GetAsync($"/api/v1/lab/analytics/volume?groupBy=department&{range}"));
-        Assert.Equal(new[] { DemoDataSeeder.Dept }, volume["rows"]!.AsArray().Select(r => r!["key"]!.GetValue<string>()));
-        var allowedOrders = (await OwnerColumnAsync($"SELECT id FROM lab_order WHERE department_id = '{DemoDataSeeder.Dept}' AND status <> 'CANCELLED'")).Count;
+        Assert.Equal(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) }, volume["rows"]!.AsArray().Select(r => r!["key"]!.GetValue<string>()));
+        var allowedOrders = (await OwnerColumnAsync($"SELECT id FROM lab_order WHERE department_id = '{_f.DivisionId(DemoDataSeeder.DeptCode)}' AND status <> 'CANCELLED'")).Count;
         Assert.Equal(allowedOrders, volume["totalOrders"]!.GetValue<int>());
         Assert.True((await Json(await admin.GetAsync($"/api/v1/lab/analytics/volume?groupBy=department&{range}")))["totalOrders"]!.GetValue<int>() > allowedOrders);
         Assert.Equal(allowedOrders, (await Json(await client.GetAsync($"/api/v1/lab/analytics/tat?{range}")))["orders"]!.GetValue<int>());
@@ -165,9 +165,9 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     [Fact]
     public async Task Deletes_by_a_restricted_employee_never_cascade_into_data_of_other_departments()
     {
-        var (client, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
+        var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
         var admin = _f.As(DemoDataSeeder.Admin);
-        var other = (await OrdersOfAsync(DemoDataSeeder.CollectionPoint)).First();
+        var other = (await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.CollectionPointCode))).First();
         var otherSample = (await OwnerColumnAsync($"SELECT id FROM lab_order_sample WHERE order_id = '{other}' ORDER BY id")).First();
         var code = "ZZ_DEP_" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
         var testId = (await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/tests", new { code, name = "Тест іншого підрозділу", unit = "од", biomaterialTypeId = 4, tubeTypeId = 7, category = "BIOCHEM" })))["id"]!.GetValue<string>();
@@ -196,12 +196,12 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     [Fact]
     public async Task Tenant_wide_checks_of_a_restricted_employee_see_data_of_other_departments()
     {
-        var (client, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
-        var other = (await OrdersOfAsync(DemoDataSeeder.CollectionPoint)).First();
+        var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
+        var other = (await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.CollectionPointCode))).First();
         var referral = (await OwnerColumnAsync("SELECT r.reg_number FROM ehe_incoming_medical_referral r WHERE NOT EXISTS (SELECT 1 FROM lab_order o WHERE o.ehealth_referral_id = r.id) AND r.expiration_date > now() ORDER BY r.id")).First();
         var code = "ZZ_DEP_" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-        var section = new LabSection { Code = code, Name = "Секція іншого підрозділу", DepartmentId = DemoDataSeeder.CollectionPoint };
-        var analyzer = new LabAnalyzer { Code = code, Name = "Аналізатор іншого підрозділу", DepartmentId = DemoDataSeeder.CollectionPoint };
+        var section = new LabSection { Code = code, Name = "Секція іншого підрозділу", DepartmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode) };
+        var analyzer = new LabAnalyzer { Code = code, Name = "Аналізатор іншого підрозділу", DepartmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode) };
         using (var scope = _f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
@@ -233,9 +233,9 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     [Fact]
     public async Task Documents_and_prints_of_other_departments_return_404()
     {
-        var (client, _) = await RestrictedAsync(new[] { DemoDataSeeder.Dept });
-        var allowed = (await OwnerColumnAsync($"SELECT id FROM lab_order WHERE department_id = '{DemoDataSeeder.Dept}' AND status = 'RELEASED' ORDER BY id")).First();
-        var other = (await OrdersOfAsync(DemoDataSeeder.CollectionPoint)).First();
+        var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
+        var allowed = (await OwnerColumnAsync($"SELECT id FROM lab_order WHERE department_id = '{_f.DivisionId(DemoDataSeeder.DeptCode)}' AND status = 'RELEASED' ORDER BY id")).First();
+        var other = (await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.CollectionPointCode))).First();
         var otherBarcode = (await OwnerColumnAsync($"SELECT barcode FROM lab_order_sample WHERE order_id = '{other}'")).First();
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/lab/orders/{allowed}/report")).StatusCode);

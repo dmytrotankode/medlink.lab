@@ -13,7 +13,7 @@ internal static class TestDatabase
     private const string OwnerPassword = "postgres";
 
     private static readonly string AppConnectionString = new ConfigurationBuilder()
-        .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
+        .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Tests.json"))
         .Build()
         .GetConnectionString("DefaultConnection")!;
 

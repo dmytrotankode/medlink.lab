@@ -24,18 +24,41 @@ namespace MedLink.LIS.Tests.Api;
 public sealed class LisApiFactory : WebApplicationFactory<Program>
 {
     public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
-    public static readonly Guid AdminProfileId = Guid.Parse("5ec00000-0000-0000-0000-000000000001");
 
     private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar };
     private readonly string _connectionString = TestDatabase.Create();
     private readonly ConcurrentDictionary<string, bool> _selected = new();
     private readonly Dictionary<string, Guid> _roleIds = new();
     private readonly Dictionary<string, Guid> _employeeProfileIds = new();
+    private readonly Dictionary<string, Guid> _profileIds = new();
+    private readonly Dictionary<string, string> _divisionIds = new();
+    private string? _tenantId;
 
     public Guid RoleId(string labRole)
     {
         EnsureServer();
         return _roleIds[labRole];
+    }
+
+    public Guid ProfileId(string labRole)
+    {
+        EnsureServer();
+        return _profileIds[labRole];
+    }
+
+    public string TenantId
+    {
+        get
+        {
+            EnsureServer();
+            return _tenantId!;
+        }
+    }
+
+    public string DivisionId(string code)
+    {
+        EnsureServer();
+        return _divisionIds[code];
     }
 
     private void EnsureServer() => _ = Server;
@@ -71,15 +94,21 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
         var host = base.CreateHost(builder);
         using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        _tenantId = db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(t => t.Id).SingleAsync()).GetAwaiter().GetResult();
+        using var tenantScope = TestTenantScope.Enter(db, _tenantId);
+        foreach (var division in db.Divisions.AsNoTracking())
+            _divisionIds[division.Code] = division.Id;
         foreach (var labRole in RightsSeedHelper.Security.LabRoles)
-            _roleIds[labRole.Code] = labRole.RoleId;
+        {
+            _roleIds[labRole.Code] = db.Roles!.AsNoTracking().Where(r => r.Caption == labRole.Caption).Select(r => r.Id).Single();
+            _profileIds[labRole.Code] = db.SecurityProfiles!.AsNoTracking().Where(p => p.Caption == labRole.Caption).Select(p => p.Id).Single();
+        }
         foreach (var employeeId in DemoEmployees)
         {
             var employee = db.Employees.Include(e => e.LabSettings).First(e => e.Id == employeeId);
             if (employeeId != DemoDataSeeder.Admin)
                 db.Persons.First(p => p.Id == employee.PersonId).UserId = IdentityFor(employeeId);
-            _employeeProfileIds[employeeId] = RightsSeedHelper.Security.ForRole(employee.LabSettings!.LabRole)!.ProfileId;
+            _employeeProfileIds[employeeId] = _profileIds[employee.LabSettings!.LabRole];
         }
         db.SaveChanges();
         return host;
@@ -92,20 +121,20 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
     {
         EnsureServer();
         var tenant = new TestTenant(UuidV7.New(), UuidV7.New(), UuidV7.New(),
-            "test-user-" + Guid.NewGuid().ToString("N"), RightsSeedHelper.Security.ForRole(labRole)!.ProfileId);
+            "test-user-" + Guid.NewGuid().ToString("N"), _profileIds[labRole]);
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
         await db.RunAsTenantAsync(tenant.TenantId, async () =>
         {
             db.Tenants.Add(new TnTenant { Id = tenant.TenantId, Name = "Тестова організація " + tenant.TenantId[..8] });
-            db.Divisions.Add(new TnDivision { Id = tenant.DepartmentId, Code = "LAB", Name = "Лабораторія", Type = DivisionTypes.Laboratory, DepartmentTypeId = MedLinkEnums.DeptTypeDiagnostic });
+            db.Divisions.Add(new TnDivision { Id = tenant.DepartmentId, Code = "LAB", Name = "Лабораторія", Type = DivisionTypes.Laboratory, DepartmentTypeId = await db.EnumRecordIdAsync("DepartmentType", "02") });
             var person = new CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Іншої", Name = "Організації", UserId = tenant.IdentityUserId };
             person.Caption = CmnPerson.BuildCaption(person.LastName, person.Name, null);
             db.Persons.Add(person);
             db.Employees.Add(new OrgEmployee
             {
                 Id = tenant.EmployeeId, PersonId = person.Id, Caption = person.Caption, DepartmentId = tenant.DepartmentId,
-                PositionTypeId = MedLinkEnums.PositionDoctors, LabSettings = new LabEmployeeSettings { EmployeeId = tenant.EmployeeId, LabRole = labRole },
+                PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"), LabSettings = new LabEmployeeSettings { EmployeeId = tenant.EmployeeId, LabRole = labRole },
                 Membership = new IdMembership { Id = tenant.EmployeeId, TenantId = tenant.TenantId, UserId = person.Id }
             });
             db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(tenant.EmployeeId), ProfileId = tenant.ProfileId });
@@ -202,7 +231,7 @@ public class ApiIntegrationTests
         var admin = _f.As(DemoDataSeeder.Admin);
 
         // Реєстратор створює замовлення (біохімія + K)
-        var order = await Json(await registrar.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000003", doctorId = DemoDataSeeder.Doctor, departmentId = DemoDataSeeder.CollectionPoint, profileIds = new[] { "PROF_BIOCHEM_BASE" }, testIds = new[] { "K" } }));
+        var order = await Json(await registrar.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000003", doctorId = DemoDataSeeder.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode), profileIds = new[] { "PROF_BIOCHEM_BASE" }, testIds = new[] { "K" } }));
         var orderId = order["id"]!.GetValue<string>();
         Assert.Matches(@"^\d{4}-\d{6}$", order["orderNumber"]!.GetValue<string>());
         Assert.Equal("NEW", order["status"]!.GetValue<string>());
@@ -216,7 +245,7 @@ public class ApiIntegrationTests
         await AssertProblem(await nurse.PostAsJsonAsync($"/api/v1/lab/samples/{barcode}/collect", new { }), HttpStatusCode.Conflict);
 
         // Кур'єр: маніфест → IN_TRANSIT → прийом із холодовим ланцюгом
-        var manifest = await Json(await courier.PostAsJsonAsync("/api/v1/lab/logistics/manifests", new { originDepartmentId = DemoDataSeeder.CollectionPoint, destinationDepartmentId = DemoDataSeeder.Dept, courierName = "Ткаченко", temperatureDispatch = 5.0, barcodes = new[] { barcode } }));
+        var manifest = await Json(await courier.PostAsJsonAsync("/api/v1/lab/logistics/manifests", new { originDepartmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode), destinationDepartmentId = _f.DivisionId(DemoDataSeeder.DeptCode), courierName = "Ткаченко", temperatureDispatch = 5.0, barcodes = new[] { barcode } }));
         Assert.Equal("DISPATCHED", manifest["status"]!.GetValue<string>());
         var o2 = await Json(await admin.GetAsync($"/api/v1/lab/orders/{orderId}"));
         Assert.Equal("IN_TRANSIT", o2["status"]!.GetValue<string>());
@@ -254,7 +283,7 @@ public class ApiIntegrationTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/v1/lab/connector/config")).StatusCode);
         var accepted = await Json(await con.PostAsJsonAsync("/api/v1/lab/connector/results", new
         {
-            analyzerId = DemoDataSeeder.Mindray, receivedAt = DateTime.UtcNow, isQc = false,
+            analyzerId = config["analyzers"]!.AsArray().First(a => a!["code"]!.GetValue<string>() == DemoDataSeeder.MindrayCode)!["analyzerId"]!.GetValue<string>(), receivedAt = DateTime.UtcNow, isQc = false,
             results = new object[]
             {
                 new { barcode, analyzerCode = "K", value = "6.9", unit = "mmol/L", flags = "H", measuredAt = DateTime.UtcNow },
