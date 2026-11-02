@@ -55,7 +55,7 @@ public class AuthApiTests
     {
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+        using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
         await f(db);
     }
 
@@ -72,9 +72,9 @@ public class AuthApiTests
             db.Persons.Add(person);
             db.Employees.Add(new OrgEmployee
             {
-                Id = employeeId, PersonId = person.Id, Caption = person.Caption, TenantId = MedLinkDefaults.TenantId, DepartmentId = DemoDataSeeder.Dept,
-                PositionTypeId = MedLinkEnums.PositionDoctors, LabSettings = new LabEmployeeSettings { EmployeeId = employeeId, LabRole = "LAB_ADMIN" },
-                Membership = new IdMembership { Id = employeeId, TenantId = MedLinkDefaults.TenantId, UserId = person.Id }
+                Id = employeeId, PersonId = person.Id, Caption = person.Caption, TenantId = _f.TenantId, DepartmentId = _f.DivisionId(DemoDataSeeder.DeptCode),
+                PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"), LabSettings = new LabEmployeeSettings { EmployeeId = employeeId, LabRole = "LAB_ADMIN" },
+                Membership = new IdMembership { Id = employeeId, TenantId = _f.TenantId, UserId = person.Id }
             });
             for (var i = 0; i < profiles.Length; i++)
             {
@@ -128,7 +128,7 @@ public class AuthApiTests
         {
             Assert.Equal(employeeId, x!["userId"]!.GetValue<string>());
             Assert.Equal(identity, x["userOuterId"]!.GetValue<string>());
-            Assert.Equal(MedLinkDefaults.TenantId, x["organizationId"]!.GetValue<string>());
+            Assert.Equal(_f.TenantId, x["organizationId"]!.GetValue<string>());
             Assert.True(x["isActive"]!.GetValue<bool>());
         });
         Assert.Contains(list, x => x!["profileId"]!.GetValue<string>() == profiles[1].ToString() && x["profileCaption"]!.GetValue<string>() == "Профіль 2");
@@ -271,7 +271,7 @@ public class AuthApiTests
         var c = _f.AsIdentity(LisApiFactory.AdminIdentityUserId);
         var result = await Json(await c.PostAsync("/api/account/try-authenticate/", null));
         Assert.Equal(DemoDataSeeder.Admin, result["userProfileData"]!["userId"]!.GetValue<string>());
-        Assert.Equal(LisApiFactory.AdminProfileId.ToString(), result["userProfileData"]!["profileId"]!.GetValue<string>());
+        Assert.Equal(_f.ProfileId(LabRoles.Admin).ToString(), result["userProfileData"]!["profileId"]!.GetValue<string>());
         var me = await Json(await c.GetAsync("/api/v1/lab/context/me"));
         Assert.Equal(DemoDataSeeder.Admin, me["employee"]!["id"]!.GetValue<string>());
     }
@@ -301,16 +301,16 @@ public class AuthApiTests
                 db.Persons.Add(person);
                 return new OrgEmployee
                 {
-                    Id = id, PersonId = person.Id, Caption = person.Caption, TenantId = MedLinkDefaults.TenantId,
+                    Id = id, PersonId = person.Id, Caption = person.Caption, TenantId = _f.TenantId,
                     DepartmentId = departmentId, PositionTypeId = positionTypeId, RecordState = recordState,
-                    Membership = new IdMembership { Id = id, TenantId = MedLinkDefaults.TenantId, UserId = person.Id }
+                    Membership = new IdMembership { Id = id, TenantId = _f.TenantId, UserId = person.Id }
                 };
             }
             db.Employees.AddRange(
-                Employee(active[0], "Альфа", DemoDataSeeder.Dept, MedLinkEnums.PositionDoctors, RecordStates.Active),
-                Employee(active[1], "Бета", DemoDataSeeder.Dept, MedLinkEnums.PositionOther, RecordStates.Active),
-                Employee(active[2], "Гамма", null, MedLinkEnums.PositionDoctors, RecordStates.Active),
-                Employee(deleted, "Видалений", DemoDataSeeder.Dept, MedLinkEnums.PositionDoctors, RecordStates.Deleted));
+                Employee(active[0], "Альфа", _f.DivisionId(DemoDataSeeder.DeptCode), await db.EnumRecordIdAsync("OrgPositionType", "0002"), RecordStates.Active),
+                Employee(active[1], "Бета", _f.DivisionId(DemoDataSeeder.DeptCode), await db.EnumRecordIdAsync("OrgPositionType", "0001"), RecordStates.Active),
+                Employee(active[2], "Гамма", null, await db.EnumRecordIdAsync("OrgPositionType", "0002"), RecordStates.Active),
+                Employee(deleted, "Видалений", _f.DivisionId(DemoDataSeeder.DeptCode), await db.EnumRecordIdAsync("OrgPositionType", "0002"), RecordStates.Deleted));
             await db.SaveChangesAsync();
         });
         return (marker, active, deleted);
@@ -333,20 +333,21 @@ public class AuthApiTests
         Assert.Equal(active.OrderBy(x => x), Ids(all).OrderBy(x => x));
         Assert.DoesNotContain(deleted, Ids(all));
 
-        string departmentCaption = "", organizationCaption = "", doctorsCaption = "";
+        string departmentCaption = "", organizationCaption = "", doctorsCaption = "", doctorsId = "";
         await Db(async db =>
         {
-            departmentCaption = (await db.Divisions.AsNoTracking().FirstAsync(d => d.Id == DemoDataSeeder.Dept)).Name;
-            organizationCaption = (await db.Tenants.AsNoTracking().FirstAsync(o => o.Id == MedLinkDefaults.TenantId)).Name;
-            doctorsCaption = (await db.EnumRecords.AsNoTracking().FirstAsync(r => r.Id == MedLinkEnums.PositionDoctors)).Caption ?? "";
+            departmentCaption = (await db.Divisions.AsNoTracking().FirstAsync(d => d.Id == _f.DivisionId(DemoDataSeeder.DeptCode))).Name;
+            organizationCaption = (await db.Tenants.AsNoTracking().FirstAsync(o => o.Id == _f.TenantId)).Name;
+            doctorsId = await db.EnumRecordIdAsync("OrgPositionType", "0002");
+            doctorsCaption = (await db.EnumRecords.AsNoTracking().FirstAsync(r => r.Id == doctorsId)).Caption ?? "";
         });
         var alpha = all.AsArray().Single(x => x!["id"]!.GetValue<string>() == active[0])!;
         Assert.Equal(marker + " Альфа", alpha["caption"]!.GetValue<string>());
-        Assert.Equal(DemoDataSeeder.Dept, alpha["departmentId"]!.GetValue<string>());
+        Assert.Equal(_f.DivisionId(DemoDataSeeder.DeptCode), alpha["departmentId"]!.GetValue<string>());
         Assert.Equal(departmentCaption, alpha["departmentCaption"]!.GetValue<string>());
-        Assert.Equal(MedLinkDefaults.TenantId, alpha["organizationId"]!.GetValue<string>());
+        Assert.Equal(_f.TenantId, alpha["organizationId"]!.GetValue<string>());
         Assert.Equal(organizationCaption, alpha["organizationCaption"]!.GetValue<string>());
-        Assert.Equal(MedLinkEnums.PositionDoctors, alpha["positionTypeId"]!.GetValue<string>());
+        Assert.Equal(doctorsId, alpha["positionTypeId"]!.GetValue<string>());
         Assert.Equal(doctorsCaption, alpha["positionTypeCaption"]!.GetValue<string>());
         Assert.Equal(0, alpha["totalRecordCount"]!.GetValue<int>());
         var gamma = all.AsArray().Single(x => x!["id"]!.GetValue<string>() == active[2])!;
@@ -354,9 +355,9 @@ public class AuthApiTests
         Assert.Equal("", gamma["departmentCaption"]!.GetValue<string>());
 
         Assert.Equal(new[] { active[0], active[2] }.OrderBy(x => x),
-            Ids(await Json(await c.GetAsync($"{byCaption}&positionTypeId={MedLinkEnums.PositionDoctors}&unknownParam=1"))).OrderBy(x => x));
+            Ids(await Json(await c.GetAsync($"{byCaption}&positionTypeId={doctorsId}&unknownParam=1"))).OrderBy(x => x));
         Assert.Equal(new[] { active[0], active[1] }.OrderBy(x => x),
-            Ids(await Json(await c.GetAsync($"{byCaption}&departmentId=[{DemoDataSeeder.Dept},{Guid.NewGuid()}]"))).OrderBy(x => x));
+            Ids(await Json(await c.GetAsync($"{byCaption}&departmentId=[{_f.DivisionId(DemoDataSeeder.DeptCode)},{Guid.NewGuid()}]"))).OrderBy(x => x));
         Assert.Equal(new[] { active[1] }, Ids(await Json(await c.GetAsync($"{byCaption}&ID={active[1]}"))));
 
         Assert.Equal(new[] { active[2], active[1], active[0] }, Ids(await Json(await c.GetAsync($"{byCaption}&orderBy=-caption"))));
@@ -382,7 +383,9 @@ public class AuthApiTests
         var item = await Json(await c.GetAsync($"/api/account/users/ext/{active[1]}"));
         Assert.Equal(active[1], item["id"]!.GetValue<string>());
         Assert.Equal(marker + " Бета", item["caption"]!.GetValue<string>());
-        Assert.Equal(MedLinkEnums.PositionOther, item["positionTypeId"]!.GetValue<string>());
+        string otherId = "";
+        await Db(async db => otherId = await db.EnumRecordIdAsync("OrgPositionType", "0001"));
+        Assert.Equal(otherId, item["positionTypeId"]!.GetValue<string>());
 
         foreach (var id in new[] { deleted, Guid.NewGuid().ToString(), Guid.Empty.ToString() })
         {

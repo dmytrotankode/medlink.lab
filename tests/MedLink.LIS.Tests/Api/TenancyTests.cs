@@ -18,7 +18,7 @@ namespace MedLink.LIS.Tests.Api;
 [Collection("api")]
 public class TenancyTests
 {
-    private const string TenantA = MedLinkDefaults.TenantId;
+    private string TenantA => _f.TenantId;
     private const string Migration0002 = "20261022223345_0002_tenancy";
     private readonly LisApiFactory _f;
     public TenancyTests(LisApiFactory f) => _f = f;
@@ -265,7 +265,8 @@ public class TenancyTests
         const string t = "0a100000-0000-4000-8000-000000000001", d1 = "0d100000-0000-4000-8000-000000000001", d2 = "0d100000-0000-4000-8000-000000000002",
             employee = "0e100000-0000-4000-8000-000000000001", employeePerson = "0f100000-0000-4000-8000-000000000001", patientPerson = "0f100000-0000-4000-8000-000000000002",
             card = "0b100000-0000-4000-8000-000000000001", link = "0c100000-0000-4000-8000-000000000001", settings = "0c100000-0000-4000-8000-000000000002",
-            e = MedLinkEnums.EmptyGuid, dt = MedLinkEnums.DeptTypeDiagnostic, pt = MedLinkEnums.PositionDoctors;
+            e = MedLinkEnums.EmptyGuid;
+        string dt = Guid.NewGuid().ToString(), pt = Guid.NewGuid().ToString();
         var owner = TestDatabase.Create(Migration0002);
         try
         {
@@ -442,10 +443,10 @@ public class TenancyTests
         var tenantB = await _f.CreateTenantAsync();
         var adminA = _f.As(DemoDataSeeder.Admin);
         var all = (await Json(await adminA.GetAsync("/api/v1/lab/orders")))["total"]!.GetValue<int>();
-        var inDept = (await Json(await adminA.GetAsync($"/api/v1/lab/orders?departmentId={DemoDataSeeder.Dept}")))["total"]!.GetValue<int>();
+        var inDept = (await Json(await adminA.GetAsync($"/api/v1/lab/orders?departmentId={_f.DivisionId(DemoDataSeeder.DeptCode)}")))["total"]!.GetValue<int>();
         Assert.True(inDept > 0 && inDept < all);
 
-        var restricted = new TestTenant(TenantA, DemoDataSeeder.Dept, UuidV7.New(), "test-user-" + Guid.NewGuid().ToString("N"), tenantB.ProfileId);
+        var restricted = new TestTenant(TenantA, _f.DivisionId(DemoDataSeeder.DeptCode), UuidV7.New(), "test-user-" + Guid.NewGuid().ToString("N"), tenantB.ProfileId);
         using (var scope = _f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
@@ -455,11 +456,11 @@ public class TenancyTests
                 db.Persons.Add(person);
                 db.Employees.Add(new OrgEmployee
                 {
-                    Id = restricted.EmployeeId, PersonId = person.Id, Caption = "Обмежена Підрозділом", DepartmentId = DemoDataSeeder.Dept,
-                    PositionTypeId = MedLinkEnums.PositionDoctors, LabSettings = new LabEmployeeSettings { EmployeeId = restricted.EmployeeId, LabRole = "LAB_ADMIN" },
+                    Id = restricted.EmployeeId, PersonId = person.Id, Caption = "Обмежена Підрозділом", DepartmentId = _f.DivisionId(DemoDataSeeder.DeptCode),
+                    PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"), LabSettings = new LabEmployeeSettings { EmployeeId = restricted.EmployeeId, LabRole = "LAB_ADMIN" },
                     Membership = new IdMembership { Id = restricted.EmployeeId, TenantId = TenantA, UserId = person.Id }
                 });
-                db.MembershipDivisions.Add(new IdMembershipDivision { MembershipId = restricted.EmployeeId, DivisionId = DemoDataSeeder.Dept });
+                db.MembershipDivisions.Add(new IdMembershipDivision { MembershipId = restricted.EmployeeId, DivisionId = _f.DivisionId(DemoDataSeeder.DeptCode) });
                 db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(restricted.EmployeeId), ProfileId = restricted.ProfileId });
                 await db.SaveChangesAsync();
             });
@@ -467,6 +468,6 @@ public class TenancyTests
 
         var client = await _f.AsAsync(restricted);
         Assert.Equal(inDept, (await Json(await client.GetAsync("/api/v1/lab/orders")))["total"]!.GetValue<int>());
-        Assert.Equal(0, (await Json(await client.GetAsync($"/api/v1/lab/orders?departmentId={DemoDataSeeder.CollectionPoint}")))["total"]!.GetValue<int>());
+        Assert.Equal(0, (await Json(await client.GetAsync($"/api/v1/lab/orders?departmentId={_f.DivisionId(DemoDataSeeder.CollectionPointCode)}")))["total"]!.GetValue<int>());
     }
 }

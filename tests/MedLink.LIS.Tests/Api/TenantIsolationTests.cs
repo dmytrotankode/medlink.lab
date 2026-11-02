@@ -16,7 +16,7 @@ namespace MedLink.LIS.Tests.Api;
 
 public class TenantIsolationTests : IClassFixture<LisApiFactory>
 {
-    private const string TenantA = MedLinkDefaults.TenantId;
+    private string TenantA => _f.TenantId;
     private const string Lab = "api/v1/lab/";
 
     private static readonly string[] Endpoints =
@@ -176,14 +176,14 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         return connection;
     }
 
-    private static async Task<string?> ScalarAsync(NpgsqlConnection connection, string sql)
+    private async Task<string?> ScalarAsync(NpgsqlConnection connection, string sql)
     {
         await using var command = new NpgsqlCommand(sql + " ORDER BY 1 LIMIT 1", connection);
         command.Parameters.AddWithValue("a", Guid.Parse(TenantA));
         return (await command.ExecuteScalarAsync())?.ToString();
     }
 
-    private static async Task<List<string>> ColumnAsync(NpgsqlConnection connection, string sql)
+    private async Task<List<string>> ColumnAsync(NpgsqlConnection connection, string sql)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("a", Guid.Parse(TenantA));
@@ -193,12 +193,12 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         return values;
     }
 
-    private static async Task<List<string>> ScopedTablesAsync(NpgsqlConnection connection) => await ColumnAsync(connection, """
+    private async Task<List<string>> ScopedTablesAsync(NpgsqlConnection connection) => await ColumnAsync(connection, """
         SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
         WHERE c.table_schema = 'public' AND c.column_name = 'tenant_id' AND t.table_type = 'BASE TABLE' ORDER BY 1
         """);
 
-    private static async Task<Dictionary<string, string>> FingerprintAsync(NpgsqlConnection connection, List<string> tables)
+    private async Task<Dictionary<string, string>> FingerprintAsync(NpgsqlConnection connection, List<string> tables)
     {
         var result = new Dictionary<string, string>();
         foreach (var table in tables)
@@ -206,7 +206,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         return result;
     }
 
-    private static async Task<HashSet<string>> MarkersAsync(NpgsqlConnection connection, List<string> tables)
+    private async Task<HashSet<string>> MarkersAsync(NpgsqlConnection connection, List<string> tables)
     {
         var markers = new HashSet<string> { TenantA };
         foreach (var table in tables)

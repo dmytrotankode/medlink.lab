@@ -28,9 +28,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MedLink.LIS.Core\MedLink.LIS.Core.csproj" />
-    <ProjectReference Include="..\..\submodules\App.Core\src\Core.Business\Core.Business.csproj" />
-    <ProjectReference Include="..\..\submodules\App.Core\src\Core.Mvc\Core.Mvc.csproj" />
-    <ProjectReference Include="..\..\submodules\App.Core\src\Core.Security\Core.Security.csproj" />
   </ItemGroup>
 
   <!-- Сід-дані: db/seed/*.json вбудовуються як ресурси (працює і в тестах, і в publish) -->

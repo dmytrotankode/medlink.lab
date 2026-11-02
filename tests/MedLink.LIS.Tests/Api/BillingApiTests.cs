@@ -112,12 +112,12 @@ public class BillingApiTests
         using (var scope = _f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-            using var tenantScope = TestTenantScope.Enter(db, MedLinkDefaults.TenantId);
+            using var tenantScope = TestTenantScope.Enter(db, _f.TenantId);
             var program = await db.Payers.Where(p => p.Code == "NSZU-PMG").Select(p => p.MedicalProgramId).FirstAsync();
             db.Referrals.Add(new EheIncomingMedicalReferral
             {
-                RegNumber = number, TenantId = MedLinkDefaults.TenantId, PatientCardId = patient, MedicalReferralCategoryId = MedLinkDefaults.ReferralCategoryLaboratoryId,
-                StatusId = MedLinkEnums.ReferralStatusActive, ProcessingStatusInEhealthId = MedLinkEnums.ProcessingNew, PriorityId = MedLinkEnums.EmptyGuid,
+                RegNumber = number, TenantId = _f.TenantId, PatientCardId = patient, MedicalReferralCategoryId = await db.ReferralCategoryIdAsync(MedLinkDefaults.ReferralCategoryLaboratoryCode),
+                StatusId = await db.EnumRecordIdAsync("MedicalReferralStatus", "active"), ProcessingStatusInEhealthId = await db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new"), PriorityId = MedLinkEnums.EmptyGuid,
                 ExpirationDate = DateTime.UtcNow.AddDays(10), MedicalServiceProgramId = program
             });
             await db.SaveChangesAsync();

@@ -1,4 +1,0 @@
-[submodule "submodules/App.Core"]
-	path = submodules/App.Core
-	url = ../../app.core.git
-	branch = dev
