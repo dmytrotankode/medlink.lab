@@ -52,6 +52,15 @@ public class LabSettings : TenantEntity
         get => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, bool>>(ReportTemplatesJson) ?? new();
         set => ReportTemplatesJson = System.Text.Json.JsonSerializer.Serialize(value);
     }
+
+    [NotMapped]
+    public string DefaultLabelSize => ReportTemplates.TryGetValue("labelSize50x25", out var s) && s ? "50x25" : "30x20";
+
+    [NotMapped]
+    public string ReportPageSize => ReportTemplates.TryGetValue("pageSizeA5", out var a5) && a5 ? "A5" : "A4";
+
+    [NotMapped]
+    public string BarcodeSymbology => ReportTemplates.TryGetValue("symbologyEan13", out var e) && e ? "EAN13" : (ReportTemplates.TryGetValue("symbologyCode39", out var c) && c ? "CODE39" : "Code128");
 }
 
 [Table("lab_numerator")]

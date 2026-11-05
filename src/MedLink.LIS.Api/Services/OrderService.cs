@@ -64,7 +64,9 @@ public sealed class OrderService
             var s = search.Trim();
             q = q.Where(o => o.OrderNumber.Contains(s) || (o.Patient!.Caption != null && o.Patient.Caption.Contains(s))
                              || (o.Patient.Phone != null && o.Patient.Phone.Contains(s)) || (o.Patient.Ipn != null && o.Patient.Ipn.Contains(s))
-                             || o.Samples.Any(sm => sm.Barcode == s));
+                             || o.Samples.Any(sm => sm.Barcode.Contains(s))
+                             || (o.Referral != null && o.Referral.Number.Contains(s))
+                             || (o.PaperReferral != null && o.PaperReferral.PaperReferralNumber.Contains(s)));
         }
         q = paging.Sort?.ToLowerInvariant() switch
         {

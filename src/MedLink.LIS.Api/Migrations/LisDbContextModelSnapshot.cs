@@ -25,6 +25,7 @@ namespace MedLink.LIS.Api.Migrations
             modelBuilder.Entity("Core.Base.Data.SimpleDataDto", b =>
                 {
                     b.Property<string>("Data")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("data");
 
@@ -40,6 +41,7 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnName("id");
 
                     b.Property<string>("Caption")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("caption");
 
@@ -104,6 +106,7 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnName("access_level");
 
                     b.Property<string>("Caption")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("caption");
 
@@ -164,6 +167,7 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnName("access_level");
 
                     b.Property<string>("Caption")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("caption");
 
@@ -215,6 +219,7 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnName("id");
 
                     b.Property<string>("Caption")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("caption");
 
@@ -434,6 +439,7 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnName("id");
 
                     b.Property<string>("Caption")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("caption");
 
@@ -489,6 +495,7 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnName("id");
 
                     b.Property<string>("Caption")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("caption");
 
@@ -651,6 +658,7 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnName("access_type");
 
                     b.Property<string>("Caption")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("caption");
 
@@ -1186,6 +1194,66 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("ehe_incoming_medical_referral");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EheMedicalReferralCategory", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EhealthCode")
+                        .HasColumnType("text")
+                        .HasColumnName("ehealth_code");
+
+                    b.Property<bool>("IsUsedInEhealth")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_used_in_ehealth");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehe_medical_referral_category");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_ehe_medical_referral_category_tenant_id");
+
+                    b.ToTable("ehe_medical_referral_category");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhePaperMedicalReferral", b =>
                 {
                     b.Property<string>("Id")
@@ -1359,61 +1427,28 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
-                    b.Property<Guid?>("DepartmentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("department_id");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<string>("PositionName")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("position_name");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id")
                         .HasName("pk_id_membership");
-
-                    b.HasIndex("DepartmentId")
-                        .HasDatabaseName("ix_id_membership_department_id");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_id_membership_user_id");
 
                     b.HasIndex("TenantId", "UserId")
                         .IsUnique()
@@ -1424,54 +1459,23 @@ namespace MedLink.LIS.Api.Migrations
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.IdMembershipDivision", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<Guid>("MembershipId")
                         .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
+                        .HasColumnName("membership_id");
 
                     b.Property<Guid>("DivisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("division_id");
 
-                    b.Property<Guid>("MembershipId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("membership_id");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
-
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.HasKey("Id")
+                    b.HasKey("MembershipId", "DivisionId")
                         .HasName("pk_id_membership_division");
 
                     b.HasIndex("DivisionId")
                         .HasDatabaseName("ix_id_membership_division_division_id");
-
-                    b.HasIndex("MembershipId")
-                        .HasDatabaseName("ix_id_membership_division_membership_id");
 
                     b.HasIndex("TenantId", "MembershipId", "DivisionId")
                         .IsUnique()
@@ -8676,7 +8680,6 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnName("created_on");
 
                     b.Property<string>("DepartmentTypeId")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("department_type_id");
@@ -8743,16 +8746,6 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(512)")
                         .HasColumnName("address");
 
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
                     b.Property<string>("Edrpou")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -8774,28 +8767,14 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("license_number");
 
-                    b.Property<string>("LogoBase64")
+                    b.Property<string>("LogoUrl")
                         .HasColumnType("text")
-                        .HasColumnName("logo_base64");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
+                        .HasColumnName("logo_url");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("phone");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
 
                     b.HasKey("TenantId")
                         .HasName("pk_tn_requisites");
@@ -8841,59 +8820,28 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
                     b.Property<string>("CriticalityColorsJson")
                         .HasColumnType("text")
-                        .HasColumnName("criticality_colors_json");
+                        .HasColumnName("criticality_color_markers");
 
                     b.Property<string>("DecimalSeparator")
                         .HasMaxLength(1)
                         .HasColumnType("character varying(1)")
                         .HasColumnName("decimal_separator");
 
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
-
                     b.Property<string>("ReportDateFormat")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
-                        .HasColumnName("report_date_format");
+                        .HasColumnName("date_format");
 
                     b.Property<string>("ReportLanguage")
-                        .IsRequired()
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)")
-                        .HasColumnName("report_language");
+                        .HasColumnName("default_form_language");
 
                     b.Property<string>("StatusColorsJson")
                         .HasColumnType("text")
-                        .HasColumnName("status_colors_json");
-
-                    b.Property<string>("TimeZone")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("time_zone");
+                        .HasColumnName("status_color_markers");
 
                     b.HasKey("TenantId")
                         .HasName("pk_tn_settings");
@@ -8910,25 +8858,9 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -8936,9 +8868,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("name");
 
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("time_zone");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -9160,28 +9094,12 @@ namespace MedLink.LIS.Api.Migrations
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.IdMembership", b =>
                 {
-                    b.HasOne("MedLink.LIS.Api.Data.Entities.TnDivision", "Department")
-                        .WithMany()
-                        .HasForeignKey("DepartmentId")
-                        .HasConstraintName("fk_id_membership_department_id");
-
                     b.HasOne("MedLink.LIS.Api.Data.Entities.TnTenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_id_membership_tenant_id");
-
-                    b.HasOne("MedLink.LIS.Api.Data.Entities.CmnPerson", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_id_membership_user_id");
-
-                    b.Navigation("Department");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.IdMembershipDivision", b =>
@@ -10158,8 +10076,6 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasOne("MedLink.LIS.Api.Data.Entities.CmnEnumRecord", "DepartmentType")
                         .WithMany()
                         .HasForeignKey("DepartmentTypeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_tn_division_department_type_id");
 
                     b.HasOne("MedLink.LIS.Api.Data.Entities.TnTenant", null)

@@ -8,6 +8,9 @@ using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Core.Clinical;
 using Microsoft.EntityFrameworkCore;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 
 namespace MedLink.LIS.Api.Services;
 
@@ -20,6 +23,11 @@ public sealed class AnalyticsService
     private readonly LisDbContext _db;
     private readonly IRolePolicy _policy;
     public AnalyticsService(LisDbContext db, IRolePolicy policy) { _db = db; _policy = policy; }
+
+    static AnalyticsService()
+    {
+        QuestPDF.Settings.License = LicenseType.Community;
+    }
 
     private sealed record OrderTat(string OrderId, string OrderNumber, bool Cito, string? ProfileId, string? ProfileName, int SlaHours, TatBreakdown Tat);
 
@@ -202,6 +210,66 @@ public sealed class AnalyticsService
         wb.SaveAs(ms);
         return ms.ToArray();
     }
+
+    public async Task<byte[]> ExportCsvAsync(string report, DateTime? from, DateTime? to)
+    {
+        var rows = await ExportRowsAsync(report, from, to);
+        var csv = string.Join("\r\n", rows.Select(row => string.Join(",", row.Select(EscapeCsv))));
+        return new System.Text.UTF8Encoding(true).GetBytes(csv);
+    }
+
+    public async Task<byte[]> ExportPdfAsync(string report, DateTime? from, DateTime? to)
+    {
+        var rows = await ExportRowsAsync(report, from, to);
+        var columnCount = Math.Max(1, rows.Max(row => row.Length));
+        var document = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4.Landscape());
+                page.Margin(12);
+                page.DefaultTextStyle(style => style.FontSize(8).FontFamily("Lato"));
+                page.Header().PaddingBottom(8).Text($"Звіт лабораторії: {report.ToUpperInvariant()}").FontSize(14).Bold();
+                page.Content().Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        for (var i = 0; i < columnCount; i++) columns.RelativeColumn();
+                    });
+                    table.Header(header =>
+                    {
+                        foreach (var value in rows[0])
+                            header.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text(value).Bold();
+                    });
+                    foreach (var row in rows.Skip(1))
+                    {
+                        for (var i = 0; i < columnCount; i++)
+                            table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Text(i < row.Length ? row[i] : "");
+                    }
+                });
+                page.Footer().AlignCenter().Text(text =>
+                {
+                    text.Span("Сторінка ");
+                    text.CurrentPageNumber();
+                    text.Span(" з ");
+                    text.TotalPages();
+                });
+            });
+        });
+        return document.GeneratePdf();
+    }
+
+    private async Task<List<string[]>> ExportRowsAsync(string report, DateTime? from, DateTime? to)
+    {
+        using var stream = new MemoryStream(await ExportXlsxAsync(report, from, to));
+        using var workbook = new XLWorkbook(stream);
+        var worksheet = workbook.Worksheet(1);
+        var lastColumn = worksheet.LastColumnUsed()?.ColumnNumber() ?? 1;
+        return worksheet.RowsUsed().Select(row => Enumerable.Range(1, lastColumn)
+            .Select(column => row.Cell(column).GetFormattedString()).ToArray()).ToList();
+    }
+
+    private static string EscapeCsv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
 
     public async Task<PagedResult<LabAuditLog>> AuditAsync(string? entity, string? entityId, string? userId, string? action, DateTime? from, DateTime? to, PagingQuery paging)
     {

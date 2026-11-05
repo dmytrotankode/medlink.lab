@@ -8,31 +8,51 @@
           "code": "COLLECTED",
           "name": "Зібрано",
           "isRequired": false,
-          "allowedNext": []
+          "allowedNext": [
+            "RECEIVED",
+            "CENTRIFUGED",
+            "ALIQUOTED",
+            "IN_ANALYSIS",
+            "STORED"
+          ]
         },
         {
           "code": "RECEIVED",
           "name": "Прийнято в лабораторії",
           "isRequired": true,
-          "allowedNext": []
+          "allowedNext": [
+            "CENTRIFUGED",
+            "ALIQUOTED",
+            "IN_ANALYSIS",
+            "STORED"
+          ]
         },
         {
           "code": "CENTRIFUGED",
           "name": "Центрифуговано",
           "isRequired": false,
-          "allowedNext": []
+          "allowedNext": [
+            "ALIQUOTED",
+            "IN_ANALYSIS",
+            "STORED"
+          ]
         },
         {
           "code": "ALIQUOTED",
           "name": "Алікотовано",
           "isRequired": false,
-          "allowedNext": []
+          "allowedNext": [
+            "IN_ANALYSIS",
+            "STORED"
+          ]
         },
         {
           "code": "IN_ANALYSIS",
           "name": "В аналізі",
           "isRequired": false,
-          "allowedNext": []
+          "allowedNext": [
+            "STORED"
+          ]
         },
         {
           "code": "STORED",

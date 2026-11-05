@@ -11,6 +11,13 @@ internal static class TestDatabase
 {
     private const string OwnerUsername = "postgres";
     private const string OwnerPassword = "postgres";
+    private const string TestUserId = "00000000-0000-4000-8000-00000000c001";
+    private const string TestColumnDefaults =
+        "ALTER TABLE tn_tenant ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "';" +
+        "ALTER TABLE tn_settings ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN time_zone SET DEFAULT 'Europe/Kyiv', ALTER COLUMN report_language SET DEFAULT 'uk';" +
+        "ALTER TABLE tn_requisites ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "';" +
+        "ALTER TABLE id_membership ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "';" +
+        "ALTER TABLE id_membership_division ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN id SET DEFAULT '00000000-0000-4000-8000-00000000e001';";
 
     private static readonly string AppConnectionString = new ConfigurationBuilder()
         .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Tests.json"))
@@ -27,6 +34,8 @@ internal static class TestDatabase
         }.ConnectionString;
         using var db = Context(connectionString);
         db.GetService<IMigrator>().Migrate(targetMigration);
+        if (targetMigration == null)
+            db.Database.ExecuteSqlRaw(TestColumnDefaults);
         return connectionString;
     }
 

@@ -166,19 +166,22 @@ public sealed class ReportService
     }
 
     /// <summary>PDF через QuestPDF (шрифт Lato з кирилицею вбудований у бібліотеку). Повертає null, якщо генерація недоступна.</summary>
-    public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null)
+    public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null, string? pageSize = null)
     {
         var m = await BuildModelAsync(orderId, host, variant);
         try
         {
+            var isA5 = (pageSize ?? "").Trim().Equals("A5", StringComparison.OrdinalIgnoreCase)
+                       || (m.Templates.TryGetValue("pageSizeA5", out var a5) && a5);
+
             var doc = Document.Create(container =>
             {
                 container.Page(page =>
                 {
-                    page.Size(PageSizes.A4);
-                    page.Margin(15, Unit.Millimetre);
-                    page.DefaultTextStyle(x => x.FontSize(9.5f).FontFamily("Lato"));
-                    if (m.IsPreliminary) page.Background().AlignCenter().AlignMiddle().Rotate(-25).Text("ПОПЕРЕДНІЙ").FontSize(72).Bold().FontColor("#F5D0D0");
+                    page.Size(isA5 ? PageSizes.A5 : PageSizes.A4);
+                    page.Margin(isA5 ? 10 : 15, Unit.Millimetre);
+                    page.DefaultTextStyle(x => x.FontSize(isA5 ? 8f : 9.5f).FontFamily("Lato"));
+                    if (m.IsPreliminary) page.Background().AlignCenter().AlignMiddle().Rotate(-25).Text("ПОПЕРЕДНІЙ").FontSize(isA5 ? 54 : 72).Bold().FontColor("#F5D0D0");
                     page.Header().Element(c => ComposeHeader(c, m));
                     page.Content().Element(c => ComposeContent(c, m));
                     page.Footer().AlignCenter().Text(t => { t.Span("Сторінка "); t.CurrentPageNumber(); t.Span(" з "); t.TotalPages(); });
@@ -189,6 +192,226 @@ public sealed class ReportService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Генерація PDF недоступна (QuestPDF/Skia)");
+            return null;
+        }
+    }
+
+    public async Task<string> ReferralHtmlAsync(string orderId, string? host)
+    {
+        var order = await _orders.LoadAsync(orderId);
+        var lab = await _db.LabSettingsAsync() ?? new LabSettings();
+        string H(string? s) => WebUtility.HtmlEncode(s ?? "");
+        var refNum = order.Referral?.Number ?? order.PaperReferral?.PaperReferralNumber;
+        var p = order.Patient;
+
+        var sb = new StringBuilder();
+        sb.Append("<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><title>Направлення ").Append(H(order.OrderNumber)).Append("</title>");
+        sb.Append("<style>@page{size:A4;margin:15mm}body{font-family:'Source Sans Pro',Arial,sans-serif;font-size:11pt;color:#212121;margin:0}.hdr{display:flex;justify-content:space-between;border-bottom:3px solid #4274A7;padding-bottom:8px}.meta{display:flex;justify-content:space-between;margin:10px 0;font-size:10pt}table{width:100%;border-collapse:collapse;margin-top:8px}th{background:#eef3f9;border:1px solid #bbb;padding:4px 6px;text-align:left;font-size:10pt}td{border:1px solid #bbb;padding:4px 6px}.foot{margin-top:20px;display:flex;justify-content:space-between}</style></head><body>");
+        sb.Append($"<div class=\"hdr\"><div><h1 style=\"margin:0;font-size:15pt;color:#4274A7\">{H(lab.Name)}</h1><div style=\"font-size:9pt;color:#555\">{H(lab.Address)} · Тел.: {H(lab.Phone)}</div></div></div>");
+        sb.Append($"<h2 style=\"text-align:center;margin:12px 0 6px;font-size:14pt\">НАПРАВЛЕННЯ НА ЛАБОРАТОРНІ ДОСЛІДЖЕННЯ № {H(order.OrderNumber)}</h2>");
+        if (!string.IsNullOrEmpty(refNum)) sb.Append($"<div style=\"text-align:center;font-size:10pt;color:#555\">Електронне/паперове направлення: <b>{H(refNum)}</b></div>");
+
+        sb.Append("<div class=\"meta\"><table>");
+        sb.Append($"<tr><td><b>Пацієнт:</b></td><td>{H(p?.Caption)}</td><td><b>Дата нар.:</b></td><td>{(p?.Birthday?.ToString("dd.MM.yyyy") ?? "—")} ({Age(p, order.OrderDatetime)})</td></tr>");
+        sb.Append($"<tr><td><b>Стать:</b></td><td>{(p?.Gender == "M" ? "чоловіча" : p?.Gender == "F" ? "жіноча" : "—")}</td><td><b>Телефон:</b></td><td>{H(p?.Phone ?? "—")}</td></tr>");
+        sb.Append($"<tr><td><b>Лікар:</b></td><td>{H(order.Doctor?.Caption ?? "—")}</td><td><b>Відділення:</b></td><td>{H(order.Department?.Name ?? "—")}</td></tr>");
+        if (!string.IsNullOrEmpty(order.Icd10Code)) sb.Append($"<tr><td><b>Діагноз МКХ-10:</b></td><td colspan=\"3\">{H(order.Icd10Code)}</td></tr>");
+        sb.Append("</table></div>");
+
+        sb.Append("<h3>Призначені проби та біоматеріали</h3><table><tr><th>Штрихкод</th><th>Пробірка / Контейнер</th><th>Біоматеріал</th><th>Статус</th></tr>");
+        foreach (var s in order.Samples)
+            sb.Append($"<tr><td><b>{H(s.Barcode)}</b></td><td>{H(s.TubeType?.Name)}</td><td>{H(s.BiomaterialType?.Name)}</td><td>{H(s.Status)}</td></tr>");
+        sb.Append("</table>");
+
+        sb.Append("<h3>Перелік досліджень</h3><table><tr><th>Код</th><th>Дослідження</th><th>Профіль</th></tr>");
+        foreach (var t in order.Tests.OrderBy(x => x.DisplayOrder))
+            sb.Append($"<tr><td>{H(t.TestCode)}</td><td>{H(t.TestName)}</td><td>{H(t.Profile?.Name ?? "—")}</td></tr>");
+        sb.Append("</table>");
+
+        sb.Append("<div style=\"margin-top:14px;padding:8px;background:#f9f9f9;border:1px solid #ddd;font-size:9pt\"><b>Пам'ятка пацієнту:</b> Більшість аналізів крові здаються натще (8-12 годин голодування). За добу виключити жирну їжу, алкоголь та фізичні навантаження.</div>");
+        sb.Append($"<div class=\"foot\"><div><b>Направлення сформовано:</b> {order.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm}</div><div><b>Підпис лікаря / реєстратора:</b> ____________________</div></div>");
+        sb.Append("</body></html>");
+        return sb.ToString();
+    }
+
+    public async Task<byte[]?> ReferralPdfAsync(string orderId, string? host)
+    {
+        var order = await _orders.LoadAsync(orderId);
+        var lab = await _db.LabSettingsAsync() ?? new LabSettings();
+        var p = order.Patient;
+        var refNum = order.Referral?.Number ?? order.PaperReferral?.PaperReferralNumber;
+        var baseUrl = (_config["Lab:PublicBaseUrl"] ?? (host != null ? $"http://{host}" : "http://localhost:5055")).TrimEnd('/');
+        var token = order.VerifyToken ?? _state.VerifyToken(order.Id, order.ReleasedAt ?? order.CompletedAt ?? order.OrderDatetime);
+        var qrSvg = QrSvg.Render($"{baseUrl}/verify/{token}", 3, 2);
+
+        try
+        {
+            var doc = Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(12, Unit.Millimetre);
+                    page.DefaultTextStyle(x => x.FontSize(9f).FontFamily("Lato"));
+
+                    page.Header().Column(col =>
+                    {
+                        col.Item().BorderBottom(2).BorderColor("#4274A7").PaddingBottom(4).Row(r =>
+                        {
+                            r.RelativeItem().Column(cc =>
+                            {
+                                cc.Item().Text(lab.Name).FontSize(13).Bold().FontColor("#4274A7");
+                                cc.Item().Text($"{lab.Address}  ·  Тел.: {lab.Phone}").FontSize(8).FontColor("#555");
+                            });
+                            r.ConstantItem(60).Svg(qrSvg);
+                        });
+                        col.Item().PaddingTop(6).AlignCenter().Text($"НАПРАВЛЕННЯ НА ЛАБОРАТОРНІ ДОСЛІДЖЕННЯ № {order.OrderNumber}").FontSize(12).Bold();
+                        if (!string.IsNullOrEmpty(refNum))
+                            col.Item().AlignCenter().Text($"Е-направлення: {refNum}").FontSize(8.5f).FontColor("#555");
+                    });
+
+                    page.Content().PaddingTop(6).Column(col =>
+                    {
+                        col.Item().Border(0.5f).BorderColor("#bbb").Padding(5).Row(r =>
+                        {
+                            r.RelativeItem().Column(cc =>
+                            {
+                                cc.Item().Text(t => { t.Span("Пацієнт: ").Bold(); t.Span(p?.Caption ?? "—"); });
+                                cc.Item().Text(t => { t.Span("Дата народження: ").Bold(); t.Span($"{p?.Birthday:dd.MM.yyyy} ({Age(p, order.OrderDatetime)}), стать: {(p?.Gender == "M" ? "чоловіча" : p?.Gender == "F" ? "жіноча" : "—")}"); });
+                                cc.Item().Text(t => { t.Span("Телефон: ").Bold(); t.Span(p?.Phone ?? "—"); });
+                            });
+                            r.RelativeItem().Column(cc =>
+                            {
+                                cc.Item().Text(t => { t.Span("Дата створення: ").Bold(); t.Span($"{order.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm}"); });
+                                cc.Item().Text(t => { t.Span("Лікар: ").Bold(); t.Span(order.Doctor?.Caption ?? "—"); });
+                                cc.Item().Text(t => { t.Span("Відділення: ").Bold(); t.Span(order.Department?.Name ?? "—"); });
+                                if (!string.IsNullOrEmpty(order.Icd10Code))
+                                    cc.Item().Text(t => { t.Span("МКХ-10: ").Bold(); t.Span(order.Icd10Code); });
+                            });
+                        });
+
+                        col.Item().PaddingTop(8).Text("Призначені проби та маркування:").Bold();
+                        col.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cd => { cd.RelativeColumn(2.5f); cd.RelativeColumn(2.5f); cd.RelativeColumn(2f); cd.RelativeColumn(3f); });
+                            table.Header(h =>
+                            {
+                                h.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text("Штрихкод").Bold();
+                                h.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text("Пробірка").Bold();
+                                h.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text("Біоматеріал").Bold();
+                                h.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text("Зразок штрихкоду").Bold();
+                            });
+                            foreach (var s in order.Samples)
+                            {
+                                table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Text(s.Barcode).Bold();
+                                table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Text(s.TubeType?.Name ?? "—");
+                                table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Text(s.BiomaterialType?.Name ?? "—");
+                                var svg = TubeBarcodeGenerator.RenderSvg(s.Barcode, null, 24, 1, false);
+                                table.Cell().Border(0.5f).BorderColor("#bbb").Padding(2).Height(8, Unit.Millimetre).Svg(svg);
+                            }
+                        });
+
+                        col.Item().PaddingTop(8).Text("Перелік призначених досліджень:").Bold();
+                        col.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cd => { cd.RelativeColumn(1.5f); cd.RelativeColumn(4f); cd.RelativeColumn(3f); });
+                            table.Header(h =>
+                            {
+                                h.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text("Код").Bold();
+                                h.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text("Дослідження").Bold();
+                                h.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text("Профіль / Група").Bold();
+                            });
+                            foreach (var t in order.Tests.OrderBy(x => x.DisplayOrder))
+                            {
+                                table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Text(t.TestCode);
+                                table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Text(t.TestName);
+                                table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Text(t.Profile?.Name ?? "Окреме дослідження");
+                            }
+                        });
+
+                        col.Item().PaddingTop(10).Background("#f8f9fa").Border(0.5f).BorderColor("#ddd").Padding(5).Column(cc =>
+                        {
+                            cc.Item().Text("Пам'ятка пацієнту щодо підготовки:").Bold().FontSize(8.5f);
+                            cc.Item().Text("• Здавати кров рекомендується вранці натщесерце (після 8-12 годин нічного голодування).").FontSize(8f);
+                            cc.Item().Text("• За 24 години уникати жирної їжі, алкоголю, важких фізичних навантажень.").FontSize(8f);
+                            cc.Item().Text("• До забору крові дозволяється випити невелику кількість негазованої чистої води.").FontSize(8f);
+                        });
+
+                        col.Item().PaddingTop(16).Row(r =>
+                        {
+                            r.RelativeItem().Text($"Дата направлення: {order.OrderDatetime.ToLocalTime():dd.MM.yyyy}").FontSize(8.5f);
+                            r.RelativeItem().AlignRight().Text("Підпис лікаря / реєстратора: ____________").FontSize(8.5f);
+                        });
+                    });
+
+                    page.Footer().AlignCenter().Text(t => { t.Span("Сторінка "); t.CurrentPageNumber(); t.Span(" з "); t.TotalPages(); });
+                });
+            });
+            return doc.GeneratePdf();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Генерація PDF направлення недоступна");
+            return null;
+        }
+    }
+
+    public async Task<byte[]?> BarcodesPdfAsync(string orderId)
+    {
+        var order = await _orders.LoadAsync(orderId);
+        try
+        {
+            var doc = Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(12, Unit.Millimetre);
+                    page.DefaultTextStyle(x => x.FontSize(9f).FontFamily("Lato"));
+
+                    page.Header().BorderBottom(1).BorderColor("#ccc").PaddingBottom(4).Row(r =>
+                    {
+                        r.RelativeItem().Text($"АРКУШ ШТРИХКОДІВ ДО ЗАМОВЛЕННЯ № {order.OrderNumber}").FontSize(12).Bold();
+                        r.AutoItem().Text($"Пацієнт: {order.Patient?.Caption}").FontSize(9.5f);
+                    });
+
+                    page.Content().PaddingTop(10).Table(table =>
+                    {
+                        table.ColumnsDefinition(cd =>
+                        {
+                            cd.RelativeColumn();
+                            cd.RelativeColumn();
+                        });
+
+                        foreach (var s in order.Samples)
+                        {
+                            table.Cell().Border(0.5f).BorderColor("#aaa").Padding(8).Column(col =>
+                            {
+                                col.Item().Row(r =>
+                                {
+                                    r.RelativeItem().Text(s.TubeType?.Name ?? "Пробірка").Bold().FontSize(10f);
+                                    r.AutoItem().Text(s.BiomaterialType?.Name ?? "").FontSize(8f);
+                                });
+                                var svg = TubeBarcodeGenerator.RenderSvg(s.Barcode, null, 40, 2, false);
+                                col.Item().PaddingVertical(4).Height(14, Unit.Millimetre).Svg(svg);
+                                col.Item().Row(r =>
+                                {
+                                    r.RelativeItem().Text(s.Barcode).Bold().FontSize(11f);
+                                    r.AutoItem().Text($"Замовлення №{order.OrderNumber}").FontSize(8f);
+                                });
+                                col.Item().Text(order.Patient?.Caption ?? "").FontSize(8.5f);
+                            });
+                        }
+                    });
+
+                    page.Footer().AlignCenter().Text(t => { t.Span("Сторінка "); t.CurrentPageNumber(); t.Span(" з "); t.TotalPages(); });
+                });
+            });
+            return doc.GeneratePdf();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Генерація PDF штрихкодів недоступна");
             return null;
         }
     }

@@ -16,10 +16,13 @@ public sealed class LabelDto
     public string Zpl { get; set; } = "";
     public string Svg { get; set; } = "";
     public string PatientName { get; set; } = "";
+    public DateTime? PatientBirthDate { get; set; }
     public string Tube { get; set; } = "";
     public string? TubeColor { get; set; }
     public string OrderNumber { get; set; } = "";
+    public string? ReferralNumber { get; set; }
     public DateTime? CollectedAt { get; set; }
+    public string? Symbology { get; set; }
     public List<string> TestCodes { get; set; } = new();
 }
 
@@ -33,15 +36,18 @@ public sealed class SampleService
     private readonly INumeratorService _numerators;
     private readonly OrderService _orders;
     private readonly SectionJournalService _journal;
+    private readonly LabelPdfService _labelPdf;
 
-    public SampleService(LisDbContext db, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, INumeratorService numerators, OrderService orders, SectionJournalService journal)
+    public SampleService(LisDbContext db, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, INumeratorService numerators, OrderService orders, SectionJournalService journal, LabelPdfService labelPdf)
     {
-        _db = db; _audit = audit; _policy = policy; _current = current; _state = state; _numerators = numerators; _orders = orders; _journal = journal;
+        _db = db; _audit = audit; _policy = policy; _current = current; _state = state; _numerators = numerators; _orders = orders; _journal = journal; _labelPdf = labelPdf;
     }
 
     private IQueryable<LabOrderSample> Query() => _db.Samples
         .Include(s => s.TubeType).Include(s => s.BiomaterialType).Include(s => s.LabSection)
         .Include(s => s.Order).ThenInclude(o => o!.Patient)
+        .Include(s => s.Order).ThenInclude(o => o!.Referral)
+        .Include(s => s.Order).ThenInclude(o => o!.PaperReferral)
         .Include(s => s.Order).ThenInclude(o => o!.Tests);
 
     public async Task<LabOrderSample> LoadByBarcodeAsync(string barcode)
@@ -243,13 +249,21 @@ public sealed class SampleService
         var patientName = sample.Order?.Patient?.Caption ?? "";
         var tube = sample.TubeType?.Name ?? "";
         var at = sample.CollectedAt ?? sample.Order?.OrderDatetime ?? DateTime.UtcNow;
+        var referralNumber = sample.Order?.Referral?.Number ?? sample.Order?.PaperReferral?.PaperReferralNumber;
+        var sym = TubeBarcodeGenerator.DefaultSymbology;
         return new LabelDto
         {
             Barcode = sample.Barcode,
-            Zpl = ZplLabelBuilder.Build(sample.Barcode, patientName, tube, at.ToLocalTime(), sample.Order?.OrderNumber),
-            Svg = Code128Svg.Render(sample.Barcode),
-            PatientName = patientName, Tube = tube, TubeColor = sample.TubeType?.ColorCode, OrderNumber = sample.Order?.OrderNumber ?? "",
+            Zpl = ZplLabelBuilder.Build(sample.Barcode, patientName, tube, at.ToLocalTime(), sample.Order?.OrderNumber, referralNumber, sym),
+            Svg = TubeBarcodeGenerator.RenderSvg(sample.Barcode, sym),
+            PatientName = patientName,
+            PatientBirthDate = sample.Order?.Patient?.Birthday,
+            Tube = tube,
+            TubeColor = sample.TubeType?.ColorCode,
+            OrderNumber = sample.Order?.OrderNumber ?? "",
+            ReferralNumber = referralNumber,
             CollectedAt = sample.CollectedAt,
+            Symbology = sym,
             TestCodes = sample.Order?.Tests.Where(t => t.SampleId == sample.Id).Select(t => t.TestCode).ToList() ?? new()
         };
     }
@@ -261,5 +275,17 @@ public sealed class SampleService
         var samples = await Query().AsNoTracking().Where(s => s.OrderId == orderId).OrderBy(s => s.GroupNumb).ToListAsync();
         if (samples.Count == 0 && !await _db.Orders.AnyAsync(o => o.Id == orderId)) throw NotFoundException.For("Замовлення", orderId);
         return samples.Select(BuildLabel).ToList();
+    }
+
+    public async Task<byte[]> LabelPdfAsync(string barcode, string? size = null)
+    {
+        var label = await LabelAsync(barcode);
+        return _labelPdf.GenerateLabelsPdf(new[] { label }, size);
+    }
+
+    public async Task<byte[]> LabelsPdfForOrderAsync(string orderId, string? size = null)
+    {
+        var labels = await LabelsForOrderAsync(orderId);
+        return _labelPdf.GenerateLabelsPdf(labels, size);
     }
 }

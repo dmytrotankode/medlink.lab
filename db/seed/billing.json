@@ -85,7 +85,18 @@
         "PROF_LIPID": 350,
         "PROF_URINE": 160
       },
-      "packages": []
+      "packages": [
+        {
+          "code": "UNIQA-CHECKUP",
+          "name": "Check-up УНІКА",
+          "price": 700,
+          "members": [
+            "PROF_CBC",
+            "PROF_LIPID",
+            "PROF_URINE"
+          ]
+        }
+      ]
     },
     {
       "code": "INGO",
@@ -96,7 +107,17 @@
         "PROF_THYROID": 330,
         "PROF_URINE": 115
       },
-      "packages": []
+      "packages": [
+        {
+          "code": "INGO-THYROID",
+          "name": "Щитоподібна залоза ІНГО",
+          "price": 420,
+          "members": [
+            "PROF_THYROID",
+            "PROF_URINE"
+          ]
+        }
+      ]
     },
     {
       "code": "NSZU",
@@ -106,7 +127,16 @@
       "items": {
         "PROF_CBC": 250
       },
-      "packages": []
+      "packages": [
+        {
+          "code": "NSZU-CBC",
+          "name": "Загальний аналіз крові за ПМГ",
+          "price": 250,
+          "members": [
+            "PROF_CBC"
+          ]
+        }
+      ]
     },
     {
       "code": "CLINIC-ZD",
@@ -118,24 +148,48 @@
         "VITD": 360,
         "GLU": 40
       },
-      "packages": []
+      "packages": [
+        {
+          "code": "ZD-CHECKUP",
+          "name": "Check-up клініки «Здоров'я»",
+          "price": 560,
+          "members": [
+            "PROF_CBC",
+            "VITD",
+            "GLU"
+          ]
+        }
+      ]
     }
   ],
   "payers": [
     {
       "code": "PATIENT",
       "name": "Пацієнт (каса)",
+      "organizationName": "Фізична особа",
       "kind": "PATIENT",
       "priceListCode": "RETAIL",
-      "coveragePct": 0
+      "coveragePct": 0,
+      "franchiseAmount": 0,
+      "requiresPolicy": false,
+      "requiresAuthorization": false,
+      "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
+      "contractNumber": "PAT-2026",
+      "contractValidTo": "2035-12-31T00:00:00Z"
     },
     {
       "code": "NSZU-PMG",
       "name": "НСЗУ — програма медичних гарантій",
+      "organizationName": "Національна служба здоров'я України",
       "kind": "NSZU",
       "priceListCode": "NSZU",
       "coveragePct": 100,
-      "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001"
+      "franchiseAmount": 0,
+      "requiresPolicy": false,
+      "requiresAuthorization": false,
+      "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
+      "contractNumber": "NSZU-2026",
+      "contractValidTo": "2035-12-31T00:00:00Z"
     },
     {
       "code": "UNIQA-GOLD",
@@ -144,7 +198,10 @@
       "kind": "INSURANCE",
       "priceListCode": "UNIQA",
       "coveragePct": 90,
+      "franchiseAmount": 0,
       "requiresPolicy": true,
+      "requiresAuthorization": false,
+      "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
       "contractNumber": "UQ-2026",
       "contractValidTo": "2035-12-31T00:00:00Z"
     },
@@ -156,7 +213,9 @@
       "priceListCode": "INGO",
       "coveragePct": 100,
       "franchiseAmount": 150,
+      "requiresPolicy": false,
       "requiresAuthorization": true,
+      "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
       "contractNumber": "INGO-2026",
       "contractValidTo": "2035-12-31T00:00:00Z"
     },
@@ -167,6 +226,10 @@
       "kind": "CLINIC",
       "priceListCode": "CLINIC-ZD",
       "coveragePct": 100,
+      "franchiseAmount": 0,
+      "requiresPolicy": false,
+      "requiresAuthorization": false,
+      "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
       "contractNumber": "ZD-2026",
       "contractValidTo": "2035-12-31T00:00:00Z"
     }

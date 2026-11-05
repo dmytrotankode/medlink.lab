@@ -71,7 +71,7 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Identity:IntrospectionClientSecret", "test-only-secret");
         builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:DefaultConnection"] = TestDatabase.App(_connectionString),
+            ["ConnectionStrings:DefaultConnection"] = TestDatabase.App(_connectionString) + ";Options=-c app.tenant_id=00000000-0000-4000-8000-00000000b001",
             ["Lab:SeedDemoData"] = "true",
             ["Lab:PublicBaseUrl"] = "http://localhost:5055",
             ["Logging:LogLevel:Default"] = "Warning"
@@ -135,7 +135,7 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
             {
                 Id = tenant.EmployeeId, PersonId = person.Id, Caption = person.Caption, DepartmentId = tenant.DepartmentId,
                 PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"), LabSettings = new LabEmployeeSettings { EmployeeId = tenant.EmployeeId, LabRole = labRole },
-                Membership = new IdMembership { Id = tenant.EmployeeId, TenantId = tenant.TenantId, UserId = person.Id }
+                Membership = new IdMembership { Id = tenant.EmployeeId, TenantId = tenant.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
             });
             db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(tenant.EmployeeId), ProfileId = tenant.ProfileId });
             await db.SaveChangesAsync();

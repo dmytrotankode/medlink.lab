@@ -15,7 +15,10 @@
     "normHigh": 5.9,
     "critLow": 2.8,
     "critHigh": 25,
-    "unit": "ммоль/л"
+    "unit": "ммоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "GLU-1",
@@ -52,9 +55,12 @@
     "isAge": false,
     "normLow": 62,
     "normHigh": 106,
-    "critLow": null,
+    "critLow": 20,
     "critHigh": 700,
-    "unit": "мкмоль/л"
+    "unit": "мкмоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "CREAT-3",
@@ -70,9 +76,12 @@
     "isAge": false,
     "normLow": 44,
     "normHigh": 80,
-    "critLow": null,
+    "critLow": 20,
     "critHigh": 700,
-    "unit": "мкмоль/л"
+    "unit": "мкмоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "UREA-4",
@@ -88,9 +97,12 @@
     "isAge": false,
     "normLow": 2.5,
     "normHigh": 8.3,
-    "critLow": null,
+    "critLow": 1.0,
     "critHigh": 40,
-    "unit": "ммоль/л"
+    "unit": "ммоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "ALT-5",
@@ -106,9 +118,12 @@
     "isAge": false,
     "normLow": 0,
     "normHigh": 41,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "Од/л"
+    "critLow": 0,
+    "critHigh": 1000,
+    "unit": "Од/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "AST-6",
@@ -124,9 +139,12 @@
     "isAge": false,
     "normLow": 0,
     "normHigh": 40,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "Од/л"
+    "critLow": 0,
+    "critHigh": 1000,
+    "unit": "Од/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "BIL_TOT-7",
@@ -142,9 +160,12 @@
     "isAge": false,
     "normLow": 3.4,
     "normHigh": 20.5,
-    "critLow": null,
+    "critLow": 0,
     "critHigh": 300,
-    "unit": "мкмоль/л"
+    "unit": "мкмоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "PROT_TOT-8",
@@ -160,9 +181,12 @@
     "isAge": false,
     "normLow": 64,
     "normHigh": 83,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "г/л"
+    "critLow": 40,
+    "critHigh": 100,
+    "unit": "г/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "CHOL-9",
@@ -178,9 +202,12 @@
     "isAge": false,
     "normLow": 0,
     "normHigh": 5.2,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "ммоль/л"
+    "critLow": 0,
+    "critHigh": 13,
+    "unit": "ммоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "HDL-10",
@@ -196,9 +223,12 @@
     "isAge": false,
     "normLow": 1.0,
     "normHigh": 3.0,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "ммоль/л"
+    "critLow": 0.4,
+    "critHigh": 5,
+    "unit": "ммоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "LDL-11",
@@ -214,9 +244,12 @@
     "isAge": false,
     "normLow": 0,
     "normHigh": 3.0,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "ммоль/л"
+    "critLow": 0,
+    "critHigh": 8,
+    "unit": "ммоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "TG-12",
@@ -232,9 +265,12 @@
     "isAge": false,
     "normLow": 0,
     "normHigh": 1.7,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "ммоль/л"
+    "critLow": 0,
+    "critHigh": 11.3,
+    "unit": "ммоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "K-13",
@@ -252,7 +288,10 @@
     "normHigh": 5.1,
     "critLow": 2.8,
     "critHigh": 6.5,
-    "unit": "ммоль/л"
+    "unit": "ммоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "NA-14",
@@ -270,7 +309,10 @@
     "normHigh": 145,
     "critLow": 120,
     "critHigh": 160,
-    "unit": "ммоль/л"
+    "unit": "ммоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "WBC-15",
@@ -288,7 +330,10 @@
     "normHigh": 9.0,
     "critLow": 1.5,
     "critHigh": 30,
-    "unit": "10^9/л"
+    "unit": "10^9/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "WBC-16",
@@ -306,7 +351,10 @@
     "normHigh": 14.5,
     "critLow": 1.5,
     "critHigh": 30,
-    "unit": "10^9/л"
+    "unit": "10^9/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "HGB-17",
@@ -323,8 +371,11 @@
     "normLow": 130,
     "normHigh": 170,
     "critLow": 70,
-    "critHigh": null,
-    "unit": "г/л"
+    "critHigh": 200,
+    "unit": "г/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "HGB-18",
@@ -341,8 +392,11 @@
     "normLow": 120,
     "normHigh": 150,
     "critLow": 70,
-    "critHigh": null,
-    "unit": "г/л"
+    "critHigh": 200,
+    "unit": "г/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "RBC-19",
@@ -358,9 +412,12 @@
     "isAge": false,
     "normLow": 3.8,
     "normHigh": 5.5,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "10^12/л"
+    "critLow": 2.0,
+    "critHigh": 7.0,
+    "unit": "10^12/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "PLT-20",
@@ -378,7 +435,10 @@
     "normHigh": 400,
     "critLow": 20,
     "critHigh": 1000,
-    "unit": "10^9/л"
+    "unit": "10^9/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "PT-21",
@@ -394,9 +454,12 @@
     "isAge": false,
     "normLow": 11,
     "normHigh": 15,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "с"
+    "critLow": 8,
+    "critHigh": 30,
+    "unit": "с",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "INR-22",
@@ -412,9 +475,12 @@
     "isAge": false,
     "normLow": 0.8,
     "normHigh": 1.2,
-    "critLow": null,
+    "critLow": 0.5,
     "critHigh": 5,
-    "unit": ""
+    "unit": "відн. од.",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "APTT-23",
@@ -430,9 +496,12 @@
     "isAge": false,
     "normLow": 25,
     "normHigh": 37,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "с"
+    "critLow": 15,
+    "critHigh": 75,
+    "unit": "с",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "FIBRINOGEN-24",
@@ -448,9 +517,12 @@
     "isAge": false,
     "normLow": 2.0,
     "normHigh": 4.0,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "г/л"
+    "critLow": 0.8,
+    "critHigh": 8,
+    "unit": "г/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "PSA-25",
@@ -466,9 +538,12 @@
     "isAge": false,
     "normLow": 0,
     "normHigh": 4.0,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "нг/мл"
+    "critLow": 0,
+    "critHigh": 100,
+    "unit": "нг/мл",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "FPSA-26",
@@ -484,9 +559,12 @@
     "isAge": false,
     "normLow": 0,
     "normHigh": 1.0,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "нг/мл"
+    "critLow": 0,
+    "critHigh": 20,
+    "unit": "нг/мл",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "TSH-27",
@@ -502,9 +580,12 @@
     "isAge": false,
     "normLow": 0.4,
     "normHigh": 4.0,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "мМО/л"
+    "critLow": 0.01,
+    "critHigh": 100,
+    "unit": "мМО/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "TSH-28",
@@ -520,8 +601,8 @@
     "isAge": false,
     "normLow": 0.1,
     "normHigh": 3.0,
-    "critLow": null,
-    "critHigh": null,
+    "critLow": 0.01,
+    "critHigh": 100,
     "unit": "мМО/л",
     "isPregnancy": true,
     "pregnancyWeekFrom": 1,
@@ -541,9 +622,12 @@
     "isAge": false,
     "normLow": 9.0,
     "normHigh": 22.0,
-    "critLow": null,
-    "critHigh": null,
-    "unit": "пмоль/л"
+    "critLow": 3,
+    "critHigh": 60,
+    "unit": "пмоль/л",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "U_SG-30",
@@ -559,9 +643,12 @@
     "isAge": false,
     "normLow": 1.005,
     "normHigh": 1.03,
-    "critLow": null,
-    "critHigh": null,
-    "unit": ""
+    "critLow": 1.0,
+    "critHigh": 1.06,
+    "unit": "г/мл",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   },
   {
     "id": "U_PH-31",
@@ -577,8 +664,11 @@
     "isAge": false,
     "normLow": 5.0,
     "normHigh": 8.0,
-    "critLow": null,
-    "critHigh": null,
-    "unit": ""
+    "critLow": 4.0,
+    "critHigh": 9.0,
+    "unit": "од. pH",
+    "isPregnancy": false,
+    "pregnancyWeekFrom": 1,
+    "pregnancyWeekTo": 40
   }
 ]

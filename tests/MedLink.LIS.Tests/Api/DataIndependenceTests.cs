@@ -67,12 +67,12 @@ public class DataIndependenceTests
     public void Permission_catalog_maps_every_operation_to_130_docx_form_codes()
     {
         var operations = ApplicationOperations.GetDeclaredOperations().Select(o => o.OperationName).ToList();
-        Assert.Equal(150, operations.Count);
-        Assert.Equal(150, PermissionCatalog.CodeByOperation.Count);
+        Assert.Equal(151, operations.Count);
+        Assert.Equal(151, PermissionCatalog.CodeByOperation.Count);
         Assert.All(operations, o => Assert.True(PermissionCatalog.CodeByOperation.ContainsKey(o), o));
         var permissions = PermissionCatalog.Permissions().ToList();
-        Assert.Equal(130, permissions.Count);
-        Assert.Equal(130, permissions.Select(p => p.Code).Distinct().Count());
+        Assert.Equal(131, permissions.Count);
+        Assert.Equal(131, permissions.Select(p => p.Code).Distinct().Count());
         Assert.All(permissions, p => Assert.Matches(new Regex("^[a-z_]+(\\.[a-z_]+)+$"), p.Code));
         Assert.All(permissions, p => Assert.InRange(p.Caption.Length, 1, 512));
         Assert.All(DocxCodes, c => Assert.Contains(c, permissions.Select(p => p.Code)));
@@ -88,13 +88,13 @@ public class DataIndependenceTests
             Assert.True(roleSets.Count == 1, $"{group.Key}: {string.Join(" / ", roleSets)}");
         });
         var rights = security.LabRoles.ToDictionary(r => r.Code, r => security.OperationsOf(r.Code).Select(o => PermissionCatalog.CodeByOperation[o]).ToHashSet());
-        Assert.Equal(130, rights["LAB_ADMIN"].Count);
-        Assert.Equal(93, rights["LAB_DOCTOR"].Count);
-        Assert.Equal(66, rights["LAB_TECHNICIAN"].Count);
-        Assert.Equal(25, rights["PHLEBOTOMIST"].Count);
+        Assert.Equal(131, rights["LAB_ADMIN"].Count);
+        Assert.Equal(94, rights["LAB_DOCTOR"].Count);
+        Assert.Equal(67, rights["LAB_TECHNICIAN"].Count);
+        Assert.Equal(26, rights["PHLEBOTOMIST"].Count);
         Assert.Equal(27, rights["REGISTRAR"].Count);
-        Assert.Equal(14, rights["LOGISTICS_COURIER"].Count);
-        Assert.Equal(355, rights.Values.Sum(r => r.Count));
+        Assert.Equal(15, rights["LOGISTICS_COURIER"].Count);
+        Assert.Equal(360, rights.Values.Sum(r => r.Count));
         Assert.Equal(security.OperationRoles[nameof(ApplicationOperations.ResultsRead)].OrderBy(r => r), security.OperationRoles[nameof(ApplicationOperations.OrderPrintReport)].OrderBy(r => r));
     }
 
@@ -195,7 +195,7 @@ public class DataIndependenceTests
             female = "0b200000-0000-4000-8000-000000000001", male = "0b200000-0000-4000-8000-000000000002", other = "0b200000-0000-4000-8000-000000000003",
             payer = "0c200000-0000-4000-8000-000000000001", policy = "0c200000-0000-4000-8000-000000000002",
             e = MedLinkEnums.EmptyGuid;
-        string dt = Guid.NewGuid().ToString(), pt = Guid.NewGuid().ToString(), gf = Guid.NewGuid().ToString(), gm = Guid.NewGuid().ToString();
+        string dt = Guid.NewGuid().ToString(), pt = Guid.NewGuid().ToString(), gf = "01f0eff5-a698-4873-a45b-ad034a386d08", gm = "07b60329-7282-4262-9409-b24ea4440428";
         const string newTables = "'id_user', 'id_permission', 'id_role', 'id_role_permission', 'id_membership_role', 'ord_patient_identifier', 'ord_order_identifier', 'ord_requester', 'ord_patient_insurance'";
         const string forced = "'ord_patient', 'id_membership', 'org_employee', 'lab_employee_settings', 'mis_patient_insurance'";
         const string newTenantTables = "'id_role', 'id_role_permission', 'id_membership_role', 'ord_patient_identifier', 'ord_order_identifier', 'ord_requester', 'ord_patient_insurance'";

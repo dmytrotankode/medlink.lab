@@ -61,11 +61,15 @@ public sealed class NumeratorService : INumeratorService
 
     public async Task<string> NextTubeBarcodeAsync(CancellationToken ct = default)
     {
+        var settings = await _db.LabSettingsAsync();
+        var symbology = settings?.BarcodeSymbology;
+        var prefix = settings?.BarcodePrefix;
+
         // Повтор на випадок колізії унікального індексу (напр. після відновлення БД)
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var counter = await NextCounterAsync(TubeBarcodeGenerator.CounterCode, ct);
-            var barcode = TubeBarcodeGenerator.Generate(counter);
+            var barcode = TubeBarcodeGenerator.GenerateFormatted(counter, symbology, prefix);
             bool taken;
             using (_db.Division.RunAs(null))
                 taken = await _db.Samples.AsNoTracking().AnyAsync(s => s.Barcode == barcode, ct);

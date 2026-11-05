@@ -114,6 +114,7 @@ builder.Services.AddScoped<ReagentService>();
 builder.Services.AddScoped<MicrobiologyService>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<LabelPdfService>();
 builder.Services.AddScoped<ImportService>();
 builder.Services.AddScoped<PatientService>();
 builder.Services.AddScoped<SettingsService>();

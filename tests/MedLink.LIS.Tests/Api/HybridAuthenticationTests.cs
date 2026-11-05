@@ -42,7 +42,7 @@ public class RealAuthLisApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Identity:RedisActiveTokenFallbackToIntrospection", "false");
         builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:DefaultConnection"] = TestDatabase.App(_connectionString),
+            ["ConnectionStrings:DefaultConnection"] = TestDatabase.App(_connectionString) + ";Options=-c app.tenant_id=00000000-0000-4000-8000-00000000b001",
             ["Lab:SeedDemoData"] = "false",
             ["Logging:LogLevel:Default"] = "Warning"
         }));

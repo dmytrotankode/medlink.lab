@@ -93,8 +93,13 @@ const labApi = {
   /** variant: final | preliminary | cito (Q-10) */
   orderReportHtml: (id, variant) => data(http.get(`/orders/${id}/report`, { params: clean({ variant }), responseType: 'text', headers: { Accept: 'text/html' } })),
   orderReportUrl: (id, variant) => absoluteUrl(`/orders/${id}/report${variant ? '?variant=' + variant : ''}`),
-  orderReportPdfUrl: (id, variant) => absoluteUrl(`/orders/${id}/report.pdf${variant ? '?variant=' + variant : ''}`),
+  orderReportPdfUrl: (id, variant, pageSize) => absoluteUrl(`/orders/${id}/report.pdf?${new URLSearchParams(clean({ variant, pageSize })).toString()}`),
+  orderReferralHtml: id => data(http.get(`/orders/${id}/referral`, { responseType: 'text', headers: { Accept: 'text/html' } })),
+  orderReferralUrl: id => absoluteUrl(`/orders/${id}/referral`),
+  orderReferralPdfUrl: id => absoluteUrl(`/orders/${id}/referral.pdf`),
+  orderBarcodesPdfUrl: id => absoluteUrl(`/orders/${id}/barcodes.pdf`),
   orderLabels: id => data(http.get(`/orders/${id}/labels`)),
+  orderLabelsPdfUrl: (id, size) => absoluteUrl(`/orders/${id}/labels.pdf${size ? '?size=' + size : ''}`),
   orderByBarcode: barcode => data(http.get(`/orders/by-barcode/${encodeURIComponent(barcode)}`)),
   verifyToken: token => data(http.get(`/verify/${encodeURIComponent(token)}`)),
 
@@ -107,6 +112,7 @@ const labApi = {
   updateSample: (barcode, body) => data(http.put(`/samples/${encodeURIComponent(barcode)}`, body)),
   deleteSample: barcode => data(http.delete(`/samples/${encodeURIComponent(barcode)}`)),
   sampleLabel: barcode => data(http.get(`/samples/${encodeURIComponent(barcode)}/label`)),
+  sampleLabelPdfUrl: (barcode, size) => absoluteUrl(`/samples/${encodeURIComponent(barcode)}/label.pdf${size ? '?size=' + size : ''}`),
   getManifests: status => data(http.get('/logistics/manifests', { params: clean({ status }) })),
   createManifest: body => data(http.post('/logistics/manifests', body)),
   receiveManifest: (id, body) => data(http.post(`/logistics/manifests/${id}/receive`, body)),
@@ -212,6 +218,14 @@ const labApi = {
   exportXlsxUrl: (report, params = {}) => {
     const q = new URLSearchParams(clean({ report, ...params })).toString();
     return absoluteUrl(`/analytics/export.xlsx?${q}`);
+  },
+  exportCsvUrl: (report, params = {}) => {
+    const q = new URLSearchParams(clean({ report, ...params })).toString();
+    return absoluteUrl(`/analytics/export.csv?${q}`);
+  },
+  exportPdfUrl: (report, params = {}) => {
+    const q = new URLSearchParams(clean({ report, ...params })).toString();
+    return absoluteUrl(`/analytics/export.pdf?${q}`);
   },
 
   // ---------- Аудит, налаштування ----------

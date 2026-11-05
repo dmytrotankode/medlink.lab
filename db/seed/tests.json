@@ -12,6 +12,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 60,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -27,6 +28,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 55,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -42,6 +44,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 50,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -57,6 +60,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 55,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -72,6 +76,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 55,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -87,6 +92,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 55,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -102,6 +108,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 50,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -117,6 +124,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 60,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -132,6 +140,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 70,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -147,6 +156,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 70,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -162,6 +172,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 60,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -177,6 +188,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 50,
     "methodCode": "ISE",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -192,6 +204,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 50,
     "methodCode": "ISE",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -206,7 +219,9 @@
     "tubeCode": "EDTA_CBC",
     "labSectionCode": "HEMA",
     "price": 45,
-    "methodCode": "IMPEDANCE"
+    "methodCode": "IMPEDANCE",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 0.1
   },
   {
     "code": "HGB",
@@ -220,7 +235,9 @@
     "tubeCode": "EDTA_CBC",
     "labSectionCode": "HEMA",
     "price": 45,
-    "methodCode": "IMPEDANCE"
+    "methodCode": "IMPEDANCE",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 0.1
   },
   {
     "code": "RBC",
@@ -234,7 +251,9 @@
     "tubeCode": "EDTA_CBC",
     "labSectionCode": "HEMA",
     "price": 45,
-    "methodCode": "IMPEDANCE"
+    "methodCode": "IMPEDANCE",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 0.1
   },
   {
     "code": "PLT",
@@ -248,7 +267,9 @@
     "tubeCode": "EDTA_CBC",
     "labSectionCode": "HEMA",
     "price": 45,
-    "methodCode": "IMPEDANCE"
+    "methodCode": "IMPEDANCE",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 0.1
   },
   {
     "code": "PT",
@@ -262,13 +283,15 @@
     "tubeCode": "CITRATE",
     "labSectionCode": "COAG",
     "price": 70,
-    "methodCode": "CLOT"
+    "methodCode": "CLOT",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 0.1
   },
   {
     "code": "INR",
     "name": "МНВ",
     "shortName": "INR",
-    "unit": "",
+    "unit": "відн. од.",
     "decimalPlaces": 2,
     "resultType": "NUMERIC",
     "category": "COAG",
@@ -276,7 +299,9 @@
     "tubeCode": "CITRATE",
     "labSectionCode": "COAG",
     "price": 70,
-    "methodCode": "CLOT"
+    "methodCode": "CLOT",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 0.1
   },
   {
     "code": "APTT",
@@ -290,7 +315,9 @@
     "tubeCode": "CITRATE",
     "labSectionCode": "COAG",
     "price": 70,
-    "methodCode": "CLOT"
+    "methodCode": "CLOT",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 0.1
   },
   {
     "code": "FIBRINOGEN",
@@ -304,7 +331,9 @@
     "tubeCode": "CITRATE",
     "labSectionCode": "COAG",
     "price": 70,
-    "methodCode": "CLOT"
+    "methodCode": "CLOT",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 0.1
   },
   {
     "code": "ALB",
@@ -319,6 +348,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 45,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -334,6 +364,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 55,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -349,6 +380,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 55,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -364,6 +396,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 55,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -379,6 +412,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 50,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -394,6 +428,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 90,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -409,6 +444,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 40,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -424,6 +460,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 45,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -439,6 +476,7 @@
     "labSectionCode": "BIOCHEM",
     "price": 60,
     "methodCode": "PHOTOMETRY",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -454,6 +492,7 @@
     "labSectionCode": "IMMUNO",
     "price": 220,
     "methodCode": "CLIA",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -469,6 +508,7 @@
     "labSectionCode": "IMMUNO",
     "price": 400,
     "methodCode": "CLIA",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -484,6 +524,7 @@
     "labSectionCode": "IMMUNO",
     "price": 650,
     "methodCode": "CLIA",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -499,6 +540,7 @@
     "labSectionCode": "IMMUNO",
     "price": 180,
     "methodCode": "CLIA",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -514,6 +556,7 @@
     "labSectionCode": "IMMUNO",
     "price": 180,
     "methodCode": "CLIA",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -529,6 +572,7 @@
     "labSectionCode": "IMMUNO",
     "price": 150,
     "methodCode": "CLIA",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
@@ -544,13 +588,14 @@
     "labSectionCode": "IMMUNO",
     "price": 150,
     "methodCode": "CLIA",
+    "requiresSeparateTube": false,
     "requiredVolumeMl": 0.05
   },
   {
     "code": "U_SG",
     "name": "Питома вага сечі",
     "shortName": "U_SG",
-    "unit": "",
+    "unit": "г/мл",
     "decimalPlaces": 3,
     "resultType": "NUMERIC",
     "category": "URINE",
@@ -558,13 +603,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_PH",
     "name": "pH сечі",
     "shortName": "U_PH",
-    "unit": "",
+    "unit": "од. pH",
     "decimalPlaces": 1,
     "resultType": "NUMERIC",
     "category": "URINE",
@@ -572,13 +619,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_COLOR",
     "name": "Колір сечі",
     "shortName": "U_COLOR",
-    "unit": "",
+    "unit": "якісно",
     "decimalPlaces": 0,
     "resultType": "TEXT",
     "category": "URINE",
@@ -586,13 +635,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_CLARITY",
     "name": "Прозорість сечі",
     "shortName": "U_CLARITY",
-    "unit": "",
+    "unit": "якісно",
     "decimalPlaces": 0,
     "resultType": "TEXT",
     "category": "URINE",
@@ -600,13 +651,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_PRO",
     "name": "Білок у сечі",
     "shortName": "U_PRO",
-    "unit": "",
+    "unit": "якісно",
     "decimalPlaces": 0,
     "resultType": "TEXT",
     "category": "URINE",
@@ -614,13 +667,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_GLU",
     "name": "Глюкоза у сечі",
     "shortName": "U_GLU",
-    "unit": "",
+    "unit": "якісно",
     "decimalPlaces": 0,
     "resultType": "TEXT",
     "category": "URINE",
@@ -628,13 +683,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_KET",
     "name": "Кетони у сечі",
     "shortName": "U_KET",
-    "unit": "",
+    "unit": "якісно",
     "decimalPlaces": 0,
     "resultType": "TEXT",
     "category": "URINE",
@@ -642,13 +699,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_LEU",
     "name": "Лейкоцити у сечі",
     "shortName": "U_LEU",
-    "unit": "",
+    "unit": "якісно",
     "decimalPlaces": 0,
     "resultType": "TEXT",
     "category": "URINE",
@@ -656,13 +715,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_ERY",
     "name": "Еритроцити у сечі",
     "shortName": "U_ERY",
-    "unit": "",
+    "unit": "якісно",
     "decimalPlaces": 0,
     "resultType": "TEXT",
     "category": "URINE",
@@ -670,13 +731,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "U_NIT",
     "name": "Нітрити у сечі",
     "shortName": "U_NIT",
-    "unit": "",
+    "unit": "якісно",
     "decimalPlaces": 0,
     "resultType": "TEXT",
     "category": "URINE",
@@ -684,13 +747,15 @@
     "tubeCode": "URINE_CONTAINER",
     "labSectionCode": "URINE",
     "price": 20,
-    "methodCode": "DIPSTICK"
+    "methodCode": "DIPSTICK",
+    "requiresSeparateTube": false,
+    "requiredVolumeMl": 1.0
   },
   {
     "code": "URINE_CULTURE",
     "name": "Посів сечі з визначенням чутливості",
     "shortName": "URINE_CULTURE",
-    "unit": "",
+    "unit": "КУО/мл",
     "decimalPlaces": 0,
     "resultType": "REPORT",
     "category": "MICROBIOLOGY",

@@ -96,9 +96,13 @@ public sealed class SeedService
         if (!await _db.EnumRecords.AnyAsync())
         {
             void E(string type, string code, string caption) => _db.EnumRecords.Add(new CmnEnumRecord { EnumType = type, Code = code, Caption = caption });
-            E("Gender", "M", "Чоловік");
-            E("Gender", "F", "Жінка");
-            E("Gender", "U", "Невідомий");
+            void G(string id, string code, string caption) => _db.EnumRecords.Add(new CmnEnumRecord { Id = id, EnumType = "Gender", Code = code, Caption = caption });
+            G("01f0eff5-a698-4873-a45b-ad034a386d08", "F", "Жінка");
+            G("24246b86-5324-4031-801a-4a3ce452baca", "O", "Інший");
+            G("da5c673d-fe44-4ea6-93d6-f9c0a5695b08", "N", "Не застосовується");
+            G("e7c650cc-db1b-4c9f-8b83-06d36e1139c9", "A", "Невизначений");
+            G("4a27f64a-f484-4b8d-a0bd-17c242e2440e", "U", "Невідомий");
+            G("07b60329-7282-4262-9409-b24ea4440428", "M", "Чоловік");
             E("DepartmentType", "02", "Діагностичне");
             E("DepartmentType", "03", "Лікувальне");
             E("DepartmentType", "05", "Філія");
@@ -172,6 +176,7 @@ public sealed class SeedService
                 card.Id = el.GetProperty("id").GetString()!;
                 _db.Patients.Add(card);
             }
+        
         if (!await _db.ReferralCategories.AnyAsync(c => c.Code == MedLinkDefaults.ReferralCategoryLaboratoryCode))
         {
             _db.ReferralCategories.Add(new EheMedicalReferralCategory { Code = MedLinkDefaults.ReferralCategoryLaboratoryCode, Name = MedLinkDefaults.ReferralCategoryLaboratoryCode, EhealthCode = MedLinkDefaults.ReferralCategoryLaboratoryCode, IsUsedInEhealth = true });

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-10-25. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-11-05. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -12,6 +12,7 @@ BEGIN;
 -- [MedLink] cmn_enum_record: id, caption, code, created_by, created_on, enum_type, modified_by, modified_on, parent_id, record_state, value_type
 -- [MedLink] cmn_person: id, birthday, caption, created_by, created_on, description, email, gender_id, ipn, last_name, location, middle_name, modified_by, modified_on, name, no_ipn, phone, record_state, subscribed_to_notifications, user_id
 -- [MedLink] ehe_incoming_medical_referral: id, caption, complete_date_in_ehealth, completed_with_item_entity_id, completed_with_item_entity_name, created_by, created_on, ehealth_id, expiration_date, medical_referral_category_id, medical_service_program_id, modified_by, modified_on, patient_card_id, patient_instruction, patient_short_name, priority_id, processing_status_in_ehealth_id, record_state, reg_date, reg_number, requester_id, service_catalog_service_id, status_id, take_in_work_date, tenant_id
+-- [MedLink] ehe_medical_referral_category: id, code, created_by, created_on, ehealth_code, is_used_in_ehealth, modified_by, modified_on, name, record_state, tenant_id
 -- [MedLink] ehe_paper_medical_referral: id, caption, created_by, created_on, description, modified_by, modified_on, patient_card_id, processed_date, record_state, reg_date, reg_number, requester_employee_name, requester_legal_entity_edrpou, requester_legal_entity_name, status, tenant_id
 -- [MedLink] ehe_service_catalog_service: id, caption, code, created_by, created_on, ehealth_id, inserted_at_in_ehealth, is_active, is_composition, medical_referral_category_id, modified_by, modified_on, name, record_state, request_allowed
 -- [MedLink] mis_diagnostic_report: id, caption, comment, created_by, created_on, description, diagnostic_report_category_id, division_id, document_type_id, effective_date_time_end, effective_date_time_start, ehealth_id, ehealth_incoming_medical_referral_id, ehealth_service_catalog_service_id, is_performer_string, is_primary_source, issued_at, legal_entity_id, modified_by, modified_on, patient_card_id, performer_id, performer_string, record_state, recorded_by_id, reg_date, reg_number, status, tenant_id
@@ -37,37 +38,24 @@ BEGIN;
 -- [ЛІС] id_membership (IdMembership)
 CREATE TABLE IF NOT EXISTS id_membership (
     id uuid NOT NULL,
-    created_by uuid NOT NULL,
-    created_on timestamp without time zone NOT NULL,
-    department_id uuid,
+    created_at timestamp without time zone NOT NULL,
     is_active boolean NOT NULL,
-    modified_by uuid NOT NULL,
-    modified_on timestamp without time zone,
-    position_name varchar(256),
-    record_state integer NOT NULL DEFAULT 2,
+    role_id uuid NOT NULL,
     tenant_id uuid NOT NULL,
-    user_id uuid NOT NULL,
+    user_id varchar(64) NOT NULL,
     CONSTRAINT pk_id_membership PRIMARY KEY (id)
 );
-CREATE INDEX IF NOT EXISTS ix_id_membership_department_id ON id_membership (department_id);
-CREATE INDEX IF NOT EXISTS ix_id_membership_user_id ON id_membership (user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_id_membership_tenant_id_user_id ON id_membership (tenant_id, user_id);
 
 -- [ЛІС] id_membership_division (IdMembershipDivision)
 CREATE TABLE IF NOT EXISTS id_membership_division (
-    id uuid NOT NULL,
-    created_by uuid NOT NULL,
-    created_on timestamp without time zone NOT NULL,
-    division_id uuid NOT NULL,
     membership_id uuid NOT NULL,
-    modified_by uuid NOT NULL,
-    modified_on timestamp without time zone,
-    record_state integer NOT NULL DEFAULT 2,
+    division_id uuid NOT NULL,
+    id uuid NOT NULL,
     tenant_id uuid NOT NULL,
-    CONSTRAINT pk_id_membership_division PRIMARY KEY (id)
+    CONSTRAINT pk_id_membership_division PRIMARY KEY (membership_id, division_id)
 );
 CREATE INDEX IF NOT EXISTS ix_id_membership_division_division_id ON id_membership_division (division_id);
-CREATE INDEX IF NOT EXISTS ix_id_membership_division_membership_id ON id_membership_division (membership_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_id_membership_division_tenant_id_membership_id_division_id ON id_membership_division (tenant_id, membership_id, division_id);
 
 -- [ЛІС] id_membership_role (IdMembershipRole)
@@ -1787,7 +1775,7 @@ CREATE TABLE IF NOT EXISTS tn_division (
     code varchar(10) NOT NULL,
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
-    department_type_id uuid NOT NULL,
+    department_type_id uuid,
     is_active boolean NOT NULL,
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
@@ -1805,17 +1793,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_tn_division_tenant_id_code ON tn_division (
 CREATE TABLE IF NOT EXISTS tn_requisites (
     tenant_id uuid NOT NULL,
     address varchar(512),
-    created_by uuid NOT NULL,
-    created_on timestamp without time zone NOT NULL,
     edrpou varchar(16),
     email varchar(128),
     legal_name varchar(256) NOT NULL,
     license_number varchar(128),
-    logo_base64 text,
-    modified_by uuid NOT NULL,
-    modified_on timestamp without time zone,
+    logo_url text,
     phone varchar(32),
-    record_state integer NOT NULL DEFAULT 2,
     CONSTRAINT pk_tn_requisites PRIMARY KEY (tenant_id)
 );
 CREATE INDEX IF NOT EXISTS ix_tn_requisites_tenant_id ON tn_requisites (tenant_id);
@@ -1833,17 +1816,11 @@ CREATE INDEX IF NOT EXISTS ix_tn_sequence_tenant_id ON tn_sequence (tenant_id);
 -- [ЛІС] tn_settings (TnSettings)
 CREATE TABLE IF NOT EXISTS tn_settings (
     tenant_id uuid NOT NULL,
-    created_by uuid NOT NULL,
-    created_on timestamp without time zone NOT NULL,
-    criticality_colors_json text,
+    criticality_color_markers text,
     decimal_separator varchar(1),
-    modified_by uuid NOT NULL,
-    modified_on timestamp without time zone,
-    record_state integer NOT NULL DEFAULT 2,
-    report_date_format varchar(32),
-    report_language varchar(8) NOT NULL,
-    status_colors_json text,
-    time_zone varchar(64) NOT NULL,
+    date_format varchar(32),
+    default_form_language varchar(8),
+    status_color_markers text,
     CONSTRAINT pk_tn_settings PRIMARY KEY (tenant_id)
 );
 CREATE INDEX IF NOT EXISTS ix_tn_settings_tenant_id ON tn_settings (tenant_id);
@@ -1851,20 +1828,15 @@ CREATE INDEX IF NOT EXISTS ix_tn_settings_tenant_id ON tn_settings (tenant_id);
 -- [ЛІС] tn_tenant (TnTenant)
 CREATE TABLE IF NOT EXISTS tn_tenant (
     id uuid NOT NULL,
-    created_by uuid NOT NULL,
-    created_on timestamp without time zone NOT NULL,
-    modified_by uuid NOT NULL,
-    modified_on timestamp without time zone,
+    created_at timestamp without time zone NOT NULL,
     name varchar(300) NOT NULL,
-    record_state integer NOT NULL DEFAULT 2,
+    time_zone varchar(64) NOT NULL,
     type varchar(16) NOT NULL,
     CONSTRAINT pk_tn_tenant PRIMARY KEY (id)
 );
 
 -- ----------------------------------------------------------------------------- зовнішні ключі
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_department_id') THEN ALTER TABLE id_membership ADD CONSTRAINT fk_id_membership_department_id FOREIGN KEY (department_id) REFERENCES tn_division (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_tenant_id') THEN ALTER TABLE id_membership ADD CONSTRAINT fk_id_membership_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_user_id') THEN ALTER TABLE id_membership ADD CONSTRAINT fk_id_membership_user_id FOREIGN KEY (user_id) REFERENCES cmn_person (id) ON DELETE CASCADE; END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_division_division_id') THEN ALTER TABLE id_membership_division ADD CONSTRAINT fk_id_membership_division_division_id FOREIGN KEY (division_id) REFERENCES tn_division (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_division_membership_id') THEN ALTER TABLE id_membership_division ADD CONSTRAINT fk_id_membership_division_membership_id FOREIGN KEY (membership_id) REFERENCES id_membership (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_division_tenant_id') THEN ALTER TABLE id_membership_division ADD CONSTRAINT fk_id_membership_division_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id); END IF; END $$;
@@ -1959,7 +1931,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ord_p
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ord_patient_insurance_payer_id') THEN ALTER TABLE ord_patient_insurance ADD CONSTRAINT fk_ord_patient_insurance_payer_id FOREIGN KEY (payer_id) REFERENCES lab_payer (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ord_patient_insurance_tenant_id') THEN ALTER TABLE ord_patient_insurance ADD CONSTRAINT fk_ord_patient_insurance_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ord_requester_tenant_id') THEN ALTER TABLE ord_requester ADD CONSTRAINT fk_ord_requester_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_tn_division_department_type_id') THEN ALTER TABLE tn_division ADD CONSTRAINT fk_tn_division_department_type_id FOREIGN KEY (department_type_id) REFERENCES cmn_enum_record (id) ON DELETE CASCADE; END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_tn_division_department_type_id') THEN ALTER TABLE tn_division ADD CONSTRAINT fk_tn_division_department_type_id FOREIGN KEY (department_type_id) REFERENCES cmn_enum_record (id); END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_tn_division_tenant_id') THEN ALTER TABLE tn_division ADD CONSTRAINT fk_tn_division_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_tn_requisites_tenant_id') THEN ALTER TABLE tn_requisites ADD CONSTRAINT fk_tn_requisites_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_tn_sequence_tenant_id') THEN ALTER TABLE tn_sequence ADD CONSTRAINT fk_tn_sequence_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id) ON DELETE CASCADE; END IF; END $$;

@@ -22,8 +22,10 @@
         </q-list>
       </q-btn-dropdown>
       <q-btn v-if="canReadResults" outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" @click="$openApiFile($api.orderReportPdfUrl(order.id, reportVariant))" />
+      <q-btn outline dense color="primary" icon="assignment" label="Направлення" :disable="!order" @click="$openApiFile($api.orderReferralPdfUrl(order.id))" />
       <q-btn-dropdown outline dense color="grey-8" icon="more_horiz" :disable="!order">
         <q-list dense>
+          <q-item clickable v-close-popup @click="$openApiFile($api.orderBarcodesPdfUrl(order.id))"><q-item-section avatar><q-icon name="qr_code" /></q-item-section><q-item-section>Аркуш штрихкодів (PDF A4)</q-item-section></q-item>
           <q-item clickable v-close-popup @click="editOpen = true" data-testid="orderEdit"><q-item-section avatar><q-icon name="edit" /></q-item-section><q-item-section>Редагувати замовлення</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goWorkstation"><q-item-section avatar><q-icon name="fas fa-microscope" /></q-item-section><q-item-section>Відкрити на робочому столі</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goPortal" :disable="!order || !order.patientId"><q-item-section avatar><q-icon name="person" /></q-item-section><q-item-section>Кабінет пацієнта</q-item-section></q-item>
@@ -212,7 +214,7 @@
     <empty-state v-else title="Замовлення не знайдено" icon="search_off" />
 
     <!-- Діалоги -->
-    <labels-dialog v-model="labelsOpen" :labels="labels" :loading="labelsLoading" />
+    <labels-dialog v-model="labelsOpen" :labels="labels" :loading="labelsLoading" :order-id="order ? order.id : null" />
     <html-preview-dialog v-model="reportOpen" :title="order ? `Бланк результатів ${order.orderNumber} — ${variantLabel}` : 'Бланк'" :html="reportHtml" :url="order ? $api.orderReportUrl(order.id, reportVariant) : ''" :pdf-url="order ? $api.orderReportPdfUrl(order.id, reportVariant) : ''" :loading="reportLoading" :error="reportError" @retry="openReport" />
     <collect-sample-dialog v-model="collectOpen" :sample="activeSample" :patient-name="patientName" @collected="load" />
     <receive-sample-dialog v-model="receiveOpen" :samples="dialogSamples" @received="load" />

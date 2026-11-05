@@ -82,8 +82,8 @@
       "birthDate": "1958-03-12T00:00:00Z",
       "gender": "M",
       "phone": "+380672000001",
-      "email": null,
-      "taxId": null,
+      "email": "patient0001@example.com",
+      "taxId": "3000000001",
       "address": "м. Київ"
     },
     {
@@ -94,8 +94,8 @@
       "birthDate": "1985-07-21T00:00:00Z",
       "gender": "F",
       "phone": "+380672000002",
-      "email": null,
-      "taxId": null,
+      "email": "patient0002@example.com",
+      "taxId": "3000000002",
       "address": "м. Київ"
     },
     {
@@ -106,8 +106,8 @@
       "birthDate": "1970-11-02T00:00:00Z",
       "gender": "M",
       "phone": "+380672000003",
-      "email": null,
-      "taxId": null,
+      "email": "patient0003@example.com",
+      "taxId": "3000000003",
       "address": "м. Київ"
     },
     {
@@ -118,8 +118,8 @@
       "birthDate": "1996-05-30T00:00:00Z",
       "gender": "F",
       "phone": "+380672000004",
-      "email": null,
-      "taxId": null,
+      "email": "patient0004@example.com",
+      "taxId": "3000000004",
       "address": "м. Київ"
     },
     {
@@ -130,8 +130,8 @@
       "birthDate": "2024-02-14T00:00:00Z",
       "gender": "M",
       "phone": "+380672000005",
-      "email": null,
-      "taxId": null,
+      "email": "patient0005@example.com",
+      "taxId": "3000000005",
       "address": "м. Київ"
     },
     {
@@ -142,8 +142,8 @@
       "birthDate": "1944-09-09T00:00:00Z",
       "gender": "M",
       "phone": "+380672000006",
-      "email": null,
-      "taxId": null,
+      "email": "patient0006@example.com",
+      "taxId": "3000000006",
       "address": "м. Київ"
     },
     {
@@ -154,8 +154,8 @@
       "birthDate": "1982-04-12T00:00:00Z",
       "gender": "M",
       "phone": "+380672000007",
-      "email": null,
-      "taxId": null,
+      "email": "patient0007@example.com",
+      "taxId": "3000000007",
       "address": "м. Київ"
     }
   ],

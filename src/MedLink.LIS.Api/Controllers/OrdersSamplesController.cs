@@ -87,9 +87,9 @@ public sealed class OrdersController : LisControllerBase
     /// <summary>PDF-бланк (QuestPDF). Якщо PDF недоступний — HTML із заголовком X-MedLink-Pdf-Fallback.</summary>
     [HttpGet("orders/{id}/report.pdf")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
-    public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant)
+    public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant, [FromQuery] string? pageSize)
     {
-        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant);
+        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize);
         if (pdf == null)
         {
             Response.Headers["X-MedLink-Pdf-Fallback"] = "html";
@@ -98,9 +98,46 @@ public sealed class OrdersController : LisControllerBase
         return File(pdf, "application/pdf", $"report-{id}.pdf");
     }
 
+    /// <summary>HTML-бланк направлення на дослідження.</summary>
+    [HttpGet("orders/{id}/referral")]
+    [OperationRight(nameof(ApplicationOperations.OrderPrintReport))]
+    [Produces("text/html")]
+    public async Task<IActionResult> Referral(string id) => Content(await _reports.ReferralHtmlAsync(id, Request.Host.Value), "text/html; charset=utf-8");
+
+    /// <summary>PDF-бланк направлення на дослідження.</summary>
+    [HttpGet("orders/{id}/referral.pdf")]
+    [OperationRight(nameof(ApplicationOperations.OrderPrintReport))]
+    public async Task<IActionResult> ReferralPdf(string id)
+    {
+        var pdf = await _reports.ReferralPdfAsync(id, Request.Host.Value);
+        if (pdf == null)
+        {
+            Response.Headers["X-MedLink-Pdf-Fallback"] = "html";
+            return Content(await _reports.ReferralHtmlAsync(id, Request.Host.Value), "text/html; charset=utf-8");
+        }
+        return File(pdf, "application/pdf", $"referral-{id}.pdf");
+    }
+
+    /// <summary>Аркуш штрихкодів замовлення (формат A4).</summary>
+    [HttpGet("orders/{id}/barcodes.pdf")]
+    [OperationRight(nameof(ApplicationOperations.OrderPrintLabels))]
+    public async Task<IActionResult> BarcodesPdf(string id)
+    {
+        var pdf = await _reports.BarcodesPdfAsync(id);
+        if (pdf == null) return NotFound("Не вдалося сформувати аркуш штрихкодів");
+        return File(pdf, "application/pdf", $"barcodes-{id}.pdf");
+    }
+
     /// <summary>Етикетки всіх пробірок замовлення (ZPL + SVG).</summary>
     [HttpGet("orders/{id}/labels")]
+    [OperationRight(nameof(ApplicationOperations.OrderPrintLabels))]
     public async Task<IActionResult> Labels(string id) => Ok(await _samples.LabelsForOrderAsync(id));
+
+    /// <summary>PDF-етикетки пробірок замовлення (30x20, 50x25, або a4 сітка).</summary>
+    [HttpGet("orders/{id}/labels.pdf")]
+    [OperationRight(nameof(ApplicationOperations.OrderPrintLabels))]
+    public async Task<IActionResult> LabelsPdf(string id, [FromQuery] string? size)
+        => File(await _samples.LabelsPdfForOrderAsync(id, size), "application/pdf", $"labels-{id}.pdf");
 
     [HttpGet("orders/{id}/journal-entries")]
     [OperationRight(nameof(ApplicationOperations.OrdersRead))]
@@ -154,7 +191,13 @@ public sealed class SamplesController : LisControllerBase
     public async Task<IActionResult> Transition(string barcode, [FromBody] TransitionRequest req) => Ok(await _samples.TransitionAsync(barcode, req.Status));
 
     [HttpGet("samples/{barcode}/label")]
+    [OperationRight(nameof(ApplicationOperations.OrderPrintLabels))]
     public async Task<IActionResult> Label(string barcode) => Ok(await _samples.LabelAsync(barcode));
+
+    [HttpGet("samples/{barcode}/label.pdf")]
+    [OperationRight(nameof(ApplicationOperations.OrderPrintLabels))]
+    public async Task<IActionResult> LabelPdf(string barcode, [FromQuery] string? size)
+        => File(await _samples.LabelPdfAsync(barcode, size), "application/pdf", $"label-{barcode}.pdf");
 
     /// <summary>Алікотування / касети / блоки / скельця: дочірні проби з похідними штрихкодами.</summary>
     [HttpPost("samples/{barcode}/split")]

@@ -87,18 +87,32 @@ public sealed class AnalyticsController : LisControllerBase
 
     /// <summary>TAT: медіана/P90 за етапами, профілями, CITO; порушення SLA.</summary>
     [HttpGet("analytics/tat")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
     public async Task<IActionResult> Tat([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? profileId, [FromQuery] bool? cito) => Ok(await _analytics.TatAsync(from, to, profileId, cito));
 
     /// <summary>Обсяги: groupBy=profile|analyzer|employee|day|test|department.</summary>
     [HttpGet("analytics/volume")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
     public async Task<IActionResult> Volume([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string groupBy = "profile") => Ok(await _analytics.VolumeAsync(from, to, groupBy));
 
     /// <summary>Експорт XLSX: report=orders|tat|volume|qc.</summary>
     [HttpGet("analytics/export.xlsx")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
     public async Task<IActionResult> Export([FromQuery] string report = "orders", [FromQuery] DateTime? from = null, [FromQuery] DateTime? to = null)
         => File(await _analytics.ExportXlsxAsync(report, from, to), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"medlink-{report}-{DateTime.UtcNow:yyyyMMdd}.xlsx");
 
+    [HttpGet("analytics/export.csv")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
+    public async Task<IActionResult> ExportCsv([FromQuery] string report = "orders", [FromQuery] DateTime? from = null, [FromQuery] DateTime? to = null)
+        => File(await _analytics.ExportCsvAsync(report, from, to), "text/csv; charset=utf-8", $"medlink-{report}-{DateTime.UtcNow:yyyyMMdd}.csv");
+
+    [HttpGet("analytics/export.pdf")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
+    public async Task<IActionResult> ExportPdf([FromQuery] string report = "orders", [FromQuery] DateTime? from = null, [FromQuery] DateTime? to = null)
+        => File(await _analytics.ExportPdfAsync(report, from, to), "application/pdf", $"medlink-{report}-{DateTime.UtcNow:yyyyMMdd}.pdf");
+
     [HttpGet("audit")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
     public async Task<IActionResult> Audit([FromQuery] string? entity, [FromQuery] string? entityId, [FromQuery] string? userId, [FromQuery] string? action, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] PagingQuery paging)
         => Ok(await _analytics.AuditAsync(entity, entityId, userId, action, from, to, paging));
 

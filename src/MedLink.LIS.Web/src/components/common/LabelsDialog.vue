@@ -15,17 +15,34 @@
             <label-sticker :label="l" />
             <div class="row items-center justify-center q-gutter-sm q-mt-xs">
               <q-btn dense flat size="sm" color="primary" icon="print" label="Друк етикетки" :disable="!l.zpl" @click="printLabelsViaAgent([l])" />
+              <q-btn dense flat size="sm" color="primary" icon="picture_as_pdf" label="PDF" @click="downloadSinglePdf(l.barcode)" />
               <q-btn dense flat size="sm" color="primary" icon="content_copy" label="ZPL" :disable="!l.zpl" @click="copyZpl(l)" />
               <q-btn dense flat size="sm" color="grey-8" icon="code" :disable="!l.zpl" @click="showZpl = showZpl === l.barcode ? null : l.barcode" />
             </div>
             <pre v-if="showZpl === l.barcode" class="mono q-pa-sm bg-grey-2" style="font-size: 11px; white-space: pre-wrap; border-radius: 4px">{{ l.zpl }}</pre>
           </div>
         </div>
-        <div class="text-caption text-grey-6 q-mt-sm"><q-icon name="info" /> «Друк етикетки» надсилає ZPL локальному агенту MedLink LabConnector (localhost:5088); якщо агент не запущено — скористайтесь друком SVG.</div>
+        <div class="text-caption text-grey-6 q-mt-sm"><q-icon name="info" /> «Друк етикетки» надсилає ZPL локальному агенту MedLink LabConnector (localhost:5088); також доступний PDF-друк (30×20, 50×25 мм, аркуш A4).</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Закрити" v-close-popup />
-        <q-btn outline color="primary" icon="picture_as_pdf" label="Друк SVG (браузер)" :disable="!labels.length" @click="printSvg" />
+        <q-btn-dropdown outline color="primary" icon="picture_as_pdf" label="PDF етикетки" :disable="!labels.length">
+          <q-list dense>
+            <q-item clickable v-close-popup @click="downloadPdf('30x20')">
+              <q-item-section avatar><q-icon name="label" size="xs" /></q-item-section>
+              <q-item-section><q-item-label>30×20 мм</q-item-label><q-item-label caption>термоетикетка</q-item-label></q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup @click="downloadPdf('50x25')">
+              <q-item-section avatar><q-icon name="label" size="xs" /></q-item-section>
+              <q-item-section><q-item-label>50×25 мм</q-item-label><q-item-label caption>розширена етикетка</q-item-label></q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup @click="downloadPdf('a4')">
+              <q-item-section avatar><q-icon name="grid_view" size="xs" /></q-item-section>
+              <q-item-section><q-item-label>Аркуш A4</q-item-label><q-item-label caption>сітка етикеток</q-item-label></q-item-section>
+            </q-item>
+          </q-list>
+        </q-btn-dropdown>
+        <q-btn outline color="primary" icon="print" label="Друк SVG (браузер)" :disable="!labels.length" @click="printSvg" />
         <q-btn color="primary" icon="print" label="Друк усіх етикеток" :disable="!labels.length" data-testid="printAllLabels" @click="printLabelsViaAgent(labels)" />
       </q-card-actions>
     </q-card>
@@ -45,7 +62,8 @@ export default {
   props: {
     value: Boolean,
     labels: { type: Array, default: () => [] },
-    loading: { type: Boolean, default: false }
+    loading: { type: Boolean, default: false },
+    orderId: { type: String, default: null }
   },
   data () {
     return { showZpl: null };
@@ -54,7 +72,17 @@ export default {
     copyZpl (l) {
       copyToClipboard(l.zpl).then(() => this.$q.notify({ type: 'positive', message: `ZPL для ${l.barcode} скопійовано` }));
     },
-    printSvg () { printLabelsSvg(this.labels); }
+    printSvg () { printLabelsSvg(this.labels); },
+    downloadPdf (size) {
+      if (this.orderId) {
+        this.$openApiFile(this.$api.orderLabelsPdfUrl(this.orderId, size));
+      } else if (this.labels.length) {
+        this.$openApiFile(this.$api.sampleLabelPdfUrl(this.labels[0].barcode, size));
+      }
+    },
+    downloadSinglePdf (barcode) {
+      this.$openApiFile(this.$api.sampleLabelPdfUrl(barcode, '30x20'));
+    }
   }
 };
 </script>

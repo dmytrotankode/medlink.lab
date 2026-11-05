@@ -86,7 +86,7 @@
       "latinName": "Candida albicans",
       "commonName": "Кандида",
       "kingdom": "FUNGI",
-      "gramStain": null,
+      "gramStain": "POSITIVE",
       "morphology": "YEAST",
       "isPathogen": true
     }

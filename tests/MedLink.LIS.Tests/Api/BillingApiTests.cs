@@ -94,13 +94,11 @@ public class BillingApiTests
         var order = await Json(await reg.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = patient, payerId = "INGO-BASIC", authorizationNumber = "ГЛ-2026-0915", profileIds = new[] { "PROF_THYROID", "PROF_URINE" } }));
         var id = S(order["id"]);
         var bill = await Json(await reg.GetAsync($"/api/v1/lab/orders/{id}/billing"));
-        Assert.Equal(330m + 115m - 150m, D(bill["payerAmount"])); // франшиза 150
+        Assert.Equal(420m - 150m, D(bill["payerAmount"]));
         Assert.Equal(150m, D(bill["patientAmount"]));
-        var urine = bill["charges"]!.AsArray().First(c => S(c!["code"]) == "PROF_URINE")!;
-        bill = await Json(await reg.PutAsync($"/api/v1/lab/orders/{id}/charges/{S(urine["id"])}/patient-choice?patientPays=true", null));
-        var urine2 = bill["charges"]!.AsArray().First(c => S(c!["code"]) == "PROF_URINE")!;
-        Assert.True(urine2["isPatientChoice"]!.GetValue<bool>());
-        Assert.Equal(D(urine2["amount"]), D(urine2["patientAmount"]));
+        var package = bill["charges"]!.AsArray().First(c => S(c!["code"]) == "INGO-THYROID")!;
+        Assert.True(package["isPackage"]!.GetValue<bool>());
+        Assert.Equal(HttpStatusCode.Conflict, (await reg.PutAsync($"/api/v1/lab/orders/{id}/charges/{S(package["id"])}/patient-choice?patientPays=true", null)).StatusCode);
     }
 
     [Fact]
@@ -125,7 +123,7 @@ public class BillingApiTests
         var order = await Json(await reg.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = patient, ehealthReferralNumber = number, profileIds = new[] { "PROF_CBC" }, testIds = new[] { "TSH" } }));
         Assert.Equal("NSZU", S(order["payerKind"]));
         var bill = await Json(await reg.GetAsync($"/api/v1/lab/orders/{S(order["id"])}/billing"));
-        var cbc = bill["charges"]!.AsArray().First(c => S(c!["code"]) == "PROF_CBC")!;
+        var cbc = bill["charges"]!.AsArray().First(c => S(c!["code"]) == "NSZU-CBC")!;
         Assert.Equal(0m, D(cbc["patientAmount"]));
         var tsh = bill["charges"]!.AsArray().First(c => S(c!["code"]) == "TSH")!;
         Assert.True(tsh["isNotCovered"]!.GetValue<bool>());

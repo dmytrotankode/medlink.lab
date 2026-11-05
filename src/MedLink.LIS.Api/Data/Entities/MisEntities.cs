@@ -108,12 +108,13 @@ public class OrgOrganizationService : ITenantScoped
 }
 
 [Table("ehe_medical_referral_category")]
-public class EheMedicalReferralCategory : GuidEntity
+public class EheMedicalReferralCategory : GuidEntity, ITenantScoped
 {
     public string? Code { get; set; }
     public string? Name { get; set; }
     public string? EhealthCode { get; set; }
     public bool IsUsedInEhealth { get; set; }
+    public string TenantId { get; set; } = "";
 }
 
 /// <summary>[MedLink] ehe_incoming_medical_referral — вхідне е-направлення.</summary>

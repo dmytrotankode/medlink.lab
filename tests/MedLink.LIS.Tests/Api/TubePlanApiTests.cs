@@ -29,8 +29,8 @@ public class TubePlanApiTests
         var reg = _f.As(DemoDataSeeder.Registrar);
         var plan = await Json(await reg.PostAsJsonAsync("/api/v1/lab/orders/tube-plan", new { profileIds = new[] { "PROF_URINE" }, testIds = new[] { "URINE_CULTURE" } }));
         var tubes = plan["tubes"]!.AsArray();
-        Assert.Equal(2, tubes.Count);
-        Assert.Equal(2, plan["newTubesCount"]!.GetValue<int>());
+        Assert.Equal(3, tubes.Count);
+        Assert.Equal(3, plan["newTubesCount"]!.GetValue<int>());
         var sep = tubes.Single(t => t!["isSeparate"]!.GetValue<bool>())!;
         Assert.Equal(new[] { "URINE_CULTURE" }, Codes(sep));
         Assert.Contains("SEPARATE_REQUIRED", sep["reasons"]!.AsArray().Select(r => r!.GetValue<string>()));
@@ -43,7 +43,7 @@ public class TubePlanApiTests
         var reg = _f.As(DemoDataSeeder.Registrar);
         var order = await Json(await reg.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = Patient, profileIds = new[] { "PROF_URINE", "PROF_BIOCHEM_BASE" }, testIds = new[] { "URINE_CULTURE" } }));
         var samples = order["samples"]!.AsArray();
-        Assert.Equal(3, samples.Count); // сироватка + сеча + окремий стерильний контейнер
+        Assert.Equal(4, samples.Count);
         var culture = samples.Single(s => s!["testCodes"]!.AsArray().Any(c => c!.GetValue<string>() == "URINE_CULTURE"))!;
         Assert.Single(culture["testCodes"]!.AsArray());
         Assert.Contains("SEPARATE_REQUIRED", culture["planReasons"]!.AsArray().Select(r => r!.GetValue<string>()));
@@ -61,7 +61,7 @@ public class TubePlanApiTests
         Assert.Equal(0, preview["newTubesCount"]!.GetValue<int>()); // U_PH уже в замовленні, CRP додається до сироватки
 
         var after = await Json(await reg.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/tests", new { testIds = new[] { "CRP", "TSH" } }));
-        Assert.Equal(3, after["samples"]!.AsArray().Count);
+        Assert.Equal(4, after["samples"]!.AsArray().Count);
         var serumAfter = after["samples"]!.AsArray().Single(s => s!["id"]!.GetValue<string>() == serum["id"]!.GetValue<string>())!;
         Assert.Contains("TSH", serumAfter["testCodes"]!.AsArray().Select(c => c!.GetValue<string>()));
     }

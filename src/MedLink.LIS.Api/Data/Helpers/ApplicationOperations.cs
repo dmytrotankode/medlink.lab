@@ -457,6 +457,9 @@ public static class ApplicationOperations
     [Display(Name = "Видалення норм", Description = "Видалення норм")]
     public static readonly string NormsDelete = "Видалення норм";
 
+    [Display(Name = "Перегляд звітів", Description = "Перегляд звітів")]
+    public static readonly string ReportsRead = "Перегляд звітів";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

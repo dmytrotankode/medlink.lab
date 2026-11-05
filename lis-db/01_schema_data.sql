@@ -3743,6 +3743,7 @@ reagents.consume	Списання реагенту
 reagents.lot_create	Створення лоту реагенту
 reagents.lot_delete	Видалення лоту реагенту
 reagents.lot_update	Редагування лоту реагенту
+reports.read	Перегляд звітів
 results.assign_analyzer	Тест: Призначити аналізатор
 results.autoverify	Автоверифікація
 results.correct	Тест: Виправити результат (нова версія)

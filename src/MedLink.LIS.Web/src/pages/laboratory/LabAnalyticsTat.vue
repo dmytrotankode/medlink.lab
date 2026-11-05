@@ -3,6 +3,8 @@
     <page-header title="Аналітика TAT" icon="fas fa-chart-pie" subtitle="Turnaround Time: етапи order → collected → received → resulted → verified → released, медіана / P90, SLA" :breadcrumbs="[{ label: 'Аналітика TAT' }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn outline dense color="positive" icon="table_view" label="Експорт XLSX" @click="$openApiFile($api.exportXlsxUrl('tat', { from: filters.from, to: filters.to, profileId: filters.profileId, cito: filters.cito || null }), { download: true })" />
+      <q-btn outline dense color="negative" icon="picture_as_pdf" label="Експорт PDF" @click="$openApiFile($api.exportPdfUrl('tat', exportFilters), { download: true })" />
+      <q-btn outline dense color="secondary" icon="description" label="Експорт CSV" @click="$openApiFile($api.exportCsvUrl('tat', exportFilters), { download: true })" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -111,6 +113,7 @@ export default {
     totalVolume () { return this.volumeRows.reduce((s, v) => s + v.count, 0); },
     maxVolume () { return Math.max(...this.volumeRows.map(v => v.count), 1); },
     barW () { return Math.max(4, (this.vw - 20) / Math.max(this.volumeRows.length, 1) - 4); },
+    exportFilters () { return { from: this.filters.from, to: this.filters.to, profileId: this.filters.profileId, cito: this.filters.cito || null }; },
     groupLabel () { return { day: 'по днях', profile: 'по профілях', analyzer: 'по аналізаторах', employee: 'по співробітниках' }[this.groupBy]; }
   },
   created () { this.$store.dispatch('dictionaries/load', 'profiles'); this.load(); },

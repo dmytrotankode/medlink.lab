@@ -157,7 +157,8 @@
     "ReagentConsume": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN"],
     "LogsRetentionRun": ["LAB_ADMIN"],
     "NormsEdit": ["LAB_ADMIN", "LAB_DOCTOR"],
-    "NormsDelete": ["LAB_ADMIN", "LAB_DOCTOR"]
+    "NormsDelete": ["LAB_ADMIN", "LAB_DOCTOR"],
+    "ReportsRead": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "PHLEBOTOMIST", "LOGISTICS_COURIER"]
   },
   "userProfiles": [
     { "employeeId": "0e000000-0000-0000-0000-000000000001" },

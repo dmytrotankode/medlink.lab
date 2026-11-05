@@ -153,7 +153,8 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.ReagentConsume)] = "reagents.consume",
         [nameof(ApplicationOperations.LogsRetentionRun)] = "platform.logs_retention_run",
         [nameof(ApplicationOperations.NormsEdit)] = "norms.manage",
-        [nameof(ApplicationOperations.NormsDelete)] = "norms.manage"
+        [nameof(ApplicationOperations.NormsDelete)] = "norms.manage",
+        [nameof(ApplicationOperations.ReportsRead)] = "reports.read"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

@@ -45,6 +45,12 @@
           <div class="row q-col-gutter-sm">
             <div class="col-6"><q-input v-model="form.orderNumberMask" outlined dense label="Маска номера замовлення" hint="{yyMM}-{000000}" /></div>
             <div class="col-6"><q-input v-model="form.barcodePrefix" outlined dense label="Префікс штрихкоду" /></div>
+            <div class="col-6">
+              <q-select v-model="form.barcodeSymbology" :options="symbologyOptions" emit-value map-options outlined dense label="Символіка штрихкоду проб" hint="Code128 (10 знаків mod-10) — стандарт" />
+            </div>
+            <div class="col-6">
+              <q-select v-model="form.defaultLabelSize" :options="labelSizeOptions" emit-value map-options outlined dense label="Розмір етикетки за замовчуванням" hint="30×20 мм або 50×25 мм" />
+            </div>
           </div>
           <div v-if="numerators" class="q-mt-sm">
             <div class="text-caption text-grey-7">Нумератори (/settings/numerators)</div>
@@ -71,15 +77,22 @@
             <div class="col-3 row items-center"><q-btn outline color="primary" icon="print" label="Тестовий друк" class="full-width" :loading="testing" data-testid="printTest" @click="testPrint" /></div>
             <div class="col-12"><q-input v-model="form.labelPrinterName" outlined dense label="або ім’я системного принтера (Windows), якщо хост не задано" placeholder="Zebra ZD220" /></div>
           </div>
-          <div class="text-caption text-grey-7 q-mt-xs">Етикетки 40×25 мм (Code128, ZPL). Якщо хост і ім’я не задані — агент друкує на принтер за замовчуванням зі своїх налаштувань.</div>
+          <div class="text-caption text-grey-7 q-mt-xs">Етикетки (Code128/EAN-13/Code39, ZPL). Якщо хост і ім’я не задані — агент друкує на принтер за замовчуванням зі своїх налаштувань.</div>
         </div>
 
         <div class="medlink-card q-pa-md q-mb-md" data-testid="reportSettings">
-          <div class="section-title"><q-icon name="description" class="q-mr-xs" />Бланки результатів</div>
+          <div class="section-title"><q-icon name="description" class="q-mr-xs" />Дизайнер бланків результатів</div>
+          <div class="row q-col-gutter-sm q-mb-xs">
+            <div class="col-12">
+              <q-select v-model="form.reportPageSize" :options="pageSizeOptions" emit-value map-options outlined dense label="Формат бланка за замовчуванням" />
+            </div>
+          </div>
           <q-list dense>
             <q-item tag="label"><q-item-section avatar><q-toggle v-model="form.reportFinalEnabled" color="positive" /></q-item-section><q-item-section><q-item-label>Остаточний бланк</q-item-label><q-item-label caption>підписаний, з QR верифікації (/verify/{token})</q-item-label></q-item-section></q-item>
             <q-item tag="label"><q-item-section avatar><q-toggle v-model="form.reportPreliminaryEnabled" color="orange-7" /></q-item-section><q-item-section><q-item-label>Попередній бланк</q-item-label><q-item-label caption>з водяним знаком «ПОПЕРЕДНІЙ», до верифікації</q-item-label></q-item-section></q-item>
             <q-item tag="label"><q-item-section avatar><q-toggle v-model="form.reportCitoEnabled" color="deep-orange-6" /></q-item-section><q-item-section><q-item-label>CITO-бланк</q-item-label><q-item-label caption>термінова форма з позначкою CITO</q-item-label></q-item-section></q-item>
+            <q-item tag="label"><q-item-section avatar><q-toggle v-model="form.reportShowQr" color="primary" /></q-item-section><q-item-section><q-item-label>QR-код верифікації на бланку</q-item-label><q-item-label caption>посилання на публічну перевірку дійсності бланка</q-item-label></q-item-section></q-item>
+            <q-item tag="label"><q-item-section avatar><q-toggle v-model="form.reportShowPreviousValues" color="primary" /></q-item-section><q-item-section><q-item-label>Показувати динаміку (попередні значення)</q-item-label><q-item-label caption>відображення попереднього результату та дельта-відхилення</q-item-label></q-item-section></q-item>
           </q-list>
           <q-input v-model="form.reportFooter" outlined dense autogrow label="Нижній колонтитул бланка (підписи, застереження)" class="q-mt-sm" />
         </div>
@@ -113,7 +126,26 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      form: { reportFinalEnabled: true, reportPreliminaryEnabled: true, reportCitoEnabled: true, messageRetentionDays: 90, connectorLogRetentionDays: 30, labelPrinterPort: 9100 },
+      form: {
+        reportFinalEnabled: true, reportPreliminaryEnabled: true, reportCitoEnabled: true,
+        reportShowQr: true, reportShowPreviousValues: true,
+        reportPageSize: 'A4', defaultLabelSize: '30x20', barcodeSymbology: 'Code128',
+        messageRetentionDays: 90, connectorLogRetentionDays: 30, labelPrinterPort: 9100
+      },
+      symbologyOptions: [
+        { label: 'Code 128 (10 знаків mod-10, стандарт)', value: 'Code128' },
+        { label: 'EAN-13 (13 знаків)', value: 'EAN13' },
+        { label: 'Code 39', value: 'CODE39' },
+        { label: 'EAN-8 (історичний Simplex)', value: 'EAN8' }
+      ],
+      labelSizeOptions: [
+        { label: '30×20 мм (дефолт)', value: '30x20' },
+        { label: '50×25 мм', value: '50x25' }
+      ],
+      pageSizeOptions: [
+        { label: 'A4 (стандартний аркуш)', value: 'A4' },
+        { label: 'A5 (компактний бланк)', value: 'A5' }
+      ],
       numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null
     };
   },
@@ -128,12 +160,47 @@ export default {
   methods: {
     async load () {
       const res = await this.callApi(() => this.$api.labSettings());
-      if (res) this.form = { ...this.form, ...res };
+      if (res) {
+        const rt = res.reportTemplates || {};
+        this.form = {
+          ...this.form,
+          ...res,
+          reportFinalEnabled: rt.final !== false,
+          reportPreliminaryEnabled: rt.preliminary !== false,
+          reportCitoEnabled: rt.cito !== false,
+          reportShowQr: rt.showQr !== false,
+          reportShowPreviousValues: rt.showPreviousValues !== false,
+          reportPageSize: rt.pageSizeA5 ? 'A5' : 'A4',
+          defaultLabelSize: rt.labelSize50x25 ? '50x25' : '30x20',
+          barcodeSymbology: rt.symbologyEan13 ? 'EAN13' : (rt.symbologyCode39 ? 'CODE39' : (rt.symbologyEan8 ? 'EAN8' : 'Code128'))
+        };
+      }
       try { this.numerators = await this.$api.numerators(); this.numeratorRows = Array.isArray(this.numerators) ? Object.fromEntries(this.numerators.map(n => [n.name || n.key, n.value || n.current])) : { ...this.numerators }; } catch (e) { this.numerators = null; }
     },
     async save () {
       this.saving = true;
-      try { const res = await this.$api.saveLabSettings(this.form); if (res) this.form = { ...this.form, ...res }; this.notifyOk('Налаштування збережено'); this.$store.commit('context/SET_LAB_SETTINGS', this.form); this.$store.dispatch('context/loadMe'); } catch (e) { this.notifyError(e); } finally { this.saving = false; }
+      try {
+        const payload = {
+          ...this.form,
+          reportTemplates: {
+            final: !!this.form.reportFinalEnabled,
+            preliminary: !!this.form.reportPreliminaryEnabled,
+            cito: !!this.form.reportCitoEnabled,
+            showQr: this.form.reportShowQr !== false,
+            showPreviousValues: this.form.reportShowPreviousValues !== false,
+            pageSizeA5: this.form.reportPageSize === 'A5',
+            labelSize50x25: this.form.defaultLabelSize === '50x25',
+            symbologyEan13: this.form.barcodeSymbology === 'EAN13',
+            symbologyCode39: this.form.barcodeSymbology === 'CODE39',
+            symbologyEan8: this.form.barcodeSymbology === 'EAN8'
+          }
+        };
+        const res = await this.$api.saveLabSettings(payload);
+        if (res) this.form = { ...this.form, ...res };
+        this.notifyOk('Налаштування збережено');
+        this.$store.commit('context/SET_LAB_SETTINGS', this.form);
+        this.$store.dispatch('context/loadMe');
+      } catch (e) { this.notifyError(e); } finally { this.saving = false; }
     },
     async saveNumerators () { try { await this.$api.saveNumerators(this.numeratorRows); this.notifyOk('Нумератори збережено'); } catch (e) { this.notifyError(e); } },
     readLogo (file) {

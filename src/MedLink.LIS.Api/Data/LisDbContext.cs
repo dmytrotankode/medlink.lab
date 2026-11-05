@@ -263,6 +263,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<IdMembership>().HasIndex(m => new { m.TenantId, m.UserId }).IsUnique();
         mb.Entity<IdMembershipDivision>().HasKey(d => new { d.MembershipId, d.DivisionId });
         mb.Entity<IdMembershipDivision>().HasIndex(d => new { d.TenantId, d.MembershipId, d.DivisionId }).IsUnique();
+        mb.Entity<IdMembershipDivision>().Property<Guid>("Id").HasColumnName("id").HasValueGenerator<Microsoft.EntityFrameworkCore.ValueGeneration.GuidValueGenerator>();
         mb.Entity<IdRole>().HasIndex(r => new { r.TenantId, r.Code }).IsUnique();
         mb.Entity<IdRolePermission>().HasIndex(r => new { r.TenantId, r.RoleId, r.PermissionCode }).IsUnique();
         mb.Entity<IdMembershipRole>().HasIndex(r => new { r.TenantId, r.MembershipId, r.RoleId }).IsUnique();
@@ -331,6 +332,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             foreach (var ix in entity.GetIndexes())
                 ix.SetDatabaseName(ToSnakeCase($"ix_{entity.GetTableName()}_{string.Join("_", ix.Properties.Select(p => p.Name))}"));
         }
+        mb.Entity<IdMembershipDivision>().Property<Guid>("Id").HasConversion((ValueConverter?)null).HasColumnType("uuid").Metadata.SetMaxLength(null);
     }
 
     private void SetTenantFilter<TEntity>(ModelBuilder mb) where TEntity : class, ITenantScoped =>
@@ -418,7 +420,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             property.SetMaxLength(null);
         }
         var strictConverter = new ValueConverter<string, Guid>(v => Guid.Parse(v), v => v.ToString());
-        foreach (var property in new[] { mb.Entity<IdMembership>().Property(m => m.UserId).Metadata, mb.Entity<IdMembership>().Property(m => m.RoleId).Metadata })
+        foreach (var property in new[] { mb.Entity<IdMembership>().Property(m => m.RoleId).Metadata })
         {
             property.SetValueConverter(strictConverter);
             property.SetColumnType("uuid");

@@ -57,7 +57,7 @@ public class OperationRightsTests
             db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee
             {
                 Id = employeeId, PersonId = person.Id, Caption = "Права Тест", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId,
-                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id }
+                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
             });
             db.SecurityProfiles!.Add(new SecurityProfile { Id = profileId, Caption = caption, IsActive = true });
             db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = profileId });
@@ -379,6 +379,31 @@ public class OperationRightsTests
         Assert.DoesNotContain("Критичних", courierHeaders);
         Assert.Equal("CITO", courierHeaders.Last());
         Assert.Contains("Критичних", await Headers(_f.As(DemoDataSeeder.Technician)));
+
+        async Task<string> CsvHeader(HttpClient c)
+        {
+            var r = await c.GetAsync($"/api/v1/lab/analytics/export.csv?report=volume&from={Uri.EscapeDataString(from)}");
+            Assert.True(r.IsSuccessStatusCode, $"{(int)r.StatusCode}");
+            Assert.Equal("text/csv", r.Content.Headers.ContentType?.MediaType);
+            var csv = Encoding.UTF8.GetString(await r.Content.ReadAsByteArrayAsync()).TrimStart('\uFEFF');
+            return csv.Split("\r\n", StringSplitOptions.None)[0];
+        }
+        Assert.DoesNotContain("\"Критичних\"", await CsvHeader(_f.As(DemoDataSeeder.Courier)));
+        Assert.Contains("\"Критичних\"", await CsvHeader(_f.As(DemoDataSeeder.Technician)));
+
+        foreach (var report in new[] { "orders", "tat", "volume", "qc" })
+        {
+            var query = $"report={report}&from={Uri.EscapeDataString(from)}";
+            var csv = await _f.As(DemoDataSeeder.Technician).GetAsync($"/api/v1/lab/analytics/export.csv?{query}");
+            Assert.True(csv.IsSuccessStatusCode, $"{(int)csv.StatusCode}");
+            Assert.Equal("text/csv", csv.Content.Headers.ContentType?.MediaType);
+            Assert.NotEmpty(await csv.Content.ReadAsByteArrayAsync());
+
+            var pdf = await _f.As(DemoDataSeeder.Technician).GetAsync($"/api/v1/lab/analytics/export.pdf?{query}");
+            Assert.True(pdf.IsSuccessStatusCode, $"{(int)pdf.StatusCode}");
+            Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+            Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync()));
+        }
     }
 
     private async Task<HttpClient> LabStaffAsync(string? labRole, bool withLabSettings, string[] profileRoles, string selectedRole)
@@ -396,7 +421,7 @@ public class OperationRightsTests
             {
                 Id = employeeId, PersonId = person.Id, Caption = "Ранг Тест", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId,
                 LabSettings = withLabSettings ? new MedLink.LIS.Api.Data.Entities.LabEmployeeSettings { EmployeeId = employeeId, LabRole = labRole ?? "" } : null,
-                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id }
+                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
             });
             foreach (var role in profileRoles)
                 db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = _f.ProfileId(role) });
@@ -416,7 +441,7 @@ public class OperationRightsTests
         var template = await db.Employees.AsNoTracking().FirstAsync(e => e.Id == DemoDataSeeder.Registrar);
         var person = new MedLink.LIS.Api.Data.Entities.CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Без", Name = "Налаштувань" };
         db.Persons.Add(person);
-        db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee { Id = employeeId, PersonId = person.Id, Caption = "Без Налаштувань", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId, Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id } });
+        db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee { Id = employeeId, PersonId = person.Id, Caption = "Без Налаштувань", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId, Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" } });
         foreach (var role in profileRoles)
             db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = _f.ProfileId(role) });
         await db.SaveChangesAsync();

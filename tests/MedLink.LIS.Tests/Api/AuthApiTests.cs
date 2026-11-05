@@ -74,7 +74,7 @@ public class AuthApiTests
             {
                 Id = employeeId, PersonId = person.Id, Caption = person.Caption, TenantId = _f.TenantId, DepartmentId = _f.DivisionId(DemoDataSeeder.DeptCode),
                 PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"), LabSettings = new LabEmployeeSettings { EmployeeId = employeeId, LabRole = "LAB_ADMIN" },
-                Membership = new IdMembership { Id = employeeId, TenantId = _f.TenantId, UserId = person.Id }
+                Membership = new IdMembership { Id = employeeId, TenantId = _f.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
             });
             for (var i = 0; i < profiles.Length; i++)
             {
@@ -303,7 +303,7 @@ public class AuthApiTests
                 {
                     Id = id, PersonId = person.Id, Caption = person.Caption, TenantId = _f.TenantId,
                     DepartmentId = departmentId, PositionTypeId = positionTypeId, RecordState = recordState,
-                    Membership = new IdMembership { Id = id, TenantId = _f.TenantId, UserId = person.Id }
+                    Membership = new IdMembership { Id = id, TenantId = _f.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
                 };
             }
             db.Employees.AddRange(
