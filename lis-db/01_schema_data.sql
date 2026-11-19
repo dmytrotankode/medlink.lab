@@ -1,17 +1,13 @@
--- Full schema + data dump of the working local 'lis' database (pg_dump, includes
--- ownership/grants/RLS policies), plus EF Core migration-history bookkeeping so
--- 'dotnet-ef database update' treats this as already up to date. Regenerate with:
---   docker exec medlink-lab-lab-db-1 pg_dump -U postgres -d lis --no-tablespaces
--- Runs once, on first init of an empty lab-db-data volume (see docker-compose.yml).
+ALTER DATABASE lis OWNER TO lis;
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict YrTKNCfYvO4Zoku2XaA3S7chduxNVbqHez3OQQ60U50WiHG31JKGNnoZOLxcxy2
+\restrict Ffs8YA18bEejVaXeeF0PeQb6VlNlMTb1Wk2z7Bl2YWqU2Hbch3qrEFdeuEvegNq
 
 -- Dumped from database version 16.15 (Debian 16.15-1.pgdg13+2)
--- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg13+2)
+-- Dumped by pg_dump version 17.12 (Homebrew)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -459,6 +455,18 @@ ALTER SEQUENCE hangfire.state_id_seq OWNED BY hangfire.state.id;
 
 
 --
+-- Name: __EFMigrationsHistory; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public."__EFMigrationsHistory" (
+    "MigrationId" character varying(150) NOT NULL,
+    "ProductVersion" character varying(32) NOT NULL
+);
+
+
+ALTER TABLE public."__EFMigrationsHistory" OWNER TO postgres;
+
+--
 -- Name: aud_event; Type: TABLE; Schema: public; Owner: lis
 --
 
@@ -607,7 +615,8 @@ CREATE TABLE public.ehe_medical_referral_category (
     created_by character varying(64) NOT NULL,
     modified_on timestamp without time zone,
     modified_by character varying(64) NOT NULL,
-    record_state integer NOT NULL
+    record_state integer NOT NULL,
+    tenant_id uuid NOT NULL
 );
 
 
@@ -3488,6 +3497,18 @@ COPY hangfire.state (id, jobid, name, reason, createdat, data, updatecount) FROM
 
 
 --
+-- Data for Name: __EFMigrationsHistory; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public."__EFMigrationsHistory" ("MigrationId", "ProductVersion") FROM stdin;
+20261022205819_0001_init	8.0.10
+20261022223345_0002_tenancy	8.0.10
+20261023153440_0003_tenancy_foundation	8.0.10
+20261025195202_0004_lab_data_independence	8.0.10
+\.
+
+
+--
 -- Data for Name: aud_event; Type: TABLE DATA; Schema: public; Owner: lis
 --
 
@@ -3569,8 +3590,9 @@ COPY public.ehe_incoming_medical_referral (id, reg_number, reg_date, caption, te
 -- Data for Name: ehe_medical_referral_category; Type: TABLE DATA; Schema: public; Owner: lab_migrator
 --
 
-COPY public.ehe_medical_referral_category (id, code, name, ehealth_code, is_used_in_ehealth, created_on, created_by, modified_on, modified_by, record_state) FROM stdin;
-0c000000-0000-0000-0000-00000000e002	laboratory_procedure	laboratory_procedure	laboratory_procedure	t	2026-10-27 08:24:14.86975	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2
+COPY public.ehe_medical_referral_category (id, code, name, ehealth_code, is_used_in_ehealth, created_on, created_by, modified_on, modified_by, record_state, tenant_id) FROM stdin;
+0c000000-0000-0000-0000-00000000e002	laboratory_procedure	laboratory_procedure	laboratory_procedure	t	2026-10-27 08:24:14.86975	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2	9bf166ff-b357-4a4a-9d82-033f32d837b2
+be9641e2-cbbd-4ea2-91b9-2a5b3ef8cc49	laboratory_procedure	laboratory_procedure	laboratory_procedure	t	2026-11-03 21:10:19.773542	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2	d0000000-0000-0000-0000-000000000001
 \.
 
 
@@ -3743,7 +3765,6 @@ reagents.consume	Списання реагенту
 reagents.lot_create	Створення лоту реагенту
 reagents.lot_delete	Видалення лоту реагенту
 reagents.lot_update	Редагування лоту реагенту
-reports.read	Перегляд звітів
 results.assign_analyzer	Тест: Призначити аналізатор
 results.autoverify	Автоверифікація
 results.correct	Тест: Виправити результат (нова версія)
@@ -3793,6 +3814,7 @@ tenant.numerators.manage	Зміна нумератора
 tenant.settings.manage	Зміна налаштувань лабораторії
 users.manage	Збереження співробітника
 worklists.manage	Створення робочого листа; Редагування робочого листа; Видалення робочого листа
+reports.read	Перегляд звітів
 \.
 
 
@@ -5669,6 +5691,9 @@ ff1c607f-d46c-4c87-a537-6e8c4c3a9b27	QcTargetDelete	0	t	2	00000000-0000-0000-000
 ff4e107a-3b8b-45c8-ad23-bf593911c582	OrderTestDeleteResult	2	t	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-10-26 11:52:43.526807	Тест: Видалити результат: Повний доступ
 ff5d97ba-c9a0-41b0-af20-db6b6a19167f	AnalyzerDelete	2	t	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-10-26 11:52:43.526807	Видалення аналізатора: Повний доступ
 ffa76b05-6c63-40ca-a608-9ac97328266d	InvoiceCancel	0	t	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-10-26 11:52:43.526807	Анулювання рахунку: Ні
+3576ebf0-f7f5-46dc-9378-c0b17dabf2a2	ReportsRead	1	t	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-11-03 02:08:07.403682	Перегляд звітів: Режим перегляду
+b54b89fe-4f71-4907-82c9-d0a3aedb7b27	ReportsRead	0	t	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-11-03 02:08:07.403682	Перегляд звітів: Ні
+e8e3eddd-0558-4199-9a73-30f30456ebd8	ReportsRead	2	t	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-11-03 02:08:07.403682	Перегляд звітів: Повний доступ
 \.
 
 
@@ -6136,6 +6161,11 @@ fdbadc33-a2e8-437f-994d-f5f9ea80e389	5ec00000-0000-0000-0000-0000000000b1	73be9c
 fe0ccc86-dc01-48d2-aa1a-cc3f992a8df1	5ec00000-0000-0000-0000-0000000000b1	4d46697b-99b4-4a49-b748-1b5a736cc873	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-10-26 11:52:43.68087
 feb9aee1-a28f-41d4-86f9-3a3cea6829b4	5ec00000-0000-0000-0000-0000000000b1	23e69ef9-d63b-4160-95d0-b2cb03a4028d	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-10-26 11:52:43.68087
 ff762eff-1dba-4438-95e1-bc6561ca14cc	5ec00000-0000-0000-0000-0000000000b1	b8b6abb1-70b2-4b95-86b8-10c6d923e65f	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-10-26 11:52:43.68087
+4773712b-2966-4ecf-9d35-06f853118c4c	5ec00000-0000-0000-0000-0000000000b4	e8e3eddd-0558-4199-9a73-30f30456ebd8	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-11-03 02:16:30.579229
+b68ed3df-3a01-4608-a631-c7db9902af00	5ec00000-0000-0000-0000-0000000000b2	e8e3eddd-0558-4199-9a73-30f30456ebd8	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-11-03 02:16:30.579229
+c7721ea0-31ca-4623-a79d-19937e73d8b2	5ec00000-0000-0000-0000-0000000000b3	e8e3eddd-0558-4199-9a73-30f30456ebd8	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-11-03 02:16:30.579229
+db4759f7-573f-44f4-976f-307f832c4065	5ec00000-0000-0000-0000-0000000000b1	e8e3eddd-0558-4199-9a73-30f30456ebd8	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-11-03 02:16:30.579229
+1ea078e4-d61b-4dc5-b051-c84de197ea52	5ec00000-0000-0000-0000-0000000000b5	e8e3eddd-0558-4199-9a73-30f30456ebd8	2	00000000-0000-0000-0000-000000000000	\N	00000000-0000-0000-0000-000000000000	2026-11-05 17:54:02.911415
 \.
 
 
@@ -6415,6 +6445,14 @@ ALTER TABLE ONLY hangfire.set
 
 ALTER TABLE ONLY hangfire.state
     ADD CONSTRAINT state_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: __EFMigrationsHistory PK___EFMigrationsHistory; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public."__EFMigrationsHistory"
+    ADD CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId");
 
 
 --
@@ -7480,6 +7518,13 @@ CREATE INDEX ix_ehe_incoming_medical_referral_status_id ON public.ehe_incoming_m
 --
 
 CREATE INDEX ix_ehe_incoming_medical_referral_tenant_id_reg_number ON public.ehe_incoming_medical_referral USING btree (tenant_id, reg_number);
+
+
+--
+-- Name: ix_ehe_medical_referral_category_tenant_id; Type: INDEX; Schema: public; Owner: lab_migrator
+--
+
+CREATE INDEX ix_ehe_medical_referral_category_tenant_id ON public.ehe_medical_referral_category USING btree (tenant_id);
 
 
 --
@@ -11824,23 +11869,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE lis IN SCHEMA public GRANT SELECT,INSERT,DELET
 -- PostgreSQL database dump complete
 --
 
-\unrestrict YrTKNCfYvO4Zoku2XaA3S7chduxNVbqHez3OQQ60U50WiHG31JKGNnoZOLxcxy2
+\unrestrict Ffs8YA18bEejVaXeeF0PeQb6VlNlMTb1Wk2z7Bl2YWqU2Hbch3qrEFdeuEvegNq
 
-
---
--- Record applied EF Core migrations so `dotnet-ef database update` on this
--- already-fully-provisioned database is a no-op (schema already matches HEAD).
---
-
-CREATE TABLE IF NOT EXISTS public."__EFMigrationsHistory" (
-    "MigrationId" character varying(150) NOT NULL,
-    "ProductVersion" character varying(32) NOT NULL,
-    CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId")
-);
-
-INSERT INTO public."__EFMigrationsHistory" ("MigrationId", "ProductVersion") VALUES
-    ('20261022205819_0001_init', '8.0.10'),
-    ('20261022223345_0002_tenancy', '8.0.10'),
-    ('20261023153440_0003_tenancy_foundation', '8.0.10'),
-    ('20261025195202_0004_lab_data_independence', '8.0.10')
-ON CONFLICT ("MigrationId") DO NOTHING;
