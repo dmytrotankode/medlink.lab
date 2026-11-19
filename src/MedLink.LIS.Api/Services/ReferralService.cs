@@ -35,7 +35,7 @@ public sealed class EhealthReferralGateway : IEhealthReferralGateway
 
     public async Task<List<string>> CheckInRegistryAsync(EheIncomingMedicalReferral r)
     {
-        var found = await Call(() => _client.SearchServiceRequestsAsync(r.RegNumber ?? "", status: ""));
+        var found = await Call(() => _client.SearchServiceRequestsAsync(r.RefNumber ?? "", status: ""));
         var sr = found.FirstOrDefault(x => x.Id == EhealthId(r));
         if (sr == null) return new() { "Направлення не знайдено в реєстрі ЕСОЗ" };
         var problems = new List<string>();
@@ -91,7 +91,7 @@ public sealed class ReferralService
     // ------------------------------------------------------------------ пошук і перевірка е-направлення
     public async Task<EheIncomingMedicalReferral?> FindEhealthAsync(string idOrNumber) =>
         await _db.Referrals.Include(r => r.ServiceCatalogService).Include(r => r.PatientCard).Include(r => r.Status).Include(r => r.ProcessingStatus)
-            .FirstOrDefaultAsync(r => (r.Id == idOrNumber || r.RegNumber == idOrNumber) && r.RecordState != RecordStates.Deleted);
+            .FirstOrDefaultAsync(r => (r.Id == idOrNumber || r.RefNumber == idOrNumber) && r.RecordState != RecordStates.Deleted);
 
     /// <summary>Причини, з яких направлення не можна використати (порожньо — можна).</summary>
     public async Task<List<string>> ProblemsAsync(EheIncomingMedicalReferral r, string? patientId, string? exceptOrderId = null)
@@ -121,7 +121,7 @@ public sealed class ReferralService
                 .Select(p => new { p.Id, p.Code, p.Name }).ToListAsync();
         return new
         {
-            r.Id, number = r.RegNumber, r.RegDate, r.ExpirationDate, status = r.Status?.Code, statusName = r.Status?.Caption,
+            r.Id, number = r.RefNumber, r.RegDate, r.ExpirationDate, status = r.Status?.Code, statusName = r.Status?.Caption,
             processingStatus = r.ProcessingStatus?.Code, r.TakeInWorkDate, r.CompleteDateInEhealth,
             patientId = r.PatientCardId, patientName = r.PatientCard?.Caption ?? r.PatientShortName,
             serviceCode = r.ServiceCatalogService?.Code, serviceName = r.ServiceCatalogService?.Name ?? r.Caption,
@@ -156,10 +156,10 @@ public sealed class ReferralService
                 var r = await FindEhealthAsync(ehealthRef) ?? throw ValidationException.Field("ehealthReferralNumber", $"Е-направлення {ehealthRef} не знайдено");
                 var problems = await ProblemsAsync(r, patient.Id);
                 if (problems.Count == 0) problems.AddRange(await _gateway.CheckInRegistryAsync(r)); // пошук у реєстрі ЕСОЗ перед use (як в evomis)
-                if (problems.Count > 0) throw new ConflictException($"Е-направлення {r.RegNumber}: {string.Join("; ", problems)}");
+                if (problems.Count > 0) throw new ConflictException($"Е-направлення {r.RefNumber}: {string.Join("; ", problems)}");
                 order.EhealthReferralId = r.Id;
                 await _gateway.TakeInWorkAsync(r, _current.IsResolved ? _current.EmployeeId : throw new InvalidOperationException("Співробітник не визначений"), order.TenantId, DateTime.UtcNow);
-                _audit.Log("EHEALTH_REFERRAL_USE", "ehe_incoming_medical_referral", r.Id, null, new { r.RegNumber, order.OrderNumber });
+                _audit.Log("EHEALTH_REFERRAL_USE", "ehe_incoming_medical_referral", r.Id, null, new { r.RefNumber, order.OrderNumber });
                 break;
             }
             case ReferralTypes.Paper:
@@ -170,7 +170,7 @@ public sealed class ReferralService
                     throw ValidationException.Field("paperReferral.requesterLegalEntityName", "Вкажіть заклад або лікаря, що видав направлення");
                 var paper = new EhePaperMedicalReferral
                 {
-                    RegNumber = p.Number.Trim(), RegDate = p.Date.HasValue ? DateTime.SpecifyKind(p.Date.Value, DateTimeKind.Utc) : DateTime.UtcNow, Caption = "Лабораторне дослідження",
+                    RefNumber = p.Number.Trim(), RegDate = p.Date.HasValue ? DateTime.SpecifyKind(p.Date.Value, DateTimeKind.Utc) : DateTime.UtcNow, Caption = "Лабораторне дослідження",
                     TenantId = order.TenantId, PatientCardId = patient.Id,
                     RequesterEmployeeName = Clean(p.RequesterEmployeeName), RequesterLegalEntityName = Clean(p.RequesterLegalEntityName),
                     RequesterLegalEntityEdrpou = Clean(p.RequesterLegalEntityEdrpou), Description = Clean(p.Description), Status = PaperReferralStatuses.Active
@@ -200,7 +200,7 @@ public sealed class ReferralService
             if (r != null && r.CompleteDateInEhealth == null)
             {
                 await _gateway.CompleteAsync(r, report.Id, "DiagnosticReport", at);
-                _audit.Log("EHEALTH_REFERRAL_COMPLETE", "ehe_incoming_medical_referral", r.Id, null, new { r.RegNumber, reportId = report.Id });
+                _audit.Log("EHEALTH_REFERRAL_COMPLETE", "ehe_incoming_medical_referral", r.Id, null, new { r.RefNumber, reportId = report.Id });
             }
         }
         if (order.PaperReferralId != null)
@@ -217,7 +217,7 @@ public sealed class ReferralService
         var r = await _db.Referrals.FirstOrDefaultAsync(x => x.Id == order.EhealthReferralId);
         if (r == null || r.CompleteDateInEhealth != null) return;
         await _gateway.ReleaseAsync(r);
-        _audit.Log("EHEALTH_REFERRAL_RELEASE", "ehe_incoming_medical_referral", r.Id, null, new { r.RegNumber, order.OrderNumber }, reason);
+        _audit.Log("EHEALTH_REFERRAL_RELEASE", "ehe_incoming_medical_referral", r.Id, null, new { r.RefNumber, order.OrderNumber }, reason);
     }
 
     // ------------------------------------------------------------------ журнал
@@ -231,14 +231,14 @@ public sealed class ReferralService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();
-            q = q.Where(o => o.OrderNumber.Contains(s) || (o.Patient!.Caption != null && o.Patient.Caption.Contains(s)) || (o.Referral != null && o.Referral.RegNumber != null && o.Referral.RegNumber.Contains(s))
-                             || (o.PaperReferral != null && o.PaperReferral.RegNumber != null && o.PaperReferral.RegNumber.Contains(s)) || (o.ReferrerOrganizationName != null && o.ReferrerOrganizationName.Contains(s)));
+            q = q.Where(o => o.OrderNumber.Contains(s) || (o.Patient!.Caption != null && o.Patient.Caption.Contains(s)) || (o.Referral != null && o.Referral.RefNumber != null && o.Referral.RefNumber.Contains(s))
+                             || (o.PaperReferral != null && o.PaperReferral.RefNumber != null && o.PaperReferral.RefNumber.Contains(s)) || (o.ReferrerOrganizationName != null && o.ReferrerOrganizationName.Contains(s)));
         }
         var orders = await q.OrderByDescending(o => o.OrderDatetime).Take(1000).ToListAsync();
         var items = orders.Select(o => new
         {
             orderId = o.Id, o.OrderNumber, o.OrderDatetime, o.Status, o.ReferralType, referralTypeName = ReferralTypes.Label(o.ReferralType),
-            patientName = o.Patient?.Caption, referralNumber = o.Referral?.RegNumber ?? o.PaperReferral?.RegNumber ?? o.ReferrerNumber,
+            patientName = o.Patient?.Caption, referralNumber = o.Referral?.RefNumber ?? o.PaperReferral?.RefNumber ?? o.ReferrerNumber,
             referralDate = o.Referral?.RegDate ?? o.PaperReferral?.RegDate,
             referrer = o.ReferralType switch
             {

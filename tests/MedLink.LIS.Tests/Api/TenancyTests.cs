@@ -118,6 +118,54 @@ public class TenancyTests
     }
 
     [Fact]
+    public async Task Tables_with_a_tenant_column_outside_public_force_row_level_security_and_guide_tables_also_show_rows_without_a_tenant()
+    {
+        await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
+        await connection.OpenAsync();
+        var failures = await ReadStringsAsync(connection, """
+            SELECT n.nspname || '.' || c.relname || ': ' || check_result.problem
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+            CROSS JOIN LATERAL (VALUES
+                (CASE WHEN a.attnum IS NULL THEN 'no tenant_id column' END),
+                (CASE WHEN a.attnum IS NOT NULL AND format_type(a.atttypid, a.atttypmod) <> 'uuid' THEN 'tenant_id is not uuid' END),
+                (CASE WHEN a.attnum IS NOT NULL AND n.nspname <> 'guide' AND NOT a.attnotnull THEN 'tenant_id is nullable' END),
+                (CASE WHEN NOT (c.relrowsecurity AND c.relforcerowsecurity) THEN 'row-level security is not forced' END),
+                (CASE WHEN a.attnum IS NOT NULL AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indkey[0] = a.attnum) THEN 'no index starts with tenant_id' END),
+                (CASE WHEN a.attnum IS NOT NULL AND n.nspname <> 'guide' AND NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation') THEN 'no tenant_isolation policy' END),
+                (CASE WHEN n.nspname = 'guide' AND NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.qual LIKE '%tenant_id IS NULL%' AND p.qual LIKE '%lis_current_tenant()%' AND p.with_check IS NOT NULL) THEN 'no policy showing the current tenant''s rows and rows without a tenant' END)
+            ) AS check_result(problem)
+            WHERE c.relkind = 'r'
+              AND n.nspname NOT IN ('public', 'pg_catalog', 'information_schema')
+              AND n.nspname NOT LIKE 'pg_toast%'
+              AND check_result.problem IS NOT NULL
+            ORDER BY 1
+            """);
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    [Fact]
+    public async Task Every_public_lab_table_has_a_tenant_column()
+    {
+        await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
+        await connection.OpenAsync();
+        Assert.Empty(await ReadStringsAsync(connection, """
+            SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r' AND left(c.relname, 4) = 'lab_'
+              AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+            """));
+    }
+
+    [Fact]
+    public async Task Schema_has_none_of_the_replaced_organization_department_settings_counter_and_patient_card_tables()
+    {
+        await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
+        await connection.OpenAsync();
+        Assert.Empty(await ReadStringsAsync(connection, "SELECT table_schema || '.' || table_name FROM information_schema.tables WHERE table_name IN ('org_organization', 'org_department', 'lab_department_settings', 'lab_counter', 'mis_patient_card')"));
+    }
+
+    [Fact]
     public void Every_tenant_scoped_entity_has_a_required_uuid_tenant_column_that_leads_an_index_and_a_query_filter()
     {
         using var db = Context(_f.AppConnectionString);

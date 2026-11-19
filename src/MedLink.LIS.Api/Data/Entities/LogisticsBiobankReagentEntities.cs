@@ -22,6 +22,7 @@ public class LabSampleLogistics : TenantEntity
     /// <summary>CREATED | DISPATCHED | IN_TRANSIT | RECEIVED | REJECTED</summary>
     [MaxLength(16)] public string Status { get; set; } = "CREATED";
     public string? Notes { get; set; }
+    [MaxLength(64)] public string? RouteId { get; set; }
 
     [ForeignKey(nameof(OriginDepartmentId))] public TnDivision? OriginDepartment { get; set; }
     [ForeignKey(nameof(DestinationDepartmentId))] public TnDivision? DestinationDepartment { get; set; }
@@ -93,7 +94,28 @@ public class LabReagentLot : TenantEntity
     public DateTime ExpiryDate { get; set; }
     public DateTime? OpenedAt { get; set; }
     public int? OnboardStabilityDays { get; set; }
+    [MaxLength(64)] public string? ReagentItemId { get; set; }
     public bool IsActive { get; set; } = true;
+    public int UnitsPerTest { get; set; } = 1;
 
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
+}
+
+[Table("lab_reagent_consumption")]
+public class LabReagentConsumption : TenantEntity
+{
+    [MaxLength(64)] public string LotId { get; set; } = "";
+    [MaxLength(64)] public string? OrderTestId { get; set; }
+    [MaxLength(64)] public string? ResultId { get; set; }
+    [MaxLength(64)] public string? SampleId { get; set; }
+    [MaxLength(64)] public string? AnalyzerId { get; set; }
+    [MaxLength(64)] public string? TestCode { get; set; }
+    public int Units { get; set; }
+    public int Shortfall { get; set; }
+    [MaxLength(16)] public string Kind { get; set; } = "AUTO";
+    [MaxLength(64)] public string? ActorId { get; set; }
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    [MaxLength(512)] public string? Warning { get; set; }
+
+    [ForeignKey(nameof(LotId))] public LabReagentLot? Lot { get; set; }
 }

@@ -122,7 +122,7 @@ public class EheMedicalReferralCategory : GuidEntity, ITenantScoped
 public class EheIncomingMedicalReferral : GuidEntity, ITenantScoped
 {
     /// <summary>Номер е-направлення.</summary>
-    public string? RegNumber { get; set; }
+    public string? RefNumber { get; set; }
     public DateTime RegDate { get; set; } = DateTime.UtcNow;
     public string? Caption { get; set; }
     public string TenantId { get; set; } = "";
@@ -153,6 +153,13 @@ public class EheIncomingMedicalReferral : GuidEntity, ITenantScoped
     [MaxLength(64)] public string? CompletedWithItemEntityId { get; set; }
     /// <summary>Тип документа погашення: DiagnosticReport | Encounter | Procedure.</summary>
     public string? CompletedWithItemEntityName { get; set; }
+    [MaxLength(64)] public string? EhealthPatientId { get; set; }
+    [MaxLength(64)] public string? EhealthProgramId { get; set; }
+    [MaxLength(32)] public string? EhealthStatus { get; set; }
+    public bool UsedInEhealth { get; set; }
+    public DateTime? LastSyncedAt { get; set; }
+    public decimal? QuantityIssued { get; set; }
+    public decimal? QuantityRemaining { get; set; }
 
     [ForeignKey(nameof(PatientCardId))] public OrdPatient? PatientCard { get; set; }
     [ForeignKey(nameof(StatusId))] public CmnEnumRecord? Status { get; set; }
@@ -165,7 +172,7 @@ public class EheIncomingMedicalReferral : GuidEntity, ITenantScoped
 public class EhePaperMedicalReferral : GuidEntity, ITenantScoped
 {
     /// <summary>Номер паперового направлення.</summary>
-    public string? RegNumber { get; set; }
+    public string? RefNumber { get; set; }
     public DateTime RegDate { get; set; } = DateTime.UtcNow;
     public string? Caption { get; set; }
     public string TenantId { get; set; } = "";

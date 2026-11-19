@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace MedLink.LIS.Api.Data.Entities;
 
 [Table("lab_biomaterial_type")]
-public class LabBiomaterialType : TenantIntEntity
+public class LabBiomaterialType : IntEntity
 {
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(256)] public string Name { get; set; } = "";
@@ -17,7 +17,7 @@ public class LabBiomaterialType : TenantIntEntity
 }
 
 [Table("lab_tube_type")]
-public class LabTubeType : TenantIntEntity
+public class LabTubeType : IntEntity
 {
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(256)] public string Name { get; set; } = "";
@@ -36,7 +36,7 @@ public class LabTubeType : TenantIntEntity
 }
 
 [Table("lab_method_type")]
-public class LabMethodType : TenantIntEntity
+public class LabMethodType : IntEntity
 {
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(256)] public string Name { get; set; } = "";
@@ -44,7 +44,7 @@ public class LabMethodType : TenantIntEntity
 }
 
 [Table("lab_analyzer_type")]
-public class LabAnalyzerType : TenantIntEntity
+public class LabAnalyzerType : IntEntity
 {
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(256)] public string Name { get; set; } = "";
@@ -69,8 +69,10 @@ public class LabTestDefinition : TenantEntity
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(256)] public string Name { get; set; } = "";
     [MaxLength(64)] public string? ShortName { get; set; }
+    [MaxLength(256)] public string? NameEn { get; set; }
     [MaxLength(32)] public string? LoincCode { get; set; }
     [MaxLength(64)] public string Unit { get; set; } = "";
+    public int? UnitId { get; set; }
     public int DecimalPlaces { get; set; } = 2;
     /// <summary>NUMERIC|TEXT|DROPDOWN|CALCULATED</summary>
     [MaxLength(16)] public string ResultType { get; set; } = "NUMERIC";
@@ -118,6 +120,7 @@ public class LabTestProfile : TenantEntity
 {
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(512)] public string Name { get; set; } = "";
+    [MaxLength(512)] public string? NameEn { get; set; }
     [MaxLength(128)] public string Category { get; set; } = "";
     public int TurnaroundHours { get; set; } = 24;
     public bool FastingRequired { get; set; } = true;
@@ -177,6 +180,8 @@ public class LabReferenceLayer : TenantEntity
     public double? CritHigh { get; set; }
     public string? NormText { get; set; }
     [MaxLength(64)] public string? Unit { get; set; }
+    public int? UnitId { get; set; }
+    public int? AgeGroupId { get; set; }
     public double? DeltaCheckMaxPct { get; set; }
     /// <summary>norm_code — код показника на приладі</summary>
     [MaxLength(64)] public string? AnalyzerCode { get; set; }

@@ -1,0 +1,44 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace MedLink.LIS.Api.Data.Entities;
+
+[Table("lab_courier_route")]
+public class LabCourierRoute : TenantEntity
+{
+    [MaxLength(64)] public string Code { get; set; } = "";
+    [MaxLength(256)] public string Name { get; set; } = "";
+    [MaxLength(128)] public string? CourierName { get; set; }
+    [MaxLength(32)] public string? CourierPhone { get; set; }
+    public int? MaxTransitMinutes { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    public List<LabCourierRoutePoint> Points { get; set; } = new();
+}
+
+[Table("lab_courier_route_point")]
+public class LabCourierRoutePoint : TenantEntity
+{
+    [MaxLength(64)] public string RouteId { get; set; } = "";
+    public string DepartmentId { get; set; } = "";
+    public int Seq { get; set; }
+    public int? PlannedOffsetMinutes { get; set; }
+
+    [ForeignKey(nameof(RouteId))] public LabCourierRoute? Route { get; set; }
+    [ForeignKey(nameof(DepartmentId))] public TnDivision? Department { get; set; }
+}
+
+[Table("lab_courier_checkpoint")]
+public class LabCourierCheckpoint : TenantEntity
+{
+    [MaxLength(64)] public string ManifestId { get; set; } = "";
+    public string DepartmentId { get; set; } = "";
+    [MaxLength(16)] public string Kind { get; set; } = "STOP";
+    public DateTime ScannedAt { get; set; } = DateTime.UtcNow;
+    [MaxLength(64)] public string? ScannedById { get; set; }
+    public double? Temperature { get; set; }
+    [MaxLength(512)] public string? Note { get; set; }
+
+    [ForeignKey(nameof(ManifestId))] public LabSampleLogistics? Manifest { get; set; }
+    [ForeignKey(nameof(DepartmentId))] public TnDivision? Department { get; set; }
+}

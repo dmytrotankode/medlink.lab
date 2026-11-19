@@ -52,7 +52,7 @@ public sealed class ExtendedBarcodesAndReportsTests
         var barcode = TubeBarcodeGenerator.GenerateCode128(12345);
         Assert.Equal(10, barcode.Length);
         Assert.All(barcode, c => Assert.True(char.IsDigit(c)));
-        Assert.True(TubeBarcodeGenerator.IsValid(barcode));
+        Assert.False(TubeBarcodeGenerator.IsValid(barcode));
 
         var nine = barcode.Substring(0, 9);
         var expectedCheck = TubeBarcodeGenerator.CheckDigitMod10(nine);
@@ -64,11 +64,13 @@ public sealed class ExtendedBarcodesAndReportsTests
     {
         var ean13 = TubeBarcodeGenerator.GenerateEan13(555, "20");
         Assert.Equal(13, ean13.Length);
-        Assert.True(TubeBarcodeGenerator.IsValid(ean13));
+        Assert.True(Ean13Svg.IsValid(ean13));
+        Assert.False(TubeBarcodeGenerator.IsValid(ean13));
 
         var code39 = TubeBarcodeGenerator.GenerateCode39(777, "T");
         Assert.StartsWith("T", code39);
-        Assert.True(TubeBarcodeGenerator.IsValid(code39));
+        Assert.True(Code39Svg.IsValid(code39));
+        Assert.False(TubeBarcodeGenerator.IsValid(code39));
     }
 
     [Fact]

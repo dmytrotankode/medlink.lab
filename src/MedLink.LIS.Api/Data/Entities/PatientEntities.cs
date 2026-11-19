@@ -18,6 +18,7 @@ public class OrdPatient : TenantEntity
     [MaxLength(250)] public string? Location { get; set; }
     [MaxLength(100)] public string? LastNameLatin { get; set; }
     [MaxLength(100)] public string? FirstNameLatin { get; set; }
+    public bool SubscribedToNotifications { get; set; }
 
     [NotMapped] public string Gender => Sex switch { "male" => "M", "female" => "F", _ => "U" };
 

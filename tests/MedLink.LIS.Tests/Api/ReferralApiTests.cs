@@ -40,7 +40,7 @@ public class ReferralApiTests
     {
         var r = new EheIncomingMedicalReferral
         {
-            RegNumber = number, Caption = "Біохімічний аналіз крові", TenantId = _f.TenantId, PatientCardId = patientId,
+            RefNumber = number, Caption = "Біохімічний аналіз крові", TenantId = _f.TenantId, PatientCardId = patientId,
             ServiceCatalogServiceId = await db.ServiceCatalog.Where(s => s.Code == "LAB-BIOCHEM").Select(s => s.Id).FirstAsync(),
             MedicalReferralCategoryId = await db.ReferralCategoryIdAsync(MedLinkDefaults.ReferralCategoryLaboratoryCode), StatusId = await db.EnumRecordIdAsync("MedicalReferralStatus", "active"),
             ProcessingStatusInEhealthId = await db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new"), PriorityId = MedLinkEnums.EmptyGuid, ExpirationDate = expires ?? DateTime.UtcNow.AddDays(30)
@@ -139,7 +139,7 @@ public class ReferralApiTests
         Assert.Equal("PAPER", S(paper["referralType"]));
         Assert.Equal(paperNo, S(paper["referralNumber"]));
         Assert.Equal("КНП «ЦПМСД №5»", S(paper["referrerOrganizationName"]));
-        var pr = await Db(db => db.PaperReferrals.AsNoTracking().FirstAsync(p => p.RegNumber == paperNo));
+        var pr = await Db(db => db.PaperReferrals.AsNoTracking().FirstAsync(p => p.RefNumber == paperNo));
         Assert.Equal(PaperReferralStatuses.Active, pr.Status);
         Assert.Equal(Patient, pr.PatientCardId);
 

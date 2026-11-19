@@ -58,6 +58,11 @@ public class LabAnalyzer : TenantEntity
     public bool IsOnline { get; set; }
     public DateTime? LastMessageAt { get; set; }
     [MaxLength(1024)] public string? LastError { get; set; }
+    [MaxLength(16)] public string Kind { get; set; } = "ANALYZER";
+    [MaxLength(16)] public string ServiceStatus { get; set; } = "ACTIVE";
+    [MaxLength(256)] public string? Location { get; set; }
+    public int AvgTatMinutes { get; set; } = 30;
+    public DateTime? OfflineSince { get; set; }
 
     [ForeignKey(nameof(AnalyzerTypeId))] public LabAnalyzerType? AnalyzerType { get; set; }
     [ForeignKey(nameof(ConnectorId))] public LabConnectorInstallation? Connector { get; set; }
@@ -74,6 +79,11 @@ public class LabAnalyzerParameterMap : TenantEntity
     public double Factor { get; set; } = 1.0;
     public double Offset { get; set; }
     [MaxLength(64)] public string? UnitOverride { get; set; }
+    public double? LinearityLow { get; set; }
+    public double? LinearityHigh { get; set; }
+    public double? AutoDilutionFactor { get; set; }
+    public bool IsEnabled { get; set; } = true;
+    public int? Priority { get; set; }
 
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
 }

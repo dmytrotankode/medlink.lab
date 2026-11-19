@@ -45,6 +45,53 @@ public class LabSettings : TenantEntity
     [MaxLength(128)] public string? LabelPrinterName { get; set; }
     /// <summary>Прапорці шаблонів бланка (JSON): {"final":true,"preliminary":true,"cito":true,"showPreviousValues":true,"showQr":true}</summary>
     public string ReportTemplatesJson { get; set; } = "{\"final\":true,\"preliminary\":true,\"cito\":true,\"showPreviousValues\":true,\"showQr\":true}";
+    public bool ModuleQc { get; set; } = true;
+    public bool ModuleReagents { get; set; } = true;
+    public bool ModuleBiobank { get; set; } = true;
+    public bool ModuleMicrobiology { get; set; } = true;
+    public bool ModulePreanalytics { get; set; }
+    public bool ModulePathologyExt { get; set; } = true;
+    public bool ModuleQueue { get; set; }
+    public bool ModuleDoctorPortal { get; set; }
+    public bool ModuleClinicPortal { get; set; }
+    public bool ModuleFinance { get; set; }
+    public bool ModuleBloodGroupJournal { get; set; } = true;
+    [MaxLength(32)] public string? ClinicProfile { get; set; }
+    [MaxLength(24)] public string IdentificationScheme { get; set; } = "TUBE_UNIQUE";
+    public bool PreprintedBarcodes { get; set; }
+    public bool RequireDoctorVerification { get; set; } = true;
+    public bool LockClosedOrders { get; set; }
+    public int ResultAcceptWindowDays { get; set; }
+    public bool AcceptLongBarcodes { get; set; }
+    public bool BlockOnExpiredCalibration { get; set; }
+    public int CalibrationWarnDays { get; set; } = 7;
+    public bool ReagentWriteOff { get; set; }
+    public bool CriticalNotifyEnabled { get; set; }
+    public int CriticalEscalationMinutes { get; set; } = 30;
+    [MaxLength(64)] public string? CriticalEscalationEmployeeId { get; set; }
+    [MaxLength(16)] public string CompetencyCheckMode { get; set; } = "OFF";
+    public int CourierMaxTransitMinutes { get; set; } = 240;
+    [MaxLength(256)] public string BloodGroupTestCodes { get; set; } = "BLOOD_ABO";
+    public bool BloodGroupJournalOnlyVerified { get; set; }
+    [MaxLength(256)] public string RhTestCodes { get; set; } = "RH_FACTOR";
+    [MaxLength(24)] public string RoutingStrategy { get; set; } = "PRIORITY_THEN_LOAD";
+    public int RerouteOnOfflineMinutes { get; set; } = 30;
+    public bool AutoRerouteOffline { get; set; }
+    public bool RequireDistributionConfirmation { get; set; } = true;
+    public int DistributionTargetMinutes { get; set; } = 15;
+    [MaxLength(256)] public string InterventionCategories { get; set; } = "laboratory_procedure";
+    [MaxLength(64)] public string InterventionSyncCron { get; set; } = "0 3 * * *";
+    public int EhealthSessionTtlMinutes { get; set; } = 30;
+    public int EhealthSessionIdleMinutes { get; set; } = 15;
+    public bool EhealthSubmitInpatient { get; set; }
+    public bool ProgressiveRelease { get; set; } = true;
+    public bool ConclusionTemplatesEnabled { get; set; } = true;
+    [MaxLength(16)] public string ResultPublishOn { get; set; } = "RELEASED";
+    [MaxLength(128)] public string? PathDoubleSignTypes { get; set; }
+    public int PathologyCitoTargetMinutes { get; set; } = 20;
+    public int PathologyFixationMinHours { get; set; } = 6;
+    public int PathologyFixationMaxHours { get; set; } = 72;
+    public bool PathologyMirrorToSimplexCabinet { get; set; }
 
     [NotMapped]
     public Dictionary<string, bool> ReportTemplates

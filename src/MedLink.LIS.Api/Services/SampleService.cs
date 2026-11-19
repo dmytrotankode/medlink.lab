@@ -249,7 +249,7 @@ public sealed class SampleService
         var patientName = sample.Order?.Patient?.Caption ?? "";
         var tube = sample.TubeType?.Name ?? "";
         var at = sample.CollectedAt ?? sample.Order?.OrderDatetime ?? DateTime.UtcNow;
-        var referralNumber = sample.Order?.Referral?.Number ?? sample.Order?.PaperReferral?.PaperReferralNumber;
+        var referralNumber = sample.Order?.Referral?.RefNumber ?? sample.Order?.PaperReferral?.RefNumber;
         var sym = TubeBarcodeGenerator.DefaultSymbology;
         return new LabelDto
         {

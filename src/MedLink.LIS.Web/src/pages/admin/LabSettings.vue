@@ -46,7 +46,7 @@
             <div class="col-6"><q-input v-model="form.orderNumberMask" outlined dense label="Маска номера замовлення" hint="{yyMM}-{000000}" /></div>
             <div class="col-6"><q-input v-model="form.barcodePrefix" outlined dense label="Префікс штрихкоду" /></div>
             <div class="col-6">
-              <q-select v-model="form.barcodeSymbology" :options="symbologyOptions" emit-value map-options outlined dense label="Символіка штрихкоду проб" hint="Code128 (10 знаків mod-10) — стандарт" />
+              <q-select v-model="form.barcodeSymbology" :options="symbologyOptions" emit-value map-options outlined dense label="Символіка штрихкоду проб" hint="Code128 (8 цифр Simplex) — стандарт" />
             </div>
             <div class="col-6">
               <q-select v-model="form.defaultLabelSize" :options="labelSizeOptions" emit-value map-options outlined dense label="Розмір етикетки за замовчуванням" hint="30×20 мм або 50×25 мм" />
@@ -133,7 +133,7 @@ export default {
         messageRetentionDays: 90, connectorLogRetentionDays: 30, labelPrinterPort: 9100
       },
       symbologyOptions: [
-        { label: 'Code 128 (10 знаків mod-10, стандарт)', value: 'Code128' },
+        { label: 'Code 128 (8 цифр Simplex, стандарт)', value: 'Code128' },
         { label: 'EAN-13 (13 знаків)', value: 'EAN13' },
         { label: 'Code 39', value: 'CODE39' },
         { label: 'EAN-8 (історичний Simplex)', value: 'EAN8' }

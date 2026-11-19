@@ -193,7 +193,7 @@ public sealed class BillingService
         var (selected, profiles, _) = await tubes.ResolveAsync(req.ProfileIds, req.TestIds, new HashSet<string>());
         var fake = new LabOrder { PatientId = req.PatientId ?? "", OrderDatetime = DateTime.UtcNow };
         if (!string.IsNullOrWhiteSpace(req.EhealthReferralNumber))
-            fake.EhealthReferralId = await _db.Referrals.Where(r => r.RegNumber == req.EhealthReferralNumber || r.Id == req.EhealthReferralNumber).Select(r => r.Id).FirstOrDefaultAsync();
+            fake.EhealthReferralId = await _db.Referrals.Where(r => r.RefNumber == req.EhealthReferralNumber || r.Id == req.EhealthReferralNumber).Select(r => r.Id).FirstOrDefaultAsync();
         string? warning = null;
         try { await ApplyPayerAsync(fake, req.PayerId, null, "preview"); }
         catch (Exception ex) when (ex is ConflictException or ValidationException) { warning = ex.Message; fake.PayerId = (await PatientPayerAsync()).Id; }
@@ -329,7 +329,7 @@ public sealed class BillingService
         var payments = await _db.Payments.AsNoTracking().Where(p => p.OrderId == orderId).ToListAsync();
         var sb = Head($"Замовлення {o.OrderNumber}", lab);
         sb.Append($"<h2>Замовлення № {H(o.OrderNumber)} від {o.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm}</h2>");
-        sb.Append($"<p><b>Пацієнт:</b> {H(o.Patient?.Caption)} · <b>Направлення:</b> {H(ReferralTypes.Label(o.ReferralType))} {H(o.Referral?.RegNumber ?? o.PaperReferral?.RegNumber ?? o.ReferrerNumber)}<br>");
+        sb.Append($"<p><b>Пацієнт:</b> {H(o.Patient?.Caption)} · <b>Направлення:</b> {H(ReferralTypes.Label(o.ReferralType))} {H(o.Referral?.RefNumber ?? o.PaperReferral?.RefNumber ?? o.ReferrerNumber)}<br>");
         sb.Append($"<b>Платник:</b> {H(o.Payer?.Name ?? "Пацієнт")}{(o.InsurancePolicyNumber != null ? $" · поліс № {H(o.InsurancePolicyNumber)}" : "")}{(o.AuthorizationNumber != null ? $" · гарантійний лист № {H(o.AuthorizationNumber)}" : "")}</p>");
         sb.Append("<table><tr><th>Код</th><th>Послуга</th><th>Вартість</th><th>Сплачує платник</th><th>До сплати пацієнтом</th><th>Примітка</th></tr>");
         foreach (var c in o.Charges.OrderBy(c => c.Code))

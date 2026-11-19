@@ -198,7 +198,7 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     {
         var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
         var other = (await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.CollectionPointCode))).First();
-        var referral = (await OwnerColumnAsync("SELECT r.reg_number FROM ehe_incoming_medical_referral r WHERE NOT EXISTS (SELECT 1 FROM lab_order o WHERE o.ehealth_referral_id = r.id) AND r.expiration_date > now() ORDER BY r.id")).First();
+        var referral = (await OwnerColumnAsync("SELECT r.ref_number FROM ehe_incoming_medical_referral r WHERE NOT EXISTS (SELECT 1 FROM lab_order o WHERE o.ehealth_referral_id = r.id) AND r.expiration_date > now() ORDER BY r.id")).First();
         var code = "ZZ_DEP_" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
         var section = new LabSection { Code = code, Name = "Секція іншого підрозділу", DepartmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode) };
         var analyzer = new LabAnalyzer { Code = code, Name = "Аналізатор іншого підрозділу", DepartmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode) };
@@ -216,7 +216,7 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
                 db.Results.Add(new LabTestResult { OrderTestId = orderTest.Id, NumericValue = 1, AnalyzerId = analyzer.Id });
                 db.JournalEntries.Add(new LabSectionJournalEntry { LabSectionId = section.Id, OrderId = other, JournalNumber = code, PeriodKey = "2026" });
                 var order = await db.Orders.FirstAsync(o => o.Id == other);
-                order.EhealthReferralId = (await db.Referrals.FirstAsync(r => r.RegNumber == referral)).Id;
+                order.EhealthReferralId = (await db.Referrals.FirstAsync(r => r.RefNumber == referral)).Id;
                 await db.SaveChangesAsync();
             });
         }

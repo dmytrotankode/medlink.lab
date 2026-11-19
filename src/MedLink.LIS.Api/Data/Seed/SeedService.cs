@@ -215,7 +215,7 @@ public sealed class SeedService
                 var patient = await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == patientId);
                 _db.Referrals.Add(new EheIncomingMedicalReferral
                 {
-                    Id = el.GetProperty("id").GetString()!, RegNumber = Str(el, "referralCode"), Caption = Str(el, "serviceName"), TenantId = _db.CurrentTenantId,
+                    Id = el.GetProperty("id").GetString()!, RefNumber = Str(el, "referralCode"), Caption = Str(el, "serviceName"), TenantId = _db.CurrentTenantId,
                     PatientCardId = patientId, PatientShortName = patient?.Caption, ServiceCatalogServiceId = catalog[Str(el, "serviceCode")!],
                     MedicalReferralCategoryId = laboratoryCategoryId, StatusId = statusActiveId, PriorityId = MedLinkEnums.EmptyGuid,
                     ProcessingStatusInEhealthId = processingNewId,
@@ -289,8 +289,8 @@ public sealed class SeedService
             });
         // Е-направлення №1 — за програмою медичних гарантій (платник НСЗУ підставляється автоматично)
         var program = b.GetProperty("nszuProgramId").GetString();
-        var regNumber = Str(ReadResource<JsonElement>("org.json").GetProperty("referrals")[0], "referralCode") ?? throw new InvalidOperationException("org.json: у першого направлення немає referralCode");
-        var r1 = await _db.Referrals.FirstOrDefaultAsync(r => r.RegNumber == regNumber) ?? throw new InvalidOperationException($"Е-направлення {regNumber} не знайдено");
+        var refNumber = Str(ReadResource<JsonElement>("org.json").GetProperty("referrals")[0], "referralCode") ?? throw new InvalidOperationException("org.json: у першого направлення немає referralCode");
+        var r1 = await _db.Referrals.FirstOrDefaultAsync(r => r.RefNumber == refNumber) ?? throw new InvalidOperationException($"Е-направлення {refNumber} не знайдено");
         r1.MedicalServiceProgramId = program;
         await _db.SaveChangesAsync();
     }

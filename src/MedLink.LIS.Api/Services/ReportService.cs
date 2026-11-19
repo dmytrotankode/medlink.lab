@@ -201,7 +201,7 @@ public sealed class ReportService
         var order = await _orders.LoadAsync(orderId);
         var lab = await _db.LabSettingsAsync() ?? new LabSettings();
         string H(string? s) => WebUtility.HtmlEncode(s ?? "");
-        var refNum = order.Referral?.Number ?? order.PaperReferral?.PaperReferralNumber;
+        var refNum = order.Referral?.RefNumber ?? order.PaperReferral?.RefNumber;
         var p = order.Patient;
 
         var sb = new StringBuilder();
@@ -239,7 +239,7 @@ public sealed class ReportService
         var order = await _orders.LoadAsync(orderId);
         var lab = await _db.LabSettingsAsync() ?? new LabSettings();
         var p = order.Patient;
-        var refNum = order.Referral?.Number ?? order.PaperReferral?.PaperReferralNumber;
+        var refNum = order.Referral?.RefNumber ?? order.PaperReferral?.RefNumber;
         var baseUrl = (_config["Lab:PublicBaseUrl"] ?? (host != null ? $"http://{host}" : "http://localhost:5055")).TrimEnd('/');
         var token = order.VerifyToken ?? _state.VerifyToken(order.Id, order.ReleasedAt ?? order.CompletedAt ?? order.OrderDatetime);
         var qrSvg = QrSvg.Render($"{baseUrl}/verify/{token}", 3, 2);

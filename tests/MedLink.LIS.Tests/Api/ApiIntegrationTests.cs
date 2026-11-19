@@ -117,30 +117,46 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
     public string OwnerConnectionString => _connectionString;
     public string AppConnectionString => TestDatabase.App(_connectionString);
 
-    public async Task<TestTenant> CreateTenantAsync(string labRole = LabRoles.Admin)
+    public async Task<TestTenant> CreateTenantAsync(string labRole = LabRoles.Admin, TestTenantValues? values = null)
     {
         EnsureServer();
-        var tenant = new TestTenant(UuidV7.New(), UuidV7.New(), UuidV7.New(),
-            "test-user-" + Guid.NewGuid().ToString("N"), _profileIds[labRole]);
+        var tenant = values == null
+            ? new TestTenant(UuidV7.New(), UuidV7.New(), UuidV7.New(), "test-user-" + Guid.NewGuid().ToString("N"), _profileIds[labRole])
+            : new TestTenant(values.TenantId, values.DepartmentId, values.EmployeeId, values.IdentityUserId, _profileIds[labRole]);
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
         await db.RunAsTenantAsync(tenant.TenantId, async () =>
         {
-            db.Tenants.Add(new TnTenant { Id = tenant.TenantId, Name = "Тестова організація " + tenant.TenantId[..8] });
-            db.Divisions.Add(new TnDivision { Id = tenant.DepartmentId, Code = "LAB", Name = "Лабораторія", Type = DivisionTypes.Laboratory, DepartmentTypeId = await db.EnumRecordIdAsync("DepartmentType", "02") });
-            var person = new CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Іншої", Name = "Організації", UserId = tenant.IdentityUserId };
-            person.Caption = CmnPerson.BuildCaption(person.LastName, person.Name, null);
+            db.Tenants.Add(new TnTenant { Id = tenant.TenantId, Name = values?.TenantName ?? "Тестова організація " + tenant.TenantId[..8] });
+            db.Divisions.Add(new TnDivision { Id = tenant.DepartmentId, Code = "LAB", Name = "Лабораторія", Type = DivisionTypes.Laboratory, Address = values?.DivisionAddress, Phone = values?.DivisionPhone, DepartmentTypeId = await db.EnumRecordIdAsync("DepartmentType", "02") });
+            var person = values == null
+                ? new CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Іншої", Name = "Організації", UserId = tenant.IdentityUserId }
+                : new CmnPerson
+                {
+                    Id = values.PersonId, LastName = values.LastName, Name = values.FirstName, MiddleName = values.MiddleName, Birthday = values.Birthday,
+                    GenderId = await db.EnumRecordIdAsync("Gender", values.GenderCode), Ipn = values.Ipn, Phone = values.Phone, Email = values.Email,
+                    Location = values.Location, Description = values.Description, UserId = tenant.IdentityUserId
+                };
+            person.Caption = CmnPerson.BuildCaption(person.LastName, person.Name, person.MiddleName);
             db.Persons.Add(person);
             db.Employees.Add(new OrgEmployee
             {
-                Id = tenant.EmployeeId, PersonId = person.Id, Caption = person.Caption, DepartmentId = tenant.DepartmentId,
-                PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"), LabSettings = new LabEmployeeSettings { EmployeeId = tenant.EmployeeId, LabRole = labRole },
+                Id = tenant.EmployeeId, PersonId = person.Id, Caption = person.Caption, DepartmentId = tenant.DepartmentId, WorkingStartDate = values?.WorkingStartDate,
+                PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"),
+                LabSettings = new LabEmployeeSettings { EmployeeId = tenant.EmployeeId, LabRole = labRole, PositionName = values?.PositionName, DigitalSignatureCertId = values?.DigitalSignatureCertId },
                 Membership = new IdMembership { Id = tenant.EmployeeId, TenantId = tenant.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
             });
-            db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(tenant.EmployeeId), ProfileId = tenant.ProfileId });
+            db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = values?.UserProfileId ?? Guid.NewGuid(), UserId = Guid.Parse(tenant.EmployeeId), ProfileId = tenant.ProfileId });
             await db.SaveChangesAsync();
         });
         return tenant;
+    }
+
+    public async Task<TenantPair> CreateTenantPairAsync(TestTenantValues first, TestTenantValues second, string labRole = LabRoles.Admin)
+    {
+        var a = await CreateTenantAsync(labRole, first);
+        var b = await CreateTenantAsync(labRole, second);
+        return new TenantPair(a, await AsAsync(a), b, await AsAsync(b));
     }
 
     public async Task<HttpClient> AsAsync(TestTenant tenant)
@@ -182,6 +198,12 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
 }
 
 public sealed record TestTenant(string TenantId, string DepartmentId, string EmployeeId, string IdentityUserId, Guid ProfileId);
+
+public sealed record TestTenantValues(string TenantId, string TenantName, string DepartmentId, string DivisionAddress, string DivisionPhone, string EmployeeId, string IdentityUserId,
+    string PersonId, string LastName, string FirstName, string MiddleName, DateTime Birthday, string GenderCode, string Ipn, string Phone, string Email, string Location,
+    string Description, DateTime WorkingStartDate, string PositionName, string DigitalSignatureCertId, Guid UserProfileId);
+
+public sealed record TenantPair(TestTenant First, HttpClient FirstClient, TestTenant Second, HttpClient SecondClient);
 
 [CollectionDefinition("api")]
 public class ApiCollection : ICollectionFixture<LisApiFactory> { }

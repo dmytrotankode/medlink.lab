@@ -76,6 +76,7 @@ public class LabOrder : TenantEntity
     [MaxLength(64)] public string? ReleasedById { get; set; }
     [MaxLength(128)] public string? VerifyToken { get; set; }
     [MaxLength(512)] public string? CancelReason { get; set; }
+    [MaxLength(64)] public string? CancelReasonCode { get; set; }
     [MaxLength(64)] public string? RepeatOfOrderId { get; set; }
     /// <summary>Тип направлення (FR-REF-001): EHEALTH | PAPER | INTERNAL | EXTERNAL_CLINIC | SELF.</summary>
     [MaxLength(16)] public string ReferralType { get; set; } = ReferralTypes.Self;
@@ -103,6 +104,29 @@ public class LabOrder : TenantEntity
     /// <summary>Медичний висновок MedLink (mis_diagnostic_report), створений при видачі.</summary>
     [MaxLength(64)] public string? DiagnosticReportId { get; set; }
     public string? RequesterId { get; set; }
+    [MaxLength(16)] public string? ReferralContext { get; set; }
+    [MaxLength(64)] public string? MisReferralId { get; set; }
+    [MaxLength(64)] public string? MisReferralNumber { get; set; }
+    [MaxLength(64)] public string? MisHospitalizationId { get; set; }
+    [MaxLength(256)] public string? RequestingDepartmentName { get; set; }
+    [MaxLength(32)] public string? Ward { get; set; }
+    [MaxLength(32)] public string? Room { get; set; }
+    [MaxLength(32)] public string? Bed { get; set; }
+    public DateTime? PlannedCollectionAt { get; set; }
+    [MaxLength(64)] public string? PackageCode { get; set; }
+    [MaxLength(256)] public string? PackageName { get; set; }
+    public bool PackageChangedByDoctor { get; set; }
+    [MaxLength(16)] public string DistributionStatus { get; set; } = "NONE";
+    [MaxLength(64)] public string? DistributedById { get; set; }
+    public DateTime? DistributedAt { get; set; }
+    [MaxLength(32)] public string EhealthStatus { get; set; } = "NOT_SENT";
+    public DateTime? PublishedAt { get; set; }
+    public bool PublishPending { get; set; }
+    [MaxLength(16)] public string? LabDepartment { get; set; }
+    [MaxLength(16)] public string? PathologyKind { get; set; }
+    [MaxLength(64)] public string? MisOperationId { get; set; }
+    [MaxLength(32)] public string? CaseNo { get; set; }
+    public DateTime? SlaDueAt { get; set; }
 
     [ForeignKey(nameof(PatientId))] public OrdPatient? Patient { get; set; }
     [ForeignKey(nameof(RequesterId))] public OrdRequester? Requester { get; set; }
@@ -144,6 +168,9 @@ public class LabOrderSample : TenantEntity
 {
     [MaxLength(64)] public string OrderId { get; set; } = "";
     [MaxLength(32)] public string Barcode { get; set; } = "";
+    [MaxLength(64)] public string? ExternalBarcode { get; set; }
+    public DateTime? ExternalBarcodeAt { get; set; }
+    [MaxLength(64)] public string? ExternalBarcodeById { get; set; }
     public int TubeTypeId { get; set; }
     public int BiomaterialTypeId { get; set; }
     /// <summary>group_numb Simplex — різні штрихкоди при однаковому tube_type_id</summary>
@@ -171,6 +198,7 @@ public class LabOrderSample : TenantEntity
     public bool IsClotted { get; set; }
     public bool IsInsufficientVolume { get; set; }
     [MaxLength(512)] public string? RejectReason { get; set; }
+    [MaxLength(64)] public string? RejectReasonCode { get; set; }
     public string? CollectChecklistJson { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
@@ -201,6 +229,14 @@ public class LabOrderTest : TenantEntity
     public DateTime? ReleasedAt { get; set; }
     /// <summary>Лабораторія-виконавець (lab_performer); null — власна лабораторія.</summary>
     [MaxLength(64)] public string? PerformerId { get; set; }
+    public double? DilutionFactor { get; set; }
+    public int RerunCount { get; set; }
+    [MaxLength(64)] public string? OrderItemId { get; set; }
+    [MaxLength(16)] public string? RoutingStatus { get; set; }
+    [MaxLength(8)] public string? RoutedBy { get; set; }
+    public DateTime? EnqueuedOn { get; set; }
+    [MaxLength(64)] public string? DistributedById { get; set; }
+    public DateTime? DistributedAt { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
     [ForeignKey(nameof(SampleId))] public LabOrderSample? Sample { get; set; }
@@ -250,9 +286,45 @@ public class LabTestResult : TenantEntity
     [MaxLength(64)] public string? PerformerId { get; set; }
     /// <summary>Номер/посилання на бланк зовнішньої лабораторії.</summary>
     [MaxLength(128)] public string? ExternalReference { get; set; }
+    public bool IsCalculated { get; set; }
+    [MaxLength(512)] public string? CalcFormula { get; set; }
+    public string? CalcInputsJson { get; set; }
+    public double? DilutionFactor { get; set; }
+    public double? RawValue { get; set; }
+    public bool OutOfLinearity { get; set; }
+    [MaxLength(64)] public string? ReagentLotId { get; set; }
+    [MaxLength(64)] public string? ReagentLotNumber { get; set; }
+    [MaxLength(512)] public string? CalibrationWarning { get; set; }
+    [MaxLength(64)] public string? CalibrationId { get; set; }
 
     [ForeignKey(nameof(OrderTestId))] public LabOrderTest? OrderTest { get; set; }
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
+}
+
+[Table("lab_result_attempt")]
+public class LabResultAttempt : TenantEntity
+{
+    [MaxLength(64)] public string OrderTestId { get; set; } = "";
+    public int AttemptNo { get; set; }
+    [MaxLength(16)] public string Kind { get; set; } = "INITIAL";
+    public double? NumericValue { get; set; }
+    [MaxLength(512)] public string? StringValue { get; set; }
+    [MaxLength(64)] public string? Unit { get; set; }
+    [MaxLength(16)] public string Flag { get; set; } = "NONE";
+    public double? DilutionFactor { get; set; }
+    public double? RawValue { get; set; }
+    public bool OutOfLinearity { get; set; }
+    [MaxLength(64)] public string? AnalyzerId { get; set; }
+    [MaxLength(64)] public string? ReagentLotId { get; set; }
+    [MaxLength(64)] public string? EnteredById { get; set; }
+    public DateTime EnteredAt { get; set; } = DateTime.UtcNow;
+    public bool IsAccepted { get; set; }
+    public bool SupersededByRerun { get; set; }
+    [MaxLength(64)] public string? AcceptedById { get; set; }
+    public DateTime? AcceptedAt { get; set; }
+    [MaxLength(1024)] public string? Comment { get; set; }
+
+    [ForeignKey(nameof(OrderTestId))] public LabOrderTest? OrderTest { get; set; }
 }
 
 [Table("lab_result_history")]
@@ -335,4 +407,18 @@ public class LabPatientNotification : TenantEntity
     /// <summary>QUEUED | SENT | FAILED</summary>
     [MaxLength(16)] public string Status { get; set; } = "QUEUED";
     public DateTime? SentAt { get; set; }
+    [MaxLength(32)] public string? TemplateCode { get; set; }
+    [MaxLength(128)] public string? IdempotencyKey { get; set; }
+    public int Attempts { get; set; }
+    public DateTime? NextAttemptAt { get; set; }
+    [MaxLength(1024)] public string? LastError { get; set; }
+    [MaxLength(32)] public string? ReasonCode { get; set; }
+    [MaxLength(128)] public string? RecipientMasked { get; set; }
+    [MaxLength(128)] public string? ProviderMessageId { get; set; }
+    [MaxLength(96)] public string? LockedBy { get; set; }
+    public DateTime? LockedUntil { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    [MaxLength(16)] public string RecipientType { get; set; } = "PATIENT";
+    [MaxLength(64)] public string? RecipientEmployeeId { get; set; }
+    [MaxLength(1000)] public string? MessageText { get; set; }
 }

@@ -5,7 +5,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MedLink.LIS.Api.Data.Entities;
 
 [Table("lab_micro_organism")]
-public class LabMicroOrganism : TenantIntEntity
+public class LabMicroOrganism : IntEntity
 {
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(256)] public string LatinName { get; set; } = "";
@@ -21,7 +21,7 @@ public class LabMicroOrganism : TenantIntEntity
 }
 
 [Table("lab_antibiotic")]
-public class LabAntibiotic : TenantIntEntity
+public class LabAntibiotic : IntEntity
 {
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(256)] public string Name { get; set; } = "";

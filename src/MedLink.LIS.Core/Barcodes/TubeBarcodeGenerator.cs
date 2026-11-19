@@ -1,7 +1,3 @@
-// =============================================================================
-// MedLink LIS 4.0 — штрихкод пробірки: підтримка Code128 (10 цифр mod-10 дефолт),
-// EAN-13, Code39 та збереження процедури Simplex EAN-8.
-// =============================================================================
 namespace MedLink.LIS.Core.Barcodes;
 
 public static class TubeBarcodeGenerator
@@ -117,17 +113,10 @@ public static class TubeBarcodeGenerator
         return rl1 != 0 ? 10 - rl1 : 0;
     }
 
-    /// <summary>Перевірка: 8-значний EAN-8, 10-значний Code128, 13-значний EAN-13 або Code39.</summary>
     public static bool IsValid(string? barcode)
     {
-        if (string.IsNullOrEmpty(barcode)) return false;
-        if (barcode.Length == 8 && barcode.All(char.IsDigit))
-            return CheckDigit(barcode.Substring(0, 7)) == barcode[7] - '0';
-        if (barcode.Length == 10 && barcode.All(char.IsDigit))
-            return CheckDigitMod10(barcode.Substring(0, 9)) == barcode[9] - '0';
-        if (barcode.Length == 13 && barcode.All(char.IsDigit))
-            return Ean13Svg.IsValid(barcode);
-        return Code39Svg.IsValid(barcode);
+        if (string.IsNullOrEmpty(barcode) || barcode.Length != 8 || !barcode.All(char.IsDigit)) return false;
+        return CheckDigit(barcode.Substring(0, 7)) == barcode[7] - '0';
     }
 
     /// <summary>

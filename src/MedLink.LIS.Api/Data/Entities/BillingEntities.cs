@@ -173,6 +173,7 @@ public class LabOrderCharge : TenantEntity
     public bool IsNotCovered { get; set; }
     /// <summary>Пацієнт обрав сплатити сам (позиція переведена на касу вручну).</summary>
     public bool IsPatientChoice { get; set; }
+    [MaxLength(64)] public string? ExportBatchId { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
     [ForeignKey(nameof(PayerId))] public LabPayer? Payer { get; set; }
@@ -190,6 +191,9 @@ public class LabPayment : TenantEntity
     public DateTime PaidAt { get; set; } = DateTime.UtcNow;
     [MaxLength(64)] public string? CashierId { get; set; }
     [MaxLength(512)] public string? Note { get; set; }
+    [MaxLength(64)] public string? ShiftId { get; set; }
+    [MaxLength(64)] public string? RegisterId { get; set; }
+    [MaxLength(64)] public string? ExportBatchId { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
 }

@@ -94,7 +94,7 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         if (string.IsNullOrWhiteSpace(requisition)) return Error((HttpStatusCode)422, "requisition is required");
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        var rows = await db.RunInTenantAsync(() => db.Referrals.AsNoTracking().Include(r => r.ServiceCatalogService).Include(r => r.Status).Where(r => r.RegNumber == requisition && r.RecordState != RecordStates.Deleted).ToListAsync());
+        var rows = await db.RunInTenantAsync(() => db.Referrals.AsNoTracking().Include(r => r.ServiceCatalogService).Include(r => r.Status).Where(r => r.RefNumber == requisition && r.RecordState != RecordStates.Deleted).ToListAsync());
         var data = new JsonArray();
         foreach (var r in rows)
         {
@@ -103,7 +103,7 @@ public sealed class EhealthMockHandler : HttpMessageHandler
             if (!string.IsNullOrEmpty(status) && st.Status != status) continue;
             data.Add(new JsonObject
             {
-                ["id"] = id, ["requisition"] = r.RegNumber, ["status"] = st.Status, ["category"] = "laboratory_procedure",
+                ["id"] = id, ["requisition"] = r.RefNumber, ["status"] = st.Status, ["category"] = "laboratory_procedure",
                 ["subject"] = EhealthClient.Identifier("patient", r.PatientCardId ?? ""),
                 ["code"] = EhealthClient.Identifier("service", r.ServiceCatalogService?.Code ?? ""),
                 ["expiration_date"] = r.ExpirationDate?.ToString("yyyy-MM-dd"),
