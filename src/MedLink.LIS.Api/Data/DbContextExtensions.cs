@@ -11,6 +11,9 @@ public static class DbContextExtensions
     public const string ConnectorInstallKeySetting = "app.connector_install_key";
     public const string VerifyTokenSetting = "app.verify_token";
     public const string TenantEnumerationSetting = "app.tenant_enumeration";
+    public const string QueueAccessCodeSetting = "app.queue_access_code";
+    public const string PartnerKeyHashSetting = "app.partner_key_hash";
+    public const string PortalPatientSetting = "app.portal_patient_id";
     private const string LookupSavepoint = "lis_lookup";
     private const string TenantSavepoint = "lis_tenant";
 
@@ -25,6 +28,15 @@ public static class DbContextExtensions
 
     public static Task<TResult> RunAsVerifyTokenAsync<TResult>(this LisDbContext db, string verifyToken, Func<Task<TResult>> query, CancellationToken ct = default)
         => RunAsLookupAsync(db, VerifyTokenSetting, verifyToken, query, ct);
+
+    public static Task<TResult> RunAsQueueAccessCodeAsync<TResult>(this LisDbContext db, string accessCode, Func<Task<TResult>> query, CancellationToken ct = default)
+        => RunAsLookupAsync(db, QueueAccessCodeSetting, accessCode, query, ct);
+
+    public static Task<TResult> RunAsPartnerKeyHashAsync<TResult>(this LisDbContext db, string keyHash, Func<Task<TResult>> query, CancellationToken ct = default)
+        => RunAsLookupAsync(db, PartnerKeyHashSetting, keyHash, query, ct);
+
+    public static Task<TResult> RunAsPortalPatientAsync<TResult>(this LisDbContext db, string patientId, Func<Task<TResult>> query, CancellationToken ct = default)
+        => RunAsLookupAsync(db, PortalPatientSetting, patientId, query, ct);
 
     public static Task<TResult> RunAsTenantEnumerationAsync<TResult>(this LisDbContext db, Func<Task<TResult>> query, CancellationToken ct = default)
         => RunAsLookupAsync(db, TenantEnumerationSetting, "on", query, ct);

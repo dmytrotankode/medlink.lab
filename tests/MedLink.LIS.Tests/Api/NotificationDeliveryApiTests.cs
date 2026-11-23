@@ -119,6 +119,9 @@ public class NotificationDeliveryApiTests : IClassFixture<NotifyApiFactory>
         var sent = Assert.Single(_f.Smtp.Sent);
         Assert.Equal("patient.one@example.org", sent.To[0].Address);
         Assert.Contains($"https://lab.example.org/portal/{Patient}/orders/o1", sent.Body);
+        var access = System.Text.RegularExpressions.Regex.Match(sent.Body, $@"/portal/{Patient}/orders/o1\?access=([A-Za-z0-9%._~-]+)").Groups[1].Value;
+        Assert.True(MedLink.LIS.Api.Infrastructure.PortalAccess.Validate(_f.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>(), Uri.UnescapeDataString(access), Patient, DateTime.UtcNow), sent.Body);
+        Assert.False(MedLink.LIS.Api.Infrastructure.PortalAccess.Validate(_f.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>(), Uri.UnescapeDataString(access), Guid.NewGuid().ToString(), DateTime.UtcNow));
 
         var sms = await Row(smsId);
         Assert.Equal((NotifyStatuses.Sent, "gw-1"), (sms.Status, sms.ProviderMessageId));

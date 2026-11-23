@@ -44,6 +44,7 @@
           <q-item v-if="canReroute && movableTests.length" clickable v-close-popup @click="openAnalyzerReroute(null)" data-testid="orderReroute"><q-item-section avatar><q-icon name="alt_route" color="purple-6" /></q-item-section><q-item-section>Перенаправити на інший прилад</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goWorkstation"><q-item-section avatar><q-icon name="fas fa-microscope" /></q-item-section><q-item-section>Відкрити на робочому столі</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goPortal" :disable="!order || !order.patientId"><q-item-section avatar><q-icon name="person" /></q-item-section><q-item-section>Кабінет пацієнта</q-item-section></q-item>
+          <q-item v-if="canIssuePortalLink" clickable v-close-popup @click="copyPortalLink" :disable="!order || !order.patientId" data-testid="orderPortalLink"><q-item-section avatar><q-icon name="link" /></q-item-section><q-item-section>Скопіювати посилання на кабінет для пацієнта</q-item-section></q-item>
           <q-separator />
           <q-item clickable v-close-popup class="text-negative" @click="deleteOpen = true" data-testid="orderDelete"><q-item-section avatar><q-icon name="delete" color="negative" /></q-item-section><q-item-section>Видалити замовлення</q-item-section></q-item>
         </q-list>
@@ -303,6 +304,7 @@
 </template>
 
 <script>
+import { copyToClipboard } from 'quasar';
 import OrderBilling from '../../../components/orders/OrderBilling.vue';
 import OrderItemsPanel from '../../../components/orders/OrderItemsPanel.vue';
 import EhealthSubmitPanel from '../../../components/orders/EhealthSubmitPanel.vue';
@@ -426,6 +428,7 @@ export default {
     resultedIds () { return this.tests.filter(t => ['RESULTED', 'NEEDS_REVIEW'].includes(t.status)).map(t => t.id); },
     currentEmployeeId () { return this.$store.state.context.employeeId; },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
+    canIssuePortalLink () { return getOperationAccessLevel(this.$store.state.context.rights, 'PortalLinkIssue') > 0; },
     canSeeEhealth () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
     canReroute () { return getOperationAccessLevel(this.$store.state.context.rights, 'OrderReroute') > 0; },
     movableTests () { return this.tests.filter(t => ['PENDING', 'RERUN'].includes(t.status) && !t.performerId); },
@@ -663,6 +666,12 @@ export default {
       } catch (e) { this.notifyError(e); } finally { this.acting = false; }
     },
     goWorkstation () { this.$router.push({ name: 'lab-workstation', query: { search: this.order.orderNumber } }); },
+    async copyPortalLink () {
+      const link = await this.callApi(() => this.$api.portalLink(this.order.patientId), { silent: true, loading: false });
+      if (!link) { this.$q.notify({ type: 'negative', message: 'Не вдалося отримати посилання' }); return; }
+      await copyToClipboard(link.url).catch(() => null);
+      this.$q.notify({ type: 'positive', message: `Посилання на кабінет скопійовано (діє до ${new Date(link.expiresAt).toLocaleDateString('uk-UA')})` });
+    },
     goPortal () { this.$router.push({ name: 'portal-orders', params: { patientId: this.order.patientId } }); }
   }
 };

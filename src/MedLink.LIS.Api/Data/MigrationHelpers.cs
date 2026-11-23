@@ -38,6 +38,30 @@ public static class MigrationHelpers
             """);
     }
 
+    public static readonly string[] BaseLookupSettings =
+    {
+        "app.user_id", "app.connector_api_key_hash", "app.connector_install_key", "app.verify_token", "app.tenant_enumeration"
+    };
+
+    public static void ReplaceTenantGuard(MigrationBuilder migrationBuilder, IEnumerable<string> lookupSettings)
+    {
+        var checks = string.Join("\n                    OR ", lookupSettings.Select(s => $"coalesce(current_setting('{s}', true), '') <> ''"));
+        migrationBuilder.Sql($"""
+            CREATE OR REPLACE FUNCTION lis_tenant_guard() RETURNS boolean
+            LANGUAGE plpgsql STABLE COST 0.0001 AS $$
+            BEGIN
+                IF coalesce(current_setting('app.tenant_id', true), '') <> '' THEN
+                    RETURN true;
+                END IF;
+                IF {checks} THEN
+                    RETURN true;
+                END IF;
+                RAISE EXCEPTION 'app.tenant_id is not set' USING ERRCODE = '42704';
+            END
+            $$;
+            """);
+    }
+
     public static void DropTenantFunctions(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("DROP FUNCTION IF EXISTS lis_current_tenant();");

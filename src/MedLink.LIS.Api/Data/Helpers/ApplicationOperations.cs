@@ -907,6 +907,57 @@ public static class ApplicationOperations
     [Display(Name = "Сповіщення: Увімкнути або вимкнути канал", Description = "Сповіщення: Увімкнути або вимкнути канал")]
     public static readonly string NotificationChannelSet = "Сповіщення: Увімкнути або вимкнути канал";
 
+    [Display(Name = "Перегляд послуг, кабінетів і звіту електронної черги", Description = "Перегляд послуг, кабінетів і звіту електронної черги")]
+    public static readonly string QueueSetupRead = "Перегляд послуг, кабінетів і звіту електронної черги";
+
+    [Display(Name = "Перегляд талонів електронної черги", Description = "Перегляд талонів електронної черги")]
+    public static readonly string QueueTicketsRead = "Перегляд талонів електронної черги";
+
+    [Display(Name = "Електронна черга: Зберегти послугу", Description = "Електронна черга: Зберегти послугу")]
+    public static readonly string QueueServiceEdit = "Електронна черга: Зберегти послугу";
+
+    [Display(Name = "Електронна черга: Зберегти кабінет", Description = "Електронна черга: Зберегти кабінет")]
+    public static readonly string QueueRoomEdit = "Електронна черга: Зберегти кабінет";
+
+    [Display(Name = "Талон: Видати в реєстратурі", Description = "Талон: Видати в реєстратурі")]
+    public static readonly string QueueTicketIssue = "Талон: Видати в реєстратурі";
+
+    [Display(Name = "Електронна черга: Викликати наступного", Description = "Електронна черга: Викликати наступного")]
+    public static readonly string QueueCallNext = "Електронна черга: Викликати наступного";
+
+    [Display(Name = "Талон: Повторний виклик", Description = "Талон: Повторний виклик")]
+    public static readonly string QueueTicketRecall = "Талон: Повторний виклик";
+
+    [Display(Name = "Талон: Почати обслуговування", Description = "Талон: Почати обслуговування")]
+    public static readonly string QueueTicketStart = "Талон: Почати обслуговування";
+
+    [Display(Name = "Талон: Завершити обслуговування", Description = "Талон: Завершити обслуговування")]
+    public static readonly string QueueTicketDone = "Талон: Завершити обслуговування";
+
+    [Display(Name = "Талон: Пацієнт не з'явився", Description = "Талон: Пацієнт не з'явився")]
+    public static readonly string QueueTicketNoShow = "Талон: Пацієнт не з'явився";
+
+    [Display(Name = "Талон: Повернути в чергу", Description = "Талон: Повернути в чергу")]
+    public static readonly string QueueTicketReturn = "Талон: Повернути в чергу";
+
+    [Display(Name = "Талон: Скасувати", Description = "Талон: Скасувати")]
+    public static readonly string QueueTicketCancel = "Талон: Скасувати";
+
+    [Display(Name = "Талон: Прив'язати до замовлення", Description = "Талон: Прив'язати до замовлення")]
+    public static readonly string QueueTicketLinkOrder = "Талон: Прив'язати до замовлення";
+
+    [Display(Name = "Перегляд ключів доступу до порталів", Description = "Перегляд ключів доступу до порталів")]
+    public static readonly string PartnerKeysRead = "Перегляд ключів доступу до порталів";
+
+    [Display(Name = "Ключ порталу: Видати", Description = "Ключ порталу: Видати")]
+    public static readonly string PartnerKeyIssue = "Ключ порталу: Видати";
+
+    [Display(Name = "Ключ порталу: Відкликати", Description = "Ключ порталу: Відкликати")]
+    public static readonly string PartnerKeyRevoke = "Ключ порталу: Відкликати";
+
+    [Display(Name = "Кабінет пацієнта: Видати посилання", Description = "Кабінет пацієнта: Видати посилання")]
+    public static readonly string PortalLinkIssue = "Кабінет пацієнта: Видати посилання";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

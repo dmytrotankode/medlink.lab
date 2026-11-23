@@ -1,10 +1,12 @@
 import laboratoryRoutes from './laboratoryRoutes';
 import portalRoutes from './portalRoutes';
+import publicRoutes from './publicRoutes';
 
 const routes = [
   { path: '/', redirect: '/laboratory/dashboard' },
   ...laboratoryRoutes,
   ...portalRoutes,
+  ...publicRoutes,
   {
     path: '/login',
     name: 'login',

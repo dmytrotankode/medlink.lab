@@ -54,3 +54,33 @@ public class LabQueueTicket : TenantEntity
 
     [ForeignKey(nameof(PatientId))] public OrdPatient? Patient { get; set; }
 }
+
+public static class QueueServiceKinds
+{
+    public const string Blood = "BLOOD", Material = "MATERIAL", Results = "RESULTS", Other = "OTHER";
+    public static readonly string[] All = { Blood, Material, Results, Other };
+}
+
+public static class QueuePriorities
+{
+    public const string Normal = "NORMAL", Cito = "CITO", Benefit = "BENEFIT", Child = "CHILD", Appointment = "APPOINTMENT";
+    public static readonly string[] All = { Normal, Cito, Benefit, Child, Appointment };
+
+    public static int Weight(string p) => p switch { Cito => 0, Appointment => 1, Benefit => 2, Child => 3, _ => 9 };
+
+    public static string Label(string p) => p switch
+    {
+        Cito => "CITO", Benefit => "Пільгова категорія", Child => "Дитина", Appointment => "Запис на час", _ => "Загальна черга"
+    };
+}
+
+public static class QueueTicketStatuses
+{
+    public const string Booked = "BOOKED", Waiting = "WAITING", Called = "CALLED", Serving = "SERVING", Done = "DONE", NoShow = "NO_SHOW", Cancelled = "CANCELLED";
+
+    public static string Label(string s) => s switch
+    {
+        Booked => "Записаний (очікує підтвердження на кіоску)", Waiting => "Очікує", Called => "Викликано", Serving => "Обслуговується",
+        Done => "Обслуговано", NoShow => "Не з'явився", Cancelled => "Скасовано", _ => s
+    };
+}

@@ -161,6 +161,8 @@ public sealed class NotificationDispatcher
         row.RecipientMasked = NotifyMask.Recipient(row.Channel, recipient);
 
         var path = row.Payload;
+        if (!path.StartsWith("http", StringComparison.OrdinalIgnoreCase) && Infrastructure.PortalAccess.PatientFromPortalPath(path) is { } portalPatient && !path.Contains(Infrastructure.PortalAccess.QueryParam + "="))
+            path = Infrastructure.PortalAccess.WithToken(_config, path, portalPatient, now);
         var link = path.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? path : (_config["Lab:PublicBaseUrl"] ?? "").TrimEnd('/') + path;
         var (subject, body) = row.TemplateCode == null
             ? ("Повідомлення лабораторії", row.Payload)

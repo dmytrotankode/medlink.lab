@@ -164,7 +164,26 @@ public sealed class SettingsController : LisControllerBase
     [HttpGet("settings/counters")] public async Task<IActionResult> Counters() => Ok(await _settings.CountersAsync());
 }
 
+public sealed class PortalLinksController : LisControllerBase
+{
+    private readonly PatientService _patients;
+    private readonly IConfiguration _config;
+    public PortalLinksController(PatientService patients, IConfiguration config) { _patients = patients; _config = config; }
+
+    [HttpGet("portal-links/{patientId}")]
+    [OperationRight(nameof(ApplicationOperations.PortalLinkIssue))]
+    public async Task<IActionResult> Link(string patientId)
+    {
+        await _patients.LoadAsync(patientId);
+        var token = PortalAccess.CreateToken(_config, patientId, DateTime.UtcNow);
+        var path = $"/portal/{patientId}/orders?{PortalAccess.QueryParam}={Uri.EscapeDataString(token)}";
+        return Ok(new { patientId, access = token, expiresAt = PortalAccess.ExpiresAt(token), path, url = (_config["Lab:PublicBaseUrl"] ?? "").TrimEnd('/') + path });
+    }
+}
+
 /// <summary>Кабінет пацієнта: лише відкриті (released) результати, прогрес виконання, тренди, PDF.</summary>
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
+[ServiceFilter(typeof(PortalAccessFilter))]
 public sealed class PortalController : LisControllerBase
 {
     private readonly LisDbContext _db;

@@ -8,7 +8,9 @@ export const ROUTE_MODULES = {
   'lab-culture-card': 'microbiology',
   'lab-finance': 'finance',
   'lab-courier-routes': 'preanalytics',
-  'lab-blood-group-journal': 'blood_group_journal'
+  'lab-blood-group-journal': 'blood_group_journal',
+  'lab-queue': 'queue',
+  'lab-partner-access': ['doctorPortal', 'clinicPortal']
 };
 
 export const ROUTE_OPERATIONS = {
@@ -35,7 +37,9 @@ export const ROUTE_OPERATIONS = {
   'lab-reports': 'ReportsRead',
   'lab-conclusion-templates': 'ConclusionTemplatesRead',
   'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead'],
-  'lab-courier-routes': ['PreanalyticsRead', 'CourierCheckpointScan', 'ManifestRouteAssign']
+  'lab-courier-routes': ['PreanalyticsRead', 'CourierCheckpointScan', 'ManifestRouteAssign'],
+  'lab-queue': ['QueueTicketsRead', 'QueueSetupRead'],
+  'lab-partner-access': 'PartnerKeysRead'
 };
 
 export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];

@@ -3,6 +3,7 @@
  * Одна функція на кожен ендпоінт контракту. Усі функції повертають response.data.
  */
 import { http, API_BASE } from './http';
+import { portalRequestConfig, portalAccessQuery } from './portalAccess';
 
 const data = p => p.then(r => r.data);
 const clean = params => {
@@ -462,11 +463,16 @@ const labApi = {
   attachmentUrl: id => `${API_BASE}/attachments/${id}/content`,
 
   // ---------- Кабінет пацієнта ----------
-  portalOrders: patientId => data(http.get(`/portal/${patientId}/orders`)),
-  portalOrder: (patientId, id) => data(http.get(`/portal/${patientId}/orders/${id}`)),
-  portalPdfUrl: (patientId, id) => absoluteUrl(`/portal/${patientId}/orders/${id}/report.pdf`),
-  portalTrend: (patientId, testCode) => data(http.get(`/portal/${patientId}/trend/${encodeURIComponent(testCode)}`)),
-  portalNotifications: patientId => data(http.get(`/portal/${patientId}/notifications`)),
+  portalOrders: patientId => data(http.get(`/portal/${patientId}/orders`, portalRequestConfig(patientId))),
+  portalOrder: (patientId, id) => data(http.get(`/portal/${patientId}/orders/${id}`, portalRequestConfig(patientId))),
+  portalPdfUrl: (patientId, id) => absoluteUrl(`/portal/${patientId}/orders/${id}/report.pdf${portalAccessQuery(patientId)}`),
+  portalTrend: (patientId, testCode) => data(http.get(`/portal/${patientId}/trend/${encodeURIComponent(testCode)}`, portalRequestConfig(patientId))),
+  portalNotifications: patientId => data(http.get(`/portal/${patientId}/notifications`, portalRequestConfig(patientId))),
+  portalLink: patientId => data(http.get(`/portal-links/${patientId}`)),
+  partnerKeys: kind => data(http.get('/partner-keys', { params: clean({ kind }) })),
+  partnerIssueKey: body => data(http.post('/partner-keys', body)),
+  partnerRevokeKey: id => data(http.post(`/partner-keys/${id}/revoke`)),
+  getClients: () => data(http.get('/clients')),
   workSummary: params => data(http.get('/work/summary', { params: clean(params) })),
   workByAnalyzer: (id, params) => data(http.get(`/work/by-analyzer/${id}`, { params: clean(params) })),
   workPatients: params => data(http.get('/work/by-patient', { params: clean(params) })),
@@ -481,7 +487,24 @@ const labApi = {
   cumulativeReportUrl: (patientId, params) => absoluteUrl(`/reports/cumulative/${patientId}?${new URLSearchParams(clean(params)).toString()}`),
   bloodGroupJournal: params => data(http.get('/reports/blood-group-journal', { params: clean(params) })),
   bloodGroupJournalUrl: (params, format) => absoluteUrl(`/reports/blood-group-journal?${new URLSearchParams(clean({ ...params, format })).toString()}`),
-  orderMisLink: id => data(http.get(`/orders/${id}/mis-link`))
+  orderMisLink: id => data(http.get(`/orders/${id}/mis-link`)),
+
+  queueServices: (activeOnly = false) => data(http.get('/queue/services', { params: { activeOnly } })),
+  queueSaveService: (id, body) => data(id ? http.put(`/queue/services/${id}`, body) : http.post('/queue/services', body)),
+  queueRooms: (activeOnly = false) => data(http.get('/queue/rooms', { params: { activeOnly } })),
+  queueSaveRoom: (id, body) => data(id ? http.put(`/queue/rooms/${id}`, body) : http.post('/queue/rooms', body)),
+  queueTickets: (params = {}) => data(http.get('/queue/tickets', { params: clean(params) })),
+  queueIssue: body => data(http.post('/queue/tickets', body)),
+  queueCallNext: roomId => data(http.post('/queue/call-next', { roomId })),
+  queueAction: (id, action) => data(http.post(`/queue/tickets/${id}/${action}`)),
+  queueLinkOrder: (id, order) => data(http.post(`/queue/tickets/${id}/link-order`, { order })),
+  queueReport: (params = {}) => data(http.get('/queue/report', { params: clean(params) })),
+  queuePublicServices: tenantId => data(http.get(`/queue/public/${tenantId}/services`)),
+  queuePublicTake: (tenantId, body) => data(http.post(`/queue/public/${tenantId}/tickets`, body)),
+  queuePublicCheckIn: (tenantId, code) => data(http.post(`/queue/public/${tenantId}/check-in`, { code })),
+  queuePublicBoard: tenantId => data(http.get(`/queue/public/${tenantId}/board`)),
+  queuePublicRoom: (tenantId, id) => data(http.get(`/queue/public/${tenantId}/rooms/${id}`)),
+  queuePublicTicket: code => data(http.get(`/queue/public/tickets/${code}`))
 };
 
 export default labApi;

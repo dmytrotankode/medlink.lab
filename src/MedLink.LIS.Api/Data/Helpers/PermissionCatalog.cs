@@ -303,7 +303,24 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.NotificationsRead)] = "notifications.read",
         [nameof(ApplicationOperations.NotificationRetry)] = "notifications.retry",
         [nameof(ApplicationOperations.NotificationsRun)] = "notifications.run",
-        [nameof(ApplicationOperations.NotificationChannelSet)] = "notifications.channel_set"
+        [nameof(ApplicationOperations.NotificationChannelSet)] = "notifications.channel_set",
+        [nameof(ApplicationOperations.QueueSetupRead)] = "queue.setup_read",
+        [nameof(ApplicationOperations.QueueTicketsRead)] = "queue.tickets_read",
+        [nameof(ApplicationOperations.QueueServiceEdit)] = "queue.service_edit",
+        [nameof(ApplicationOperations.QueueRoomEdit)] = "queue.room_edit",
+        [nameof(ApplicationOperations.QueueTicketIssue)] = "queue.ticket_issue",
+        [nameof(ApplicationOperations.QueueCallNext)] = "queue.call_next",
+        [nameof(ApplicationOperations.QueueTicketRecall)] = "queue.ticket_recall",
+        [nameof(ApplicationOperations.QueueTicketStart)] = "queue.ticket_start",
+        [nameof(ApplicationOperations.QueueTicketDone)] = "queue.ticket_done",
+        [nameof(ApplicationOperations.QueueTicketNoShow)] = "queue.ticket_no_show",
+        [nameof(ApplicationOperations.QueueTicketReturn)] = "queue.ticket_return",
+        [nameof(ApplicationOperations.QueueTicketCancel)] = "queue.ticket_cancel",
+        [nameof(ApplicationOperations.QueueTicketLinkOrder)] = "queue.ticket_link_order",
+        [nameof(ApplicationOperations.PartnerKeysRead)] = "partner.keys_read",
+        [nameof(ApplicationOperations.PartnerKeyIssue)] = "partner.key_issue",
+        [nameof(ApplicationOperations.PartnerKeyRevoke)] = "partner.key_revoke",
+        [nameof(ApplicationOperations.PortalLinkIssue)] = "portal.link_issue"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

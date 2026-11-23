@@ -18,3 +18,9 @@ public class LabPartnerAccess : TenantEntity
     public DateTime? LastUsedAt { get; set; }
     [MaxLength(64)] public string? IssuedById { get; set; }
 }
+
+public static class PartnerKinds
+{
+    public const string Doctor = "DOCTOR", Clinic = "CLINIC";
+    public static string Label(string k) => k == Doctor ? "Лікар-замовник" : "Клініка-клієнт";
+}

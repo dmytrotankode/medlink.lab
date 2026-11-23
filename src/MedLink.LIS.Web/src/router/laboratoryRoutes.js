@@ -29,6 +29,8 @@ export default [
       lab('reports/blood-group-journal', 'lab-blood-group-journal', 'Журнал групи крові і резус', () => import('pages/laboratory/mis/BloodGroupJournalPage.vue')),
       lab('ehealth', 'lab-ehealth', 'Відправка в ЄСОЗ', () => import('pages/laboratory/mis/EhealthSubmissionsPage.vue')),
       lab('notifications', 'lab-notifications', 'Сповіщення', () => import('pages/laboratory/NotificationsPage.vue')),
+      lab('queue', 'lab-queue', 'Електронна черга', () => import('pages/laboratory/QueueDesk.vue')),
+      lab('partner-access', 'lab-partner-access', 'Доступ до порталів лікаря й клініки', () => import('pages/admin/PartnerAccessPage.vue')),
       lab('orders/:id', 'lab-order-card', 'Картка замовлення', () => import('pages/laboratory/orders/OrderCard.vue'), { props: true }),
       lab('order-matrix', 'lab-order-matrix', 'Матриця призначень', () => import('pages/laboratory/orders/OrderMatrixPage.vue')),
       lab('phlebotomy', 'lab-phlebotomy', 'Пункт забору біоматеріалу', () => import('pages/laboratory/PhlebotomyStation.vue')),
