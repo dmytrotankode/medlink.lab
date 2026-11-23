@@ -42,6 +42,7 @@ export default [
       lab('microbiology', 'lab-microbiology', 'Мікробіологія', () => import('pages/laboratory/microbiology/MicrobiologyCultures.vue')),
       lab('microbiology/:id', 'lab-culture-card', 'Картка посіву', () => import('pages/laboratory/microbiology/CultureCard.vue'), { props: true }),
       lab('analytics-tat', 'lab-analytics-tat', 'Аналітика TAT', () => import('pages/laboratory/LabAnalyticsTat.vue')),
+      lab('finance', 'lab-finance', 'Фінанси і взаєморозрахунки', () => import('pages/laboratory/finance/FinancePage.vue')),
 
       // ----- Довідники -----
       lab('conclusion-templates', 'lab-conclusion-templates', 'Шаблони висновку', () => import('pages/laboratory/ConclusionTemplatesPage.vue')),

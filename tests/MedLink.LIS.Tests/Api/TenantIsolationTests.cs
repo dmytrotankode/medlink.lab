@@ -59,6 +59,16 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/ehealth/session", "POST api/v1/lab/ehealth/session/link", "POST api/v1/lab/ehealth/session/callback", "POST api/v1/lab/ehealth/session/refresh", "DELETE api/v1/lab/ehealth/session", "POST api/v1/lab/ehealth/service-requests/find",
         "GET api/v1/lab/conclusion-templates", "GET api/v1/lab/conclusion-templates/{id}", "POST api/v1/lab/conclusion-templates", "PUT api/v1/lab/conclusion-templates/{id}", "DELETE api/v1/lab/conclusion-templates/{id}",
         "GET api/v1/lab/orders/{id}/ehealth/conclusion", "PUT api/v1/lab/orders/{id}/ehealth/conclusion", "POST api/v1/lab/orders/{id}/ehealth/conclusion/indicators-text",
+        "GET api/v1/lab/preauths", "GET api/v1/lab/preauths/{id}", "POST api/v1/lab/preauths", "POST api/v1/lab/preauths/{id}/approve", "POST api/v1/lab/preauths/{id}/reject", "POST api/v1/lab/preauths/{id}/cancel", "POST api/v1/lab/preauths/{id}/apply",
+        "GET api/v1/lab/cash/adapters", "GET api/v1/lab/cash/registers", "POST api/v1/lab/cash/registers", "PUT api/v1/lab/cash/registers/{id}", "POST api/v1/lab/cash/registers/{id}/shifts",
+        "GET api/v1/lab/cash/shifts", "GET api/v1/lab/cash/shifts/{id}", "POST api/v1/lab/cash/shifts/{id}/close", "GET api/v1/lab/cash/shifts/{id}/z-report",
+        "GET api/v1/lab/cash/fiscal-receipts", "POST api/v1/lab/cash/fiscal-receipts/{id}/confirm", "POST api/v1/lab/cash/fiscal-receipts/{id}/fail", "POST api/v1/lab/cash/fiscal-receipts/{id}/retry",
+        "GET api/v1/lab/finance/exports", "POST api/v1/lab/finance/exports", "GET api/v1/lab/finance/exports/{id}/payload", "POST api/v1/lab/finance/exports/{id}/sent", "POST api/v1/lab/finance/exports/{id}/confirm", "POST api/v1/lab/finance/exports/{id}/cancel",
+        "GET api/v1/lab/finance/reports/revenue", "GET api/v1/lab/finance/reports/receivables", "GET api/v1/lab/finance/reports/margin",
+        "GET api/v1/lab/performer-invoices", "GET api/v1/lab/performer-invoices/{id}", "POST api/v1/lab/performer-invoices", "POST api/v1/lab/performer-invoices/{id}/reconcile", "POST api/v1/lab/performer-invoices/{id}/resolve", "POST api/v1/lab/performer-invoices/{id}/pay", "POST api/v1/lab/performer-invoices/{id}/cancel",
+        "GET api/v1/lab/performer-settlements", "GET api/v1/lab/performer-quality", "GET api/v1/lab/performer-evaluations", "POST api/v1/lab/performer-evaluations",
+        "DELETE api/v1/lab/payers/{id}", "DELETE api/v1/lab/price-lists/{id}", "POST api/v1/lab/price-lists/{id}/packages", "PUT api/v1/lab/price-lists/{id}/packages/{packageId}", "DELETE api/v1/lab/price-lists/{id}/packages/{packageId}", "POST api/v1/lab/price-lists/{id}/import-prices",
+        "POST api/v1/lab/clients", "PUT api/v1/lab/clients/{id}", "DELETE api/v1/lab/clients/{id}",
         "GET api/v1/lab/dictionaries", "GET api/v1/lab/dictionaries/order-matrix", "GET api/v1/lab/dictionaries/order-matrix/favorites", "PUT api/v1/lab/dictionaries/order-matrix/favorites", "DELETE api/v1/lab/dictionaries/order-matrix/favorites/{id}", "POST api/v1/lab/dictionaries/import", "GET api/v1/lab/dictionaries/tests/{code}/profiles", "GET api/v1/lab/dictionaries/units/convert", "GET api/v1/lab/dictionaries/units/conversions", "GET api/v1/lab/dictionaries/{name}/export",
         "GET api/v1/lab/dictionaries/{name}", "GET api/v1/lab/dictionaries/{name}/{id}", "POST api/v1/lab/dictionaries/{name}", "PUT api/v1/lab/dictionaries/{name}/{id}", "DELETE api/v1/lab/dictionaries/{name}/{id}",
         "GET api/v1/lab/norms/layers", "GET api/v1/lab/norms/combinations", "GET api/v1/lab/norms/combinations/{id}", "POST api/v1/lab/norms/combinations", "PUT api/v1/lab/norms/combinations/{id}", "DELETE api/v1/lab/norms/combinations/{id}", "POST api/v1/lab/norms/resolve-cascade", "GET api/v1/lab/norms/service-card/{profileId}",
@@ -135,6 +145,13 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["sign-sessions/{id}"] = "SELECT id FROM lab_ehealth_sign_session WHERE tenant_id = @a",
         ["outbox/{id}"] = "SELECT id FROM ehe_outbox WHERE tenant_id = @a",
         ["conclusion-templates/{id}"] = "SELECT id FROM lab_conclusion_template WHERE tenant_id = @a AND record_state = 2",
+        ["preauths/{id}"] = "SELECT id FROM lab_preauth WHERE tenant_id = @a",
+        ["cash/registers/{id}"] = "SELECT id FROM lab_cash_register WHERE tenant_id = @a",
+        ["cash/shifts/{id}"] = "SELECT id FROM lab_cash_shift WHERE tenant_id = @a",
+        ["fiscal-receipts/{id}"] = "SELECT id FROM lab_fiscal_receipt WHERE tenant_id = @a",
+        ["finance/exports/{id}"] = "SELECT id FROM lab_finance_export WHERE tenant_id = @a",
+        ["performer-invoices/{id}"] = "SELECT id FROM lab_performer_invoice WHERE tenant_id = @a",
+        ["packages/{packageId}"] = "SELECT id FROM lab_price_package WHERE tenant_id = @a",
         ["mis/referrals/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["referrals/{id}/items/{itemId}"] = "SELECT id FROM lab_order_item WHERE tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
@@ -367,6 +384,29 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             }
             if (!await db.EhealthOutbox.AnyAsync()) db.EhealthOutbox.Add(new EheOutbox { Kind = EhealthOutboxKinds.SubmitDr, EntityId = orderTest.OrderId, OrderId = orderTest.OrderId, IdempotencyKey = "ISO-SUBMIT-1", Status = EhealthOutboxStatuses.Failed, LastError = "Ізоляція" });
             if (!await db.ConclusionTemplates.AnyAsync(t => t.RecordState == RecordStates.Active)) db.ConclusionTemplates.Add(new LabConclusionTemplate { Code = "ISO-TPL-1", Name = "Ізоляція, шаблон висновку", Text = "Ізоляція, текст висновку" });
+            if (!await db.Preauths.AnyAsync())
+            {
+                var preauth = new LabPreauth { Number = "PA-ISO-00001", PayerId = payer.Id, PatientId = orderTest.Order!.PatientId, Note = "Ізоляція, погодження страхової" };
+                db.Preauths.Add(preauth);
+                db.PreauthItems.Add(new LabPreauthItem { PreauthId = preauth.Id, TestId = orderTest.TestId, Code = orderTest.TestCode, Name = "Ізоляція, послуга погодження", Amount = 1 });
+            }
+            if (!await db.FiscalReceipts.AnyAsync())
+            {
+                var register = new LabCashRegister { Code = "ISO-K1", Name = "Ізоляція, каса", FiscalMode = "PRRO", FiscalNumber = "4000999000" };
+                var shift = new LabCashShift { RegisterId = register.Id, Number = "SH-ISO-K1-0001", Note = "Ізоляція, зміна" };
+                var payment = new LabPayment { OrderId = orderTest.OrderId, Amount = 1, Method = "CASH", ReceiptNumber = "Q-ISO-00001", ShiftId = shift.Id, RegisterId = register.Id };
+                db.CashRegisters.Add(register);
+                db.CashShifts.Add(shift);
+                db.Payments.Add(payment);
+                db.FiscalReceipts.Add(new LabFiscalReceipt { PaymentId = payment.Id, RegisterId = register.Id, ShiftId = shift.Id, Amount = 1, Status = "FAILED", ErrorText = "Ізоляція, збій", RequestJson = "{}" });
+            }
+            if (!await db.PerformerInvoices.AnyAsync())
+            {
+                var performerInvoice = new LabPerformerInvoice { PerformerId = performer.Id, Number = "PI-ISO-0001", Amount = 1, Status = "DISPUTED", Difference = 1, Note = "Ізоляція, рахунок виконавця" };
+                db.PerformerInvoices.Add(performerInvoice);
+                db.PerformerInvoiceLines.Add(new LabPerformerInvoiceLine { InvoiceId = performerInvoice.Id, ExternalOrderNumber = "ISO-EXT-1", Description = "Ізоляція, рядок рахунку", Amount = 1, MatchStatus = "NOT_IN_REGISTRY" });
+            }
+            if (!await db.FinanceExports.AnyAsync()) db.FinanceExports.Add(new LabFinanceExport { Number = "FX-ISO-0001", PeriodFrom = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), PeriodTo = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), Note = "Ізоляція, пакет" });
             if (!await db.EhealthSignSessions.AnyAsync()) db.EhealthSignSessions.Add(new LabEhealthSignSession { KeySource = "DIIA", Signer = "MOCK", EmployeeId = DemoDataSeeder.Doctor, ProviderSessionId = "iso-session-1", State = EhealthSignSessionStates.AwaitingUser });
             if (!await db.MisEvents.AnyAsync()) db.MisEvents.Add(new LabMisEventLog { OrderId = orderTest.OrderId, MisReferralId = orderTest.Order!.MisReferralId, Event = MisEvents.Received, Payload = "{\"orderNumber\":\"ISO\"}", Status = "FAILED", LastError = "Ізоляція" });
             if (!await db.InterventionMaps.AnyAsync(m => m.IsActive))
@@ -386,6 +426,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         var tenantB = await _f.CreateTenantAsync();
         var adminB = await _f.AsAsync(tenantB);
         var connectorB = await ConnectorOfAsync(adminB);
+        Assert.True((await adminB.PutAsJsonAsync($"/{Lab}settings/lab", new { modules = new Dictionary<string, bool> { ["finance"] = true } })).IsSuccessStatusCode);
         var anonymous = _f.CreateClient();
 
         await using var connection = await OwnerAsync();

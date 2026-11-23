@@ -75,7 +75,7 @@ public sealed class ClientService
             var inv = invoiced.FirstOrDefault(x => x.Key == c.Id)?.Amount ?? 0;
             return (object)new
             {
-                c.Id, c.Code, c.Name, c.OrganizationName, c.Edrpou, c.ContractNumber, c.ContractValidTo, priceListName = c.PriceList?.Name, c.ContactPerson, c.Phone, c.Email, c.IsActive,
+                c.Id, c.Code, c.Name, c.OrganizationName, c.Edrpou, c.ContractNumber, c.ContractDate, c.ContractValidTo, c.PriceListId, c.CoveragePct, c.FranchiseAmount, priceListName = c.PriceList?.Name, c.ContactPerson, c.Phone, c.Email, c.IsActive,
                 orders = s?.Orders ?? 0, openOrders = s?.Open ?? 0, amount = s?.Amount ?? 0, invoiced = inv, notInvoiced = (s?.Amount ?? 0) - inv
             };
         }).ToList();
@@ -181,10 +181,10 @@ public sealed class ClientService
         var gender = G("gender", "стать").ToUpperInvariant();
         return new ClientImportRow
         {
-            Line = line, LastName = G("lastname", "прізвище"), FirstName = G("firstname", "ім'я", "імя"), MiddleName = NullIf(G("middlename", "по батькові")), BirthDate = bd,
-            Gender = gender is "M" or "Ч" ? "M" : gender is "F" or "Ж" ? "F" : "U", Phone = NullIf(G("phone", "телефон")), ClinicNumber = NullIf(G("clinicnumber", "номер", "№")),
-            DoctorName = NullIf(G("doctor", "лікар")), IsCito = G("cito") is "1" or "так" or "true" or "yes",
-            Codes = G("tests", "дослідження", "коди").Split(new[] { ';', ',', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(c => c.ToUpperInvariant()).Distinct().ToList()
+            Line = line, LastName = G("lastname", "прізвище"), FirstName = G("firstname", "ім'я", "імя", "ім’я"), MiddleName = NullIf(G("middlename", "по батькові")), BirthDate = bd,
+            Gender = gender is "M" or "Ч" ? "M" : gender is "F" or "Ж" ? "F" : "U", Phone = NullIf(G("phone", "телефон")), ClinicNumber = NullIf(G("clinicnumber", "номер у клініки", "номер клініки", "номер", "№")),
+            DoctorName = NullIf(G("doctor", "лікар")), IsCito = G("cito", "терміново") is "1" or "так" or "true" or "yes",
+            Codes = G("tests", "дослідження", "коди", "коди досліджень", "показники").Split(new[] { ';', ',', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(c => c.ToUpperInvariant()).Distinct().ToList()
         };
     }
 

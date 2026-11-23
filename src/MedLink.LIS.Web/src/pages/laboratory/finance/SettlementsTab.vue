@@ -1,0 +1,170 @@
+<template>
+  <div data-testid="settlementsTab">
+    <div class="medlink-card q-mb-sm">
+      <div class="row items-center q-pa-sm q-col-gutter-sm">
+        <div class="section-title col-12 col-md">Взаєморозрахунки з лабораторіями-виконавцями</div>
+        <div class="col-6 col-md-2"><q-input v-model="from" dense outlined type="date" label="З" @input="loadSettlements" /></div>
+        <div class="col-6 col-md-2"><q-input v-model="to" dense outlined type="date" label="По" @input="loadSettlements" /></div>
+      </div>
+      <q-table :data="settlements" :columns="settleColumns" row-key="performerId" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Відправлень і рахунків за період немає" data-testid="settleTable" />
+    </div>
+
+    <div class="medlink-card">
+      <div class="row items-center q-pa-sm q-col-gutter-sm">
+        <div class="section-title col-12 col-md">Рахунки виконавців</div>
+        <div class="col-12 col-md-3"><q-select v-model="performerId" :options="performerOptions" emit-value map-options clearable dense outlined label="Лабораторія" @input="loadInvoices" /></div>
+        <div class="col-12 col-md-3"><q-select v-model="status" :options="statusOptions" emit-value map-options clearable dense outlined label="Стан" @input="loadInvoices" /></div>
+        <div class="col-auto"><q-btn unelevated dense color="primary" icon="add" label="Внести рахунок" data-testid="invoiceAdd" @click="openCreate" /></div>
+      </div>
+      <q-table :data="invoices" :columns="invColumns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 15 }" no-data-label="Рахунків виконавців ще немає" data-testid="invoiceTable">
+        <template v-slot:body-cell-status="props"><q-td :props="props"><q-chip dense square :color="color(props.row.status)">{{ STATUSES[props.row.status] }}</q-chip></q-td></template>
+        <template v-slot:body-cell-actions="props">
+          <q-td :props="props" class="text-right no-wrap">
+            <q-btn flat dense round size="sm" icon="visibility" color="grey-8" aria-label="Рядки рахунку" @click="openInvoice(props.row)"><q-tooltip>Рядки та результат звірки</q-tooltip></q-btn>
+            <q-btn v-if="['RECEIVED', 'DISPUTED', 'RECONCILED'].includes(props.row.status)" flat dense round size="sm" icon="compare_arrows" color="primary" aria-label="Звірити з реєстрами" @click="reconcile(props.row)"><q-tooltip>Звірити з реєстрами send-out</q-tooltip></q-btn>
+            <q-btn v-if="props.row.status === 'DISPUTED'" flat dense round size="sm" icon="gavel" color="orange-9" aria-label="Прийняти розбіжність" @click="ask(props.row, 'resolve')"><q-tooltip>Прийняти розбіжність із причиною</q-tooltip></q-btn>
+            <q-btn v-if="props.row.status === 'RECONCILED'" flat dense round size="sm" icon="payments" color="green-8" aria-label="Оплатити" @click="ask(props.row, 'pay')"><q-tooltip>Позначити оплаченим</q-tooltip></q-btn>
+            <q-btn v-if="!['PAID', 'CANCELLED'].includes(props.row.status)" flat dense round size="sm" icon="block" color="negative" aria-label="Анулювати" @click="ask(props.row, 'cancel')"><q-tooltip>Анулювати рахунок</q-tooltip></q-btn>
+          </q-td>
+        </template>
+      </q-table>
+    </div>
+    <q-dialog v-model="createOpen" persistent>
+      <q-card style="min-width: 720px; max-width: 95vw">
+        <q-card-section class="text-h6">Рахунок лабораторії-виконавця</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <div class="row q-col-gutter-sm">
+            <div class="col-12 col-md-5"><q-select v-model="form.performerId" :options="performerOptions" emit-value map-options dense outlined label="Лабораторія *" /></div>
+            <div class="col-6 col-md-3"><q-input v-model="form.number" dense outlined label="№ рахунку *" /></div>
+            <div class="col-6 col-md-4"><q-input v-model="form.invoiceDate" dense outlined type="date" label="Дата рахунку" /></div>
+            <div class="col-6 col-md-3"><q-input v-model="form.periodFrom" dense outlined type="date" label="Період з" /></div>
+            <div class="col-6 col-md-3"><q-input v-model="form.periodTo" dense outlined type="date" label="Період по" /></div>
+            <div class="col-12 col-md-3"><q-input :value="linesTotal.toFixed(2)" dense outlined readonly label="Сума рахунку, грн" hint="Сума рядків" /></div>
+          </div>
+          <div class="text-caption text-grey-8">Рядки рахунку: номер замовлення у виконавця (з реєстру send-out) і код його послуги — за ними знаходиться проба.</div>
+          <div v-for="(l, i) in form.lines" :key="i" class="row q-col-gutter-xs items-center">
+            <div class="col-4"><q-input v-model="l.externalOrderNumber" dense outlined label="№ замовлення у виконавця" /></div>
+            <div class="col-3"><q-input v-model="l.externalCode" dense outlined label="Код послуги" /></div>
+            <div class="col-3"><q-input v-model.number="l.amount" dense outlined type="number" min="0" label="Сума, грн" /></div>
+            <div class="col-2"><q-btn flat dense round icon="delete" color="negative" aria-label="Прибрати рядок" @click="form.lines.splice(i, 1)" /></div>
+          </div>
+          <q-btn flat dense color="primary" icon="add" label="Додати рядок" @click="form.lines.push({ externalOrderNumber: '', externalCode: '', amount: 0 })" />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Зберегти" :disable="!form.performerId || !form.number || !form.lines.length" data-testid="invoiceSave" @click="create" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+    <q-dialog v-model="viewOpen">
+      <q-card style="min-width: 760px; max-width: 95vw" data-testid="invoiceView">
+        <q-card-section class="text-h6">Рахунок № {{ view.number }} · {{ view.performerName }}</q-card-section>
+        <q-card-section class="q-pt-none text-caption">Сума {{ money(view.amount) }} грн · за реєстрами й прайсом виконавця {{ money(view.expectedAmount) }} грн · розбіжність {{ money(view.difference) }} грн<span v-if="view.resolveReason"> · прийнято: {{ view.resolveReason }}</span></q-card-section>
+        <q-card-section class="q-pt-none">
+          <q-table :data="view.lines || []" :columns="lineColumns" row-key="id" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }">
+            <template v-slot:body-cell-match="props"><q-td :props="props"><q-chip dense square :color="matchColor(props.row.matchStatus)">{{ MATCH[props.row.matchStatus] }}</q-chip></q-td></template>
+          </q-table>
+          <div v-if="unbilled.length" class="q-mt-sm text-caption text-orange-10">Є проби в реєстрах, яких виконавець не виставив: {{ unbilled.length }} (очікувано {{ money(unbilledExpected) }} грн).</div>
+        </q-card-section>
+        <q-card-actions align="right"><q-btn flat label="Закрити" v-close-popup /></q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="askOpen">
+      <q-card style="min-width: 420px">
+        <q-card-section class="text-h6">{{ askTitle }}</q-card-section>
+        <q-card-section><q-input v-model="askValue" dense outlined autofocus :label="askLabel" /></q-card-section>
+        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn unelevated color="primary" label="Підтвердити" :disable="askKind !== 'pay' && !askValue.trim()" @click="doAsk" /></q-card-actions>
+      </q-card>
+    </q-dialog>
+  </div>
+</template>
+
+<script>
+import apiMixin from '../../../mixins/apiMixin';
+import { formatDate } from '../../../utils/format';
+
+const STATUSES = { RECEIVED: 'Внесено', RECONCILED: 'Звірено', DISPUTED: 'Розбіжності', PAID: 'Оплачено', CANCELLED: 'Анульовано' };
+const MATCH = { PENDING: 'Не звірено', MATCHED: 'Збігається', AMOUNT_DIFF: 'Інша сума', NOT_IN_REGISTRY: 'Немає в реєстрі', NOT_PAYABLE: 'Не підлягає оплаті', DUPLICATE: 'Дубль' };
+const money = v => (v === null || v === undefined ? '—' : Number(v).toFixed(2));
+
+export default {
+  name: 'SettlementsTab',
+  mixins: [apiMixin],
+  data () {
+    const d = new Date(); const iso = x => new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().substring(0, 10);
+    return {
+      STATUSES, MATCH, from: iso(new Date(d.getFullYear(), d.getMonth() - 2, 1)), to: iso(d), settlements: [], invoices: [], performers: [],
+      performerId: null, status: null, statusOptions: Object.entries(STATUSES).map(([value, label]) => ({ value, label })),
+      createOpen: false, form: { lines: [] }, viewOpen: false, view: {}, unbilled: [], unbilledExpected: 0,
+      askOpen: false, askKind: '', askTitle: '', askLabel: '', askValue: '', askRow: null,
+      settleColumns: [
+        { name: 'performer', label: 'Лабораторія', field: 'performerName', align: 'left' },
+        { name: 'items', label: 'Проб/показників', field: 'items', align: 'right' },
+        { name: 'byRegistry', label: 'За реєстрами, грн', field: r => money(r.byRegistry), align: 'right' },
+        { name: 'billed', label: 'Виставлено, грн', field: r => money(r.billed), align: 'right' },
+        { name: 'paid', label: 'Сплачено, грн', field: r => money(r.paid), align: 'right' },
+        { name: 'outstanding', label: 'До сплати, грн', field: r => money(r.outstanding), align: 'right' },
+        { name: 'disputed', label: 'З розбіжностями', field: 'disputed', align: 'right' },
+        { name: 'notYetBilled', label: 'Ще не виставлено, грн', field: r => money(r.notYetBilled), align: 'right' }
+      ],
+      invColumns: [
+        { name: 'number', label: '№', field: 'number', align: 'left', sortable: true },
+        { name: 'performer', label: 'Лабораторія', field: 'performerName', align: 'left' },
+        { name: 'date', label: 'Дата', field: r => formatDate(r.invoiceDate), align: 'left' },
+        { name: 'amount', label: 'Сума, грн', field: r => money(r.amount), align: 'right' },
+        { name: 'expected', label: 'За реєстрами, грн', field: r => (r.reconciledAt ? money(r.expectedAmount) : '—'), align: 'right' },
+        { name: 'diff', label: 'Розбіжність, грн', field: r => (r.reconciledAt ? money(r.difference) : '—'), align: 'right' },
+        { name: 'paid', label: 'Оплачено', field: r => (r.paidAt ? formatDate(r.paidAt) : '—'), align: 'left' },
+        { name: 'status', label: 'Стан', align: 'left' },
+        { name: 'actions', label: '', align: 'right' }
+      ],
+      lineColumns: [
+        { name: 'order', label: '№ у виконавця', field: r => r.externalOrderNumber || '—', align: 'left' },
+        { name: 'code', label: 'Код', field: r => r.externalCode || '—', align: 'left' },
+        { name: 'desc', label: 'Опис', field: r => r.description || '', align: 'left' },
+        { name: 'amount', label: 'Рахунок, грн', field: r => money(r.amount), align: 'right' },
+        { name: 'expected', label: 'За прайсом, грн', field: r => money(r.expectedAmount), align: 'right' },
+        { name: 'match', label: 'Звірка', align: 'left' }
+      ]
+    };
+  },
+  computed: {
+    performerOptions () { return this.performers.filter(p => p.kind === 'EXTERNAL' || !p.kind).map(p => ({ value: p.id, label: p.name })); },
+    linesTotal () { return (this.form.lines || []).reduce((s, l) => s + (Number(l.amount) || 0), 0); }
+  },
+  created () { this.loadPerformers(); this.loadSettlements(); this.loadInvoices(); },
+  methods: {
+    money,
+    color (s) { return ({ RECEIVED: 'grey-3', RECONCILED: 'blue-2', DISPUTED: 'orange-3', PAID: 'green-2', CANCELLED: 'blue-grey-1' })[s] || 'grey-3'; },
+    matchColor (s) { return ({ MATCHED: 'green-2', AMOUNT_DIFF: 'orange-3', NOT_IN_REGISTRY: 'red-2', NOT_PAYABLE: 'red-2', DUPLICATE: 'red-2' })[s] || 'grey-3'; },
+    async loadPerformers () { try { this.performers = this.asList(await this.$api.performers(false)); } catch (e) { this.performers = []; } },
+    async loadSettlements () { const r = await this.callApi(() => this.$api.performerSettlements({ from: this.from, to: this.to }), { loading: false, silent: true }); this.settlements = (r && r.rows) || []; },
+    async loadInvoices () { const r = await this.callApi(() => this.$api.performerInvoices({ performerId: this.performerId, status: this.status })); if (r !== undefined) this.invoices = this.asList(r); },
+    openCreate () { this.form = { performerId: this.performerId, number: '', invoiceDate: '', periodFrom: '', periodTo: '', lines: [{ externalOrderNumber: '', externalCode: '', amount: 0 }] }; this.createOpen = true; },
+    async create () {
+      const f = this.form;
+      const body = { performerId: f.performerId, number: f.number.trim(), invoiceDate: f.invoiceDate || null, periodFrom: f.periodFrom || null, periodTo: f.periodTo || null, amount: this.linesTotal, lines: f.lines.map(l => ({ externalOrderNumber: l.externalOrderNumber, externalCode: l.externalCode, amount: Number(l.amount) || 0 })) };
+      const ok = await this.callApi(() => this.$api.createPerformerInvoice(body), { success: 'Рахунок внесено — запустіть звірку з реєстрами', loading: false });
+      if (ok) { this.createOpen = false; this.loadInvoices(); this.loadSettlements(); }
+    },
+    async openInvoice (row) { const r = await this.callApi(() => this.$api.performerInvoice(row.id), { loading: false }); if (r) { this.view = r; this.unbilled = []; this.unbilledExpected = 0; this.viewOpen = true; } },
+    async reconcile (row) {
+      const r = await this.callApi(() => this.$api.performerInvoiceAction(row.id, 'reconcile'), { success: 'Звірку виконано', loading: false });
+      if (r) { this.view = r.invoice; this.unbilled = r.unbilled || []; this.unbilledExpected = r.unbilledExpected || 0; this.viewOpen = true; this.loadInvoices(); this.loadSettlements(); }
+    },
+    ask (row, kind) {
+      this.askRow = row; this.askKind = kind; this.askValue = '';
+      this.askTitle = { resolve: 'Прийняти розбіжність', pay: 'Позначити рахунок оплаченим', cancel: 'Анулювати рахунок' }[kind];
+      this.askLabel = { resolve: 'Причина (напр. акт розбіжностей) *', pay: 'Платіжне доручення / реф. (за потреби)', cancel: 'Причина *' }[kind];
+      this.askOpen = true;
+    },
+    async doAsk () {
+      const v = this.askValue.trim(); const k = this.askKind;
+      const body = k === 'pay' ? { reference: v || null } : { reason: v };
+      const ok = await this.callApi(() => this.$api.performerInvoiceAction(this.askRow.id, k, body), { success: ({ resolve: 'Розбіжність прийнято', pay: 'Рахунок оплачено', cancel: 'Рахунок анульовано' })[k], loading: false });
+      if (ok) { this.askOpen = false; this.loadInvoices(); this.loadSettlements(); }
+    }
+  }
+};
+</script>

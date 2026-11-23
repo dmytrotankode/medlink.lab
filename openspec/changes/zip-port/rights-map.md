@@ -610,3 +610,34 @@ The user's words (prompt-logs/2026-11-22-zip-port-phase2.md entry 6): "r62: agai
 | `ConclusionTemplateDelete` | `conclusion.template_delete` | LAB_ADMIN | Roles (task 15.2), section 7: «—» (Z `Services/ConclusionService.cs:128`) |
 | `OrderConclusionRead` | `conclusion.order_read` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR (Z `Controllers/ConclusionController.cs:25`, `:30`) |
 | `OrderConclusionSave` | `conclusion.order_save` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR (КОНЦ §5 «Ролі»; Z `Services/ConclusionService.cs:211`) |
+| `PreauthRead` | `finance.preauth_read` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, REGISTRAR (Z `Controllers/FinanceController.cs:13`, Creators) |
+| `PreauthCreate` | `finance.preauth_create` | LAB_ADMIN, LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinancePreauthService.cs:43`, `:86`) |
+| `PreauthApprove` | `finance.preauth_approve` | LAB_ADMIN, LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinancePreauthService.cs:43`, `:123`) |
+| `PreauthReject` | `finance.preauth_reject` | LAB_ADMIN, LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinancePreauthService.cs:43`, `:146`) |
+| `PreauthCancel` | `finance.preauth_cancel` | LAB_ADMIN, LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinancePreauthService.cs:43`, `:160`) |
+| `PreauthApply` | `finance.preauth_apply` | LAB_ADMIN, LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: LAB_DOCTOR, PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinancePreauthService.cs:43`, `:175`) |
+| `CashRead` | `finance.cash_read` | LAB_ADMIN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: PHLEBOTOMIST, REGISTRAR (Z `Controllers/FinanceController.cs:30`, Cashiers) |
+| `CashRegisterEdit` | `finance.cash_register_edit` | LAB_ADMIN | Roles (task 15.2), section 8: «—» (Z `Services/Finance/FinanceCashService.cs:100`) |
+| `CashShiftOpen` | `finance.cash_shift_open` | LAB_ADMIN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinanceCashService.cs:71`, `:129`) |
+| `CashShiftClose` | `finance.cash_shift_close` | LAB_ADMIN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinanceCashService.cs:71`, `:187`) |
+| `FiscalReceiptConfirm` | `finance.fiscal_receipt_confirm` | LAB_ADMIN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinanceCashService.cs:71`, `:266`) |
+| `FiscalReceiptFail` | `finance.fiscal_receipt_fail` | LAB_ADMIN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinanceCashService.cs:71`, `:279`) |
+| `FiscalReceiptRetry` | `finance.fiscal_receipt_retry` | LAB_ADMIN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 8: PHLEBOTOMIST, REGISTRAR (Z `Services/Finance/FinanceCashService.cs:71`, `:292`) |
+| `FinanceExportCreate` | `finance.export_create` | LAB_ADMIN, REGISTRAR | Roles (task 15.2), section 8: REGISTRAR (Z `Services/Finance/FinanceCashService.cs:313`) |
+| `FinanceExportMarkSent` | `finance.export_mark_sent` | LAB_ADMIN, REGISTRAR | Roles (task 15.2), section 8: REGISTRAR (Z `Services/Finance/FinanceCashService.cs:353`) |
+| `FinanceExportConfirm` | `finance.export_confirm` | LAB_ADMIN, REGISTRAR | Roles (task 15.2), section 8: REGISTRAR (Z `Services/Finance/FinanceCashService.cs:364`) |
+| `FinanceExportCancel` | `finance.export_cancel` | LAB_ADMIN | Roles (task 15.2), section 8: «—» (Z `Services/Finance/FinanceCashService.cs:376`) |
+| `FinanceReportsRead` | `finance.reports_read` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 8: LAB_DOCTOR (Z `Controllers/FinanceController.cs:62`, Doctor) |
+| `PerformerSettlementsRead` | `finance.performer_settlements_read` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 8: LAB_DOCTOR (Z `Controllers/FinanceController.cs:75`, Doctor) |
+| `PerformerInvoiceCreate` | `finance.performer_invoice_create` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 8: LAB_DOCTOR (Z `Services/Finance/PerformerSettlementService.cs:55`, `:87`) |
+| `PerformerInvoiceReconcile` | `finance.performer_invoice_reconcile` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 8: LAB_DOCTOR (Z `Services/Finance/PerformerSettlementService.cs:55`, `:114`) |
+| `PerformerInvoiceResolve` | `finance.performer_invoice_resolve` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 8: LAB_DOCTOR (Z `Services/Finance/PerformerSettlementService.cs:55`, `:163`) |
+| `PerformerInvoicePay` | `finance.performer_invoice_pay` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 8: LAB_DOCTOR (Z `Services/Finance/PerformerSettlementService.cs:55`, `:175`) |
+| `PerformerInvoiceCancel` | `finance.performer_invoice_cancel` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 8: LAB_DOCTOR (Z `Services/Finance/PerformerSettlementService.cs:55`, `:188`) |
+| `PerformerEvaluationSave` | `finance.performer_evaluation_save` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 8: LAB_DOCTOR (Z `Services/Finance/PerformerSettlementService.cs:55`, `:280`) |
+| `PayerDelete` | `billing.payer_delete` | LAB_ADMIN | Roles (task 15.2), section 8: «—» (RP §3; Z `Services/BillingService.Dictionaries.cs:26`) |
+| `PriceListDelete` | `billing.price_list_delete` | LAB_ADMIN | Roles (task 15.2), section 8: «—» (RP §3; Z `Services/BillingService.Dictionaries.cs:46`) |
+| `PricePackageEdit` | `billing.price_package_edit` | LAB_ADMIN | Roles (task 15.2), section 8: «—» (RP §3; Z `Services/BillingService.Dictionaries.cs:68`) |
+| `PricePackageDelete` | `billing.price_package_delete` | LAB_ADMIN | Roles (task 15.2), section 8: «—» (RP §3; Z `Services/BillingService.Dictionaries.cs:103`) |
+| `PriceListPricesImport` | `billing.price_list_prices_import` | LAB_ADMIN | Roles (task 15.2), section 8: «—» (RP §3; Z `Services/BillingService.Dictionaries.cs:126`) |
+| `BillingQuote` | `billing.quote` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, LOGISTICS_COURIER, REGISTRAR | Roles (task 15.2), section 8: «All roles» (ТЗ §20.7.5 «API та UI»); put on POST billing/quote in task 27.5 (the «task 17.1» of section 8 is not a line of tasks.md), as `ReferralsRead` in 26.3 |

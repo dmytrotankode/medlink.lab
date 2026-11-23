@@ -38,6 +38,7 @@ public sealed class PaymentRequest
     /// <summary>CASH | CARD | TRANSFER | REFUND</summary>
     public string Method { get; set; } = "CASH";
     public string? Note { get; set; }
+    public string? RegisterId { get; set; }
 }
 
 public sealed class PatientInsuranceRequest
@@ -71,7 +72,7 @@ public sealed class PackageRequest
     public List<string> Members { get; set; } = new();
 }
 
-public sealed class BillingService
+public sealed partial class BillingService
 {
     public const string PatientPayerCode = "PATIENT";
     private readonly LisDbContext _db;
@@ -94,7 +95,7 @@ public sealed class BillingService
         var patient = await PatientPayerAsync();
         var lists = await _db.PriceLists.AsNoTracking().Include(l => l.Items).Include(l => l.Packages).Where(l => l.RecordState != RecordStates.Deleted).ToListAsync();
         var retailList = lists.FirstOrDefault(l => l.IsDefault && ActiveAt(l, at));
-        var fallback = (await _db.Profiles.AsNoTracking().Select(p => new { p.Id, p.Price }).ToListAsync())
+        var fallback = (await _db.Profiles.AsNoTracking().Include(p => p.OrganizationService).Select(p => new { p.Id, Price = p.OrganizationService != null && p.OrganizationService.Price != null ? p.OrganizationService.Price.Value : p.Price }).ToListAsync())
             .ToDictionary(x => x.Id, x => x.Price);
         foreach (var t in await _db.Tests.AsNoTracking().Select(t => new { t.Id, t.Price }).ToListAsync()) fallback[t.Id] = t.Price;
         var retail = new RetailTerms
@@ -240,7 +241,7 @@ public sealed class BillingService
         return await BillingAsync(orderId);
     }
 
-    public async Task<object> AddPaymentAsync(string orderId, PaymentRequest req)
+    public async Task<object> AddPaymentAsync(string orderId, PaymentRequest req, Action<LabPayment>? decorate = null)
     {
         var order = await LoadOrderAsync(orderId);
         var method = (req.Method ?? "CASH").ToUpperInvariant();
@@ -252,6 +253,7 @@ public sealed class BillingService
         var now = DateTime.UtcNow;
         var p = new LabPayment { OrderId = order.Id, Amount = signed, Method = method, PaidAt = now, CashierId = _current.EmployeeId, Note = req.Note, ReceiptNumber = await NumberAsync("Q", now) };
         _db.Payments.Add(p);
+        decorate?.Invoke(p);
         order.PaidAmount += signed;
         _audit.Log("PAYMENT", "lab_payment", p.Id, null, new { order.OrderNumber, p.Amount, p.Method, p.ReceiptNumber });
         await _db.SaveChangesAsync();
@@ -411,6 +413,8 @@ public sealed class BillingService
     public async Task<object> SavePriceListAsync(string? id, PriceListRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name)) throw new ValidationException("Код і назва прайс-листа обов'язкові");
+        if (req.Items != null && req.Items.Values.Any(v => v < 0)) throw new ValidationException("Ціна не може бути від’ємною");
+        if (req.Packages != null && req.Packages.Any(pk => pk.Price < 0)) throw new ValidationException("Ціна пакета не може бути від’ємною");
         var code = req.Code.Trim().ToUpperInvariant();
         if (await _db.PriceLists.AnyAsync(l => l.Code == code && l.Id != id && l.RecordState != RecordStates.Deleted)) throw new ConflictException($"Прайс-лист {code} вже існує");
         LabPriceList l;

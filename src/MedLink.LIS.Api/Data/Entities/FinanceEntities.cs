@@ -3,6 +3,14 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MedLink.LIS.Api.Data.Entities;
 
+public static class PreauthStatuses
+{
+    public const string Requested = "REQUESTED";
+    public const string Approved = "APPROVED";
+    public const string Rejected = "REJECTED";
+    public const string Cancelled = "CANCELLED";
+}
+
 [Table("lab_preauth")]
 public class LabPreauth : TenantEntity
 {
@@ -39,6 +47,45 @@ public class LabPreauthItem : TenantEntity
     public bool IsApproved { get; set; }
 
     [ForeignKey(nameof(PreauthId))] public LabPreauth? Preauth { get; set; }
+}
+
+public static class FiscalModes
+{
+    public const string None = "NONE";
+    public const string Rro = "RRO";
+    public const string Prro = "PRRO";
+    public static readonly string[] All = { None, Rro, Prro };
+}
+
+public static class CashShiftStatuses
+{
+    public const string Open = "OPEN", Closed = "CLOSED";
+}
+
+public static class FiscalReceiptStatuses
+{
+    public const string NotRequired = "NOT_REQUIRED", Pending = "PENDING", Fiscalized = "FISCALIZED", Failed = "FAILED";
+}
+
+public static class FinanceExportStatuses
+{
+    public const string Ready = "READY", Sent = "SENT", Confirmed = "CONFIRMED", Cancelled = "CANCELLED";
+}
+
+public static class PerformerInvoiceStatuses
+{
+    public const string Received = "RECEIVED", Reconciled = "RECONCILED", Disputed = "DISPUTED", Paid = "PAID", Cancelled = "CANCELLED";
+}
+
+public static class PerformerLineMatch
+{
+    public const string Pending = "PENDING", Matched = "MATCHED", AmountDiff = "AMOUNT_DIFF", NotInRegistry = "NOT_IN_REGISTRY", NotPayable = "NOT_PAYABLE", Duplicate = "DUPLICATE";
+}
+
+public static class PerformerDecisions
+{
+    public const string Approved = "APPROVED", Conditional = "CONDITIONAL", NotApproved = "NOT_APPROVED";
+    public static readonly string[] All = { Approved, Conditional, NotApproved };
 }
 
 [Table("lab_cash_register")]

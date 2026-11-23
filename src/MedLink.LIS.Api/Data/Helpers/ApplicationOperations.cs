@@ -634,6 +634,99 @@ public static class ApplicationOperations
     [Display(Name = "Висновок замовлення: Зберегти", Description = "Висновок замовлення: Зберегти")]
     public static readonly string OrderConclusionSave = "Висновок замовлення: Зберегти";
 
+    [Display(Name = "Перегляд погоджень страхової", Description = "Перегляд погоджень страхової")]
+    public static readonly string PreauthRead = "Перегляд погоджень страхової";
+
+    [Display(Name = "Погодження страхової: Створити запит", Description = "Погодження страхової: Створити запит")]
+    public static readonly string PreauthCreate = "Погодження страхової: Створити запит";
+
+    [Display(Name = "Погодження страхової: Погодити", Description = "Погодження страхової: Погодити")]
+    public static readonly string PreauthApprove = "Погодження страхової: Погодити";
+
+    [Display(Name = "Погодження страхової: Відхилити", Description = "Погодження страхової: Відхилити")]
+    public static readonly string PreauthReject = "Погодження страхової: Відхилити";
+
+    [Display(Name = "Погодження страхової: Скасувати", Description = "Погодження страхової: Скасувати")]
+    public static readonly string PreauthCancel = "Погодження страхової: Скасувати";
+
+    [Display(Name = "Погодження страхової: Застосувати до замовлення", Description = "Погодження страхової: Застосувати до замовлення")]
+    public static readonly string PreauthApply = "Погодження страхової: Застосувати до замовлення";
+
+    [Display(Name = "Перегляд кас, змін, фіскальних чеків і передач у фінмодуль", Description = "Перегляд кас, змін, фіскальних чеків і передач у фінмодуль")]
+    public static readonly string CashRead = "Перегляд кас, змін, фіскальних чеків і передач у фінмодуль";
+
+    [Display(Name = "Каса: Зберегти касу", Description = "Каса: Зберегти касу")]
+    public static readonly string CashRegisterEdit = "Каса: Зберегти касу";
+
+    [Display(Name = "Каса: Відкрити зміну", Description = "Каса: Відкрити зміну")]
+    public static readonly string CashShiftOpen = "Каса: Відкрити зміну";
+
+    [Display(Name = "Каса: Закрити зміну", Description = "Каса: Закрити зміну")]
+    public static readonly string CashShiftClose = "Каса: Закрити зміну";
+
+    [Display(Name = "Фіскальний чек: Підтвердити номер", Description = "Фіскальний чек: Підтвердити номер")]
+    public static readonly string FiscalReceiptConfirm = "Фіскальний чек: Підтвердити номер";
+
+    [Display(Name = "Фіскальний чек: Позначити збій", Description = "Фіскальний чек: Позначити збій")]
+    public static readonly string FiscalReceiptFail = "Фіскальний чек: Позначити збій";
+
+    [Display(Name = "Фіскальний чек: Повторити", Description = "Фіскальний чек: Повторити")]
+    public static readonly string FiscalReceiptRetry = "Фіскальний чек: Повторити";
+
+    [Display(Name = "Передача у фінмодуль: Сформувати пакет", Description = "Передача у фінмодуль: Сформувати пакет")]
+    public static readonly string FinanceExportCreate = "Передача у фінмодуль: Сформувати пакет";
+
+    [Display(Name = "Передача у фінмодуль: Позначити відправленим", Description = "Передача у фінмодуль: Позначити відправленим")]
+    public static readonly string FinanceExportMarkSent = "Передача у фінмодуль: Позначити відправленим";
+
+    [Display(Name = "Передача у фінмодуль: Підтвердити", Description = "Передача у фінмодуль: Підтвердити")]
+    public static readonly string FinanceExportConfirm = "Передача у фінмодуль: Підтвердити";
+
+    [Display(Name = "Передача у фінмодуль: Скасувати", Description = "Передача у фінмодуль: Скасувати")]
+    public static readonly string FinanceExportCancel = "Передача у фінмодуль: Скасувати";
+
+    [Display(Name = "Перегляд фінансових звітів", Description = "Перегляд фінансових звітів")]
+    public static readonly string FinanceReportsRead = "Перегляд фінансових звітів";
+
+    [Display(Name = "Перегляд розрахунків і якості зовнішніх лабораторій", Description = "Перегляд розрахунків і якості зовнішніх лабораторій")]
+    public static readonly string PerformerSettlementsRead = "Перегляд розрахунків і якості зовнішніх лабораторій";
+
+    [Display(Name = "Рахунок виконавця: Зареєструвати", Description = "Рахунок виконавця: Зареєструвати")]
+    public static readonly string PerformerInvoiceCreate = "Рахунок виконавця: Зареєструвати";
+
+    [Display(Name = "Рахунок виконавця: Звірити", Description = "Рахунок виконавця: Звірити")]
+    public static readonly string PerformerInvoiceReconcile = "Рахунок виконавця: Звірити";
+
+    [Display(Name = "Рахунок виконавця: Прийняти розбіжність", Description = "Рахунок виконавця: Прийняти розбіжність")]
+    public static readonly string PerformerInvoiceResolve = "Рахунок виконавця: Прийняти розбіжність";
+
+    [Display(Name = "Рахунок виконавця: Оплатити", Description = "Рахунок виконавця: Оплатити")]
+    public static readonly string PerformerInvoicePay = "Рахунок виконавця: Оплатити";
+
+    [Display(Name = "Рахунок виконавця: Скасувати", Description = "Рахунок виконавця: Скасувати")]
+    public static readonly string PerformerInvoiceCancel = "Рахунок виконавця: Скасувати";
+
+    [Display(Name = "Оцінка виконавця: Зберегти", Description = "Оцінка виконавця: Зберегти")]
+    public static readonly string PerformerEvaluationSave = "Оцінка виконавця: Зберегти";
+
+    [Display(Name = "Довідник платників: Видалити або перенести в архів", Description = "Довідник платників: Видалити або перенести в архів")]
+    public static readonly string PayerDelete = "Довідник платників: Видалити або перенести в архів";
+
+    [Display(Name = "Прайс-листи: Видалити або перенести в архів", Description = "Прайс-листи: Видалити або перенести в архів")]
+    public static readonly string PriceListDelete = "Прайс-листи: Видалити або перенести в архів";
+
+    [Display(Name = "Прайс-листи: Зберегти пакет послуг", Description = "Прайс-листи: Зберегти пакет послуг")]
+    public static readonly string PricePackageEdit = "Прайс-листи: Зберегти пакет послуг";
+
+    [Display(Name = "Прайс-листи: Видалити пакет послуг", Description = "Прайс-листи: Видалити пакет послуг")]
+    public static readonly string PricePackageDelete = "Прайс-листи: Видалити пакет послуг";
+
+    [Display(Name = "Прайс-листи: Імпорт цін з CSV", Description = "Прайс-листи: Імпорт цін з CSV")]
+    public static readonly string PriceListPricesImport = "Прайс-листи: Імпорт цін з CSV";
+
+    [Display(Name = "Оплата: Попередній розрахунок вартості", Description = "Оплата: Попередній розрахунок вартості")]
+    public static readonly string BillingQuote = "Оплата: Попередній розрахунок вартості";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

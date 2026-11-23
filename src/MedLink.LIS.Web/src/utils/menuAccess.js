@@ -5,7 +5,8 @@ export const ROUTE_MODULES = {
   'lab-reagents': 'reagents',
   'lab-biobank': 'biobank',
   'lab-microbiology': 'microbiology',
-  'lab-culture-card': 'microbiology'
+  'lab-culture-card': 'microbiology',
+  'lab-finance': 'finance'
 };
 
 export const ROUTE_OPERATIONS = {
@@ -23,7 +24,8 @@ export const ROUTE_OPERATIONS = {
   'lab-ehealth-callback': 'EhealthSessionCallback',
   'lab-ehealth': 'EhealthSubmissionsRead',
   'lab-referrals': 'ReferralsRead',
-  'lab-conclusion-templates': 'ConclusionTemplatesRead'
+  'lab-conclusion-templates': 'ConclusionTemplatesRead',
+  'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead']
 };
 
 export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];
@@ -49,7 +51,8 @@ export function routeModuleEnabled (routeName, modules) {
 export function routeRightGranted (routeName, rights) {
   const operation = routeName && ROUTE_OPERATIONS[routeName];
   if (!operation) return true;
-  return getOperationAccessLevel(rights, operation) > 0;
+  const granted = op => getOperationAccessLevel(rights, op) > 0;
+  return Array.isArray(operation) ? operation.some(granted) : granted(operation);
 }
 
 export function routeAllowed (routeName, rights, modules) {

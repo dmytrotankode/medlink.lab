@@ -22,7 +22,7 @@
             <td class="text-right">{{ c.payerAmount | money }}</td>
             <td class="text-right">{{ c.patientAmount | money }}</td>
             <td class="text-right">
-              <q-btn v-if="b.payerKind !== 'PATIENT' && !c.isPackage && !c.isNotCovered" flat dense round size="sm" :icon="c.isPatientChoice ? 'undo' : 'person'" @click="toggleChoice(c)">
+              <q-btn v-if="canChoice && b.payerKind !== 'PATIENT' && !c.isPackage && !c.isNotCovered" flat dense round size="sm" :icon="c.isPatientChoice ? 'undo' : 'person'" @click="toggleChoice(c)">
                 <q-tooltip>{{ c.isPatientChoice ? 'Повернути на платника' : 'Пацієнт сплачує сам' }}</q-tooltip>
               </q-btn>
             </td>
@@ -33,23 +33,33 @@
       <div class="row items-center q-mt-sm q-gutter-sm">
         <div class="text-subtitle2">Сплачено {{ b.paidAmount | money }} · <span v-if="b.refundDue > 0" class="text-deep-orange-8">до повернення {{ b.refundDue | money }}</span><span v-else :class="b.due > 0 ? 'text-negative' : 'text-positive'">до сплати {{ b.due | money }}</span></div>
         <q-space />
-        <q-btn v-if="b.due > 0" dense unelevated color="positive" icon="point_of_sale" label="Прийняти оплату" data-testid="payBtn" @click="pay" />
-        <q-btn v-if="b.refundDue > 0" dense unelevated color="deep-orange-6" icon="undo" label="Повернення коштів" @click="refund" />
+        <q-btn v-if="canTakePayment && b.due > 0" dense unelevated color="positive" icon="point_of_sale" label="Прийняти оплату" data-testid="payBtn" @click="pay" />
+        <q-btn v-if="canTakePayment && b.refundDue > 0" dense unelevated color="deep-orange-6" icon="undo" label="Повернення коштів" @click="refund" />
         <q-btn dense outline color="primary" icon="receipt_long" label="Квитанція" @click="$openApiFile($api.receiptUrl(orderId))" />
-        <q-btn v-if="b.payerKind !== 'PATIENT' && !b.invoices.length" dense outline color="purple-6" icon="request_quote" label="Рахунок платнику" @click="invoice" />
+        <q-btn v-if="canInvoice && b.payerKind !== 'PATIENT' && !b.invoices.length && b.payerAmount > 0" dense outline color="purple-6" icon="request_quote" label="Рахунок платнику" @click="invoice" />
         <q-btn v-for="i in b.invoices" :key="i.id" dense flat color="purple-6" icon="print" :label="i.number" @click="$openApiFile($api.invoicePrintUrl(i.id))" />
-        <q-btn dense flat color="grey-8" icon="swap_horiz" label="Змінити платника" @click="changePayer" />
+        <q-btn v-if="canChangePayer" dense flat color="grey-8" icon="swap_horiz" label="Змінити платника" @click="changePayer" />
       </div>
+      <div v-if="!canTakePayment" class="text-caption text-grey-7 q-mt-xs" data-testid="payNoRight">Оплату приймає реєстратор або медсестра пункту забору.</div>
       <div v-if="b.payments.length" class="text-caption text-grey-7 q-mt-xs">Оплати: <span v-for="p in b.payments" :key="p.id" class="q-mr-sm">{{ p.receiptNumber }} — {{ p.amount | money }} ({{ p.method }})</span></div>
     </div>
   </div>
 </template>
 
 <script>
+import { getOperationAccessLevel } from '../../services/securityService';
+
 export default {
   name: 'OrderBilling',
   props: { orderId: { type: String, required: true } },
   data () { return { b: null, payers: [] }; },
+  computed: {
+    rights () { return this.$store.state.context.rights; },
+    canTakePayment () { return getOperationAccessLevel(this.rights, 'PaymentAdd') > 0; },
+    canChangePayer () { return getOperationAccessLevel(this.rights, 'OrderPayerChange') > 0; },
+    canChoice () { return getOperationAccessLevel(this.rights, 'ChargePatientChoiceChange') > 0; },
+    canInvoice () { return getOperationAccessLevel(this.rights, 'InvoiceIssue') > 0; }
+  },
   watch: { orderId: { immediate: true, handler () { this.load(); } } },
   methods: {
     async load () { try { this.b = await this.$api.orderBilling(this.orderId); } catch (e) { this.b = null; } },
