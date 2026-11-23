@@ -98,3 +98,55 @@ public class LabEhealthSignSession : TenantEntity
     [MaxLength(1024)] public string? Error { get; set; }
     public DateTime? CompletedAt { get; set; }
 }
+
+public static class EhealthSubmitStatuses
+{
+    public const string NotSent = "NOT_SENT", AuthRequired = "AUTH_REQUIRED", ReadyToSign = "READY_TO_SIGN", Signed = "SIGNED", Processing = "PROCESSING",
+        Registered = "REGISTERED", Completed = "COMPLETED", Rejected = "REJECTED", Error = "ERROR", Annulled = "ANNULLED";
+    public static readonly string[] CanSubmit = { NotSent, AuthRequired, Error, ReadyToSign, Signed, Rejected };
+    public static string Label(string s) => s switch
+    {
+        NotSent => "ЕСОЗ: не надіслано", AuthRequired => "Потрібен вхід в ЕСОЗ", ReadyToSign => "Очікує підпис", Signed => "Підписано",
+        Processing => "Обробляється в ЕСОЗ", Registered => "Звіт зареєстровано", Completed => "ЕСОЗ: надіслано, направлення погашено",
+        Rejected => "Відхилено", Error => "Помилка відправки", Annulled => "Анульовано", _ => s
+    };
+}
+
+public static class EhealthOutboxKinds
+{
+    public const string SubmitDr = "SUBMIT_DR", CompleteSr = "COMPLETE_SR", CancelDr = "CANCEL_DR", CreateSpecimen = "CREATE_SPEC";
+    public static string Label(string k) => k switch { SubmitDr => "Відправка звіту", CompleteSr => "Погашення направлення", CancelDr => "Скасування звіту", CreateSpecimen => "Реєстрація зразка", _ => k };
+}
+
+public static class EhealthOutboxStatuses
+{
+    public const string New = "NEW", Sending = "SENDING", WaitingJob = "WAITING_JOB", Done = "DONE", Failed = "FAILED", Dead = "DEAD";
+    public static readonly string[] Active = { New, Sending, WaitingJob };
+    public static string Label(string s) => s switch
+    {
+        New => "У черзі", Sending => "Відправляється", WaitingJob => "Очікує завершення в ЕСОЗ", Done => "Виконано", Failed => "Потрібна дія", Dead => "Спроби вичерпано", _ => s
+    };
+}
+
+public static class EhealthOutboxErrors
+{
+    public const string CancelledByUser = "CANCELLED_BY_USER", JobFailed = "JOB_FAILED", JobTimeout = "JOB_TIMEOUT", Recovered = "RECOVERED", MissingData = "MISSING_DATA";
+}
+
+public static class EhealthSpecimenStatuses
+{
+    public const string ReadyToSign = "READY_TO_SIGN", Processing = "PROCESSING", Registered = "REGISTERED", Rejected = "REJECTED", Error = "ERROR";
+    public static string Label(string s) => s switch
+    {
+        ReadyToSign => "Готовий до підпису", Processing => "Відправляється", Registered => "Зареєстровано в ЄСОЗ", Rejected => "Відхилено ЄСОЗ", Error => "Помилка відправки", _ => s
+    };
+}
+
+public static class EhealthSignSessionStates
+{
+    public const string AwaitingUser = "AWAITING_USER", Completed = "COMPLETED", Failed = "FAILED", Expired = "EXPIRED";
+    public static string Label(string s) => s switch
+    {
+        AwaitingUser => "Очікує підтвердження підпису", Completed => "Підписано й поставлено в чергу", Failed => "Підпис не виконано", Expired => "Час на підпис минув", _ => s
+    };
+}

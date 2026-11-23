@@ -368,7 +368,7 @@ public sealed class MisReferralService
 
     public async Task<object> InboxAsync(string? state, string? source)
     {
-        var q = _db.Orders.AsNoTracking().Include(o => o.Patient).Include(o => o.Items).Include(o => o.Tests)
+        var q = _db.Orders.AsNoTracking().Include(o => o.Patient).Include(o => o.Items).Include(o => o.Tests).Include(o => o.Referral)
             .Where(o => o.MisReferralId != null && o.Status != OrderStatuses.Cancelled && o.LabDepartment == null);
         if (state != "all") q = q.Where(o => PendingDistribution.Contains(o.DistributionStatus) || o.Tests.Any(t => t.RoutingStatus == RoutingStatuses.NoEquipment && t.Status == OrderTestStatuses.Pending) || o.CreatedOn >= DateTime.UtcNow.AddHours(-24));
         var rows = await q.OrderByDescending(o => o.IsUrgentCito).ThenByDescending(o => o.CreatedOn).Take(300).ToListAsync();
@@ -379,6 +379,8 @@ public sealed class MisReferralService
             source = ReferralSources.Of(o), sourceLabel = ReferralSources.Label(ReferralSources.Of(o)), o.PackageCode, o.PackageName, department = o.RequestingDepartmentName, bed = RoutingService.Bed(o),
             isCito = o.IsUrgentCito, services = o.Items.OrderBy(i => i.DisplayOrder).Select(i => i.InterventionName), indicators = o.Tests.Count(t => t.Status != OrderTestStatuses.Rejected),
             o.DistributionStatus, state = StateLabel(o), pending = PendingDistribution.Contains(o.DistributionStatus),
+            quantityIssued = o.Referral?.QuantityIssued, quantityRemaining = o.Referral?.QuantityRemaining, worked = o.Referral?.QuantityRemaining is <= 0 && o.Referral.CompleteDateInEhealth == null,
+            workedMessage = o.Referral?.QuantityRemaining is <= 0 && o.Referral.CompleteDateInEhealth == null ? ReferralService.AlreadyWorkedMessage : null,
             overdue = PendingDistribution.Contains(o.DistributionStatus) && (DateTime.UtcNow - o.CreatedOn).TotalMinutes > settings.DistributionTargetMinutes
         }).Where(r => string.IsNullOrWhiteSpace(source) || r.source == source.ToUpperInvariant()).ToList();
         return new { total = list.Count, pending = list.Count(r => r.pending), targetMinutes = settings.DistributionTargetMinutes, items = list };

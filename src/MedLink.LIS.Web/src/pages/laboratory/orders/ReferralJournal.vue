@@ -54,6 +54,7 @@ export default {
         { name: 'patient', label: 'Пацієнт', field: 'patientName', align: 'left' },
         { name: 'referrer', label: 'Направник', field: r => r.referrer || '—', align: 'left' },
         { name: 'ehealth', label: 'Статус ЕСОЗ', field: r => r.ehealthStatus || '—', align: 'left' },
+        { name: 'quantity', label: 'Виписано / не отримано', field: r => (r.quantityIssued != null || r.quantityRemaining != null ? `${r.quantityIssued != null ? r.quantityIssued : '—'} / ${r.quantityRemaining != null ? r.quantityRemaining : '—'}${r.worked ? ' · вже відпрацьоване' : ''}` : '—'), align: 'left' },
         { name: 'status', label: 'Замовлення', field: 'status', align: 'left' },
         { name: 'sum', label: 'Сума', field: r => r.totalPrice, align: 'right', format: v => formatMoney(v) }
       ]
@@ -65,7 +66,7 @@ export default {
     typeColor (t) { return { EHEALTH: 'teal-6', PAPER: 'brown-5', INTERNAL: 'primary', EXTERNAL_CLINIC: 'purple-5', SELF: 'grey-6' }[t] || 'grey'; },
     async load () {
       const f = this.filter;
-      const res = await this.callApi(() => this.$api.referralJournal({ from: f.from || null, to: f.to ? f.to + 'T23:59:59' : null, type: f.type, search: f.search || null }), { silent: false });
+      const res = await this.callApi(() => this.$api.referralJournal({ from: f.from || null, to: f.to || null, type: f.type, search: f.search || null }), { silent: false });
       if (res) { this.summary = res.summary; this.items = res.items; }
     }
   }

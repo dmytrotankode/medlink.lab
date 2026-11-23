@@ -77,11 +77,14 @@
             <div class="col-12 col-md-4"><q-btn outline color="primary" icon="playlist_add_check" label="Застосувати профіль" class="full-width" :disable="!clinicProfileCode" :loading="applying" data-testid="settingsProfileApply" @click="applyProfile" /></div>
             <div v-if="form.clinicProfile" class="col-12 text-caption text-grey-7">Останній застосований профіль: <b>{{ clinicProfileCaption(form.clinicProfile) }}</b>. Окремі правила нижче можна змінити й зберегти.</div>
             <div class="col-12"><q-toggle v-model="form.simplifiedProcess" color="primary" label="Спрощений процес: без забору, тари та приймання" data-testid="settingsSimplifiedProcess" /><div class="text-caption text-grey-7">Нові замовлення одразу вважаються прийнятими в лабораторії (штрихкод уже є на пробі). Для клінік, де забір окремо не ведеться.</div></div>
+            <div class="col-12"><q-select v-model="form.resultPublishOn" outlined dense emit-value map-options :options="publishOptions" label="Коли відкривати результат пацієнту (кабінет і сповіщення)" data-testid="settingsResultPublishOn" /><div class="text-caption text-grey-7">«Виконано» — одразу після видачі замовлення. «Підписано» — лише після підпису звіту КЕП (замовлення без коду ЄСОЗ відкриваються при видачі).</div></div>
             <div class="col-12"><q-toggle v-model="form.acceptLongBarcodes" color="primary" label="Приймати довгий штрихкод (12 цифр)" data-testid="settingsLongBarcode" /><div class="text-caption text-grey-7">Увімкнено — 12-значний штрихкод із приладу (напр. що починається з 200) береться повністю, без обрізання до 8 знаків. Налаштування передається коннектору разом із конфігурацією.</div></div>
             <div class="col-12 col-md-6"><q-input v-model.number="form.resultAcceptWindowDays" outlined dense type="number" min="0" max="365" label="Вікно прийому результатів приладу, діб" hint="0 — без обмеження. Результат до старішого замовлення потрапляє в «Незіставлені»" data-testid="settingsResultWindow" /></div>
             <div class="col-12 col-md-6"><q-toggle v-model="form.lockClosedOrders" color="primary" label="Заборона запису в закриті замовлення" data-testid="settingsLockClosed" /><div class="text-caption text-grey-7">Видане замовлення не повертається в роботу, результати приладу в нього не пишуться.</div></div>
             <div class="col-12"><q-toggle v-model="form.requireDoctorVerification" color="primary" label="Підтвердження лікарем — окремий крок" data-testid="settingsDoctorStep" /><div class="text-caption text-grey-7">Вимкнено — результат підтверджує й лаборант, окремого кроку лікаря-лаборанта немає (затвердження — підписом КЕП).</div></div>
             <div class="col-12"><q-toggle v-model="form.requireCollectChecklist" color="primary" label="Чек-лист забору — обов'язковий" data-testid="settingsCollectChecklist" /><div class="text-caption text-grey-7">Вимкнено — забір без чек-листа (як у ХОЦО). Увімкніть для повного процесу.</div></div>
+            <div class="col-12"><q-toggle v-model="form.progressiveRelease" color="primary" label="Поступова видача тестів пацієнту" data-testid="settingsProgressiveRelease" /><div class="text-caption text-grey-7">Вимкнено — пацієнт бачить результат лише при «Виконано» (як у ХОЦО).</div></div>
+            <div class="col-12"><q-toggle v-model="form.conclusionTemplatesEnabled" color="primary" label="Висновок діагностичного звіту: текст, шаблон, вибір показників" data-testid="settingsConclusionTemplates" /><div class="text-caption text-grey-7">Вимкнено — висновок у звіті ЄСОЗ формується лише автоматично з результатів.</div></div>
             <div class="col-6 col-md-3"><q-toggle v-model="form.moduleQc" color="primary" label="ВКЯ" data-testid="settingsModuleQc" /></div>
             <div class="col-6 col-md-3"><q-toggle v-model="form.moduleReagents" color="primary" label="Реагенти" data-testid="settingsModuleReagents" /></div>
             <div class="col-6 col-md-3"><q-toggle v-model="form.moduleBiobank" color="primary" label="Біобанк" data-testid="settingsModuleBiobank" /></div>
@@ -177,8 +180,9 @@ export default {
         reportShowQr: true, reportShowPreviousValues: true,
         reportPageSize: 'A4', defaultLabelSize: '30x20', barcodeSymbology: 'Code128',
         messageRetentionDays: 90, connectorLogRetentionDays: 30, labelPrinterPort: 9100,
-        moduleBloodGroupJournal: true
+        moduleBloodGroupJournal: true, conclusionTemplatesEnabled: true, progressiveRelease: true, resultPublishOn: 'RELEASED'
       },
+      publishOptions: [{ label: 'Виконано (після видачі)', value: 'RELEASED' }, { label: 'Підписано (після підпису КЕП)', value: 'SIGNED' }],
       symbologyOptions: [
         { label: 'Code 128 (10 знаків mod-10, стандарт)', value: 'Code128' },
         { label: 'EAN-13 (13 знаків)', value: 'EAN13' },

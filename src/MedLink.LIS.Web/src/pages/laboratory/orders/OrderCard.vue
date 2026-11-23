@@ -81,6 +81,7 @@
       </div>
 
       <order-items-panel v-if="order.items && order.items.length" :order="order" />
+      <ehealth-submit-panel v-if="canSeeEhealth && (order.status === 'RELEASED' || (order.ehealthStatus && order.ehealthStatus !== 'NOT_SENT'))" :key="`eh-${order.id}-${order.status}`" :order-id="order.id" />
 
       <!-- Оплата (FR-GAP-060) -->
       <order-billing :order-id="order.id" />
@@ -269,6 +270,7 @@
 <script>
 import OrderBilling from '../../../components/orders/OrderBilling.vue';
 import OrderItemsPanel from '../../../components/orders/OrderItemsPanel.vue';
+import EhealthSubmitPanel from '../../../components/orders/EhealthSubmitPanel.vue';
 import apiMixin from '../../../mixins/apiMixin';
 import LabelsDialog from '../../../components/common/LabelsDialog.vue';
 import HtmlPreviewDialog from '../../../components/common/HtmlPreviewDialog.vue';
@@ -292,7 +294,7 @@ import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirth
 export default {
   name: 'OrderCard',
   mixins: [apiMixin, labelPrintMixin, reasonsMixin],
-  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, EditOrderDialog, OrderBilling, OrderItemsPanel },
+  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, EditOrderDialog, OrderBilling, OrderItemsPanel, EhealthSubmitPanel },
   props: { id: { type: String, required: true } },
   data () {
     return {
@@ -376,6 +378,7 @@ export default {
     resultedIds () { return this.tests.filter(t => ['RESULTED', 'NEEDS_REVIEW'].includes(t.status)).map(t => t.id); },
     currentEmployeeId () { return this.$store.state.context.employeeId; },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
+    canSeeEhealth () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
     canReroute () { return getOperationAccessLevel(this.$store.state.context.rights, 'OrderReroute') > 0; },
     movableTests () { return this.tests.filter(t => ['PENDING', 'RERUN'].includes(t.status) && !t.performerId); },
     visibleTestColumns () { return this.canReadResults ? this.testColumns : this.testColumns.filter(c => !['value', 'reference', 'flag', 'delta', 'actions'].includes(c.name)); }

@@ -1,71 +1,67 @@
-// =============================================================================
-// FR-REF-001. Типи направлень і облік: е-направлення ЕСОЗ, паперове, внутрішнє, клініка-партнер, самозвернення.
-// Життєвий цикл е-направлення у статусах evomis: перевірка → взяти в роботу → погасити висновком → звільнити при скасуванні.
-// Операції ЕСОЗ інкапсульовано в IEhealthReferralGateway: в автономній ЛІС — емулятор, що оновлює дзеркальні колонки
-// ehe_incoming_medical_referral; у MedLink — штатні EhealthIncomingMedicalReferralService.Use/Complete/Release (ТЗ 20.3.2, п. 5–6).
-// =============================================================================
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
+using MedLink.LIS.Api.Services.Ehealth;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services;
 
-/// <summary>Операції з е-направленням в ЕСОЗ (виконавець): виклик API ЕСОЗ + оновлення дзеркала МІС після успіху (як в evomis).</summary>
 public interface IEhealthReferralGateway
 {
-    /// <summary>Перевірити направлення в реєстрі ЕСОЗ: GET patients/service_requests?requisition=…</summary>
-    Task<List<string>> CheckInRegistryAsync(EheIncomingMedicalReferral r);
-    /// <summary>Взяти в роботу: PATCH patients/service_requests/{id}/actions/use.</summary>
-    Task TakeInWorkAsync(EheIncomingMedicalReferral r, string employeeId, string organizationId, DateTime at);
-    /// <summary>Погасити документом: PATCH patients/service_requests/{id}/actions/complete.</summary>
-    Task CompleteAsync(EheIncomingMedicalReferral r, string entityId, string entityName, DateTime at);
-    /// <summary>Звільнити: PATCH patients/service_requests/{id}/actions/release.</summary>
+    bool SearchEnabled { get; }
+    Task<EhealthServiceRequest?> FindAsync(string requisition);
+    Task TakeInWorkAsync(EheIncomingMedicalReferral r, string employeeId, string tenantId, DateTime at);
     Task ReleaseAsync(EheIncomingMedicalReferral r);
 }
 
 public sealed class EhealthReferralGateway : IEhealthReferralGateway
 {
-    private readonly MedLink.LIS.Api.Services.Ehealth.IEhealthClient _client;
+    private readonly IEhealthClient _client;
+    private readonly EhealthOptions _options;
+    private readonly EhealthIdentity _identity;
     private readonly LisDbContext _db;
-    public EhealthReferralGateway(MedLink.LIS.Api.Services.Ehealth.IEhealthClient client, LisDbContext db) { _client = client; _db = db; }
+    public EhealthReferralGateway(IEhealthClient client, EhealthOptions options, EhealthIdentity identity, LisDbContext db)
+    { _client = client; _options = options; _identity = identity; _db = db; }
 
     private static string EhealthId(EheIncomingMedicalReferral r) => r.EhealthId ?? r.Id;
+    public bool SearchEnabled => _options.IsAllowed(EhealthOperation.SearchRead);
 
-    public async Task<List<string>> CheckInRegistryAsync(EheIncomingMedicalReferral r)
+    public async Task<EhealthServiceRequest?> FindAsync(string requisition)
     {
-        var found = await Call(() => _client.SearchServiceRequestsAsync(r.RefNumber ?? "", status: ""));
-        var sr = found.FirstOrDefault(x => x.Id == EhealthId(r));
-        if (sr == null) return new() { "Направлення не знайдено в реєстрі ЕСОЗ" };
-        var problems = new List<string>();
-        if (sr.Status != "active") problems.Add($"У ЕСОЗ направлення має статус «{sr.Status}»");
-        return problems;
+        var found = await Call(() => _client.SearchServiceRequestsAsync(requisition, status: ""));
+        return found.FirstOrDefault(x => x.Requisition == requisition) ?? found.FirstOrDefault();
     }
 
-    public async Task TakeInWorkAsync(EheIncomingMedicalReferral r, string employeeId, string organizationId, DateTime at)
+    public async Task TakeInWorkAsync(EheIncomingMedicalReferral r, string employeeId, string tenantId, DateTime at)
     {
-        await Call(() => _client.UseServiceRequestAsync(EhealthId(r), employeeId, organizationId));
+        if (r.EhealthProgramId != null || _options.UseWithoutProgram)
+        {
+            if (!_options.IsAllowed(EhealthOperation.Use)) throw new ConflictException("Операцію ЕСОЗ «взяти в роботу» вимкнено (Ehealth:Proxy:Operations:Use)");
+            var emp = _identity.EmployeeId(employeeId) ?? throw new ConflictException("Не налаштовано ідентифікатор працівника в ЕСОЗ (Ehealth:DefaultEmployeeId)");
+            var le = _identity.LegalEntityId(tenantId) ?? throw new ConflictException("Не налаштовано ідентифікатор закладу в ЕСОЗ (Ehealth:LegalEntityId)");
+            var job = await Call(async () => await _client.WaitForJobAsync(await _client.UseServiceRequestAsync(EhealthId(r), emp, le, r.EhealthProgramId, _identity.DivisionId())));
+            if (job.IsFailed) throw new ConflictException($"ЕСОЗ не взяла направлення в роботу: {job.Error ?? job.RawStatus}");
+            r.UsedInEhealth = true;
+        }
         r.ProcessingStatusInEhealthId = await _db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "in_progress"); r.TakeInWorkDate = at;
-    }
-
-    public async Task CompleteAsync(EheIncomingMedicalReferral r, string entityId, string entityName, DateTime at)
-    {
-        await Call(() => _client.CompleteServiceRequestAsync(EhealthId(r), entityName == "DiagnosticReport" ? "diagnostic_report" : entityName.ToLowerInvariant(), entityId));
-        r.StatusId = await _db.EnumRecordIdAsync("MedicalReferralStatus", "completed"); r.ProcessingStatusInEhealthId = await _db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "completed");
-        r.CompleteDateInEhealth = at; r.CompletedWithItemEntityId = entityId; r.CompletedWithItemEntityName = entityName;
     }
 
     public async Task ReleaseAsync(EheIncomingMedicalReferral r)
     {
-        await Call(() => _client.ReleaseServiceRequestAsync(EhealthId(r)));
+        if (r.UsedInEhealth)
+        {
+            var job = await Call(async () => await _client.WaitForJobAsync(await _client.ReleaseServiceRequestAsync(EhealthId(r))));
+            if (job.IsFailed) throw new ConflictException($"ЕСОЗ не звільнила направлення: {job.Error ?? job.RawStatus}");
+            r.UsedInEhealth = false;
+        }
         r.ProcessingStatusInEhealthId = await _db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new"); r.TakeInWorkDate = null;
     }
 
     private static async Task<T> Call<T>(Func<Task<T>> f)
     {
         try { return await f(); }
-        catch (MedLink.LIS.Api.Services.Ehealth.EhealthException ex) { throw new ConflictException(ex.Message); }
+        catch (EhealthException ex) { throw new ConflictException(ex.Message); }
     }
 }
 
@@ -81,24 +77,110 @@ public sealed class PaperReferralRequest
 
 public sealed class ReferralService
 {
+    public const string AlreadyWorkedMessage = "Направлення вже відпрацьоване";
+
+    public static object Counters(EheIncomingMedicalReferral? r) => new
+    {
+        quantityIssued = r?.QuantityIssued, quantityRemaining = r?.QuantityRemaining, quantityReceived = r?.QuantityIssued is { } i && r.QuantityRemaining is { } m ? Math.Max(0, i - m) : (decimal?)null,
+        worked = r?.QuantityRemaining is <= 0
+    };
+
     private readonly LisDbContext _db;
     private readonly IEhealthReferralGateway _gateway;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
+    private readonly EhealthIdentity _identity;
 
-    public ReferralService(LisDbContext db, IEhealthReferralGateway gateway, IAuditService audit, ICurrentEmployee current) { _db = db; _gateway = gateway; _audit = audit; _current = current; }
+    public ReferralService(LisDbContext db, IEhealthReferralGateway gateway, IAuditService audit, ICurrentEmployee current, EhealthIdentity identity)
+    { _db = db; _gateway = gateway; _audit = audit; _current = current; _identity = identity; }
 
-    // ------------------------------------------------------------------ пошук і перевірка е-направлення
     public async Task<EheIncomingMedicalReferral?> FindEhealthAsync(string idOrNumber) =>
         await _db.Referrals.Include(r => r.ServiceCatalogService).Include(r => r.PatientCard).Include(r => r.Status).Include(r => r.ProcessingStatus)
             .FirstOrDefaultAsync(r => (r.Id == idOrNumber || r.RefNumber == idOrNumber) && r.RecordState != RecordStates.Deleted);
 
-    /// <summary>Причини, з яких направлення не можна використати (порожньо — можна).</summary>
+    public sealed record ResolvedReferral(EheIncomingMedicalReferral Referral, EhealthServiceRequest? Remote, List<string> Problems);
+
+    public async Task<ResolvedReferral> ResolveAsync(string idOrNumber)
+    {
+        idOrNumber = idOrNumber.Trim();
+        var local = await FindEhealthAsync(idOrNumber);
+        var number = local?.RefNumber ?? idOrNumber;
+        var problems = new List<string>();
+        if (_gateway.SearchEnabled)
+        {
+            var remote = await _gateway.FindAsync(number);
+            if (remote != null)
+            {
+                var r = await UpsertAsync(local, remote, problems);
+                problems.AddRange(RemoteProblems(remote));
+                return new ResolvedReferral(r, remote, problems);
+            }
+            if (local == null) throw new NotFoundException($"Е-направлення {number} не знайдено в реєстрі ЕСОЗ");
+            problems.Add("Направлення не знайдено в реєстрі ЕСОЗ");
+            return new ResolvedReferral(local, null, problems);
+        }
+        if (local == null) throw NotFoundException.For("Е-направлення", number);
+        return new ResolvedReferral(local, null, problems);
+    }
+
+    private IEnumerable<string> RemoteProblems(EhealthServiceRequest sr)
+    {
+        if (sr.Status != "active") yield return $"У ЕСОЗ направлення має статус «{sr.Status}»";
+        if (sr.Category != null && sr.Category is not ("laboratory_procedure" or "108252007")) yield return "Категорія направлення в ЕСОЗ не «лабораторна процедура»";
+        if (sr.RemainingQuantity is <= 0) yield return AlreadyWorkedMessage;
+        var me = _identity.LegalEntityId(_db.CurrentTenantId);
+        if (sr.UsedByLegalEntity != null && sr.UsedByLegalEntity != me && sr.Status == "active") yield return "Направлення вже використовується іншим закладом";
+    }
+
+    private static string? IdentityProblem(EhealthServiceRequest? remote, string? patientCaption)
+    {
+        var last = remote?.IdentityLastName?.Trim();
+        if (string.IsNullOrEmpty(last) || string.IsNullOrWhiteSpace(patientCaption)) return null;
+        return patientCaption.Contains(last, StringComparison.OrdinalIgnoreCase) ? null : "Прізвище в направленні не збігається з пацієнтом замовлення";
+    }
+
+    private async Task<EheIncomingMedicalReferral> UpsertAsync(EheIncomingMedicalReferral? local, EhealthServiceRequest sr, List<string> problems)
+    {
+        var r = local ?? await _db.Referrals.Include(x => x.ServiceCatalogService).Include(x => x.PatientCard).Include(x => x.Status).Include(x => x.ProcessingStatus)
+            .FirstOrDefaultAsync(x => x.EhealthId == sr.Id && x.RecordState != RecordStates.Deleted);
+        var service = string.IsNullOrWhiteSpace(sr.ServiceCode) ? null : await _db.ServiceCatalog.FirstOrDefaultAsync(x => x.Code == sr.ServiceCode);
+        if (service == null && !string.IsNullOrWhiteSpace(sr.ServiceCode)) problems.Add($"Послугу направлення «{sr.ServiceCode}» не знайдено в каталозі ЛІС");
+        var statusId = await _db.EnumRecordIdAsync("MedicalReferralStatus", sr.Status switch { "completed" => "completed", "active" => "active", _ => "recalled" });
+        var completedId = await _db.EnumRecordIdAsync("MedicalReferralStatus", "completed");
+        if (r == null)
+        {
+            var patientCard = string.IsNullOrWhiteSpace(sr.PatientId) ? null : await _db.Patients.FirstOrDefaultAsync(p => p.Id == sr.PatientId);
+            r = new EheIncomingMedicalReferral
+            {
+                RefNumber = sr.Requisition, Caption = sr.ServiceName ?? service?.Name, TenantId = _db.CurrentTenantId, PatientCardId = patientCard?.Id,
+                PatientShortName = sr.IdentityLastName, ServiceCatalogServiceId = service?.Id, MedicalReferralCategoryId = await _db.ReferralCategoryIdAsync(MedLinkDefaults.ReferralCategoryLaboratoryCode),
+                StatusId = statusId, PriorityId = MedLinkEnums.EmptyGuid, ProcessingStatusInEhealthId = await _db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new"),
+                ExpirationDate = sr.ExpiresAt, EhealthId = sr.Id
+            };
+            _db.Referrals.Add(r);
+            r.ServiceCatalogService = service; r.PatientCard = patientCard;
+            r.Status = await _db.EnumRecords.FirstOrDefaultAsync(e => e.Id == statusId);
+        }
+        else
+        {
+            r.EhealthId ??= sr.Id;
+            if (sr.ExpiresAt != null) r.ExpirationDate = sr.ExpiresAt;
+            if (service != null && r.ServiceCatalogServiceId == null) r.ServiceCatalogServiceId = service.Id;
+            if (r.StatusId != statusId && !(r.StatusId == completedId && sr.Status == "active" && r.CompleteDateInEhealth != null))
+            { r.StatusId = statusId; r.Status = await _db.EnumRecords.FirstOrDefaultAsync(e => e.Id == statusId); }
+        }
+        if (sr.Quantity.HasValue) r.QuantityIssued = sr.Quantity;
+        if (sr.RemainingQuantity.HasValue) r.QuantityRemaining = sr.RemainingQuantity;
+        r.EhealthStatus = sr.Status; r.EhealthPatientId = sr.PatientId; r.EhealthProgramId = sr.ProgramId; r.LastSyncedAt = DateTime.UtcNow;
+        return r;
+    }
+
     public async Task<List<string>> ProblemsAsync(EheIncomingMedicalReferral r, string? patientId, string? exceptOrderId = null)
     {
         var problems = new List<string>();
         if (r.StatusId != await _db.EnumRecordIdAsync("MedicalReferralStatus", "active")) problems.Add($"Направлення не активне (статус: {r.Status?.Caption ?? r.StatusId})");
         if (r.ProcessingStatusInEhealthId == await _db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "completed") || r.CompleteDateInEhealth != null) problems.Add("Направлення вже погашено");
+        else if (r.QuantityRemaining is <= 0) problems.Add(AlreadyWorkedMessage);
         if (r.ExpirationDate != null && r.ExpirationDate.Value.Date < DateTime.UtcNow.Date) problems.Add($"Термін дії направлення минув {r.ExpirationDate:dd.MM.yyyy}");
         if (patientId != null && r.PatientCardId != null && r.PatientCardId != patientId) problems.Add("Направлення виписано іншому пацієнту");
         if (r.MedicalReferralCategoryId != await _db.ReferralCategoryIdAsync(MedLinkDefaults.ReferralCategoryLaboratoryCode)) problems.Add("Категорія направлення не «лабораторне дослідження»");
@@ -110,27 +192,28 @@ public sealed class ReferralService
         return problems;
     }
 
-    /// <summary>Пошук е-направлення за номером для реєстратора: дані, придатність, профілі ЛІС для послуги направлення.</summary>
     public async Task<object> LookupAsync(string number, string? patientId)
     {
-        var r = await FindEhealthAsync(number.Trim()) ?? throw NotFoundException.For("Е-направлення", number);
+        var res = await ResolveAsync(number.Trim());
+        var r = res.Referral;
         var problems = await ProblemsAsync(r, string.IsNullOrWhiteSpace(patientId) ? null : patientId);
-        problems.AddRange(await _gateway.CheckInRegistryAsync(r));
+        problems.AddRange(res.Problems.Where(p => !problems.Contains(p)));
+        if (!string.IsNullOrWhiteSpace(patientId) && IdentityProblem(res.Remote, (await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == patientId))?.Caption) is { } idp) problems.Add(idp);
+        await _db.SaveChangesAsync();
         var profiles = r.ServiceCatalogServiceId == null ? new() :
             await _db.Profiles.AsNoTracking().Where(p => p.EhealthServiceCatalogServiceId == r.ServiceCatalogServiceId && p.IsActive)
                 .Select(p => new { p.Id, p.Code, p.Name }).ToListAsync();
         return new
         {
-            r.Id, number = r.RefNumber, r.RegDate, r.ExpirationDate, status = r.Status?.Code, statusName = r.Status?.Caption,
-            processingStatus = r.ProcessingStatus?.Code, r.TakeInWorkDate, r.CompleteDateInEhealth,
+            r.Id, number = r.RefNumber, r.RegDate, r.ExpirationDate, status = r.Status?.Code, statusName = r.Status?.Caption, ehealthStatus = r.EhealthStatus, source = res.Remote != null ? "ESOZ" : "CACHE",
+            processingStatus = r.ProcessingStatus?.Code, r.TakeInWorkDate, r.CompleteDateInEhealth, programId = r.EhealthProgramId,
+            r.QuantityIssued, r.QuantityRemaining, worked = r.QuantityRemaining is <= 0,
             patientId = r.PatientCardId, patientName = r.PatientCard?.Caption ?? r.PatientShortName,
             serviceCode = r.ServiceCatalogService?.Code, serviceName = r.ServiceCatalogService?.Name ?? r.Caption,
             canUse = problems.Count == 0, problems, matchingProfiles = profiles
         };
     }
 
-    // ------------------------------------------------------------------ застосування до замовлення
-    /// <summary>Визначає тип направлення, перевіряє обов'язкові реквізити, бере е-направлення в роботу / створює паперове.</summary>
     public async Task ApplyAsync(LabOrder order, CreateOrderRequest req, OrdPatient patient)
     {
         var ehealthRef = !string.IsNullOrWhiteSpace(req.EhealthReferralId) ? req.EhealthReferralId : req.EhealthReferralNumber;
@@ -153,9 +236,13 @@ public sealed class ReferralService
             case ReferralTypes.Ehealth:
             {
                 if (ehealthRef == null) throw ValidationException.Field("ehealthReferralNumber", "Вкажіть номер е-направлення");
-                var r = await FindEhealthAsync(ehealthRef) ?? throw ValidationException.Field("ehealthReferralNumber", $"Е-направлення {ehealthRef} не знайдено");
+                ResolvedReferral res;
+                try { res = await ResolveAsync(ehealthRef); }
+                catch (NotFoundException) { throw ValidationException.Field("ehealthReferralNumber", $"Е-направлення {ehealthRef} не знайдено"); }
+                var r = res.Referral;
                 var problems = await ProblemsAsync(r, patient.Id);
-                if (problems.Count == 0) problems.AddRange(await _gateway.CheckInRegistryAsync(r)); // пошук у реєстрі ЕСОЗ перед use (як в evomis)
+                problems.AddRange(res.Problems.Where(p => !problems.Contains(p)));
+                if (IdentityProblem(res.Remote, patient.Caption) is { } idp) problems.Add(idp);
                 if (problems.Count > 0) throw new ConflictException($"Е-направлення {r.RefNumber}: {string.Join("; ", problems)}");
                 order.EhealthReferralId = r.Id;
                 await _gateway.TakeInWorkAsync(r, _current.IsResolved ? _current.EmployeeId : throw new InvalidOperationException("Співробітник не визначений"), order.TenantId, DateTime.UtcNow);
@@ -183,7 +270,7 @@ public sealed class ReferralService
                 break;
             }
             case ReferralTypes.Internal:
-                if (string.IsNullOrWhiteSpace(req.DoctorId)) throw ValidationException.Field("doctorId", "Для внутрішнього направлення вкажіть лікаря закладу");
+                if (string.IsNullOrWhiteSpace(req.DoctorId) && string.IsNullOrWhiteSpace(req.ReferrerDoctorName)) throw ValidationException.Field("doctorId", "Для внутрішнього направлення вкажіть лікаря закладу");
                 break;
             case ReferralTypes.ExternalClinic:
                 if (string.IsNullOrWhiteSpace(order.ReferrerOrganizationName)) throw ValidationException.Field("referrerOrganizationName", "Вкажіть клініку-направника");
@@ -191,18 +278,8 @@ public sealed class ReferralService
         }
     }
 
-    /// <summary>Погашення направлення висновком при видачі замовлення.</summary>
     public async Task CompleteAsync(LabOrder order, MisDiagnosticReport report, DateTime at)
     {
-        if (order.EhealthReferralId != null)
-        {
-            var r = await _db.Referrals.FirstOrDefaultAsync(x => x.Id == order.EhealthReferralId);
-            if (r != null && r.CompleteDateInEhealth == null)
-            {
-                await _gateway.CompleteAsync(r, report.Id, "DiagnosticReport", at);
-                _audit.Log("EHEALTH_REFERRAL_COMPLETE", "ehe_incoming_medical_referral", r.Id, null, new { r.RefNumber, reportId = report.Id });
-            }
-        }
         if (order.PaperReferralId != null)
         {
             var p = await _db.PaperReferrals.FirstOrDefaultAsync(x => x.Id == order.PaperReferralId);
@@ -210,7 +287,6 @@ public sealed class ReferralService
         }
     }
 
-    /// <summary>Звільнення е-направлення при скасуванні замовлення (можна використати повторно).</summary>
     public async Task ReleaseAsync(LabOrder order, string reason)
     {
         if (order.EhealthReferralId == null) return;
@@ -220,13 +296,16 @@ public sealed class ReferralService
         _audit.Log("EHEALTH_REFERRAL_RELEASE", "ehe_incoming_medical_referral", r.Id, null, new { r.RefNumber, order.OrderNumber }, reason);
     }
 
-    // ------------------------------------------------------------------ журнал
     public async Task<object> JournalAsync(DateTime? from, DateTime? to, string? type, string? search)
     {
         var q = _db.Orders.AsNoTracking().Include(o => o.Patient).Include(o => o.Doctor).Include(o => o.Department).Include(o => o.Referral).ThenInclude(r => r!.Status)
             .Include(o => o.PaperReferral).Where(o => o.RecordState != RecordStates.Deleted);
         if (from.HasValue) q = q.Where(o => o.OrderDatetime >= from.Value);
-        if (to.HasValue) q = q.Where(o => o.OrderDatetime <= to.Value);
+        if (to.HasValue)
+        {
+            var toExclusive = to.Value.TimeOfDay == TimeSpan.Zero ? to.Value.AddDays(1) : to.Value;
+            q = q.Where(o => o.OrderDatetime < toExclusive);
+        }
         if (!string.IsNullOrWhiteSpace(type)) { var t = type.Trim().ToUpperInvariant(); q = q.Where(o => o.ReferralType == t); }
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -243,10 +322,11 @@ public sealed class ReferralService
             referrer = o.ReferralType switch
             {
                 ReferralTypes.Internal => o.Doctor?.Caption,
-                ReferralTypes.Ehealth => o.Referral?.PatientShortName == null ? "ЕСОЗ" : "ЕСОЗ",
-                _ => string.Join(", ", new[] { o.ReferrerOrganizationName, o.ReferrerDoctorName }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                ReferralTypes.Self => null,
+                _ => string.Join(", ", new[] { o.ReferrerOrganizationName, o.ReferrerDoctorName }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } who ? who : "Невідомо"
             },
-            ehealthStatus = o.Referral?.Status?.Caption, ehealthCompletedAt = o.Referral?.CompleteDateInEhealth, o.TotalPrice
+            ehealthStatus = o.Referral?.Status?.Caption, ehealthCompletedAt = o.Referral?.CompleteDateInEhealth, o.TotalPrice,
+            quantityIssued = o.Referral?.QuantityIssued, quantityRemaining = o.Referral?.QuantityRemaining, worked = o.Referral?.QuantityRemaining is <= 0 && o.Referral.CompleteDateInEhealth == null
         }).ToList();
         var summary = ReferralTypes.All.Select(t => new { type = t, name = ReferralTypes.Label(t), count = orders.Count(o => o.ReferralType == t), amount = orders.Where(o => o.ReferralType == t).Sum(o => o.TotalPrice) });
         return new { total = items.Count, summary, items };

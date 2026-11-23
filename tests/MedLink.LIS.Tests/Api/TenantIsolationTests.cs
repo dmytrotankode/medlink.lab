@@ -53,6 +53,12 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
         "GET api/v1/lab/order-tests/{id}/analyzer-candidates", "POST api/v1/lab/orders/{id}/reroute", "POST api/v1/lab/routing/preview", "GET api/v1/lab/routing/log", "GET api/v1/lab/analyzers/{id}/queue", "PUT api/v1/lab/order-tests/{id}/analyzer", "POST api/v1/lab/analyzers/{id}/reroute",
         "GET api/v1/lab/mis-events", "GET api/v1/lab/mis-events/status", "POST api/v1/lab/mis-events/{id}/retry",
+        "POST api/v1/lab/orders/{id}/ehealth/prepare", "POST api/v1/lab/orders/{id}/ehealth/submit", "POST api/v1/lab/orders/{id}/ehealth/retry", "GET api/v1/lab/orders/{id}/ehealth/status", "POST api/v1/lab/orders/{id}/ehealth/annul", "POST api/v1/lab/orders/{id}/ehealth/annul/prepare", "POST api/v1/lab/orders/{id}/ehealth/mock-sign",
+        "GET api/v1/lab/ehealth/submissions", "GET api/v1/lab/ehealth/sign-queue", "POST api/v1/lab/ehealth/sign-queue/prepare", "POST api/v1/lab/ehealth/sign-queue/submit", "POST api/v1/lab/ehealth/sign-queue/sign", "GET api/v1/lab/ehealth/signers", "POST api/v1/lab/ehealth/sign-sessions", "GET api/v1/lab/ehealth/sign-sessions/{id}",
+        "POST api/v1/lab/orders/{id}/ehealth/specimens/prepare", "POST api/v1/lab/orders/{id}/ehealth/specimens/submit", "POST api/v1/lab/ehealth/outbox/run", "POST api/v1/lab/ehealth/outbox/{id}/retry", "POST api/v1/lab/ehealth/outbox/{id}/cancel",
+        "GET api/v1/lab/ehealth/session", "POST api/v1/lab/ehealth/session/link", "POST api/v1/lab/ehealth/session/callback", "POST api/v1/lab/ehealth/session/refresh", "DELETE api/v1/lab/ehealth/session", "POST api/v1/lab/ehealth/service-requests/find",
+        "GET api/v1/lab/conclusion-templates", "GET api/v1/lab/conclusion-templates/{id}", "POST api/v1/lab/conclusion-templates", "PUT api/v1/lab/conclusion-templates/{id}", "DELETE api/v1/lab/conclusion-templates/{id}",
+        "GET api/v1/lab/orders/{id}/ehealth/conclusion", "PUT api/v1/lab/orders/{id}/ehealth/conclusion", "POST api/v1/lab/orders/{id}/ehealth/conclusion/indicators-text",
         "GET api/v1/lab/dictionaries", "GET api/v1/lab/dictionaries/order-matrix", "GET api/v1/lab/dictionaries/order-matrix/favorites", "PUT api/v1/lab/dictionaries/order-matrix/favorites", "DELETE api/v1/lab/dictionaries/order-matrix/favorites/{id}", "POST api/v1/lab/dictionaries/import", "GET api/v1/lab/dictionaries/tests/{code}/profiles", "GET api/v1/lab/dictionaries/units/convert", "GET api/v1/lab/dictionaries/units/conversions", "GET api/v1/lab/dictionaries/{name}/export",
         "GET api/v1/lab/dictionaries/{name}", "GET api/v1/lab/dictionaries/{name}/{id}", "POST api/v1/lab/dictionaries/{name}", "PUT api/v1/lab/dictionaries/{name}/{id}", "DELETE api/v1/lab/dictionaries/{name}/{id}",
         "GET api/v1/lab/norms/layers", "GET api/v1/lab/norms/combinations", "GET api/v1/lab/norms/combinations/{id}", "POST api/v1/lab/norms/combinations", "PUT api/v1/lab/norms/combinations/{id}", "DELETE api/v1/lab/norms/combinations/{id}", "POST api/v1/lab/norms/resolve-cascade", "GET api/v1/lab/norms/service-card/{profileId}",
@@ -126,6 +132,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["intervention-map/{id}"] = "SELECT id FROM lab_intervention_map WHERE tenant_id = @a",
         ["order-tests/{id}"] = "SELECT id FROM lab_order_test WHERE tenant_id = @a",
         ["mis-events/{id}"] = "SELECT id FROM lab_mis_event_log WHERE tenant_id = @a",
+        ["sign-sessions/{id}"] = "SELECT id FROM lab_ehealth_sign_session WHERE tenant_id = @a",
+        ["outbox/{id}"] = "SELECT id FROM ehe_outbox WHERE tenant_id = @a",
+        ["conclusion-templates/{id}"] = "SELECT id FROM lab_conclusion_template WHERE tenant_id = @a AND record_state = 2",
         ["mis/referrals/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["referrals/{id}/items/{itemId}"] = "SELECT id FROM lab_order_item WHERE tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
@@ -356,6 +365,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 orderTest.Order.DistributionStatus = "PROPOSED";
                 db.OrderItems.Add(new LabOrderItem { OrderId = orderTest.OrderId, InterventionCode = "ISO-IV-1", InterventionName = "Ізоляція, позиція направлення", DisplayOrder = 1 });
             }
+            if (!await db.EhealthOutbox.AnyAsync()) db.EhealthOutbox.Add(new EheOutbox { Kind = EhealthOutboxKinds.SubmitDr, EntityId = orderTest.OrderId, OrderId = orderTest.OrderId, IdempotencyKey = "ISO-SUBMIT-1", Status = EhealthOutboxStatuses.Failed, LastError = "Ізоляція" });
+            if (!await db.ConclusionTemplates.AnyAsync(t => t.RecordState == RecordStates.Active)) db.ConclusionTemplates.Add(new LabConclusionTemplate { Code = "ISO-TPL-1", Name = "Ізоляція, шаблон висновку", Text = "Ізоляція, текст висновку" });
+            if (!await db.EhealthSignSessions.AnyAsync()) db.EhealthSignSessions.Add(new LabEhealthSignSession { KeySource = "DIIA", Signer = "MOCK", EmployeeId = DemoDataSeeder.Doctor, ProviderSessionId = "iso-session-1", State = EhealthSignSessionStates.AwaitingUser });
             if (!await db.MisEvents.AnyAsync()) db.MisEvents.Add(new LabMisEventLog { OrderId = orderTest.OrderId, MisReferralId = orderTest.Order!.MisReferralId, Event = MisEvents.Received, Payload = "{\"orderNumber\":\"ISO\"}", Status = "FAILED", LastError = "Ізоляція" });
             if (!await db.InterventionMaps.AnyAsync(m => m.IsActive))
             {

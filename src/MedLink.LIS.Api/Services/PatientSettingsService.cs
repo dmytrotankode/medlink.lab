@@ -67,7 +67,7 @@ public sealed class PatientService
     {
         await LoadAsync(patientId);
         var tests = await _db.OrderTests.AsNoTracking().Include(t => t.Order).Include(t => t.Test).Include(t => t.Result).Include(t => t.Profile)
-            .Where(t => t.Order!.PatientId == patientId && t.Result != null && (!releasedOnly || t.Order.Status == OrderStatuses.Released) && t.Status != OrderTestStatuses.Rejected)
+            .Where(t => t.Order!.PatientId == patientId && t.Result != null && (!releasedOnly || (t.Order.Status == OrderStatuses.Released && !t.Order.PublishPending)) && t.Status != OrderTestStatuses.Rejected)
             .OrderByDescending(t => t.Order!.OrderDatetime).ToListAsync();
         var byTest = tests.GroupBy(t => t.TestCode).Select(g =>
         {
@@ -89,7 +89,7 @@ public sealed class PatientService
     {
         await LoadAsync(patientId);
         var results = await _db.Results.AsNoTracking().Include(r => r.OrderTest).ThenInclude(t => t!.Order)
-            .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.Status != OrderTestStatuses.Rejected && (!releasedOnly || r.OrderTest.Order.Status == OrderStatuses.Released))
+            .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.Status != OrderTestStatuses.Rejected && (!releasedOnly || (r.OrderTest.Order.Status == OrderStatuses.Released && !r.OrderTest.Order.PublishPending)))
             .OrderBy(r => r.EnteredAt).ToListAsync();
         return results.Select(r => new { at = r.EnteredAt, value = r.NumericValue, stringValue = r.StringValue, normLow = r.NormLow, normHigh = r.NormHigh, flag = r.Flag, unit = r.Unit, orderNumber = r.OrderTest?.Order?.OrderNumber, orderId = r.OrderTest?.OrderId }).ToList<object>();
     }
@@ -125,6 +125,9 @@ public sealed class LabSettingsRequest
     public bool? RequireDoctorVerification { get; set; }
     public bool? SimplifiedProcess { get; set; }
     public bool? RequireCollectChecklist { get; set; }
+    public bool? ProgressiveRelease { get; set; }
+    public bool? ConclusionTemplatesEnabled { get; set; }
+    public string? ResultPublishOn { get; set; }
 }
 
 public sealed class NumeratorRequest
@@ -172,6 +175,8 @@ public sealed class SettingsService
         if (req.LockClosedOrders.HasValue) s.LockClosedOrders = req.LockClosedOrders.Value;
         if (req.RequireDoctorVerification.HasValue) s.RequireDoctorVerification = req.RequireDoctorVerification.Value;
         if (req.RequireCollectChecklist.HasValue) s.RequireCollectChecklist = req.RequireCollectChecklist.Value;
+        if (req.ProgressiveRelease.HasValue) s.ProgressiveRelease = req.ProgressiveRelease.Value;
+        if (req.ConclusionTemplatesEnabled.HasValue) s.ConclusionTemplatesEnabled = req.ConclusionTemplatesEnabled.Value;
         if (req.Modules != null)
             foreach (var (code, on) in req.Modules)
                 switch (LabModules.Normalize(code))
@@ -198,6 +203,7 @@ public sealed class SettingsService
         if (req.PreprintedBarcodes.HasValue) s.PreprintedBarcodes = req.PreprintedBarcodes.Value;
         if (s.IdentificationScheme == IdentificationSchemes.OrderPlusSuffix && !s.AcceptLongBarcodes)
             throw ValidationException.Field("identificationScheme", "Схема «штрихкод замовлення + суфікс» дає довгі штрихкоди: спершу ввімкніть прийом довгого штрихкоду від приладів (acceptLongBarcodes), інакше прилади обріжуть код до 8 символів і проби зіллються");
+        if (req.ResultPublishOn != null) s.ResultPublishOn = ResultPublishModes.Normalize(req.ResultPublishOn);
         if (req.ReportTemplates != null) { var rt = s.ReportTemplates; foreach (var kv in req.ReportTemplates) rt[kv.Key] = kv.Value; s.ReportTemplates = rt; }
         if (!string.IsNullOrWhiteSpace(req.OrderNumberMask))
         {

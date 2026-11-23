@@ -182,7 +182,7 @@ public sealed class PortalController : LisControllerBase
     {
         var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId) ?? throw NotFoundException.For("Замовлення пацієнта", id);
         if (!order.Tests.Any(t => t.ReleasedAt != null)) throw new ConflictException("Результати ще не відкрито пацієнту");
-        var variant = order.Status == OrderStatuses.Released ? "final" : "preliminary";
+        var variant = ResultPublicationService.IsPublished(order) ? "final" : "preliminary";
         var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant);
         if (pdf == null) { Response.Headers["X-MedLink-Pdf-Fallback"] = "html"; return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant), "text/html; charset=utf-8"); }
         return File(pdf, "application/pdf", $"results-{order.OrderNumber}.pdf");

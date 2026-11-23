@@ -299,4 +299,38 @@ public class MisReferralApiTests
         Assert.Equal("CONFIRMED", S(card["distributionStatus"]));
         Assert.Equal(2, card["items"]!.AsArray().Count);
     }
+
+    [Fact]
+    public async Task Internal_mis_referral_with_a_doctor_name_only_is_accepted_and_the_inbox_shows_the_e_referral_counters()
+    {
+        var s = await SetupAsync("G26E", 6261, "0c260000-0000-4000-8000-00000000030");
+        var created = await Json(await Refer(Doctor, new { misReferralId = "0c260000-0000-4000-8000-000000000311", referralNumber = "НП-G26E-1", context = "AMBULATORY", source = "POLYCLINIC", patientId = s.PatientId, doctorId = "0c260000-0000-4000-8000-0000000003ff", doctorName = "Бондар Андрій Сергійович", items = new[] { Item(s.Iv1, s.TestA) } }));
+        var orderId = S(created["orderId"]);
+        var card = await Json(await Technician.GetAsync($"{Lab}/orders/{orderId}"));
+        Assert.Equal(("INTERNAL", "Бондар Андрій Сергійович"), (S(card["referralType"]), S(card["referrerDoctorName"])));
+        Assert.Null(card["doctorId"]);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Refer(Doctor, new { misReferralId = "0c260000-0000-4000-8000-000000000312", context = "AMBULATORY", source = "POLYCLINIC", patientId = s.PatientId, doctorId = "0c260000-0000-4000-8000-0000000003ff", items = new[] { Item(s.Iv1, s.TestA) } })).StatusCode);
+
+        var second = S((await Json(await Refer(Doctor, new { misReferralId = "0c260000-0000-4000-8000-000000000313", referralNumber = "НП-G26E-2", context = "AMBULATORY", source = "POLYCLINIC", patientId = s.PatientId, doctorId = DemoDataSeeder.Doctor, items = new[] { Item(s.Iv1, s.TestA) } })))["orderId"]);
+        await InTenantAsync(_f.TenantId, async db =>
+        {
+            var category = await db.ReferralCategoryIdAsync(MedLink.LIS.Api.Services.MedLinkDefaults.ReferralCategoryLaboratoryCode);
+            var active = await db.EnumRecordIdAsync("MedicalReferralStatus", "active");
+            var inWork = await db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "in_progress");
+            db.Referrals.Add(new EheIncomingMedicalReferral { Id = "0c260000-0000-4000-8000-000000000321", RefNumber = "G26E-ER-1", TenantId = _f.TenantId, MedicalReferralCategoryId = category, StatusId = active, ProcessingStatusInEhealthId = inWork, PriorityId = MedLinkEnums.EmptyGuid, QuantityIssued = 1, QuantityRemaining = 0 });
+            db.Referrals.Add(new EheIncomingMedicalReferral { Id = "0c260000-0000-4000-8000-000000000322", RefNumber = "G26E-ER-2", TenantId = _f.TenantId, MedicalReferralCategoryId = category, StatusId = active, ProcessingStatusInEhealthId = inWork, PriorityId = MedLinkEnums.EmptyGuid, QuantityIssued = 2, QuantityRemaining = 1 });
+            await db.SaveChangesAsync();
+            (await db.Orders.FirstAsync(o => o.Id == orderId)).EhealthReferralId = "0c260000-0000-4000-8000-000000000321";
+            (await db.Orders.FirstAsync(o => o.Id == second)).EhealthReferralId = "0c260000-0000-4000-8000-000000000322";
+        });
+        var inbox = (await Json(await Registrar.GetAsync($"{Lab}/distribution/inbox?state=all")))["items"]!.AsArray();
+        var worked = inbox.First(r => S(r!["orderId"]) == orderId)!;
+        Assert.Equal((1m, 0m, true, "Направлення вже відпрацьоване"), (worked["quantityIssued"]!.GetValue<decimal>(), worked["quantityRemaining"]!.GetValue<decimal>(), worked["worked"]!.GetValue<bool>(), S(worked["workedMessage"])));
+        var open = inbox.First(r => S(r!["orderId"]) == second)!;
+        Assert.Equal((2m, 1m, false), (open["quantityIssued"]!.GetValue<decimal>(), open["quantityRemaining"]!.GetValue<decimal>(), open["worked"]!.GetValue<bool>()));
+        Assert.Null(open["workedMessage"]);
+        var other = await _f.AsAsync(await _f.CreateTenantAsync());
+        Assert.DoesNotContain((await Json(await other.GetAsync($"{Lab}/distribution/inbox?state=all")))["items"]!.AsArray(), r => S(r!["orderId"]) == orderId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Courier.GetAsync($"{Lab}/distribution/inbox?state=all")).StatusCode);
+    }
 }

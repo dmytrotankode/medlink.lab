@@ -23,6 +23,8 @@ export default [
       lab('orders', 'lab-orders', 'Реєстрація направлень', () => import('pages/laboratory/orders/OrdersQueue.vue')),
       lab('referrals', 'lab-referrals', 'Журнал направлень', () => import('pages/laboratory/orders/ReferralJournal.vue')),
       lab('refs', 'lab-incoming-referrals', 'Вхідні направлення', () => import('pages/laboratory/mis/IncomingReferralsPage.vue')),
+      lab('ehealth-callback', 'lab-ehealth-callback', 'Вхід в ЄСОЗ', () => import('pages/laboratory/EhealthCallback.vue')),
+      lab('ehealth', 'lab-ehealth', 'Відправка в ЄСОЗ', () => import('pages/laboratory/mis/EhealthSubmissionsPage.vue')),
       lab('orders/:id', 'lab-order-card', 'Картка замовлення', () => import('pages/laboratory/orders/OrderCard.vue'), { props: true }),
       lab('order-matrix', 'lab-order-matrix', 'Матриця призначень', () => import('pages/laboratory/orders/OrderMatrixPage.vue')),
       lab('phlebotomy', 'lab-phlebotomy', 'Пункт забору біоматеріалу', () => import('pages/laboratory/PhlebotomyStation.vue')),
@@ -42,6 +44,7 @@ export default [
       lab('analytics-tat', 'lab-analytics-tat', 'Аналітика TAT', () => import('pages/laboratory/LabAnalyticsTat.vue')),
 
       // ----- Довідники -----
+      lab('conclusion-templates', 'lab-conclusion-templates', 'Шаблони висновку', () => import('pages/laboratory/ConclusionTemplatesPage.vue')),
       lab('pricing', 'lab-pricing', 'Прайси та платники', () => import('pages/laboratory/PricingPage.vue')),
       lab('norms', 'lab-norms', 'Довідник послуг та норми', () => import('pages/laboratory/norms/NormsCatalog.vue')),
       lab('dictionaries', 'lab-dictionaries', 'Довідники', () => import('pages/dictionaries/DictionariesHome.vue')),

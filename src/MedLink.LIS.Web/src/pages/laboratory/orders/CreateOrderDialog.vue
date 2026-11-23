@@ -51,14 +51,19 @@
           <div class="row q-col-gutter-sm">
             <template v-if="form.referralType === 'EHEALTH'">
               <div class="col-12 col-md-4">
-                <q-input v-model="ehealthNumber" outlined dense label="Номер е-направлення *" data-testid="ehealthNumber" @keyup.enter="lookupReferral">
+                <q-input v-model="ehealthNumber" outlined dense label="Номер е-направлення *" data-testid="ehealthNumber" :error="!!referralInfo && !referralInfo.canUse && !referralInfo.serviceName" @keyup.enter="lookupReferral">
                   <template v-slot:append><q-btn flat dense icon="search" :loading="referralLoading" @click="lookupReferral" /></template>
                 </q-input>
               </div>
               <div class="col-12 col-md-8">
                 <q-banner v-if="referralInfo" dense rounded :class="referralInfo.canUse ? 'bg-green-1' : 'bg-red-1'" data-testid="referralInfo">
-                  <b>{{ referralInfo.serviceName }}</b> · {{ referralInfo.patientName }} · дійсне до {{ referralInfo.expirationDate | date }} · {{ referralInfo.statusName }}
-                  <div v-for="(p, i) in referralInfo.problems" :key="i" class="text-negative text-caption">{{ p }}</div>
+                  <template v-if="referralInfo.serviceName || referralInfo.patientName">
+                    <b>{{ referralInfo.serviceName }}</b><span v-if="referralInfo.patientName"> · {{ referralInfo.patientName }}</span><span v-if="referralInfo.expirationDate"> · дійсне до {{ referralInfo.expirationDate | date }}</span><span v-if="referralInfo.statusName"> · {{ referralInfo.statusName }}</span>
+                    <div v-if="referralInfo.quantityIssued != null || referralInfo.quantityRemaining != null" class="text-caption" data-testid="referralCounters">
+                      Виписано: <b>{{ referralInfo.quantityIssued != null ? referralInfo.quantityIssued : '—' }}</b> · Не отримано: <b :class="referralInfo.worked ? 'text-negative' : ''">{{ referralInfo.quantityRemaining != null ? referralInfo.quantityRemaining : '—' }}</b>
+                    </div>
+                  </template>
+                  <div v-for="(p, i) in referralInfo.problems" :key="i" :class="referralInfo.serviceName ? 'text-negative text-caption' : 'text-negative'">{{ p }}</div>
                 </q-banner>
                 <div v-else class="text-caption text-grey-7 q-pt-sm">Знайдіть направлення ЕСОЗ — пацієнт і послуга підставляться автоматично; при видачі результатів направлення буде погашено висновком.</div>
               </div>
@@ -386,7 +391,14 @@ export default {
         }
         (info.matchingProfiles || []).forEach(p => { if (!this.form.profileIds.includes(p.id)) this.form.profileIds.push(p.id); });
       } catch (e) {
-        this.referralInfo = { canUse: false, problems: [e.userMessage || 'Направлення не знайдено'] };
+        let esozOff = false;
+        try { const st = await this.$api.ehealthSession(); esozOff = !st || (st.level || 'L0') === 'L0'; } catch (e2) { esozOff = false; }
+        this.referralInfo = {
+          canUse: false,
+          problems: [esozOff
+            ? 'ЄСОЗ не підключено, тому е-направлення не вдалося перевірити. Увійдіть в ЄСОЗ (значок «ЄСОЗ» у верхній панелі) і повторіть пошук.'
+            : (e.userMessage || 'Направлення не знайдено')]
+        };
       } finally {
         this.referralLoading = false;
       }

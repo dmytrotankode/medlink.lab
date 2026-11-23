@@ -550,6 +550,90 @@ public static class ApplicationOperations
     [Display(Name = "Подія для МІС: Повторити доставку", Description = "Подія для МІС: Повторити доставку")]
     public static readonly string MisEventRetry = "Подія для МІС: Повторити доставку";
 
+    [Display(Name = "Перегляд ЕСОЗ: сесія, стан відправки, черга і способи підпису", Description = "Перегляд ЕСОЗ: сесія, стан відправки, черга і способи підпису")]
+    public static readonly string EhealthRead = "Перегляд ЕСОЗ: сесія, стан відправки, черга і способи підпису";
+
+    [Display(Name = "ЕСОЗ: Вхід, посилання на авторизацію", Description = "ЕСОЗ: Вхід, посилання на авторизацію")]
+    public static readonly string EhealthSessionLink = "ЕСОЗ: Вхід, посилання на авторизацію";
+
+    [Display(Name = "ЕСОЗ: Вхід, підтвердження коду", Description = "ЕСОЗ: Вхід, підтвердження коду")]
+    public static readonly string EhealthSessionCallback = "ЕСОЗ: Вхід, підтвердження коду";
+
+    [Display(Name = "ЕСОЗ: Оновити сесію", Description = "ЕСОЗ: Оновити сесію")]
+    public static readonly string EhealthSessionRefresh = "ЕСОЗ: Оновити сесію";
+
+    [Display(Name = "ЕСОЗ: Вихід", Description = "ЕСОЗ: Вихід")]
+    public static readonly string EhealthSessionLogout = "ЕСОЗ: Вихід";
+
+    [Display(Name = "ЕСОЗ: Пошук е-направлення", Description = "ЕСОЗ: Пошук е-направлення")]
+    public static readonly string EhealthReferralFind = "ЕСОЗ: Пошук е-направлення";
+
+    [Display(Name = "Перегляд направлень: пошук е-направлення і журнал", Description = "Перегляд направлень: пошук е-направлення і журнал")]
+    public static readonly string ReferralsRead = "Перегляд направлень: пошук е-направлення і журнал";
+
+    [Display(Name = "ЕСОЗ: Підготувати діагностичний звіт", Description = "ЕСОЗ: Підготувати діагностичний звіт")]
+    public static readonly string EhealthReportPrepare = "ЕСОЗ: Підготувати діагностичний звіт";
+
+    [Display(Name = "ЕСОЗ: Підписати і відправити діагностичний звіт", Description = "ЕСОЗ: Підписати і відправити діагностичний звіт")]
+    public static readonly string EhealthReportSubmit = "ЕСОЗ: Підписати і відправити діагностичний звіт";
+
+    [Display(Name = "ЕСОЗ: Повторити відправку звіту", Description = "ЕСОЗ: Повторити відправку звіту")]
+    public static readonly string EhealthReportRetry = "ЕСОЗ: Повторити відправку звіту";
+
+    [Display(Name = "ЕСОЗ: Анулювати звіт", Description = "ЕСОЗ: Анулювати звіт")]
+    public static readonly string EhealthReportAnnul = "ЕСОЗ: Анулювати звіт";
+
+    [Display(Name = "ЕСОЗ: Підготувати анулювання звіту", Description = "ЕСОЗ: Підготувати анулювання звіту")]
+    public static readonly string EhealthReportAnnulPrepare = "ЕСОЗ: Підготувати анулювання звіту";
+
+    [Display(Name = "ЕСОЗ: Тестовий підпис (Mock, Replay)", Description = "ЕСОЗ: Тестовий підпис (Mock, Replay)")]
+    public static readonly string EhealthReportMockSign = "ЕСОЗ: Тестовий підпис (Mock, Replay)";
+
+    [Display(Name = "Перегляд відправок у ЕСОЗ", Description = "Перегляд відправок у ЕСОЗ")]
+    public static readonly string EhealthSubmissionsRead = "Перегляд відправок у ЕСОЗ";
+
+    [Display(Name = "ЕСОЗ: Підготувати пачку до підпису", Description = "ЕСОЗ: Підготувати пачку до підпису")]
+    public static readonly string EhealthSignQueuePrepare = "ЕСОЗ: Підготувати пачку до підпису";
+
+    [Display(Name = "ЕСОЗ: Поставити пачку в чергу відправки", Description = "ЕСОЗ: Поставити пачку в чергу відправки")]
+    public static readonly string EhealthSignQueueSubmit = "ЕСОЗ: Поставити пачку в чергу відправки";
+
+    [Display(Name = "ЕСОЗ: Підписати пачку серверним підписувачем", Description = "ЕСОЗ: Підписати пачку серверним підписувачем")]
+    public static readonly string EhealthSignQueueSign = "ЕСОЗ: Підписати пачку серверним підписувачем";
+
+    [Display(Name = "ЕСОЗ: Почати пакетний підпис", Description = "ЕСОЗ: Почати пакетний підпис")]
+    public static readonly string EhealthSignSessionStart = "ЕСОЗ: Почати пакетний підпис";
+
+    [Display(Name = "ЕСОЗ: Підготувати зразки до підпису", Description = "ЕСОЗ: Підготувати зразки до підпису")]
+    public static readonly string EhealthSpecimensPrepare = "ЕСОЗ: Підготувати зразки до підпису";
+
+    [Display(Name = "ЕСОЗ: Поставити реєстрацію зразків у чергу", Description = "ЕСОЗ: Поставити реєстрацію зразків у чергу")]
+    public static readonly string EhealthSpecimensSubmit = "ЕСОЗ: Поставити реєстрацію зразків у чергу";
+
+    [Display(Name = "ЕСОЗ: Обробити вихідну чергу зараз", Description = "ЕСОЗ: Обробити вихідну чергу зараз")]
+    public static readonly string EhealthOutboxRun = "ЕСОЗ: Обробити вихідну чергу зараз";
+
+    [Display(Name = "ЕСОЗ: Повторити задачу відправки", Description = "ЕСОЗ: Повторити задачу відправки")]
+    public static readonly string EhealthOutboxTaskRetry = "ЕСОЗ: Повторити задачу відправки";
+
+    [Display(Name = "ЕСОЗ: Скасувати задачу відправки", Description = "ЕСОЗ: Скасувати задачу відправки")]
+    public static readonly string EhealthOutboxTaskCancel = "ЕСОЗ: Скасувати задачу відправки";
+
+    [Display(Name = "Перегляд шаблонів висновку", Description = "Перегляд шаблонів висновку")]
+    public static readonly string ConclusionTemplatesRead = "Перегляд шаблонів висновку";
+
+    [Display(Name = "Шаблон висновку: Зберегти", Description = "Шаблон висновку: Зберегти")]
+    public static readonly string ConclusionTemplateEdit = "Шаблон висновку: Зберегти";
+
+    [Display(Name = "Шаблон висновку: Видалити", Description = "Шаблон висновку: Видалити")]
+    public static readonly string ConclusionTemplateDelete = "Шаблон висновку: Видалити";
+
+    [Display(Name = "Перегляд висновку замовлення", Description = "Перегляд висновку замовлення")]
+    public static readonly string OrderConclusionRead = "Перегляд висновку замовлення";
+
+    [Display(Name = "Висновок замовлення: Зберегти", Description = "Висновок замовлення: Зберегти")]
+    public static readonly string OrderConclusionSave = "Висновок замовлення: Зберегти";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

@@ -149,6 +149,8 @@ public sealed class OrderDto
     /// <summary>Номер направлення: е-направлення / паперового / клініки-партнера.</summary>
     public string? ReferralNumber { get; set; }
     public string? ReferralStatus { get; set; }
+    public string EhealthStatus { get; set; } = "NOT_SENT";
+    public string? EhealthStatusLabel { get; set; }
     public string? ReferrerOrganizationName { get; set; }
     public string? ReferrerDoctorName { get; set; }
     public string? PayerId { get; set; }

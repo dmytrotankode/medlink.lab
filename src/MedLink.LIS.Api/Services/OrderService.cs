@@ -20,10 +20,11 @@ public sealed class OrderService
     private readonly ReferralService _referrals;
     private readonly BillingService _billing;
     private readonly RoutingService _routing;
+    private readonly ResultPublicationService _publication;
 
-    public OrderService(LisDbContext db, INumeratorService numerators, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, TubePlanService tubes, ReferralService referrals, BillingService billing, RoutingService routing)
+    public OrderService(LisDbContext db, INumeratorService numerators, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, TubePlanService tubes, ReferralService referrals, BillingService billing, RoutingService routing, ResultPublicationService publication)
     {
-        _db = db; _numerators = numerators; _audit = audit; _policy = policy; _current = current; _state = state; _tubes = tubes; _referrals = referrals; _billing = billing; _routing = routing;
+        _db = db; _numerators = numerators; _audit = audit; _policy = policy; _current = current; _state = state; _tubes = tubes; _referrals = referrals; _billing = billing; _routing = routing; _publication = publication;
     }
 
     internal sealed record BuildOptions
@@ -434,6 +435,7 @@ public sealed class OrderService
         order.CompletedAt = null;
         order.ReleasedAt = null;
         order.VerifyToken = null;
+        ResultPublicationService.ResetOnReopen(order);
         _audit.Log("REOPEN", "lab_order", order.Id, new { status = before }, new { status = order.Status }, comment);
         await _db.SaveChangesAsync();
         return await GetAsync(id);
@@ -481,13 +483,8 @@ public sealed class OrderService
         foreach (var item in order.Items.Where(i => i.Status == "ACTIVE")) { item.Status = "DONE"; MisReferralService.EmitFor(_db, order, MisEvents.ResultReady, new { item.InterventionCode, diagnosticReportId = order.DiagnosticReportId }); }
         MisReferralService.EmitFor(_db, order, MisEvents.Completed, new { order.OrderNumber, diagnosticReportId = order.DiagnosticReportId });
 
-        var channel = !string.IsNullOrWhiteSpace(order.Patient?.Email) ? "EMAIL" : "SMS";
-        _db.Notifications.Add(new LabPatientNotification
-        {
-            PatientId = order.PatientId, OrderId = order.Id, Channel = channel, Status = "QUEUED",
-            Payload = $"Результати дослідження №{order.OrderNumber} готові. Перегляд: /portal/{order.PatientId}/orders/{order.Id}"
-        });
-        _audit.Log("RELEASE", "lab_order", order.Id, new { status = OrderStatuses.Completed }, new { status = order.Status, order.ReleasedAt, order.VerifyToken });
+        var published = await _publication.OnReleasedAsync(order, now);
+        _audit.Log("RELEASE", "lab_order", order.Id, new { status = OrderStatuses.Completed }, new { status = order.Status, order.ReleasedAt, order.VerifyToken, publishedToPatient = published });
         await _db.SaveChangesAsync();
         return await GetAsync(id);
     }

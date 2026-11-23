@@ -21,7 +21,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace MedLink.LIS.Tests.Api;
 
-public sealed class LisApiFactory : WebApplicationFactory<Program>
+public class LisApiFactory : WebApplicationFactory<Program>
 {
     public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
 
@@ -63,6 +63,8 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
 
     private void EnsureServer() => _ = Server;
 
+    protected virtual IEnumerable<KeyValuePair<string, string?>> ExtraSettings => Array.Empty<KeyValuePair<string, string?>>();
+
     public static string IdentityFor(string employeeId) => employeeId == DemoDataSeeder.Admin ? AdminIdentityUserId : "test-user-" + employeeId;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -75,7 +77,7 @@ public sealed class LisApiFactory : WebApplicationFactory<Program>
             ["Lab:SeedDemoData"] = "true",
             ["Lab:PublicBaseUrl"] = "http://localhost:5055",
             ["Logging:LogLevel:Default"] = "Warning"
-        }));
+        }.Concat(ExtraSettings)));
         builder.ConfigureTestServices(services =>
         {
             services.AddAuthentication(o =>

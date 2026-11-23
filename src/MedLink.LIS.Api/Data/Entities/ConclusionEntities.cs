@@ -3,6 +3,13 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MedLink.LIS.Api.Data.Entities;
 
+public static class ConclusionSources
+{
+    public const string Auto = "AUTO", Manual = "MANUAL", Template = "TEMPLATE", Indicators = "INDICATORS";
+    public static readonly string[] All = { Auto, Manual, Template, Indicators };
+    public static string Label(string s) => s switch { Auto => "Автоматично з результатів", Manual => "Вільний текст", Template => "Шаблон висновку", Indicators => "Результати показників", _ => s };
+}
+
 [Table("lab_conclusion_template")]
 public class LabConclusionTemplate : TenantEntity
 {

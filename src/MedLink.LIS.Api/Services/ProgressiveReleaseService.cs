@@ -14,13 +14,15 @@ public sealed class ProgressiveReleaseService
     public static readonly TimeSpan NotificationDebounce = TimeSpan.FromMinutes(10);
     private readonly LisDbContext _db;
     private readonly IAuditService _audit;
+    private readonly ResultPublicationService _publication;
 
-    public ProgressiveReleaseService(LisDbContext db, IAuditService audit) { _db = db; _audit = audit; }
+    public ProgressiveReleaseService(LisDbContext db, IAuditService audit, ResultPublicationService publication) { _db = db; _audit = audit; _publication = publication; }
 
     /// <summary>Викликається після VERIFIED/AUTO_VERIFIED. Без секції — автовидача увімкнена за замовчуванням.</summary>
     public async Task<bool> ReleaseVerifiedTestAsync(LabOrderTest test, LabOrder order)
     {
         if (test.ReleasedAt != null) return false;
+        if (!await _publication.ProgressiveAllowedAsync()) return false;
         var sectionId = test.Test?.LabSectionId ?? await _db.Tests.AsNoTracking().Where(t => t.Id == test.TestId).Select(t => t.LabSectionId).FirstOrDefaultAsync();
         var autoRelease = true;
         if (sectionId != null)
@@ -60,7 +62,7 @@ public sealed class ProgressiveReleaseService
 
     public static string PortalStatus(LabOrder order)
     {
-        if (order.Status == OrderStatuses.Released) return "RELEASED";
+        if (ResultPublicationService.IsPublished(order)) return "RELEASED";
         if (OrderStatuses.Terminal.Contains(order.Status)) return order.Status;
         var tests = order.Tests.Where(t => t.Status != OrderTestStatuses.Rejected).ToList();
         var released = tests.Count(t => t.ReleasedAt != null);
@@ -74,7 +76,7 @@ public sealed class ProgressiveReleaseService
         return new
         {
             id = order.Id, orderNumber = order.OrderNumber, orderDatetime = order.OrderDatetime, status = PortalStatus(order), labStatus = order.Status, isUrgentCito = order.IsUrgentCito,
-            releasedAt = order.ReleasedAt, progress = Progress(order),
+            releasedAt = ResultPublicationService.IsPublished(order) ? order.ReleasedAt : null, progress = Progress(order),
             profiles = order.Tests.Select(t => t.Profile?.Name).Where(n => n != null).Distinct(),
             tests = includeTests ? releasedTests.Select(t => new
             {

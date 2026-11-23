@@ -56,6 +56,8 @@
           <span>ВКЯ Lockout: {{ lockoutCount }}</span>
         </router-link>
 
+        <ehealth-session-chip v-if="canSeeEhealthSession" class="q-mr-sm" />
+
         <div v-if="hasActiveUser && organizationName" class="header-chip header-chip--muted gt-xs q-mr-sm" data-testid="headerOrganization">
           <q-icon name="business" size="15px" />
           <span class="ellipsis" style="max-width: 220px">{{ organizationName }}</span>
@@ -114,6 +116,7 @@ import { mapState, mapGetters } from 'vuex';
 import MenuDrawer from '../../components/baseElements/menuDrawer.vue';
 import ProfilesMenu from '../../components/baseElements/profilesMenu.vue';
 import AccessDenied from '../../components/common/AccessDenied.vue';
+import EhealthSessionChip from '../../components/common/EhealthSessionChip.vue';
 import MedlinkHint from '../../components/medlink-shell/MedlinkHint.vue';
 import MedlinkShell from '../../components/medlink-shell/MedlinkShell.vue';
 import { routeAllowed } from '../../utils/menuAccess';
@@ -123,7 +126,7 @@ import { getOperationAccessLevel } from '../../services/securityService';
 
 export default {
   name: 'BaseLayout',
-  components: { MenuDrawer, ProfilesMenu, AccessDenied, MedlinkHint, MedlinkShell },
+  components: { MenuDrawer, ProfilesMenu, AccessDenied, EhealthSessionChip, MedlinkHint, MedlinkShell },
   mixins: [authLayoutMixin],
   data () {
     return {
@@ -137,6 +140,7 @@ export default {
     ...mapGetters('laboratory', ['panicCount', 'gatewayOnline', 'gatewayTotal', 'analyzersOnline', 'lockoutCount']),
     ...mapGetters('context', ['labName', 'currentRole', 'organizationName']),
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
+    canSeeEhealthSession () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
     routeIsAllowed () { return routeAllowed(this.$route && this.$route.name, this.$store.state.context.rights, this.$store.getters['context/modules']); },
     profileLabel () {
       const role = ROLE[this.currentRole];

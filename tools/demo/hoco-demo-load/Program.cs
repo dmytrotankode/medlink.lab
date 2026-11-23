@@ -45,7 +45,7 @@ public static class HocoDemoTool
         await using var db = new LisDbContext(opt);
         db.ChangeTracker.AutoDetectChangesEnabled = false;
 
-        if (cmd is "purge" or "neutralize" or "restore-analyzers" or "load" && !await HocoTenantOrNewAsync(db, tenantId))
+        if (cmd is "purge" or "neutralize" or "restore-analyzers" or "load" or "scenario" && !await HocoTenantOrNewAsync(db, tenantId))
         {
             error.WriteLine($"Тенант {tenantId} не є тенантом «{ClinicProfiles.HocoProfile.Caption}»: інструмент змінює лише тенант «{ClinicProfiles.HocoProfile.Caption}», який він створив.");
             return 3;
@@ -61,6 +61,11 @@ public static class HocoDemoTool
                 return await db.RunAsTenantAsync(tenantId, () => Neutralize.RunAsync(db, Arg("--file", DefaultAnalyzersFile()), output));
             case "restore-analyzers":
                 return await db.RunAsTenantAsync(tenantId, () => Neutralize.RestoreAsync(db, Arg("--file", DefaultAnalyzersFile()), output));
+            case "scenario":
+            {
+                var snapshot = JsonDocument.Parse(await File.ReadAllTextAsync(SnapshotPath())).RootElement;
+                return await db.RunAsTenantAsync(tenantId, () => new ScenarioSeed(db, snapshot, output, error).RunAsync(Flag("--reload"), now));
+            }
             case "load":
             {
                 var snapshot = JsonDocument.Parse(await File.ReadAllTextAsync(SnapshotPath())).RootElement;
@@ -83,7 +88,7 @@ public static class HocoDemoTool
                 });
             }
             default:
-                error.WriteLine("Команди: load | purge | status | neutralize | restore-analyzers (усі з --tenant <uuid>)");
+                error.WriteLine("Команди: load | purge | status | neutralize | restore-analyzers | scenario (усі з --tenant <uuid>)");
                 return 2;
         }
     }
@@ -126,7 +131,13 @@ public static class HocoDemoTool
         ["lab_order_test"] = await db.OrderTests.CountAsync(),
         ["lab_order_item_indicator"] = await db.OrderItemIndicators.CountAsync(),
         ["lab_test_result"] = await db.Results.CountAsync(),
-        ["lab_panic_call"] = await db.PanicCalls.CountAsync()
+        ["lab_panic_call"] = await db.PanicCalls.CountAsync(),
+        ["ehe_incoming_medical_referral"] = await db.Referrals.CountAsync(),
+        ["lab_analyzer_message"] = await db.AnalyzerMessages.CountAsync(),
+        ["lab_conclusion_template"] = await db.ConclusionTemplates.CountAsync(),
+        ["lab_report_conclusion"] = await db.ReportConclusions.CountAsync(),
+        ["lab_ehealth_submission"] = await db.EhealthSubmissions.CountAsync(),
+        ["ehe_outbox"] = await db.EhealthOutbox.CountAsync()
     };
 
     private static async Task StatusAsync(LisDbContext db, TextWriter output)
@@ -138,6 +149,10 @@ public static class HocoDemoTool
     {
         output.WriteLine("Видалення записів тенанта ХОЦО…");
         async Task Delete(string table, Func<Task<int>> delete) => output.WriteLine($"  {table,-28} −{await delete()}");
+        await Delete("ehe_outbox", () => db.EhealthOutbox.ExecuteDeleteAsync());
+        await Delete("lab_ehealth_submission", () => db.EhealthSubmissions.ExecuteDeleteAsync());
+        await Delete("lab_report_conclusion", () => db.ReportConclusions.ExecuteDeleteAsync());
+        await Delete("lab_conclusion_template", () => db.ConclusionTemplates.ExecuteDeleteAsync());
         await Delete("lab_panic_call", () => db.PanicCalls.ExecuteDeleteAsync());
         await Delete("lab_test_result", () => db.Results.ExecuteDeleteAsync());
         await Delete("lab_order_item_indicator", () => db.OrderItemIndicators.ExecuteDeleteAsync());
@@ -145,6 +160,8 @@ public static class HocoDemoTool
         await Delete("lab_order_sample", () => db.Samples.ExecuteDeleteAsync());
         await Delete("lab_order_item", () => db.OrderItems.ExecuteDeleteAsync());
         await Delete("lab_order", () => db.Orders.ExecuteDeleteAsync());
+        await Delete("ehe_incoming_medical_referral", () => db.Referrals.ExecuteDeleteAsync());
+        await Delete("lab_analyzer_message", () => db.AnalyzerMessages.ExecuteDeleteAsync());
         await Delete("lab_test_profile_item", () => db.ProfileItems.ExecuteDeleteAsync());
         await Delete("lab_test_profile", () => db.Profiles.ExecuteDeleteAsync());
         await Delete("lab_reference_layer", () => db.ReferenceLayers.ExecuteDeleteAsync());

@@ -19,7 +19,11 @@ export const ROUTE_OPERATIONS = {
   'lab-analyzer-messages': 'ResultsRead',
   'lab-audit': 'ReportsRead',
   'lab-analyzer-services': 'MisCatalogRead',
-  'lab-incoming-referrals': 'DistributionRead'
+  'lab-incoming-referrals': 'DistributionRead',
+  'lab-ehealth-callback': 'EhealthSessionCallback',
+  'lab-ehealth': 'EhealthSubmissionsRead',
+  'lab-referrals': 'ReferralsRead',
+  'lab-conclusion-templates': 'ConclusionTemplatesRead'
 };
 
 export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];

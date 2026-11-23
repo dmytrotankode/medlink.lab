@@ -32,6 +32,11 @@
               <q-item-section side>
                 <q-badge :color="stateColor(r)" :label="r.state" />
                 <div class="text-caption text-grey-7">{{ r.receivedAt | datetime }}</div>
+                <div v-if="r.quantityIssued != null || r.quantityRemaining != null" class="text-caption" :class="r.worked ? 'text-negative' : 'text-grey-8'" :data-testid="`inboxCounters-${r.referralNumber}`">
+                  виписано {{ r.quantityIssued != null ? r.quantityIssued : '—' }} · не отримано {{ r.quantityRemaining != null ? r.quantityRemaining : '—' }}
+                  <q-tooltip v-if="r.worked">{{ r.workedMessage }}</q-tooltip>
+                </div>
+                <q-badge v-if="r.worked" color="negative" label="Вже відпрацьоване" data-testid="inboxWorked" />
                 <div v-if="r.overdue" class="text-caption text-negative row items-center no-wrap"><q-icon name="timer_off" class="q-mr-xs" />час очікування вичерпано<q-tooltip>Розподіл направлення триває довше за встановлені {{ inbox.targetMinutes }} хв</q-tooltip></div>
               </q-item-section>
             </q-item>

@@ -582,3 +582,31 @@ The user's words (prompt-logs/2026-11-22-zip-port-phase2.md entry 6): "r62: agai
 | `AnalyzerQueueReroute` | `routing.analyzer_queue_reroute` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN | Roles (task 15.2), section 6: LAB_DOCTOR, LAB_TECHNICIAN (Z `Controllers/MisIntegrationController.cs:134`, `:168`) |
 | `MisEventsRead` | `mis.events_read` | LAB_ADMIN, LAB_DOCTOR, REGISTRAR | Roles (task 15.2), section 6: LAB_DOCTOR, REGISTRAR (Z `Controllers/NotificationsController.cs:8`, Notifications) |
 | `MisEventRetry` | `mis.event_retry` | LAB_ADMIN, LAB_DOCTOR, REGISTRAR | Roles (task 15.2), section 6: LAB_DOCTOR, REGISTRAR (Z `Services/Notifications/NotificationAdminService.cs:12`, `:181`) |
+| `EhealthRead` | `ehealth.read` | LAB_ADMIN, LAB_DOCTOR | Not settled by the documents (R25); admin and doctor for testing (prompt-logs/2026-11-22-zip-port-dev.md entry 15) |
+| `EhealthSessionLink` | `ehealth.session_link` | LAB_ADMIN, LAB_DOCTOR | Not settled by the documents (R29); admin and doctor for testing (prompt-logs/2026-11-22-zip-port-dev.md entry 15) |
+| `EhealthSessionCallback` | `ehealth.session_callback` | LAB_ADMIN, LAB_DOCTOR | Not settled by the documents (R29); admin and doctor for testing (prompt-logs/2026-11-22-zip-port-dev.md entry 15) |
+| `EhealthSessionRefresh` | `ehealth.session_refresh` | LAB_ADMIN, LAB_DOCTOR | Not settled by the documents (R29); admin and doctor for testing (prompt-logs/2026-11-22-zip-port-dev.md entry 15) |
+| `EhealthSessionLogout` | `ehealth.session_logout` | LAB_ADMIN, LAB_DOCTOR | Not settled by the documents (R29); admin and doctor for testing (prompt-logs/2026-11-22-zip-port-dev.md entry 15) |
+| `EhealthReferralFind` | `ehealth.referral_find` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, LOGISTICS_COURIER, REGISTRAR | Roles (task 15.2), section 7: «All roles» (Z `Services/Ehealth/EhealthSignSessions.cs:195` has no role check) |
+| `ReferralsRead` | `referrals.read` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 7: LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, REGISTRAR (RP §3, направлення — Creators; Z `tests/MedLink.LIS.Tests/Api/RoleAccessApiTests.cs:129`); put on GET referrals/ehealth/lookup and referrals/journal in task 26.3 (the «task 17.1» of section 7 is not a line of tasks.md) |
+| `EhealthReportPrepare` | `ehealth.report_prepare` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthReportSubmit` | `ehealth.report_submit` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthReportRetry` | `ehealth.report_retry` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthReportAnnul` | `ehealth.report_annul` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthReportAnnulPrepare` | `ehealth.report_annul_prepare` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthReportMockSign` | `ehealth.report_mock_sign` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthSubmissionsRead` | `ehealth.submissions_read` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthSignQueuePrepare` | `ehealth.sign_queue_prepare` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthSignQueueSubmit` | `ehealth.sign_queue_submit` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthSignQueueSign` | `ehealth.sign_queue_sign` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthSignSessionStart` | `ehealth.sign_session_start` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthSpecimensPrepare` | `ehealth.specimens_prepare` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthSpecimensSubmit` | `ehealth.specimens_submit` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthOutboxRun` | `ehealth.outbox_run` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthOutboxTaskRetry` | `ehealth.outbox_task_retry` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `EhealthOutboxTaskCancel` | `ehealth.outbox_task_cancel` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR |
+| `ConclusionTemplatesRead` | `conclusion.templates_read` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, REGISTRAR | Roles (task 15.2), section 7: LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, REGISTRAR (Z `Controllers/ConclusionController.cs:8`, Creators) |
+| `ConclusionTemplateEdit` | `conclusion.template_edit` | LAB_ADMIN | Roles (task 15.2), section 7: «—» (Z `Services/ConclusionService.cs:95`) |
+| `ConclusionTemplateDelete` | `conclusion.template_delete` | LAB_ADMIN | Roles (task 15.2), section 7: «—» (Z `Services/ConclusionService.cs:128`) |
+| `OrderConclusionRead` | `conclusion.order_read` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR (Z `Controllers/ConclusionController.cs:25`, `:30`) |
+| `OrderConclusionSave` | `conclusion.order_save` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 7: LAB_DOCTOR (КОНЦ §5 «Ролі»; Z `Services/ConclusionService.cs:211`) |
