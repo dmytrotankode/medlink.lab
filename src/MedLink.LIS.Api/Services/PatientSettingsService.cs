@@ -122,6 +122,7 @@ public sealed class LabSettingsRequest
     public bool? AcceptLongBarcodes { get; set; }
     public string? IdentificationScheme { get; set; }
     public bool? PreprintedBarcodes { get; set; }
+    public int? CourierMaxTransitMinutes { get; set; }
     public int? ResultAcceptWindowDays { get; set; }
     public bool? LockClosedOrders { get; set; }
     public bool? RequireDoctorVerification { get; set; }
@@ -229,6 +230,11 @@ public sealed class SettingsService
             s.IdentificationScheme = scheme;
         }
         if (req.PreprintedBarcodes.HasValue) s.PreprintedBarcodes = req.PreprintedBarcodes.Value;
+        if (req.CourierMaxTransitMinutes.HasValue)
+        {
+            if (req.CourierMaxTransitMinutes.Value is < 10 or > 2880) throw ValidationException.Field("courierMaxTransitMinutes", "Час у дорозі: від 10 до 2880 хвилин");
+            s.CourierMaxTransitMinutes = req.CourierMaxTransitMinutes.Value;
+        }
         if (s.IdentificationScheme == IdentificationSchemes.OrderPlusSuffix && !s.AcceptLongBarcodes)
             throw ValidationException.Field("identificationScheme", "Схема «штрихкод замовлення + суфікс» дає довгі штрихкоди: спершу ввімкніть прийом довгого штрихкоду від приладів (acceptLongBarcodes), інакше прилади обріжуть код до 8 символів і проби зіллються");
         if (req.ResultPublishOn != null) s.ResultPublishOn = ResultPublishModes.Normalize(req.ResultPublishOn);

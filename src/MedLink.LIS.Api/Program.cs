@@ -112,6 +112,7 @@ builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();
 builder.Services.AddScoped<LogisticsService>();
+builder.Services.AddScoped<PreanalyticsService>();
 builder.Services.AddScoped<BiobankService>();
 builder.Services.AddScoped<ReagentService>();
 builder.Services.AddScoped<MicrobiologyService>();

@@ -3,6 +3,18 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MedLink.LIS.Api.Data.Entities;
 
+public static class ContainerStatuses
+{
+    public const string Free = "FREE", Packing = "PACKING", Sealed = "SEALED", InTransit = "IN_TRANSIT",
+        Received = "RECEIVED", Returned = "RETURNED", Lost = "LOST";
+    public static readonly string[] Active = { Packing, Sealed, InTransit };
+}
+
+public static class ContainerItemStatuses
+{
+    public const string Packed = "PACKED", Received = "RECEIVED", Missing = "MISSING", Damaged = "DAMAGED";
+}
+
 [Table("lab_transport_container_type")]
 public class LabTransportContainerType : TenantEntity
 {

@@ -63,13 +63,14 @@ public static class DtoMapper
 
     public static SampleDto ToDto(LabOrderSample s, IEnumerable<LabOrderTest> tests, IRolePolicy policy) => new()
     {
-        Id = s.Id, OrderId = s.OrderId, Barcode = s.Barcode, TubeTypeId = s.TubeTypeId, TubeTypeName = s.TubeType?.Name, TubeColor = s.TubeType?.ColorCode,
+        Id = s.Id, OrderId = s.OrderId, Barcode = s.Barcode, ExternalBarcode = s.ExternalBarcode, TubeTypeId = s.TubeTypeId, TubeTypeName = s.TubeType?.Name, TubeColor = s.TubeType?.ColorCode,
         BiomaterialTypeId = s.BiomaterialTypeId, BiomaterialName = s.BiomaterialType?.Name, GroupNumb = s.GroupNumb, Status = s.Status,
         ParentSampleId = s.ParentSampleId, DerivationType = s.DerivationType, DerivationIndex = s.DerivationIndex, ContainerType = s.ContainerType, LabSectionId = s.LabSectionId, CurrentStage = s.CurrentStage,
         CollectedAt = s.CollectedAt, CollectedById = s.CollectedById, ReceivedAt = s.ReceivedAt, VolumeMl = s.VolumeMl,
         IsHemolyzed = s.IsHemolyzed, IsLipemic = s.IsLipemic, IsIcteric = s.IsIcteric, IsClotted = s.IsClotted, IsInsufficientVolume = s.IsInsufficientVolume,
         RejectReason = s.RejectReason, TestCodes = tests.Where(t => t.SampleId == s.Id).Select(t => t.TestCode).ToList(),
         OrderOfDrawIndex = s.TubeType?.OrderOfDrawIndex ?? 99,
+        OrderNumber = s.Order?.OrderNumber, PatientName = s.Order?.Patient?.Caption, IsUrgentCito = s.Order?.IsUrgentCito ?? false,
         PlannedVolumeMl = tests.Where(t => t.SampleId == s.Id && t.Test?.RequiredVolumeMl > 0).Sum(t => t.Test!.RequiredVolumeMl) is double v && v > 0 ? Math.Round(v, 3) : null,
         CapacityMl = s.TubeType == null ? null : TubePlanService.CapacityOf(s.TubeType),
         PlanReasons = string.IsNullOrEmpty(s.PlanReasons) ? new() : s.PlanReasons.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),

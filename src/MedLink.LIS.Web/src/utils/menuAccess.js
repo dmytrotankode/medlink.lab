@@ -6,7 +6,8 @@ export const ROUTE_MODULES = {
   'lab-biobank': 'biobank',
   'lab-microbiology': 'microbiology',
   'lab-culture-card': 'microbiology',
-  'lab-finance': 'finance'
+  'lab-finance': 'finance',
+  'lab-courier-routes': 'preanalytics'
 };
 
 export const ROUTE_OPERATIONS = {
@@ -27,7 +28,8 @@ export const ROUTE_OPERATIONS = {
   'lab-ehealth': 'EhealthSubmissionsRead',
   'lab-referrals': 'ReferralsRead',
   'lab-conclusion-templates': 'ConclusionTemplatesRead',
-  'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead']
+  'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead'],
+  'lab-courier-routes': ['PreanalyticsRead', 'CourierCheckpointScan', 'ManifestRouteAssign']
 };
 
 export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];

@@ -37,6 +37,12 @@ public static class UkLabels
             "CREATED" => "Чернетка", "DISPATCHED" => "Відправлено", "RECEIVED" => "Прийнято", "REJECTED" => "Відхилено",
             _ => status
         },
+        LisEntities.Container => status switch
+        {
+            "FREE" => "Вільний", "PACKING" => "Укладання", "SEALED" => "Запечатано", "IN_TRANSIT" => "У дорозі",
+            "RECEIVED" => "Прийнято", "RETURNED" => "Повернуто", "LOST" => "Втрачено",
+            _ => status
+        },
         _ => status
     };
 

@@ -805,6 +805,69 @@ public static class ApplicationOperations
     [Display(Name = "Перегляд витрат реагентів", Description = "Перегляд витрат реагентів")]
     public static readonly string ReagentConsumptionRead = "Перегляд витрат реагентів";
 
+    [Display(Name = "Пробірка: Прив'язати рулонний штрихкод", Description = "Пробірка: Прив'язати рулонний штрихкод")]
+    public static readonly string SampleExternalBarcodeBind = "Пробірка: Прив'язати рулонний штрихкод";
+
+    [Display(Name = "Пробірка: Зняти рулонний штрихкод", Description = "Пробірка: Зняти рулонний штрихкод")]
+    public static readonly string SampleExternalBarcodeUnbind = "Пробірка: Зняти рулонний штрихкод";
+
+    [Display(Name = "Перегляд преаналітики і маршрутів кур'єра", Description = "Перегляд преаналітики і маршрутів кур'єра")]
+    public static readonly string PreanalyticsRead = "Перегляд преаналітики і маршрутів кур'єра";
+
+    [Display(Name = "Маршрут кур'єра: Створити", Description = "Маршрут кур'єра: Створити")]
+    public static readonly string CourierRouteCreate = "Маршрут кур'єра: Створити";
+
+    [Display(Name = "Маршрут кур'єра: Редагувати", Description = "Маршрут кур'єра: Редагувати")]
+    public static readonly string CourierRouteUpdate = "Маршрут кур'єра: Редагувати";
+
+    [Display(Name = "Маршрут кур'єра: Видалити", Description = "Маршрут кур'єра: Видалити")]
+    public static readonly string CourierRouteDelete = "Маршрут кур'єра: Видалити";
+
+    [Display(Name = "Маніфест: Призначити маршрут", Description = "Маніфест: Призначити маршрут")]
+    public static readonly string ManifestRouteAssign = "Маніфест: Призначити маршрут";
+
+    [Display(Name = "Маршрут кур'єра: Сканувати контрольну точку", Description = "Маршрут кур'єра: Сканувати контрольну точку")]
+    public static readonly string CourierCheckpointScan = "Маршрут кур'єра: Сканувати контрольну точку";
+
+    [Display(Name = "Перегляд транспортних контейнерів", Description = "Перегляд транспортних контейнерів")]
+    public static readonly string TransportContainersRead = "Перегляд транспортних контейнерів";
+
+    [Display(Name = "Тип тари: Створити", Description = "Тип тари: Створити")]
+    public static readonly string ContainerTypeCreate = "Тип тари: Створити";
+
+    [Display(Name = "Тип тари: Редагувати", Description = "Тип тари: Редагувати")]
+    public static readonly string ContainerTypeUpdate = "Тип тари: Редагувати";
+
+    [Display(Name = "Тип тари: Видалити або перенести в архів", Description = "Тип тари: Видалити або перенести в архів")]
+    public static readonly string ContainerTypeDelete = "Тип тари: Видалити або перенести в архів";
+
+    [Display(Name = "Контейнер: Створити", Description = "Контейнер: Створити")]
+    public static readonly string ContainerCreate = "Контейнер: Створити";
+
+    [Display(Name = "Контейнер: Видалити", Description = "Контейнер: Видалити")]
+    public static readonly string ContainerDelete = "Контейнер: Видалити";
+
+    [Display(Name = "Контейнер: Укласти пробірку", Description = "Контейнер: Укласти пробірку")]
+    public static readonly string ContainerPack = "Контейнер: Укласти пробірку";
+
+    [Display(Name = "Контейнер: Зняти пробірку", Description = "Контейнер: Зняти пробірку")]
+    public static readonly string ContainerUnpack = "Контейнер: Зняти пробірку";
+
+    [Display(Name = "Контейнер: Запечатати", Description = "Контейнер: Запечатати")]
+    public static readonly string ContainerSeal = "Контейнер: Запечатати";
+
+    [Display(Name = "Контейнер: Відправити", Description = "Контейнер: Відправити")]
+    public static readonly string ContainerDispatch = "Контейнер: Відправити";
+
+    [Display(Name = "Контейнер: Прийняти", Description = "Контейнер: Прийняти")]
+    public static readonly string ContainerReceive = "Контейнер: Прийняти";
+
+    [Display(Name = "Контейнер: Повернути тару", Description = "Контейнер: Повернути тару")]
+    public static readonly string ContainerReturn = "Контейнер: Повернути тару";
+
+    [Display(Name = "Контейнер: Позначити втраченим", Description = "Контейнер: Позначити втраченим")]
+    public static readonly string ContainerMarkLost = "Контейнер: Позначити втраченим";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

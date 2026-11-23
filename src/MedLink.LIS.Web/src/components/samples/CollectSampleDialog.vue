@@ -45,13 +45,15 @@
               </q-item>
             </q-list>
             <q-input v-model="volumeMl" type="number" step="0.1" outlined dense label="Об’єм, мл (необов’язково)" class="q-mt-sm" />
+            <q-input v-if="rollMode" v-model="externalBarcode" outlined dense clearable class="q-mt-sm" :label="rollRequired ? 'Рулонний штрихкод пробірки (обов’язково)' : 'Рулонний штрихкод пробірки'" hint="Відскануйте готову наклейку з рулону" data-testid="collectRollBarcode" />
           </div>
         </div>
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="teal-6" icon="check" label="Підтвердити забір" :loading="saving" :disable="!allChecked" data-testid="collectConfirm" @click="confirm" />
+        <span v-if="!canConfirm && !saving" class="text-caption text-grey-7 q-mr-sm">{{ confirmHint }}</span>
+        <q-btn color="teal-6" icon="check" label="Підтвердити забір" :loading="saving" :disable="!canConfirm" data-testid="collectConfirm" @click="confirm" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -71,6 +73,7 @@ export default {
     return {
       checklist: { idVerified: false, fasting: false, orderOfDraw: false, mixing: false },
       volumeMl: null,
+      externalBarcode: '',
       saving: false,
       error: ''
     };
@@ -94,13 +97,21 @@ export default {
       if (!this.tube) return '';
       return [this.tube.anticoagulant ? `антикоагулянт: ${this.tube.anticoagulant}` : null, this.tube.volumeMl ? `${this.tube.volumeMl} мл` : null, this.tube.orderOfDrawIndex ? `порядок забору #${this.tube.orderOfDrawIndex}` : null].filter(Boolean).join(' · ');
     },
-    allChecked () { return Object.values(this.checklist).every(Boolean); }
+    rollMode () { const m = this.$store.getters['context/modules']; return !!(m && m.preanalytics); },
+    rollRequired () { return this.rollMode && !!(this.$store.state.context.labSettings || {}).preprintedBarcodes && !(this.sample && this.sample.externalBarcode); },
+    allChecked () { return Object.values(this.checklist).every(Boolean); },
+    canConfirm () { return this.allChecked && (!this.rollRequired || !!(this.externalBarcode || '').trim()); },
+    confirmHint () {
+      if (!this.allChecked) return 'Позначте всі пункти чек-листа';
+      return 'Відскануйте рулонний штрихкод';
+    }
   },
   watch: {
     value (v) {
       if (v) {
         this.checklist = { idVerified: false, fasting: false, orderOfDraw: false, mixing: false };
         this.volumeMl = null;
+        this.externalBarcode = '';
         this.error = '';
         this.$store.dispatch('dictionaries/loadMany', ['tube-types', 'biomaterials']);
       }
@@ -111,7 +122,7 @@ export default {
       this.saving = true;
       this.error = '';
       try {
-        const res = await this.$api.collectSample(this.sample.barcode, { checklist: { ...this.checklist }, volumeMl: parseDecimal(this.volumeMl) });
+        const res = await this.$api.collectSample(this.sample.barcode, { checklist: { ...this.checklist }, volumeMl: parseDecimal(this.volumeMl), externalBarcode: this.rollMode ? ((this.externalBarcode || '').trim() || undefined) : undefined });
         this.$q.notify({ type: 'positive', message: `Пробу ${this.sample.barcode} забрано` });
         this.$emit('collected', res || this.sample);
         this.$emit('input', false);

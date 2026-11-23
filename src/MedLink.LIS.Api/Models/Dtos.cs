@@ -103,6 +103,7 @@ public sealed class SampleDto
     public string Id { get; set; } = "";
     public string OrderId { get; set; } = "";
     public string Barcode { get; set; } = "";
+    public string? ExternalBarcode { get; set; }
     public int TubeTypeId { get; set; }
     public string? TubeTypeName { get; set; }
     public string? TubeColor { get; set; }
@@ -134,6 +135,9 @@ public sealed class SampleDto
     public bool IsInsufficientVolume { get; set; }
     public string? RejectReason { get; set; }
     public List<string> TestCodes { get; set; } = new();
+    public string? OrderNumber { get; set; }
+    public string? PatientName { get; set; }
+    public bool IsUrgentCito { get; set; }
     public List<AllowedActionDto> AllowedActions { get; set; } = new();
 }
 
@@ -382,6 +386,7 @@ public sealed class CollectSampleRequest
     public CollectChecklist? Checklist { get; set; }
     public double? VolumeMl { get; set; }
     public DateTime? CollectedAt { get; set; }
+    public string? ExternalBarcode { get; set; }
 }
 
 public sealed class ReceiveSampleRequest

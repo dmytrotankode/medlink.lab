@@ -2,6 +2,7 @@
 using System.Text.Json;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
@@ -52,14 +53,14 @@ public sealed class SampleService
 
     public async Task<LabOrderSample> LoadByBarcodeAsync(string barcode)
     {
-        var s = await Query().FirstOrDefaultAsync(x => x.Barcode == barcode) ?? throw NotFoundException.For("Пробірка зі штрихкодом", barcode);
+        var s = await Query().FirstOrDefaultAsync(x => x.Barcode == barcode || x.ExternalBarcode == barcode) ?? throw NotFoundException.For("Пробірка зі штрихкодом", barcode);
         if (s.Order != null) await _db.Entry(s.Order).Collection(o => o.Samples).LoadAsync();
         return s;
     }
 
     public async Task<LabOrderSample> LoadAsync(string idOrBarcode)
     {
-        var s = await Query().FirstOrDefaultAsync(x => x.Id == idOrBarcode || x.Barcode == idOrBarcode) ?? throw NotFoundException.For("Пробірка", idOrBarcode);
+        var s = await Query().FirstOrDefaultAsync(x => x.Id == idOrBarcode || x.Barcode == idOrBarcode || x.ExternalBarcode == idOrBarcode) ?? throw NotFoundException.For("Пробірка", idOrBarcode);
         if (s.Order != null) await _db.Entry(s.Order).Collection(o => o.Samples).LoadAsync();
         return s;
     }
@@ -90,8 +91,16 @@ public sealed class SampleService
         if (req.Checklist == null && await _db.Settings.AsNoTracking().Select(x => x.RequireCollectChecklist).FirstOrDefaultAsync())
             throw ValidationException.Field("checklist", "Чек-лист забору обов'язковий (налаштування клініки)");
         var clinic = await _db.Settings.AsNoTracking().FirstOrDefaultAsync();
-        if (clinic is { ModulePreanalytics: true, PreprintedBarcodes: true } && sample.ExternalBarcode == null)
-            throw new ConflictException($"Пробірка {sample.Barcode}: у режимі попередньо надрукованих штрихкодів спершу відскануйте рулонний штрихкод пробірки") { Code = "EXTERNAL_BARCODE_REQUIRED" };
+        if (clinic is { ModulePreanalytics: true })
+        {
+            if (!string.IsNullOrWhiteSpace(req.ExternalBarcode))
+            {
+                _policy.Require(nameof(ApplicationOperations.SampleExternalBarcodeBind));
+                await ExternalBarcodes.BindAsync(_db, sample, req.ExternalBarcode, _current.EmployeeId);
+            }
+            if (clinic.PreprintedBarcodes && sample.ExternalBarcode == null)
+                throw new ConflictException($"Пробірка {sample.Barcode}: у режимі попередньо надрукованих штрихкодів спершу відскануйте рулонний штрихкод пробірки") { Code = "EXTERNAL_BARCODE_REQUIRED" };
+        }
         var before = sample.Status;
         sample.Status = rule.ToStatus!;
         sample.CollectedAt = req.CollectedAt ?? DateTime.UtcNow;

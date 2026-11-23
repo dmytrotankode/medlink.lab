@@ -86,6 +86,13 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "POST api/v1/lab/samples/{barcode}/transition", "GET api/v1/lab/samples/{barcode}/label", "GET api/v1/lab/samples/{barcode}/label.pdf", "POST api/v1/lab/samples/{barcode}/split", "GET api/v1/lab/samples/{barcode}/tree", "POST api/v1/lab/samples/{barcode}/stage", "GET api/v1/lab/samples/{barcode}/stages", "DELETE api/v1/lab/samples/stage-events/{eventId}",
         "GET api/v1/lab/workflow-templates", "PUT api/v1/lab/workflow-templates/{code}",
         "GET api/v1/lab/logistics/manifests", "GET api/v1/lab/logistics/manifests/{id}", "POST api/v1/lab/logistics/manifests", "PUT api/v1/lab/logistics/manifests/{id}", "DELETE api/v1/lab/logistics/manifests/{id}", "DELETE api/v1/lab/logistics/manifests/{id}/items/{itemId}", "POST api/v1/lab/logistics/manifests/{id}/dispatch", "POST api/v1/lab/logistics/manifests/{id}/receive", "POST api/v1/lab/logistics/manifests/{id}/reject",
+        "POST api/v1/lab/samples/{barcode}/external-barcode", "DELETE api/v1/lab/samples/{barcode}/external-barcode", "GET api/v1/lab/preanalytics/scan", "GET api/v1/lab/orders/{id}/referral-sheet",
+        "GET api/v1/lab/logistics/routes", "GET api/v1/lab/logistics/routes/{id}", "POST api/v1/lab/logistics/routes", "PUT api/v1/lab/logistics/routes/{id}", "DELETE api/v1/lab/logistics/routes/{id}",
+        "PUT api/v1/lab/logistics/manifests/{id}/route", "POST api/v1/lab/logistics/manifests/{id}/checkpoints", "GET api/v1/lab/logistics/manifests/{id}/track", "GET api/v1/lab/logistics/route-report", "GET api/v1/lab/logistics/rejection-stats",
+        "GET api/v1/lab/logistics/container-types", "POST api/v1/lab/logistics/container-types", "PUT api/v1/lab/logistics/container-types/{id}", "DELETE api/v1/lab/logistics/container-types/{id}",
+        "GET api/v1/lab/logistics/containers", "GET api/v1/lab/logistics/containers/by-barcode/{barcode}", "GET api/v1/lab/logistics/containers/{id}", "GET api/v1/lab/logistics/containers/{id}/events",
+        "POST api/v1/lab/logistics/containers", "DELETE api/v1/lab/logistics/containers/{id}", "POST api/v1/lab/logistics/containers/{id}/pack", "DELETE api/v1/lab/logistics/containers/{id}/items/{barcode}",
+        "POST api/v1/lab/logistics/containers/{id}/seal", "POST api/v1/lab/logistics/containers/{id}/dispatch", "POST api/v1/lab/logistics/containers/{id}/receive", "POST api/v1/lab/logistics/containers/{id}/return", "POST api/v1/lab/logistics/containers/{id}/lost",
         "GET api/v1/lab/sections", "GET api/v1/lab/sections/{id}", "POST api/v1/lab/sections", "PUT api/v1/lab/sections/{id}", "DELETE api/v1/lab/sections/{id}", "GET api/v1/lab/sections/{id}/journal", "POST api/v1/lab/sections/{id}/journal/renumber-preview", "PUT api/v1/lab/sections/journal-entries/{entryId}/status"
     };
 
@@ -149,6 +156,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["workflow-templates/{code}"] = "SELECT code FROM lab_workflow_template WHERE tenant_id = @a",
         ["manifests/{id}"] = "SELECT logistics_id FROM lab_sample_logistics_item WHERE tenant_id = @a",
         ["manifests/{id}/items/{itemId}"] = "SELECT id FROM lab_sample_logistics_item WHERE tenant_id = @a",
+        ["routes/{id}"] = "SELECT id FROM lab_courier_route WHERE tenant_id = @a",
+        ["container-types/{id}"] = "SELECT id FROM lab_transport_container_type WHERE tenant_id = @a",
+        ["containers/by-barcode/{barcode}"] = "SELECT barcode FROM lab_transport_container WHERE tenant_id = @a",
+        ["containers/{id}"] = "SELECT container_id FROM lab_transport_container_item WHERE tenant_id = @a",
+        ["items/{barcode}"] = "SELECT barcode FROM lab_transport_container_item WHERE tenant_id = @a",
         ["sections/{id}"] = "SELECT id FROM lab_section WHERE tenant_id = @a",
         ["journal-entries/{entryId}"] = "SELECT id FROM lab_section_journal_entry WHERE tenant_id = @a",
         ["intervention-map/{id}"] = "SELECT id FROM lab_intervention_map WHERE tenant_id = @a",
@@ -424,6 +436,17 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.PerformerInvoiceLines.Add(new LabPerformerInvoiceLine { InvoiceId = performerInvoice.Id, ExternalOrderNumber = "ISO-EXT-1", Description = "Ізоляція, рядок рахунку", Amount = 1, MatchStatus = "NOT_IN_REGISTRY" });
             }
             if (!await db.FinanceExports.AnyAsync()) db.FinanceExports.Add(new LabFinanceExport { Number = "FX-ISO-0001", PeriodFrom = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), PeriodTo = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), Note = "Ізоляція, пакет" });
+            if (!await db.CourierRoutes.AnyAsync()) db.CourierRoutes.Add(new LabCourierRoute { Code = "ISO-R1", Name = "Ізоляція, маршрут кур'єра", CourierName = "Ізоляція, кур'єр" });
+            if (!await db.ContainerItems.AnyAsync())
+            {
+                var divisions = await db.Divisions.OrderBy(d => d.Code).Select(d => d.Id).Take(2).ToListAsync();
+                var containerType = new LabTransportContainerType { Code = "ISO-TB", Name = "Ізоляція, термобокс", Capacity = 4, TempMinC = 2, TempMaxC = 8, IsReusable = true };
+                var container = new LabTransportContainer { Barcode = "TC90000001", TypeId = containerType.Id, Status = "PACKING", OriginDepartmentId = divisions[0], DestinationDepartmentId = divisions[1], Notes = "Ізоляція, контейнер" };
+                db.ContainerTypes.Add(containerType);
+                db.TransportContainers.Add(container);
+                db.ContainerItems.Add(new LabTransportContainerItem { ContainerId = container.Id, SampleId = orderTest.SampleId!, Barcode = "ISO-TUBE-1", Position = 1 });
+                db.ContainerEvents.Add(new LabTransportContainerEvent { ContainerId = container.Id, EventType = "CREATED", Details = "Ізоляція, подія" });
+            }
             if (!await db.EhealthSignSessions.AnyAsync()) db.EhealthSignSessions.Add(new LabEhealthSignSession { KeySource = "DIIA", Signer = "MOCK", EmployeeId = DemoDataSeeder.Doctor, ProviderSessionId = "iso-session-1", State = EhealthSignSessionStates.AwaitingUser });
             if (!await db.MisEvents.AnyAsync()) db.MisEvents.Add(new LabMisEventLog { OrderId = orderTest.OrderId, MisReferralId = orderTest.Order!.MisReferralId, Event = MisEvents.Received, Payload = "{\"orderNumber\":\"ISO\"}", Status = "FAILED", LastError = "Ізоляція" });
             if (!await db.InterventionMaps.AnyAsync(m => m.IsActive))
@@ -443,7 +466,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         var tenantB = await _f.CreateTenantAsync();
         var adminB = await _f.AsAsync(tenantB);
         var connectorB = await ConnectorOfAsync(adminB);
-        Assert.True((await adminB.PutAsJsonAsync($"/{Lab}settings/lab", new { modules = new Dictionary<string, bool> { ["finance"] = true } })).IsSuccessStatusCode);
+        Assert.True((await adminB.PutAsJsonAsync($"/{Lab}settings/lab", new { modules = new Dictionary<string, bool> { ["finance"] = true, ["preanalytics"] = true } })).IsSuccessStatusCode);
         var anonymous = _f.CreateClient();
 
         await using var connection = await OwnerAsync();

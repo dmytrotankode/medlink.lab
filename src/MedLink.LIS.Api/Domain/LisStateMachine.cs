@@ -40,7 +40,13 @@ public sealed record ActionRule(
 public static class LisEntities
 {
     public const string Order = "Order", Sample = "Sample", OrderTest = "OrderTest", Manifest = "Manifest",
-        Culture = "Culture", Connector = "Connector";
+        Culture = "Culture", Connector = "Connector", Container = "Container";
+}
+
+public static class ContainerActions
+{
+    public const string Pack = "PACK", Unpack = "UNPACK", Seal = "SEAL", Dispatch = "DISPATCH", Receive = "RECEIVE",
+        Return = "RETURN", MarkLost = "MARK_LOST", Delete = "DELETE";
 }
 
 public static class OrderActions
@@ -176,8 +182,23 @@ public static class LisStateMachine
         new(ConnectorActions.Delete, new[]{ ConnectorPending, ConnectorDisabled }, null, nameof(ApplicationOperations.ConnectorDelete), "Видалити", true),
     };
 
+    public const string ContainerFree = ContainerStatuses.Free, ContainerPacking = ContainerStatuses.Packing, ContainerSealed = ContainerStatuses.Sealed,
+        ContainerInTransit = ContainerStatuses.InTransit, ContainerReceived = ContainerStatuses.Received, ContainerReturned = ContainerStatuses.Returned, ContainerLost = ContainerStatuses.Lost;
+    public static readonly ActionRule[] ContainerRules =
+    {
+        new(ContainerActions.Pack, new[]{ ContainerFree, ContainerPacking }, ContainerPacking, nameof(ApplicationOperations.ContainerPack), "Покласти пробу в контейнер"),
+        new(ContainerActions.Unpack, new[]{ ContainerPacking }, null, nameof(ApplicationOperations.ContainerUnpack), "Зняти пробу з місця", true),
+        new(ContainerActions.Seal, new[]{ ContainerPacking }, ContainerSealed, nameof(ApplicationOperations.ContainerSeal), "Запечатати"),
+        new(ContainerActions.Dispatch, new[]{ ContainerSealed }, ContainerInTransit, nameof(ApplicationOperations.ContainerDispatch), "Відправити"),
+        new(ContainerActions.Receive, new[]{ ContainerInTransit }, ContainerReceived, nameof(ApplicationOperations.ContainerReceive), "Прийняти контейнер"),
+        new(ContainerActions.Return, new[]{ ContainerReceived }, ContainerReturned, nameof(ApplicationOperations.ContainerReturn), "Повернути тару"),
+        new(ContainerActions.MarkLost, new[]{ ContainerSealed, ContainerInTransit }, ContainerLost, nameof(ApplicationOperations.ContainerMarkLost), "Позначити втраченим"),
+        new(ContainerActions.Delete, new[]{ ContainerFree, ContainerPacking }, null, nameof(ApplicationOperations.ContainerDelete), "Видалити порожній контейнер", true),
+    };
+
     public static ActionRule[] RulesFor(string entity) => entity switch
     {
+        LisEntities.Container => ContainerRules,
         LisEntities.Order => OrderRules,
         LisEntities.Sample => SampleRules,
         LisEntities.OrderTest => TestRules,
@@ -195,6 +216,7 @@ public static class LisStateMachine
         LisEntities.Manifest => "Маніфест",
         LisEntities.Culture => "Посів",
         LisEntities.Connector => "Коннектор",
+        LisEntities.Container => "Контейнер",
         _ => entity
     };
 

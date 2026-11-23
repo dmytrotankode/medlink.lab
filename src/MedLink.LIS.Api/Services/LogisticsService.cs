@@ -27,7 +27,7 @@ public sealed class ManifestReceiveRequest
     public string? Notes { get; set; }
 }
 
-public sealed class LogisticsService
+public sealed partial class LogisticsService
 {
     private readonly LisDbContext _db;
     private readonly IRolePolicy _policy;
@@ -47,17 +47,35 @@ public sealed class LogisticsService
     public async Task<List<object>> ListAsync(string? status)
     {
         var items = await Query().AsNoTracking().Where(m => m.RecordState != RecordStates.Deleted && (status == null || m.Status == status.ToUpper())).OrderByDescending(m => m.CreatedOn).ToListAsync();
-        return items.Select(ToDto).ToList();
+        var regimes = await RegimesAsync(items.Select(m => m.Id).ToList());
+        return items.Select(m => ToDto(m, regimes[m.Id])).ToList();
     }
 
-    public async Task<object> GetAsync(string id) => ToDto(await LoadAsync(id));
+    public async Task<object> GetAsync(string id)
+    {
+        var m = await LoadAsync(id);
+        return ToDto(m, (await RegimesAsync(new List<string> { m.Id }))[m.Id]);
+    }
+
+    private async Task<Dictionary<string, (double Min, double Max)>> RegimesAsync(List<string> manifestIds)
+    {
+        var settings = await _db.LabSettingsAsync();
+        var fallback = (Min: settings?.ColdChainMinC ?? 2.0, Max: settings?.ColdChainMaxC ?? 8.0);
+        var typed = await _db.TransportContainers.AsNoTracking().Where(c => c.ManifestId != null && manifestIds.Contains(c.ManifestId) && c.Type!.TempMinC != null && c.Type.TempMaxC != null)
+            .Select(c => new { Id = c.ManifestId!, Min = c.Type!.TempMinC!.Value, Max = c.Type.TempMaxC!.Value }).ToListAsync();
+        var map = new Dictionary<string, (double Min, double Max)>();
+        foreach (var id in manifestIds) map[id] = fallback;
+        foreach (var t in typed) map[t.Id] = (t.Min, t.Max);
+        return map;
+    }
 
     private async Task<LabSampleLogistics> LoadAsync(string id) => await Query().FirstOrDefaultAsync(m => m.Id == id && m.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Маніфест", id);
 
-    private object ToDto(LabSampleLogistics m) => new
+    private object ToDto(LabSampleLogistics m, (double Min, double Max) regime) => new
     {
+        tempMinC = regime.Min, tempMaxC = regime.Max, temperatureRegime = $"{regime.Min:0.#}…{regime.Max:0.#} °C",
         m.Id, m.ManifestNumber, m.OriginDepartmentId, originDepartmentName = m.OriginDepartment?.Name, m.DestinationDepartmentId, destinationDepartmentName = m.DestinationDepartment?.Name,
-        m.CourierName, m.CourierPhone, m.DispatchedAt, m.DispatchedById, m.TemperatureDispatch, m.ReceivedAt, m.ReceivedById, m.TemperatureReceipt, m.IsColdChainViolated, m.Status, m.Notes, m.CreatedOn,
+        m.CourierName, m.CourierPhone, m.RouteId, m.DispatchedAt, m.DispatchedById, m.TemperatureDispatch, m.ReceivedAt, m.ReceivedById, m.TemperatureReceipt, m.IsColdChainViolated, m.Status, m.Notes, m.CreatedOn,
         items = m.Items.Select(i => new { i.Id, i.SampleId, i.Barcode, i.Status }),
         allowedActions = _policy.AllowedActions(LisEntities.Manifest, m.Status), stateMachine = LisStateMachine.Describe(LisEntities.Manifest)
     };
@@ -84,16 +102,18 @@ public sealed class LogisticsService
     {
         foreach (var bc in barcodes.Distinct())
         {
-            var sample = await _db.Samples.Include(s => s.Order).ThenInclude(o => o!.Samples).FirstOrDefaultAsync(s => s.Barcode == bc) ?? throw NotFoundException.For("Пробірка", bc);
+            var sample = await _db.Samples.Include(s => s.Order).ThenInclude(o => o!.Samples).FirstOrDefaultAsync(s => s.Barcode == bc || s.ExternalBarcode == bc) ?? throw NotFoundException.For("Пробірка", bc);
             if (sample.Status != SampleStatuses.Collected) throw new ConflictException($"Пробірка {bc} має статус «{UkLabels.Status(LisEntities.Sample, sample.Status)}»: до маршрутного листа додаються лише забрані пробірки");
             if (m.Items.Any(i => i.SampleId == sample.Id)) continue;
-            m.Items.Add(new LabSampleLogisticsItem { LogisticsId = m.Id, SampleId = sample.Id, Barcode = bc, Status = "EN_ROUTE" });
+            m.Items.Add(new LabSampleLogisticsItem { LogisticsId = m.Id, SampleId = sample.Id, Barcode = sample.Barcode, Status = "EN_ROUTE" });
         }
     }
 
-    private void Dispatch(LabSampleLogistics m)
+    private void Dispatch(LabSampleLogistics m, bool system = false)
     {
-        var rule = _policy.Ensure(LisEntities.Manifest, ManifestActions.Dispatch, m.Status, $"Маніфест {m.ManifestNumber}");
+        var rule = system
+            ? LisStateMachine.EnsureStatus(LisEntities.Manifest, ManifestActions.Dispatch, m.Status, $"Маніфест {m.ManifestNumber}")
+            : _policy.Ensure(LisEntities.Manifest, ManifestActions.Dispatch, m.Status, $"Маніфест {m.ManifestNumber}");
         m.Status = rule.ToStatus!;
         m.DispatchedAt = DateTime.UtcNow;
         m.DispatchedById = _current.EmployeeId;
@@ -164,23 +184,46 @@ public sealed class LogisticsService
     public async Task<object> ReceiveAsync(string id, ManifestReceiveRequest req)
     {
         var m = await LoadAsync(id);
-        var rule = _policy.Ensure(LisEntities.Manifest, ManifestActions.Receive, m.Status, $"Маніфест {m.ManifestNumber}");
+        var received = req.ReceivedBarcodes.Count == 0 ? m.Items.Select(i => i.Barcode).ToList() : req.ReceivedBarcodes;
+        var regime = (await RegimesAsync(new List<string> { m.Id }))[m.Id];
+        await ReceiveCoreAsync(m, req.TemperatureReceipt, received, new List<string>(), req.Notes, regime, false);
+        await _db.SaveChangesAsync();
+        return await GetAsync(id);
+    }
+
+    private async Task ReceiveCoreAsync(LabSampleLogistics m, double? temperatureReceipt, IReadOnlyCollection<string> received, IReadOnlyCollection<string> damaged,
+        string? notes, (double Min, double Max)? corridor, bool system)
+    {
+        var rule = system
+            ? LisStateMachine.EnsureStatus(LisEntities.Manifest, ManifestActions.Receive, m.Status, $"Маніфест {m.ManifestNumber}")
+            : _policy.Ensure(LisEntities.Manifest, ManifestActions.Receive, m.Status, $"Маніфест {m.ManifestNumber}");
         var settings = await _db.LabSettingsAsync();
-        var min = settings?.ColdChainMinC ?? 2.0; var max = settings?.ColdChainMaxC ?? 8.0;
+        var min = corridor?.Min ?? settings?.ColdChainMinC ?? 2.0; var max = corridor?.Max ?? settings?.ColdChainMaxC ?? 8.0;
         var now = DateTime.UtcNow;
         m.Status = rule.ToStatus!;
-        m.ReceivedAt = now; m.ReceivedById = _current.EmployeeId; m.TemperatureReceipt = req.TemperatureReceipt;
-        m.IsColdChainViolated = (req.TemperatureReceipt.HasValue && (req.TemperatureReceipt < min || req.TemperatureReceipt > max))
+        m.ReceivedAt = now; m.ReceivedById = _current.EmployeeId; m.TemperatureReceipt = temperatureReceipt;
+        m.IsColdChainViolated = (temperatureReceipt.HasValue && (temperatureReceipt < min || temperatureReceipt > max))
                                 || (m.TemperatureDispatch.HasValue && (m.TemperatureDispatch < min || m.TemperatureDispatch > max));
-        if (!string.IsNullOrWhiteSpace(req.Notes)) m.Notes = string.IsNullOrWhiteSpace(m.Notes) ? req.Notes : m.Notes + "\n" + req.Notes;
-        if (m.IsColdChainViolated) m.Notes = (m.Notes ?? "") + $"\n[!] Порушення холодового ланцюга: відправка {m.TemperatureDispatch}°C, прийом {req.TemperatureReceipt}°C (норма {min}..{max}°C)";
+        if (!string.IsNullOrWhiteSpace(notes)) m.Notes = string.IsNullOrWhiteSpace(m.Notes) ? notes : m.Notes + "\n" + notes;
+        if (m.IsColdChainViolated) m.Notes = (m.Notes ?? "") + $"\n[!] Порушення холодового ланцюга: відправка {m.TemperatureDispatch}°C, прийом {temperatureReceipt}°C (норма {min}..{max}°C)";
 
-        var received = req.ReceivedBarcodes.Count == 0 ? m.Items.Select(i => i.Barcode).ToList() : req.ReceivedBarcodes;
         var missing = new List<string>();
         foreach (var item in m.Items)
         {
             var sample = await _db.Samples.Include(s => s.Order).ThenInclude(o => o!.Samples).FirstAsync(s => s.Id == item.SampleId);
-            if (received.Contains(item.Barcode))
+            if (damaged.Contains(item.Barcode))
+            {
+                item.Status = "DAMAGED";
+                if (sample.Status is SampleStatuses.InTransit or SampleStatuses.Collected)
+                {
+                    await _db.Entry(sample.Order!).Collection(o => o.Tests).LoadAsync();
+                    sample.Status = SampleStatuses.Rejected; sample.RejectReason = "Пошкоджено під час транспортування";
+                    foreach (var t in sample.Order!.Tests.Where(t => t.SampleId == sample.Id && !OrderTestStatuses.Final.Contains(t.Status)))
+                    { t.Status = OrderTestStatuses.Rejected; t.RejectReason = "Пробірку відбраковано: " + sample.RejectReason; }
+                    _state.RecomputeFromSamples(sample.Order);
+                }
+            }
+            else if (received.Contains(item.Barcode))
             {
                 item.Status = "RECEIVED";
                 if (sample.Status is SampleStatuses.InTransit or SampleStatuses.Collected) { sample.Status = SampleStatuses.Received; sample.ReceivedAt = now; sample.ReceivedById = _current.EmployeeId; }
@@ -191,8 +234,6 @@ public sealed class LogisticsService
             else { item.Status = "MISSING"; missing.Add(item.Barcode); }
         }
         _audit.Log("RECEIVE", "lab_sample_logistics", m.Id, null, new { m.Status, m.TemperatureReceipt, m.IsColdChainViolated, missing });
-        await _db.SaveChangesAsync();
-        return await GetAsync(id);
     }
 
     public async Task<object> RejectAsync(string id, string reason)

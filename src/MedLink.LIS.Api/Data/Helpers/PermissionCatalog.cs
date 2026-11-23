@@ -269,7 +269,28 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.PatientMergesRead)] = "patients.merges_read",
         [nameof(ApplicationOperations.BiobankRetrieve)] = "biobank.retrieve",
         [nameof(ApplicationOperations.BiobankDisposalActRead)] = "biobank.disposal_act_read",
-        [nameof(ApplicationOperations.ReagentConsumptionRead)] = "reagents.consumption_read"
+        [nameof(ApplicationOperations.ReagentConsumptionRead)] = "reagents.consumption_read",
+        [nameof(ApplicationOperations.SampleExternalBarcodeBind)] = "specimens.external_barcode_bind",
+        [nameof(ApplicationOperations.SampleExternalBarcodeUnbind)] = "specimens.external_barcode_unbind",
+        [nameof(ApplicationOperations.PreanalyticsRead)] = "preanalytics.read",
+        [nameof(ApplicationOperations.CourierRouteCreate)] = "logistics.route_create",
+        [nameof(ApplicationOperations.CourierRouteUpdate)] = "logistics.route_update",
+        [nameof(ApplicationOperations.CourierRouteDelete)] = "logistics.route_delete",
+        [nameof(ApplicationOperations.ManifestRouteAssign)] = "logistics.manifest_route_assign",
+        [nameof(ApplicationOperations.CourierCheckpointScan)] = "logistics.checkpoint_scan",
+        [nameof(ApplicationOperations.TransportContainersRead)] = "logistics.containers_read",
+        [nameof(ApplicationOperations.ContainerTypeCreate)] = "logistics.container_type_create",
+        [nameof(ApplicationOperations.ContainerTypeUpdate)] = "logistics.container_type_update",
+        [nameof(ApplicationOperations.ContainerTypeDelete)] = "logistics.container_type_delete",
+        [nameof(ApplicationOperations.ContainerCreate)] = "logistics.container_create",
+        [nameof(ApplicationOperations.ContainerDelete)] = "logistics.container_delete",
+        [nameof(ApplicationOperations.ContainerPack)] = "logistics.container_pack",
+        [nameof(ApplicationOperations.ContainerUnpack)] = "logistics.container_unpack",
+        [nameof(ApplicationOperations.ContainerSeal)] = "logistics.container_seal",
+        [nameof(ApplicationOperations.ContainerDispatch)] = "logistics.container_dispatch",
+        [nameof(ApplicationOperations.ContainerReceive)] = "logistics.container_receive",
+        [nameof(ApplicationOperations.ContainerReturn)] = "logistics.container_return",
+        [nameof(ApplicationOperations.ContainerMarkLost)] = "logistics.container_mark_lost"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

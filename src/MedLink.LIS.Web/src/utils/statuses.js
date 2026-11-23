@@ -67,6 +67,16 @@ export const MANIFEST_STATUS = {
   CANCELLED: { label: 'Скасовано', color: 'grey-6', icon: 'cancel' }
 };
 
+export const CONTAINER_STATUS = {
+  FREE: { label: 'Порожній', color: 'grey-6', icon: 'inventory_2' },
+  PACKING: { label: 'Укладається', color: 'blue-7', icon: 'move_to_inbox' },
+  SEALED: { label: 'Запечатано', color: 'deep-purple-5', icon: 'lock' },
+  IN_TRANSIT: { label: 'У дорозі', color: 'indigo-5', icon: 'local_shipping' },
+  RECEIVED: { label: 'Прийнято', color: 'positive', icon: 'inbox' },
+  RETURNED: { label: 'Повернуто', color: 'blue-grey-6', icon: 'keyboard_return' },
+  LOST: { label: 'Втрачено', color: 'negative', icon: 'report' }
+};
+
 export const CONNECTOR_STATUS = {
   PENDING: { label: 'Очікує реєстрації', color: 'grey-6', icon: 'hourglass_empty' },
   ACTIVE: { label: 'Активний', color: 'positive', icon: 'wifi' },

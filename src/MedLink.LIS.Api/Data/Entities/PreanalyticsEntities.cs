@@ -15,6 +15,28 @@ public static class IdentificationSchemes
     };
 }
 
+public static class CheckpointKinds
+{
+    public const string Pickup = "PICKUP", Stop = "STOP", Arrival = "ARRIVAL";
+    public static readonly string[] All = { Pickup, Stop, Arrival };
+}
+
+public static class RouteViolationCodes
+{
+    public const string TransitTooLong = "TRANSIT_TOO_LONG", MissedCheckpoint = "MISSED_CHECKPOINT", OutOfOrder = "OUT_OF_ORDER",
+        LateCheckpoint = "LATE_CHECKPOINT", ColdChain = "COLD_CHAIN", UnknownPoint = "UNKNOWN_POINT";
+    public static string Label(string c) => c switch
+    {
+        TransitTooLong => "Перевищено час у дорозі",
+        MissedCheckpoint => "Пропущено контрольну точку",
+        OutOfOrder => "Порушено порядок точок",
+        LateCheckpoint => "Запізнення на контрольну точку",
+        ColdChain => "Порушено холодовий ланцюг",
+        UnknownPoint => "Точка поза маршрутом",
+        _ => c
+    };
+}
+
 [Table("lab_courier_route")]
 public class LabCourierRoute : TenantEntity
 {
