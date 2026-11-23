@@ -59,6 +59,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
         "GET api/v1/lab/order-tests/{id}/analyzer-candidates", "POST api/v1/lab/orders/{id}/reroute", "POST api/v1/lab/routing/preview", "GET api/v1/lab/routing/log", "GET api/v1/lab/analyzers/{id}/queue", "PUT api/v1/lab/order-tests/{id}/analyzer", "POST api/v1/lab/analyzers/{id}/reroute",
         "GET api/v1/lab/mis-events", "GET api/v1/lab/mis-events/status", "POST api/v1/lab/mis-events/{id}/retry",
+        "GET api/v1/lab/notifications", "GET api/v1/lab/notifications/summary", "POST api/v1/lab/notifications/{id}/retry", "POST api/v1/lab/notifications/run", "GET api/v1/lab/notifications/channels", "PUT api/v1/lab/notifications/channels/{channel}",
         "POST api/v1/lab/orders/{id}/ehealth/prepare", "POST api/v1/lab/orders/{id}/ehealth/submit", "POST api/v1/lab/orders/{id}/ehealth/retry", "GET api/v1/lab/orders/{id}/ehealth/status", "POST api/v1/lab/orders/{id}/ehealth/annul", "POST api/v1/lab/orders/{id}/ehealth/annul/prepare", "POST api/v1/lab/orders/{id}/ehealth/mock-sign",
         "GET api/v1/lab/ehealth/submissions", "GET api/v1/lab/ehealth/sign-queue", "POST api/v1/lab/ehealth/sign-queue/prepare", "POST api/v1/lab/ehealth/sign-queue/submit", "POST api/v1/lab/ehealth/sign-queue/sign", "GET api/v1/lab/ehealth/signers", "POST api/v1/lab/ehealth/sign-sessions", "GET api/v1/lab/ehealth/sign-sessions/{id}",
         "POST api/v1/lab/orders/{id}/ehealth/specimens/prepare", "POST api/v1/lab/orders/{id}/ehealth/specimens/submit", "POST api/v1/lab/ehealth/outbox/run", "POST api/v1/lab/ehealth/outbox/{id}/retry", "POST api/v1/lab/ehealth/outbox/{id}/cancel",
@@ -93,6 +94,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/logistics/containers", "GET api/v1/lab/logistics/containers/by-barcode/{barcode}", "GET api/v1/lab/logistics/containers/{id}", "GET api/v1/lab/logistics/containers/{id}/events",
         "POST api/v1/lab/logistics/containers", "DELETE api/v1/lab/logistics/containers/{id}", "POST api/v1/lab/logistics/containers/{id}/pack", "DELETE api/v1/lab/logistics/containers/{id}/items/{barcode}",
         "POST api/v1/lab/logistics/containers/{id}/seal", "POST api/v1/lab/logistics/containers/{id}/dispatch", "POST api/v1/lab/logistics/containers/{id}/receive", "POST api/v1/lab/logistics/containers/{id}/return", "POST api/v1/lab/logistics/containers/{id}/lost",
+        "GET api/v1/lab/orders/{id}/report/archive", "POST api/v1/lab/orders/{id}/report/archive", "GET api/v1/lab/orders/{id}/report/archive/{version:int}/duplicate", "GET api/v1/lab/orders/{id}/report/archive/{version:int}.pdf", "GET api/v1/lab/orders/{id}/report/archive/{version:int}/verify",
+        "GET api/v1/lab/work/summary", "GET api/v1/lab/work/by-analyzer/{analyzerId}", "GET api/v1/lab/work/by-patient", "GET api/v1/lab/work/by-patient/{patientId}", "GET api/v1/lab/work/by-service", "GET api/v1/lab/work/by-service/{serviceCode}", "GET api/v1/lab/work/export",
+        "GET api/v1/lab/reports", "GET api/v1/lab/reports/cumulative/{patientId}", "POST api/v1/lab/reports/stat-daily/rebuild", "GET api/v1/lab/reports/{type}",
+        "GET api/v1/lab/reports/blood-group-journal", "GET api/v1/lab/sections/{id}/journal/export", "GET api/v1/lab/orders/{id}/mis-link",
+        "GET api/v1/lab/report-templates", "GET api/v1/lab/report-templates/{id}", "POST api/v1/lab/report-templates", "PUT api/v1/lab/report-templates/{id}", "POST api/v1/lab/report-templates/{id}/activate", "DELETE api/v1/lab/report-templates/{id}",
         "GET api/v1/lab/sections", "GET api/v1/lab/sections/{id}", "POST api/v1/lab/sections", "PUT api/v1/lab/sections/{id}", "DELETE api/v1/lab/sections/{id}", "GET api/v1/lab/sections/{id}/journal", "POST api/v1/lab/sections/{id}/journal/renumber-preview", "PUT api/v1/lab/sections/journal-entries/{entryId}/status"
     };
 
@@ -161,11 +167,16 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["containers/by-barcode/{barcode}"] = "SELECT barcode FROM lab_transport_container WHERE tenant_id = @a",
         ["containers/{id}"] = "SELECT container_id FROM lab_transport_container_item WHERE tenant_id = @a",
         ["items/{barcode}"] = "SELECT barcode FROM lab_transport_container_item WHERE tenant_id = @a",
+        ["archive/{version:int}"] = "SELECT version_no::text FROM lab_report_archive WHERE tenant_id = @a",
+        ["report-templates/{id}"] = "SELECT id FROM lab_report_template WHERE tenant_id = @a",
+        ["by-patient/{patientId}"] = "SELECT patient_id FROM lab_order WHERE tenant_id = @a",
+        ["cumulative/{patientId}"] = "SELECT patient_id FROM lab_order WHERE tenant_id = @a",
         ["sections/{id}"] = "SELECT id FROM lab_section WHERE tenant_id = @a",
         ["journal-entries/{entryId}"] = "SELECT id FROM lab_section_journal_entry WHERE tenant_id = @a",
         ["intervention-map/{id}"] = "SELECT id FROM lab_intervention_map WHERE tenant_id = @a",
         ["order-tests/{id}"] = "SELECT id FROM lab_order_test WHERE tenant_id = @a",
         ["mis-events/{id}"] = "SELECT id FROM lab_mis_event_log WHERE tenant_id = @a",
+        ["notifications/{id}"] = "SELECT id FROM lab_patient_notification WHERE tenant_id = @a",
         ["sign-sessions/{id}"] = "SELECT id FROM lab_ehealth_sign_session WHERE tenant_id = @a",
         ["outbox/{id}"] = "SELECT id FROM ehe_outbox WHERE tenant_id = @a",
         ["conclusion-templates/{id}"] = "SELECT id FROM lab_conclusion_template WHERE tenant_id = @a AND record_state = 2",
@@ -182,7 +193,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["analyzer-services/{key}"] = "SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -436,6 +447,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.PerformerInvoiceLines.Add(new LabPerformerInvoiceLine { InvoiceId = performerInvoice.Id, ExternalOrderNumber = "ISO-EXT-1", Description = "Ізоляція, рядок рахунку", Amount = 1, MatchStatus = "NOT_IN_REGISTRY" });
             }
             if (!await db.FinanceExports.AnyAsync()) db.FinanceExports.Add(new LabFinanceExport { Number = "FX-ISO-0001", PeriodFrom = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), PeriodTo = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), Note = "Ізоляція, пакет" });
+            if (!await db.ReportArchive.AnyAsync()) db.ReportArchive.Add(new LabReportArchive { OrderId = await db.Orders.OrderBy(o => o.Id).Select(o => o.Id).FirstAsync(), VersionNo = 1, Kind = "ISSUED", Language = "uk", Variant = "final", ContentHash = new string('0', 64), Html = "<html><body>Ізоляція, бланк</body></html>" });
+            if (!await db.Notifications.AnyAsync()) db.Notifications.Add(new LabPatientNotification { PatientId = orderTest.Order!.PatientId, OrderId = orderTest.OrderId, Channel = "EMAIL", Payload = "/portal/iso", Status = "FAILED", TemplateCode = "RESULT_READY", IdempotencyKey = "ISO-NOTIFY-1", LastError = "Ізоляція, сповіщення" });
+            if (!await db.ReportTemplates.AnyAsync()) db.ReportTemplates.Add(new LabReportTemplate { Variant = "final", Version = 1, Name = "Ізоляція, шаблон бланка" });
             if (!await db.CourierRoutes.AnyAsync()) db.CourierRoutes.Add(new LabCourierRoute { Code = "ISO-R1", Name = "Ізоляція, маршрут кур'єра", CourierName = "Ізоляція, кур'єр" });
             if (!await db.ContainerItems.AnyAsync())
             {

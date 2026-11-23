@@ -16,6 +16,7 @@ public sealed class ScenarioSeed
     public static readonly string[] TemplateCodes = { "HOCO-ZAK", "HOCO-ZAS", "HOCO-ABO" };
     public static readonly string[] ReferralNumbers = { "H0C0-D3M0-0001-A1B2", "H0C0-D3M0-0002-C3D4", "H0C0-D3M0-0003-E5F6", "H0C0-D3M0-0004-G7H8" };
     public const string BarcodeCbc = "90000013", BarcodeUrine = "90000020";
+    public const string BloodProfileCode = "HOCO-SC-BLOOD";
     private const int ServiceCbc = 27632, ServiceUrine = 28041;
 
     private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -34,7 +35,7 @@ public sealed class ScenarioSeed
     {
         _now = now ?? DateTime.UtcNow; _now = new DateTime(_now.Year, _now.Month, _now.Day, _now.Hour, _now.Minute, 0, DateTimeKind.Utc);
         if (!await PrerequisitesAsync()) return 3;
-        var exists = await _db.Orders.AnyAsync(o => o.OrderNumber.StartsWith(OrderPrefix)) || await _db.Analyzers.AnyAsync(a => a.Code == AnalyzerHem || a.Code == AnalyzerUrine);
+        var exists = await _db.Orders.AnyAsync(o => o.OrderNumber.StartsWith(OrderPrefix)) || await _db.Analyzers.AnyAsync(a => a.Code == AnalyzerHem || a.Code == AnalyzerUrine) || await _db.Profiles.AnyAsync(p => p.Code == BloodProfileCode);
         if (exists && !reload) { _out.WriteLine($"Сценарні дані вже є ({OrderPrefix}…). Для повторного створення: scenario --reload."); return 0; }
         if (exists) await PurgeAsync(_db, _out);
         _admin = await EmployeeOfRoleAsync(LabRoles.Admin);
@@ -46,10 +47,11 @@ public sealed class ScenarioSeed
         { _err.WriteLine($"Штрихкод {b} уже зайнятий не нашими записами — змініть BarcodeCbc/BarcodeUrine у Scenario.cs."); return 3; }
 
         var patients = await MakePatientsAsync();
+        var blood = await EnsureBloodProfileAsync();
         var cbc = await ProfileAsync(ServiceCbc);
         var cbcManual = cbc;
         var urine = await ProfileAsync(ServiceUrine);
-        await MakeTemplatesAsync(cbc, urine);
+        await MakeTemplatesAsync(cbc, urine, blood);
         var typeId = await _db.AnalyzerTypes.AsNoTracking().Select(t => t.Id).FirstAsync();
         LabAnalyzer NewAn(string code, string name) => new()
         {
@@ -65,6 +67,10 @@ public sealed class ScenarioSeed
         orders.Add(BuildOrder(2, patients[1], cbcManual, man, State.Received, _now.AddMinutes(-50), "90000006", internalRef: true));
         orders.Add(BuildOrder(4, patients[3], cbc, hem, State.InProgress, _now.AddMinutes(-80), "90000075", internalRef: true, msgs: msgs, outOfNorm: new[] { 2 }));
         orders.Add(BuildOrder(3, patients[2], urine, uri, State.Done, _now.AddHours(-2), BarcodeUrine, internalRef: true, msgs: msgs, outOfNorm: new[] { 3 }));
+        var days = new[] { 0.3, 2, 5, 9, 14, 20 };
+        var abo = new[] { "A(II)", "O(I)", "B(III)", "O(I)", "AB(IV)", "A(II)" }; var rh = new[] { "Rh+ (позитивний)", "Rh+ (позитивний)", "Rh- (негативний)", "Rh+ (позитивний)", "Rh+ (позитивний)", "Rh- (негативний)" };
+        for (var i = 0; i < 6; i++)
+            orders.Add(BuildOrder(10 + i, patients[i], blood, man, State.Done, _now.AddDays(-days[i]), NextBarcode(i), internalRef: true, fixedValues: new Dictionary<string, string> { ["BLOOD_ABO"] = abo[i], ["RH_FACTOR"] = rh[i] }));
 
         var svc = await _db.ServiceCatalog.AsNoTracking().Where(x => x.Code == "LAB-CBC").Select(x => x.Id).FirstOrDefaultAsync() ?? await _db.ServiceCatalog.AsNoTracking().Select(x => x.Id).FirstAsync();
         var category = await _db.ReferralCategoryIdAsync(MedLinkDefaults.ReferralCategoryLaboratoryCode);
@@ -154,6 +160,8 @@ public sealed class ScenarioSeed
         await Delete("lab_order_sample", () => db.Samples.Where(x => orderIds.Contains(x.OrderId)).ExecuteDeleteAsync());
         await Delete("lab_order_item", () => db.OrderItems.Where(x => orderIds.Contains(x.OrderId)).ExecuteDeleteAsync());
         await Delete("lab_order", () => db.Orders.Where(x => orderIds.Contains(x.Id)).ExecuteDeleteAsync());
+        await Delete("lab_test_profile_item", () => db.ProfileItems.Where(x => db.Profiles.Any(p => p.Id == x.ProfileId && p.Code == BloodProfileCode)).ExecuteDeleteAsync());
+        await Delete("lab_test_profile", () => db.Profiles.Where(x => x.Code == BloodProfileCode).ExecuteDeleteAsync());
         await Delete("ehe_incoming_medical_referral", () => db.Referrals.Where(x => x.RefNumber != null && ReferralNumbers.Contains(x.RefNumber)).ExecuteDeleteAsync());
         await Delete("lab_analyzer_message", () => db.AnalyzerMessages.Where(x => analyzerIds.Contains(x.AnalyzerId)).ExecuteDeleteAsync());
         await Delete("lab_analyzer", () => db.Analyzers.Where(x => analyzerIds.Contains(x.Id)).ExecuteDeleteAsync());
@@ -182,12 +190,30 @@ public sealed class ScenarioSeed
         return list;
     }
 
-    private async Task MakeTemplatesAsync(LabTestProfile cbc, LabTestProfile urine)
+    private async Task<LabTestProfile> EnsureBloodProfileAsync()
+    {
+        var abo = _tests.GetValueOrDefault("BLOOD_ABO") ?? await _db.Tests.AsNoTracking().FirstAsync(t => t.Code == "BLOOD_ABO");
+        var rh = await _db.Tests.AsNoTracking().FirstAsync(t => t.Code == "RH_FACTOR");
+        var p = new LabTestProfile
+        {
+            Code = BloodProfileCode, Name = "Група крові та резус-фактор", Category = "Гематологія", TurnaroundHours = 4, FastingRequired = false,
+            DefaultBiomaterialTypeId = abo.BiomaterialTypeId, DefaultTubeTypeId = abo.TubeTypeId, IsActive = true, Price = 0
+        };
+        p.Items = new List<LabTestProfileItem>
+        {
+            new() { ProfileId = p.Id, TestId = abo.Id, DisplayOrder = 1, IsRequired = true, IsDefaultSelected = true },
+            new() { ProfileId = p.Id, TestId = rh.Id, DisplayOrder = 2, IsRequired = true, IsDefaultSelected = true }
+        };
+        _db.Profiles.Add(p); await SaveAsync();
+        return await _db.Profiles.AsNoTracking().Include(x => x.Items).FirstAsync(x => x.Id == p.Id);
+    }
+
+    private async Task MakeTemplatesAsync(LabTestProfile cbc, LabTestProfile urine, LabTestProfile blood)
     {
         _db.ConclusionTemplates.AddRange(
             new LabConclusionTemplate { Code = TemplateCodes[0], Name = "Клінічний аналіз крові: без відхилень / помірні відхилення", ProfileId = cbc.Id, IsActive = true, Text = "Клінічний аналіз крові: показники в межах референтних значень, окрім зазначених у таблиці результатів. Рекомендовано оцінку лікарем-клініцистом з урахуванням клінічної картини." },
             new LabConclusionTemplate { Code = TemplateCodes[1], Name = "Загальний аналіз сечі: орієнтовний висновок", ProfileId = urine.Id, IsActive = true, Text = "Загальний аналіз сечі: фізико-хімічні властивості та мікроскопія осаду без суттєвих відхилень. Відхилення (за наявності) вказано в таблиці результатів." },
-            new LabConclusionTemplate { Code = TemplateCodes[2], Name = "Група крові та резус-приналежність", IsActive = true, Text = "Групу крові за системою ABO та резус-приналежність визначено двічі; результати збігаються. Рекомендовано підтвердити перед гемотрансфузією за чинним протоколом." });
+            new LabConclusionTemplate { Code = TemplateCodes[2], Name = "Група крові та резус-приналежність", ProfileId = blood.Id, IsActive = true, Text = "Групу крові за системою ABO та резус-приналежність визначено двічі; результати збігаються. Рекомендовано підтвердити перед гемотрансфузією за чинним протоколом." });
         await SaveAsync();
     }
 
@@ -242,8 +268,10 @@ public sealed class ScenarioSeed
 
     private enum State { New, Received, InProgress, Done, Released }
 
+    private string NextBarcode(int i) { var b = "9100" + (100 + i * 7).ToString("D3"); var sum = 0; for (var k = 0; k < 7; k++) sum += (b[k] - '0') * (k % 2 == 0 ? 3 : 1); var code = b + ((10 - sum % 10) % 10); _barcodes.Add(code); return code; }
+
     private LabOrder BuildOrder(int n, OrdPatient patient, LabTestProfile profile, LabAnalyzer analyzer, State state, DateTime t0, string barcode, bool internalRef = false,
-        EheIncomingMedicalReferral? eRef = null, List<LabAnalyzerMessage>? msgs = null, int[]? outOfNorm = null)
+        EheIncomingMedicalReferral? eRef = null, List<LabAnalyzerMessage>? msgs = null, int[]? outOfNorm = null, Dictionary<string, string>? fixedValues = null)
     {
         var ym = t0.ToString("yyMM");
         var order = new LabOrder
@@ -258,7 +286,9 @@ public sealed class ScenarioSeed
             order.EhealthReferralId = eRef.Id; order.MisReferralId = eRef.Id; order.MisReferralNumber = eRef.RefNumber; order.DistributionStatus = "CONFIRMED";
             order.ReferrerDoctorName = "Бондар Андрій Сергійович";
         }
-        var attrs = AttrsOf(profile, profile.Name.Contains("сечі") ? 12 : 14);
+        var attrs = fixedValues != null
+            ? profile.Items.OrderBy(i => i.DisplayOrder).Select(i => { var t = _tests.Values.First(x => x.Id == i.TestId); return new Attr(t.Code, t.Name, t.Unit ?? "", null, null, new() { fixedValues[t.Code] }, "", t.Id); }).ToList()
+            : AttrsOf(profile, profile.Name.Contains("сечі") ? 12 : 14);
         var tubeId = profile.DefaultTubeTypeId ?? throw new InvalidOperationException($"Послуга {profile.Code}: не задано пробірку");
         var bioId = profile.DefaultBiomaterialTypeId ?? throw new InvalidOperationException($"Послуга {profile.Code}: не задано біоматеріал");
         var collected = t0.AddMinutes(8); var received = t0.AddMinutes(20);
@@ -308,7 +338,7 @@ public sealed class ScenarioSeed
             }
             else
             {
-                res.StringValue = a.Options[0];
+                res.StringValue = fixedValues != null ? fixedValues[a.Code] : a.Options[0];
                 res.Flag = ResultFlags.None;
                 raw.Add($"R|{k}|^^^{a.Code}|{res.StringValue}|||N||F");
             }

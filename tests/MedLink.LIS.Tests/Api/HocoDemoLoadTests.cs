@@ -164,9 +164,9 @@ public class HocoDemoLoadTests
 
         var output = new StringWriter();
         Assert.Equal(0, await RunAsync(output, "scenario", "--tenant", hocoTenant.TenantId));
-        Assert.Contains("Сценарні дані створено: пацієнтів 6, направлень 8, е-направлень 4, повідомлень приладів 3, шаблонів висновку 3, задач вихідної черги ЄСОЗ 2.", output.ToString());
+        Assert.Contains("Сценарні дані створено: пацієнтів 6, направлень 14, е-направлень 4, повідомлень приладів 3, шаблонів висновку 3, задач вихідної черги ЄСОЗ 2.", output.ToString());
         var rows = System.Text.Json.JsonSerializer.Serialize(await ScenarioRowsAsync(hocoTenant.TenantId));
-        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(new { orders = 8, referrals = 4, templates = 3, conclusions = 1, submissions = 1, outbox = 2, messages = 3, analyzers = 2, patients = patientsBefore + 6 }), rows);
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(new { orders = 14, referrals = 4, templates = 3, conclusions = 1, submissions = 1, outbox = 2, messages = 3, analyzers = 2, patients = patientsBefore + 6 }), rows);
 
         var check = await InTenantAsync(hocoTenant.TenantId, async db =>
         {
@@ -187,7 +187,11 @@ public class HocoDemoLoadTests
         Assert.All(check.o7.Tests, t => Assert.NotNull(t.ReleasedAt));
         Assert.Equal(("COMPLETED", "READY_TO_SIGN"), (check.o6.Status, check.o6.EhealthStatus));
         Assert.Equal("Загальний аналіз сечі", check.urineProfile);
-        Assert.Null(check.abo.ProfileId);
+        Assert.Equal(ScenarioSeed.BloodProfileCode, await InTenantAsync(hocoTenant.TenantId, db => db.Profiles.AsNoTracking().Where(p => p.Id == check.abo.ProfileId).Select(p => p.Code).SingleAsync()));
+        var bloodJournal = await Json(await hoco.GetAsync($"/api/v1/lab/reports/blood-group-journal?from={Now.AddDays(-21):yyyy-MM-dd}&to={Now:yyyy-MM-dd}"));
+        Assert.Equal(6, bloodJournal["total"]!.GetValue<int>());
+        Assert.Equal(new[] { "A(II)/Rh+ (позитивний)", "A(II)/Rh- (негативний)", "AB(IV)/Rh+ (позитивний)", "B(III)/Rh- (негативний)", "O(I)/Rh+ (позитивний)" },
+            bloodJournal["rows"]!.AsArray().Select(r => $"{r!["bloodGroup"]!.GetValue<string>()}/{r["rh"]!.GetValue<string>()}").Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.Equal((check.o7.Id, "TEMPLATE", check.zas.Id, check.zas.Text), (check.conclusion.OrderId, check.conclusion.Source, check.conclusion.TemplateId, check.conclusion.Text));
         Assert.Equal(new[] { "SUBMIT_DR:DONE:True", "COMPLETE_SR:DONE:True" }, check.outbox);
         Assert.Equal(("COMPLETED", check.o7.Id), (check.sub.Status, check.sub.OrderId));

@@ -38,7 +38,7 @@ public sealed class ContextController : LisControllerBase
             organization,
             requestedEmployeeId = _current.EmployeeId, isResolved = _current.IsResolved,
             lab = lab == null ? null : new { lab.Name, lab.Edrpou, lab.Address, lab.Phone, lab.Email, lab.LicenseNumber, lab.DirectorName, lab.WorkingHours, lab.PanicPhone },
-            clinic = new { modules = LabModules.Map(rules), rules.RequireDoctorVerification, rules.LockClosedOrders, rules.SimplifiedProcess, rules.ResultAcceptWindowDays, rules.ReagentWriteOff, rules.RequireCollectChecklist, rules.ClinicProfile },
+            clinic = new { modules = LabModules.Map(rules), rules.RequireDoctorVerification, rules.LockClosedOrders, rules.SimplifiedProcess, rules.ResultAcceptWindowDays, rules.ReagentWriteOff, rules.RequireCollectChecklist, rules.ClinicProfile, misOpenEnabled = !string.IsNullOrWhiteSpace(rules.MisOpenUrlTemplate) },
             shellHints = ShellHintsEnabled(),
             roles = LabRoles.All, assignableRoles = _org.AssignableRoles(), stateMachine = new { order = LisStateMachine.Describe(LisEntities.Order), sample = LisStateMachine.Describe(LisEntities.Sample), orderTest = LisStateMachine.Describe(LisEntities.OrderTest), manifest = LisStateMachine.Describe(LisEntities.Manifest), culture = LisStateMachine.Describe(LisEntities.Culture), connector = LisStateMachine.Describe(LisEntities.Connector) }
         });

@@ -41,15 +41,12 @@ public sealed class ProgressiveReleaseService
     private async Task QueueNotificationAsync(LabOrder order, LabOrderTest test, DateTime now)
     {
         var since = now - NotificationDebounce;
-        var recent = _db.Notifications.Local.Any(n => n.OrderId == order.Id && n.CreatedOn >= since)
-                     || await _db.Notifications.AsNoTracking().AnyAsync(n => n.OrderId == order.Id && n.CreatedOn >= since);
+        var recent = _db.Notifications.Local.Any(n => n.OrderId == order.Id && n.CreatedOn >= since && n.RecipientType == Notifications.NotifyRecipients.Patient)
+                     || await _db.Notifications.AsNoTracking().AnyAsync(n => n.OrderId == order.Id && n.CreatedOn >= since && n.RecipientType == Notifications.NotifyRecipients.Patient);
         if (recent) return;
         var patient = order.Patient ?? await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == order.PatientId);
-        _db.Notifications.Add(new LabPatientNotification
-        {
-            PatientId = order.PatientId, OrderId = order.Id, Channel = !string.IsNullOrWhiteSpace(patient?.Email) ? "EMAIL" : "SMS", Status = "QUEUED", CreatedOn = now,
-            Payload = $"Готові нові результати за замовленням №{order.OrderNumber} ({test.TestName}). Перегляд: /portal/{order.PatientId}/orders/{order.Id}"
-        });
+        await Notifications.NotifyQueue.EnqueueAsync(_db, order.PatientId, order.Id, Notifications.NotifyQueue.PreferredChannel(patient),
+            Notifications.NotifyTemplates.ResultPartial, $"/portal/{order.PatientId}/orders/{order.Id}", $"result-partial:{order.Id}:{now.Ticks / NotificationDebounce.Ticks}", now);
     }
 
     // ------------------------------------------------------------------ portal projection

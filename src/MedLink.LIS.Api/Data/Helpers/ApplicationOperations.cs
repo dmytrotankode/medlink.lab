@@ -868,6 +868,45 @@ public static class ApplicationOperations
     [Display(Name = "Контейнер: Позначити втраченим", Description = "Контейнер: Позначити втраченим")]
     public static readonly string ContainerMarkLost = "Контейнер: Позначити втраченим";
 
+    [Display(Name = "Бланк: Зафіксувати копію виданого бланка", Description = "Бланк: Зафіксувати копію виданого бланка")]
+    public static readonly string ReportArchiveCreate = "Бланк: Зафіксувати копію виданого бланка";
+
+    [Display(Name = "Перегляд шаблонів бланків", Description = "Перегляд шаблонів бланків")]
+    public static readonly string ReportTemplatesRead = "Перегляд шаблонів бланків";
+
+    [Display(Name = "Шаблон бланка: Створити версію", Description = "Шаблон бланка: Створити версію")]
+    public static readonly string ReportTemplateCreate = "Шаблон бланка: Створити версію";
+
+    [Display(Name = "Шаблон бланка: Редагувати версію", Description = "Шаблон бланка: Редагувати версію")]
+    public static readonly string ReportTemplateUpdate = "Шаблон бланка: Редагувати версію";
+
+    [Display(Name = "Шаблон бланка: Активувати версію", Description = "Шаблон бланка: Активувати версію")]
+    public static readonly string ReportTemplateActivate = "Шаблон бланка: Активувати версію";
+
+    [Display(Name = "Шаблон бланка: Видалити версію", Description = "Шаблон бланка: Видалити версію")]
+    public static readonly string ReportTemplateDelete = "Шаблон бланка: Видалити версію";
+
+    [Display(Name = "Перегляд журналу групи крові і резус-фактора", Description = "Перегляд журналу групи крові і резус-фактора")]
+    public static readonly string BloodGroupJournalRead = "Перегляд журналу групи крові і резус-фактора";
+
+    [Display(Name = "Журнал відділення: Експорт XLSX", Description = "Журнал відділення: Експорт XLSX")]
+    public static readonly string SectionJournalExport = "Журнал відділення: Експорт XLSX";
+
+    [Display(Name = "Звіти: Перерахувати добову статистику", Description = "Звіти: Перерахувати добову статистику")]
+    public static readonly string StatDailyRebuild = "Звіти: Перерахувати добову статистику";
+
+    [Display(Name = "Перегляд черги сповіщень", Description = "Перегляд черги сповіщень")]
+    public static readonly string NotificationsRead = "Перегляд черги сповіщень";
+
+    [Display(Name = "Сповіщення: Повторити відправку", Description = "Сповіщення: Повторити відправку")]
+    public static readonly string NotificationRetry = "Сповіщення: Повторити відправку";
+
+    [Display(Name = "Сповіщення: Обробити чергу зараз", Description = "Сповіщення: Обробити чергу зараз")]
+    public static readonly string NotificationsRun = "Сповіщення: Обробити чергу зараз";
+
+    [Display(Name = "Сповіщення: Увімкнути або вимкнути канал", Description = "Сповіщення: Увімкнути або вимкнути канал")]
+    public static readonly string NotificationChannelSet = "Сповіщення: Увімкнути або вимкнути канал";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

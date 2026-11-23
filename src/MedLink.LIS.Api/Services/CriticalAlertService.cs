@@ -2,6 +2,7 @@ using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Services.Notifications;
 using MedLink.LIS.Core.Clinical;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,7 @@ public sealed record CriticalAlertRunResult(bool Enabled, int Detected, int Doct
 public sealed class CriticalAlertEngine
 {
     public static readonly TimeSpan Lookback = TimeSpan.FromHours(24);
+    public static string ScreenLink(string resultId) => $"/laboratory/validation?tab=panic&resultId={Uri.EscapeDataString(resultId)}";
 
     private readonly IServiceScopeFactory _scopes;
     private readonly TimeProvider _time;
@@ -79,14 +81,22 @@ public sealed class CriticalAlertEngine
                 acknowledged++;
                 continue;
             }
-            var doctor = r.DoctorId == null ? null : await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == r.DoctorId, ct);
+            var doctor = r.DoctorId == null ? null : await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == r.DoctorId, ct);
             alert.DoctorEmployeeId = doctor?.Id;
             alert.DoctorName = doctor?.Caption ?? r.ReferrerDoctorName;
-            if (doctor == null)
+            var channels = NotifyQueue.StaffChannels(doctor?.Person);
+            if (doctor == null || channels.Count == 0)
             {
-                alert.Note = "Лікаря-направника в картках співробітників немає — сповіщення не надіслано, чекаємо дзвінка";
+                alert.Note = doctor == null ? "Лікаря-направника в картках співробітників немає — сповіщення не надіслано, чекаємо дзвінка" : "У лікаря-направника немає e-mail і телефону — сповіщення не надіслано, чекаємо дзвінка";
                 Audit(db, "CRITICAL_DETECTED", alert, now, alert.Note);
+                continue;
             }
+            var text = $"Лабораторія: критичний результат у направленні №{r.OrderNumber}. Потрібен зв'язок із лабораторією{(string.IsNullOrWhiteSpace(settings.PanicPhone) ? "" : " за тел. " + settings.PanicPhone)}.";
+            foreach (var ch in channels)
+                if (await NotifyQueue.EnqueueStaffAsync(db, NotifyRecipients.Doctor, doctor.Id, r.PatientId, r.OrderId, ch, NotifyTemplates.CriticalResult, text, ScreenLink(r.Id), $"crit:{r.Id}:doctor:{ch}", now) != null)
+                    doctorQueued++;
+            alert.DoctorNotifiedAt = now; alert.DoctorChannels = string.Join(",", channels);
+            Audit(db, "CRITICAL_NOTIFY_DOCTOR", alert, now, $"Сповіщення лікарю {alert.DoctorName}: {alert.DoctorChannels}");
         }
         if (detected > 0) await db.SaveChangesAsync(ct);
 
@@ -112,14 +122,39 @@ public sealed class CriticalAlertEngine
             }
             if (a.Status == CriticalAlertStatuses.Open && a.EscalateAt <= now)
             {
+                var heads = await HeadsAsync(db, settings, ct);
+                var order = await db.Orders.AsNoTracking().Where(o => o.Id == a.OrderId).Select(o => new { o.OrderNumber }).FirstOrDefaultAsync(ct);
+                var text = $"Ескалація: критичний результат у направленні №{order?.OrderNumber} без зафіксованого дзвінка лікарю понад {minutes} хв. Перевірте повідомлення лікаря.";
+                var to = new List<string>();
+                foreach (var h in heads)
+                {
+                    var channels = NotifyQueue.StaffChannels(h.Person);
+                    foreach (var ch in channels)
+                        await NotifyQueue.EnqueueStaffAsync(db, NotifyRecipients.Head, h.Id, a.PatientId, a.OrderId, ch, NotifyTemplates.CriticalEscalation, text, ScreenLink(a.ResultId), $"crit:{a.ResultId}:head:{h.Id}:{ch}", now);
+                    if (channels.Count > 0) to.Add(h.Id);
+                }
                 a.Status = CriticalAlertStatuses.Escalated; a.EscalatedAt = now; a.ModifiedOn = now;
-                Audit(db, "CRITICAL_ESCALATE", a, now, null);
+                a.EscalatedToIds = to.Count == 0 ? null : string.Join(",", to);
+                if (to.Count == 0) a.Note = "Немає завідувача КДЛ із контактами — ескалацію зафіксовано лише в журналі";
+                Audit(db, "CRITICAL_ESCALATE", a, now, to.Count == 0 ? a.Note : $"Ескалація: {string.Join(", ", heads.Where(h => to.Contains(h.Id)).Select(h => h.Caption))}");
                 escalated++;
             }
         }
         await db.SaveChangesAsync(ct);
         if (detected + escalated > 0) _log.LogInformation("Критичні результати: нових {Detected}, сповіщень лікарю {Doctor}, ескалацій {Escalated}", detected, doctorQueued, escalated);
         return new CriticalAlertRunResult(true, detected, doctorQueued, escalated, acknowledged, closed);
+    }
+
+    private static async Task<List<OrgEmployee>> HeadsAsync(LisDbContext db, LabSettings s, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(s.CriticalEscalationEmployeeId))
+        {
+            var head = await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == s.CriticalEscalationEmployeeId && e.RecordState != RecordStates.Deleted, ct);
+            if (head != null) return new List<OrgEmployee> { head };
+        }
+        return await db.Employees.AsNoTracking().Include(e => e.Person).Include(e => e.LabSettings)
+            .Where(e => e.RecordState != RecordStates.Deleted && e.LabSettings != null && e.LabSettings.LabRole == LabRoles.Admin && e.LabSettings.IsActive)
+            .OrderBy(e => e.Caption).ToListAsync(ct);
     }
 
     private static void Audit(LisDbContext db, string action, LabCriticalAlert a, DateTime now, string? comment) =>

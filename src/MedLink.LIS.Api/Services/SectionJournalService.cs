@@ -223,17 +223,54 @@ public sealed class SectionJournalService
         var testIds = items.SelectMany(j => j.OrderTestIds).Distinct().ToList();
         var tests = await _db.OrderTests.AsNoTracking().Include(t => t.Result).Where(t => testIds.Contains(t.Id)).ToListAsync();
         var canReadResults = DtoMapper.CanReadResults(_policy);
+        var people = items.Select(j => j.RegisteredById).Concat(tests.Select(t => t.Result?.VerifiedById)).Where(x => x != null).Distinct().ToList();
+        var names = await _db.Employees.AsNoTracking().Where(e => people.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
+        string? Name(string? id) => id != null && names.TryGetValue(id, out var n) ? n : null;
         return new PagedResult<object>
         {
             Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize,
             Items = items.Select(j => (object)new
             {
-                j.Id, j.JournalNumber, j.DayNumber, j.SecondaryNumber, j.RegisteredAt, j.RegisteredById, j.Status, j.OrderId, orderNumber = j.Order?.OrderNumber, isCito = j.Order?.IsUrgentCito,
+                j.Id, j.JournalNumber, j.DayNumber, j.SecondaryNumber, j.RegisteredAt, j.RegisteredById, registeredByName = Name(j.RegisteredById), j.Status,
+                performers = tests.Where(t => j.OrderTestIds.Contains(t.Id)).Select(t => Name(t.Result?.VerifiedById)).Where(n => n != null).Distinct().ToList(), j.OrderId, orderNumber = j.Order?.OrderNumber, isCito = j.Order?.IsUrgentCito,
                 patientName = j.Order?.Patient?.Caption, patientAgeGender = DtoMapper.AgeGender(j.Order?.Patient, j.RegisteredAt), barcode = j.Sample?.Barcode, sampleStatus = j.Sample?.Status,
                 tests = tests.Where(t => j.OrderTestIds.Contains(t.Id)).Select(t => new { t.Id, t.TestCode, t.TestName, t.Status, value = t.Result == null || !canReadResults ? null : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, 2), flag = canReadResults ? t.Result?.Flag : null, t.ReleasedAt })
             }).ToList()
         };
     }
+
+    private static readonly System.Text.Json.JsonSerializerOptions ExportJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    public async Task<byte[]> JournalXlsxAsync(string sectionId, DateTime? date, DateTime? from, DateTime? to, string? status)
+    {
+        var section = await LoadAsync(sectionId);
+        var all = new List<object>();
+        for (var p = 1; ; p++)
+        {
+            var page = await JournalAsync(sectionId, date, from, to, status, new PagingQuery { Page = p, PageSize = 500 });
+            all.AddRange(page.Items);
+            if (all.Count >= page.Total || page.Items.Count == 0) break;
+        }
+        var rows = all.Select(i => System.Text.Json.JsonSerializer.SerializeToElement(i, ExportJson)).Select(e => new Dictionary<string, object?>
+        {
+            ["number"] = Str(e, "journalNumber"), ["day"] = e.GetProperty("dayNumber").GetInt32(), ["registered"] = e.GetProperty("registeredAt").GetDateTime(),
+            ["order"] = Str(e, "orderNumber"), ["patient"] = Str(e, "patientName"), ["barcode"] = Str(e, "barcode"),
+            ["tests"] = string.Join(", ", e.GetProperty("tests").EnumerateArray().Select(t => Str(t, "testCode"))), ["status"] = Str(e, "status"),
+            ["performer"] = string.Join(", ", new[] { Str(e, "registeredByName") }.Concat(e.GetProperty("performers").EnumerateArray().Select(p => p.GetString())).Where(x => !string.IsNullOrEmpty(x)).Distinct())
+        }).Reverse().ToList();
+        var table = new ReportTable
+        {
+            Type = "section-journal", Title = $"Журнал відділення «{section.Name}»",
+            Columns = new() { new("number", "Номер журналу"), new("day", "Номер за добу", true), new("registered", "Зареєстровано"), new("order", "Замовлення"), new("patient", "Пацієнт"),
+                new("barcode", "Штрихкод"), new("tests", "Тести"), new("status", "Статус"), new("performer", "Виконавець") },
+            Rows = rows
+        };
+        _audit.Log("EXPORT", "lab_section_journal", section.Id, null, new { date, from, to, status, rows = rows.Count });
+        await _db.SaveChangesAsync();
+        return WorkReportsService.Xlsx(table);
+    }
+
+    private static string? Str(System.Text.Json.JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
 
     public async Task<List<object>> OrderEntriesAsync(string orderId)
     {

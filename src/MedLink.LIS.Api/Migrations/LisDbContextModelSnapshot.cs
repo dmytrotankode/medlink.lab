@@ -14034,6 +14034,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("lock_closed_orders");
 
+                    b.Property<string>("MisOpenUrlTemplate")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("mis_open_url_template");
+
                     b.Property<string>("ModifiedBy")
                         .IsRequired()
                         .HasMaxLength(64)

@@ -89,6 +89,7 @@ export default {
             { name: 'orders', label: 'Реєстрація направлень', icon: 'fas fa-file-medical', to: { name: 'lab-orders' }, badgeKey: 'cito' },
             { name: 'referrals', label: 'Журнал направлень', icon: 'fas fa-clipboard-list', to: { name: 'lab-referrals' } },
             { name: 'refs', label: 'Вхідні направлення', icon: 'fas fa-inbox', to: { name: 'lab-incoming-referrals' }, badgeKey: 'distribution' },
+            { name: 'work', label: 'Робота за направленнями', icon: 'fas fa-tasks', to: { name: 'lab-work' } },
             { name: 'matrix', label: 'Матриця призначень', icon: 'fas fa-th', to: { name: 'lab-order-matrix' } },
             { name: 'phlebotomy', label: 'Пункт забору', icon: 'fas fa-syringe', to: { name: 'lab-phlebotomy' } },
             { name: 'journal', label: 'Журнал відділення', icon: 'fas fa-book', to: { name: 'lab-section-journal' } },
@@ -106,13 +107,17 @@ export default {
             { name: 'reagents', label: 'Реагенти', icon: 'fas fa-boxes', to: { name: 'lab-reagents' } },
             { name: 'microbiology', label: 'Мікробіологія', icon: 'fas fa-bacterium', to: { name: 'lab-microbiology' } },
             { name: 'tat', label: 'Аналітика TAT', icon: 'fas fa-chart-pie', to: { name: 'lab-analytics-tat' } },
-            { name: 'ehealth', label: 'Відправка в ЄСОЗ', icon: 'fas fa-cloud-upload-alt', to: { name: 'lab-ehealth' } }
+            { name: 'reports', label: 'Звіти лабораторії', icon: 'fas fa-file-alt', to: { name: 'lab-reports' } },
+            { name: 'blood-group-journal', label: 'Журнал групи крові і резус', icon: 'fas fa-tint', to: { name: 'lab-blood-group-journal' } },
+            { name: 'ehealth', label: 'Відправка в ЄСОЗ', icon: 'fas fa-cloud-upload-alt', to: { name: 'lab-ehealth' } },
+            { name: 'notifications', label: 'Сповіщення', icon: 'fas fa-bell', to: { name: 'lab-notifications' } }
           ]
         },
         {
           title: 'Довідники',
           items: [
             { name: 'pricing', label: 'Прайси та платники', icon: 'fas fa-file-invoice-dollar', to: { name: 'lab-pricing' } },
+            { name: 'report-templates', label: 'Шаблони бланків', icon: 'fas fa-file-alt', to: { name: 'lab-report-templates' } },
             { name: 'conclusion-templates', label: 'Шаблони висновку', icon: 'fas fa-file-medical', to: { name: 'lab-conclusion-templates' } },
             { name: 'norms', label: 'Послуги та норми', icon: 'fas fa-sliders-h', to: { name: 'lab-norms' } },
             { name: 'sections', label: 'Підрозділи лабораторії', icon: 'fas fa-sitemap', to: { name: 'lab-sections' }, exact: true },

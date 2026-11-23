@@ -21,7 +21,7 @@ public class ResultPublicationApiTests
     }
 
     private Task<int> ReadyNotifications(string orderId) =>
-        _f.Db(db => db.Notifications.AsNoTracking().CountAsync(n => n.OrderId == orderId && n.Payload.StartsWith("Результати дослідження №")));
+        _f.Db(db => db.Notifications.AsNoTracking().CountAsync(n => n.OrderId == orderId && n.TemplateCode == "RESULT_READY" && n.IdempotencyKey == "result-ready:" + orderId));
 
     private Task<List<string?>> PublishedAudit(string orderId) =>
         _f.Db(db => db.AuditLog.AsNoTracking().Where(a => a.Action == "RESULT_PUBLISHED" && a.EntityId == orderId).Select(a => a.AfterJson).ToListAsync());

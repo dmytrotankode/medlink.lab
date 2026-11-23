@@ -31,6 +31,7 @@ public class LabSettings : TenantEntity
     [NotMapped] public string? Email { get; set; }
     [NotMapped] public string? LicenseNumber { get; set; }
     [NotMapped] public string? LogoBase64 { get; set; }
+    [NotMapped] public string ReportLanguage { get; set; } = "uk";
     [MaxLength(256)] public string? DirectorName { get; set; }
     [MaxLength(128)] public string? WorkingHours { get; set; }
     [MaxLength(64)] public string OrderNumberMask { get; set; } = "{yyMM}-{000000}";
@@ -76,6 +77,7 @@ public class LabSettings : TenantEntity
     [MaxLength(256)] public string BloodGroupTestCodes { get; set; } = "BLOOD_ABO";
     public bool BloodGroupJournalOnlyVerified { get; set; }
     [MaxLength(256)] public string RhTestCodes { get; set; } = "RH_FACTOR";
+    [MaxLength(512)] public string? MisOpenUrlTemplate { get; set; }
     [MaxLength(24)] public string RoutingStrategy { get; set; } = "PRIORITY_THEN_LOAD";
     public int RerouteOnOfflineMinutes { get; set; } = 30;
     public bool AutoRerouteOffline { get; set; }

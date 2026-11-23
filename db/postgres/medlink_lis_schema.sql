@@ -3116,6 +3116,7 @@ CREATE TABLE IF NOT EXISTS lab_settings (
     label_printer_name varchar(128),
     label_printer_port integer NOT NULL,
     lock_closed_orders boolean NOT NULL,
+    mis_open_url_template varchar(512),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     module_biobank boolean NOT NULL,

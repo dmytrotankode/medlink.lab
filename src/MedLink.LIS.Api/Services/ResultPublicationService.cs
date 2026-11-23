@@ -78,11 +78,8 @@ public sealed class ResultPublicationService
             opened.Add(t.TestCode);
         }
         var patient = order.Patient ?? await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == order.PatientId);
-        _db.Notifications.Add(new LabPatientNotification
-        {
-            PatientId = order.PatientId, OrderId = order.Id, Channel = !string.IsNullOrWhiteSpace(patient?.Email) ? "EMAIL" : "SMS", Status = "QUEUED",
-            Payload = $"Результати дослідження №{order.OrderNumber} готові. Перегляд: /portal/{order.PatientId}/orders/{order.Id}"
-        });
+        await Notifications.NotifyQueue.EnqueueAsync(_db, order.PatientId, order.Id, Notifications.NotifyQueue.PreferredChannel(patient),
+            Notifications.NotifyTemplates.ResultReady, $"/portal/{order.PatientId}/orders/{order.Id}", $"result-ready:{order.Id}", now);
         _audit.Log("RESULT_PUBLISHED", "lab_order", order.Id, null, new { order.OrderNumber, trigger, mode, openedTests = opened }, "Результат опубліковано пацієнту");
     }
 }

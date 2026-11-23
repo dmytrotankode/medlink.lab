@@ -24,7 +24,11 @@ export default [
       lab('referrals', 'lab-referrals', 'Журнал направлень', () => import('pages/laboratory/orders/ReferralJournal.vue')),
       lab('refs', 'lab-incoming-referrals', 'Вхідні направлення', () => import('pages/laboratory/mis/IncomingReferralsPage.vue')),
       lab('ehealth-callback', 'lab-ehealth-callback', 'Вхід в ЄСОЗ', () => import('pages/laboratory/EhealthCallback.vue')),
+      lab('work', 'lab-work', 'Робота за направленнями', () => import('pages/laboratory/mis/WorkByReferralsPage.vue')),
+      lab('reports', 'lab-reports', 'Звіти лабораторії', () => import('pages/laboratory/mis/LabReportsPage.vue')),
+      lab('reports/blood-group-journal', 'lab-blood-group-journal', 'Журнал групи крові і резус', () => import('pages/laboratory/mis/BloodGroupJournalPage.vue')),
       lab('ehealth', 'lab-ehealth', 'Відправка в ЄСОЗ', () => import('pages/laboratory/mis/EhealthSubmissionsPage.vue')),
+      lab('notifications', 'lab-notifications', 'Сповіщення', () => import('pages/laboratory/NotificationsPage.vue')),
       lab('orders/:id', 'lab-order-card', 'Картка замовлення', () => import('pages/laboratory/orders/OrderCard.vue'), { props: true }),
       lab('order-matrix', 'lab-order-matrix', 'Матриця призначень', () => import('pages/laboratory/orders/OrderMatrixPage.vue')),
       lab('phlebotomy', 'lab-phlebotomy', 'Пункт забору біоматеріалу', () => import('pages/laboratory/PhlebotomyStation.vue')),
@@ -48,6 +52,7 @@ export default [
       lab('finance', 'lab-finance', 'Фінанси і взаєморозрахунки', () => import('pages/laboratory/finance/FinancePage.vue')),
 
       // ----- Довідники -----
+      lab('report-templates', 'lab-report-templates', 'Шаблони бланків результатів', () => import('pages/laboratory/ReportTemplatesPage.vue')),
       lab('conclusion-templates', 'lab-conclusion-templates', 'Шаблони висновку', () => import('pages/laboratory/ConclusionTemplatesPage.vue')),
       lab('pricing', 'lab-pricing', 'Прайси та платники', () => import('pages/laboratory/PricingPage.vue')),
       lab('norms', 'lab-norms', 'Довідник послуг та норми', () => import('pages/laboratory/norms/NormsCatalog.vue')),

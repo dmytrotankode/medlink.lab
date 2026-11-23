@@ -73,7 +73,13 @@ public sealed class OrdersController : LisControllerBase
 
     /// <summary>Видача: усі тести верифіковано → RELEASED, mis_diagnostic_report, сповіщення пацієнта.</summary>
     [HttpPost("orders/{id}/release")]
-    public async Task<IActionResult> Release(string id) => Ok(await _orders.ReleaseAsync(id));
+    public async Task<IActionResult> Release(string id)
+    {
+        var dto = await _orders.ReleaseAsync(id);
+        try { await _reports.ArchiveAsync(id, Request.Host.Value); }
+        catch (Exception ex) { HttpContext.RequestServices.GetRequiredService<ILogger<OrdersController>>().LogWarning(ex, "Архівація бланка замовлення {OrderId} не вдалася", id); }
+        return Ok(dto);
+    }
 
     [HttpPost("orders/{id}/reopen")]
     public async Task<IActionResult> Reopen(string id, [FromBody] ReasonRequest? req) => Ok(await _orders.ReopenAsync(id, req?.Reason));
@@ -82,21 +88,51 @@ public sealed class OrdersController : LisControllerBase
     [HttpGet("orders/{id}/report")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     [Produces("text/html")]
-    public async Task<IActionResult> Report(string id, [FromQuery] string? variant) => Content(await _reports.HtmlAsync(id, Request.Host.Value, variant), "text/html; charset=utf-8");
+    public async Task<IActionResult> Report(string id, [FromQuery] string? variant, [FromQuery] string? lang) => Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang), "text/html; charset=utf-8");
 
     /// <summary>PDF-бланк (QuestPDF). Якщо PDF недоступний — HTML із заголовком X-MedLink-Pdf-Fallback.</summary>
     [HttpGet("orders/{id}/report.pdf")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
-    public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant, [FromQuery] string? pageSize)
+    public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant, [FromQuery] string? pageSize, [FromQuery] string? lang)
     {
-        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize);
+        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize, lang);
         if (pdf == null)
         {
             Response.Headers["X-MedLink-Pdf-Fallback"] = "html";
-            return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant), "text/html; charset=utf-8");
+            return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang), "text/html; charset=utf-8");
         }
         return File(pdf, "application/pdf", $"report-{id}.pdf");
     }
+
+    [HttpGet("orders/{id}/report/archive")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public async Task<IActionResult> ReportArchive(string id) => Ok(await _reports.ArchiveListAsync(id));
+
+    [HttpPost("orders/{id}/report/archive")]
+    [OperationRight(nameof(ApplicationOperations.ReportArchiveCreate))]
+    public async Task<IActionResult> ArchiveReport(string id, [FromBody] ArchiveReportRequest? req)
+    {
+        var a = await _reports.ArchiveAsync(id, Request.Host.Value, req?.Reason, req?.Lang);
+        return StatusCode(201, new { a.Id, a.VersionNo, a.Kind, a.Language, a.ContentHash, a.AmendsVersionNo, a.AmendReason });
+    }
+
+    [HttpGet("orders/{id}/report/archive/{version:int}/duplicate")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    [Produces("text/html")]
+    public async Task<IActionResult> ReportDuplicate(string id, int version) => Content(await _reports.DuplicateHtmlAsync(id, version), "text/html; charset=utf-8");
+
+    [HttpGet("orders/{id}/report/archive/{version:int}.pdf")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public async Task<IActionResult> ReportArchivePdf(string id, int version)
+    {
+        var r = await _reports.ArchivePdfAsync(id, version) ?? throw new ConflictException("Для цієї версії PDF не збережено (було лише HTML)");
+        Response.Headers["X-MedLink-Content-Hash"] = r.Hash;
+        return File(r.Pdf, "application/pdf", $"report-{id}-v{version}.pdf");
+    }
+
+    [HttpGet("orders/{id}/report/archive/{version:int}/verify")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public async Task<IActionResult> ReportArchiveVerify(string id, int version) => Ok(await _reports.ArchiveVerifyAsync(id, version));
 
     /// <summary>HTML-бланк направлення на дослідження.</summary>
     [HttpGet("orders/{id}/referral")]
@@ -297,6 +333,11 @@ public sealed class SectionsController : LisControllerBase
     public async Task<IActionResult> Journal(string id, [FromQuery] DateTime? date, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? status, [FromQuery] PagingQuery paging)
         => Ok(await _sections.JournalAsync(id, date, from, to, status, paging));
 
+    [HttpGet("sections/{id}/journal/export")]
+    [OperationRight(nameof(ApplicationOperations.SectionJournalExport))]
+    public async Task<IActionResult> JournalExport(string id, [FromQuery] DateTime? date, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? status)
+        => File(await _sections.JournalXlsxAsync(id, date, from, to, status), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"journal-{id}.xlsx");
+
     /// <summary>Dry-run нумерації за маскою (без зміни лічильників).</summary>
     [HttpPost("sections/{id}/journal/renumber-preview")]
     public async Task<IActionResult> RenumberPreview(string id, [FromBody] RenumberPreviewRequest? req)
@@ -313,4 +354,10 @@ public sealed class RenumberPreviewRequest
     public string? ResetPeriod { get; set; }
     public DateTime? At { get; set; }
     public int Count { get; set; } = 5;
+}
+
+public sealed class ArchiveReportRequest
+{
+    public string? Reason { get; set; }
+    public string? Lang { get; set; }
 }

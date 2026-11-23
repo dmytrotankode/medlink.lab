@@ -144,3 +144,9 @@ export function copyToClipboard (text) {
   document.body.removeChild(ta);
   return Promise.resolve();
 }
+
+export function testTitle (name) {
+  const s = String(name == null ? '' : name).trim();
+  const t = s.replace(/\s*\([A-Za-z0-9%#_\-./ ]{1,16}\)\s*$/, '').trim();
+  return t || s;
+}

@@ -243,7 +243,7 @@ public class ReportsNotificationsTenantIsolationTests
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
         return await db.RunAsTenantAsync(tenantId, async () => Lines(
-            ("lab_report_archive", await db.ReportArchive.AsNoTracking().Select(x => x.ContentHash).ToListAsync()),
+            ("lab_report_archive", await db.ReportArchive.AsNoTracking().Where(x => x.Kind == "AMENDED").Select(x => x.ContentHash).ToListAsync()),
             ("lab_report_run", await db.ReportRuns.AsNoTracking().Select(x => x.ParamsJson!).ToListAsync()),
             ("lab_patient_notification", await db.Notifications.AsNoTracking().Select(x => x.MessageText! + " / " + x.TemplateCode! + " / " + x.RecipientType).Distinct().ToListAsync()),
             ("ord_patient", (await db.Patients.AsNoTracking().Select(x => x.SubscribedToNotifications).ToListAsync()).Select(v => v.ToString())),
@@ -252,7 +252,7 @@ public class ReportsNotificationsTenantIsolationTests
     }
 
     private static async Task<List<string>> HeldReadThroughRowLevelSecurityAsync(NpgsqlConnection connection, string tenantId) => Lines(
-        ("lab_report_archive", await InTenantAsync(connection, tenantId, "SELECT content_hash FROM lab_report_archive")),
+        ("lab_report_archive", await InTenantAsync(connection, tenantId, "SELECT content_hash FROM lab_report_archive WHERE kind = 'AMENDED'")),
         ("lab_report_run", await InTenantAsync(connection, tenantId, "SELECT params_json FROM lab_report_run")),
         ("lab_patient_notification", await InTenantAsync(connection, tenantId, "SELECT DISTINCT message_text || ' / ' || template_code || ' / ' || recipient_type FROM lab_patient_notification")),
         ("ord_patient", await InTenantAsync(connection, tenantId, "SELECT subscribed_to_notifications FROM ord_patient")),

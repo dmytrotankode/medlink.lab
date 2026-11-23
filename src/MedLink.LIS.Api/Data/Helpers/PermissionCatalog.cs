@@ -290,7 +290,20 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.ContainerDispatch)] = "logistics.container_dispatch",
         [nameof(ApplicationOperations.ContainerReceive)] = "logistics.container_receive",
         [nameof(ApplicationOperations.ContainerReturn)] = "logistics.container_return",
-        [nameof(ApplicationOperations.ContainerMarkLost)] = "logistics.container_mark_lost"
+        [nameof(ApplicationOperations.ContainerMarkLost)] = "logistics.container_mark_lost",
+        [nameof(ApplicationOperations.ReportArchiveCreate)] = "reports.archive_create",
+        [nameof(ApplicationOperations.ReportTemplatesRead)] = "reports.templates_read",
+        [nameof(ApplicationOperations.ReportTemplateCreate)] = "reports.template_create",
+        [nameof(ApplicationOperations.ReportTemplateUpdate)] = "reports.template_update",
+        [nameof(ApplicationOperations.ReportTemplateActivate)] = "reports.template_activate",
+        [nameof(ApplicationOperations.ReportTemplateDelete)] = "reports.template_delete",
+        [nameof(ApplicationOperations.BloodGroupJournalRead)] = "reports.blood_group_journal_read",
+        [nameof(ApplicationOperations.SectionJournalExport)] = "sections.journal_export",
+        [nameof(ApplicationOperations.StatDailyRebuild)] = "reports.stat_daily_rebuild",
+        [nameof(ApplicationOperations.NotificationsRead)] = "notifications.read",
+        [nameof(ApplicationOperations.NotificationRetry)] = "notifications.retry",
+        [nameof(ApplicationOperations.NotificationsRun)] = "notifications.run",
+        [nameof(ApplicationOperations.NotificationChannelSet)] = "notifications.channel_set"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

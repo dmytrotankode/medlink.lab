@@ -116,6 +116,7 @@ public sealed class LabSettingsRequest
     public int? LabelPrinterPort { get; set; }
     public string? LabelPrinterName { get; set; }
     public Dictionary<string, bool>? ReportTemplates { get; set; }
+    public string? ReportLanguage { get; set; }
     public bool? BlockOnExpiredCalibration { get; set; }
     public int? CalibrationWarnDays { get; set; }
     public Dictionary<string, bool>? Modules { get; set; }
@@ -136,6 +137,10 @@ public sealed class LabSettingsRequest
     public bool? ProgressiveRelease { get; set; }
     public bool? ConclusionTemplatesEnabled { get; set; }
     public string? ResultPublishOn { get; set; }
+    public string? MisOpenUrlTemplate { get; set; }
+    public string? BloodGroupTestCodes { get; set; }
+    public bool? BloodGroupJournalOnlyVerified { get; set; }
+    public string? RhTestCodes { get; set; }
 }
 
 public sealed class NumeratorRequest
@@ -206,6 +211,10 @@ public sealed class SettingsService
         if (req.RequireCollectChecklist.HasValue) s.RequireCollectChecklist = req.RequireCollectChecklist.Value;
         if (req.ProgressiveRelease.HasValue) s.ProgressiveRelease = req.ProgressiveRelease.Value;
         if (req.ConclusionTemplatesEnabled.HasValue) s.ConclusionTemplatesEnabled = req.ConclusionTemplatesEnabled.Value;
+        if (req.MisOpenUrlTemplate != null) s.MisOpenUrlTemplate = MisOpenUrl.ValidateTemplate(req.MisOpenUrlTemplate);
+        if (req.BloodGroupTestCodes != null) s.BloodGroupTestCodes = BloodGroupJournalService.NormalizeCodes(req.BloodGroupTestCodes, "bloodGroupTestCodes", "BLOOD_ABO");
+        if (req.BloodGroupJournalOnlyVerified.HasValue) s.BloodGroupJournalOnlyVerified = req.BloodGroupJournalOnlyVerified.Value;
+        if (req.RhTestCodes != null) s.RhTestCodes = BloodGroupJournalService.NormalizeCodes(req.RhTestCodes, "rhTestCodes", "RH_FACTOR");
         if (req.Modules != null)
             foreach (var (code, on) in req.Modules)
                 switch (LabModules.Normalize(code))
@@ -239,6 +248,14 @@ public sealed class SettingsService
             throw ValidationException.Field("identificationScheme", "Схема «штрихкод замовлення + суфікс» дає довгі штрихкоди: спершу ввімкніть прийом довгого штрихкоду від приладів (acceptLongBarcodes), інакше прилади обріжуть код до 8 символів і проби зіллються");
         if (req.ResultPublishOn != null) s.ResultPublishOn = ResultPublishModes.Normalize(req.ResultPublishOn);
         if (req.ReportTemplates != null) { var rt = s.ReportTemplates; foreach (var kv in req.ReportTemplates) rt[kv.Key] = kv.Value; s.ReportTemplates = rt; }
+        var tenantSettings = await _db.TenantSettings.FirstOrDefaultAsync();
+        if (req.ReportLanguage != null)
+        {
+            var language = ReportService.NormalizeLang(req.ReportLanguage) ?? throw ValidationException.Field("reportLanguage", "Мова бланка: uk, en або both");
+            if (tenantSettings == null) { tenantSettings = new TnSettings(); _db.TenantSettings.Add(tenantSettings); }
+            tenantSettings.ReportLanguage = language;
+        }
+        s.ReportLanguage = string.IsNullOrWhiteSpace(tenantSettings?.ReportLanguage) ? "uk" : tenantSettings.ReportLanguage;
         if (!string.IsNullOrWhiteSpace(req.OrderNumberMask))
         {
             if (!req.OrderNumberMask.Contains("{0")) throw ValidationException.Field("orderNumberMask", "Маска має містити лічильник, напр. {yyMM}-{000000}");
@@ -256,7 +273,7 @@ public sealed class SettingsService
     {
         s.SimplifiedProcess, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification, s.ReagentWriteOff, s.RequireCollectChecklist, s.ProgressiveRelease, s.ConclusionTemplatesEnabled, modules = LabModules.Map(s), s.ResultPublishOn, s.ClinicProfile,
         s.CriticalNotifyEnabled, s.CriticalEscalationMinutes, s.CompetencyCheckMode, s.IdentificationScheme, s.PreprintedBarcodes, s.PathDoubleSignTypes,
-        s.BloodGroupTestCodes, s.RhTestCodes, s.BloodGroupJournalOnlyVerified
+        s.BloodGroupTestCodes, s.RhTestCodes, s.BloodGroupJournalOnlyVerified, misOpenConfigured = !string.IsNullOrWhiteSpace(s.MisOpenUrlTemplate)
     };
 
     public static List<object> Profiles() => ClinicProfiles.All.Select(p =>

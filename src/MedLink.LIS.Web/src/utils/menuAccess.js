@@ -7,7 +7,8 @@ export const ROUTE_MODULES = {
   'lab-microbiology': 'microbiology',
   'lab-culture-card': 'microbiology',
   'lab-finance': 'finance',
-  'lab-courier-routes': 'preanalytics'
+  'lab-courier-routes': 'preanalytics',
+  'lab-blood-group-journal': 'blood_group_journal'
 };
 
 export const ROUTE_OPERATIONS = {
@@ -27,6 +28,11 @@ export const ROUTE_OPERATIONS = {
   'lab-ehealth-callback': 'EhealthSessionCallback',
   'lab-ehealth': 'EhealthSubmissionsRead',
   'lab-referrals': 'ReferralsRead',
+  'lab-report-templates': 'ReportTemplatesRead',
+  'lab-blood-group-journal': 'BloodGroupJournalRead',
+  'lab-work': 'ReportsRead',
+  'lab-notifications': 'NotificationsRead',
+  'lab-reports': 'ReportsRead',
   'lab-conclusion-templates': 'ConclusionTemplatesRead',
   'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead'],
   'lab-courier-routes': ['PreanalyticsRead', 'CourierCheckpointScan', 'ManifestRouteAssign']

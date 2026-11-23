@@ -107,6 +107,10 @@
             <div class="col-12 col-md-4"><q-toggle v-model="form.moduleClinicPortal" color="primary" label="Портал клініки-клієнта" data-testid="settingsModuleClinicPortal" /></div>
             <div class="col-6 col-md-3"><q-toggle v-model="form.moduleFinance" color="primary" label="Фінанси" data-testid="settingsModuleFinance" /></div>
             <div class="col-12 col-md-4"><q-toggle v-model="form.moduleBloodGroupJournal" color="primary" label="Журнал групи крові і резус" data-testid="settingsModuleBloodGroup" /></div>
+            <div class="col-12 col-md-4"><q-input v-model="form.bloodGroupTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" label="Коди показників групи крові" hint="Через кому; типово BLOOD_ABO" maxlength="256" data-testid="settingsBloodGroupCodes" /></div>
+            <div class="col-12 col-md-4"><q-input v-model="form.rhTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" label="Коди показників резусу" hint="Через кому; типово RH_FACTOR" maxlength="256" data-testid="settingsRhCodes" /></div>
+            <div class="col-12"><q-toggle v-model="form.bloodGroupJournalOnlyVerified" color="primary" :disable="!form.moduleBloodGroupJournal" label="У журнал — лише результати, підтверджені лікарем" data-testid="settingsBloodGroupOnlyVerified" /><div class="text-caption text-grey-7">Вимкнено (типово) — як у ХОЦО: результат потрапляє в журнал одразу при введенні/«Виконано».</div></div>
+            <div class="col-12"><q-input v-model="form.misOpenUrlTemplate" outlined dense clearable label="Посилання «Відкрити в МІС» (шаблон)" hint="https://… з підстановками {patientId}, {orderId}, {visitId}. Порожньо — кнопка в картці замовлення схована; відкривається в новій вкладці" maxlength="512" data-testid="settingsMisOpenUrl" /></div>
           </div>
         </div>
       </div>
@@ -140,6 +144,8 @@
             <q-item tag="label"><q-item-section avatar><q-toggle v-model="form.reportShowQr" color="primary" /></q-item-section><q-item-section><q-item-label>QR-код верифікації на бланку</q-item-label><q-item-label caption>посилання на публічну перевірку дійсності бланка</q-item-label></q-item-section></q-item>
             <q-item tag="label"><q-item-section avatar><q-toggle v-model="form.reportShowPreviousValues" color="primary" /></q-item-section><q-item-section><q-item-label>Показувати динаміку (попередні значення)</q-item-label><q-item-label caption>відображення попереднього результату та дельта-відхилення</q-item-label></q-item-section></q-item>
           </q-list>
+          <q-select v-model="form.reportLanguage" outlined dense emit-value map-options class="q-mt-sm" label="Мова бланка за замовчуванням" data-testid="settingsReportLanguage"
+            :options="[{ value: 'uk', label: 'Українська' }, { value: 'en', label: 'Англійська' }, { value: 'both', label: 'Двомовний (укр. / англ.)' }]" />
           <q-input v-model="form.reportFooter" outlined dense autogrow label="Нижній колонтитул бланка (підписи, застереження)" class="q-mt-sm" />
         </div>
 
@@ -186,10 +192,10 @@ export default {
     return {
       form: {
         reportFinalEnabled: true, reportPreliminaryEnabled: true, reportCitoEnabled: true,
-        reportShowQr: true, reportShowPreviousValues: true,
+        reportShowQr: true, reportShowPreviousValues: true, reportLanguage: 'uk',
         reportPageSize: 'A4', defaultLabelSize: '30x20', barcodeSymbology: 'Code128',
         messageRetentionDays: 90, connectorLogRetentionDays: 30, labelPrinterPort: 9100,
-        moduleBloodGroupJournal: true, conclusionTemplatesEnabled: true, progressiveRelease: true, resultPublishOn: 'RELEASED'
+        moduleBloodGroupJournal: true, bloodGroupTestCodes: 'BLOOD_ABO', bloodGroupJournalOnlyVerified: false, rhTestCodes: 'RH_FACTOR', misOpenUrlTemplate: '', conclusionTemplatesEnabled: true, progressiveRelease: true, resultPublishOn: 'RELEASED'
       },
       publishOptions: [{ label: 'Виконано (після видачі)', value: 'RELEASED' }, { label: 'Підписано (після підпису КЕП)', value: 'SIGNED' }],
       symbologyOptions: [
@@ -252,6 +258,7 @@ export default {
         const payload = {
           ...this.form,
           criticalEscalationEmployeeId: this.form.criticalEscalationEmployeeId || '',
+          misOpenUrlTemplate: this.form.misOpenUrlTemplate || '',
           reportTemplates: {
             final: !!this.form.reportFinalEnabled,
             preliminary: !!this.form.reportPreliminaryEnabled,

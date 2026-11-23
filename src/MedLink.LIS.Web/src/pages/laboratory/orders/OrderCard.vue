@@ -11,6 +11,10 @@
         <q-badge v-if="order && order.isUrgentCito" color="deep-orange-6" label="CITO" />
       </template>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load"><q-tooltip>Оновити</q-tooltip></q-btn>
+      <span v-if="misLink && misLink.enabled" class="inline-block">
+        <q-btn outline dense color="primary" icon="open_in_new" label="Відкрити в МІС" :disable="!misLink.available" data-testid="orderOpenMis" @click="openInMis" />
+        <q-tooltip v-if="!misLink.available">{{ misLink.reason || 'Немає даних для відкриття в МІС' }}</q-tooltip>
+      </span>
       <q-btn outline dense color="primary" icon="label" label="Етикетки" :disable="!order" @click="openLabels" />
       <q-btn unelevated dense color="primary" icon="print" label="Друк етикетки" :disable="!order" data-testid="printLabelsAgent" @click="printOrderLabels(order.id, { patientName, orderNumber: order.orderNumber })" />
       <q-btn-dropdown v-if="canReadResults" outline dense color="primary" icon="description" :label="`Бланк: ${variantLabel}`" :disable="!order" data-testid="reportVariant">
@@ -19,9 +23,19 @@
             <q-item-section avatar><q-icon :name="v.icon" /></q-item-section>
             <q-item-section><q-item-label>{{ v.label }}</q-item-label><q-item-label caption>{{ v.caption }}</q-item-label></q-item-section>
           </q-item>
+          <q-separator />
+          <q-item v-for="l in reportLangs" :key="l.value" clickable v-close-popup :active="reportLang === l.value" :data-testid="'reportLang-' + l.value" @click="reportLang = l.value; openReport()">
+            <q-item-section avatar><q-icon name="translate" /></q-item-section>
+            <q-item-section><q-item-label>Мова: {{ l.label }}</q-item-label></q-item-section>
+          </q-item>
+          <q-separator />
+          <q-item v-if="order && order.status === 'RELEASED'" clickable v-close-popup data-testid="reportArchive" @click="openArchive">
+            <q-item-section avatar><q-icon name="inventory_2" /></q-item-section>
+            <q-item-section><q-item-label>Архів виданих бланків</q-item-label><q-item-label caption>версії, дублікати, перевірка хешу</q-item-label></q-item-section>
+          </q-item>
         </q-list>
       </q-btn-dropdown>
-      <q-btn v-if="canReadResults" outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" @click="$openApiFile($api.orderReportPdfUrl(order.id, reportVariant))" />
+      <q-btn v-if="canReadResults" outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" @click="$openApiFile($api.orderReportPdfUrl(order.id, reportVariant, reportLang))" />
       <q-btn outline dense color="primary" icon="assignment" label="Направлення" :disable="!order" @click="$openApiFile($api.orderReferralPdfUrl(order.id))" />
       <q-btn-dropdown outline dense color="grey-8" icon="more_horiz" :disable="!order">
         <q-list dense>
@@ -220,7 +234,27 @@
 
     <!-- Діалоги -->
     <labels-dialog v-model="labelsOpen" :labels="labels" :loading="labelsLoading" :order-id="order ? order.id : null" />
-    <html-preview-dialog v-model="reportOpen" :title="order ? `Бланк результатів ${order.orderNumber} — ${variantLabel}` : 'Бланк'" :html="reportHtml" :url="order ? $api.orderReportUrl(order.id, reportVariant) : ''" :pdf-url="order ? $api.orderReportPdfUrl(order.id, reportVariant) : ''" :loading="reportLoading" :error="reportError" @retry="openReport" />
+    <q-dialog v-model="archiveOpen">
+      <q-card style="width: 760px; max-width: 96vw" data-testid="archiveDialog">
+        <q-card-section class="row items-center bg-blue-grey-7 text-white q-py-sm">
+          <div class="text-subtitle1">Архів виданих бланків {{ order && order.orderNumber }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup />
+        </q-card-section>
+        <q-card-section>
+          <q-table :data="archiveRows" :columns="archiveColumns" row-key="id" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" :loading="archiveLoading" no-data-label="Копій ще немає">
+            <template v-slot:body-cell-kind="props"><q-td :props="props"><q-badge :color="props.row.kind === 'AMENDED' ? 'orange-8' : 'positive'" :label="props.row.kind === 'AMENDED' ? 'Виправлений' : 'Перша видача'" /></q-td></template>
+            <template v-slot:body-cell-issuedAt="props"><q-td :props="props">{{ formatDateTime(props.row.issuedAt) }}</q-td></template>
+            <template v-slot:body-cell-hash="props"><q-td :props="props"><span class="text-caption">{{ String(props.row.contentHash).slice(0, 12) }}…</span></q-td></template>
+            <template v-slot:body-cell-actions="props">
+              <q-td :props="props" class="text-right no-wrap">
+                <q-btn v-if="props.row.hasPdf" flat dense size="sm" icon="picture_as_pdf" label="PDF" @click="$openApiFile($api.reportArchivePdfUrl(order.id, props.row.versionNo))" />
+                <q-btn flat dense size="sm" icon="content_copy" label="Дублікат" @click="$openApiFile($api.reportDuplicateUrl(order.id, props.row.versionNo))" />
+              </q-td>
+            </template>
+          </q-table>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
+    <html-preview-dialog v-model="reportOpen" :title="order ? `Бланк результатів ${order.orderNumber} — ${variantLabel}` : 'Бланк'" :html="reportHtml" :url="order ? $api.orderReportUrl(order.id, reportVariant, reportLang) : ''" :pdf-url="order ? $api.orderReportPdfUrl(order.id, reportVariant, reportLang) : ''" :loading="reportLoading" :error="reportError" @retry="openReport" />
     <collect-sample-dialog v-model="collectOpen" :sample="activeSample" :patient-name="patientName" @collected="load" />
     <receive-sample-dialog v-model="receiveOpen" :samples="dialogSamples" @received="load" />
     <reject-sample-dialog v-model="rejectOpen" :samples="dialogSamples" @rejected="load" />
@@ -300,8 +334,21 @@ export default {
   data () {
     return {
       order: null,
+      misLink: null,
       attachments: [],
       transitions: null,
+      reportLang: '',
+      reportLangs: [{ value: '', label: 'за замовчуванням' }, { value: 'uk', label: 'українська' }, { value: 'en', label: 'англійська' }, { value: 'both', label: 'двомовна' }],
+      archiveOpen: false, archiveLoading: false, archiveRows: [],
+      archiveColumns: [
+        { name: 'versionNo', label: 'Версія', field: 'versionNo', align: 'left' },
+        { name: 'kind', label: 'Тип', field: 'kind', align: 'left' },
+        { name: 'issuedAt', label: 'Видано', field: 'issuedAt', align: 'left' },
+        { name: 'issuedBy', label: 'Ким', field: r => r.issuedBy || '—', align: 'left' },
+        { name: 'amendReason', label: 'Причина виправлення', field: r => r.amendReason || '—', align: 'left' },
+        { name: 'hash', label: 'Хеш', align: 'left' },
+        { name: 'actions', label: '', align: 'right' }
+      ],
       reportVariant: 'final',
       reportVariants: [
         { value: 'final', label: 'Остаточний', caption: 'підписаний бланк із QR верифікації', icon: 'verified' },
@@ -385,7 +432,8 @@ export default {
     visibleTestColumns () { return this.canReadResults ? this.testColumns : this.testColumns.filter(c => !['value', 'reference', 'flag', 'delta', 'actions'].includes(c.name)); }
   },
   watch: {
-    currentEmployeeId () { this.loadTransitions(); }
+    currentEmployeeId () { this.loadTransitions(); },
+    '$store.state.context.clinic' () { this.loadMisLink(); }
   },
   created () {
     this.$store.dispatch('dictionaries/loadMany', ['tube-types', 'biomaterials', 'employees', 'departments', 'tests']);
@@ -399,10 +447,22 @@ export default {
     async load () {
       const res = await this.callApi(() => this.$api.getOrder(this.id));
       if (res) this.order = res;
+      this.loadMisLink();
       this.loadTransitions();
       this.loadAudit();
       this.loadJournal();
       this.loadAttachments();
+    },
+    async loadMisLink () {
+      this.misLink = null;
+      const clinic = this.$store.state.context.clinic;
+      if (!this.order || !clinic || !clinic.misOpenEnabled) return;
+      try { this.misLink = await this.$api.orderMisLink(this.order.id); } catch (e) { this.misLink = null; }
+    },
+    openInMis () {
+      const url = this.misLink && this.misLink.available ? this.misLink.url : null;
+      if (!url || !/^https?:\/\//i.test(url)) return;
+      window.open(url, '_blank', 'noopener,noreferrer');
     },
     async loadAttachments () {
       if (!this.order || !this.canReadResults) return;
@@ -554,10 +614,14 @@ export default {
         this.labels = this.asList(res).map(l => ({ patientName: this.patientName, orderNumber: this.order.orderNumber, ...l }));
       } catch (e) { this.notifyError(e); } finally { this.labelsLoading = false; }
     },
+    async openArchive () {
+      this.archiveOpen = true; this.archiveLoading = true;
+      try { this.archiveRows = this.asList(await this.$api.reportArchive(this.order.id)); } catch (e) { this.notifyError(e); } finally { this.archiveLoading = false; }
+    },
     async openReport () {
       this.reportOpen = true; this.reportLoading = true; this.reportError = ''; this.reportHtml = '';
       try {
-        this.reportHtml = await this.$api.orderReportHtml(this.order.id, this.reportVariant);
+        this.reportHtml = await this.$api.orderReportHtml(this.order.id, this.reportVariant, this.reportLang);
       } catch (e) { this.reportError = e.userMessage || 'Не вдалося отримати бланк'; } finally { this.reportLoading = false; }
     },
     editResult (t) { this.activeRow = this.rowForTest(t); this.resultOpen = true; },

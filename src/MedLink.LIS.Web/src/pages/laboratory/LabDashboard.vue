@@ -181,6 +181,13 @@ import apiMixin from '../../mixins/apiMixin';
 import { todayIso } from '../../utils/format';
 import { getOperationAccessLevel } from '../../services/securityService';
 
+function plural (n, forms) {
+  const a = Math.abs(n) % 100; const b = a % 10;
+  if (a > 10 && a < 20) return forms[2];
+  if (b > 1 && b < 5) return forms[1];
+  return b === 1 ? forms[0] : forms[2];
+}
+
 const STAGE_LABELS = {
   order: 'Замовлення',
   collected: 'Забір',
@@ -236,7 +243,8 @@ export default {
         { key: 'cito', label: 'CITO', value: s.cito || 0, hint: 'термінових замовлень', cls: 'kpi-tile--negative', to: { name: 'lab-orders', query: { cito: 'true' } } },
         { key: 'auto', label: 'Автоверифіковано', value: s.autoVerifiedToday || 0, hint: 'сьогодні', cls: 'kpi-tile--positive', to: { name: 'lab-workstation', query: { status: 'AUTO_VERIFIED' } } },
         { key: 'lock', label: 'Lockout ВКЯ', value: this.lockouts.length, hint: 'активних блокувань', cls: 'kpi-tile--warning', to: { name: 'lab-qc', query: { tab: 'lockouts' } } },
-        { key: 'dist', label: 'Направлення МІС до розподілу', value: s.distributionPending || 0, hint: 'направлень чекають розподілу', cls: 'kpi-tile--warning', to: { name: 'lab-incoming-referrals' } }
+        { key: 'dist', label: 'Направлення МІС до розподілу', value: s.distributionPending || 0, hint: 'направлень чекають розподілу', cls: 'kpi-tile--warning', to: { name: 'lab-incoming-referrals' } },
+        { key: 'noeq', label: 'Показники без приладу', value: s.noEquipment || 0, hint: plural(s.noEquipment || 0, ['показник не закріплено', 'показники не закріплено', 'показників не закріплено']), cls: 'kpi-tile--negative', to: { name: 'lab-work' } }
       ];
       return this.canReadResults ? tiles : tiles.filter(t => !['pending', 'review', 'panic', 'auto'].includes(t.key));
     }

@@ -27,6 +27,8 @@ public sealed class ImportRow
 
 public sealed class ImportService
 {
+    public const string ImportCommentPrefix = "Імпорт із файлу";
+
     private readonly LisDbContext _db;
     private readonly IAuditService _audit;
     private readonly ResultPipelineService _pipeline;
@@ -72,7 +74,7 @@ public sealed class ImportService
             try
             {
                 double? numeric = double.TryParse(r.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
-                await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = r.OrderTestId!, NumericValue = numeric, StringValue = numeric.HasValue ? null : r.Value, Unit = r.Unit, AnalyzerFlags = r.Flags, AnalyzerId = analyzerId, Comment = $"Імпорт із файлу {fileName}" });
+                await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = r.OrderTestId!, NumericValue = numeric, StringValue = numeric.HasValue ? null : r.Value, Unit = r.Unit, AnalyzerFlags = r.Flags, AnalyzerId = analyzerId, Comment = $"{ImportCommentPrefix} {fileName}" });
                 r.Status = "APPLIED"; applied++;
             }
             catch (LisException ex) { r.Status = "ERROR"; r.Message = ex.Message; }

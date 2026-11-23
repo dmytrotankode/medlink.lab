@@ -118,6 +118,9 @@ builder.Services.AddScoped<ReagentService>();
 builder.Services.AddScoped<MicrobiologyService>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<ReportTemplateService>();
+builder.Services.AddScoped<BloodGroupJournalService>();
+builder.Services.AddScoped<WorkReportsService>();
 builder.Services.AddScoped<LabelPdfService>();
 builder.Services.AddScoped<ImportService>();
 builder.Services.AddScoped<PatientService>();
@@ -138,11 +141,7 @@ builder.Services.AddScoped<OrderMatrixService>();
 builder.Services.AddScoped<RoutingService>();
 builder.Services.AddScoped<MisCatalogService>();
 builder.Services.AddScoped<MisReferralService>();
-builder.Services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection("MisDelivery").Get<MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions>() ?? new MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions());
-builder.Services.AddHttpClient(MedLink.LIS.Api.Services.Notifications.MisDeliveryEngine.HttpClientName);
-builder.Services.AddSingleton<MedLink.LIS.Api.Services.Notifications.MisDeliveryEngine>();
-builder.Services.AddHostedService<MedLink.LIS.Api.Services.Notifications.MisDeliveryWorker>();
-builder.Services.AddScoped<MedLink.LIS.Api.Services.Notifications.NotificationAdminService>();
+MedLink.LIS.Api.Services.Notifications.NotificationsServiceCollectionExtensions.AddNotificationsAndMisDelivery(builder.Services);
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddSingleton<AnalyzerMessageParserFallback>();
@@ -206,10 +205,14 @@ app.UseMiddleware<CurrentEmployeeMiddleware>();
 app.MapControllers();
 
 // Health
-app.MapGet("/health", async (LisDbContext db, MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions mis) =>
+app.MapGet("/health", async (LisDbContext db, MedLink.LIS.Api.Services.Notifications.NotifyOptions notify, MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions mis) =>
 {
     var ok = await db.Database.CanConnectAsync();
-    var integrations = new { misDelivery = mis.IsConfigured ? "Webhook" : "Disabled" };
+    var integrations = new
+    {
+        notifyEmail = notify.Email.IsConfigured, notifySms = notify.Sms.IsConfigured, notifyViber = notify.Viber.IsConfigured, notifyTelegram = notify.Telegram.IsConfigured,
+        misDelivery = mis.IsConfigured ? "Webhook" : "Disabled"
+    };
     return Results.Json(new { status = ok ? "Healthy" : "Unhealthy", db = ok ? "ok" : "error", version = "4.0.0", utc = DateTime.UtcNow, configWarnings = configWarnings.Select(w => new { w.Code, w.Message }), integrations }, statusCode: ok ? 200 : 503);
 });
 

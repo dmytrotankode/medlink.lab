@@ -227,7 +227,7 @@ public sealed class PortalController : LisControllerBase
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
-        return Ok(await _db.Notifications.AsNoTracking().Where(n => n.PatientId == patientId).OrderByDescending(n => n.CreatedOn).Take(100).ToListAsync());
+        return Ok(await _db.Notifications.AsNoTracking().Where(n => n.PatientId == patientId && n.RecipientType == Services.Notifications.NotifyRecipients.Patient).OrderByDescending(n => n.CreatedOn).Take(100).ToListAsync());
     }
 }
 
