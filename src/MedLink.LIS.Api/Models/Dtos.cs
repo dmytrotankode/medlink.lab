@@ -54,6 +54,12 @@ public sealed class ResultDto
     public string? EnteredById { get; set; }
     public DateTime EnteredAt { get; set; }
     public int Version { get; set; }
+    public bool IsCalculated { get; set; }
+    public string? CalcFormula { get; set; }
+    public double? DilutionFactor { get; set; }
+    public double? RawValue { get; set; }
+    public bool OutOfLinearity { get; set; }
+    public string? ReagentLotNumber { get; set; }
 }
 
 public sealed class OrderTestDto
@@ -262,6 +268,7 @@ public sealed class WorklistRowDto
     public bool IsLockedOut { get; set; }
     public bool IsReflex { get; set; }
     public string? AutoVerifyBlockReason { get; set; }
+    public string? CalibrationWarning { get; set; }
     public DateTime? EnteredAt { get; set; }
     public DateTime? VerifiedAt { get; set; }
     public DateTime OrderDatetime { get; set; }
@@ -271,6 +278,15 @@ public sealed class WorklistRowDto
     public string? RequestingDepartment { get; set; }
     public string? Bed { get; set; }
     public string? PackageCode { get; set; }
+    public bool IsCalculated { get; set; }
+    public string? Formula { get; set; }
+    public int RerunCount { get; set; }
+    public double? DilutionFactor { get; set; }
+    public double? PlannedDilution { get; set; }
+    public bool OutOfLinearity { get; set; }
+    public string? ReagentLotNumber { get; set; }
+    public string? SuggestSampleReject { get; set; }
+    public List<string> Warnings { get; set; } = new();
     public List<AllowedActionDto> AllowedActions { get; set; } = new();
 }
 
@@ -405,6 +421,26 @@ public sealed class ResultInputRequest
     public string? Comment { get; set; }
     public string? Unit { get; set; }
     public string? AnalyzerId { get; set; }
+    public double? DilutionFactor { get; set; }
+    public bool ValueIsFinal { get; set; }
+}
+
+public sealed class RerunRequest
+{
+    public string? Reason { get; set; }
+    public double? DilutionFactor { get; set; }
+}
+
+public sealed class AcceptAttemptRequest
+{
+    public string AttemptId { get; set; } = "";
+    public string? Comment { get; set; }
+}
+
+public sealed class FormulaCheckRequest
+{
+    public string? Code { get; set; }
+    public string? Formula { get; set; }
 }
 
 public sealed class VerifyRequest

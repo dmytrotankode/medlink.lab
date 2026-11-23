@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Core.Common;
@@ -29,10 +30,11 @@ public sealed class ConnectorService
     private readonly ResultPipelineService _pipeline;
     private readonly QcService _qc;
     private readonly IConfiguration _config;
+    private readonly IHttpContextAccessor? _http;
 
-    public ConnectorService(LisDbContext db, IAuditService audit, IRolePolicy policy, ResultPipelineService pipeline, QcService qc, IConfiguration config)
+    public ConnectorService(LisDbContext db, IAuditService audit, IRolePolicy policy, ResultPipelineService pipeline, QcService qc, IConfiguration config, IHttpContextAccessor? http = null)
     {
-        _db = db; _audit = audit; _policy = policy; _pipeline = pipeline; _qc = qc; _config = config;
+        _db = db; _audit = audit; _policy = policy; _pipeline = pipeline; _qc = qc; _config = config; _http = http;
     }
 
     public static string Hash(string apiKey) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(apiKey))).ToLowerInvariant();
@@ -57,7 +59,7 @@ public sealed class ConnectorService
     public async Task<List<object>> ListAsync()
     {
         var items = await _db.Connectors.AsNoTracking().Include(c => c.Analyzers).Where(c => c.RecordState != RecordStates.Deleted).OrderBy(c => c.Name).ToListAsync();
-        return items.Select(ToDto).ToList<object>();
+        return items.Select(c => ToDto(c)).ToList<object>();
     }
 
     public async Task<object> GetAsync(string id) => ToDto(await LoadAsync(id));
@@ -65,16 +67,48 @@ public sealed class ConnectorService
     private async Task<LabConnectorInstallation> LoadAsync(string id) =>
         await _db.Connectors.Include(c => c.Analyzers).ThenInclude(a => a.AnalyzerType).FirstOrDefaultAsync(c => c.Id == id && c.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Коннектор", id);
 
-    private object ToDto(LabConnectorInstallation c) => new
+    private object ToDto(LabConnectorInstallation c, bool revealInstallKey = false) => new
     {
-        c.Id, c.Name, c.HostName, c.OsDescription, c.Version, c.Status, c.InstallKey, c.InstallKeyUsed, hasApiKey = c.ApiKeyHash != null,
+        c.Id, c.Name, c.HostName, c.OsDescription, c.Version, c.Status,
+        installKey = revealInstallKey ? c.InstallKey : null, c.InstallKeyUsed, hasApiKey = c.ApiKeyHash != null,
+        minVersion = MinVersion(), versionOutdated = IsOutdated(c.Version), versionWarning = VersionWarning(c.Version),
         c.LastHeartbeatAt, c.RegisteredAt, c.BufferedCount, c.UptimeSec, c.ConfigVersion, c.PollIntervalSec, c.HeartbeatIntervalSec, c.CreatedOn,
         isOnline = c.LastHeartbeatAt.HasValue && (DateTime.UtcNow - c.LastHeartbeatAt.Value).TotalSeconds < c.HeartbeatIntervalSec * 3,
-        setupCommand = SetupCommand(c), analyzers = c.Analyzers.Select(a => new { a.Id, a.Code, a.Name, a.IsOnline, a.LastMessageAt, a.LastError, typeCode = a.AnalyzerType?.Code }),
+        setupCommand = revealInstallKey ? SetupCommand(c) : null, analyzers = c.Analyzers.Select(a => new { a.Id, a.Code, a.Name, a.IsOnline, a.LastMessageAt, a.LastError, typeCode = a.AnalyzerType?.Code }),
         allowedActions = _policy.AllowedActions(LisEntities.Connector, c.Status), stateMachine = LisStateMachine.Describe(LisEntities.Connector)
     };
 
-    private string PublicBaseUrl() => (_config["Lab:PublicBaseUrl"] ?? "http://localhost:5055").TrimEnd('/');
+    public string MinVersion() => _config["Lab:MinConnectorVersion"] is { Length: > 0 } v ? v : "4.0.0";
+
+    public bool IsOutdated(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return false;
+        return TryParseVersion(version, out var cur) && TryParseVersion(MinVersion(), out var min) && cur < min;
+    }
+
+    public string? VersionWarning(string? version) => IsOutdated(version)
+        ? $"Версія коннектора {version} застаріла. Мінімально підтримувана — {MinVersion()}. Оновіть коннектор на ПК лабораторії."
+        : null;
+
+    private static bool TryParseVersion(string s, out Version v)
+    {
+        var core = new string(s.Trim().TrimStart('v', 'V').TakeWhile(ch => char.IsDigit(ch) || ch == '.').ToArray()).Trim('.');
+        if (core.Length > 0 && !core.Contains('.')) core += ".0";
+        return Version.TryParse(core, out v!);
+    }
+
+    private string PublicBaseUrl()
+    {
+        var cfg = _config["Lab:PublicBaseUrl"];
+        if (!string.IsNullOrWhiteSpace(cfg)) return cfg.TrimEnd('/');
+        var req = _http?.HttpContext?.Request;
+        if (req != null && req.Host.HasValue)
+        {
+            var prefix = req.Headers["X-Forwarded-Prefix"].FirstOrDefault() ?? req.PathBase.Value ?? "";
+            return $"{req.Scheme}://{req.Host}{prefix}".TrimEnd('/');
+        }
+        return "http://localhost:5055";
+    }
     private string SetupCommand(LabConnectorInstallation c) => $"MedLink.LabConnector setup --server {PublicBaseUrl()} --install-key {c.InstallKey} --name \"{c.Name}\"";
 
     public async Task<object> CreateAsync(ConnectorCreateRequest req)
@@ -84,7 +118,7 @@ public sealed class ConnectorService
         _db.Connectors.Add(c);
         _audit.Log("CREATE", "lab_connector_installation", c.Id, null, new { c.Name });
         await _db.SaveChangesAsync();
-        return new { id = c.Id, installKey = c.InstallKey, setupCommand = SetupCommand(c), connector = ToDto(c) };
+        return new { id = c.Id, installKey = c.InstallKey, setupCommand = SetupCommand(c), connector = ToDto(c, revealInstallKey: true) };
     }
 
     public async Task<object> UpdateAsync(string id, ConnectorCreateRequest req)
@@ -110,7 +144,7 @@ public sealed class ConnectorService
         if (action == ConnectorActions.Enable) { c.InstallKey = NewInstallKey(); c.InstallKeyUsed = false; c.ApiKeyHash = null; }
         _audit.Log(action, "lab_connector_installation", c.Id, new { status = before }, new { c.Status });
         await _db.SaveChangesAsync();
-        return ToDto(c);
+        return ToDto(c, revealInstallKey: action == ConnectorActions.Enable && _policy.Can(nameof(ApplicationOperations.ConnectorEnable)));
     }
 
     /// <summary>Перевипуск apiKey: новий ключ повертається один раз; старий — недійсний.</summary>
@@ -221,6 +255,10 @@ $@"MedLink LabConnector — інструкція з встановлення (і
         if (c.InstallKeyUsed || c.Status != LisStateMachine.ConnectorPending)
             throw new ConflictException($"Ключ інсталяції вже використано (статус {c.Status}). Адміністратор може перевипустити ключ (Enable/Rotate key)");
         new SystemRolePolicy().Ensure(LisEntities.Connector, ConnectorActions.Register, c.Status);
+        var claimed = await _db.Connectors.Where(x => x.Id == c.Id && !x.InstallKeyUsed && x.Status == LisStateMachine.ConnectorPending)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.InstallKeyUsed, true));
+        if (claimed == 0)
+            throw new ConflictException("Ключ інсталяції вже використано. Адміністратор може перевипустити ключ (Enable/Rotate key)");
         var apiKey = NewApiKey();
         c.ApiKeyHash = Hash(apiKey);
         c.InstallKeyUsed = true;
@@ -278,7 +316,7 @@ $@"MedLink LabConnector — інструкція з встановлення (і
         var commands = await _db.ConnectorCommands.Where(x => x.ConnectorId == c.Id && !x.IsDelivered).OrderBy(x => x.CreatedOn).ToListAsync();
         foreach (var cmd in commands) { cmd.IsDelivered = true; cmd.DeliveredAt = now; }
         await _db.SaveChangesAsync();
-        return new ConnectorHeartbeatResponse { ServerTimeUtc = now, ConfigVersion = c.ConfigVersion, Commands = commands.Select(x => new ConnectorCommandDto { Type = x.Type, Payload = x.Payload }).ToList() };
+        return new ConnectorHeartbeatResponse { ServerTimeUtc = now, ConfigVersion = c.ConfigVersion, MinVersion = MinVersion(), VersionOutdated = IsOutdated(c.Version), Warning = VersionWarning(c.Version), Commands = commands.Select(x => new ConnectorCommandDto { Type = x.Type, Payload = x.Payload }).ToList() };
     }
 
     public async Task<AnalyzerOrderDto?> OrderByBarcodeAsync(LabConnectorInstallation c, string barcode, string? analyzerId)
@@ -338,11 +376,19 @@ $@"MedLink LabConnector — інструкція з встановлення (і
 
     public async Task<AnalyzerResultsAcceptedDto> AcceptResultsAsync(LabConnectorInstallation c, AnalyzerResultsBatchDto batch)
     {
-        var analyzer = await _db.Analyzers.Include(a => a.ParameterMap).FirstOrDefaultAsync(a => a.Id == batch.AnalyzerId)
+        var analyzer = await _db.Analyzers.Include(a => a.ParameterMap).Include(a => a.AnalyzerType).FirstOrDefaultAsync(a => a.Id == batch.AnalyzerId)
                        ?? throw new ValidationException($"Аналізатор {batch.AnalyzerId} не знайдено");
         if (analyzer.ConnectorId != null && analyzer.ConnectorId != c.Id) throw new ForbiddenConnectorException("Аналізатор належить іншій інсталяції коннектора");
         analyzer.LastMessageAt = DateTime.UtcNow; analyzer.IsOnline = true; analyzer.OfflineSince = null;
+        var since = analyzer.LastMessageAt.Value.AddMinutes(-2);
+        if (!await _db.AnalyzerMessages.AnyAsync(m => m.AnalyzerId == analyzer.Id && m.Direction == "IN" && m.ReceivedAt >= since))
+            _db.AnalyzerMessages.Add(new LabAnalyzerMessage
+            {
+                AnalyzerId = analyzer.Id, Direction = "IN", Protocol = "ASTM", ParsedOk = true, ReceivedAt = analyzer.LastMessageAt.Value, ResultsCount = batch.Results.Count,
+                RawText = $"Прийнято результатів: {batch.Results.Count}" + (string.IsNullOrEmpty(batch.RawMessageId) ? "" : $" (повідомлення {batch.RawMessageId})")
+            });
         var response = new AnalyzerResultsAcceptedDto { Accepted = batch.Results.Count };
+        var byAlternate = new List<string>();
         var clinic = await _db.LabSettingsAsync() ?? new LabSettings();
 
         if (batch.IsQc && !clinic.ModuleQc)
@@ -359,22 +405,29 @@ $@"MedLink LabConnector — інструкція з встановлення (і
             {
                 var lot = item.QcLotNumber ?? item.Barcode;
                 var material = await _db.QcMaterials.Include(m => m.Targets).FirstOrDefaultAsync(m => m.AnalyzerId == analyzer.Id && m.LotNumber == lot && m.IsActive);
-                var testCode = MapTestCode(analyzer, item.AnalyzerCode);
+                var (testCode, usedCode) = MapTestCode(analyzer, item.AnalyzerCode, item.AlternateCode);
                 if (material == null || testCode == null || !material.Targets.Any(t => t.TestCode == testCode) || !TryParse(item.Value, out var qv))
                 { response.Unmatched.Add(new UnmatchedResultDto { Barcode = item.Barcode, AnalyzerCode = item.AnalyzerCode, Reason = material == null ? $"Лот ВКЯ '{lot}' не знайдено" : "Немає цільового значення або нечислове значення" }); continue; }
-                var factor = analyzer.ParameterMap.FirstOrDefault(m => m.AnalyzerCode.Equals(item.AnalyzerCode, StringComparison.OrdinalIgnoreCase));
+                if (usedCode != item.AnalyzerCode) byAlternate.Add($"{item.AnalyzerCode} → {usedCode} ({testCode})");
+                var factor = batch.ValuesConverted ? null : FindMapRow(analyzer, usedCode);
                 var value = factor == null ? qv : qv * factor.Factor + factor.Offset;
                 var r = await _qc.AddResultAsync(new QcResultRequest { QcMaterialId = material.Id, TestCode = testCode, MeasuredValue = value, RunAt = item.MeasuredAt ?? batch.ReceivedAt }, isSystem: true);
                 response.Matched++; response.Created.Add(r.Id);
             }
+            LogAlternateMatches(analyzer, batch, byAlternate);
             await _db.SaveChangesAsync();
             return response;
         }
 
         foreach (var item in batch.Results)
         {
-            var testCode = MapTestCode(analyzer, item.AnalyzerCode);
-            if (testCode == null) { await StoreUnmatched(analyzer, batch, item, response, $"Код приладу '{item.AnalyzerCode}' не зіставлено з тестом"); continue; }
+            var (testCode, usedCode) = MapTestCode(analyzer, item.AnalyzerCode, item.AlternateCode);
+            if (testCode == null)
+            {
+                var alt = string.IsNullOrWhiteSpace(item.AlternateCode) ? "" : $" (запасний код '{item.AlternateCode}' теж)";
+                await StoreUnmatched(analyzer, batch, item, response, $"Код приладу '{item.AnalyzerCode}'{alt} не зіставлено з тестом"); continue;
+            }
+            if (usedCode != item.AnalyzerCode) byAlternate.Add($"{item.AnalyzerCode} → {usedCode} ({testCode})");
             var sample = await _db.Samples.AsNoTracking().FirstOrDefaultAsync(s => s.Barcode == item.Barcode);
             if (sample == null) { await StoreUnmatched(analyzer, batch, item, response, $"Штрихкод '{item.Barcode}' не знайдено"); continue; }
             var clinicRule = await ClinicRuleRejectionAsync(clinic, sample.OrderId);
@@ -382,24 +435,51 @@ $@"MedLink LabConnector — інструкція з встановлення (і
             var test = await _db.OrderTests.Where(t => t.OrderId == sample.OrderId && t.TestCode == testCode && t.Status != OrderTestStatuses.Rejected)
                 .OrderBy(t => t.SampleId == sample.Id ? 0 : 1).ThenBy(t => OrderTestStatuses.VerifiedAny.Contains(t.Status) ? 1 : 0).FirstOrDefaultAsync();
             if (test == null) { await StoreUnmatched(analyzer, batch, item, response, $"У замовленні немає тесту {testCode}"); continue; }
+            if (!string.IsNullOrEmpty(batch.RawMessageId)
+                && await _db.Results.AsNoTracking().AnyAsync(r => r.OrderTestId == test.Id && r.AnalyzerId == analyzer.Id && r.RawMessageId == batch.RawMessageId))
+            { response.Duplicates++; continue; }
             if (OrderTestStatuses.VerifiedAny.Contains(test.Status)) { await StoreUnmatched(analyzer, batch, item, response, $"Тест {testCode} уже верифіковано — повтор потребує RERUN"); continue; }
 
-            var mapRow = analyzer.ParameterMap.FirstOrDefault(m => m.AnalyzerCode.Equals(item.AnalyzerCode, StringComparison.OrdinalIgnoreCase));
+            var mapRow = FindMapRow(analyzer, usedCode);
             double? numeric = null; string? text = null;
-            if (TryParse(item.Value, out var v)) numeric = mapRow == null ? v : v * mapRow.Factor + mapRow.Offset; else text = item.Value;
+            if (TryParse(item.Value, out var v)) numeric = mapRow == null || batch.ValuesConverted ? v : v * mapRow.Factor + mapRow.Offset; else text = item.Value;
             try
             {
                 var row = await _pipeline.ApplyAsync(new ResultEntry
                 {
                     OrderTestId = test.Id, NumericValue = numeric, StringValue = text, Unit = mapRow?.UnitOverride ?? (numeric.HasValue ? null : item.Unit), AnalyzerId = analyzer.Id,
-                    AnalyzerFlags = item.Flags, RawMessageId = batch.RawMessageId, MeasuredAt = item.MeasuredAt, IsSystem = true
+                    AnalyzerFlags = item.Flags, RawMessageId = batch.RawMessageId, MeasuredAt = item.MeasuredAt, IsSystem = true,
+                    ValueIsFinal = true, AboveRange = numeric.HasValue && (item.Value ?? "").TrimStart().StartsWith('>')
                 });
                 response.Matched++; response.Created.Add(row.OrderTestId);
             }
             catch (LisException ex) { await StoreUnmatched(analyzer, batch, item, response, ex.Message); }
         }
+        LogAlternateMatches(analyzer, batch, byAlternate);
         await _db.SaveChangesAsync();
         return response;
+    }
+
+    private static LabAnalyzerParameterMap? FindMapRow(LabAnalyzer analyzer, string code)
+        => analyzer.ParameterMap.FirstOrDefault(m => m.AnalyzerCode.Equals(code, StringComparison.OrdinalIgnoreCase));
+
+    private (string? TestCode, string UsedCode) MapTestCode(LabAnalyzer analyzer, string analyzerCode, string? alternateCode)
+    {
+        var primary = MapTestCode(analyzer, analyzerCode);
+        if (primary != null || string.IsNullOrWhiteSpace(alternateCode)) return (primary, analyzerCode);
+        var alt = MapTestCode(analyzer, alternateCode.Trim());
+        return alt != null ? (alt, alternateCode.Trim()) : (null, analyzerCode);
+    }
+
+    private void LogAlternateMatches(LabAnalyzer analyzer, AnalyzerResultsBatchDto batch, List<string> byAlternate)
+    {
+        if (byAlternate.Count == 0) return;
+        _db.AnalyzerMessages.Add(new LabAnalyzerMessage
+        {
+            AnalyzerId = analyzer.Id, Direction = "SYS", Protocol = analyzer.AnalyzerType?.ExchType ?? "ASTM", ParsedOk = true, ReceivedAt = DateTime.UtcNow, ResultsCount = byAlternate.Count,
+            RawText = $"Основний код приладу не знайдено в parameterMap — зіставлено за запасною мнемонікою: {string.Join("; ", byAlternate)}"
+                      + (string.IsNullOrEmpty(batch.RawMessageId) ? "" : $" (повідомлення {batch.RawMessageId})")
+        });
     }
 
     private async Task<string?> ClinicRuleRejectionAsync(LabSettings clinic, string orderId)
@@ -433,13 +513,15 @@ $@"MedLink LabConnector — інструкція з встановлення (і
 
     private async Task StoreUnmatched(LabAnalyzer analyzer, AnalyzerResultsBatchDto batch, AnalyzerResultItemDto item, AnalyzerResultsAcceptedDto response, string reason)
     {
+        if (!string.IsNullOrEmpty(batch.RawMessageId)
+            && await _db.UnmatchedResults.AnyAsync(u => u.AnalyzerId == analyzer.Id && u.RawMessageId == batch.RawMessageId && u.Barcode == item.Barcode && u.AnalyzerCode == item.AnalyzerCode))
+        { response.Duplicates++; return; }
         _db.UnmatchedResults.Add(new LabUnmatchedResult
         {
             AnalyzerId = analyzer.Id, Barcode = item.Barcode, AnalyzerCode = item.AnalyzerCode, Value = item.Value, Unit = item.Unit, Flags = item.Flags,
             MeasuredAt = item.MeasuredAt, RawMessageId = batch.RawMessageId, Reason = reason, ReceivedAt = batch.ReceivedAt == default ? DateTime.UtcNow : batch.ReceivedAt
         });
         response.Unmatched.Add(new UnmatchedResultDto { Barcode = item.Barcode, AnalyzerCode = item.AnalyzerCode, Reason = reason });
-        await Task.CompletedTask;
     }
 
     public async Task<LabAnalyzerMessage> StoreMessageAsync(LabConnectorInstallation c, AnalyzerMessageLogDto dto)

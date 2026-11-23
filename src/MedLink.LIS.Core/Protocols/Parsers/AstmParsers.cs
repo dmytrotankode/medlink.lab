@@ -268,8 +268,10 @@ public class AstmGenericParser : IAnalyzerMessageParser
         var flags = Flags(r);
         var reference = r.Field(6).Trim();
         var measuredAt = AstmParseHelpers.ParseTimestamp(AstmParseHelpers.FirstNonEmpty(r.Field(13), r.Field(12)));
-        result.AddResult(barcode, code, value, unit, flags, reference, measuredAt);
+        result.AddResult(barcode, code, value, unit, flags, reference, measuredAt, AlternateCode(r, code));
     }
+
+    protected virtual string? AlternateCode(AstmRecord r, string code) => null;
 
     protected virtual string Code(AstmRecord r) => AstmParseHelpers.DefaultCode(r.Field(3));
     protected virtual string Value(AstmRecord r) => r.Field(4).Trim();
@@ -447,6 +449,16 @@ public sealed class AstmMindrayParser : AstmGenericParser
     }
 
     protected override string Value(AstmRecord r) => r.Field(4).Trim().Trim('^').Split('^')[0].Trim();
+
+    protected override string? AlternateCode(AstmRecord r, string code)
+    {
+        foreach (var c in r.Components(3).Select(x => x.Trim()))
+        {
+            if (c.Length == 0 || string.Equals(c, code, StringComparison.OrdinalIgnoreCase) || c == "0" || c.Length == 1) continue;
+            return c;
+        }
+        return null;
+    }
 }
 
 /// <summary>Human HumaStar 100/300: пакетні результати P|n||barcode; R|1|code|…|value (значення у полі 8).</summary>

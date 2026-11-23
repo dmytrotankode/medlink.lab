@@ -67,7 +67,7 @@ export const DICTIONARIES = {
       { name: 'resultType', label: 'Тип результату', type: 'select', options: ['NUMERIC', 'TEXT', 'DROPDOWN', 'CALCULATED'], col: 3, default: 'NUMERIC' },
       { name: 'price', label: 'Ціна, грн', type: 'decimal', col: 3 },
       { name: 'dropdownOptions', label: 'Варіанти (DROPDOWN)', type: 'chips', col: 6, showIf: f => f.resultType === 'DROPDOWN' },
-      { name: 'formula', label: 'Формула (CALCULATED)', type: 'text', col: 6, showIf: f => f.resultType === 'CALCULATED' },
+      { name: 'formula', label: 'Формула (CALCULATED)', type: 'text', col: 6, showIf: f => f.resultType === 'CALCULATED', hint: 'Коди показників, + − * / ^, дужки; ROUND(x; 2), MIN, MAX, ABS, SQRT, POW; вік — AGE, стать — MALE / FEMALE. Десяткова крапка. Напр.: ROUND(CHOL - HDL - TG / 2.2; 2)' },
       { name: 'biomaterialTypeId', label: 'Біоматеріал', type: 'dict', dict: 'biomaterials', col: 6 },
       { name: 'methodId', label: 'Методика', type: 'dict', dict: 'method-types', col: 6 },
       { name: 'tubeTypeId', label: 'Тара (пробірка/контейнер)', type: 'dict', dict: 'tube-types', col: 6 },

@@ -53,10 +53,12 @@ public sealed class ImportService
             var sample = await _db.Samples.AsNoTracking().Include(s => s.Order).ThenInclude(o => o!.Patient).FirstOrDefaultAsync(s => s.Barcode == r.Barcode);
             if (sample == null) { r.Status = "ERROR"; r.Message = "Штрихкод не знайдено"; continue; }
             r.OrderNumber = sample.Order?.OrderNumber; r.PatientName = sample.Order?.Patient?.Caption;
-            var test = await _db.OrderTests.AsNoTracking().Where(t => t.OrderId == sample.OrderId && t.TestCode == r.TestCode.ToUpper() && t.Status != OrderTestStatuses.Rejected)
+            var test = await _db.OrderTests.AsNoTracking().Include(t => t.Test).Where(t => t.OrderId == sample.OrderId && t.TestCode == r.TestCode.ToUpper() && t.Status != OrderTestStatuses.Rejected)
                 .OrderBy(t => t.SampleId == sample.Id ? 0 : 1).FirstOrDefaultAsync();
             if (test == null) { r.Status = "ERROR"; r.Message = $"У замовленні немає тесту {r.TestCode}"; continue; }
             if (OrderTestStatuses.VerifiedAny.Contains(test.Status)) { r.Status = "SKIP"; r.Message = "Тест уже верифіковано"; continue; }
+            var typeError = ValueTypeError(test.Test, r.Value);
+            if (typeError != null) { r.Status = "ERROR"; r.Message = typeError; continue; }
             r.OrderTestId = test.Id;
             r.Status = test.Status is OrderTestStatuses.Resulted or OrderTestStatuses.NeedsReview ? "OVERWRITE" : "READY";
         }
@@ -78,6 +80,27 @@ public sealed class ImportService
         _audit.Log("IMPORT", "lab_test_result", null, null, new { fileName, total = rows.Count, applied });
         await _db.SaveChangesAsync();
         return new { dryRun = false, fileName, total = rows.Count, applied, errors = rows.Count(r => r.Status == "ERROR"), skipped = rows.Count(r => r.Status == "SKIP"), rows };
+    }
+
+    internal static string? ValueTypeError(LabTestDefinition? def, string value)
+    {
+        if (def == null) return null;
+        var v = value.Trim();
+        switch (def.ResultType)
+        {
+            case "CALCULATED":
+                return $"Показник {def.Code} розрахунковий — значення обчислюється автоматично, імпорт неможливий";
+            case "NUMERIC":
+                if (!double.TryParse(v.Replace(',', '.').TrimStart('<', '>', ' '), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) || double.IsNaN(n) || double.IsInfinity(n))
+                    return $"Значення «{v}» не є числом: показник {def.Code} числовий";
+                return null;
+            case "DROPDOWN":
+                if (def.DropdownOptions.Count > 0 && !def.DropdownOptions.Contains(v, StringComparer.OrdinalIgnoreCase))
+                    return $"Значення «{v}» не з переліку показника {def.Code}: {string.Join(", ", def.DropdownOptions)}";
+                return null;
+            default:
+                return null;
+        }
     }
 
     internal static List<ImportRow> ParseCsv(Stream stream)

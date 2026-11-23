@@ -1,5 +1,8 @@
 // UI smoke: усі маршрути відкриваються без помилок JS (працює і з mock API: E2E_MOCK=1, і з реальним).
 const { test, expect } = require('@playwright/test');
+const { signedIn } = require('./stubbedSession');
+
+const SESSION = { rights: { hasFullRights: true, operationRights: {} }, labRole: 'LAB_ADMIN', clinic: { modules: {} }, passThrough: true };
 
 const ROUTES = [
   ['Дашборд', '/laboratory/dashboard', /Дашборд лабораторії/],
@@ -33,6 +36,7 @@ for (const [name, route, heading] of ROUTES) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|status code|net::ERR/.test(m.text())) errors.push(m.text()); });
+    await signedIn(page, SESSION);
     await page.goto(route);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('body')).toContainText(heading);
@@ -40,10 +44,11 @@ for (const [name, route, heading] of ROUTES) {
   });
 }
 
-test('хедер: перемикач «Працюю як…», індикатори шлюзу та паніки', async ({ page }) => {
+test('хедер: користувач, індикатори шлюзу та паніки', async ({ page }) => {
+  await signedIn(page, SESSION);
   await page.goto('/laboratory/dashboard');
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('.header-employee')).toBeVisible();
+  await expect(page.getByTestId('headerUser')).toBeVisible();
   await expect(page.locator('.header-chip').filter({ hasText: /Шлюз/ })).toBeVisible();
   await expect(page.locator('.header-chip').filter({ hasText: /Паніка/ })).toBeVisible();
   await expect(page.locator('.q-drawer').first()).toBeVisible();

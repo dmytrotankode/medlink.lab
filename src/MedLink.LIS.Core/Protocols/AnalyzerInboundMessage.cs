@@ -66,20 +66,42 @@ public sealed class AnalyzerInboundMessage
         return m;
     }
 
-    public void AddResult(string barcode, string code, string value, string? unit = null, string? flags = null, string? referenceText = null, DateTime? measuredAt = null)
+    private bool _warnedMissingBarcode;
+
+    public void AddResult(string barcode, string code, string value, string? unit = null, string? flags = null, string? referenceText = null, DateTime? measuredAt = null, string? alternateCode = null)
     {
-        code = (code ?? "").Trim();
+        code = AnalyzerTextRepair.FixDoubleUtf8((code ?? "").Trim());
         if (code.Length == 0) return;
+        value = AnalyzerTextRepair.FixDoubleUtf8((value ?? "").Trim());
+        if (AnalyzerTextRepair.IsInvalidMeasurement(value))
+        {
+            Warnings.Add($"Недійсне значення приладу ({value}) для показника {code}: результат пропущено");
+            return;
+        }
+        barcode = (barcode ?? "").Trim();
+        if (barcode.Length == 0 && !_warnedMissingBarcode)
+        {
+            _warnedMissingBarcode = true;
+            Warnings.Add("Штрихкод проби відсутній у повідомленні приладу: результат не можна зіставити із замовленням (потрібне ручне зіставлення)");
+        }
+        unit = string.IsNullOrWhiteSpace(unit) ? null : AnalyzerTextRepair.NormalizeUnit(AnalyzerTextRepair.FixDoubleUtf8(unit.Trim()));
         Results.Add(new AnalyzerResultItemDto
         {
-            Barcode = (barcode ?? "").Trim(),
+            Barcode = barcode,
             AnalyzerCode = code,
-            Value = (value ?? "").Trim(),
-            Unit = string.IsNullOrWhiteSpace(unit) ? null : unit.Trim(),
-            Flags = string.IsNullOrWhiteSpace(flags) ? null : flags.Trim(),
-            ReferenceText = string.IsNullOrWhiteSpace(referenceText) ? null : referenceText.Trim(),
+            AlternateCode = AlternateOrNull(code, alternateCode),
+            Value = value,
+            Unit = unit,
+            Flags = string.IsNullOrWhiteSpace(flags) ? null : AnalyzerTextRepair.FixDoubleUtf8(flags.Trim()),
+            ReferenceText = string.IsNullOrWhiteSpace(referenceText) ? null : AnalyzerTextRepair.FixDoubleUtf8(referenceText.Trim()),
             MeasuredAt = measuredAt,
         });
+    }
+
+    private static string? AlternateOrNull(string code, string? alternate)
+    {
+        var alt = AnalyzerTextRepair.FixDoubleUtf8((alternate ?? "").Trim());
+        return alt.Length == 0 || string.Equals(alt, code, StringComparison.OrdinalIgnoreCase) ? null : alt;
     }
 }
 

@@ -84,6 +84,11 @@
           <div v-else @dblclick.stop="startEdit(props.row)">
             <span :class="valueClass(props.row)">{{ displayValue(props.row) }}</span>
             <span class="text-caption text-grey-7 q-ml-xs">{{ props.row.unit }}</span>
+            <q-badge v-if="props.row.isCalculated" outline color="indigo-6" class="q-ml-xs" label="розрах." data-testid="badge-calc"><q-tooltip>Обчислено за формулою: {{ props.row.formula }}</q-tooltip></q-badge>
+            <q-badge v-if="props.row.dilutionFactor > 1" outline color="deep-purple-6" class="q-ml-xs" :label="'1:' + props.row.dilutionFactor" data-testid="badge-dilution"><q-tooltip>Зразок розведено 1:{{ props.row.dilutionFactor }}; результат перераховано на вихідний зразок</q-tooltip></q-badge>
+            <q-badge v-if="props.row.rerunCount > 0 && !props.row.isCalculated" outline color="purple-6" class="q-ml-xs" label="повтор" data-testid="badge-rerun"><q-tooltip>Повторів: {{ props.row.rerunCount }}. Усі вимірювання збережено в історії</q-tooltip></q-badge>
+            <q-badge v-if="props.row.status === 'RERUN' && props.row.plannedDilution > 1" color="deep-purple-6" class="q-ml-xs" :label="'повтор з розведенням 1:' + props.row.plannedDilution" />
+            <q-badge v-if="props.row.outOfLinearity" color="orange-8" class="q-ml-xs" label="поза лінійністю"><q-tooltip>Значення вийшло за лінійний діапазон приладу</q-tooltip></q-badge>
           </div>
         </q-td>
         <q-td key="reference" :props="props">{{ referenceDisplay(props.row) || '—' }}</q-td>
@@ -94,12 +99,10 @@
         </q-td>
         <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /></q-td>
         <q-td key="actions" :props="props" class="text-right no-wrap" @click.stop>
-          <q-btn flat dense round size="sm" icon="edit_note" color="primary" @click="startEdit(props.row)"><q-tooltip>Ввести результат (Enter — зберегти, Esc — скасувати)</q-tooltip></q-btn>
-          <q-btn flat dense round size="sm" icon="how_to_reg" color="green-8" :disable="!['RESULTED', 'NEEDS_REVIEW'].includes(props.row.status)" @click="$emit('verify', props.row)"><q-tooltip>Верифікувати</q-tooltip></q-btn>
-          <q-btn flat dense round size="sm" icon="replay" color="purple-6" @click="$emit('rerun', props.row)"><q-tooltip>Повтор</q-tooltip></q-btn>
-          <q-btn flat dense round size="sm" icon="block" color="negative" @click="$emit('reject', props.row)"><q-tooltip>Відхилити</q-tooltip></q-btn>
-          <q-btn flat dense round size="sm" icon="delete" color="grey-7" :disable="!props.row.resultId && props.row.value === undefined" @click="$emit('delete', props.row)"><q-tooltip>Видалити результат</q-tooltip></q-btn>
-          <q-btn flat dense round size="sm" icon="biotech" color="teal-7" :disable="!props.row.barcode" :to="props.row.barcode ? { name: 'lab-sample-processing', params: { barcode: props.row.barcode } } : undefined"><q-tooltip>Обробка зразка</q-tooltip></q-btn>
+          <span v-for="a in rowActions(props.row)" :key="a.key" class="inline-block">
+            <q-btn flat dense round size="sm" :icon="a.icon" :color="a.color" :disable="a.disabled" :aria-label="a.label" :data-testid="`row-${a.key}`" :to="a.to" @click="a.handler && a.handler()" />
+            <q-tooltip>{{ a.disabled && a.reason ? a.reason : a.label }}</q-tooltip>
+          </span>
         </q-td>
       </q-tr>
     </template>
@@ -109,6 +112,10 @@
 <script>
 import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber, parseDecimal } from '../../../utils/format';
+import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesContext, RERUN_OPERATION, REJECT_OPERATION, DELETE_OPERATION } from '../../../utils/resultRules';
+
+const CLOSED = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED'];
+const CLOSED_REASON = 'Результат верифіковано або відхилено. Для зміни поверніть його в роботу в картці направлення';
 
 export default {
   name: 'WorklistTable',
@@ -145,10 +152,29 @@ export default {
       get () { return this.selected; },
       set (v) { this.$emit('update:selected', v); }
     },
-    tests () { return this.$store.getters['dictionaries/items']('tests'); }
+    tests () { return this.$store.getters['dictionaries/items']('tests'); },
+    rules () { return resultRulesContext(this.$store); }
   },
   methods: {
     referenceDisplay,
+    rowActions (row) {
+      const { rights, role, clinic } = this.rules;
+      const enterReason = CLOSED.includes(row.status) ? CLOSED_REASON : enterBlockReason(row, rights);
+      const verifyRight = verifyBlockReason(rights, role, clinic);
+      const verifyState = ['RESULTED', 'NEEDS_REVIEW'].includes(row.status) ? '' : 'Верифікувати можна показник зі статусом «Є результат» або «Очікує лікаря»';
+      const rerunReason = rightBlockReason(rights, RERUN_OPERATION);
+      const rejectReason = rightBlockReason(rights, REJECT_OPERATION);
+      const delRight = rightBlockReason(rights, DELETE_OPERATION);
+      const delState = (row.resultId || (row.value !== undefined && row.value !== null)) ? '' : 'Результату ще немає';
+      return [
+        { key: 'edit', icon: 'edit_note', color: 'primary', label: 'Ввести результат (Enter — зберегти, Esc — скасувати)', disabled: !!enterReason, reason: enterReason, handler: () => this.startEdit(row) },
+        { key: 'verify', icon: 'how_to_reg', color: 'green-8', label: 'Верифікувати', disabled: !!(verifyRight || verifyState), reason: verifyRight || verifyState, handler: () => this.$emit('verify', row) },
+        { key: 'rerun', icon: 'replay', color: 'purple-6', label: 'Повтор', disabled: !!rerunReason, reason: rerunReason, handler: () => this.$emit('rerun', row) },
+        { key: 'reject', icon: 'block', color: 'negative', label: 'Відхилити', disabled: !!rejectReason, reason: rejectReason, handler: () => this.$emit('reject', row) },
+        { key: 'delete', icon: 'delete', color: 'grey-7', label: 'Видалити результат', disabled: !!(delRight || delState), reason: delRight || delState, handler: () => this.$emit('delete', row) },
+        { key: 'sample', icon: 'biotech', color: 'teal-7', label: 'Обробка зразка', disabled: !row.barcode, reason: 'У показника немає штрихкоду проби', to: row.barcode ? { name: 'lab-sample-processing', params: { barcode: row.barcode } } : undefined }
+      ];
+    },
     rowClass (row) {
       const cls = [];
       if (row.orderTestId === this.selectedId) cls.push('row-selected');
@@ -168,8 +194,14 @@ export default {
       return isNaN(Number(v)) ? v : formatNumber(v);
     },
     startEdit (row) {
-      if (['VERIFIED', 'AUTO_VERIFIED', 'REJECTED'].includes(row.status)) {
-        this.$q.notify({ type: 'info', message: 'Результат верифіковано/відхилено — для зміни скористайтесь «Повернути в роботу» (reopen) у картці замовлення' });
+      if (CLOSED.includes(row.status)) {
+        this.$q.notify({ type: 'info', message: CLOSED_REASON });
+        return;
+      }
+      const reason = enterBlockReason(row, this.rules.rights);
+      if (reason) {
+        this.$emit('select', row);
+        this.$q.notify({ type: 'warning', message: reason, timeout: 5000 });
         return;
       }
       this.editingId = row.orderTestId;
@@ -198,11 +230,12 @@ export default {
       this.saving = true;
       try {
         const res = await this.$api.saveResult(row.orderTestId, body);
+        (res && res.warnings ? res.warnings : []).forEach(m => this.$q.notify({ type: 'warning', message: m, timeout: 8000 }));
         this.$emit('saved', { row, result: res });
         this.editingId = null;
         if (moveNext) {
           const idx = this.rows.findIndex(r => r.orderTestId === row.orderTestId);
-          const next = this.rows.slice(idx + 1).find(r => !['VERIFIED', 'AUTO_VERIFIED', 'REJECTED'].includes(r.status));
+          const next = this.rows.slice(idx + 1).find(r => !CLOSED.includes(r.status) && !enterBlockReason(r, this.rules.rights));
           if (next) this.startEdit(next);
         }
       } catch (e) {

@@ -53,7 +53,7 @@ public sealed class WorklistController : LisControllerBase
     /// <summary>Ручне введення результату: каскад норм → прапорець → delta → reflex → автоверифікація.</summary>
     [HttpPut("results/{orderTestId}")]
     public async Task<IActionResult> Enter(string orderTestId, [FromBody] ResultInputRequest req)
-        => Ok(await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = orderTestId, NumericValue = req.NumericValue, StringValue = req.StringValue, ReportText = req.ReportText, Comment = req.Comment, Unit = req.Unit, AnalyzerId = req.AnalyzerId }));
+        => Ok(await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = orderTestId, NumericValue = req.NumericValue, StringValue = req.StringValue, ReportText = req.ReportText, Comment = req.Comment, Unit = req.Unit, AnalyzerId = req.AnalyzerId, DilutionFactor = req.DilutionFactor, ValueIsFinal = req.ValueIsFinal }));
 
     [HttpGet("results/{orderTestId}")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
@@ -70,7 +70,15 @@ public sealed class WorklistController : LisControllerBase
     public async Task<IActionResult> Reject(string orderTestId, [FromBody] ReasonRequest req) => Ok(await _pipeline.RejectAsync(orderTestId, req.Reason));
 
     [HttpPost("results/{orderTestId}/rerun")]
-    public async Task<IActionResult> Rerun(string orderTestId, [FromBody] ReasonRequest? req) => Ok(await _pipeline.RerunAsync(orderTestId, req?.Reason));
+    public async Task<IActionResult> Rerun(string orderTestId, [FromBody] RerunRequest? req) => Ok(await _pipeline.RerunAsync(orderTestId, req?.Reason, req?.DilutionFactor));
+
+    [HttpGet("results/{orderTestId}/attempts")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public async Task<IActionResult> Attempts(string orderTestId) => Ok(await _pipeline.AttemptsAsync(orderTestId));
+
+    [HttpPost("results/{orderTestId}/accept-attempt")]
+    [OperationRight(nameof(ApplicationOperations.OrderTestAcceptAttempt))]
+    public async Task<IActionResult> AcceptAttempt(string orderTestId, [FromBody] AcceptAttemptRequest req) => Ok(await _pipeline.AcceptAttemptAsync(orderTestId, req.AttemptId, req.Comment));
 
     [HttpPost("results/{orderTestId}/reopen")]
     public async Task<IActionResult> Reopen(string orderTestId, [FromBody] ReasonRequest? req) => Ok(await _pipeline.ReopenAsync(orderTestId, req?.Reason));
@@ -89,6 +97,14 @@ public sealed class WorklistController : LisControllerBase
     [HttpGet("results/{orderTestId}/history")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> History(string orderTestId) => Ok(await _pipeline.HistoryAsync(orderTestId));
+
+    [HttpGet("results/{orderTestId}/calculation")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public async Task<IActionResult> Calculation(string orderTestId) => Ok(await _pipeline.CalculationInfoAsync(orderTestId));
+
+    [HttpPost("orders/{orderId}/recalculate")]
+    [OperationRight(nameof(ApplicationOperations.OrderRecalculate))]
+    public async Task<IActionResult> Recalculate(string orderId) => Ok(new { orderId, warnings = await _pipeline.RecalculateByUserAsync(orderId) });
 
     // ------------------------------------------------------------------ unmatched
     [HttpGet("results/unmatched")]
@@ -202,4 +218,53 @@ public sealed class LockoutCreateRequest
     public string AnalyzerId { get; set; } = "";
     public string? TestCode { get; set; }
     public string Reason { get; set; } = "";
+}
+
+public sealed class CalibrationController : LisControllerBase
+{
+    private readonly CalibrationService _cal;
+    public CalibrationController(CalibrationService cal) => _cal = cal;
+
+    [HttpGet("calibrations")]
+    [OperationRight(nameof(ApplicationOperations.CalibrationsRead))]
+    public async Task<IActionResult> List([FromQuery] string? analyzerId, [FromQuery] string? testCode, [FromQuery] string? status, [FromQuery] DateTime? from, [FromQuery] DateTime? to)
+        => Ok(await _cal.ListAsync(analyzerId, testCode, status, from, to));
+
+    [HttpGet("calibrations/summary")]
+    [OperationRight(nameof(ApplicationOperations.CalibrationsRead))]
+    public async Task<IActionResult> Summary([FromQuery] string? analyzerId) => Ok(await _cal.SummaryAsync(analyzerId));
+
+    [HttpGet("calibrations/check")]
+    [OperationRight(nameof(ApplicationOperations.CalibrationsRead))]
+    public async Task<IActionResult> Check([FromQuery] string analyzerId, [FromQuery] string testCode) => Ok(await _cal.CheckEndpointAsync(analyzerId, testCode));
+
+    [HttpGet("calibrations/{id}")]
+    [OperationRight(nameof(ApplicationOperations.CalibrationsRead))]
+    public async Task<IActionResult> Get(string id) => Ok(await _cal.GetAsync(id));
+
+    [HttpPost("calibrations")]
+    [OperationRight(nameof(ApplicationOperations.CalibrationCreate))]
+    public async Task<IActionResult> Create([FromBody] CalibrationRequest req) => StatusCode(201, await _cal.CreateAsync(req));
+
+    [HttpPut("calibrations/{id}")]
+    [OperationRight(nameof(ApplicationOperations.CalibrationUpdate))]
+    public async Task<IActionResult> Update(string id, [FromBody] CalibrationUpdateRequest req) => Ok(await _cal.UpdateAsync(id, req));
+
+    [HttpDelete("calibrations/{id}")]
+    [OperationRight(nameof(ApplicationOperations.CalibrationDelete))]
+    public async Task<IActionResult> Delete(string id, [FromQuery] string? reason) { await _cal.DeleteAsync(id, reason); return NoContent(); }
+}
+
+public sealed class CriticalAlertsController : LisControllerBase
+{
+    private readonly CriticalAlertService _svc;
+    public CriticalAlertsController(CriticalAlertService svc) => _svc = svc;
+
+    [HttpGet("critical-alerts")]
+    [OperationRight(nameof(ApplicationOperations.CriticalAlertsRead))]
+    public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] DateTime? from, [FromQuery] DateTime? to) => Ok(await _svc.ListAsync(status, from, to));
+
+    [HttpPost("critical-alerts/run")]
+    [OperationRight(nameof(ApplicationOperations.CriticalAlertsRun))]
+    public async Task<IActionResult> Run() => Ok(await _svc.RunNowAsync());
 }

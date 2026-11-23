@@ -112,7 +112,7 @@ public static class LisStateMachine
         new(SampleActions.Uncollect, new[]{ SampleStatuses.Collected }, SampleStatuses.Pending, nameof(ApplicationOperations.SampleUncollect), "Скасувати відмітку забору"),
         new(SampleActions.Dispatch, new[]{ SampleStatuses.Collected }, SampleStatuses.InTransit, nameof(ApplicationOperations.SampleDispatch), "Відправити"),
         new(SampleActions.Receive, new[]{ SampleStatuses.Collected, SampleStatuses.InTransit }, SampleStatuses.Received, nameof(ApplicationOperations.SampleReceive), "Прийняти"),
-        new(SampleActions.Process, new[]{ SampleStatuses.Received }, SampleStatuses.Processing, nameof(ApplicationOperations.SampleProcess), "В обробці (центрифугування/аналіз)"),
+        new(SampleActions.Process, new[]{ SampleStatuses.Received, SampleStatuses.Stored }, SampleStatuses.Processing, nameof(ApplicationOperations.SampleProcess), "В обробці (центрифугування/аналіз)"),
         new(SampleActions.Store, new[]{ SampleStatuses.Received, SampleStatuses.Processing }, SampleStatuses.Stored, nameof(ApplicationOperations.SampleStore), "Розмістити в біобанку"),
         new(SampleActions.Dispose, new[]{ SampleStatuses.Stored, SampleStatuses.Received, SampleStatuses.Processing, SampleStatuses.Rejected }, SampleStatuses.Disposed, nameof(ApplicationOperations.SampleDispose), "Утилізувати"),
         new(SampleActions.Reject, new[]{ SampleStatuses.Collected, SampleStatuses.InTransit, SampleStatuses.Received, SampleStatuses.Processing }, SampleStatuses.Rejected, nameof(ApplicationOperations.SampleReject), "Відбракувати пробірку"),

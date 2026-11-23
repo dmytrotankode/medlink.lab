@@ -38,6 +38,9 @@ public sealed class ConfigStore
     public int ServerConfigVersion { get { lock (_lock) return _server?.ConfigVersion ?? 0; } }
     public DateTime? LastServerSyncAt { get; private set; }
     public string? LastServerError { get; private set; }
+    public string Source { get; private set; } = "none";
+    public string? Notice { get; private set; }
+    private bool _serverFresh;
 
     public event Action? ConfigChanged;
 
@@ -49,6 +52,30 @@ public sealed class ConfigStore
         Rebuild();
         if (_options.CurrentValue.Server.IsConfigured)
             await RefreshFromServerAsync(ct);
+        else UpdateSource("сервер не налаштовано (виконайте setup)");
+    }
+
+    private void UpdateSource(string? serverProblem)
+    {
+        ConnectorConfigDto? server; int locals;
+        lock (_lock) { server = _server; locals = _options.CurrentValue.Analyzers.Count; }
+        if (serverProblem == null && _serverFresh) { Source = "server"; Notice = null; return; }
+        var why = serverProblem ?? "сервер недоступний";
+        if (server != null)
+        {
+            Source = "cache";
+            Notice = $"Офлайн-режим: {why}. Працюємо за кешем конфігурації (config.cache.json, версія {server.ConfigVersion}, аналізаторів {server.Analyzers.Count}); результати накопичуються в офлайн-буфері.";
+        }
+        else if (locals > 0)
+        {
+            Source = "local";
+            Notice = $"Офлайн-режим: {why}. Кешу конфігурації немає — працюють лише локальні аналізатори з appsettings ({locals}).";
+        }
+        else
+        {
+            Source = "none";
+            Notice = $"Офлайн-режим: {why}. Кешу конфігурації немає — сесії приладів не запущено, виконуються лише спроби heartbeat.";
+        }
     }
 
     /// <summary>Завантажує конфігурацію із сервера; при успіху зберігає кеш. Повертає true, якщо версія змінилась.</summary>
@@ -67,6 +94,8 @@ public sealed class ConfigStore
             }
             LastServerSyncAt = DateTime.UtcNow;
             LastServerError = null;
+            _serverFresh = true;
+            UpdateSource(null);
             SaveCache(cfg);
             Rebuild();
             if (changed)
@@ -79,7 +108,9 @@ public sealed class ConfigStore
         catch (Exception ex)
         {
             LastServerError = ex.Message;
-            _logger.LogWarning("Не вдалося отримати конфігурацію із сервера: {Error}. Працюємо за кешем.", ex.Message);
+            _serverFresh = false;
+            UpdateSource("сервер недоступний (" + ex.Message + ")");
+            _logger.LogWarning("Не вдалося отримати конфігурацію із сервера: {Error}. {Notice}", ex.Message, Notice);
             return false;
         }
     }

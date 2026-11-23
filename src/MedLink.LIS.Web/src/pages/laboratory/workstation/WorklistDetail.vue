@@ -52,9 +52,18 @@
           <div v-if="row.verificationComment"><b>Лікар:</b> {{ row.verificationComment }}</div>
         </div>
         <div class="row q-gutter-sm q-mt-md">
-          <q-btn color="primary" icon="edit_note" label="Ввести / змінити" no-caps data-testid="detailEdit" @click="$emit('edit', row)" />
-          <q-btn outline color="green-8" icon="how_to_reg" label="Верифікувати" no-caps :disable="!['RESULTED', 'NEEDS_REVIEW'].includes(row.status)" @click="$emit('verify', row)" />
-          <q-btn outline color="teal-7" icon="verified" label="Автоверифікація" no-caps :disable="row.status !== 'RESULTED'" @click="$emit('autoverify', row)" />
+          <span class="inline-block">
+            <q-btn color="primary" icon="edit_note" label="Ввести / змінити" no-caps data-testid="detailEdit" :disable="!!enterReason" @click="$emit('edit', row)" />
+            <q-tooltip v-if="enterReason">{{ enterReason }}</q-tooltip>
+          </span>
+          <span class="inline-block">
+            <q-btn outline color="green-8" icon="how_to_reg" label="Верифікувати" no-caps data-testid="detailVerify" :disable="!!verifyReason" @click="$emit('verify', row)" />
+            <q-tooltip v-if="verifyReason">{{ verifyReason }}</q-tooltip>
+          </span>
+          <span class="inline-block">
+            <q-btn outline color="teal-7" icon="verified" label="Автоверифікація" no-caps data-testid="detailAutoverify" :disable="!!autoReason" @click="$emit('autoverify', row)" />
+            <q-tooltip v-if="autoReason">{{ autoReason }}</q-tooltip>
+          </span>
           <q-btn flat color="grey-8" icon="history" label="Історія" no-caps @click="$emit('history', row)" />
         </div>
       </div>
@@ -67,6 +76,7 @@ import OrderActionsBar from '../../../components/orders/OrderActionsBar.vue';
 import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber } from '../../../utils/format';
 import { resolveActions, allowedActionsOf } from '../../../utils/orderActions';
+import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesContext, AUTOVERIFY_OPERATION } from '../../../utils/resultRules';
 
 export default {
   name: 'WorklistDetail',
@@ -76,6 +86,20 @@ export default {
     order: { type: Object, default: null }
   },
   computed: {
+    rules () { return resultRulesContext(this.$store); },
+    enterReason () { return this.row ? enterBlockReason(this.row, this.rules.rights) : ''; },
+    verifyReason () {
+      if (!this.row) return '';
+      const byRight = verifyBlockReason(this.rules.rights, this.rules.role, this.rules.clinic);
+      if (byRight) return byRight;
+      return ['RESULTED', 'NEEDS_REVIEW'].includes(this.row.status) ? '' : 'Верифікувати можна показник зі статусом «Є результат» або «Очікує лікаря»';
+    },
+    autoReason () {
+      if (!this.row) return '';
+      const byRight = rightBlockReason(this.rules.rights, AUTOVERIFY_OPERATION);
+      if (byRight) return byRight;
+      return this.row.status === 'RESULTED' ? '' : 'Автоверифікація доступна для показника зі статусом «Є результат»';
+    },
     displayValue () {
       const v = this.row && this.row.value;
       if (v === null || v === undefined || v === '') return '—';

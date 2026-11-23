@@ -225,11 +225,14 @@ public sealed class Hl7MindrayParser : Hl7OruParser
         var code = Code(obx);
         if (code.Length == 0) return;
         var value = Value(obx, valueType);
+        var c1 = obx.Component(3, 1).Trim();
+        var c2 = obx.Component(3, 2).Trim();
+        string? alternate = string.Equals(code, c1, StringComparison.OrdinalIgnoreCase) ? c2 : c1;
         var unit = obx.Component(6, 1).Trim();
         // Mindray C3100 (коагуляція): PT приходить трьома OBX з різними одиницями → PT_s / PT_% / PT_INR
-        if (string.Equals(code, "PT", StringComparison.OrdinalIgnoreCase) && unit.Length > 0) code = $"{code}_{unit}";
+        if (string.Equals(code, "PT", StringComparison.OrdinalIgnoreCase) && unit.Length > 0) { code = $"{code}_{unit}"; alternate = null; }
         if (string.IsNullOrWhiteSpace(value) && valueType is not ("TX" or "ST")) return;
-        result.AddResult(barcode, code, value, unit, obx.Component(8, 1), obx.Value(7), Hl7Parser.ParseTimestamp(obx.Field(14)));
+        result.AddResult(barcode, code, value, unit, obx.Component(8, 1), obx.Value(7), Hl7Parser.ParseTimestamp(obx.Field(14)), alternate);
     }
 
     protected override bool IsQc(Hl7Segment obr)

@@ -21,8 +21,18 @@ using Microsoft.Extensions.Hosting;
 
 namespace MedLink.LIS.Tests.Api;
 
+public sealed class ManualClock : TimeProvider
+{
+    private long _offsetTicks;
+    public TimeSpan Offset => TimeSpan.FromTicks(Interlocked.Read(ref _offsetTicks));
+    public void Advance(TimeSpan by) => Interlocked.Add(ref _offsetTicks, by.Ticks);
+    public void Reset() => Interlocked.Exchange(ref _offsetTicks, 0);
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow + Offset;
+}
+
 public class LisApiFactory : WebApplicationFactory<Program>
 {
+    public ManualClock Clock { get; } = new();
     public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
 
     private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar };
@@ -77,7 +87,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
             ["Lab:SeedDemoData"] = "true",
             ["Lab:PublicBaseUrl"] = "http://localhost:5055",
             ["Logging:LogLevel:Default"] = "Warning"
-        }.Concat(ExtraSettings)));
+        }).AddInMemoryCollection(ExtraSettings));
         builder.ConfigureTestServices(services =>
         {
             services.AddAuthentication(o =>
@@ -88,6 +98,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
             }).AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
             services.AddSingleton<InMemoryDistributedCacheService>();
             services.AddSingleton<IDistributedCacheService>(sp => sp.GetRequiredService<InMemoryDistributedCacheService>());
+            services.AddSingleton<TimeProvider>(Clock);
         });
     }
 
@@ -335,6 +346,8 @@ public class ApiIntegrationTests
         // Видача до верифікації → 409
         await AssertProblem(await doctor.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/release", new { }), HttpStatusCode.Conflict);
 
+        await AssertProblem(await doctor.PostAsJsonAsync($"/api/v1/lab/results/{TestId("K")}/verify", new { comment = "Гіперкаліємія, лікаря повідомлено" }), HttpStatusCode.Conflict);
+        await Json(await doctor.PostAsJsonAsync("/api/v1/lab/panic-calls", new { resultId = kRow["resultId"]!.GetValue<string>(), doctorName = "Іванчук М.П.", phone = "+380501234567", readbackConfirmed = true }));
         var verified = await Json(await doctor.PostAsJsonAsync($"/api/v1/lab/results/{TestId("K")}/verify", new { comment = "Гіперкаліємія, лікаря повідомлено" }));
         Assert.Equal("VERIFIED", verified["status"]!.GetValue<string>());
         var batch = await Json(await doctor.PostAsJsonAsync("/api/v1/lab/results/verify-batch", new { orderTestIds = tests.Select(t => t!["id"]!.GetValue<string>()).ToArray() }));

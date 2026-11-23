@@ -9,6 +9,7 @@ import EmptyState from '../components/common/EmptyState.vue';
 import BarcodeSvg from '../components/common/BarcodeSvg.vue';
 import ConfirmDialog from '../components/common/ConfirmDialog.vue';
 import LoadingBlock from '../components/common/LoadingBlock.vue';
+import RerunDialog from '../components/results/RerunDialog.vue';
 import { formatDate, formatDateTime, formatNumber, formatMoney, formatPercent, formatMinutes } from '../utils/format';
 
 export default ({ Vue }) => {
@@ -20,6 +21,7 @@ export default ({ Vue }) => {
   Vue.component('BarcodeSvg', BarcodeSvg);
   Vue.component('ConfirmDialog', ConfirmDialog);
   Vue.component('LoadingBlock', LoadingBlock);
+  Vue.component('RerunDialog', RerunDialog);
 
   Vue.filter('date', formatDate);
   Vue.filter('datetime', formatDateTime);

@@ -2,8 +2,14 @@
   <div class="analyzers-page" data-testid="analyzersPage">
     <page-header title="Аналізатори та коннектори" icon="fas fa-network-wired" subtitle="Шлюз приладів: інсталяції MedLink LabConnector, аналізатори (ASTM/HL7/TEXT), карти параметрів, симулятор повідомлень" :breadcrumbs="[{ label: 'Аналізатори' }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-      <q-btn outline dense color="primary" icon="router" label="Новий коннектор" data-testid="connectorCreate" @click="connectorOpen = true" />
-      <q-btn unelevated dense color="primary" icon="add" label="Новий аналізатор" data-testid="analyzerCreate" @click="openAnalyzer(null)" />
+      <span class="inline-block">
+        <q-btn outline dense color="primary" icon="router" label="Новий коннектор" data-testid="connectorCreate" :disable="!can.connectorCreate" @click="connectorOpen = true" />
+        <q-tooltip v-if="!can.connectorCreate">{{ noRightHint }}</q-tooltip>
+      </span>
+      <span class="inline-block">
+        <q-btn unelevated dense color="primary" icon="add" label="Новий аналізатор" data-testid="analyzerCreate" :disable="!can.analyzerCreate" @click="openAnalyzer(null)" />
+        <q-tooltip v-if="!can.analyzerCreate">{{ noRightHint }}</q-tooltip>
+      </span>
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -12,17 +18,23 @@
     <div class="medlink-card q-mb-md">
       <div class="medlink-card__title"><span><q-icon name="router" class="q-mr-xs" />Інсталяції коннектора ({{ connectors.length }})</span><span class="text-caption text-grey-6">heartbeat кожні 30 с · буфер офлайн-результатів</span></div>
       <q-table :data="connectors" :columns="connectorColumns" row-key="id" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" :loading="loading" no-data-label="Коннекторів ще немає — створіть інсталяцію та отримайте install key" data-testid="connectorsTable">
-        <template v-slot:body-cell-status="props"><q-td :props="props"><status-chip :value="props.row.status" type="connector" icon /></q-td></template>
+        <template v-slot:body-cell-status="props">
+          <q-td :props="props">
+            <status-chip :value="props.row.status" type="connector" icon />
+            <div v-if="props.row.status === 'PENDING' && !props.row.lastHeartbeatAt" class="text-caption text-grey-7">Ще не підключався до сервера</div>
+          </q-td>
+        </template>
+        <template v-slot:body-cell-version="props"><q-td :props="props" :class="props.row.versionOutdated ? 'text-negative' : ''">{{ props.value }}</q-td></template>
         <template v-slot:body-cell-lastHeartbeatAt="props"><q-td :props="props">{{ props.row.lastHeartbeatAt | datetime }}</q-td></template>
-        <template v-slot:body-cell-analyzers="props"><q-td :props="props">{{ analyzers.filter(a => a.connectorId === props.row.id).map(a => a.code).join(', ') || '—' }}</q-td></template>
+        <template v-slot:body-cell-analyzers="props"><q-td :props="props">{{ analyzers.filter(a => a.connectorId === props.row.id).map(a => a.name).join(', ') || '—' }}</q-td></template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
-            <q-btn flat dense round size="sm" icon="visibility" color="grey-8" @click="openConnectorCard(props.row)"><q-tooltip>Картка / журнал</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="download" color="primary" @click="$openApiFile($api.connectorDownloadUrl(props.row.id), { download: true })"><q-tooltip>Завантажити ZIP (appsettings + інструкція)</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="vpn_key" color="orange-8" @click="rotateKey(props.row)"><q-tooltip>Перевипустити ключ</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="edit" color="primary" @click="editConnector(props.row)" />
-            <q-btn flat dense round size="sm" icon="power_off" color="negative" :disable="props.row.status === 'DISABLED'" @click="disableConnector(props.row)"><q-tooltip>Вимкнути</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteConnector(props.row)" />
+            <q-btn flat dense round size="sm" icon="visibility" color="grey-8" aria-label="Картка та журнал" @click="openConnectorCard(props.row)"><q-tooltip>Картка / журнал</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="download" color="primary" aria-label="Завантажити налаштування" @click="$openApiFile($api.connectorDownloadUrl(props.row.id), { download: true })"><q-tooltip>Завантажити ZIP (appsettings + інструкція)</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="vpn_key" color="orange-8" aria-label="Перевипустити ключ" :disable="!can.connectorRotateKey" @click="rotateKey(props.row)"><q-tooltip>{{ can.connectorRotateKey ? 'Перевипустити ключ' : noRightHint }}</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="edit" color="primary" aria-label="Змінити коннектор" :disable="!can.connectorEdit" @click="editConnector(props.row)"><q-tooltip>{{ can.connectorEdit ? 'Змінити' : noRightHint }}</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="power_off" color="negative" aria-label="Вимкнути коннектор" :disable="props.row.status === 'DISABLED' || !can.connectorDisable" @click="disableConnector(props.row)"><q-tooltip>{{ can.connectorDisable ? 'Вимкнути' : noRightHint }}</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="delete" color="grey-7" aria-label="Видалити коннектор" :disable="!can.connectorDelete" @click="askDeleteConnector(props.row)"><q-tooltip>{{ can.connectorDelete ? 'Видалити' : noRightHint }}</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
@@ -32,25 +44,32 @@
     <div class="medlink-card">
       <div class="medlink-card__title"><span><q-icon name="memory" class="q-mr-xs" />Аналізатори ({{ analyzers.length }})</span><router-link :to="{ name: 'lab-analyzer-messages' }" class="text-primary text-caption">Журнал обміну →</router-link></div>
       <q-table :data="analyzers" :columns="analyzerColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 25 }" :loading="loading" no-data-label="Аналізаторів ще немає" data-testid="analyzersTable" @row-click="(e, row) => openAnalyzerCard(row)" class="cursor-pointer">
-        <template v-slot:body-cell-online="props"><q-td :props="props"><q-badge :color="props.row.isOnline ? 'positive' : 'grey-6'" :label="props.row.isOnline ? 'онлайн' : 'офлайн'" /><q-icon v-if="lockedAnalyzers.has(props.row.id)" name="lock" color="purple-6" class="q-ml-xs"><q-tooltip>Lockout ВКЯ</q-tooltip></q-icon></q-td></template>
+        <template v-slot:body-cell-online="props">
+          <q-td :props="props">
+            <span v-if="isManual(props.row)" class="text-grey-6">—</span>
+            <q-badge v-else :color="onlineState(props.row).color" :label="onlineState(props.row).label" />
+            <q-icon v-if="lockedAnalyzers.has(props.row.id)" name="lock" color="purple-6" class="q-ml-xs"><q-tooltip>Lockout ВКЯ</q-tooltip></q-icon>
+          </q-td>
+        </template>
         <template v-slot:body-cell-type="props"><q-td :props="props">{{ typeName(props.row.analyzerTypeId) }} <q-badge color="teal-7" :label="protocolOf(props.row)" class="q-ml-xs" /></q-td></template>
-        <template v-slot:body-cell-connection="props"><q-td :props="props" class="mono text-caption">{{ connectionText(props.row) }}</q-td></template>
+        <template v-slot:body-cell-connection="props"><q-td :props="props" class="text-caption">{{ connectionText(props.row) }}</q-td></template>
         <template v-slot:body-cell-connector="props"><q-td :props="props">{{ connectorName(props.row.connectorId) }}</q-td></template>
-        <template v-slot:body-cell-lastMessageAt="props"><q-td :props="props">{{ props.row.lastMessageAt | datetime }}<div v-if="props.row.lastError" class="text-caption text-negative ellipsis" style="max-width: 200px">{{ props.row.lastError }}</div></q-td></template>
+        <template v-slot:body-cell-name="props"><q-td :props="props"><span :title="props.row.code">{{ props.row.name }}</span></q-td></template>
+        <template v-slot:body-cell-lastMessageAt="props"><q-td :props="props">{{ isManual(props.row) || connectionText(props.row) === 'Підключення не налаштовано' ? '—' : props.row.lastMessageAt | datetime }}<div v-if="props.row.lastError" class="text-caption text-negative ellipsis" style="max-width: 200px">{{ errorText(props.row) }}<q-tooltip max-width="320px">{{ errorText(props.row) }}</q-tooltip></div></q-td></template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap" @click.stop>
-            <q-btn flat dense round size="sm" icon="science" color="teal-7" @click="openSimulator(props.row)"><q-tooltip>Симулятор повідомлення</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="receipt_long" color="grey-8" @click="openPreview(props.row)"><q-tooltip>Попередній перегляд замовлення для приладу</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="list_alt" color="grey-8" :to="{ name: 'lab-analyzer-messages', query: { analyzerId: props.row.id } }"><q-tooltip>Журнал обміну</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="edit" color="primary" :data-testid="`anEdit-${props.row.code}`" @click="openAnalyzer(props.row)" />
-            <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteAnalyzer(props.row)" />
+            <q-btn flat dense round size="sm" icon="science" color="teal-7" aria-label="Симулятор повідомлення" @click="openSimulator(props.row)"><q-tooltip>Симулятор повідомлення</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="receipt_long" color="grey-8" aria-label="Перегляд замовлення для приладу" @click="openPreview(props.row)"><q-tooltip>Попередній перегляд замовлення для приладу</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="list_alt" color="grey-8" aria-label="Журнал обміну" :to="{ name: 'lab-analyzer-messages', query: { analyzerId: props.row.id } }"><q-tooltip>Журнал обміну</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="edit" color="primary" aria-label="Змінити аналізатор" :disable="!can.analyzerUpdate" :data-testid="`anEdit-${props.row.code}`" @click="openAnalyzer(props.row)"><q-tooltip>{{ can.analyzerUpdate ? 'Змінити' : noRightHint }}</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="delete" color="grey-7" aria-label="Видалити аналізатор" :disable="!can.analyzerDelete" @click="askDeleteAnalyzer(props.row)"><q-tooltip>{{ can.analyzerDelete ? 'Видалити' : noRightHint }}</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
     </div>
 
     <!-- Створення коннектора -->
-    <q-dialog v-model="connectorOpen" persistent>
+    <q-dialog v-model="connectorOpen" no-backdrop-dismiss>
       <q-card style="min-width: 600px; max-width: 96vw" data-testid="connectorDialog">
         <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="router" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ created ? 'Коннектор створено' : 'Нова інсталяція коннектора' }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup @click="created = null" /></q-card-section>
         <q-card-section v-if="!created" class="q-gutter-y-sm">
@@ -75,12 +94,12 @@
     </q-dialog>
 
     <!-- Редагування коннектора -->
-    <q-dialog v-model="connectorEditOpen" persistent>
+    <q-dialog v-model="connectorEditOpen" no-backdrop-dismiss>
       <q-card style="min-width: 480px">
         <q-card-section class="row items-center bg-primary text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">Коннектор</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
           <q-input v-model="connectorForm.name" outlined dense label="Назва" />
-          <q-select v-model="connectorForm.status" outlined dense label="Статус" :options="['PENDING', 'ACTIVE', 'OFFLINE', 'DISABLED']" />
+          <q-select v-model="connectorForm.status" outlined dense label="Статус" :options="connectorStatusOptions" emit-value map-options />
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1"><q-btn flat label="Скасувати" v-close-popup /><q-btn color="primary" label="Зберегти" :loading="saving" @click="saveConnector" /></q-card-actions>
       </q-card>
@@ -92,9 +111,10 @@
         <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">{{ activeConnector && activeConnector.name }}</div><q-space /><status-chip v-if="activeConnector" :value="activeConnector.status" type="connector" /><q-btn flat round dense icon="close" v-close-popup class="q-ml-sm" /></q-card-section>
         <q-card-section v-if="activeConnector">
           <div class="row q-col-gutter-sm text-body2">
-            <div class="col-6">Хост: <b>{{ activeConnector.hostName || '—' }}</b> · версія {{ activeConnector.version || '—' }}</div>
+            <div class="col-6">Хост: <b>{{ activeConnector.hostName || '—' }}</b> · версія {{ activeConnector.version || '—' }}<q-badge v-if="activeConnector.versionOutdated" color="negative" class="q-ml-sm" label="Застаріла версія" /></div>
+            <div v-if="activeConnector.versionOutdated" class="col-12 text-negative">{{ activeConnector.versionWarning }}</div>
             <div class="col-6">Heartbeat: {{ activeConnector.lastHeartbeatAt | datetime }} · буфер: <b>{{ activeConnector.bufferedCount || 0 }}</b></div>
-            <div class="col-12">Аналізатори: {{ analyzers.filter(a => a.connectorId === activeConnector.id).map(a => `${a.name} (${a.code})`).join(', ') || '—' }}</div>
+            <div class="col-12">Аналізатори: {{ analyzers.filter(a => a.connectorId === activeConnector.id).map(a => a.name).join(', ') || '—' }}</div>
           </div>
           <div class="section-title q-mt-md">Журнал коннектора</div>
           <q-table :data="connectorLogs" :columns="logColumns" dense flat row-key="id" :pagination="{ rowsPerPage: 10 }" no-data-label="Записів немає">
@@ -108,20 +128,20 @@
     <!-- Картка аналізатора -->
     <q-dialog v-model="analyzerCardOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
-        <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">{{ activeAnalyzer && activeAnalyzer.name }} <span class="text-grey-4">({{ activeAnalyzer && activeAnalyzer.code }})</span></div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">{{ activeAnalyzer && activeAnalyzer.name }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section v-if="activeAnalyzer">
           <q-markup-table dense flat>
             <tbody>
               <tr><td class="text-grey-7">Модель</td><td>{{ typeName(activeAnalyzer.analyzerTypeId) }} · {{ protocolOf(activeAnalyzer) }}</td></tr>
-              <tr><td class="text-grey-7">Підключення</td><td class="mono">{{ connectionText(activeAnalyzer) }}</td></tr>
+              <tr><td class="text-grey-7">Підключення</td><td>{{ connectionText(activeAnalyzer) }}</td></tr>
               <tr><td class="text-grey-7">Коннектор</td><td>{{ connectorName(activeAnalyzer.connectorId) }}</td></tr>
-              <tr><td class="text-grey-7">Стан</td><td><q-badge :color="activeAnalyzer.isOnline ? 'positive' : 'grey-6'" :label="activeAnalyzer.isOnline ? 'онлайн' : 'офлайн'" /> останнє повідомлення {{ activeAnalyzer.lastMessageAt | datetime }}</td></tr>
+              <tr><td class="text-grey-7">Стан</td><td><q-badge :color="onlineState(activeAnalyzer).color" :label="onlineState(activeAnalyzer).label" /> <template v-if="activeAnalyzer.lastMessageAt">останнє повідомлення {{ activeAnalyzer.lastMessageAt | datetime }}</template></td></tr>
               <tr v-if="activeAnalyzer.lastError"><td class="text-grey-7">Помилка</td><td class="text-negative">{{ activeAnalyzer.lastError }}</td></tr>
               <tr><td class="text-grey-7">Карта параметрів</td><td><q-chip v-for="p in (activeAnalyzer.parameterMap || [])" :key="p.analyzerCode" dense size="sm" color="blue-1" text-color="primary">{{ p.analyzerCode }} → {{ p.testCode }}</q-chip><span v-if="!(activeAnalyzer.parameterMap || []).length" class="text-grey-6">—</span></td></tr>
             </tbody>
           </q-markup-table>
         </q-card-section>
-        <q-card-actions align="right" class="bg-grey-1"><q-btn flat color="teal-7" icon="science" label="Симулятор" @click="analyzerCardOpen = false; openSimulator(activeAnalyzer)" /><q-btn flat color="primary" icon="edit" label="Редагувати" @click="analyzerCardOpen = false; openAnalyzer(activeAnalyzer)" /><q-btn flat label="Закрити" v-close-popup /></q-card-actions>
+        <q-card-actions align="right" class="bg-grey-1"><q-btn flat color="teal-7" icon="science" label="Симулятор" @click="analyzerCardOpen = false; openSimulator(activeAnalyzer)" /><q-btn flat color="primary" icon="edit" label="Редагувати" :disable="!can.analyzerUpdate" @click="analyzerCardOpen = false; openAnalyzer(activeAnalyzer)"><q-tooltip v-if="!can.analyzerUpdate">{{ noRightHint }}</q-tooltip></q-btn><q-btn flat label="Закрити" v-close-popup /></q-card-actions>
       </q-card>
     </q-dialog>
 
@@ -185,6 +205,8 @@
 
 <script>
 import apiMixin from '../../../mixins/apiMixin';
+import { CONNECTOR_STATUS, toOptions } from '../../../utils/statuses';
+import { getOperationAccessLevel } from '../../../services/securityService';
 import AnalyzerFormDialog from './AnalyzerFormDialog.vue';
 import { copyToClipboard } from '../../../utils/format';
 
@@ -194,6 +216,7 @@ export default {
   components: { AnalyzerFormDialog },
   data () {
     return {
+      nowTick: Date.now(), tickTimer: null, noRightHint: 'Недоступно для вашого профілю',
       connectors: [], analyzers: [], connectorLogs: [],
       connectorOpen: false, connectorEditOpen: false, connectorCardOpen: false, analyzerOpen: false, analyzerCardOpen: false, simulatorOpen: false, previewOpen: false, deleteAnalyzerOpen: false, deleteConnectorOpen: false,
       newConnectorName: '', connectorError: '', created: null, connectorForm: {}, saving: false,
@@ -204,7 +227,7 @@ export default {
       connectorColumns: [
         { name: 'name', label: 'Назва', field: 'name', align: 'left' },
         { name: 'hostName', label: 'Хост', field: r => r.hostName || '—', align: 'left' },
-        { name: 'version', label: 'Версія', field: r => r.version || '—', align: 'left' },
+        { name: 'version', label: 'Версія', field: r => (r.version || '—') + (r.versionOutdated ? ' (застаріла, потрібна ' + r.minVersion + '+)' : ''), align: 'left' },
         { name: 'status', label: 'Статус', field: 'status', align: 'left' },
         { name: 'lastHeartbeatAt', label: 'Heartbeat', field: 'lastHeartbeatAt', align: 'left' },
         { name: 'bufferedCount', label: 'Буфер', field: r => r.bufferedCount || 0, align: 'center' },
@@ -213,7 +236,6 @@ export default {
       ],
       analyzerColumns: [
         { name: 'online', label: 'Стан', align: 'left' },
-        { name: 'code', label: 'Код', field: 'code', align: 'left', sortable: true },
         { name: 'name', label: 'Назва', field: 'name', align: 'left', sortable: true },
         { name: 'type', label: 'Модель / протокол', align: 'left' },
         { name: 'connection', label: 'Підключення', align: 'left' },
@@ -230,20 +252,50 @@ export default {
     };
   },
   computed: {
+    rights () { return this.$store.state.context.rights; },
+    can () {
+      const has = op => getOperationAccessLevel(this.rights, op) > 0;
+      return {
+        connectorCreate: has('ConnectorCreate'), connectorEdit: has('ConnectorEdit'), connectorDisable: has('ConnectorDisable'), connectorDelete: has('ConnectorDelete'), connectorRotateKey: has('ConnectorRotateKey'),
+        analyzerCreate: has('AnalyzerCreate'), analyzerUpdate: has('AnalyzerUpdate'), analyzerDelete: has('AnalyzerDelete')
+      };
+    },
+    connectorStatusOptions () { return toOptions(CONNECTOR_STATUS); },
     types () { return this.$store.getters['dictionaries/items']('analyzer-types'); },
     lockedAnalyzers () { return new Set(this.$store.state.laboratory.activeLockouts.map(l => l.analyzerId)); },
     origin () { return window.location.origin; }
   },
-  created () { this.$store.dispatch('dictionaries/load', 'analyzer-types'); this.load(); },
+  created () { this.$store.dispatch('dictionaries/load', 'analyzer-types'); this.load(); this.tickTimer = setInterval(() => { this.nowTick = Date.now(); }, 30000); },
+  beforeDestroy () { if (this.tickTimer) clearInterval(this.tickTimer); },
   methods: {
-    typeName (id) { const t = this.types.find(x => x.id === id); return t ? t.name : (id || '—'); },
-    protocolOf (a) { if (a.protocol) return a.protocol; const t = this.types.find(x => x.id === a.analyzerTypeId); return t ? t.exchType : '—'; },
-    connectorName (id) { const c = this.connectors.find(x => x.id === id); return c ? c.name : (id ? String(id).slice(0, 8) : '—'); },
+    errorText (a) {
+      const e = String(a.lastError || '');
+      if (!/^Немає зв.язку/i.test(e) || !a.lastMessageAt) return e;
+      const min = Math.max(0, Math.round((this.nowTick - new Date(a.lastMessageAt).getTime()) / 60000));
+      const base = e.replace(/\s+\d+\s*(хв|год).*$/i, '');
+      const dur = min >= 120 ? `${Math.floor(min / 60)} год` : `${min} хв`;
+      return `${base} ${dur}`;
+    },
+    typeName (id) { const t = this.types.find(x => x.id === id); return t && t.name ? t.name : 'Не вказано'; },
+    protocolOf (a) { const p = a.protocol || (this.types.find(x => x.id === a.analyzerTypeId) || {}).exchType; return p ? String(p).split('_')[0] : '—'; },
+    isManual (a) { return a.code === 'MANUAL' || /^ручна/i.test(a.name || ''); },
+    onlineState (a) {
+      if (this.connectionText(a) === 'Підключення не налаштовано') return { label: 'Не налаштовано', color: 'grey-5' };
+      const c = a.connectorId ? this.connectors.find(x => x.id === a.connectorId) : null;
+      if (c && c.status !== 'ACTIVE') return { label: 'Коннектор не підключено', color: 'orange-7' };
+      return a.isOnline ? { label: 'Онлайн', color: 'positive' } : { label: 'Не в мережі', color: 'grey-6' };
+    },
+    connectorName (id) { const c = this.connectors.find(x => x.id === id); return c ? c.name : '—'; },
     analyzerName (id) { const a = this.analyzers.find(x => x.id === id); return a ? a.name : (id || ''); },
     connectionText (a) {
-      if (a.connectionMode === 'TCP') return `TCP ${a.isTcpServer ? 'server' : 'client'} ${a.tcpHost || '0.0.0.0'}:${a.tcpPort || ''}`;
-      if (a.connectionMode === 'COM') return `${a.comPort} ${a.baudRate},${a.dataBits || 8},${(a.parity || 'None')[0]},${a.stopBits === 'Two' ? 2 : 1}`;
-      return `FILE ${a.filePath || ''}`;
+      if (this.isManual(a)) return '—';
+      if (a.connectionMode === 'TCP') {
+        if (a.isTcpServer) return a.tcpPort ? `Очікує підключення, порт ${a.tcpPort}` : 'Підключення не налаштовано';
+        const host = a.tcpHost && a.tcpHost !== '0.0.0.0' ? a.tcpHost : '';
+        return host && a.tcpPort ? `TCP/IP: ${host} : ${a.tcpPort}` : 'Підключення не налаштовано';
+      }
+      if (a.connectionMode === 'COM') return a.comPort ? `COM-порт ${a.comPort}, ${a.baudRate} бод` : 'Підключення не налаштовано';
+      return a.filePath ? `Файл: ${a.filePath}` : 'Підключення не налаштовано';
     },
     async load () {
       const results = await Promise.allSettled([this.$api.getConnectors(), this.$api.getAnalyzers()]);
@@ -265,8 +317,11 @@ export default {
       try { const full = await this.$api.getConnector(c.id); this.activeConnector = { ...c, ...full }; } catch (e) { /* ignore */ }
       try { this.connectorLogs = this.asList(await this.$api.connectorLogs(c.id, { pageSize: 50 })); } catch (e) { /* ignore */ }
     },
-    async rotateKey (c) {
-      try { const res = await this.$api.rotateConnectorKey(c.id); this.created = { ...res, id: c.id, installKey: res.installKey || res.apiKey }; this.newConnectorName = c.name; this.connectorOpen = true; } catch (e) { this.notifyError(e); }
+    rotateKey (c) {
+      this.$q.dialog({ title: 'Перевипустити ключ?', message: `Старий ключ коннектора «${c.name}» перестане діяти. Коннектор потрібно буде налаштувати заново з новим ключем.`, cancel: { label: 'Скасувати', flat: true }, ok: { label: 'Перевипустити', color: 'orange-8' }, focus: 'cancel' })
+        .onOk(async () => {
+          try { const res = await this.$api.rotateConnectorKey(c.id); this.created = { ...res, id: c.id, installKey: res.installKey || res.apiKey }; this.newConnectorName = c.name; this.connectorOpen = true; } catch (e) { this.notifyError(e); }
+        });
     },
     async disableConnector (c) { try { await this.$api.disableConnector(c.id); this.notifyOk('Коннектор вимкнено'); this.load(); } catch (e) { this.notifyError(e); } },
     askDeleteConnector (c) { this.activeConnector = c; this.deleteConnectorOpen = true; },

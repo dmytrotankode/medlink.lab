@@ -2,6 +2,10 @@
   <div class="reagents-page" data-testid="reagentsPage">
     <page-header title="Склад реагентів" icon="fas fa-boxes" subtitle="Партії (лоти), терміни придатності, залишки тест-доз, автосписання" :breadcrumbs="[{ label: 'Реагенти' }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
+      <span class="inline-block">
+        <q-btn flat dense color="primary" icon="query_stats" label="Витрати" :disable="!canReport" data-testid="consumptionOpen" @click="openReport" />
+        <q-tooltip v-if="!canReport">Недоступно для вашого профілю</q-tooltip>
+      </span>
       <q-btn unelevated dense color="primary" icon="add" label="Новий лот" data-testid="lotCreate" @click="openLot(null)" />
     </page-header>
 
@@ -68,6 +72,7 @@
             <div class="col-4"><q-input v-model="form.expiryDate" outlined dense type="date" stack-label label="Придатний до *" data-testid="lotExpiry" /></div>
             <div class="col-4"><q-input v-model="form.openedAt" outlined dense type="date" stack-label label="Відкрито" /></div>
             <div class="col-4"><q-input v-model="form.onboardStabilityDays" outlined dense type="number" label="On-board стабільність, дн" /></div>
+            <div class="col-4"><q-input v-model="form.unitsPerTest" outlined dense type="number" min="1" label="Норма витрати на тест" hint="Скільки одиниць лота йде на одне вимірювання" data-testid="lotUnitsPerTest" /></div>
             <div class="col-12"><q-input v-model="form.storageConditions" outlined dense label="Умови зберігання" /></div>
           </div>
           <div v-if="formError" class="text-negative q-mt-sm">{{ formError }}</div>
@@ -86,6 +91,30 @@
           <div v-if="consumeError" class="text-negative">{{ consumeError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1"><q-btn flat label="Скасувати" v-close-popup /><q-btn color="deep-orange-6" icon="check" label="Списати" :loading="saving" :disable="!consumeTests || consumeTests <= 0" data-testid="consumeConfirm" @click="doConsume" /></q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="reportOpen">
+      <q-card style="min-width: 760px; max-width: 96vw" data-testid="consumptionDialog">
+        <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><q-icon name="query_stats" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">Витрати реагентів</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="row q-col-gutter-sm items-center">
+          <div class="col-4"><q-input v-model="reportFrom" outlined dense type="date" stack-label label="З" /></div>
+          <div class="col-4"><q-input v-model="reportTo" outlined dense type="date" stack-label label="До" /></div>
+          <div class="col-4"><q-btn color="primary" icon="refresh" label="Показати" :loading="reportLoading" @click="loadReport" /></div>
+        </q-card-section>
+        <q-card-section v-if="report">
+          <div class="q-mb-sm">Списано: <b>{{ report.totals.units }}</b> · нестача: <b :class="report.totals.shortfall ? 'text-negative' : ''">{{ report.totals.shortfall }}</b> · записів: {{ report.totals.records }}</div>
+          <q-markup-table dense flat>
+            <thead><tr><th class="text-left">Реагент</th><th class="text-left">Лот</th><th class="text-left">Прилад</th><th class="text-left">Показник</th><th class="text-right">Списано</th><th class="text-right">Нестача</th><th class="text-right">Вимірювань</th><th class="text-right">Залишок</th></tr></thead>
+            <tbody>
+              <tr v-for="b in report.byLot" :key="b.lotId" :class="b.belowMinimum ? 'text-negative' : ''">
+                <td>{{ b.reagentName }}</td><td class="mono">{{ b.lotNumber }}</td><td>{{ b.analyzer || '—' }}</td><td>{{ b.testCode || 'усі' }}</td>
+                <td class="text-right">{{ b.units }}</td><td class="text-right">{{ b.shortfall }}</td><td class="text-right">{{ b.runs }}</td><td class="text-right">{{ b.remaining }} <span class="text-caption">/ мін. {{ b.minimum }}</span></td>
+              </tr>
+              <tr v-if="!report.byLot.length"><td colspan="8" class="text-grey-7">За період списань немає</td></tr>
+            </tbody>
+          </q-markup-table>
+        </q-card-section>
       </q-card>
     </q-dialog>
 
@@ -114,6 +143,7 @@
 
 <script>
 import apiMixin from '../../mixins/apiMixin';
+import { getOperationAccessLevel } from '../../services/securityService';
 
 export default {
   name: 'ReagentInventory',
@@ -122,7 +152,7 @@ export default {
     return {
       lots: [], alerts: [], search: '', onlyProblems: false, testFilter: '',
       lotOpen: false, consumeOpen: false, cardOpen: false, deleteOpen: false,
-      reagentItems: [], form: {}, formError: '', saving: false, active: null, consumeTests: 1, consumeError: '',
+      reagentItems: [], form: {}, formError: '', saving: false, reportOpen: false, reportLoading: false, report: null, reportFrom: '', reportTo: '', active: null, consumeTests: 1, consumeError: '',
       columns: [
         { name: 'name', label: 'Реагент', field: 'name', align: 'left', sortable: true },
         { name: 'lotNumber', label: 'Лот', field: 'lotNumber', align: 'left' },
@@ -137,6 +167,7 @@ export default {
     };
   },
   computed: {
+    canReport () { return getOperationAccessLevel(this.$store.state.context.rights, 'ReagentConsumptionRead') > 0; },
     analyzers () { return this.$store.state.laboratory.analyzers; },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
     itemOptions () { return this.reagentItems.map(x => ({ value: x.id, label: x.name + (x.manufacturer ? ' · ' + x.manufacturer : '') })); },
@@ -173,12 +204,12 @@ export default {
     filterTests (val, update) { update(() => { this.testFilter = val || ''; }); },
     openLot (l) {
       this.form = l ? { ...l, expiryDate: (l.expiryDate || '').slice(0, 10), openedAt: (l.openedAt || '').slice(0, 10), testCodes: l.testCodes || (l.testCode ? [l.testCode] : []), remainingTests: this.remaining(l), initialTests: this.initial(l), minimumTests: l.minimumTests || l.minimum || null }
-        : { id: null, reagentItemId: null, name: '', lotNumber: '', manufacturer: '', catalogNumber: '', analyzerId: null, testCodes: [], initialTests: 100, remainingTests: 100, minimumTests: 20, expiryDate: '', openedAt: '', onboardStabilityDays: null, storageConditions: '+2…+8 °C' };
+        : { id: null, reagentItemId: null, name: '', lotNumber: '', manufacturer: '', catalogNumber: '', analyzerId: null, testCodes: [], initialTests: 100, remainingTests: 100, minimumTests: 20, expiryDate: '', openedAt: '', onboardStabilityDays: null, storageConditions: '+2…+8 °C', unitsPerTest: 1 };
       this.formError = ''; this.lotOpen = true;
     },
     async saveLot () {
       this.saving = true; this.formError = '';
-      const body = { ...this.form, initialTests: Number(this.form.initialTests) || 0, remainingTests: Number(this.form.remainingTests) || 0, minimumTests: Number(this.form.minimumTests) || 0, onboardStabilityDays: this.form.onboardStabilityDays ? Number(this.form.onboardStabilityDays) : null, openedAt: this.form.openedAt || null };
+      const body = { ...this.form, initialTests: Number(this.form.initialTests) || 0, remainingTests: Number(this.form.remainingTests) || 0, minimumTests: Number(this.form.minimumTests) || 0, onboardStabilityDays: this.form.onboardStabilityDays ? Number(this.form.onboardStabilityDays) : null, openedAt: this.form.openedAt || null, unitsPerTest: Math.max(1, Number(this.form.unitsPerTest) || 1) };
       delete body.id;
       try {
         if (this.form.id) await this.$api.updateReagentLot(this.form.id, body); else await this.$api.createReagentLot(body);
@@ -188,7 +219,20 @@ export default {
     openConsume (l) { this.active = l; this.consumeTests = 1; this.consumeError = ''; this.consumeOpen = true; },
     async doConsume () {
       this.saving = true; this.consumeError = '';
-      try { await this.$api.consumeReagent(this.active.id, Number(this.consumeTests)); this.notifyOk(`Списано ${this.consumeTests} тест.`); this.consumeOpen = false; this.load(); } catch (e) { this.consumeError = e.userMessage || 'Помилка'; } finally { this.saving = false; }
+      try {
+        const lot = await this.$api.consumeReagent(this.active.id, Number(this.consumeTests));
+        this.notifyOk(`Списано ${this.consumeTests} тест.`);
+        if (lot && lot.warning) this.$q.notify({ type: 'warning', message: lot.warning, timeout: 8000 });
+        this.consumeOpen = false; this.load();
+      } catch (e) { this.consumeError = e.userMessage || 'Помилка'; } finally { this.saving = false; }
+    },
+    openReport () {
+      const d = new Date(); const iso = x => x.toISOString().slice(0, 10);
+      this.reportTo = iso(d); this.reportFrom = iso(new Date(d.getTime() - 30 * 86400000)); this.report = null; this.reportOpen = true; this.loadReport();
+    },
+    async loadReport () {
+      this.reportLoading = true;
+      try { this.report = await this.$api.reagentConsumption({ from: this.reportFrom, to: this.reportTo }); } catch (e) { this.notifyError(e); } finally { this.reportLoading = false; }
     },
     openCard (l) { this.active = l; this.cardOpen = true; },
     askDelete (l) { this.active = l; this.deleteOpen = true; },

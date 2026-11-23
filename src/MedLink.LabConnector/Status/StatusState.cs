@@ -52,6 +52,7 @@ public sealed class StatusSnapshot
 {
     public string Product { get; set; } = "MedLink LIS Analyzer Connector";
     public string Version { get; set; } = "";
+    public string? VersionWarning { get; set; }
     public string ConnectorId { get; set; } = "";
     public string? ConnectorName { get; set; }
     public string HostName { get; set; } = "";
@@ -65,6 +66,9 @@ public sealed class StatusSnapshot
     public DateTime StartedAtUtc { get; set; }
     public long UptimeSec { get; set; }
     public int BufferedCount { get; set; }
+    public int BufferFailedCount { get; set; }
+    public string ConfigSource { get; set; } = "none";
+    public string? ConfigNotice { get; set; }
     public string DataDir { get; set; } = "";
     public List<AnalyzerStatus> Analyzers { get; set; } = new();
     public List<MessageLogEntry> Messages { get; set; } = new();
@@ -81,6 +85,8 @@ public sealed class StatusState
     public bool Online { get; set; }
     public string? LastServerError { get; set; }
     public int BufferedCount { get; set; }
+    public int BufferFailedCount { get; set; }
+    public string? VersionWarning { get; set; }
 
     public IReadOnlyCollection<AnalyzerStatus> Analyzers => _analyzers.Values.Select(a => a.Clone()).OrderBy(a => a.Name).ToList();
 

@@ -29,7 +29,7 @@ export default {
         const info = describeApiError(e);
         if (!silent) this.apiError = info.message;
         if (!info.offline && !silent) {
-          this.$q.notify({ type: 'negative', message: info.message, timeout: 4000 });
+          this.notifyProblem(info);
         }
         if (rethrow) throw e;
         return undefined;
@@ -38,8 +38,19 @@ export default {
       }
     },
     notifyError (e) {
-      const info = describeApiError(e);
-      this.$q.notify({ type: 'negative', message: info.message, timeout: 4000 });
+      this.notifyProblem(describeApiError(e));
+    },
+    notifyProblem (info) {
+      const code = info && info.raw && info.raw.code;
+      const target = {
+        PANIC_CALL_REQUIRED: ['lab-validation', 'Журнал викликів'], CALIBRATION_EXPIRED: ['lab-calibration', 'Журнал калібрувань'],
+        COMPETENCY_EXPIRED: ['lab-quality', 'Допуски персоналу'], COMPETENCY_REQUIRED: ['lab-quality', 'Допуски персоналу']
+      }[code];
+      if (!target) { this.$q.notify({ type: 'negative', message: info.message, timeout: 4000 }); return; }
+      this.$q.notify({
+        type: 'negative', message: info.message, timeout: 12000, multiLine: true,
+        actions: [{ label: target[1], color: 'white', handler: () => { if (this.$router) this.$router.push({ name: target[0] }); } }, { icon: 'close', color: 'white', round: true, dense: true }]
+      });
     },
     notifyOk (message) {
       this.$q.notify({ type: 'positive', message });

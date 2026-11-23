@@ -26,6 +26,15 @@ public class LabCriticalAlert : TenantEntity
     [MaxLength(1024)] public string? Note { get; set; }
 }
 
+public static class CriticalAlertStatuses
+{
+    public const string Open = "OPEN", Escalated = "ESCALATED", Acknowledged = "ACKNOWLEDGED", Closed = "CLOSED";
+    public static string Label(string s) => s switch
+    {
+        Open => "Лікаря сповіщено, чекаємо дзвінка", Escalated => "Ескальовано завідувачу", Acknowledged => "Дзвінок зафіксовано", Closed => "Закрито", _ => s
+    };
+}
+
 [Table("lab_patient_merge")]
 public class LabPatientMerge : TenantEntity
 {

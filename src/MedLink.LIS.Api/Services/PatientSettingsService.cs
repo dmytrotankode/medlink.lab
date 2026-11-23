@@ -116,6 +116,8 @@ public sealed class LabSettingsRequest
     public int? LabelPrinterPort { get; set; }
     public string? LabelPrinterName { get; set; }
     public Dictionary<string, bool>? ReportTemplates { get; set; }
+    public bool? BlockOnExpiredCalibration { get; set; }
+    public int? CalibrationWarnDays { get; set; }
     public Dictionary<string, bool>? Modules { get; set; }
     public bool? AcceptLongBarcodes { get; set; }
     public string? IdentificationScheme { get; set; }
@@ -123,6 +125,11 @@ public sealed class LabSettingsRequest
     public int? ResultAcceptWindowDays { get; set; }
     public bool? LockClosedOrders { get; set; }
     public bool? RequireDoctorVerification { get; set; }
+    public bool? ReagentWriteOff { get; set; }
+    public bool? CriticalNotifyEnabled { get; set; }
+    public int? CriticalEscalationMinutes { get; set; }
+    public string? CriticalEscalationEmployeeId { get; set; }
+    public string? CompetencyCheckMode { get; set; }
     public bool? SimplifiedProcess { get; set; }
     public bool? RequireCollectChecklist { get; set; }
     public bool? ProgressiveRelease { get; set; }
@@ -161,6 +168,8 @@ public sealed class SettingsService
         if (req.ReportFooter != null) s.ReportFooter = req.ReportFooter; if (req.PanicPhone != null) s.PanicPhone = req.PanicPhone;
         if (req.ColdChainMinC.HasValue) s.ColdChainMinC = req.ColdChainMinC.Value; if (req.ColdChainMaxC.HasValue) s.ColdChainMaxC = req.ColdChainMaxC.Value;
         if (req.LabelPrinterHost != null) s.LabelPrinterHost = req.LabelPrinterHost; if (req.LabelPrinterPort.HasValue) s.LabelPrinterPort = req.LabelPrinterPort.Value; if (req.LabelPrinterName != null) s.LabelPrinterName = req.LabelPrinterName;
+        if (req.BlockOnExpiredCalibration.HasValue) s.BlockOnExpiredCalibration = req.BlockOnExpiredCalibration.Value;
+        if (req.CalibrationWarnDays.HasValue) s.CalibrationWarnDays = Math.Clamp(req.CalibrationWarnDays.Value, 0, 90);
         if (req.SimplifiedProcess.HasValue) s.SimplifiedProcess = req.SimplifiedProcess.Value;
         if (req.AcceptLongBarcodes.HasValue && req.AcceptLongBarcodes.Value != s.AcceptLongBarcodes)
         {
@@ -174,6 +183,25 @@ public sealed class SettingsService
         }
         if (req.LockClosedOrders.HasValue) s.LockClosedOrders = req.LockClosedOrders.Value;
         if (req.RequireDoctorVerification.HasValue) s.RequireDoctorVerification = req.RequireDoctorVerification.Value;
+        if (req.ReagentWriteOff.HasValue) s.ReagentWriteOff = req.ReagentWriteOff.Value;
+        if (req.CriticalNotifyEnabled.HasValue) s.CriticalNotifyEnabled = req.CriticalNotifyEnabled.Value;
+        if (req.CriticalEscalationMinutes.HasValue)
+        {
+            if (req.CriticalEscalationMinutes.Value is < 1 or > 1440) throw ValidationException.Field("criticalEscalationMinutes", "Час до ескалації: від 1 до 1440 хвилин");
+            s.CriticalEscalationMinutes = req.CriticalEscalationMinutes.Value;
+        }
+        if (req.CriticalEscalationEmployeeId != null)
+        {
+            var head = req.CriticalEscalationEmployeeId.Trim();
+            if (head.Length > 0 && !await _db.Employees.AnyAsync(e => e.Id == head)) throw ValidationException.Field("criticalEscalationEmployeeId", "Оберіть завідувача КДЛ зі списку співробітників");
+            s.CriticalEscalationEmployeeId = head.Length == 0 ? null : head;
+        }
+        if (req.CompetencyCheckMode != null)
+        {
+            var mode = req.CompetencyCheckMode.Trim().ToUpperInvariant();
+            if (!CompetencyModes.All.Contains(mode)) throw ValidationException.Field("competencyCheckMode", "Перевірка допусків: OFF (не перевіряти), EXPIRED (блокувати прострочені) або STRICT (лише з чинним допуском)");
+            s.CompetencyCheckMode = mode;
+        }
         if (req.RequireCollectChecklist.HasValue) s.RequireCollectChecklist = req.RequireCollectChecklist.Value;
         if (req.ProgressiveRelease.HasValue) s.ProgressiveRelease = req.ProgressiveRelease.Value;
         if (req.ConclusionTemplatesEnabled.HasValue) s.ConclusionTemplatesEnabled = req.ConclusionTemplatesEnabled.Value;

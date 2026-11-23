@@ -29,6 +29,8 @@ public sealed class LisApiClient
         _logger = logger;
     }
 
+    public Func<ServerOptions, HttpClient>? ClientFactory { get; set; }
+
     public bool IsConfigured => _options.CurrentValue.Server.IsConfigured;
     public string? BaseUrl => _options.CurrentValue.Server.BaseUrl;
     public DateTime? LastSuccessAt { get; private set; }
@@ -59,7 +61,7 @@ public sealed class LisApiClient
                 if (_client == null || _clientKey != key)
                 {
                     _client?.Dispose();
-                    _client = CreateClient(s.BaseUrl!, s.ApiKey, s.TimeoutSec, s.AllowInvalidCertificate);
+                    _client = ClientFactory?.Invoke(s) ?? CreateClient(s.BaseUrl!, s.ApiKey, s.TimeoutSec, s.AllowInvalidCertificate);
                     _clientKey = key;
                 }
                 return _client;

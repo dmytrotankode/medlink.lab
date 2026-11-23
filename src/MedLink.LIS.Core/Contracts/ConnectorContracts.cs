@@ -109,6 +109,9 @@ public sealed class ConnectorHeartbeatResponse
 {
     public DateTime ServerTimeUtc { get; set; }
     public int ConfigVersion { get; set; }
+    public string? MinVersion { get; set; }
+    public bool VersionOutdated { get; set; }
+    public string? Warning { get; set; }
     public List<ConnectorCommandDto> Commands { get; set; } = new();
 }
 
@@ -155,6 +158,7 @@ public sealed class AnalyzerResultsBatchDto
     public DateTime ReceivedAt { get; set; }
     public string? RawMessageId { get; set; }
     public bool IsQc { get; set; }
+    public bool ValuesConverted { get; set; }
     public List<AnalyzerResultItemDto> Results { get; set; } = new();
 }
 
@@ -162,6 +166,7 @@ public sealed class AnalyzerResultItemDto
 {
     public string Barcode { get; set; } = "";
     public string AnalyzerCode { get; set; } = "";
+    public string? AlternateCode { get; set; }
     public string Value { get; set; } = "";
     public string? Unit { get; set; }
     public string? Flags { get; set; }
@@ -174,6 +179,7 @@ public sealed class AnalyzerResultsAcceptedDto
 {
     public int Accepted { get; set; }
     public int Matched { get; set; }
+    public int Duplicates { get; set; }
     public List<UnmatchedResultDto> Unmatched { get; set; } = new();
     public List<string> Created { get; set; } = new();
 }

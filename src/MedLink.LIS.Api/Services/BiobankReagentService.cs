@@ -45,6 +45,7 @@ public sealed class ReagentLotRequest
     public DateTime? OpenedAt { get; set; }
     public int? OnboardStabilityDays { get; set; }
     public bool IsActive { get; set; } = true;
+    public int UnitsPerTest { get; set; } = 1;
 }
 
 public sealed class BiobankService
@@ -122,6 +123,7 @@ public sealed class BiobankService
     public async Task<object> CellsAsync(string rackId)
     {
         var rack = await _db.Racks.AsNoTracking().Include(r => r.Cells).ThenInclude(c => c.Sample).ThenInclude(s => s!.Order).ThenInclude(o => o!.Patient)
+            .Include(r => r.Cells).ThenInclude(c => c.Sample).ThenInclude(s => s!.BiomaterialType)
             .FirstOrDefaultAsync(r => r.Id == rackId) ?? throw NotFoundException.For("Штатив", rackId);
         var cells = new List<object>();
         for (var row = 1; row <= rack.RowsCount; row++)
@@ -132,7 +134,8 @@ public sealed class BiobankService
                 {
                     id = c?.Id, rackId, row, col, coordinate = $"{(char)('A' + row - 1)}{col:00}", isOccupied = c?.SampleId != null,
                     sampleId = c?.SampleId, barcode = c?.Barcode, storedAt = c?.StoredAt, expiryAt = c?.ExpiryAt, isExpired = c?.ExpiryAt < DateTime.UtcNow,
-                    patientName = c?.Sample?.Order?.Patient?.Caption, orderNumber = c?.Sample?.Order?.OrderNumber
+                    patientName = c?.Sample?.Order?.Patient?.Caption, orderNumber = c?.Sample?.Order?.OrderNumber,
+                    biomaterialCode = c?.Sample?.BiomaterialType?.Code, biomaterialName = c?.Sample?.BiomaterialType?.Name
                 });
             }
         return new { rack = RackDto(rack), cells };
@@ -160,12 +163,48 @@ public sealed class BiobankService
     public async Task<object> RemoveAsync(string cellId, string reason)
     {
         var cell = await _db.Cells.Include(c => c.Sample).ThenInclude(s => s!.Order).FirstOrDefaultAsync(c => c.Id == cellId) ?? throw NotFoundException.For("Комірка", cellId);
-        if (cell.SampleId == null || cell.IsDisposed) throw new ConflictException("Комірка порожня");
-        cell.IsDisposed = true; cell.DisposedAt = DateTime.UtcNow; cell.DisposalReason = reason;
+        if (cell.SampleId == null || cell.IsDisposed) throw new ConflictException("Комірка порожня — вилучати нічого");
+        if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину списання (потрібна для акта)");
+        if (cell.Sample != null) _policy.Ensure(LisEntities.Sample, SampleActions.Dispose, cell.Sample.Status, $"Пробірка {cell.Barcode}");
+        cell.IsDisposed = true; cell.DisposedAt = DateTime.UtcNow; cell.DisposalReason = reason.Trim();
         if (cell.Sample != null && cell.Sample.Status == SampleStatuses.Stored) cell.Sample.Status = SampleStatuses.Disposed;
         _audit.Log("REMOVE", "lab_archive_cell", cell.Id, new { cell.Barcode }, new { reason });
         await _db.SaveChangesAsync();
-        return new { cell.Id, cell.Barcode, cell.IsDisposed, cell.DisposedAt, cell.DisposalReason };
+        return new { cell.Id, cell.Barcode, cell.IsDisposed, cell.DisposedAt, cell.DisposalReason, actNumber = ActNumber(cell) };
+    }
+
+    private static string ActNumber(LabArchiveCell c) => $"АС-{(c.DisposedAt ?? DateTime.UtcNow):yyyyMMdd}-{c.Barcode}";
+
+    public async Task<object> RetrieveAsync(string cellId, string reason)
+    {
+        var cell = await _db.Cells.Include(c => c.Sample).FirstOrDefaultAsync(c => c.Id == cellId) ?? throw NotFoundException.For("Комірка", cellId);
+        if (cell.SampleId == null || cell.IsDisposed || cell.Sample == null) throw new ConflictException("Комірка порожня — видавати нічого");
+        if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину видачі зразка");
+        _policy.Ensure(LisEntities.Sample, SampleActions.Process, cell.Sample.Status, $"Пробірка {cell.Barcode}");
+        cell.Sample.Status = SampleStatuses.Processing;
+        cell.IsDisposed = true; cell.DisposedAt = DateTime.UtcNow; cell.DisposalReason = "Видано на повтор: " + reason.Trim();
+        _audit.Log("RETRIEVE", "lab_archive_cell", cell.Id, new { cell.Barcode, status = SampleStatuses.Stored }, new { status = SampleStatuses.Processing }, reason);
+        await _db.SaveChangesAsync();
+        return new { cell.Id, cell.Barcode, sampleStatus = cell.Sample.Status, cell.DisposalReason };
+    }
+
+    public async Task<string> DisposalActAsync(string cellId)
+    {
+        var cell = await _db.Cells.AsNoTracking().Include(c => c.Rack).Include(c => c.Sample).ThenInclude(s => s!.Order)
+            .FirstOrDefaultAsync(c => c.Id == cellId) ?? throw NotFoundException.For("Комірка", cellId);
+        if (!cell.IsDisposed || cell.Sample?.Status != SampleStatuses.Disposed) throw new ConflictException("Акт формується лише для списаного зразка");
+        var timeZone = await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync();
+        Func<string, string> h = System.Net.WebUtility.HtmlEncode!;
+        return $"<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><title>Акт списання {h(ActNumber(cell))}</title></head><body style=\"font-family:Arial;font-size:13px;max-width:720px;margin:24px auto\">"
+            + $"<h2>Акт списання біоматеріалу № {h(ActNumber(cell))}</h2>"
+            + $"<p>Дата списання: <b>{cell.DisposedAt?.ToLab(timeZone):dd.MM.yyyy HH:mm}</b></p>"
+            + $"<table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse;width:100%\"><tr><td>Штрихкод пробірки</td><td>{h(cell.Barcode ?? "")}</td></tr>"
+            + $"<tr><td>Замовлення</td><td>{h(cell.Sample?.Order?.OrderNumber ?? "—")}</td></tr>"
+            + $"<tr><td>Місце зберігання</td><td>{h(cell.Rack?.Name ?? "")} ({h(cell.Rack?.Code ?? "")}), комірка {h(cell.Coordinate)}</td></tr>"
+            + $"<tr><td>Зберігався з</td><td>{cell.StoredAt?.ToLab(timeZone):dd.MM.yyyy}</td></tr>"
+            + $"<tr><td>Причина списання</td><td>{h(cell.DisposalReason ?? "")}</td></tr>"
+            + $"<tr><td>Виконав</td><td>{h(_current.FullName ?? _current.EmployeeId)}</td></tr></table>"
+            + "<p style=\"margin-top:40px\">Підпис відповідальної особи: ______________________</p></body></html>";
     }
 
     public async Task<object> UpdateCellAsync(string cellId, DateTime? expiryAt)
@@ -190,13 +229,15 @@ public sealed class BiobankService
     public async Task<object?> SearchAsync(string barcode)
     {
         var cell = await _db.Cells.AsNoTracking().Include(c => c.Rack).Include(c => c.Sample).ThenInclude(s => s!.Order).ThenInclude(o => o!.Patient)
+            .Include(c => c.Sample).ThenInclude(s => s!.BiomaterialType)
             .FirstOrDefaultAsync(c => c.Barcode == barcode && !c.IsDisposed);
         if (cell == null) return null;
         return new
         {
             cell.Id, rackId = cell.RackId, rackCode = cell.Rack?.Code, rackName = cell.Rack?.Name, freezer = cell.Rack?.FreezerName, shelf = cell.Rack?.ShelfNumber, temperature = cell.Rack?.TemperatureCelsius,
             row = cell.RowNum, col = cell.ColNum, coordinate = cell.Coordinate, cell.Barcode, cell.StoredAt, cell.ExpiryAt, isExpired = cell.ExpiryAt < DateTime.UtcNow,
-            patientName = cell.Sample?.Order?.Patient?.Caption, orderNumber = cell.Sample?.Order?.OrderNumber, sampleStatus = cell.Sample?.Status
+            patientName = cell.Sample?.Order?.Patient?.Caption, orderNumber = cell.Sample?.Order?.OrderNumber, sampleStatus = cell.Sample?.Status,
+            biomaterialCode = cell.Sample?.BiomaterialType?.Code, biomaterialName = cell.Sample?.BiomaterialType?.Name
         };
     }
 
@@ -239,7 +280,8 @@ public sealed class ReagentService
         var lot = new LabReagentLot
         {
             AnalyzerId = req.AnalyzerId, ReagentItemId = item?.Id, TestCode = req.TestCode, ReagentName = req.ReagentName, LotNumber = req.LotNumber, Manufacturer = req.Manufacturer, TestsInitial = req.TestsInitial,
-            TestsRemaining = req.TestsRemaining ?? req.TestsInitial, MinimumTests = req.MinimumTests, ExpiryDate = req.ExpiryDate, OpenedAt = req.OpenedAt, OnboardStabilityDays = req.OnboardStabilityDays, IsActive = req.IsActive
+            TestsRemaining = req.TestsRemaining ?? req.TestsInitial, MinimumTests = req.MinimumTests, ExpiryDate = req.ExpiryDate, OpenedAt = req.OpenedAt, OnboardStabilityDays = req.OnboardStabilityDays, IsActive = req.IsActive,
+            UnitsPerTest = Math.Max(1, req.UnitsPerTest)
         };
         _db.ReagentLots.Add(lot);
         _audit.Log("CREATE", "lab_reagent_lot", lot.Id, null, req);
@@ -272,6 +314,7 @@ public sealed class ReagentService
         lot.MinimumTests = req.MinimumTests;
         if (req.ExpiryDate != default) lot.ExpiryDate = req.ExpiryDate;
         lot.OpenedAt = req.OpenedAt ?? lot.OpenedAt; lot.OnboardStabilityDays = req.OnboardStabilityDays ?? lot.OnboardStabilityDays; lot.IsActive = req.IsActive;
+        if (req.UnitsPerTest > 0) lot.UnitsPerTest = req.UnitsPerTest;
         _audit.Log("UPDATE", "lab_reagent_lot", lot.Id, before, req);
         await _db.SaveChangesAsync();
         return lot;
@@ -285,17 +328,60 @@ public sealed class ReagentService
         await _db.SaveChangesAsync();
     }
 
-    public async Task<LabReagentLot> ConsumeAsync(string id, int tests)
+    public async Task<(LabReagentLot Lot, string? Warning, int Shortfall)> ConsumeAsync(string id, int tests)
     {
         if (tests <= 0) throw ValidationException.Field("tests", "Кількість має бути > 0");
         var lot = await _db.ReagentLots.FirstOrDefaultAsync(l => l.Id == id && l.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Лот реагенту", id);
-        if (!lot.IsActive) throw new ConflictException("Лот неактивний");
-        if (lot.TestsRemaining < tests) throw new ConflictException($"Недостатньо реагенту: залишок {lot.TestsRemaining}, потрібно {tests}");
-        lot.TestsRemaining -= tests;
+        if (!lot.IsActive) throw new ConflictException("Лот вимкнено — списання неможливе");
+        if (tests > Math.Max(0, lot.TestsRemaining))
+            throw new ConflictException($"Недостатньо залишку: у лоті {lot.LotNumber} реагенту «{lot.ReagentName}» залишилось {Math.Max(0, lot.TestsRemaining)}, а списується {tests}");
+        var take = tests;
+        var shortfall = 0;
+        lot.TestsRemaining -= take;
         lot.OpenedAt ??= DateTime.UtcNow;
-        _audit.Log("CONSUME", "lab_reagent_lot", lot.Id, null, new { tests, lot.TestsRemaining });
+        var warnings = new List<string>();
+        if (lot.TestsRemaining <= 0) warnings.Add($"Реагент «{lot.ReagentName}» (лот {lot.LotNumber}) вичерпано");
+        else if (lot.TestsRemaining <= lot.MinimumTests) warnings.Add($"Залишок реагенту «{lot.ReagentName}» (лот {lot.LotNumber}) — {lot.TestsRemaining}, мінімум {lot.MinimumTests}");
+        var warning = warnings.Count == 0 ? null : string.Join("; ", warnings);
+        _db.ReagentConsumptions.Add(new LabReagentConsumption { LotId = lot.Id, AnalyzerId = lot.AnalyzerId, TestCode = lot.TestCode, Units = take, Shortfall = shortfall, Kind = "MANUAL", Warning = warning });
+        _audit.Log("CONSUME", "lab_reagent_lot", lot.Id, null, new { tests, consumed = take, shortfall, lot.TestsRemaining });
         await _db.SaveChangesAsync();
-        return lot;
+        return (lot, warning, shortfall);
+    }
+
+    public async Task<object> ConsumptionReportAsync(DateTime? from, DateTime? to, string? lotId, string? analyzerId, string? testCode)
+    {
+        var f = from ?? DateTime.UtcNow.AddDays(-30);
+        var t = to.HasValue ? (to.Value.TimeOfDay == TimeSpan.Zero ? to.Value.Date.AddDays(1) : to.Value) : DateTime.UtcNow.AddMinutes(1);
+        var q = _db.ReagentConsumptions.AsNoTracking().Include(c => c.Lot).ThenInclude(l => l!.Analyzer).Where(c => c.At >= f && c.At < t);
+        if (!string.IsNullOrWhiteSpace(lotId)) q = q.Where(c => c.LotId == lotId);
+        if (!string.IsNullOrWhiteSpace(analyzerId)) q = q.Where(c => c.AnalyzerId == analyzerId);
+        if (!string.IsNullOrWhiteSpace(testCode)) q = q.Where(c => c.TestCode == testCode);
+        var rows = await q.OrderByDescending(c => c.At).ToListAsync();
+        var byLot = rows.GroupBy(c => c.LotId).Select(g =>
+        {
+            var lot = g.First().Lot;
+            return new
+            {
+                lotId = g.Key, reagentName = lot?.ReagentName, lotNumber = lot?.LotNumber, analyzer = lot?.Analyzer?.Name, testCode = lot?.TestCode,
+                units = g.Sum(x => x.Units), shortfall = g.Sum(x => x.Shortfall), runs = g.Count(), auto = g.Count(x => x.Kind != "MANUAL"), manual = g.Count(x => x.Kind == "MANUAL"),
+                remaining = lot?.TestsRemaining, minimum = lot?.MinimumTests, belowMinimum = lot != null && lot.TestsRemaining <= lot.MinimumTests,
+                firstAt = g.Min(x => x.At), lastAt = g.Max(x => x.At)
+            };
+        }).OrderByDescending(x => x.units).ToList();
+        return new
+        {
+            from = f, to = t,
+            totals = new { units = rows.Sum(r => r.Units), shortfall = rows.Sum(r => r.Shortfall), records = rows.Count, lots = byLot.Count },
+            byLot,
+            items = rows.Take(500).Select(c => new { c.Id, c.LotId, lotNumber = c.Lot?.LotNumber, reagentName = c.Lot?.ReagentName, c.OrderTestId, c.ResultId, c.TestCode, c.AnalyzerId, c.Units, c.Shortfall, c.Kind, c.At, c.Warning }).ToList()
+        };
+    }
+
+    public async Task<List<object>> ByResultAsync(string orderTestId)
+    {
+        var rows = await _db.ReagentConsumptions.AsNoTracking().Include(c => c.Lot).Where(c => c.OrderTestId == orderTestId).OrderBy(c => c.At).ToListAsync();
+        return rows.Select(c => (object)new { c.Id, c.LotId, lotNumber = c.Lot?.LotNumber, reagentName = c.Lot?.ReagentName, expiryDate = c.Lot?.ExpiryDate, c.Units, c.Shortfall, c.Kind, c.At, c.Warning }).ToList();
     }
 
     public async Task<List<object>> AlertsAsync()

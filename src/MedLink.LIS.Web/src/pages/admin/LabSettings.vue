@@ -21,6 +21,8 @@
             <div class="col-6"><q-input v-model="form.directorName" outlined dense label="Керівник / завідувач" /></div>
             <div class="col-6"><q-input v-model="form.workingHours" outlined dense label="Графік роботи" /></div>
             <div class="col-12"><q-input v-model="form.panicPhone" outlined dense label="Телефон для панічних сповіщень (черговий лікар)" data-testid="panicPhone"><template v-slot:prepend><q-icon name="call" color="negative" /></template></q-input></div>
+            <div class="col-12 col-md-8"><q-toggle v-model="form.blockOnExpiredCalibration" color="warning" label="Забороняти введення та верифікацію результатів при простроченому калібруванні приладу" data-testid="settingsBlockCalibration" /><div class="text-caption text-grey-7">Якщо вимкнено — лише попередження біля результату, автоверифікація вимикається.</div></div>
+            <div class="col-12 col-md-4"><q-input v-model.number="form.calibrationWarnDays" outlined dense type="number" min="0" max="90" label="Нагадувати про калібрування за, діб" data-testid="settingsCalibWarnDays" /></div>
           </div>
         </div>
 
@@ -82,6 +84,12 @@
             <div class="col-12 col-md-6"><q-input v-model.number="form.resultAcceptWindowDays" outlined dense type="number" min="0" max="365" label="Вікно прийому результатів приладу, діб" hint="0 — без обмеження. Результат до старішого замовлення потрапляє в «Незіставлені»" data-testid="settingsResultWindow" /></div>
             <div class="col-12 col-md-6"><q-toggle v-model="form.lockClosedOrders" color="primary" label="Заборона запису в закриті замовлення" data-testid="settingsLockClosed" /><div class="text-caption text-grey-7">Видане замовлення не повертається в роботу, результати приладу в нього не пишуться.</div></div>
             <div class="col-12"><q-toggle v-model="form.requireDoctorVerification" color="primary" label="Підтвердження лікарем — окремий крок" data-testid="settingsDoctorStep" /><div class="text-caption text-grey-7">Вимкнено — результат підтверджує й лаборант, окремого кроку лікаря-лаборанта немає (затвердження — підписом КЕП).</div></div>
+            <div class="col-12"><q-toggle v-model="form.reagentWriteOff" color="primary" :disable="!form.moduleReagents" label="Автосписання реагентів за результатами приладу" data-testid="settingsReagentWriteOff" /><div class="text-caption text-grey-7">Типово вимкнено. Діє лише з увімкненим модулем «Реагенти».</div></div>
+            <div class="col-12 text-caption text-grey-8 q-mt-xs">Критичні результати й допуски персоналу:</div>
+            <div class="col-12"><q-toggle v-model="form.criticalNotifyEnabled" color="negative" label="Сповіщати лікаря-направника про критичний результат (e-mail / SMS) і ескалювати завідувачу" data-testid="settingsCriticalNotify" /><div class="text-caption text-grey-7">Повідомлення йде через чергу «Сповіщення» без значень і назв показників. Якщо дзвінок лікарю не зафіксовано вчасно — повідомлення завідувачу КДЛ.</div></div>
+            <div class="col-12 col-md-4"><q-input v-model.number="form.criticalEscalationMinutes" outlined dense type="number" min="1" max="1440" :disable="!form.criticalNotifyEnabled" label="Ескалація через, хв" hint="Без зафіксованого дзвінка лікарю" data-testid="settingsCriticalMinutes" /></div>
+            <div class="col-12 col-md-8"><q-select v-model="form.criticalEscalationEmployeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="!form.criticalNotifyEnabled" label="Завідувач КДЛ (кому ескалація)" hint="Не обрано — усім адміністраторам лабораторії" data-testid="settingsCriticalHead" /></div>
+            <div class="col-12"><q-select v-model="form.competencyCheckMode" :options="competencyModes" emit-value map-options outlined dense label="Перевірка допусків при верифікації" hint="Допуски ведуться на екрані «Якість і персонал» → «Допуски персоналу»" data-testid="settingsCompetencyMode" /></div>
             <div class="col-12"><q-toggle v-model="form.requireCollectChecklist" color="primary" label="Чек-лист забору — обов'язковий" data-testid="settingsCollectChecklist" /><div class="text-caption text-grey-7">Вимкнено — забір без чек-листа (як у ХОЦО). Увімкніть для повного процесу.</div></div>
             <div class="col-12"><q-toggle v-model="form.progressiveRelease" color="primary" label="Поступова видача тестів пацієнту" data-testid="settingsProgressiveRelease" /><div class="text-caption text-grey-7">Вимкнено — пацієнт бачить результат лише при «Виконано» (як у ХОЦО).</div></div>
             <div class="col-12"><q-toggle v-model="form.conclusionTemplatesEnabled" color="primary" label="Висновок діагностичного звіту: текст, шаблон, вибір показників" data-testid="settingsConclusionTemplates" /><div class="text-caption text-grey-7">Вимкнено — висновок у звіті ЄСОЗ формується лише автоматично з результатів.</div></div>
@@ -198,11 +206,17 @@ export default {
         { label: 'A5 (компактний бланк)', value: 'A5' }
       ],
       identificationSchemes: [{ value: 'TUBE_UNIQUE', label: 'Унікальний штрихкод на кожну пробірку (типово)' }, { value: 'ORDER_PLUS_SUFFIX', label: 'Штрихкод замовлення + суфікс пробірки' }],
+      competencyModes: [
+        { value: 'OFF', label: 'Не перевіряти' },
+        { value: 'EXPIRED', label: 'Блокувати при простроченому або скасованому допуску' },
+        { value: 'STRICT', label: 'Верифікація лише з чинним допуском до показника (розділу) і приладу' }
+      ],
       demoTools: readDemoFlag(), numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null, clinicProfiles: [], clinicProfileCode: null, applying: false
     };
   },
   computed: {
     me () { return this.$store.getters['context/currentEmployee']; },
+    employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
     canSendMisReferral () { return getOperationAccessLevel(this.$store.state.context.rights, 'MisReferralCreate') > 0; },
     roleLabel () { return ROLE[this.$store.getters['context/currentRole']] || '—'; },
     profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
@@ -236,6 +250,7 @@ export default {
       try {
         const payload = {
           ...this.form,
+          criticalEscalationEmployeeId: this.form.criticalEscalationEmployeeId || '',
           reportTemplates: {
             final: !!this.form.reportFinalEnabled,
             preliminary: !!this.form.reportPreliminaryEnabled,

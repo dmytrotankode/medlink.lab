@@ -62,10 +62,9 @@ public sealed class DemoDataSeeder
         var o1 = await _orders.CreateAsync(new CreateOrderRequest { PatientId = Pat(1), DoctorId = Doctor, DepartmentId = dept, IsUrgentCito = true, ClinicalNotes = "Хронічна хвороба нирок, контроль електролітів", Icd10Code = "N18.3", ProfileIds = { "PROF_BIOCHEM_BASE" }, TestIds = { "K", "NA" } });
         await CollectReceive(o1);
         await Enter(o1, new() { ["GLU"] = 5.4, ["CREAT"] = 168, ["UREA"] = 12.1, ["ALT"] = 28, ["AST"] = 24, ["BIL_TOT"] = 11.2, ["PROT_TOT"] = 71, ["K"] = 6.8, ["NA"] = 134 }, mindray);
-        await VerifyAll(o1, "Критична гіперкаліємія 6.8 ммоль/л — повідомлено лікуючого лікаря телефоном");
+        await VerifyAll(o1, "Критична гіперкаліємія 6.8 ммоль/л — повідомлено лікуючого лікаря телефоном",
+            new PanicCallRequest { DoctorName = "Іванчук М.П. (нефролог)", Phone = "+380501234567", Department = "Нефрологічне відділення", ReadbackConfirmed = true, Comments = "Повідомлено про К 6.8 ммоль/л, призначено ЕКГ та корекцію" });
         o1 = await _orders.ReleaseAsync(o1.Id);
-        var kResult = (await _orders.LoadAsync(o1.Id)).Tests.First(t => t.TestCode == "K").Result!;
-        await _worklist.CreatePanicCallAsync(new PanicCallRequest { ResultId = kResult.Id, DoctorName = "Іванчук М.П. (нефролог)", Phone = "+380501234567", Department = "Нефрологічне відділення", ReadbackConfirmed = true, Comments = "Повідомлено про К 6.8 ммоль/л, призначено ЕКГ та корекцію" });
         await Backdate(o1.Id, hoursAgo: 30);
 
         // 2. Біохімія 5 днів тому (база для delta-check), видано
@@ -187,14 +186,18 @@ public sealed class DemoDataSeeder
         }
     }
 
-    private async Task VerifyAll(OrderDto o, string? criticalComment)
+    private async Task VerifyAll(OrderDto o, string? criticalComment, PanicCallRequest? panicCall = null)
     {
         var doctor = await _db.Employees.AsNoTracking().FirstAsync(e => e.Id == Doctor);
         _current.Set(doctor, Doctor, "seed");
         _db.CurrentUserId = Doctor;
         var order = await _orders.LoadAsync(o.Id);
         foreach (var t in order.Tests.Where(t => t.Status is OrderTestStatuses.Resulted or OrderTestStatuses.NeedsReview))
+        {
+            if (panicCall != null && t.Result != null && Core.Clinical.ResultFlags.IsCritical(t.Result.Flag))
+                await _worklist.CreatePanicCallAsync(new PanicCallRequest { ResultId = t.Result.Id, DoctorName = panicCall.DoctorName, Phone = panicCall.Phone, Department = panicCall.Department, ReadbackConfirmed = panicCall.ReadbackConfirmed, Comments = panicCall.Comments });
             await _pipeline.VerifyAsync(t.Id, new VerifyRequest { Comment = Core.Clinical.ResultFlags.IsCritical(t.Result?.Flag) ? criticalComment ?? "Критичне значення підтверджено" : null });
+        }
         var admin = await _db.Employees.AsNoTracking().FirstAsync(e => e.Id == Admin);
         _current.Set(admin, Admin, "seed");
         _db.CurrentUserId = Admin;

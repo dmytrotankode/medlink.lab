@@ -727,6 +727,84 @@ public static class ApplicationOperations
     [Display(Name = "Оплата: Попередній розрахунок вартості", Description = "Оплата: Попередній розрахунок вартості")]
     public static readonly string BillingQuote = "Оплата: Попередній розрахунок вартості";
 
+    [Display(Name = "Замовлення: Перерахувати розрахункові показники", Description = "Замовлення: Перерахувати розрахункові показники")]
+    public static readonly string OrderRecalculate = "Замовлення: Перерахувати розрахункові показники";
+
+    [Display(Name = "Тест: Прийняти спробу вимірювання", Description = "Тест: Прийняти спробу вимірювання")]
+    public static readonly string OrderTestAcceptAttempt = "Тест: Прийняти спробу вимірювання";
+
+    [Display(Name = "Перегляд журналу калібрувань", Description = "Перегляд журналу калібрувань")]
+    public static readonly string CalibrationsRead = "Перегляд журналу калібрувань";
+
+    [Display(Name = "Калібрування: Додати запис", Description = "Калібрування: Додати запис")]
+    public static readonly string CalibrationCreate = "Калібрування: Додати запис";
+
+    [Display(Name = "Калібрування: Редагувати запис", Description = "Калібрування: Редагувати запис")]
+    public static readonly string CalibrationUpdate = "Калібрування: Редагувати запис";
+
+    [Display(Name = "Калібрування: Видалити запис", Description = "Калібрування: Видалити запис")]
+    public static readonly string CalibrationDelete = "Калібрування: Видалити запис";
+
+    [Display(Name = "Перегляд журналу критичних результатів", Description = "Перегляд журналу критичних результатів")]
+    public static readonly string CriticalAlertsRead = "Перегляд журналу критичних результатів";
+
+    [Display(Name = "Критичні результати: Обробити зараз", Description = "Критичні результати: Обробити зараз")]
+    public static readonly string CriticalAlertsRun = "Критичні результати: Обробити зараз";
+
+    [Display(Name = "Перегляд дублікатів пацієнтів", Description = "Перегляд дублікатів пацієнтів")]
+    public static readonly string PatientDuplicatesRead = "Перегляд дублікатів пацієнтів";
+
+    [Display(Name = "Перегляд згод пацієнта", Description = "Перегляд згод пацієнта")]
+    public static readonly string PatientConsentsRead = "Перегляд згод пацієнта";
+
+    [Display(Name = "Пацієнт: Змінити згоду", Description = "Пацієнт: Змінити згоду")]
+    public static readonly string PatientConsentSet = "Пацієнт: Змінити згоду";
+
+    [Display(Name = "Перегляд реєстру СОП", Description = "Перегляд реєстру СОП")]
+    public static readonly string SopsRead = "Перегляд реєстру СОП";
+
+    [Display(Name = "СОП: Додати версію", Description = "СОП: Додати версію")]
+    public static readonly string SopCreate = "СОП: Додати версію";
+
+    [Display(Name = "СОП: Ввести в дію", Description = "СОП: Ввести в дію")]
+    public static readonly string SopActivate = "СОП: Ввести в дію";
+
+    [Display(Name = "Перегляд чинних СОП екрана", Description = "Перегляд чинних СОП екрана")]
+    public static readonly string SopsForScreenRead = "Перегляд чинних СОП екрана";
+
+    [Display(Name = "СОП: Ознайомитися", Description = "СОП: Ознайомитися")]
+    public static readonly string SopAcknowledge = "СОП: Ознайомитися";
+
+    [Display(Name = "Перегляд журналу ознайомлень із СОП", Description = "Перегляд журналу ознайомлень із СОП")]
+    public static readonly string SopAcknowledgementsRead = "Перегляд журналу ознайомлень із СОП";
+
+    [Display(Name = "Перегляд допусків персоналу", Description = "Перегляд допусків персоналу")]
+    public static readonly string CompetenciesRead = "Перегляд допусків персоналу";
+
+    [Display(Name = "Допуск персоналу: Надати", Description = "Допуск персоналу: Надати")]
+    public static readonly string CompetencyGrant = "Допуск персоналу: Надати";
+
+    [Display(Name = "Допуск персоналу: Відкликати", Description = "Допуск персоналу: Відкликати")]
+    public static readonly string CompetencyRevoke = "Допуск персоналу: Відкликати";
+
+    [Display(Name = "Перегляд попереднього об'єднання карток пацієнта", Description = "Перегляд попереднього об'єднання карток пацієнта")]
+    public static readonly string PatientMergePreview = "Перегляд попереднього об'єднання карток пацієнта";
+
+    [Display(Name = "Пацієнт: Об'єднати картки", Description = "Пацієнт: Об'єднати картки")]
+    public static readonly string PatientMerge = "Пацієнт: Об'єднати картки";
+
+    [Display(Name = "Перегляд журналу об'єднань карток пацієнтів", Description = "Перегляд журналу об'єднань карток пацієнтів")]
+    public static readonly string PatientMergesRead = "Перегляд журналу об'єднань карток пацієнтів";
+
+    [Display(Name = "Біобанк: Видати зразок на повторне дослідження", Description = "Біобанк: Видати зразок на повторне дослідження")]
+    public static readonly string BiobankRetrieve = "Біобанк: Видати зразок на повторне дослідження";
+
+    [Display(Name = "Перегляд акта списання зразка", Description = "Перегляд акта списання зразка")]
+    public static readonly string BiobankDisposalActRead = "Перегляд акта списання зразка";
+
+    [Display(Name = "Перегляд витрат реагентів", Description = "Перегляд витрат реагентів")]
+    public static readonly string ReagentConsumptionRead = "Перегляд витрат реагентів";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

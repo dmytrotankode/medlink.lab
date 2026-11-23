@@ -1,0 +1,198 @@
+using MedLink.LIS.Api.Data;
+using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Domain;
+using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Core.Clinical;
+using Microsoft.EntityFrameworkCore;
+
+namespace MedLink.LIS.Api.Services;
+
+public sealed record CriticalAlertRunResult(bool Enabled, int Detected, int DoctorNotifications, int Escalated, int Acknowledged, int Closed);
+
+public sealed class CriticalAlertEngine
+{
+    public static readonly TimeSpan Lookback = TimeSpan.FromHours(24);
+
+    private readonly IServiceScopeFactory _scopes;
+    private readonly TimeProvider _time;
+    private readonly ILogger<CriticalAlertEngine> _log;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public CriticalAlertEngine(IServiceScopeFactory scopes, TimeProvider time, ILogger<CriticalAlertEngine> log) { _scopes = scopes; _time = time; _log = log; }
+
+    public DateTime Now => _time.GetUtcNow().UtcDateTime;
+
+    public async Task<CriticalAlertRunResult> RunAsync(CancellationToken ct = default, string? onlyTenantId = null)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            List<string> tenantIds;
+            using (var scope = _scopes.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+                tenantIds = onlyTenantId != null ? new List<string> { onlyTenantId } : await db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(x => x.Id).ToListAsync(ct), ct);
+            }
+            var total = new CriticalAlertRunResult(false, 0, 0, 0, 0, 0);
+            foreach (var tenantId in tenantIds)
+            {
+                using var scope = _scopes.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+                var r = await db.RunAsTenantAsync(tenantId, () => RunCoreAsync(db, ct), ct);
+                total = new CriticalAlertRunResult(total.Enabled || r.Enabled, total.Detected + r.Detected, total.DoctorNotifications + r.DoctorNotifications, total.Escalated + r.Escalated, total.Acknowledged + r.Acknowledged, total.Closed + r.Closed);
+            }
+            return total;
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task<CriticalAlertRunResult> RunCoreAsync(LisDbContext db, CancellationToken ct)
+    {
+        var now = Now;
+        var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new LabSettings();
+        if (!settings.CriticalNotifyEnabled) return new CriticalAlertRunResult(false, 0, 0, 0, 0, 0);
+        var minutes = Math.Clamp(settings.CriticalEscalationMinutes, 1, 1440);
+        int detected = 0, doctorQueued = 0, escalated = 0, acknowledged = 0, closed = 0;
+
+        var since = now - Lookback;
+        var fresh = await db.Results.AsNoTracking()
+            .Where(r => (r.Flag == ResultFlags.CritHigh || r.Flag == ResultFlags.CritLow) && r.EnteredAt >= since
+                        && r.OrderTest!.Status != OrderTestStatuses.Rejected && r.OrderTest.Order!.Status != OrderStatuses.Cancelled
+                        && !db.CriticalAlerts.Any(a => a.ResultId == r.Id))
+            .Select(r => new { r.Id, r.OrderTestId, r.Flag, r.OrderTest!.TestCode, r.OrderTest.OrderId, r.OrderTest.Order!.PatientId, r.OrderTest.Order.OrderNumber, r.OrderTest.Order.DoctorId, r.OrderTest.Order.ReferrerDoctorName })
+            .Take(200).ToListAsync(ct);
+        foreach (var r in fresh)
+        {
+            var call = await db.PanicCalls.AsNoTracking().Where(p => p.ResultId == r.Id && p.RecordState != RecordStates.Deleted).OrderBy(p => p.NotifiedAt).FirstOrDefaultAsync(ct);
+            var alert = new LabCriticalAlert
+            {
+                ResultId = r.Id, OrderTestId = r.OrderTestId, OrderId = r.OrderId, PatientId = r.PatientId, TestCode = r.TestCode, Flag = r.Flag,
+                DetectedAt = now, EscalateAt = now.AddMinutes(minutes), CreatedOn = now, Status = CriticalAlertStatuses.Open
+            };
+            db.CriticalAlerts.Add(alert);
+            detected++;
+            if (call != null)
+            {
+                alert.Status = CriticalAlertStatuses.Acknowledged; alert.AcknowledgedAt = call.NotifiedAt; alert.PanicCallId = call.Id;
+                alert.Note = "Дзвінок лікарю зафіксовано до автоматичного сповіщення";
+                Audit(db, "CRITICAL_ACK", alert, now, alert.Note);
+                acknowledged++;
+                continue;
+            }
+            var doctor = r.DoctorId == null ? null : await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == r.DoctorId, ct);
+            alert.DoctorEmployeeId = doctor?.Id;
+            alert.DoctorName = doctor?.Caption ?? r.ReferrerDoctorName;
+            if (doctor == null)
+            {
+                alert.Note = "Лікаря-направника в картках співробітників немає — сповіщення не надіслано, чекаємо дзвінка";
+                Audit(db, "CRITICAL_DETECTED", alert, now, alert.Note);
+            }
+        }
+        if (detected > 0) await db.SaveChangesAsync(ct);
+
+        var waiting = await db.CriticalAlerts.Where(a => a.Status == CriticalAlertStatuses.Open || a.Status == CriticalAlertStatuses.Escalated).ToListAsync(ct);
+        foreach (var a in waiting)
+        {
+            var call = await db.PanicCalls.AsNoTracking().Where(p => p.ResultId == a.ResultId && p.RecordState != RecordStates.Deleted).OrderBy(p => p.NotifiedAt).FirstOrDefaultAsync(ct);
+            if (call != null)
+            {
+                a.Status = CriticalAlertStatuses.Acknowledged; a.AcknowledgedAt = call.NotifiedAt; a.PanicCallId = call.Id; a.ModifiedOn = now;
+                Audit(db, "CRITICAL_ACK", a, now, $"Дзвінок лікарю зафіксовано через {Math.Max(0, (int)(call.NotifiedAt - a.DetectedAt).TotalMinutes)} хв");
+                acknowledged++;
+                continue;
+            }
+            var state = await db.Results.AsNoTracking().Where(r => r.Id == a.ResultId).Select(r => new { r.Flag, r.OrderTest!.Status }).FirstOrDefaultAsync(ct);
+            if (state == null || state.Status == OrderTestStatuses.Rejected || !ResultFlags.IsCritical(state.Flag))
+            {
+                a.Status = CriticalAlertStatuses.Closed; a.ModifiedOn = now;
+                a.Note = state == null ? "Результат видалено" : state.Status == OrderTestStatuses.Rejected ? "Результат відхилено" : "Результат виправлено — значення вже не критичне";
+                Audit(db, "CRITICAL_CLOSE", a, now, a.Note);
+                closed++;
+                continue;
+            }
+            if (a.Status == CriticalAlertStatuses.Open && a.EscalateAt <= now)
+            {
+                a.Status = CriticalAlertStatuses.Escalated; a.EscalatedAt = now; a.ModifiedOn = now;
+                Audit(db, "CRITICAL_ESCALATE", a, now, null);
+                escalated++;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        if (detected + escalated > 0) _log.LogInformation("Критичні результати: нових {Detected}, сповіщень лікарю {Doctor}, ескалацій {Escalated}", detected, doctorQueued, escalated);
+        return new CriticalAlertRunResult(true, detected, doctorQueued, escalated, acknowledged, closed);
+    }
+
+    private static void Audit(LisDbContext db, string action, LabCriticalAlert a, DateTime now, string? comment) =>
+        db.AuditLog.Add(new LabAuditLog
+        {
+            UserId = MedLinkEnums.EmptyGuid, UserName = "Система (критичні результати)", Action = action, Entity = "lab_critical_alert", EntityId = a.Id,
+            AfterJson = System.Text.Json.JsonSerializer.Serialize(new { a.ResultId, a.OrderId, a.TestCode, a.Status, a.DoctorEmployeeId, a.DoctorChannels, a.EscalatedToIds }),
+            At = now, Comment = comment
+        });
+}
+
+public sealed class CriticalAlertWorker : BackgroundService
+{
+    private readonly CriticalAlertEngine _engine;
+    private readonly IHostEnvironment _env;
+    private readonly IConfiguration _config;
+    private readonly ILogger<CriticalAlertWorker> _log;
+
+    public CriticalAlertWorker(CriticalAlertEngine engine, IHostEnvironment env, IConfiguration config, ILogger<CriticalAlertWorker> log)
+    { _engine = engine; _env = env; _config = config; _log = log; }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!(_config.GetValue<bool?>("Notify:WorkerEnabled") ?? !_env.IsEnvironment("Testing"))) return;
+        try { await Task.Delay(TimeSpan.FromSeconds(20), stoppingToken); } catch (OperationCanceledException) { return; }
+        var interval = TimeSpan.FromSeconds(Math.Max(10, _config.GetValue<int?>("Lab:CriticalAlertIntervalSeconds") ?? 60));
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try { await _engine.RunAsync(stoppingToken); }
+            catch (OperationCanceledException) { break; }
+            catch (Exception ex) { _log.LogError(ex, "Помилка проходу сповіщень про критичні результати"); }
+            try { await Task.Delay(interval, stoppingToken); } catch (OperationCanceledException) { break; }
+        }
+    }
+}
+
+public sealed class CriticalAlertService
+{
+    private readonly LisDbContext _db;
+    private readonly CriticalAlertEngine _engine;
+    public CriticalAlertService(LisDbContext db, CriticalAlertEngine engine) { _db = db; _engine = engine; }
+
+    public async Task<object> ListAsync(string? status, DateTime? from, DateTime? to)
+    {
+        var q = _db.CriticalAlerts.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var st = status.ToUpperInvariant().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            q = q.Where(a => st.Contains(a.Status));
+        }
+        if (from != null) q = q.Where(a => a.DetectedAt >= from);
+        if (to != null) q = q.Where(a => a.DetectedAt < to.Value.Date.AddDays(1));
+        var rows = await q.OrderByDescending(a => a.DetectedAt).Take(500).ToListAsync();
+        var settings = await _db.Settings.AsNoTracking().FirstOrDefaultAsync() ?? new LabSettings();
+        var now = _engine.Now;
+        var empIds = rows.SelectMany(r => (r.EscalatedToIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)).Distinct().ToList();
+        var names = await _db.Employees.AsNoTracking().Where(e => empIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
+        var orderIds = rows.Select(r => r.OrderId).Distinct().ToList();
+        var numbers = await _db.Orders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.OrderNumber);
+        return new
+        {
+            enabled = settings.CriticalNotifyEnabled, escalationMinutes = settings.CriticalEscalationMinutes, now,
+            items = rows.Select(a => new
+            {
+                a.Id, a.ResultId, a.OrderTestId, a.OrderId, orderNumber = numbers.GetValueOrDefault(a.OrderId), a.PatientId, a.TestCode, a.Flag,
+                a.Status, statusLabel = CriticalAlertStatuses.Label(a.Status), a.DetectedAt, a.DoctorEmployeeId, a.DoctorName, a.DoctorNotifiedAt, a.DoctorChannels,
+                a.EscalateAt, a.EscalatedAt, escalatedTo = (a.EscalatedToIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => names.GetValueOrDefault(id) ?? id).ToList(),
+                a.AcknowledgedAt, a.PanicCallId, a.Note,
+                minutesToEscalation = a.Status == CriticalAlertStatuses.Open ? (int?)Math.Floor((a.EscalateAt - now).TotalMinutes) : null,
+                minutesToAck = a.AcknowledgedAt != null ? (int?)Math.Max(0, (int)(a.AcknowledgedAt.Value - a.DetectedAt).TotalMinutes) : null
+            })
+        };
+    }
+
+    public async Task<CriticalAlertRunResult> RunNowAsync() => await _engine.RunAsync(default, _db.CurrentTenantId);
+}

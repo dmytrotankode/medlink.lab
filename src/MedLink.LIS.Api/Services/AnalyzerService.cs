@@ -4,6 +4,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services.Parsing;
+using MedLink.LIS.Core.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services;
@@ -15,6 +16,9 @@ public sealed class AnalyzerParameterMapRequest
     public double Factor { get; set; } = 1.0;
     public double Offset { get; set; }
     public string? UnitOverride { get; set; }
+    public double? LinearityLow { get; set; }
+    public double? LinearityHigh { get; set; }
+    public double? AutoDilutionFactor { get; set; }
 }
 
 public sealed class AnalyzerRequest
@@ -59,26 +63,35 @@ public sealed class AnalyzerService
     {
         var items = await Query().AsNoTracking().Where(a => a.RecordState != RecordStates.Deleted && (isActive == null || a.IsActive == isActive)).OrderBy(a => a.Name).ToListAsync();
         var lockouts = await _db.Lockouts.AsNoTracking().Where(l => l.ResolvedAt == null).ToListAsync();
-        return items.Select(a => ToDto(a, lockouts.Where(l => l.AnalyzerId == a.Id).ToList())).ToList();
+        var last = await LastMessagesAsync(items.Select(a => a.Id).ToList());
+        return items.Select(a => ToDto(a, lockouts.Where(l => l.AnalyzerId == a.Id).ToList(), last.TryGetValue(a.Id, out var at) ? at : null)).ToList();
+    }
+
+    private async Task<Dictionary<string, DateTime>> LastMessagesAsync(List<string> analyzerIds)
+    {
+        var rows = await _db.AnalyzerMessages.AsNoTracking().Where(m => analyzerIds.Contains(m.AnalyzerId))
+            .GroupBy(m => m.AnalyzerId).Select(g => new { Id = g.Key, At = g.Max(m => m.ReceivedAt) }).ToListAsync();
+        return rows.ToDictionary(r => r.Id, r => r.At);
     }
 
     public async Task<object> GetAsync(string id)
     {
         var a = await LoadAsync(id);
         var lockouts = await _db.Lockouts.AsNoTracking().Where(l => l.ResolvedAt == null && l.AnalyzerId == id).ToListAsync();
-        return ToDto(a, lockouts);
+        var last = await LastMessagesAsync(new List<string> { id });
+        return ToDto(a, lockouts, last.TryGetValue(id, out var at) ? at : null);
     }
 
     public async Task<LabAnalyzer> LoadAsync(string id) => await Query().FirstOrDefaultAsync(a => a.Id == id && a.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Аналізатор", id);
 
-    private static object ToDto(LabAnalyzer a, List<LabAnalyzerLockout> lockouts) => new
+    private static object ToDto(LabAnalyzer a, List<LabAnalyzerLockout> lockouts, DateTime? lastMessageAt) => new
     {
         a.Id, a.Code, a.Name, a.AnalyzerTypeId, analyzerTypeCode = a.AnalyzerType?.Code, analyzerTypeName = a.AnalyzerType?.Name, category = a.AnalyzerType?.Category, protocol = a.AnalyzerType?.ExchType,
         orderTemplate = a.AnalyzerType?.OrderTemplate, a.ConnectorId, connectorName = a.Connector?.Name, a.DepartmentId, departmentName = a.Department?.Name,
         a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.BaudRate, a.Parity, a.DataBits, a.StopBits, a.FlowControl, a.FilePath, a.FilePollSec,
-        a.AutoQueryOrders, a.IsActive, a.IsOnline, a.LastMessageAt, a.LastError, a.CreatedOn,
+        a.AutoQueryOrders, a.IsActive, a.IsOnline, lastMessageAt, a.LastError, a.CreatedOn,
         isLockedOut = lockouts.Count > 0, activeLockouts = lockouts.Select(l => new { l.Id, l.TestCode, l.Reason, l.StartedAt }),
-        parameterMap = a.ParameterMap.OrderBy(m => m.AnalyzerCode).Select(m => new { m.Id, m.AnalyzerCode, m.TestCode, m.Factor, m.Offset, m.UnitOverride })
+        parameterMap = a.ParameterMap.OrderBy(m => m.AnalyzerCode).Select(m => new { m.Id, m.AnalyzerCode, m.TestCode, m.Factor, m.Offset, m.UnitOverride, m.LinearityLow, m.LinearityHigh, m.AutoDilutionFactor })
     };
 
     public async Task<object> CreateAsync(AnalyzerRequest req)
@@ -135,6 +148,13 @@ public sealed class AnalyzerService
             var codes = await _db.Tests.AsNoTracking().Select(t => t.Code).ToListAsync();
             var missing = req.ParameterMap.Select(m => m.TestCode).Where(c => !codes.Contains(c)).Distinct().ToList();
             if (missing.Count > 0) throw ValidationException.Field("parameterMap", $"Невідомі коди тестів: {string.Join(", ", missing)}");
+            foreach (var m in req.ParameterMap)
+            {
+                if (m.LinearityLow.HasValue && m.LinearityHigh.HasValue && m.LinearityLow >= m.LinearityHigh)
+                    throw ValidationException.Field("parameterMap", $"Показник {m.TestCode}: нижня межа лінійності має бути меншою за верхню");
+                if (m.AutoDilutionFactor.HasValue && (m.AutoDilutionFactor <= 1 || m.AutoDilutionFactor > 1000))
+                    throw ValidationException.Field("parameterMap", $"Показник {m.TestCode}: коефіцієнт авто-розведення має бути більшим за 1 і не більшим за 1000");
+            }
         }
     }
 
@@ -147,7 +167,7 @@ public sealed class AnalyzerService
         if (req.ParameterMap != null)
         {
             _db.AnalyzerParameters.RemoveRange(a.ParameterMap);
-            a.ParameterMap = req.ParameterMap.Select(m => new LabAnalyzerParameterMap { AnalyzerId = a.Id, AnalyzerCode = m.AnalyzerCode.Trim(), TestCode = m.TestCode.Trim(), Factor = m.Factor, Offset = m.Offset, UnitOverride = m.UnitOverride }).ToList();
+            a.ParameterMap = req.ParameterMap.GroupBy(m => (m.AnalyzerCode.Trim().ToUpperInvariant(), m.TestCode.Trim())).Select(g => g.First()).Select(m => new LabAnalyzerParameterMap { AnalyzerId = a.Id, AnalyzerCode = m.AnalyzerCode.Trim(), TestCode = m.TestCode.Trim(), Factor = m.Factor, Offset = m.Offset, UnitOverride = m.UnitOverride, LinearityLow = m.LinearityLow, LinearityHigh = m.LinearityHigh, AutoDilutionFactor = m.AutoDilutionFactor }).ToList();
         }
     }
 
@@ -180,21 +200,41 @@ public sealed class AnalyzerService
     {
         var a = await LoadAsync(id);
         if (string.IsNullOrWhiteSpace(rawMessage)) throw ValidationException.Field("rawMessage", "Порожнє повідомлення");
-        var parsed = _parser.Parse(rawMessage, a.AnalyzerType?.ExchType);
+        var cfg = await ParserConfigAsync(a);
+        var parsed = _parser.Parse(rawMessage, cfg);
         var codes = await _db.Tests.AsNoTracking().Select(t => t.Code).ToListAsync();
+        string? Lookup(string code, out LabAnalyzerParameterMap? row)
+        {
+            row = a.ParameterMap.FirstOrDefault(m => m.AnalyzerCode.Equals(code, StringComparison.OrdinalIgnoreCase));
+            return row?.TestCode ?? (codes.Contains(code.ToUpperInvariant()) ? code.ToUpperInvariant() : null);
+        }
         var results = parsed.Results.Select(r =>
         {
-            var map = a.ParameterMap.FirstOrDefault(m => m.AnalyzerCode.Equals(r.AnalyzerCode, StringComparison.OrdinalIgnoreCase));
-            var testCode = map?.TestCode ?? (codes.Contains(r.AnalyzerCode.ToUpperInvariant()) ? r.AnalyzerCode.ToUpperInvariant() : null);
+            var testCode = Lookup(r.AnalyzerCode, out var map);
+            string? matchedBy = testCode != null ? r.AnalyzerCode : null;
+            if (testCode == null && !string.IsNullOrWhiteSpace(r.AlternateCode)) { testCode = Lookup(r.AlternateCode, out map); if (testCode != null) matchedBy = r.AlternateCode; }
             double? numeric = double.TryParse(r.Value.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? (map == null ? v : v * map.Factor + map.Offset) : null;
-            return new { r.Barcode, r.AnalyzerCode, testCode, mapped = testCode != null, rawValue = r.Value, value = numeric, unit = map?.UnitOverride ?? r.Unit, r.Flags, r.ReferenceText, r.MeasuredAt, r.ResultStatus };
+            return new { r.Barcode, r.AnalyzerCode, r.AlternateCode, matchedBy, byAlternate = matchedBy != null && matchedBy != r.AnalyzerCode, testCode, mapped = testCode != null, rawValue = r.Value, value = numeric, unit = map?.UnitOverride ?? r.Unit, r.Flags, r.ReferenceText, r.MeasuredAt, r.ResultStatus };
         }).ToList();
         var sampleKnown = parsed.Barcode != null && await _db.Samples.AnyAsync(s => s.Barcode == parsed.Barcode);
         var warnings = new List<string>(parsed.Warnings);
+        foreach (var r in results.Where(r => r.byAlternate)) warnings.Add($"Код приладу '{r.AnalyzerCode}' не знайдено у parameterMap — зіставлено за запасною мнемонікою '{r.matchedBy}'");
         foreach (var r in results.Where(r => !r.mapped)) warnings.Add($"Код приладу '{r.AnalyzerCode}' не зіставлено у parameterMap аналізатора {a.Code}");
         if (parsed.Barcode != null && !sampleKnown) warnings.Add($"Штрихкод {parsed.Barcode} не знайдено серед пробірок (результат потрапить до незв'язаних)");
-        return new { analyzerId = a.Id, analyzerCode = a.Code, protocol = parsed.Protocol, kind = parsed.Kind, sender = parsed.SenderName, barcode = parsed.Barcode, sampleKnown, patientId = parsed.PatientId, patientName = parsed.PatientName,
+        return new { analyzerId = a.Id, analyzerCode = a.Code, protocol = parsed.Protocol, parserKind = parsed.ParserKind, kind = parsed.Kind, sender = parsed.SenderName, barcode = parsed.Barcode, sampleKnown, patientId = parsed.PatientId, patientName = parsed.PatientName,
             requestedTests = parsed.RequestedTests, parsedResults = results, warnings, records = parsed.Records };
+    }
+
+    private async Task<AnalyzerConfigDto> ParserConfigAsync(LabAnalyzer a)
+    {
+        var settings = await _db.LabSettingsAsync();
+        return new AnalyzerConfigDto
+        {
+            AnalyzerId = a.Id, Code = a.Code, Name = a.Name, TypeCode = a.AnalyzerType?.Code ?? "",
+            Protocol = a.AnalyzerType?.ExchType ?? "ASTM", OrderTemplate = a.AnalyzerType?.OrderTemplate ?? "ASTM_GENERIC",
+            KeepFullBarcode = settings?.AcceptLongBarcodes ?? false,
+            ParameterMap = a.ParameterMap.Select(m => new AnalyzerParameterMapDto { AnalyzerCode = m.AnalyzerCode, TestCode = m.TestCode, Factor = m.Factor, Offset = m.Offset, UnitOverride = m.UnitOverride }).ToList()
+        };
     }
 
     public async Task<object> OrderPreviewAsync(string id, string barcode)

@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Text.Json;
 using MedLink.LabConnector.Logging;
 using MedLink.LabConnector.Server;
+using MedLink.LabConnector.Services;
 using MedLink.LabConnector.Sessions;
 using MedLink.LabConnector.Status;
 using MedLink.LabConnector.Storage;
@@ -104,7 +105,7 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
     /// <summary>Будує пакет результатів із мапінгом параметрів.</summary>
     public static AnalyzerResultsBatchDto BuildBatch(AnalyzerConfigDto cfg, AnalyzerInboundMessage parsed, DateTime receivedAt)
     {
-        var batch = new AnalyzerResultsBatchDto { AnalyzerId = cfg.AnalyzerId, ReceivedAt = receivedAt, IsQc = parsed.IsQc };
+        var batch = new AnalyzerResultsBatchDto { AnalyzerId = cfg.AnalyzerId, ReceivedAt = receivedAt, IsQc = parsed.IsQc, RawMessageId = Guid.NewGuid().ToString("N"), ValuesConverted = true };
         var map = (cfg.ParameterMap ?? new()).Where(m => !string.IsNullOrWhiteSpace(m.AnalyzerCode)).ToList();
         foreach (var r in parsed.Results)
         {
@@ -112,6 +113,7 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
             {
                 Barcode = r.Barcode,
                 AnalyzerCode = r.AnalyzerCode,
+                AlternateCode = r.AlternateCode,
                 Value = r.Value,
                 Unit = r.Unit,
                 Flags = r.Flags,
@@ -120,7 +122,8 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
                 QcLotNumber = r.QcLotNumber,
             };
             var m = map.FirstOrDefault(x => string.Equals(x.AnalyzerCode, r.AnalyzerCode, StringComparison.OrdinalIgnoreCase))
-                    ?? map.FirstOrDefault(x => string.Equals(x.AnalyzerCode, r.AnalyzerCode.Replace(" ", ""), StringComparison.OrdinalIgnoreCase));
+                    ?? map.FirstOrDefault(x => string.Equals(x.AnalyzerCode, r.AnalyzerCode.Replace(" ", ""), StringComparison.OrdinalIgnoreCase))
+                    ?? (string.IsNullOrWhiteSpace(r.AlternateCode) ? null : map.FirstOrDefault(x => string.Equals(x.AnalyzerCode, r.AlternateCode, StringComparison.OrdinalIgnoreCase)));
             if (m != null)
             {
                 if ((Math.Abs(m.Factor - 1.0) > 1e-12 || Math.Abs(m.Offset) > 1e-12) && TryParseNumber(r.Value, out var v))
@@ -147,7 +150,9 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
         return double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     }
 
-    private async Task PostResultsAsync(AnalyzerConfigDto cfg, AnalyzerInboundMessage parsed, CancellationToken ct)
+    private static readonly TimeSpan ImmediateAttemptHold = TimeSpan.FromSeconds(90);
+
+    public async Task PostResultsAsync(AnalyzerConfigDto cfg, AnalyzerInboundMessage parsed, CancellationToken ct)
     {
         var batch = BuildBatch(cfg, parsed, DateTime.UtcNow);
         var json = JsonSerializer.Serialize(batch, LisApiClient.Json);
@@ -158,21 +163,33 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
             _logger.LogWarning("[{Code}] сервер не налаштовано — {Count} результат(ів) збережено у буфер", cfg.Code, batch.Results.Count);
             return;
         }
+        var bufferId = await _buffer.EnqueueAsync("results", "connector/results", cfg.AnalyzerId, json, null, ct, ImmediateAttemptHold);
+        _status.BufferedCount = _buffer.Count;
         try
         {
             var accepted = await _api.PostResultsAsync(batch, ct);
+            await _buffer.RemoveAsync(bufferId, CancellationToken.None);
+            _status.BufferedCount = _buffer.Count;
             _status.Update(cfg.AnalyzerId, s => s.ResultsSent += batch.Results.Count);
             if (accepted != null && accepted.Unmatched.Count > 0)
                 _logger.LogWarning("[{Code}] сервер прийняв {Accepted}, не зіставлено {Unmatched}: {List}", cfg.Code, accepted.Accepted, accepted.Unmatched.Count, string.Join("; ", accepted.Unmatched.Select(u => $"{u.Barcode}/{u.AnalyzerCode}: {u.Reason}")));
             else
                 _logger.LogInformation("[{Code}] результати відправлено: {Count} (штрихкоди {Barcodes})", cfg.Code, batch.Results.Count, string.Join(",", parsed.Barcodes));
         }
+        catch (HttpRequestException ex) when (ex.StatusCode is { } code && BufferRetryService.IsPermanentRejection(code))
+        {
+            await _buffer.MarkRejectedAsync(bufferId, ex.Message, CancellationToken.None);
+            _status.BufferedCount = _buffer.Count;
+            _status.BufferFailedCount = _buffer.FailedCount;
+            _status.SetError(cfg.AnalyzerId, "Сервер відхилив результати: " + ex.Message);
+            _logger.LogError("[{Code}] сервер відхилив пакет результатів ({Error}) — позначено failed у буфері", cfg.Code, ex.Message);
+        }
         catch (Exception ex)
         {
-            await _buffer.EnqueueAsync("results", "connector/results", cfg.AnalyzerId, json, ex.Message, ct);
+            await _buffer.ReleaseHoldAsync(bufferId, ex.Message, CancellationToken.None);
             _status.BufferedCount = _buffer.Count;
             _status.SetError(cfg.AnalyzerId, "Результати збережено у буфер: " + ex.Message);
-            _logger.LogWarning("[{Code}] сервер недоступний ({Error}) — {Count} результат(ів) збережено в офлайн-буфер (у черзі: {Buffered})", cfg.Code, ex.Message, batch.Results.Count, _buffer.Count);
+            _logger.LogWarning("[{Code}] сервер недоступний ({Error}) — {Count} результат(ів) лишаються в офлайн-буфері (у черзі: {Buffered})", cfg.Code, ex.Message, batch.Results.Count, _buffer.Count);
         }
     }
 

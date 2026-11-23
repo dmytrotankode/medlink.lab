@@ -1,0 +1,292 @@
+<template>
+  <div class="quality-page" data-testid="qualityPage">
+    <page-header title="Якість і персонал" icon="fas fa-user-shield" subtitle="Допуски співробітників до показників і приладів, стандартні операційні процедури, об'єднання карток пацієнта" :breadcrumbs="[{ label: 'Якість і персонал' }]">
+      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
+      <sop-button screen="quality" />
+    </page-header>
+
+    <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
+      <q-tab name="competencies" icon="verified_user" label="Допуски персоналу" data-testid="tab-competencies" />
+      <q-tab name="sops" icon="menu_book" label="СОП" data-testid="tab-sops" />
+      <q-tab v-if="canMerge" name="merge" icon="call_merge" label="Об'єднання карток" data-testid="tab-merge" />
+    </q-tabs>
+
+    <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
+      <q-tab-panel name="competencies" class="q-pa-none">
+        <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
+          <div class="col-12 col-md-4"><q-select v-model="compFilter.employeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable dense outlined label="Співробітник" @input="loadCompetencies" /></div>
+          <div class="col-12 col-md-5 text-caption text-grey-7">Режим перевірки при верифікації: <b>{{ competencyModeLabel }}</b> (змінює адміністратор у «Налаштування лабораторії»).</div>
+          <div class="col-12 col-md-3 text-right">
+            <span class="inline-block">
+              <q-btn unelevated dense color="primary" icon="add" label="Надати допуск" :disable="!canManage" data-testid="competencyAdd" @click="openGrant" />
+              <q-tooltip v-if="!canManage">{{ noRightHint }}</q-tooltip>
+            </span>
+          </div>
+        </div>
+        <div class="medlink-card">
+          <q-table :data="competencies" :columns="compColumns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Допусків ще не зареєстровано" data-testid="competencyTable">
+            <template v-slot:body-cell-validUntil="props"><q-td :props="props">{{ props.row.validUntil ? formatDate(props.row.validUntil) : 'безстроково' }}</q-td></template>
+            <template v-slot:body-cell-state="props">
+              <q-td :props="props">
+                <q-chip dense square :color="props.row.isValid ? 'green-1' : 'red-1'" :text-color="props.row.isValid ? 'green-9' : 'red-9'">{{ compState(props.row) }}</q-chip>
+              </q-td>
+            </template>
+            <template v-slot:body-cell-actions="props">
+              <q-td :props="props" class="text-right no-wrap">
+                <q-btn flat dense round size="sm" icon="update" color="primary" aria-label="Поновити допуск" :disable="!canManage" @click="openGrant(props.row)"><q-tooltip>{{ canManage ? 'Поновити / змінити строк' : noRightHint }}</q-tooltip></q-btn>
+                <q-btn v-if="props.row.isActive" flat dense round size="sm" icon="block" color="negative" aria-label="Скасувати допуск" :disable="!canRevoke" @click="askRevoke(props.row)"><q-tooltip>{{ canRevoke ? 'Скасувати допуск' : noRightHint }}</q-tooltip></q-btn>
+              </q-td>
+            </template>
+          </q-table>
+        </div>
+      </q-tab-panel>
+
+      <q-tab-panel name="sops" class="q-pa-none">
+        <div class="medlink-card q-pa-sm q-mb-sm row items-center">
+          <div class="col text-caption text-grey-7">Чинна (затверджена) версія СОП з'являється на прив'язаному екрані під кнопкою «СОП»; кожну нову версію співробітник підтверджує окремо.</div>
+          <span class="inline-block">
+            <q-btn unelevated dense color="primary" icon="add" label="Нова СОП / версія" :disable="!canSop" data-testid="sopAdd" @click="openSop" />
+            <q-tooltip v-if="!canSop">{{ noRightHint }}</q-tooltip>
+          </span>
+        </div>
+        <div class="medlink-card">
+          <q-table :data="sops" :columns="sopColumns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="СОП ще не зареєстровано" data-testid="sopTable">
+            <template v-slot:body-cell-status="props"><q-td :props="props"><q-chip dense square :color="sopColor(props.row.status)">{{ sopStatus(props.row.status) }}</q-chip><q-icon v-if="props.row.reviewOverdue" name="warning" color="orange-8"><q-tooltip>Строк перегляду минув</q-tooltip></q-icon></q-td></template>
+            <template v-slot:body-cell-target="props"><q-td :props="props">{{ props.row.targetKind ? `${targetKinds[props.row.targetKind] || props.row.targetKind}: ${props.row.targetCode}` : '—' }}</q-td></template>
+            <template v-slot:body-cell-actions="props">
+              <q-td :props="props" class="text-right no-wrap">
+                <q-btn v-if="props.row.documentUrl" flat dense round size="sm" icon="open_in_new" color="primary" type="a" :href="props.row.documentUrl" target="_blank" rel="noopener" aria-label="Відкрити документ"><q-tooltip>Відкрити документ</q-tooltip></q-btn>
+                <q-btn v-if="props.row.status === 'DRAFT'" flat dense round size="sm" icon="task_alt" color="green-8" aria-label="Затвердити" :disable="!canActivate" :data-testid="`sopActivate-${props.row.version}`" @click="activateSop(props.row)"><q-tooltip>{{ canActivate ? 'Затвердити (попередня версія піде в архів)' : noRightHint }}</q-tooltip></q-btn>
+                <q-btn v-if="props.row.status === 'ACTIVE'" flat dense round size="sm" icon="groups" color="grey-8" aria-label="Хто ознайомився" :disable="!canAcks" @click="showAcks(props.row)"><q-tooltip>{{ canAcks ? 'Хто ознайомився' : noRightHint }}</q-tooltip></q-btn>
+              </q-td>
+            </template>
+          </q-table>
+        </div>
+      </q-tab-panel>
+
+      <q-tab-panel v-if="canMerge" name="merge" class="q-pa-none">
+        <div class="medlink-card q-pa-md q-mb-sm">
+          <div class="text-caption text-grey-8 q-mb-sm">Історія дубліката (замовлення, результати, згоди, сповіщення, направлення) переноситься в основну картку; дублікат прибирається. <b>Скасувати об'єднання неможливо.</b></div>
+          <div class="row q-col-gutter-sm items-start">
+            <div class="col-12 col-md-5"><q-select v-model="merge.source" :options="patientOptions" option-label="label" use-input input-debounce="300" clearable dense outlined label="Дублікат (картку буде прибрано)" data-testid="mergeSource" @filter="searchPatients" @input="preview = null" /></div>
+            <div class="col-12 col-md-5"><q-select v-model="merge.target" :options="patientOptions" option-label="label" use-input input-debounce="300" clearable dense outlined label="Основна картка (залишиться)" data-testid="mergeTarget" @filter="searchPatients" @input="preview = null" /></div>
+            <div class="col-12 col-md-2"><q-btn outline color="primary" icon="preview" label="Перевірити" class="full-width" :disable="!merge.source || !merge.target" data-testid="mergePreview" @click="loadPreview" /></div>
+          </div>
+          <div v-if="preview" class="q-mt-md" data-testid="mergePreviewBox">
+            <div class="text-subtitle2">Буде перенесено:</div>
+            <div class="row q-gutter-sm q-mt-xs">
+              <q-chip v-for="(n, k) in preview.moves" :key="k" dense square>{{ moveLabels[k] || k }}: <b class="q-ml-xs">{{ n }}</b></q-chip>
+            </div>
+            <q-banner v-for="w in preview.warnings" :key="w" dense class="bg-orange-1 text-orange-10 q-mt-xs" rounded><template v-slot:avatar><q-icon name="warning" /></template>{{ w }}</q-banner>
+            <q-input v-model="merge.reason" dense outlined class="q-mt-sm" label="Причина об'єднання *" data-testid="mergeReason" />
+            <q-checkbox v-if="preview.ipnDiffers" v-model="merge.confirmDifferentIpn" color="negative" label="Документи перевірено: це та сама особа попри різні ІПН" data-testid="mergeIpnConfirm" />
+            <q-checkbox v-model="merge.confirm" color="negative" label="Розумію: об'єднання незворотне, відкат неможливий" data-testid="mergeConfirm" />
+            <div class="q-mt-sm"><q-btn unelevated color="negative" icon="call_merge" label="Об'єднати картки" :loading="merging" :disable="!merge.confirm || !merge.reason || (preview.ipnDiffers && !merge.confirmDifferentIpn)" data-testid="mergeRun" @click="doMerge" /></div>
+          </div>
+        </div>
+        <div class="medlink-card">
+          <div class="section-title q-pa-sm">Журнал об'єднань</div>
+          <q-table :data="merges" :columns="mergeColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 25 }" no-data-label="Картки ще не об'єднувались" data-testid="mergeJournal">
+            <template v-slot:body-cell-mergedAt="props"><q-td :props="props">{{ formatDateTime(props.row.mergedAt) }}</q-td></template>
+          </q-table>
+        </div>
+      </q-tab-panel>
+    </q-tab-panels>
+
+    <q-dialog v-model="grantOpen">
+      <q-card style="min-width: 460px">
+        <q-card-section class="text-h6">{{ grant.id ? 'Поновити допуск' : 'Надати допуск' }}</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <q-select v-model="grant.employeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options dense outlined label="Співробітник *" :disable="!!grant.id" data-testid="competencyEmployee" />
+          <q-select v-model="grant.kind" :options="kindOptions" emit-value map-options dense outlined label="До чого допуск *" :disable="!!grant.id" />
+          <q-input v-model="grant.targetCode" dense outlined :label="targetHint(grant.kind)" :disable="!!grant.id" data-testid="competencyTarget" />
+          <q-input v-model="grant.assessedAt" dense outlined type="date" label="Дата оцінки компетентності" />
+          <q-input v-model="grant.validUntil" dense outlined type="date" label="Діє до (порожньо — безстроково)" data-testid="competencyValidUntil" />
+          <q-input v-model="grant.note" dense outlined label="Примітка" />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Зберегти" :disable="!grant.employeeId || !grant.targetCode" data-testid="competencySave" @click="saveGrant" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="sopOpen">
+      <q-card style="min-width: 520px">
+        <q-card-section class="text-h6">Нова СОП або нова версія</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <div class="row q-col-gutter-sm">
+            <div class="col-6"><q-input v-model="sop.code" dense outlined label="Код *" hint="Той самий код — нова версія" data-testid="sopCode" /></div>
+            <div class="col-6"><q-input v-model="sop.version" dense outlined label="Версія" data-testid="sopVersion" /></div>
+          </div>
+          <q-input v-model="sop.title" dense outlined label="Назва *" data-testid="sopTitle" />
+          <div class="row q-col-gutter-sm">
+            <div class="col-6"><q-select v-model="sop.targetKind" :options="sopTargetOptions" emit-value map-options clearable dense outlined label="Де показувати" /></div>
+            <div class="col-6"><q-select v-if="sop.targetKind === 'SCREEN'" v-model="sop.targetCode" :options="screenOptions" emit-value map-options dense outlined label="Екран" /><q-input v-else v-model="sop.targetCode" dense outlined :disable="!sop.targetKind" :label="targetHint(sop.targetKind)" /></div>
+          </div>
+          <q-input v-model="sop.documentUrl" dense outlined label="Посилання на документ СОП" />
+          <q-input v-model="sop.reviewDueAt" dense outlined type="date" label="Переглянути до" />
+          <q-input v-model="sop.description" dense outlined autogrow label="Короткий опис" />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Зберегти чернетку" :disable="!sop.code || !sop.title" data-testid="sopSave" @click="saveSop" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="acksOpen">
+      <q-card style="min-width: 420px">
+        <q-card-section class="text-h6">Ознайомлення з {{ acks.code }} (версія {{ acks.version }})</q-card-section>
+        <q-card-section>
+          <div v-if="!acks.items || !acks.items.length" class="text-grey-7">Ще ніхто не ознайомився.</div>
+          <q-list v-else dense separator><q-item v-for="a in acks.items" :key="a.employeeId"><q-item-section>{{ a.employeeName || '—' }}</q-item-section><q-item-section side>{{ formatDateTime(a.acknowledgedAt) }}</q-item-section></q-item></q-list>
+        </q-card-section>
+        <q-card-actions align="right"><q-btn flat label="Закрити" v-close-popup /></q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <confirm-dialog v-model="revokeOpen" title="Скасувати допуск" :message="`Допуск ${activeComp.employeeName || ''} до ${activeComp.targetCode || ''} буде скасовано.`" ok-label="Скасувати допуск" color="negative" icon="block" with-reason reason-required @confirm="doRevoke" />
+  </div>
+</template>
+
+<script>
+import apiMixin from '../../../mixins/apiMixin';
+import SopButton from '../../../components/quality/SopButton.vue';
+import { getOperationAccessLevel } from '../../../services/securityService';
+import { formatDateTime, formatDate } from '../../../utils/format';
+
+const KIND_LABELS = { TEST: 'Показник', ANALYZER: 'Прилад', SECTION: 'Розділ', PROCEDURE: 'Процедура' };
+
+export default {
+  name: 'QualityRegistryPage',
+  mixins: [apiMixin],
+  components: { SopButton },
+  data () {
+    return {
+      tab: 'competencies',
+      competencies: [], sops: [], merges: [], settings: {},
+      compFilter: { employeeId: null },
+      grantOpen: false, grant: {}, revokeOpen: false, activeComp: {},
+      sopOpen: false, sop: {}, acksOpen: false, acks: {},
+      merge: { source: null, target: null, reason: '', confirm: false, confirmDifferentIpn: false }, preview: null, merging: false, patientOptions: [],
+      noRightHint: 'Недоступно для вашого профілю',
+      kindOptions: Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label })),
+      targetKinds: { SCREEN: 'Екран', TEST: 'Показник', ANALYZER: 'Прилад', SECTION: 'Розділ', PROCESS: 'Процес' },
+      sopTargetOptions: [
+        { value: 'SCREEN', label: 'Екран ЛІС' }, { value: 'TEST', label: 'Показник' }, { value: 'ANALYZER', label: 'Прилад' },
+        { value: 'SECTION', label: 'Розділ' }, { value: 'PROCESS', label: 'Процес' }
+      ],
+      screenOptions: [
+        { value: 'validation', label: 'Валідація та критичні значення' },
+        { value: 'quality', label: 'Якість і персонал' }
+      ],
+      moveLabels: { orders: 'Замовлень', results: 'Результатів', notifications: 'Сповіщень', consents: 'Згод', insurances: 'Полісів', referrals: 'Е-направлень', paperReferrals: 'Паперових направлень', diagnosticReports: 'Висновків', criticalAlerts: 'Критичних (журнал)' },
+      compColumns: [
+        { name: 'employee', label: 'Співробітник', field: 'employeeName', align: 'left', sortable: true },
+        { name: 'kind', label: 'До чого', field: r => KIND_LABELS[r.kind] || r.kind, align: 'left' },
+        { name: 'targetCode', label: 'Код', field: 'targetCode', align: 'left', sortable: true },
+        { name: 'assessedAt', label: 'Оцінено', field: r => formatDate(r.assessedAt), align: 'left' },
+        { name: 'validUntil', label: 'Діє до', align: 'left' },
+        { name: 'state', label: 'Стан', align: 'left' },
+        { name: 'actions', label: '', align: 'right' }
+      ],
+      sopColumns: [
+        { name: 'code', label: 'Код', field: 'code', align: 'left', sortable: true },
+        { name: 'title', label: 'Назва', field: 'title', align: 'left' },
+        { name: 'version', label: 'Версія', field: 'version', align: 'left' },
+        { name: 'status', label: 'Стан', align: 'left' },
+        { name: 'target', label: 'Де показується', align: 'left' },
+        { name: 'effectiveFrom', label: 'Діє з', field: r => r.effectiveFrom ? formatDate(r.effectiveFrom) : '—', align: 'left' },
+        { name: 'actions', label: '', align: 'right' }
+      ],
+      mergeColumns: [
+        { name: 'mergedAt', label: 'Коли', align: 'left' },
+        { name: 'source', label: 'Дублікат', field: 'sourceCaption', align: 'left' },
+        { name: 'target', label: 'Основна картка', field: 'targetCaption', align: 'left' },
+        { name: 'reason', label: 'Причина', field: 'reason', align: 'left' },
+        { name: 'ipn', label: 'Різні ІПН', field: r => (r.differentIpnConfirmed ? 'так (підтверджено)' : '—'), align: 'left' },
+        { name: 'by', label: 'Хто', field: 'mergedBy', align: 'left' }
+      ]
+    };
+  },
+  computed: {
+    rights () { return this.$store.state.context.rights; },
+    canMerge () { return getOperationAccessLevel(this.rights, 'PatientMerge') > 0; },
+    canManage () { return getOperationAccessLevel(this.rights, 'CompetencyGrant') > 0; },
+    canRevoke () { return getOperationAccessLevel(this.rights, 'CompetencyRevoke') > 0; },
+    canSop () { return getOperationAccessLevel(this.rights, 'SopCreate') > 0; },
+    canActivate () { return getOperationAccessLevel(this.rights, 'SopActivate') > 0; },
+    canAcks () { return getOperationAccessLevel(this.rights, 'SopAcknowledgementsRead') > 0; },
+    employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
+    competencyModeLabel () { return ({ OFF: 'не перевіряти', EXPIRED: 'блокувати прострочені й скасовані', STRICT: 'лише з чинним допуском' })[this.settings.competencyCheckMode || 'OFF']; }
+  },
+  created () {
+    if (['competencies', 'sops', 'merge'].includes(this.$route.query.tab)) this.tab = this.$route.query.tab;
+    this.load();
+  },
+  watch: { tab (t) { this.$router.replace({ query: { ...this.$route.query, tab: t } }).catch(() => {}); } },
+  methods: {
+    formatDateTime, formatDate,
+    async load () {
+      this.loading = true;
+      await Promise.allSettled([this.loadCompetencies(), this.loadSops(), this.canMerge ? this.loadMerges() : null, this.loadSettings(), this.$store.dispatch('context/loadEmployees')]);
+      this.loading = false;
+    },
+    async loadSettings () { try { this.settings = (await this.$api.labSettings()) || {}; } catch (e) { this.settings = {}; } },
+    async loadCompetencies () { try { this.competencies = this.asList(await this.$api.competencies({ employeeId: this.compFilter.employeeId })); } catch (e) { this.notifyError(e); } },
+    async loadSops () { try { this.sops = this.asList(await this.$api.sops()); } catch (e) { this.notifyError(e); } },
+    async loadMerges () { try { this.merges = this.asList(await this.$api.patientMerges()); } catch (e) { this.merges = []; } },
+    compState (r) {
+      if (!r.isActive) return 'Скасовано';
+      return r.isValid ? 'Чинний' : 'Прострочений';
+    },
+    targetHint (kind) { return ({ TEST: 'Код показника (напр. GLU)', ANALYZER: 'Код приладу', SECTION: 'Код розділу', PROCEDURE: 'Код процедури', PROCESS: 'Код процесу', SCREEN: 'Код екрана' })[kind] || 'Код'; },
+    sopStatus (s) { return ({ DRAFT: 'Чернетка', ACTIVE: 'Чинна', ARCHIVED: 'Архів' })[s] || s; },
+    sopColor (s) { return ({ DRAFT: 'grey-3', ACTIVE: 'green-2', ARCHIVED: 'blue-grey-1' })[s] || 'grey-3'; },
+    toDate (v) { return v ? String(v).substring(0, 10) : ''; },
+    openGrant (row) {
+      this.grant = row && row.id
+        ? { id: row.id, employeeId: row.employeeId, kind: row.kind, targetCode: row.targetCode, assessedAt: new Date().toISOString().substring(0, 10), validUntil: this.toDate(row.validUntil), note: row.note }
+        : { employeeId: this.compFilter.employeeId, kind: 'TEST', targetCode: '', assessedAt: new Date().toISOString().substring(0, 10), validUntil: '', note: '' };
+      this.grantOpen = true;
+    },
+    async saveGrant () {
+      const g = this.grant;
+      const ok = await this.callApi(() => this.$api.grantCompetency({ employeeId: g.employeeId, kind: g.kind, targetCode: g.targetCode.trim(), assessedAt: g.assessedAt || null, validUntil: g.validUntil || null, note: g.note }), { success: 'Допуск збережено', loading: false });
+      if (ok) { this.grantOpen = false; this.loadCompetencies(); }
+    },
+    askRevoke (row) { this.activeComp = row; this.revokeOpen = true; },
+    async doRevoke (reason) { await this.callApi(() => this.$api.revokeCompetency(this.activeComp.id, reason), { success: 'Допуск скасовано', loading: false }); this.loadCompetencies(); },
+    openSop () { this.sop = { code: '', title: '', version: '1.0', targetKind: 'SCREEN', targetCode: 'validation', documentUrl: '', description: '', reviewDueAt: '' }; this.sopOpen = true; },
+    async saveSop () {
+      const s = this.sop;
+      const ok = await this.callApi(() => this.$api.createSop({ ...s, reviewDueAt: s.reviewDueAt || null }), { success: 'Чернетку СОП збережено — затвердіть її, щоб вона з’явилась на екрані', loading: false });
+      if (ok) { this.sopOpen = false; this.loadSops(); }
+    },
+    async activateSop (row) { await this.callApi(() => this.$api.activateSop(row.id), { success: `СОП ${row.code} версії ${row.version} затверджено`, loading: false }); this.loadSops(); },
+    async showAcks (row) { const res = await this.callApi(() => this.$api.sopAcknowledgements(row.id), { loading: false }); if (res) { this.acks = res; this.acksOpen = true; } },
+    async searchPatients (val, update) {
+      if (!val || val.length < 2) { update(() => {}); return; }
+      try {
+        const list = this.asList(await this.$api.searchPatients(val));
+        update(() => { this.patientOptions = list.map(p => ({ id: p.id, label: `${p.fullName || p.caption || p.name} · ${p.birthDate ? formatDate(p.birthDate) : '—'}` })); });
+      } catch (e) { update(() => { this.patientOptions = []; }); }
+    },
+    async loadPreview () {
+      this.merge.confirm = false; this.merge.confirmDifferentIpn = false;
+      this.preview = await this.callApi(() => this.$api.patientMergePreview(this.merge.source.id, this.merge.target.id), { loading: false }) || null;
+    },
+    async doMerge () {
+      this.merging = true;
+      try {
+        const m = this.merge;
+        await this.$api.mergePatient(m.source.id, { targetId: m.target.id, reason: m.reason, confirm: m.confirm, confirmDifferentIpn: m.confirmDifferentIpn });
+        this.notifyOk('Картки об’єднано');
+        this.merge = { source: null, target: null, reason: '', confirm: false, confirmDifferentIpn: false }; this.preview = null;
+        this.loadMerges();
+      } catch (e) { this.notifyError(e); } finally { this.merging = false; }
+    }
+  }
+};
+</script>

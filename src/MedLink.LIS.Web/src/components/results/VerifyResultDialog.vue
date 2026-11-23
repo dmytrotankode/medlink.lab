@@ -41,7 +41,9 @@
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn :color="critical ? 'negative' : 'green-8'" icon="how_to_reg" label="Верифікувати" :loading="saving" :disable="!canSave" data-testid="verifyConfirm" @click="confirm" />
+        <q-btn :color="critical ? 'negative' : 'green-8'" icon="how_to_reg" label="Верифікувати" :loading="saving" :disable="!canSave" data-testid="verifyConfirm" @click="confirm">
+          <q-tooltip v-if="!canSave">{{ blockReason }}</q-tooltip>
+        </q-btn>
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -50,6 +52,7 @@
 <script>
 import { isCritical, flagMeta } from '../../utils/statuses';
 import { referenceDisplay, formatNumber } from '../../utils/format';
+import { verifyBlockReason, resultRulesContext } from '../../utils/resultRules';
 
 export default {
   name: 'VerifyResultDialog',
@@ -68,10 +71,14 @@ export default {
       const v = this.row.value !== undefined ? this.row.value : (this.row.numericValue !== undefined && this.row.numericValue !== null ? this.row.numericValue : this.row.stringValue);
       return isNaN(Number(v)) || v === null || v === '' ? (v || '—') : formatNumber(v);
     },
-    canSave () {
-      if (this.critical && !(this.comment && this.comment.trim())) return false;
-      if (this.row.isLockedOut && !this.override) return false;
-      return true;
+    canSave () { return !this.blockReason; },
+    blockReason () {
+      const rules = resultRulesContext(this.$store);
+      const byRight = verifyBlockReason(rules.rights, rules.role, rules.clinic);
+      if (byRight) return byRight;
+      if (this.critical && !(this.comment && this.comment.trim())) return 'Для критичного значення потрібен коментар лікаря';
+      if (this.row.isLockedOut && !this.override) return 'Аналізатор заблоковано: увімкніть підтвердження винятку';
+      return '';
     }
   },
   watch: {

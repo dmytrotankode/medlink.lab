@@ -13,6 +13,7 @@ public sealed class ParsedResultItem
 {
     public string Barcode { get; set; } = "";
     public string AnalyzerCode { get; set; } = "";
+    public string? AlternateCode { get; set; }
     public string Value { get; set; } = "";
     public string? Unit { get; set; }
     public string? Flags { get; set; }
@@ -26,6 +27,8 @@ public sealed class ParsedAnalyzerMessage
     /// <summary>Query | Results | Order | Ack | Other</summary>
     public string Kind { get; set; } = "Other";
     public string Protocol { get; set; } = "UNKNOWN";
+    public string ParserKind { get; set; } = "FALLBACK";
+    public bool IsQc { get; set; }
     public string? Barcode { get; set; }
     public string? PatientId { get; set; }
     public string? PatientName { get; set; }
@@ -39,6 +42,7 @@ public sealed class ParsedAnalyzerMessage
 public interface IAnalyzerMessageParser
 {
     ParsedAnalyzerMessage Parse(string raw, string? protocolHint = null);
+    ParsedAnalyzerMessage Parse(string raw, MedLink.LIS.Core.Contracts.AnalyzerConfigDto cfg);
 }
 
 public sealed class AnalyzerMessageParserFallback : IAnalyzerMessageParser
@@ -52,6 +56,8 @@ public sealed class AnalyzerMessageParserFallback : IAnalyzerMessageParser
         if (hint.Contains("HL7") || text.Contains("MSH|")) return ParseHl7(text);
         return ParseAstm(text);
     }
+
+    public ParsedAnalyzerMessage Parse(string raw, MedLink.LIS.Core.Contracts.AnalyzerConfigDto cfg) => Parse(raw, cfg.Protocol);
 
     /// <summary>Підтримка текстових позначень керуючих символів у зразках: &lt;STX&gt;, &lt;CR&gt; тощо.</summary>
     public static string Unescape(string s) => s

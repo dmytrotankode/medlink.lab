@@ -14,6 +14,8 @@ export const ROUTE_OPERATIONS = {
   'lab-order-card': 'OrdersRead',
   'lab-workstation': 'ResultsRead',
   'lab-validation': 'ResultsRead',
+  'lab-calibration': 'CalibrationsRead',
+  'lab-quality': ['CompetenciesRead', 'SopsRead'],
   'lab-microbiology': 'ResultsRead',
   'lab-culture-card': 'ResultsRead',
   'lab-analytics-tat': 'ReportsRead',

@@ -276,7 +276,7 @@ public class ResultsQualityTenantIsolationTests
     }
 
     private static List<string> HeldExpected(HeldQualityRows rows) => Lines(
-        ("lab_result_attempt", new[] { rows.AttemptComment }),
+        ("lab_result_attempt", new[] { "", rows.AttemptComment }),
         ("lab_calibration", new[] { rows.CalibrationComment }),
         ("lab_critical_alert", new[] { rows.AlertNote }),
         ("lab_patient_consent", new[] { rows.ConsentNote }),

@@ -18,6 +18,7 @@ using MedLink.LIS.Api.Services.ApplicationServices;
 using MedLink.LIS.Api.Services.Parsing;
 using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
@@ -96,6 +97,14 @@ builder.Services.AddScoped<BillingService>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<SampleService>();
+builder.Services.AddScoped<ReagentConsumptionService>();
+builder.Services.AddScoped<CalibrationService>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<CriticalAlertEngine>();
+builder.Services.AddHostedService<CriticalAlertWorker>();
+builder.Services.AddScoped<CriticalAlertService>();
+builder.Services.AddScoped<QualityRegistryService>();
+builder.Services.AddScoped<PatientMergeService>();
 builder.Services.AddScoped<ResultPipelineService>();
 builder.Services.AddScoped<WorklistService>();
 builder.Services.AddScoped<QcService>();
@@ -135,8 +144,8 @@ builder.Services.AddHostedService<MedLink.LIS.Api.Services.Notifications.MisDeli
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Notifications.NotificationAdminService>();
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
-// Парсер повідомлень аналізаторів: локальна реалізація; замінюється на MedLink.LIS.Core.Protocols однією реєстрацією
-builder.Services.AddSingleton<IAnalyzerMessageParser, AnalyzerMessageParserFallback>();
+builder.Services.AddSingleton<AnalyzerMessageParserFallback>();
+builder.Services.AddSingleton<IAnalyzerMessageParser, CoreAnalyzerMessageParser>();
 builder.Services.AddSingleton<RetentionCleanupService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<RetentionCleanupService>());
 

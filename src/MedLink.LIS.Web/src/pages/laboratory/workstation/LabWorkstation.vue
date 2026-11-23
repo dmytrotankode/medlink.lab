@@ -4,7 +4,10 @@
       <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
       <q-btn outline dense color="primary" icon="add" label="Нове замовлення" data-testid="wsCreateOrder" @click="createOpen = true" />
       <q-btn outline dense color="primary" icon="playlist_add" :label="selected.length ? `Батч (${selected.length})` : 'Батчі'" @click="batchOpen = true" />
-      <q-btn unelevated dense color="teal-7" icon="verified" label="Автоверифікація" data-testid="wsAutoverify" @click="autoverify" />
+      <span class="inline-block">
+        <q-btn unelevated dense color="teal-7" icon="verified" label="Автоверифікація" data-testid="wsAutoverify" :disable="!canAutoverify" @click="autoverify" />
+        <q-tooltip>{{ canAutoverify ? 'Автоматично верифікує показники зі статусом «Є результат» (виділені або всі) за правилами; решту залишає лікарю' : rightHint }}</q-tooltip>
+      </span>
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -50,7 +53,10 @@
       <div class="row items-center q-px-sm q-py-xs text-caption text-grey-7 bg-grey-1">
         <span>Подвійний клік або Enter — введення; Enter — зберегти; Tab — наступний; Esc — скасувати. Віртуальний скрол: {{ rows.length }} рядків{{ total > rows.length ? ` з ${total}` : '' }}.</span>
         <q-space />
-        <q-btn v-if="selected.length" flat dense size="sm" color="green-8" icon="done_all" :label="`Верифікувати обрані (${selected.length})`" @click="verifySelected" />
+        <span v-if="selected.length" class="inline-block">
+          <q-btn flat dense size="sm" color="green-8" icon="done_all" :label="`Верифікувати обрані (${selected.length})`" data-testid="wsVerifySelected" :disable="!!verifyReason" @click="verifySelected" />
+          <q-tooltip v-if="verifyReason">{{ verifyReason }}</q-tooltip>
+        </span>
         <q-btn v-if="selected.length" flat dense size="sm" color="grey-8" icon="clear" label="Зняти вибір" @click="selected = []" />
       </div>
     </div>
@@ -69,6 +75,7 @@
 
     <result-editor-dialog v-model="editorOpen" :row="activeRow" @saved="onSaved" />
     <verify-result-dialog v-model="verifyOpen" :row="activeRow" @verified="load" />
+    <rerun-dialog v-model="rerunOpen" :row="activeRow" @done="afterRerun" @failed="notifyError" />
     <batch-dialog v-model="batchOpen" :items="selected" @created="selected = []" />
     <create-order-dialog v-model="createOpen" @created="onOrderCreated" />
     <confirm-dialog v-model="rejectOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} (${activeRow.barcode}) буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
@@ -96,6 +103,7 @@ import VerifyResultDialog from '../../../components/results/VerifyResultDialog.v
 import CreateOrderDialog from '../orders/CreateOrderDialog.vue';
 import { TEST_STATUS, FLAG, toOptions } from '../../../utils/statuses';
 import { formatNumber, formatDateTime } from '../../../utils/format';
+import { enterBlockReason, verifyBlockReason, allows, resultRulesContext, AUTOVERIFY_OPERATION, RIGHT_HINT } from '../../../utils/resultRules';
 
 export default {
   name: 'LabWorkstation',
@@ -113,7 +121,7 @@ export default {
       sections: [],
       statusOptions: toOptions(TEST_STATUS),
       flagOptions: toOptions(FLAG),
-      editorOpen: false, verifyOpen: false, batchOpen: false, createOpen: false, rejectOpen: false, deleteOpen: false, historyOpen: false,
+      editorOpen: false, verifyOpen: false, rerunOpen: false, batchOpen: false, createOpen: false, rejectOpen: false, deleteOpen: false, historyOpen: false,
       history: [],
       historyColumns: [
         { name: 'version', label: 'Версія', field: 'version', align: 'left' },
@@ -127,6 +135,10 @@ export default {
   },
   computed: {
     ...mapState('laboratory', ['summary', 'analyzers']),
+    rules () { return resultRulesContext(this.$store); },
+    canAutoverify () { return allows(this.rules.rights, AUTOVERIFY_OPERATION); },
+    rightHint () { return RIGHT_HINT; },
+    verifyReason () { return verifyBlockReason(this.rules.rights, this.rules.role, this.rules.clinic); },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
     sectionOptions () { return this.sections.map(s => ({ value: s.id, label: s.name })); }
   },
@@ -188,11 +200,20 @@ export default {
       }
       this.$store.dispatch('laboratory/refreshStatus');
     },
-    openEditor (row) { this.activeRow = row; this.editorOpen = true; },
-    openVerify (row) { this.activeRow = row; this.verifyOpen = true; },
-    async rerun (row) {
-      try { await this.$api.rerunResult(row.orderTestId); this.notifyOk(`${row.testCode} → повтор`); this.load(); } catch (e) { this.notifyError(e); }
+    openEditor (row) {
+      const reason = enterBlockReason(row, this.rules.rights);
+      if (reason) { this.$q.notify({ type: 'warning', message: reason, timeout: 5000 }); return; }
+      this.activeRow = row; this.editorOpen = true;
     },
+    openVerify (row) {
+      if (this.verifyReason) { this.$q.notify({ type: 'warning', message: this.verifyReason, timeout: 5000 }); return; }
+      this.activeRow = row; this.verifyOpen = true;
+    },
+    rerun (row) {
+      if (this.rerunOpen) return;
+      this.activeRow = row; this.rerunOpen = true;
+    },
+    afterRerun ({ row, factor }) { this.notifyOk(`Показник ${row.testCode} відправлено на повтор${factor ? ' з розведенням 1:' + factor : ''}`); this.load(); },
     askReject (row) { this.activeRow = row; this.rejectOpen = true; },
     async doReject (reason) {
       try { await this.$api.rejectResult(this.activeRow.orderTestId, reason); this.notifyOk('Результат відхилено'); this.load(); } catch (e) { this.notifyError(e); }

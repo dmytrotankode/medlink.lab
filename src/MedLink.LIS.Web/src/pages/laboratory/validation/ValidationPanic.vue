@@ -2,7 +2,11 @@
   <div class="validation-page" data-testid="validationPage">
     <page-header title="Валідація та паніка" icon="fas fa-user-check" subtitle="Робоче місце лікаря-лаборанта: верифікація результатів, порівняння з попередніми, панічні значення та CITO-дзвінки" :breadcrumbs="[{ label: 'Валідація' }]">
       <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
-      <q-btn unelevated dense color="green-8" icon="done_all" :label="`Верифікувати обрані (${selected.length})`" :disable="!selected.length" data-testid="verifySelected" @click="verifySelected" />
+      <sop-button screen="validation" :test-code="active ? active.testCode : null" />
+      <span class="inline-block">
+        <q-btn unelevated dense color="green-8" icon="done_all" :label="`Верифікувати обрані (${selected.length})`" :disable="!selected.length || !canVerify" data-testid="verifySelected" @click="verifySelected" />
+        <q-tooltip v-if="!canVerify">{{ verifyHint }}</q-tooltip>
+      </span>
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -40,11 +44,26 @@
                 <q-td key="delta" :props="props" class="text-right"><span :class="props.row.deltaAlert ? 'text-orange-9 text-weight-bold' : ''">{{ props.row.deltaPercent | pct }}</span></q-td>
                 <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /><q-badge v-if="props.row.isLockedOut" color="purple-6" class="q-ml-xs"><q-icon name="lock" size="10px" /></q-badge></q-td>
                 <q-td key="actions" :props="props" class="text-right no-wrap" @click.stop>
-                  <q-btn flat dense round size="sm" icon="how_to_reg" color="green-8" :data-testid="`verify-${props.row.testCode}`" @click="openVerify(props.row)"><q-tooltip>Верифікувати</q-tooltip></q-btn>
-                  <q-btn v-if="isCritical(props.row.flag)" flat dense round size="sm" icon="call" color="negative" @click="openCall(props.row)"><q-tooltip>Зареєструвати дзвінок</q-tooltip></q-btn>
-                  <q-btn flat dense round size="sm" icon="edit_note" color="primary" @click="openEditor(props.row)"><q-tooltip>Коригувати результат</q-tooltip></q-btn>
-                  <q-btn flat dense round size="sm" icon="replay" color="purple-6" @click="rerun(props.row)"><q-tooltip>Повтор</q-tooltip></q-btn>
-                  <q-btn flat dense round size="sm" icon="block" color="negative" @click="askReject(props.row)"><q-tooltip>Відхилити</q-tooltip></q-btn>
+                  <span class="inline-block">
+                    <q-btn flat dense round size="sm" icon="how_to_reg" color="green-8" :disable="!canVerify" :data-testid="`verify-${props.row.testCode}`" @click="openVerify(props.row)" />
+                    <q-tooltip>{{ canVerify ? 'Верифікувати' : verifyHint }}</q-tooltip>
+                  </span>
+                  <span v-if="isCritical(props.row.flag)" class="inline-block">
+                    <q-btn flat dense round size="sm" icon="call" color="negative" :disable="!canCall" @click="openCall(props.row)" />
+                    <q-tooltip>{{ canCall ? 'Зареєструвати дзвінок' : rightHint }}</q-tooltip>
+                  </span>
+                  <span class="inline-block">
+                    <q-btn flat dense round size="sm" icon="edit_note" color="primary" :disable="!!editReason(props.row)" :data-testid="`edit-${props.row.testCode}`" @click="openEditor(props.row)" />
+                    <q-tooltip>{{ editReason(props.row) || 'Коригувати результат' }}</q-tooltip>
+                  </span>
+                  <span class="inline-block">
+                    <q-btn flat dense round size="sm" icon="replay" color="purple-6" :disable="!canRerun" :data-testid="`rerun-${props.row.testCode}`" @click="rerun(props.row)" />
+                    <q-tooltip>{{ canRerun ? 'Повтор' : rightHint }}</q-tooltip>
+                  </span>
+                  <span class="inline-block">
+                    <q-btn flat dense round size="sm" icon="block" color="negative" :disable="!canReject" :data-testid="`reject-${props.row.testCode}`" @click="askReject(props.row)" />
+                    <q-tooltip>{{ canReject ? 'Відхилити' : rightHint }}</q-tooltip>
+                  </span>
                   <q-btn flat dense round size="sm" icon="open_in_new" color="grey-8" :disable="!props.row.orderId" @click="$router.push({ name: 'lab-order-card', params: { id: props.row.orderId } })"><q-tooltip>Замовлення</q-tooltip></q-btn>
                 </q-td>
               </q-tr>
@@ -81,14 +100,30 @@
 
       <!-- Паніка без дзвінка -->
       <q-tab-panel name="pending" class="q-pa-none">
+        <div class="medlink-card q-pa-sm q-mb-sm text-caption row items-center q-gutter-sm" data-testid="criticalAlertInfo">
+          <q-icon :name="alertsEnabled ? 'notifications_active' : 'notifications_off'" :color="alertsEnabled ? 'negative' : 'grey-6'" size="18px" />
+          <span v-if="alertsEnabled">Лікарю-направнику автоматично надсилається сповіщення; якщо дзвінок не зафіксовано за {{ escalationMinutes }} хв — ескалація завідувачу КДЛ.</span>
+          <span v-else class="text-grey-7">Автоматичні сповіщення лікарю про критичне вимкнено в налаштуваннях клініки — лише дзвінок і запис у журналі.</span>
+        </div>
         <div class="medlink-card">
           <q-table :data="pending" :columns="pendingColumns" row-key="resultId" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Усі критичні результати опрацьовано" data-testid="panicTable">
             <template v-slot:body-cell-value="props"><q-td :props="props"><span class="val-critical">{{ props.row.value | num }} {{ props.row.unit }}</span></q-td></template>
+            <template v-slot:body-cell-alert="props">
+              <q-td :props="props">
+                <template v-if="alertOf(props.row)">
+                  <q-chip dense square :color="alertOf(props.row).status === 'ESCALATED' ? 'red-2' : 'orange-1'" :text-color="alertOf(props.row).status === 'ESCALATED' ? 'red-10' : 'orange-10'" :icon="alertOf(props.row).status === 'ESCALATED' ? 'campaign' : 'schedule'" :data-testid="`alert-${props.row.testCode}`">
+                    {{ alertText(alertOf(props.row)) }}
+                  </q-chip>
+                  <q-tooltip max-width="360px">{{ alertTooltip(alertOf(props.row)) }}</q-tooltip>
+                </template>
+                <span v-else class="text-grey-5">—</span>
+              </q-td>
+            </template>
             <template v-slot:body-cell-flag="props"><q-td :props="props"><flag-marker :flag="props.row.flag" show-label /></q-td></template>
             <template v-slot:body-cell-enteredAt="props"><q-td :props="props">{{ props.row.enteredAt || props.row.resultedAt | datetime }}</q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn dense color="negative" icon="call" label="Дзвінок" size="sm" :data-testid="`call-${props.row.testCode}`" @click="openCall(props.row)" />
+                <q-btn dense color="negative" icon="call" label="Дзвінок" size="sm" :disable="!canCall" :data-testid="`call-${props.row.testCode}`" @click="openCall(props.row)"><q-tooltip v-if="!canCall">{{ rightHint }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="open_in_new" color="grey-8" :disable="!props.row.orderId" @click="$router.push({ name: 'lab-order-card', params: { id: props.row.orderId } })" />
               </q-td>
             </template>
@@ -104,8 +139,8 @@
             <template v-slot:body-cell-readback="props"><q-td :props="props"><q-icon :name="props.row.readbackConfirmed ? 'check_circle' : 'cancel'" :color="props.row.readbackConfirmed ? 'positive' : 'negative'" /></q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn flat dense round size="sm" icon="edit" color="primary" @click="editCall(props.row)" />
-                <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteCall(props.row)" />
+                <q-btn flat dense round size="sm" icon="edit" color="primary" :disable="!canEditCall" @click="editCall(props.row)"><q-tooltip>{{ canEditCall ? 'Змінити запис' : rightHint }}</q-tooltip></q-btn>
+                <q-btn flat dense round size="sm" icon="delete" color="grey-7" :disable="!canDeleteCall" @click="askDeleteCall(props.row)"><q-tooltip>{{ canDeleteCall ? 'Видалити запис' : rightHint }}</q-tooltip></q-btn>
               </q-td>
             </template>
           </q-table>
@@ -114,6 +149,7 @@
     </q-tab-panels>
 
     <verify-result-dialog v-model="verifyOpen" :row="activeRow" @verified="afterVerify" />
+    <rerun-dialog v-model="rerunOpen" :row="activeRow" @done="afterRerun" @failed="notifyError" />
     <result-editor-dialog v-model="editorOpen" :row="activeRow" @saved="load" />
     <panic-call-dialog v-model="callOpen" :result="activeRow" :call="activeCall" @saved="load" />
     <confirm-dialog v-model="rejectOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
@@ -128,13 +164,15 @@ import VerifyResultDialog from '../../../components/results/VerifyResultDialog.v
 import ResultEditorDialog from '../../../components/results/ResultEditorDialog.vue';
 import PanicCallDialog from './PanicCallDialog.vue';
 import TrendMini from '../../../components/charts/TrendMini.vue';
+import SopButton from '../../../components/quality/SopButton.vue';
 import { FLAG, toOptions, isCritical, flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber, formatDateTime } from '../../../utils/format';
+import { canVerify as verifyAllowed, allows, enterBlockReason, resultRulesContext, CALL_OPERATION, CALL_EDIT_OPERATION, CALL_DELETE_OPERATION, RERUN_OPERATION, REJECT_OPERATION, VERIFY_HINT, RIGHT_HINT } from '../../../utils/resultRules';
 
 export default {
   name: 'ValidationPanic',
   mixins: [apiMixin, reasonsMixin],
-  components: { VerifyResultDialog, ResultEditorDialog, PanicCallDialog, TrendMini },
+  components: { VerifyResultDialog, ResultEditorDialog, PanicCallDialog, TrendMini, SopButton },
   data () {
     return {
       tab: 'review',
@@ -144,7 +182,7 @@ export default {
       filters: { search: '', status: 'NEEDS_REVIEW,RESULTED', flag: null, cito: false },
       flagOptions: toOptions(FLAG),
       pagination: { rowsPerPage: 25 },
-      verifyOpen: false, editorOpen: false, callOpen: false, rejectOpen: false, deleteCallOpen: false,
+      verifyOpen: false, editorOpen: false, rerunOpen: false, callOpen: false, rejectOpen: false, deleteCallOpen: false,
       columns: [
         { name: 'patient', label: 'Пацієнт', align: 'left' },
         { name: 'test', label: 'Тест', align: 'left' },
@@ -163,8 +201,10 @@ export default {
         { name: 'value', label: 'Значення', field: 'value', align: 'right' },
         { name: 'flag', label: 'Прапорець', field: 'flag', align: 'left' },
         { name: 'enteredAt', label: 'Коли', align: 'left' },
+        { name: 'alert', label: 'Сповіщення лікарю', align: 'left' },
         { name: 'actions', label: '', align: 'right' }
       ],
+      alerts: [], alertsEnabled: false, escalationMinutes: 30,
       callColumns: [
         { name: 'notifiedAt', label: 'Коли', field: 'notifiedAt', align: 'left', sortable: true },
         { name: 'patientName', label: 'Пацієнт', field: 'patientName', align: 'left' },
@@ -179,17 +219,29 @@ export default {
       ]
     };
   },
+  computed: {
+    rules () { return resultRulesContext(this.$store); },
+    canVerify () { return verifyAllowed(this.rules.rights, this.rules.role, this.rules.clinic); },
+    canCall () { return allows(this.rules.rights, CALL_OPERATION); },
+    canEditCall () { return allows(this.rules.rights, CALL_EDIT_OPERATION); },
+    canDeleteCall () { return allows(this.rules.rights, CALL_DELETE_OPERATION); },
+    canRerun () { return allows(this.rules.rights, RERUN_OPERATION); },
+    canReject () { return allows(this.rules.rights, REJECT_OPERATION); },
+    verifyHint () { return VERIFY_HINT; },
+    rightHint () { return RIGHT_HINT; }
+  },
   watch: {
     active (row) { this.loadTrend(row); },
-    tab (t) { this.$router.replace({ query: { ...this.$route.query, tab: t } }).catch(() => {}); }
+    tab (t) { this.$router.replace({ query: { ...this.$route.query, tab: t === 'pending' ? 'panic' : t } }).catch(() => {}); }
   },
   created () {
-    if (this.$route.query.tab === 'panic') this.tab = 'pending';
+    if (this.$route.query.tab === 'panic' || this.$route.query.tab === 'pending') this.tab = 'pending';
     else if (this.$route.query.tab === 'calls') this.tab = 'calls';
     this.load();
   },
   methods: {
     isCritical, referenceDisplay, formatNumber, formatDateTime,
+    editReason (row) { return enterBlockReason(row, this.rules.rights); },
     flagCss (f) { return flagMeta(f || 'NONE').css; },
     display (v) { return v === null || v === undefined || v === '' ? '—' : (isNaN(Number(v)) ? v : formatNumber(v)); },
     deltaIcon (r) { const d = Number(r.deltaPercent); if (!d) return 'trending_flat'; return d > 0 ? 'trending_up' : 'trending_down'; },
@@ -203,6 +255,7 @@ export default {
       if (results[0].status === 'fulfilled') this.rows = this.asList(results[0].value);
       if (results[1].status === 'fulfilled') this.pending = this.asList(results[1].value);
       if (results[2].status === 'fulfilled') this.calls = this.asList(results[2].value);
+      this.loadAlerts();
       const failed = results.find(r => r.status === 'rejected');
       this.apiError = failed && !this.apiOffline ? failed.reason.userMessage : null;
       this.loading = false;
@@ -212,12 +265,34 @@ export default {
       }
       this.$store.dispatch('laboratory/refreshStatus');
     },
+    async loadAlerts () {
+      try {
+        const res = await this.$api.criticalAlerts({ status: 'OPEN,ESCALATED' });
+        this.alerts = (res && res.items) || []; this.alertsEnabled = !!(res && res.enabled); this.escalationMinutes = (res && res.escalationMinutes) || 30;
+      } catch (e) { this.alerts = []; }
+    },
+    alertOf (row) { return this.alerts.find(a => a.resultId === row.resultId || a.orderTestId === row.orderTestId) || null; },
+    alertText (a) {
+      if (a.status === 'ESCALATED') return 'Ескальовано завідувачу';
+      const m = a.minutesToEscalation;
+      return m === null || m === undefined ? 'Лікаря сповіщено' : (m > 0 ? `Ескалація через ${m} хв` : 'Ескалація зараз');
+    },
+    alertTooltip (a) {
+      const parts = [];
+      parts.push(a.doctorNotifiedAt ? `Лікарю ${a.doctorName || ''} надіслано (${a.doctorChannels}) ${formatDateTime(a.doctorNotifiedAt)}` : (a.note || 'Сповіщення лікарю не надіслано'));
+      if (a.escalatedAt) parts.push(`Ескалація ${formatDateTime(a.escalatedAt)}${a.escalatedTo && a.escalatedTo.length ? ': ' + a.escalatedTo.join(', ') : ''}`);
+      parts.push('Зареєструйте дзвінок лікарю — очікування закриється.');
+      return parts.join('. ');
+    },
     async loadTrend (row) {
       this.trend = [];
       if (!row || !row.patientId) return;
       try { this.trend = this.asList(await this.$api.patientTrend(row.patientId, row.testCode)); } catch (e) { this.trend = []; }
     },
-    openVerify (row) { this.activeRow = row; this.verifyOpen = true; },
+    openVerify (row) {
+      if (!this.canVerify) { this.$q.notify({ type: 'warning', message: this.verifyHint }); return; }
+      this.activeRow = row; this.verifyOpen = true;
+    },
     openEditor (row) { this.activeRow = row; this.editorOpen = true; },
     openCall (row) { this.activeRow = row; this.activeCall = null; this.callOpen = true; },
     editCall (call) { this.activeCall = call; this.activeRow = { patientName: call.patientName, testCode: call.testCode, value: call.value, orderNumber: '' }; this.callOpen = true; },
@@ -231,6 +306,7 @@ export default {
       }
     },
     async verifySelected () {
+      if (!this.canVerify) { this.$q.notify({ type: 'warning', message: this.verifyHint }); return; }
       const crit = this.selected.filter(r => isCritical(r.flag));
       if (crit.length) { this.$q.notify({ type: 'warning', message: `Критичні результати (${crit.length}) верифікуються лише індивідуально з коментарем` }); }
       const ids = this.selected.filter(r => !isCritical(r.flag)).map(r => r.orderTestId);
@@ -243,7 +319,8 @@ export default {
         this.load();
       } catch (e) { this.notifyError(e); }
     },
-    async rerun (row) { try { await this.$api.rerunResult(row.orderTestId); this.notifyOk(`${row.testCode} → повтор`); this.load(); } catch (e) { this.notifyError(e); } },
+    rerun (row) { if (this.rerunOpen) return; this.activeRow = row; this.rerunOpen = true; },
+    afterRerun ({ row, factor }) { this.notifyOk(`Показник ${row.testCode} відправлено на повтор${factor ? ' з розведенням 1:' + factor : ''}`); this.load(); },
     askReject (row) { this.activeRow = row; this.rejectOpen = true; },
     async doReject (reason) { try { await this.$api.rejectResult(this.activeRow.orderTestId, reason); this.notifyOk('Результат відхилено'); this.load(); } catch (e) { this.notifyError(e); } }
   }

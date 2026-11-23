@@ -21,6 +21,9 @@ public sealed class WorklistFilter
     public string? LabSectionId { get; set; }
     public DateTime? From { get; set; }
     public DateTime? To { get; set; }
+    public bool? NoEquipment { get; set; }
+    public string? Source { get; set; }
+    public bool? IncludeNotReceived { get; set; }
 }
 
 public sealed class PanicCallRequest
@@ -62,12 +65,25 @@ public sealed class WorklistService
             .Include(t => t.Result).ThenInclude(r => r!.Analyzer)
             .Where(t => t.RecordState != RecordStates.Deleted && t.Order!.Status != OrderStatuses.Cancelled);
 
+        if (f.IncludeNotReceived != true && string.IsNullOrWhiteSpace(f.OrderId) && f.NoEquipment != true)
+            q = q.Where(t => t.Order!.Status != OrderStatuses.New && t.Order.Status != OrderStatuses.Collected && t.Order.Status != OrderStatuses.InTransit);
+
         if (!string.IsNullOrWhiteSpace(f.Status))
         {
             var statuses = f.Status.ToUpperInvariant().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             q = q.Where(t => statuses.Contains(t.Status));
         }
         if (!string.IsNullOrWhiteSpace(f.AnalyzerId)) q = q.Where(t => t.AssignedAnalyzerId == f.AnalyzerId || (t.Result != null && t.Result.AnalyzerId == f.AnalyzerId));
+        if (f.NoEquipment == true) q = q.Where(t => t.RoutingStatus == RoutingStatuses.NoEquipment && t.AssignedAnalyzerId == null);
+        if (!string.IsNullOrWhiteSpace(f.Source))
+            q = f.Source.ToUpperInvariant() switch
+            {
+                ReferralSources.Inpatient => q.Where(t => t.Order!.ReferralContext == ReferralContexts.Inpatient && t.Order.ReferralType == ReferralTypes.Internal),
+                ReferralSources.Ehealth => q.Where(t => t.Order!.ReferralType == ReferralTypes.Ehealth),
+                ReferralSources.Partner => q.Where(t => t.Order!.ReferralType == ReferralTypes.ExternalClinic),
+                ReferralSources.Polyclinic => q.Where(t => t.Order!.ReferralType == ReferralTypes.Internal && t.Order.ReferralContext != ReferralContexts.Inpatient),
+                _ => q.Where(t => t.Order!.ReferralType == ReferralTypes.Self || t.Order.ReferralType == ReferralTypes.Paper)
+            };
         if (!string.IsNullOrWhiteSpace(f.Flag))
         {
             var flags = f.Flag.ToUpperInvariant().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -142,10 +158,19 @@ public sealed class WorklistService
         return await q.OrderByDescending(p => p.NotifiedAt).ToListAsync();
     }
 
+    private static void EnsurePhone(string phone)
+    {
+        var t = phone.Trim();
+        var digits = t.Count(char.IsDigit);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(t, @"^\+?[\d\s().\-]+$") || digits < 7 || digits > 15)
+            throw ValidationException.Field("phone", "Вкажіть коректний телефон: цифри, +, пробіли, дужки, дефіс (7–15 цифр)");
+    }
+
     public async Task<LabPanicCall> CreatePanicCallAsync(PanicCallRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.DoctorName)) throw ValidationException.Field("doctorName", "Вкажіть ПІБ лікаря, який прийняв повідомлення");
         if (string.IsNullOrWhiteSpace(req.Phone)) throw ValidationException.Field("phone", "Вкажіть телефон");
+        EnsurePhone(req.Phone);
         var result = await _db.Results.Include(r => r.OrderTest).ThenInclude(t => t!.Order).ThenInclude(o => o!.Patient).FirstOrDefaultAsync(r => r.Id == req.ResultId)
                      ?? throw NotFoundException.For("Результат", req.ResultId);
         var call = new LabPanicCall
@@ -166,7 +191,7 @@ public sealed class WorklistService
         var call = await _db.PanicCalls.FirstOrDefaultAsync(p => p.Id == id) ?? throw NotFoundException.For("Панічний дзвінок", id);
         var before = new { call.DoctorNotifiedName, call.Phone, call.Department, call.ReadbackConfirmed, call.Comments };
         if (!string.IsNullOrWhiteSpace(req.DoctorName)) call.DoctorNotifiedName = req.DoctorName;
-        if (!string.IsNullOrWhiteSpace(req.Phone)) call.Phone = req.Phone;
+        if (!string.IsNullOrWhiteSpace(req.Phone)) { EnsurePhone(req.Phone); call.Phone = req.Phone; }
         call.Department = req.Department ?? call.Department;
         call.ReadbackConfirmed = req.ReadbackConfirmed;
         call.Comments = req.Comments ?? call.Comments;

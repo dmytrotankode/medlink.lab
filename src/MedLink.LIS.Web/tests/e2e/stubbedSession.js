@@ -11,7 +11,7 @@ function userInfo (rights) {
   return { id: 'e2e-user', userId: USER_ID, profileId: PROFILE_ID, employeeId: USER_ID, employeeCaption: 'Тестовий співробітник', profileCaption: 'Тестовий профіль', rights };
 }
 
-async function signedIn (page, { rights, labRole, clinic, api = {} }) {
+async function signedIn (page, { rights, labRole, clinic, api = {}, passThrough = false }) {
   await page.addInitScript(([authority, user]) => {
     window.localStorage.setItem(`oidc.user:${authority}:MisFront`, JSON.stringify(user));
     window.localStorage.setItem('marvel.authenticated', 'true');
@@ -23,6 +23,7 @@ async function signedIn (page, { rights, labRole, clinic, api = {} }) {
       return route.fulfill({ json: { employee: { id: USER_ID, fullName: 'Тестовий співробітник', labRole }, organization: { name: 'Тестовий тенант' }, clinic, shellHints: true, roles: [], assignableRoles: [] } });
     }
     if (Object.prototype.hasOwnProperty.call(api, path)) return route.fulfill({ json: api[path] });
+    if (passThrough) return route.continue();
     return route.fulfill({ json: { items: [], total: 0 } });
   });
   await page.route(`${AUTHORITY}/**`, route => route.fulfill({ status: 204, body: '' }));

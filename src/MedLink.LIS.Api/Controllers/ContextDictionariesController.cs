@@ -38,7 +38,7 @@ public sealed class ContextController : LisControllerBase
             organization,
             requestedEmployeeId = _current.EmployeeId, isResolved = _current.IsResolved,
             lab = lab == null ? null : new { lab.Name, lab.Edrpou, lab.Address, lab.Phone, lab.Email, lab.LicenseNumber, lab.DirectorName, lab.WorkingHours, lab.PanicPhone },
-            clinic = new { modules = LabModules.Map(rules), rules.RequireDoctorVerification, rules.LockClosedOrders, rules.SimplifiedProcess, rules.ResultAcceptWindowDays, rules.RequireCollectChecklist, rules.ClinicProfile },
+            clinic = new { modules = LabModules.Map(rules), rules.RequireDoctorVerification, rules.LockClosedOrders, rules.SimplifiedProcess, rules.ResultAcceptWindowDays, rules.ReagentWriteOff, rules.RequireCollectChecklist, rules.ClinicProfile },
             shellHints = ShellHintsEnabled(),
             roles = LabRoles.All, assignableRoles = _org.AssignableRoles(), stateMachine = new { order = LisStateMachine.Describe(LisEntities.Order), sample = LisStateMachine.Describe(LisEntities.Sample), orderTest = LisStateMachine.Describe(LisEntities.OrderTest), manifest = LisStateMachine.Describe(LisEntities.Manifest), culture = LisStateMachine.Describe(LisEntities.Culture), connector = LisStateMachine.Describe(LisEntities.Connector) }
         });
@@ -125,6 +125,10 @@ public sealed class DictionariesController : LisControllerBase
     /// <summary>У яких профілях використовується тест.</summary>
     [HttpGet("dictionaries/tests/{code}/profiles")]
     public async Task<IActionResult> TestProfiles(string code) => Ok(await _dict.TestProfilesAsync(code));
+
+    [HttpPost("dictionaries/tests/validate-formula")]
+    [OperationRight(nameof(ApplicationOperations.DictionariesRead))]
+    public async Task<IActionResult> ValidateFormula([FromBody] FormulaCheckRequest req) => Ok(await _dict.CheckFormulaAsync(req.Code, req.Formula));
 
     [HttpGet("dictionaries/{name}")]
     public async Task<IActionResult> List(string name, [FromQuery] string? search, [FromQuery] bool? isActive, [FromQuery] PagingQuery paging) => Ok(await _dict.ListAsync(name, search, isActive, paging));

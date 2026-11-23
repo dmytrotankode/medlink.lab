@@ -29,6 +29,7 @@ public sealed class StageRequest
     public double? Temperature { get; set; }
     public string? InstrumentId { get; set; }
     public Dictionary<string, object?>? Data { get; set; }
+    public int? RetentionDays { get; set; }
 }
 
 public sealed class SampleProcessingService
@@ -136,17 +137,30 @@ public sealed class SampleProcessingService
     }
 
     // ------------------------------------------------------------------ stages
-    public async Task<LabWorkflowTemplate> TemplateForSampleAsync(LabOrderSample sample)
+    public static readonly string[] StorageStages = { "STORED", "ARCHIVED" };
+
+    public static int DefaultRetentionDays(string? sectionType) => sectionType switch
     {
-        string? code = null;
-        if (sample.LabSectionId != null) code = await _db.Sections.AsNoTracking().Where(s => s.Id == sample.LabSectionId).Select(s => s.WorkflowTemplateCode).FirstOrDefaultAsync();
-        if (code == null)
+        "PATHOLOGY" or "CYTOLOGY" => 3650,
+        "GENETICS" => 365,
+        "MICROBIOLOGY" => 30,
+        _ => 7
+    };
+
+    private async Task<LabSection?> SectionForSampleAsync(LabOrderSample sample)
+    {
+        var sectionId = sample.LabSectionId;
+        if (sectionId == null)
         {
             var testIds = await _db.OrderTests.AsNoTracking().Where(t => t.SampleId == sample.Id).Select(t => t.TestId).ToListAsync();
-            var sectionId = await _db.Tests.AsNoTracking().Where(t => testIds.Contains(t.Id) && t.LabSectionId != null).Select(t => t.LabSectionId).FirstOrDefaultAsync();
-            if (sectionId != null) code = await _db.Sections.AsNoTracking().Where(s => s.Id == sectionId).Select(s => s.WorkflowTemplateCode).FirstOrDefaultAsync();
+            sectionId = await _db.Tests.AsNoTracking().Where(t => testIds.Contains(t.Id) && t.LabSectionId != null).Select(t => t.LabSectionId).FirstOrDefaultAsync();
         }
-        code ??= "CLINICAL";
+        return sectionId == null ? null : await _db.Sections.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sectionId);
+    }
+
+    public async Task<LabWorkflowTemplate> TemplateForSampleAsync(LabOrderSample sample)
+    {
+        var code = (await SectionForSampleAsync(sample))?.WorkflowTemplateCode ?? "CLINICAL";
         return await _db.WorkflowTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Code == code)
                ?? await _db.WorkflowTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Code == "CLINICAL")
                ?? throw new ConflictException("Шаблони робочих процесів не налаштовано");
@@ -156,12 +170,21 @@ public sealed class SampleProcessingService
     {
         if (string.IsNullOrWhiteSpace(req.StageCode)) throw ValidationException.Field("stageCode", "Вкажіть код етапу");
         var sample = await _samples.LoadByBarcodeAsync(barcode);
+        if (sample.Status is SampleStatuses.Disposed or SampleStatuses.Rejected)
+            throw new ConflictException($"Проба {sample.Barcode} {(sample.Status == SampleStatuses.Disposed ? "утилізована" : "відбракована")} — нові етапи не фіксуються");
+        var section = await SectionForSampleAsync(sample);
         var template = await TemplateForSampleAsync(sample);
         var stages = template.Stages;
         var code = req.StageCode.Trim().ToUpperInvariant();
         var newIdx = stages.FindIndex(s => s.Code == code);
         if (newIdx < 0) throw new ValidationException($"Етап '{code}' відсутній у шаблоні {template.Code}. Доступні: {string.Join(" → ", stages.Select(s => s.Code))}");
-        if (sample.CurrentStage != null)
+        if (req.RetentionDays is <= 0) throw ValidationException.Field("retentionDays", "Термін зберігання — додатна кількість діб");
+        if (sample.CurrentStage == null)
+        {
+            var skipped = stages.Skip(1).Take(Math.Max(0, newIdx - 1)).Where(s => s.IsRequired).Select(s => s.Code).ToList();
+            if (skipped.Count > 0 && stages[0].AllowedNext.Count == 0) throw new ConflictException($"Пропущено обов'язкові етапи: {string.Join(", ", skipped)}");
+        }
+        else
         {
             var curIdx = stages.FindIndex(s => s.Code == sample.CurrentStage);
             if (curIdx >= 0)
@@ -173,7 +196,16 @@ public sealed class SampleProcessingService
                 if (skippedRequired.Count > 0 && cur.AllowedNext.Count == 0) throw new ConflictException($"Пропущено обов'язкові етапи: {string.Join(", ", skippedRequired)}");
             }
         }
-        var ev = new LabSampleStageEvent { SampleId = sample.Id, StageCode = code, At = DateTime.UtcNow, ById = _current.EmployeeId, Note = req.Note, Temperature = req.Temperature, InstrumentId = req.InstrumentId, DataJson = req.Data == null ? null : JsonSerializer.Serialize(req.Data) };
+        var now = DateTime.UtcNow;
+        var data = req.Data == null ? new Dictionary<string, object?>() : new Dictionary<string, object?>(req.Data);
+        DateTime? retainUntil = null;
+        if (StorageStages.Contains(code))
+        {
+            var days = req.RetentionDays ?? DefaultRetentionDays(section?.SectionType);
+            retainUntil = now.Date.AddDays(days);
+            data["retentionDays"] = days; data["retainUntil"] = retainUntil;
+        }
+        var ev = new LabSampleStageEvent { SampleId = sample.Id, StageCode = code, At = now, ById = _current.EmployeeId, Note = req.Note, Temperature = req.Temperature, InstrumentId = req.InstrumentId, DataJson = data.Count == 0 ? null : JsonSerializer.Serialize(data) };
         _db.StageEvents.Add(ev);
         var before = sample.CurrentStage;
         sample.CurrentStage = code;
@@ -182,9 +214,9 @@ public sealed class SampleProcessingService
         else if (code is "DISPOSED") sample.Status = SampleStatuses.Disposed;
         else if (code is "ARCHIVED") sample.Status = SampleStatuses.Stored;
         else if (sample.Status == SampleStatuses.Received && newIdx > 0) sample.Status = SampleStatuses.Processing;
-        _audit.Log("STAGE", "lab_sample_stage_event", ev.Id, new { stage = before }, new { sample.Barcode, code, req.Note, req.Temperature, req.InstrumentId });
+        _audit.Log("STAGE", "lab_sample_stage_event", ev.Id, new { stage = before }, new { sample.Barcode, code, req.Note, req.Temperature, req.InstrumentId, retainUntil });
         await _db.SaveChangesAsync();
-        return new { sampleId = sample.Id, sample.Barcode, template = template.Code, currentStage = sample.CurrentStage, sampleStatus = sample.Status, eventId = ev.Id, at = ev.At,
+        return new { sampleId = sample.Id, sample.Barcode, template = template.Code, currentStage = sample.CurrentStage, sampleStatus = sample.Status, eventId = ev.Id, at = ev.At, retainUntil,
             nextStages = stages.Skip(newIdx + 1).Where(s => stages[newIdx].AllowedNext.Count == 0 || stages[newIdx].AllowedNext.Contains(s.Code)).Select(s => new { s.Code, s.Name, s.IsRequired }) };
     }
 
@@ -198,8 +230,23 @@ public sealed class SampleProcessingService
         {
             sampleId = sample.Id, sample.Barcode, currentStage = sample.CurrentStage, template = new { template.Code, template.Name, stages = template.Stages },
             events = events.Select(e => new { e.Id, e.StageCode, stageName = template.Stages.FirstOrDefault(s => s.Code == e.StageCode)?.Name, e.At, e.ById, byName = e.ById != null && employees.TryGetValue(e.ById, out var n) ? n : null, e.Note, e.Temperature, e.InstrumentId, data = e.DataJson == null ? null : JsonSerializer.Deserialize<object>(e.DataJson) }),
-            timeline = template.Stages.Select(s => new { s.Code, s.Name, s.IsRequired, done = events.Any(e => e.StageCode == s.Code), at = events.FirstOrDefault(e => e.StageCode == s.Code)?.At })
+            timeline = Timeline(template.Stages, events, sample.ReceivedAt),
+            totalMinutes = sample.ReceivedAt.HasValue && events.Count > 0 ? Math.Round((events[^1].At - sample.ReceivedAt.Value).TotalMinutes, 1) : (double?)null
         };
+    }
+
+    internal static List<object> Timeline(List<WorkflowStage> stages, List<LabSampleStageEvent> events, DateTime? receivedAt)
+    {
+        var result = new List<object>();
+        var prev = receivedAt;
+        foreach (var s in stages)
+        {
+            var at = events.FirstOrDefault(e => e.StageCode == s.Code)?.At;
+            double? minutes = at.HasValue && prev.HasValue && at >= prev ? Math.Round((at.Value - prev.Value).TotalMinutes, 1) : null;
+            result.Add(new { s.Code, s.Name, s.IsRequired, done = at.HasValue, at, minutesFromPrevious = minutes });
+            if (at.HasValue) prev = at;
+        }
+        return result;
     }
 
     public async Task DeleteStageEventAsync(string eventId)
@@ -216,7 +263,22 @@ public sealed class SampleProcessingService
 
     public async Task<LabWorkflowTemplate> UpsertTemplateAsync(string code, string name, List<WorkflowStage> stages)
     {
+        if (string.IsNullOrWhiteSpace(code)) throw ValidationException.Field("code", "Вкажіть код шаблону");
+        if (string.IsNullOrWhiteSpace(name)) throw ValidationException.Field("name", "Вкажіть назву шаблону");
         if (stages.Count == 0) throw ValidationException.Field("stages", "Шаблон має містити хоча б один етап");
+        foreach (var st in stages)
+        {
+            if (string.IsNullOrWhiteSpace(st.Code) || string.IsNullOrWhiteSpace(st.Name)) throw ValidationException.Field("stages", "Кожен етап має код і назву");
+            st.Code = st.Code.Trim().ToUpperInvariant(); st.Name = st.Name.Trim();
+            st.AllowedNext = (st.AllowedNext ?? new()).Select(x => x.Trim().ToUpperInvariant()).Where(x => x.Length > 0).Distinct().ToList();
+        }
+        var dup = stages.GroupBy(x => x.Code).FirstOrDefault(g => g.Count() > 1)?.Key;
+        if (dup != null) throw ValidationException.Field("stages", $"Етап {dup} повторюється");
+        for (var i = 0; i < stages.Count; i++)
+        {
+            var bad = stages[i].AllowedNext.FirstOrDefault(x => stages.FindIndex(s => s.Code == x) <= i);
+            if (bad != null) throw ValidationException.Field("stages", $"Етап {stages[i].Code}: дозволений наступний {bad} відсутній у шаблоні або стоїть раніше (рух лише вперед)");
+        }
         var t = await _db.WorkflowTemplates.FirstOrDefaultAsync(x => x.Code == code.ToUpperInvariant());
         if (t == null) { t = new LabWorkflowTemplate { Code = code.ToUpperInvariant() }; _db.WorkflowTemplates.Add(t); }
         t.Name = name; t.Stages = stages; t.IsActive = true;

@@ -59,11 +59,15 @@ public static class StatusEndpoints
             Online = st.Online,
             LastHeartbeatAt = st.LastHeartbeatAt,
             LastServerError = st.LastServerError ?? api.LastError,
+            VersionWarning = st.VersionWarning,
             ConfigVersion = current.ConfigVersion,
             ConfigSyncedAt = cfg.LastServerSyncAt,
             StartedAtUtc = ConnectorInfo.StartedAtUtc,
             UptimeSec = (long)(DateTime.UtcNow - ConnectorInfo.StartedAtUtc).TotalSeconds,
             BufferedCount = buf.Count,
+            BufferFailedCount = buf.FailedCount,
+            ConfigSource = cfg.Source,
+            ConfigNotice = cfg.Notice,
             DataDir = paths.DataDir,
             Analyzers = st.Analyzers.ToList(),
             Messages = st.Messages.ToList(),
@@ -98,9 +102,12 @@ public static class StatusEndpoints
         sb.Append("<div class=cards>");
         Card(sb, "Коннектор", string.IsNullOrEmpty(s.ConnectorId) ? "— (не зареєстровано)" : H(s.ConnectorName ?? "") + (s.ConnectorName != null ? "<br>" : "") + "<span style='font-weight:400;font-size:12px'>" + H(s.ConnectorId) + "</span>");
         Card(sb, "Сервер ЛІС", H(s.ServerUrl ?? "—") + "<br>" + online);
+        if (s.VersionWarning != null) Card(sb, "Версія", "<span class=bad style='font-weight:400;font-size:12px'>" + H(s.VersionWarning) + "</span>");
         Card(sb, "Останній heartbeat", T(s.LastHeartbeatAt) + (s.LastServerError != null ? "<br><span class=bad style='font-weight:400;font-size:12px'>" + H(s.LastServerError) + "</span>" : ""));
         Card(sb, "Конфігурація", $"версія {s.ConfigVersion}<br><span style='font-weight:400;font-size:12px'>синхронізовано {T(s.ConfigSyncedAt)}</span>");
-        Card(sb, "Офлайн-буфер", s.BufferedCount == 0 ? "<span class=ok>порожній</span>" : $"<span class=warn>{s.BufferedCount} елемент(ів) очікують</span>");
+        Card(sb, "Офлайн-буфер", (s.BufferedCount == 0 ? "<span class=ok>порожній</span>" : $"<span class=warn>{s.BufferedCount} елемент(ів) очікують</span>")
+            + (s.BufferFailedCount > 0 ? $"<br><span class=bad style='font-weight:400;font-size:12px'>{s.BufferFailedCount} відхилено сервером (failed) — перевірте журнал коннектора</span>" : ""));
+        if (s.ConfigNotice != null) Card(sb, "Режим роботи", "<span class=warn style='font-weight:400;font-size:12px'>" + H(s.ConfigNotice) + "</span>");
         Card(sb, "Час роботи", TimeSpan.FromSeconds(s.UptimeSec).ToString(@"d\д\ hh\:mm\:ss") + "<br><span style='font-weight:400;font-size:12px'>з " + T(s.StartedAtUtc) + "</span>");
         sb.Append("</div>");
 

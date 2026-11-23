@@ -28,6 +28,8 @@ public sealed class BiobankController : LisControllerBase
     [HttpGet("biobank/racks/{id}/cells")] public async Task<IActionResult> Cells(string id) => Ok(await _biobank.CellsAsync(id));
     [HttpPost("biobank/cells/place")] [OperationRight(nameof(ApplicationOperations.BiobankPlace))] public async Task<IActionResult> Place([FromBody] PlaceCellRequest req) => StatusCode(201, await _biobank.PlaceAsync(req));
     [HttpPost("biobank/cells/{id}/remove")] [OperationRight(nameof(ApplicationOperations.BiobankRemove))] public async Task<IActionResult> Remove(string id, [FromBody] ReasonRequest req) => Ok(await _biobank.RemoveAsync(id, req.Reason));
+    [HttpPost("biobank/cells/{id}/retrieve")] [OperationRight(nameof(ApplicationOperations.BiobankRetrieve))] public async Task<IActionResult> Retrieve(string id, [FromBody] ReasonRequest req) => Ok(await _biobank.RetrieveAsync(id, req.Reason));
+    [HttpGet("biobank/cells/{id}/disposal-act")] [OperationRight(nameof(ApplicationOperations.BiobankDisposalActRead))] [Produces("text/html")] public async Task<IActionResult> DisposalAct(string id) => Content(await _biobank.DisposalActAsync(id), "text/html; charset=utf-8");
     [HttpPut("biobank/cells/{id}")] [OperationRight(nameof(ApplicationOperations.BiobankCellUpdate))] public async Task<IActionResult> UpdateCell(string id, [FromBody] CellUpdateRequest req) => Ok(await _biobank.UpdateCellAsync(id, req.ExpiryAt));
     [HttpDelete("biobank/cells/{id}")] [OperationRight(nameof(ApplicationOperations.BiobankCellDelete))] public async Task<IActionResult> DeleteCell(string id) { await _biobank.DeleteCellAsync(id); return NoContent(); }
     [HttpGet("biobank/search")] public async Task<IActionResult> Search([FromQuery] string barcode) => Ok(await _biobank.SearchAsync(barcode) ?? throw NotFoundException.For("Зразок у біобанку", barcode));
@@ -49,7 +51,20 @@ public sealed class ReagentsController : LisControllerBase
     [HttpPut("reagents/lots/{id}")] [OperationRight(nameof(ApplicationOperations.ReagentLotUpdate))] public async Task<IActionResult> Update(string id, [FromBody] ReagentLotRequest req) => Ok(await _reagents.UpdateAsync(id, req));
     [HttpDelete("reagents/lots/{id}")] [OperationRight(nameof(ApplicationOperations.ReagentLotDelete))] public async Task<IActionResult> Delete(string id) { await _reagents.DeleteAsync(id); return NoContent(); }
     /// <summary>Списання тест-доз.</summary>
-    [HttpPost("reagents/lots/{id}/consume")] [OperationRight(nameof(ApplicationOperations.ReagentConsume))] public async Task<IActionResult> Consume(string id, [FromBody] ConsumeRequest req) => Ok(await _reagents.ConsumeAsync(id, req.Tests));
+    [HttpPost("reagents/lots/{id}/consume")]
+    [OperationRight(nameof(ApplicationOperations.ReagentConsume))]
+    public async Task<IActionResult> Consume(string id, [FromBody] ConsumeRequest req)
+    {
+        var (lot, warning, shortfall) = await _reagents.ConsumeAsync(id, req.Tests);
+        var node = System.Text.Json.JsonSerializer.SerializeToNode(lot, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles })!.AsObject();
+        node["warning"] = warning; node["shortfall"] = shortfall;
+        return Ok(node);
+    }
+    [HttpGet("reagents/consumption")]
+    [OperationRight(nameof(ApplicationOperations.ReagentConsumptionRead))]
+    public async Task<IActionResult> Consumption([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? lotId, [FromQuery] string? analyzerId, [FromQuery] string? testCode)
+        => Ok(await _reagents.ConsumptionReportAsync(from, to, lotId, analyzerId, testCode));
+    [HttpGet("reagents/by-result/{orderTestId}")] [OperationRight(nameof(ApplicationOperations.ReagentConsumptionRead))] public async Task<IActionResult> ByResult(string orderTestId) => Ok(await _reagents.ByResultAsync(orderTestId));
     /// <summary>Попередження: мінімум/термін/on-board стабільність.</summary>
     [HttpGet("reagents/alerts")] public async Task<IActionResult> Alerts() => Ok(await _reagents.AlertsAsync());
 }
@@ -162,6 +177,7 @@ public sealed class PortalController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     public async Task<IActionResult> Orders(string patientId)
     {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
         var orders = await _orders.FullQuery().AsNoTracking().Where(o => o.PatientId == patientId && o.Status != OrderStatuses.Cancelled).OrderByDescending(o => o.OrderDatetime).ToListAsync();
         return Ok(orders.Select(o => ProgressiveReleaseService.PortalOrder(o, includeTests: false)));
@@ -171,6 +187,7 @@ public sealed class PortalController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Order(string patientId, string id)
     {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         var order = await _orders.FullQuery().AsNoTracking().FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId) ?? throw NotFoundException.For("Замовлення пацієнта", id);
         return Ok(ProgressiveReleaseService.PortalOrder(order, includeTests: true));
     }
@@ -180,6 +197,7 @@ public sealed class PortalController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> ReportPdf(string patientId, string id)
     {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId) ?? throw NotFoundException.For("Замовлення пацієнта", id);
         if (!order.Tests.Any(t => t.ReleasedAt != null)) throw new ConflictException("Результати ще не відкрито пацієнту");
         var variant = ResultPublicationService.IsPublished(order) ? "final" : "preliminary";
@@ -192,6 +210,7 @@ public sealed class PortalController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Trend(string patientId, string testCode)
     {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
         var results = await _db.Results.AsNoTracking().Include(r => r.OrderTest).ThenInclude(t => t!.Order)
             .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.ReleasedAt != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
@@ -201,11 +220,12 @@ public sealed class PortalController : LisControllerBase
 
     [HttpGet("portal/{patientId}/history")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
-    public async Task<IActionResult> History(string patientId) => Ok(await _patients.HistoryAsync(patientId, releasedOnly: true));
+    public async Task<IActionResult> History(string patientId) { patientId = await PatientMergeService.ResolveAsync(_db, patientId); return Ok(await _patients.HistoryAsync(patientId, releasedOnly: true)); }
 
     [HttpGet("portal/{patientId}/notifications")]
     public async Task<IActionResult> Notifications(string patientId)
     {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
         return Ok(await _db.Notifications.AsNoTracking().Where(n => n.PatientId == patientId).OrderByDescending(n => n.CreatedOn).Take(100).ToListAsync());
     }

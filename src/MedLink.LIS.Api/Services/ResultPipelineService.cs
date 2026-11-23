@@ -34,9 +34,16 @@ public sealed class ResultEntry
     public string? ExternalReference { get; set; }
     /// <summary>Референсний інтервал зовнішньої лабораторії (якщо в довіднику норм ЛІС немає шару для показника).</summary>
     public string? ReferenceText { get; set; }
+    public bool IsCalculated { get; set; }
+    public string? CalcFormula { get; set; }
+    public string? CalcInputsJson { get; set; }
+    public double? DilutionFactor { get; set; }
+    public bool ValueIsFinal { get; set; }
+    public bool AboveRange { get; set; }
+    public string? AcceptAttemptId { get; set; }
 }
 
-public sealed class ResultPipelineService
+public sealed partial class ResultPipelineService
 {
     private readonly LisDbContext _db;
     private readonly IAuditService _audit;
@@ -48,12 +55,16 @@ public sealed class ResultPipelineService
     private readonly ILogger<ResultPipelineService> _logger;
 
     private readonly BillingService _billing;
+    private readonly ReagentConsumptionService _reagents;
 
     public ResultPipelineService(LisDbContext db, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state,
-        SampleService samples, ProgressiveReleaseService release, ILogger<ResultPipelineService> logger, BillingService billing)
+        SampleService samples, ProgressiveReleaseService release, ILogger<ResultPipelineService> logger, BillingService billing, ReagentConsumptionService reagents)
     {
-        _db = db; _audit = audit; _policy = policy; _current = current; _state = state; _samples = samples; _release = release; _logger = logger; _billing = billing;
+        _db = db; _audit = audit; _policy = policy; _current = current; _state = state; _samples = samples; _release = release; _logger = logger; _billing = billing; _reagents = reagents;
     }
+
+    private const int MaxAutoReruns = 3;
+    private const double MaxDilution = 1000;
 
     private IRolePolicy PolicyFor(bool isSystem) => isSystem ? new SystemRolePolicy() : _policy;
 
@@ -74,6 +85,9 @@ public sealed class ResultPipelineService
         return DtoMapper.ToWorklistRow(t, locked, _policy);
     }
 
+    private async Task<bool> BlockOnCalibrationAsync() =>
+        (await _db.Settings.AsNoTracking().Select(s => (bool?)s.BlockOnExpiredCalibration).FirstOrDefaultAsync()) ?? false;
+
     public async Task<bool> IsLockedOutAsync(string? analyzerId, string testCode)
     {
         if (string.IsNullOrEmpty(analyzerId)) return false;
@@ -87,13 +101,18 @@ public sealed class ResultPipelineService
         var order = test.Order!;
         var def = test.Test ?? throw new ValidationException($"Тест {test.TestCode} не має визначення у довіднику");
         var policy = PolicyFor(entry.IsSystem);
+        if (def.ResultType == "CALCULATED" && !entry.IsCalculated)
+            throw new ValidationException($"Показник {def.Code} розрахунковий: його значення обчислюється автоматично за формулою, ручне введення заблоковане");
+        if (entry.DilutionFactor is { } df0 && (df0 < 1 || df0 > MaxDilution || double.IsNaN(df0))) throw ValidationException.Field("dilutionFactor", $"Коефіцієнт розведення має бути від 1 до {MaxDilution:0}");
+        var prevStatus = test.Status;
+        var warnings = new List<string>();
 
         if (OrderStatuses.Terminal.Contains(order.Status) || order.Status == OrderStatuses.Released)
             throw new ConflictException($"Замовлення {order.OrderNumber} у статусі «{UkLabels.Status(LisEntities.Order, order.Status)}» — введення результатів неможливе");
 
         // Коннектор: проба на приладі = фактично прийнята
-        if (entry.IsSystem && test.Sample != null) _samples.SystemReceive(test.Sample);
-        if (entry.IsSystem && order.Status == OrderStatuses.New)
+        if (entry.IsSystem && !entry.IsCalculated && test.Sample != null) _samples.SystemReceive(test.Sample);
+        if (entry.IsSystem && !entry.IsCalculated && order.Status == OrderStatuses.New)
             throw new ConflictException($"Замовлення {order.OrderNumber} ще не має відмітки забору біоматеріалу");
 
         var testAction = test.Status is OrderTestStatuses.Resulted or OrderTestStatuses.NeedsReview ? TestActions.EditResult : TestActions.EnterResult;
@@ -111,6 +130,40 @@ public sealed class ResultPipelineService
         if (numeric == null && string.IsNullOrEmpty(text)) throw new ValidationException("Результат порожній: вкажіть numericValue або stringValue");
         if (def.ResultType == "DROPDOWN" && text != null && def.DropdownOptions.Count > 0 && !def.DropdownOptions.Contains(text, StringComparer.OrdinalIgnoreCase))
             throw ValidationException.Field("stringValue", $"Значення має бути одним із: {string.Join(", ", def.DropdownOptions)}");
+        var analyzerId = entry.AnalyzerId ?? test.AssignedAnalyzerId;
+
+        double? dilution = entry.DilutionFactor ?? (prevStatus == OrderTestStatuses.Rerun ? test.DilutionFactor : null);
+        if (dilution is <= 1) dilution = null;
+        double? rawValue = null;
+        if (numeric.HasValue && dilution.HasValue)
+        {
+            if (entry.ValueIsFinal) rawValue = numeric.Value / dilution.Value;
+            else { rawValue = numeric.Value; numeric = numeric.Value * dilution.Value; }
+            rawValue = Math.Round(rawValue.Value, 6);
+        }
+
+        string? linearityMsg = null; bool outOfLinearity = false; double? autoFactor = null;
+        if (numeric.HasValue && !entry.IsCalculated && entry.AcceptAttemptId == null && analyzerId != null)
+        {
+            var map = await _db.AnalyzerParameters.AsNoTracking().FirstOrDefaultAsync(m => m.AnalyzerId == analyzerId && m.TestCode == def.Code);
+            var measured = rawValue ?? numeric.Value;
+            var high = entry.AboveRange || (map?.LinearityHigh != null && measured > map.LinearityHigh);
+            var low = map?.LinearityLow != null && measured < map.LinearityLow;
+            if (high || low)
+            {
+                outOfLinearity = true;
+                var inv = CultureInfo.InvariantCulture;
+                var next = (dilution ?? 1) * (map?.AutoDilutionFactor is > 1 ? map.AutoDilutionFactor.Value : 10);
+                if (high && test.RerunCount < MaxAutoReruns && next <= MaxDilution)
+                {
+                    autoFactor = next;
+                    linearityMsg = $"Значення поза лінійністю приладу (вище {map?.LinearityHigh?.ToString("0.##", inv) ?? "діапазону"}): призначено повтор з розведенням 1:{next:0.##}";
+                }
+                else if (high) linearityMsg = $"Значення поза лінійністю приладу (вище {map?.LinearityHigh?.ToString("0.##", inv) ?? "діапазону"}); авто-розведення вичерпано — потрібне рішення лікаря";
+                else linearityMsg = $"Значення поза лінійністю приладу (нижче {map!.LinearityLow!.Value.ToString("0.##", inv)}) — перевірте вручну";
+                warnings.Add(linearityMsg);
+            }
+        }
         if (numeric.HasValue) numeric = Math.Round(numeric.Value, Math.Clamp(def.DecimalPlaces, 0, 6));
 
         var now = DateTime.UtcNow;
@@ -138,19 +191,53 @@ public sealed class ResultPipelineService
         }
 
         // Lockout
-        var analyzerId = entry.AnalyzerId ?? test.AssignedAnalyzerId;
         var locked = await IsLockedOutAsync(analyzerId, def.Code);
+
+        string? implausible = null;
+        if (numeric.HasValue)
+        {
+            var siblings = await _db.Results.AsNoTracking().Where(r => r.OrderTest!.OrderId == order.Id && r.OrderTestId != test.Id && r.NumericValue != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
+                .Select(r => new { r.OrderTest!.TestCode, r.NumericValue }).ToListAsync();
+            var check = PlausibilityChecker.Check(def.Code, numeric.Value, siblings.GroupBy(x => x.TestCode).ToDictionary(g => g.Key, g => g.First().NumericValue!.Value));
+            if (!check.IsPlausible) implausible = check.Summary;
+        }
+        if (linearityMsg != null) implausible = implausible == null ? linearityMsg : linearityMsg + "; " + implausible;
+
+        var calib = await CalibrationService.CheckAsync(_db, analyzerId, def.Code);
+        if (calib.IsProblem && !entry.IsSystem && await BlockOnCalibrationAsync())
+            throw new ConflictException($"Введення результату неможливе: {calib.Message}") { Code = "CALIBRATION_EXPIRED" };
+        var calibWarning = calib.IsProblem ? calib.Message : null;
+        if (calibWarning != null && calibWarning.Length > 500) calibWarning = calibWarning.Substring(0, 497) + "...";
+
+        var unverifiedInputs = entry.IsCalculated ? UnverifiedInputCodes(order, test, entry.CalcInputsJson) : new List<string>();
 
         // Автоверифікація
         var decision = AutoVerificationEngine.Evaluate(new AutoVerificationInput
         {
             Flag = flag, AnalyzerFlags = entry.AnalyzerFlags, DeltaAlert = delta.IsAlert,
-            RequiresManualVerification = def.RequiresManualVerification || (entry.PerformerId ?? test.PerformerId) != null, HasActiveLockout = locked, HasValue = numeric.HasValue || !string.IsNullOrEmpty(text)
+            RequiresManualVerification = def.RequiresManualVerification || (entry.PerformerId ?? test.PerformerId) != null || unverifiedInputs.Count > 0,
+            ManualVerificationReason = def.RequiresManualVerification ? "Показник у довіднику вимагає ручної верифікації лікарем"
+                : unverifiedInputs.Count > 0 ? UnverifiedInputsMessage(unverifiedInputs)
+                : "Призначено виконавця (спеціаліста) — результат верифікує лікар",
+            HasActiveLockout = locked, HasValue = numeric.HasValue || !string.IsNullOrEmpty(text),
+            ImplausibleReason = implausible ?? calibWarning
         });
 
         // Результат (одна версія на тест, попередні — в історії)
         var result = test.Result;
         var isNew = result == null;
+        var isNewMeasurement = !entry.IsCalculated && entry.AcceptAttemptId == null && (isNew || prevStatus == OrderTestStatuses.Rerun);
+        var attempts = entry.IsCalculated ? new List<LabResultAttempt>() : await _db.ResultAttempts.Where(a => a.OrderTestId == test.Id).ToListAsync();
+        if (!entry.IsCalculated && result != null && attempts.Count == 0)
+        {
+            var legacy = new LabResultAttempt
+            {
+                OrderTestId = test.Id, AttemptNo = 1, Kind = "INITIAL", NumericValue = result.NumericValue, StringValue = result.StringValue, Unit = result.Unit, Flag = result.Flag,
+                DilutionFactor = result.DilutionFactor, RawValue = result.RawValue, OutOfLinearity = result.OutOfLinearity, AnalyzerId = result.AnalyzerId, ReagentLotId = result.ReagentLotId,
+                EnteredById = result.EnteredById, EnteredAt = result.EnteredAt, IsAccepted = true
+            };
+            attempts.Add(legacy); _db.ResultAttempts.Add(legacy);
+        }
         if (result == null)
         {
             result = new LabTestResult { OrderTestId = test.Id };
@@ -175,8 +262,8 @@ public sealed class ResultPipelineService
         result.Flag = flag;
         result.AppliedLayerId = resolution.WinningLayer?.Id;
         result.AppliedLayerName = resolution.WinningLayer?.NormName;
-        result.DeltaPercent = delta.DeltaPercent;
-        result.DeltaAlert = delta.IsAlert;
+        result.DeltaPercent = delta.HasPrevious ? delta.DeltaPercent : null;
+        result.DeltaAlert = delta.HasPrevious && delta.IsAlert;
         result.PreviousValue = delta.HasPrevious ? delta.PreviousValue : null;
         result.PreviousAt = delta.HasPrevious ? delta.PreviousAt : null;
         result.AnalyzerId = analyzerId;
@@ -190,10 +277,24 @@ public sealed class ResultPipelineService
         result.PerformerId = entry.PerformerId ?? test.PerformerId;
         result.ExternalReference = entry.ExternalReference;
         result.IsAutoVerified = decision.Approved;
-        result.AutoVerifyBlockReason = decision.Approved ? null : decision.Summary;
+        result.AutoVerifyBlockReason = decision.Approved ? null : (decision.Summary.Length > 500 ? decision.Summary.Substring(0, 497) + "..." : decision.Summary);
+        result.CalibrationWarning = calibWarning;
+        result.CalibrationId = calib.Status is CalibrationStatuses.None ? null : calib.Calibration?.Id;
+        if (calibWarning != null) _audit.Log("CALIBRATION_WARNING", "lab_order_test", test.Id, null, new { test.TestCode, analyzerId, calib.Status, calibrationId = calib.Calibration?.Id });
         result.VerifiedById = null; result.VerifiedAt = null; result.VerificationComment = null;
+        result.IsCalculated = entry.IsCalculated;
+        result.CalcFormula = entry.IsCalculated ? entry.CalcFormula : null;
+        result.CalcInputsJson = entry.IsCalculated ? entry.CalcInputsJson : null;
+        result.DilutionFactor = dilution;
+        result.RawValue = rawValue;
+        result.OutOfLinearity = outOfLinearity;
 
-        if (decision.Approved)
+        if (autoFactor.HasValue)
+        {
+            test.Status = OrderTestStatuses.Rerun; test.ReleasedAt = null; test.DilutionFactor = autoFactor; test.RerunCount++;
+            result.IsAutoVerified = false; result.AutoVerifyBlockReason = linearityMsg;
+        }
+        else if (decision.Approved)
         {
             test.Status = OrderTestStatuses.AutoVerified;
             result.VerifiedAt = now;
@@ -202,10 +303,42 @@ public sealed class ResultPipelineService
         else
         {
             test.ReleasedAt = null;
-            test.Status = ResultFlags.IsCritical(flag) || delta.IsAlert ? OrderTestStatuses.NeedsReview : OrderTestStatuses.Resulted;
+            test.Status = ResultFlags.IsCritical(flag) || delta.IsAlert || implausible != null || calibWarning != null ? OrderTestStatuses.NeedsReview : OrderTestStatuses.Resulted;
         }
         test.RejectReason = null;
+        if (autoFactor == null && entry.AcceptAttemptId == null) test.DilutionFactor = null;
         if (analyzerId != null) test.AssignedAnalyzerId = analyzerId;
+
+        if (!entry.IsCalculated)
+        {
+            if (entry.AcceptAttemptId != null)
+            {
+                var chosen = attempts.FirstOrDefault(a => a.Id == entry.AcceptAttemptId) ?? throw NotFoundException.For("Спроба вимірювання", entry.AcceptAttemptId);
+                foreach (var a in attempts) a.IsAccepted = a.Id == chosen.Id;
+                chosen.Flag = flag; chosen.AcceptedById = _current.EmployeeId; chosen.AcceptedAt = now; chosen.Comment = entry.Comment ?? chosen.Comment;
+            }
+            else if (isNewMeasurement)
+            {
+                var prev = attempts.OrderBy(a => a.AttemptNo).LastOrDefault();
+                foreach (var a in attempts) { a.IsAccepted = false; if (prevStatus == OrderTestStatuses.Rerun) a.SupersededByRerun = true; }
+                var att = new LabResultAttempt
+                {
+                    OrderTestId = test.Id, AttemptNo = attempts.Count + 1, NumericValue = numeric, StringValue = result.StringValue, Unit = result.Unit, Flag = flag,
+                    Kind = isNew ? "INITIAL" : dilution.HasValue ? (prev?.OutOfLinearity == true ? "AUTO_DILUTION" : "DILUTION") : "RERUN",
+                    DilutionFactor = dilution, RawValue = rawValue, OutOfLinearity = outOfLinearity, AnalyzerId = analyzerId, EnteredById = result.EnteredById ?? (entry.IsSystem ? "SYSTEM:" + analyzerId : null),
+                    EnteredAt = now, IsAccepted = true, Comment = entry.Comment ?? linearityMsg
+                };
+                attempts.Add(att); _db.ResultAttempts.Add(att);
+            }
+            else
+            {
+                var cur = attempts.FirstOrDefault(a => a.IsAccepted) ?? attempts.OrderBy(a => a.AttemptNo).Last();
+                cur.NumericValue = numeric; cur.StringValue = result.StringValue; cur.Unit = result.Unit; cur.Flag = flag; cur.DilutionFactor = dilution; cur.RawValue = rawValue; cur.OutOfLinearity = outOfLinearity;
+            }
+        }
+
+        if (isNewMeasurement && analyzerId != null && entry.PerformerId == null && test.PerformerId == null)
+            warnings.AddRange(await _reagents.ConsumeForResultAsync(test, result, analyzerId, isRerun: !isNew));
 
         _db.ResultHistory.Add(new LabResultHistory
         {
@@ -213,6 +346,8 @@ public sealed class ResultPipelineService
             StringValue = result.StringValue, Flag = flag, ActorId = result.EnteredById ?? (entry.IsSystem ? "SYSTEM:" + analyzerId : null), At = now,
             Comment = entry.Comment, SnapshotJson = Snapshot(result)
         });
+        if (autoFactor.HasValue)
+            _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "RERUN", NumericValue = numeric, Flag = flag, ActorId = "SYSTEM:AUTO_DILUTION", At = now, Comment = linearityMsg });
 
         // Reflex
         var rules = await _db.ReflexRules.AsNoTracking().Where(r => r.IsActive && r.TriggerTestCode == def.Code).ToListAsync();
@@ -243,9 +378,14 @@ public sealed class ResultPipelineService
         _state.RecomputeCompletion(order);
 
         _audit.Log(isNew ? "RESULT_ENTERED" : "RESULT_CORRECTED", "lab_test_result", result.Id, null,
-            new { test.TestCode, numeric, text, flag, delta.DeltaPercent, delta.IsAlert, autoVerified = decision.Approved, block = result.AutoVerifyBlockReason, layer = result.AppliedLayerName });
+            new { test.TestCode, numeric, text, flag, delta.DeltaPercent, delta.IsAlert, autoVerified = decision.Approved && autoFactor == null, block = result.AutoVerifyBlockReason, layer = result.AppliedLayerName,
+                  dilution, rawValue, outOfLinearity, autoDilution = autoFactor, reagentLot = result.ReagentLotNumber, acceptedAttempt = entry.AcceptAttemptId,
+                  calculated = entry.IsCalculated, formula = result.CalcFormula, inputs = result.CalcInputsJson });
         await _db.SaveChangesAsync();
-        return await RowAsync(test.Id);
+        if (!entry.IsCalculated) await RecalculateOrderAsync(order.Id, warnings);
+        var row = await RowAsync(test.Id);
+        row.Warnings = warnings.Distinct().ToList();
+        return row;
     }
 
     internal static PatientContext BuildPatientContext(LabOrder order, OrdPatient? patient, LabTestDefinition def)
@@ -285,21 +425,48 @@ public sealed class ResultPipelineService
         _policy.Ensure(LisEntities.OrderTest, TestActions.Verify, test.Status, $"Тест {test.TestCode}");
         if (ResultFlags.IsCritical(result.Flag) && string.IsNullOrWhiteSpace(req.Comment))
             throw ValidationException.Field("comment", $"Критичне значення {test.TestCode} ({result.Flag}): коментар лікаря обов'язковий");
+        if (ResultFlags.IsCritical(result.Flag) && !await _db.PanicCalls.AsNoTracking().AnyAsync(p => p.ResultId == result.Id && p.RecordState != RecordStates.Deleted))
+            throw new ConflictException($"Верифікація неможлива: для критичного результату ({test.TestCode}) не зареєстровано телефонний дзвінок лікарю. " +
+                                        "Відкрийте екран «Валідація та критичні значення», натисніть «Дзвінок» біля критичного результату, вкажіть лікаря, телефон і підтвердіть повторення значення — після цього повторіть верифікацію.")
+            { Code = "PANIC_CALL_REQUIRED" };
+        if (result.IsCalculated)
+        {
+            var notVerified = UnverifiedInputCodes(test.Order!, test, result.CalcInputsJson);
+            if (notVerified.Count > 0) throw new ConflictException($"Верифікація неможлива: {UnverifiedInputsMessage(notVerified)}") { Code = "INPUTS_NOT_VERIFIED" };
+        }
         var locked = await IsLockedOutAsync(result.AnalyzerId ?? test.AssignedAnalyzerId, test.TestCode);
         if (locked && !req.Override) throw new ConflictException($"Аналізатор заблоковано (lockout ВКЯ) для {test.TestCode}: верифікація можлива лише з override та коментарем");
         if (locked && string.IsNullOrWhiteSpace(req.Comment)) throw ValidationException.Field("comment", "Override lockout потребує коментаря");
+        var calib = await CalibrationService.CheckAsync(_db, result.AnalyzerId ?? test.AssignedAnalyzerId, test.TestCode);
+        var calibBlocked = calib.IsProblem && await BlockOnCalibrationAsync();
+        if (calibBlocked && !req.Override) throw new ConflictException($"Верифікація неможлива: {calib.Message} Для виняткового підтвердження вкажіть коментар і позначте «Підтвердити попри прострочене калібрування».") { Code = "CALIBRATION_EXPIRED" };
+        if (calibBlocked && string.IsNullOrWhiteSpace(req.Comment)) throw ValidationException.Field("comment", "Підтвердження при простроченому калібруванні потребує коментаря");
+        await CompetencyGate.EnsureCanVerifyAsync(_db, _current.EmployeeId, test, result.AnalyzerId ?? test.AssignedAnalyzerId, DateTime.UtcNow);
 
         var before = test.Status;
-        test.Status = OrderTestStatuses.Verified;
-        result.VerifiedById = _current.EmployeeId;
-        result.VerifiedAt = DateTime.UtcNow;
-        result.VerificationComment = req.Comment;
-        result.IsAutoVerified = false;
-        await _release.ReleaseVerifiedTestAsync(test, test.Order!);
-        _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "VERIFIED", NumericValue = result.NumericValue, StringValue = result.StringValue, Flag = result.Flag, ActorId = _current.EmployeeId, Comment = req.Comment, SnapshotJson = Snapshot(result) });
-        _state.RecomputeCompletion(test.Order!);
-        _audit.Log("VERIFY", "lab_test_result", result.Id, new { status = before }, new { test.Status, req.Comment, req.Override, lockoutOverride = locked });
-        await _db.SaveChangesAsync();
+        var claimed = await _db.OrderTests.Where(t => t.Id == test.Id && t.Status == before)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.Status, OrderTestStatuses.Verified));
+        if (claimed == 0) throw new ConflictException($"Тест {test.TestCode} уже верифіковано або його стан щойно змінився — оновіть сторінку") { Code = "ALREADY_VERIFIED" };
+        try
+        {
+            test.Status = OrderTestStatuses.Verified;
+            result.VerifiedById = _current.EmployeeId;
+            result.VerifiedAt = DateTime.UtcNow;
+            result.VerificationComment = req.Comment;
+            result.IsAutoVerified = false;
+            await _release.ReleaseVerifiedTestAsync(test, test.Order!);
+            _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "VERIFIED", NumericValue = result.NumericValue, StringValue = result.StringValue, Flag = result.Flag, ActorId = _current.EmployeeId, Comment = req.Comment, SnapshotJson = Snapshot(result) });
+            _state.RecomputeCompletion(test.Order!);
+            _audit.Log("VERIFY", "lab_test_result", result.Id, new { status = before }, new { test.Status, req.Comment, req.Override, lockoutOverride = locked });
+            await _db.SaveChangesAsync();
+        }
+        catch
+        {
+            await _db.OrderTests.Where(t => t.Id == test.Id && t.Status == OrderTestStatuses.Verified).ExecuteUpdateAsync(u => u.SetProperty(t => t.Status, before));
+            throw;
+        }
+        var dependents = await _db.OrderTests.AsNoTracking().Where(t => t.OrderId == test.OrderId && t.Id != test.Id && t.Status == OrderTestStatuses.Resulted && t.Result != null && t.Result.IsCalculated).Select(t => t.Id).ToListAsync();
+        if (dependents.Count > 0) await AutoVerifyAsync(dependents);
         return await RowAsync(test.Id);
     }
 
@@ -323,31 +490,62 @@ public sealed class ResultPipelineService
         var test = await LoadAsync(orderTestId);
         var rule = _policy.Ensure(LisEntities.OrderTest, TestActions.Reject, test.Status, $"Тест {test.TestCode}");
         var before = test.Status;
-        test.Status = rule.ToStatus!;
-        test.RejectReason = reason;
-        if (test.Result != null)
-            _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = test.Result.Id, Version = test.Result.Version, Action = "REJECTED", Flag = test.Result.Flag, ActorId = _current.EmployeeId, Comment = reason });
-        _state.RecomputeCompletion(test.Order!);
-        // Відхилений до отримання результату тест не тарифікується (FR-GAP-060)
-        if (test.Result == null && !await _db.Invoices.AnyAsync(i => i.OrderId == test.OrderId && i.Status != "CANCELLED")) await _billing.RecalculateAsync(test.Order!);
-        _audit.Log("REJECT", "lab_order_test", test.Id, new { status = before }, new { test.Status, reason, reasonCode });
-        await _db.SaveChangesAsync();
-        return await RowAsync(test.Id);
+        var toStatus = rule.ToStatus!;
+        var claimed = await _db.OrderTests.Where(t => t.Id == test.Id && t.Status == before).ExecuteUpdateAsync(u => u.SetProperty(t => t.Status, toStatus));
+        if (claimed == 0) throw new ConflictException($"Стан тесту {test.TestCode} щойно змінився — оновіть сторінку і повторіть відхилення");
+        try
+        {
+            test.Status = toStatus;
+            test.RejectReason = reason;
+            if (test.Result != null)
+                _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = test.Result.Id, Version = test.Result.Version, Action = "REJECTED", Flag = test.Result.Flag, ActorId = _current.EmployeeId, Comment = reason });
+            _state.RecomputeCompletion(test.Order!);
+            if (test.Result == null && !await _db.Invoices.AnyAsync(i => i.OrderId == test.OrderId && i.Status != "CANCELLED")) await _billing.RecalculateAsync(test.Order!);
+            _audit.Log("REJECT", "lab_order_test", test.Id, new { status = before }, new { test.Status, reason, reasonCode });
+            await _db.SaveChangesAsync();
+        }
+        catch
+        {
+            await _db.OrderTests.Where(t => t.Id == test.Id && t.Status == toStatus).ExecuteUpdateAsync(u => u.SetProperty(t => t.Status, before));
+            throw;
+        }
+        await RecalculateOrderAsync(test.OrderId, new List<string>());
+        var row = await RowAsync(test.Id);
+        var category = reasonCode == null ? null : await _db.RejectionReasons.AsNoTracking().Where(r => r.Code == reasonCode).Select(r => r.Category).FirstOrDefaultAsync();
+        if (category is "COLLECTION" or "SAMPLE_QUALITY" or "IDENTIFICATION" or "TRANSPORT" && test.Sample != null && test.Sample.Status != SampleStatuses.Rejected)
+        {
+            row.SuggestSampleReject = test.Sample.Barcode;
+            row.Warnings = new List<string> { $"Причина «{reason}» стосується проби: якщо пробірка {test.Sample.Barcode} непридатна, забракуйте її (samples/{test.Sample.Barcode}/reject) — буде запропоновано повторний забір" };
+        }
+        return row;
     }
 
-    public async Task<WorklistRowDto> RerunAsync(string orderTestId, string? reason)
+    public async Task<WorklistRowDto> RerunAsync(string orderTestId, string? reason, double? dilutionFactor = null)
     {
         var test = await LoadAsync(orderTestId);
+        if (test.Test?.ResultType == "CALCULATED") throw new ConflictException($"Показник {test.TestCode} розрахунковий — повторіть вхідні показники, результат перерахується автоматично");
         var rule = _policy.Ensure(LisEntities.OrderTest, TestActions.Rerun, test.Status, $"Тест {test.TestCode}");
+        if (dilutionFactor is { } df && (df < 1 || df > MaxDilution || double.IsNaN(df))) throw ValidationException.Field("dilutionFactor", $"Коефіцієнт розведення має бути від 1 до {MaxDilution:0}");
         var before = test.Status;
         test.Status = rule.ToStatus!;
         test.ReleasedAt = null;
+        test.RerunCount++;
+        test.DilutionFactor = dilutionFactor is > 1 ? dilutionFactor : null;
+        var note = string.IsNullOrWhiteSpace(reason) ? null : reason;
+        if (test.DilutionFactor.HasValue) note = (note == null ? "" : note + ". ") + $"Розведення 1:{test.DilutionFactor:0.##}";
         if (test.Result != null)
-            _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = test.Result.Id, Version = test.Result.Version, Action = "RERUN", NumericValue = test.Result.NumericValue, Flag = test.Result.Flag, ActorId = _current.EmployeeId, Comment = reason });
+        {
+            test.Result.IsAutoVerified = false; test.Result.VerifiedAt = null; test.Result.VerifiedById = null;
+            _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = test.Result.Id, Version = test.Result.Version, Action = "RERUN", NumericValue = test.Result.NumericValue, Flag = test.Result.Flag, ActorId = _current.EmployeeId, Comment = note });
+        }
         _state.RecomputeReopen(test.Order!);
-        _audit.Log("RERUN", "lab_order_test", test.Id, new { status = before }, new { test.Status, reason });
+        _audit.Log("RERUN", "lab_order_test", test.Id, new { status = before }, new { test.Status, reason, dilutionFactor = test.DilutionFactor, test.RerunCount });
         await _db.SaveChangesAsync();
-        return await RowAsync(test.Id);
+        var warnings = new List<string>();
+        await RecalculateOrderAsync(test.OrderId, warnings);
+        var row = await RowAsync(test.Id);
+        row.Warnings = warnings;
+        return row;
     }
 
     public async Task<WorklistRowDto> ReopenAsync(string orderTestId, string? comment)
@@ -383,6 +581,7 @@ public sealed class ResultPipelineService
         _state.RecomputeReopen(test.Order!);
         _audit.Log("RESULT_DELETED", "lab_test_result", result.Id, new { result.NumericValue, result.StringValue, result.Flag }, null, reason);
         await _db.SaveChangesAsync();
+        await RecalculateOrderAsync(test.OrderId, new List<string>());
         return await RowAsync(test.Id);
     }
 
@@ -441,10 +640,24 @@ public sealed class ResultPipelineService
         {
             var r = t.Result!;
             var locked = await IsLockedOutAsync(r.AnalyzerId ?? t.AssignedAnalyzerId, t.TestCode);
+            var calib = await CalibrationService.CheckAsync(_db, r.AnalyzerId ?? t.AssignedAnalyzerId, t.TestCode);
+            string? implausible = null;
+            if (r.NumericValue.HasValue && t.Test != null)
+            {
+                var siblings = await _db.Results.AsNoTracking().Where(x => x.OrderTest!.OrderId == t.OrderId && x.OrderTestId != t.Id && x.NumericValue != null && x.OrderTest.Status != OrderTestStatuses.Rejected)
+                    .Select(x => new { x.OrderTest!.TestCode, x.NumericValue }).ToListAsync();
+                var check = PlausibilityChecker.Check(t.Test.Code, r.NumericValue.Value, siblings.GroupBy(x => x.TestCode).ToDictionary(g => g.Key, g => g.First().NumericValue!.Value));
+                if (!check.IsPlausible) implausible = check.Summary;
+            }
+            var hasPerformer = (r.PerformerId ?? t.PerformerId) != null;
+            var unverifiedInputs = r.IsCalculated ? UnverifiedInputCodes(t.Order!, t, r.CalcInputsJson) : new List<string>();
             var decision = AutoVerificationEngine.Evaluate(new AutoVerificationInput
             {
-                Flag = r.Flag, AnalyzerFlags = r.AnalyzerFlags, DeltaAlert = r.DeltaAlert, RequiresManualVerification = t.Test?.RequiresManualVerification ?? false,
-                HasActiveLockout = locked, HasValue = r.NumericValue.HasValue || !string.IsNullOrEmpty(r.StringValue)
+                Flag = r.Flag, AnalyzerFlags = r.AnalyzerFlags, DeltaAlert = r.DeltaAlert, RequiresManualVerification = (t.Test?.RequiresManualVerification ?? false) || hasPerformer || unverifiedInputs.Count > 0,
+                ManualVerificationReason = (t.Test?.RequiresManualVerification ?? false) ? "Показник у довіднику вимагає ручної верифікації лікарем"
+                    : unverifiedInputs.Count > 0 ? UnverifiedInputsMessage(unverifiedInputs) : "Призначено виконавця (спеціаліста) — результат верифікує лікар",
+                HasActiveLockout = locked, HasValue = r.NumericValue.HasValue || !string.IsNullOrEmpty(r.StringValue),
+                ImplausibleReason = implausible ?? (calib.IsProblem ? calib.Message : null)
             });
             if (decision.Approved)
             {
