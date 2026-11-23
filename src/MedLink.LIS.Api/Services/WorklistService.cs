@@ -144,9 +144,13 @@ public sealed class WorklistService
         var unmatched = await _db.UnmatchedResults.AsNoTracking().CountAsync(u => !u.IsLinked);
         var distributionPending = await _db.Orders.AsNoTracking().CountAsync(o => o.Status != OrderStatuses.Cancelled && (o.DistributionStatus == "PROPOSED" || o.DistributionStatus == "NEEDS_SELECTION"));
         var noEquipment = await active.CountAsync(t => t.RoutingStatus == RoutingStatuses.NoEquipment && t.Status == OrderTestStatuses.Pending);
+        var pathActive = _db.PathReferrals.AsNoTracking().Where(r => r.IntakeStatus == PathIntake.Accepted && r.Stage != PathStages.Signed);
+        var pathologyIncoming = await _db.PathReferrals.CountAsync(r => r.IntakeStatus == PathIntake.Incoming && r.Order!.Status != OrderStatuses.Cancelled);
+        var pathologyCito = await pathActive.CountAsync(r => r.Order!.IsUrgentCito);
+        var pathologyOverdue = await pathActive.CountAsync(r => r.Order!.SlaDueAt < DateTime.UtcNow);
         if (!DtoMapper.CanReadResults(_policy))
-            return new { pending, resulted, needsReview, panic = (int?)null, cito, autoVerifiedToday = (int?)null, verifiedToday = (int?)null, ordersToday, activeLockouts = lockouts, unmatched = (int?)null, distributionPending, noEquipment };
-        return new { pending, resulted, needsReview, panic = (int?)panic, cito, autoVerifiedToday = (int?)autoVerifiedToday, verifiedToday = (int?)verifiedToday, ordersToday, activeLockouts = lockouts, unmatched = (int?)unmatched, distributionPending, noEquipment };
+            return new { pending, resulted, needsReview, panic = (int?)null, cito, autoVerifiedToday = (int?)null, verifiedToday = (int?)null, ordersToday, activeLockouts = lockouts, unmatched = (int?)null, distributionPending, noEquipment, pathologyIncoming, pathologyCito, pathologyOverdue };
+        return new { pending, resulted, needsReview, panic = (int?)panic, cito, autoVerifiedToday = (int?)autoVerifiedToday, verifiedToday = (int?)verifiedToday, ordersToday, activeLockouts = lockouts, unmatched = (int?)unmatched, distributionPending, noEquipment, pathologyIncoming, pathologyCito, pathologyOverdue };
     }
 
     // ------------------------------------------------------------------ panic calls

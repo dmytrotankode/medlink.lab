@@ -162,6 +162,86 @@ export const DICTIONARIES = {
       { name: 'allowedDepartmentIds', label: 'Доступні підрозділи (порожньо — уся організація)', type: 'dictMulti', dict: 'departments', col: 12 },
       active]
   },
+  'path-methods': {
+    title: 'Методики забарвлення та ІГХ', icon: 'fas fa-microscope', description: 'Гістологічні та цитологічні забарвлення, ІГХ-антитіла; ціна скельця (0 — входить у вартість блока)',
+    columns: ['code', 'name', 'isIhc', 'price', 'isActive'],
+    fields: [...codeName,
+      { name: 'isIhc', label: 'ІГХ-антитіло', type: 'toggle', col: 4 },
+      { name: 'price', label: 'Ціна, грн', type: 'decimal', col: 4 },
+      active]
+  },
+  'path-material-types': {
+    title: 'Типи матеріалу та строки', icon: 'fas fa-vial', description: 'Тип матеріалу: строк у робочих днях, група послуг, базова ціна',
+    columns: ['code', 'name', 'slaDays', 'serviceGroup', 'basePrice', 'isActive'],
+    fields: [...codeName,
+      { name: 'slaDays', label: 'Строк, робочих днів', type: 'number', col: 4 },
+      { name: 'serviceGroup', label: 'Група послуг', type: 'text', col: 4 },
+      { name: 'basePrice', label: 'Базова ціна, грн', type: 'decimal', col: 4 },
+      active]
+  },
+  'path-fixatives': {
+    title: 'Фіксатори', icon: 'fas fa-flask', description: 'Фіксатори з мінімальною та максимальною тривалістю фіксації',
+    columns: ['name', 'minHours', 'maxHours', 'isActive'],
+    fields: [
+      { name: 'name', label: 'Назва', type: 'text', required: true, col: 6 },
+      { name: 'minHours', label: 'Мінімум, год', type: 'number', col: 3 },
+      { name: 'maxHours', label: 'Максимум, год', type: 'number', col: 3 },
+      active]
+  },
+  'path-reject-reasons': {
+    title: 'Причини відмови в прийомі матеріалу', icon: 'fas fa-ban', description: 'Причини, з яких матеріал не приймається на патоморфологічне дослідження',
+    columns: ['code', 'name', 'isActive'],
+    fields: [...codeName, active]
+  },
+  'path-templates': {
+    title: 'Шаблони макро- та мікроопису', icon: 'fas fa-file-medical-alt', description: 'Шаблони опису за органом і видом матеріалу для заключень',
+    columns: ['name', 'macro', 'micro', 'isActive'],
+    fields: [
+      { name: 'name', label: 'Орган · вид матеріалу', type: 'text', required: true, col: 12 },
+      { name: 'macro', label: 'Макроопис', type: 'textarea', col: 12 },
+      { name: 'micro', label: 'Мікроопис', type: 'textarea', col: 12 },
+      active]
+  },
+  'path-rooms': {
+    title: 'Приміщення зберігання', icon: 'fas fa-archive', description: 'Приміщення архіву блоків і скелець',
+    columns: ['code', 'name', 'isActive'],
+    fields: [...codeName, active]
+  },
+  'path-ihc-rules': {
+    title: 'Правила автозамовлення ІГХ', icon: 'fas fa-project-diagram', description: 'Діапазон топографії МКХ-О (наприклад, C50–C50.9) і морфологія → панель ІГХ-маркерів',
+    columns: ['topoFrom', 'topoTo', 'morphCodes', 'panel', 'why', 'isActive'],
+    fields: [
+      { name: 'topoFrom', label: 'Топографія: початок діапазону', type: 'text', required: true, col: 3, hint: 'наприклад, C50' },
+      { name: 'topoTo', label: 'Топографія: кінець діапазону', type: 'text', required: true, col: 3, hint: 'наприклад, C50.9' },
+      { name: 'morphCodes', label: 'Морфологія (коди через кому)', type: 'text', col: 6, hint: 'наприклад, 8500/3, 8520/3' },
+      { name: 'panel', label: 'Панель маркерів', type: 'text', required: true, col: 12 },
+      { name: 'why', label: 'Обґрунтування', type: 'textarea', col: 12 },
+      active]
+  },
+  'path-cytology': {
+    title: 'Цитологія: матеріали, адекватність, категорії', icon: 'fas fa-dna', description: 'Види матеріалу, оцінка адекватності, категорії висновку; категорія може вимагати повідомлення направнику',
+    columns: ['kind', 'code', 'name', 'isHigh', 'isNormal', 'materials', 'sortOrder', 'isActive'],
+    fields: [
+      { name: 'kind', label: 'Вид позиції', type: 'select', required: true, col: 4, options: [{ value: 'MATERIAL', label: 'Вид матеріалу' }, { value: 'ADEQUACY', label: 'Адекватність' }, { value: 'CATEGORY', label: 'Категорія висновку' }] },
+      { name: 'code', label: 'Код', type: 'text', required: true, col: 4 },
+      { name: 'sortOrder', label: 'Порядок', type: 'number', col: 4 },
+      { name: 'name', label: 'Назва', type: 'text', required: true, col: 12 },
+      { name: 'isHigh', label: 'Потребує повідомлення направнику', type: 'toggle', col: 4, showIf: f => f.kind === 'CATEGORY' },
+      { name: 'isNormal', label: 'Нормальна категорія', type: 'toggle', col: 4, showIf: f => f.kind === 'CATEGORY' },
+      { name: 'materials', label: 'Коди видів матеріалу через кому (порожньо — для всіх)', type: 'text', col: 12, showIf: f => f.kind === 'CATEGORY' },
+      active]
+  },
+  'path-prices': {
+    title: 'Тарифи патоморфології', icon: 'fas fa-coins', description: 'Вирізка (перший та наступні блоки), ІГХ, консультація, терміновість, цитологія; значення за замовчуванням, прайс розрахунків може їх перевизначити',
+    columns: ['name', 'amount', 'isActive'],
+    fields: [
+      { name: 'code', label: 'Тариф', type: 'select', required: true, col: 6, readonlyIf: f => !!f.id, options: [
+        { value: 'FIRST_BLOCK', label: 'Вирізка: перший блок' }, { value: 'NEXT_BLOCK', label: 'Вирізка: кожен наступний блок' }, { value: 'IHC', label: 'ІГХ-маркер (типова ціна)' },
+        { value: 'CONSULT_SLIDE', label: 'Консультація: за скельце' }, { value: 'CITO', label: 'Надбавка за терміновість' }, { value: 'CYTO_SLIDE', label: 'Цитологія: скельце' }, { value: 'IHC_EXTRA_DAYS', label: 'ІГХ: додаткові робочі дні' }] },
+      { name: 'name', label: 'Назва', type: 'text', required: true, col: 6 },
+      { name: 'amount', label: 'Значення (грн або дні)', type: 'decimal', col: 6 },
+      active]
+  },
   'test-synonyms': {
     title: 'Синоніми показників', icon: 'fas fa-spell-check', description: 'Альтернативні назви показників для пошуку в направленнях: «глікований гемоглобін» знаходить HbA1c',
     columns: ['testCode', 'synonym', 'language', 'isActive'],

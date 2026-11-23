@@ -141,6 +141,7 @@ public sealed class LabSettingsRequest
     public string? BloodGroupTestCodes { get; set; }
     public bool? BloodGroupJournalOnlyVerified { get; set; }
     public string? RhTestCodes { get; set; }
+    public string? PathDoubleSignTypes { get; set; }
 }
 
 public sealed class NumeratorRequest
@@ -246,6 +247,7 @@ public sealed class SettingsService
         }
         if (s.IdentificationScheme == IdentificationSchemes.OrderPlusSuffix && !s.AcceptLongBarcodes)
             throw ValidationException.Field("identificationScheme", "Схема «штрихкод замовлення + суфікс» дає довгі штрихкоди: спершу ввімкніть прийом довгого штрихкоду від приладів (acceptLongBarcodes), інакше прилади обріжуть код до 8 символів і проби зіллються");
+        if (req.PathDoubleSignTypes != null) s.PathDoubleSignTypes = PathDoubleSign.Normalize(req.PathDoubleSignTypes);
         if (req.ResultPublishOn != null) s.ResultPublishOn = ResultPublishModes.Normalize(req.ResultPublishOn);
         if (req.ReportTemplates != null) { var rt = s.ReportTemplates; foreach (var kv in req.ReportTemplates) rt[kv.Key] = kv.Value; s.ReportTemplates = rt; }
         var tenantSettings = await _db.TenantSettings.FirstOrDefaultAsync();

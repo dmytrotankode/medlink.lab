@@ -26,6 +26,8 @@ public sealed class MisPackageRef
 
 public sealed class MisReferralRequest
 {
+    public string? Type { get; set; }
+    public PathologyReferralRequest? Pathology { get; set; }
     public string? MisReferralId { get; set; }
     public string? ReferralNumber { get; set; }
     public string Context { get; set; } = ReferralContexts.Inpatient;

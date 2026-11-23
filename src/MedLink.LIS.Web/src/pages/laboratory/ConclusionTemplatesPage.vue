@@ -7,7 +7,7 @@
       <q-toggle v-model="includeInactive" dense label="Разом із вимкненими" class="q-mr-sm" data-testid="conclTplInactive" @input="load" />
       <q-btn v-if="canWrite" unelevated dense color="primary" icon="add" label="Новий шаблон" data-testid="conclTplNew" @click="openForm(null)" />
     </page-header>
-    <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
+    <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
     <q-banner v-if="!canWrite" dense rounded class="bg-blue-1 text-grey-9 q-mb-md" data-testid="conclTplReadOnly">
       <template v-slot:avatar><q-icon name="visibility" color="primary" /></template>
       Режим перегляду: шаблони змінює адміністратор лабораторії.

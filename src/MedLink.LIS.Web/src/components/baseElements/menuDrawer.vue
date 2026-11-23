@@ -43,7 +43,7 @@
               <q-item-label>{{ item.label }}</q-item-label>
             </q-item-section>
             <q-item-section v-if="badge(item)" side>
-              <q-badge :color="badge(item).color" :text-color="badge(item).textColor || 'white'" :label="badge(item).label" />
+              <q-badge :color="badge(item).color" :text-color="badge(item).textColor || 'white'">{{ badge(item).label }}<q-tooltip v-if="badge(item).hint">{{ badge(item).hint }}</q-tooltip></q-badge>
             </q-item-section>
           </q-item>
           <q-separator :key="group.title + '-sep'" class="q-my-xs" />
@@ -116,6 +116,23 @@ export default {
           ]
         },
         {
+          title: 'Патоморфологія',
+          items: [
+            { name: 'path-cases', label: 'Журнал справ', icon: 'fas fa-folder-open', to: { name: 'lab-path-cases' }, exact: true, badgeKey: 'pathOverdue' },
+            { name: 'path-intake', label: 'Прийом матеріалу', icon: 'fas fa-box-open', to: { name: 'lab-path-intake' }, badgeKey: 'pathIncoming' },
+            { name: 'path-cito', label: 'Термінові інтраопераційні', icon: 'fas fa-stopwatch', to: { name: 'lab-path-cito' }, badgeKey: 'pathCito' },
+            { name: 'path-archive', label: 'Архів блоків і скелець', icon: 'fas fa-archive', to: { name: 'lab-path-archive' } },
+            { name: 'path-analytics', label: 'Аналітика якості', icon: 'fas fa-chart-line', to: { name: 'lab-path-analytics' } }
+          ]
+        },
+        {
+          title: 'Цитологія',
+          items: [
+            { name: 'cyto-cases', label: 'Журнал цитології', icon: 'fas fa-microscope', to: { name: 'lab-cyto-cases' }, exact: true },
+            { name: 'cyto-intake', label: 'Прийом цитології', icon: 'fas fa-box-open', to: { name: 'lab-path-intake', query: { kind: 'cyto' } } }
+          ]
+        },
+        {
           title: 'Довідники',
           items: [
             { name: 'pricing', label: 'Прайси та платники', icon: 'fas fa-file-invoice-dollar', to: { name: 'lab-pricing' } },
@@ -129,6 +146,7 @@ export default {
             { name: 'd-methods', label: 'Методики', icon: 'fas fa-flask', to: { name: 'lab-dictionary', params: { name: 'method-types' } } },
             { name: 'd-atypes', label: 'Моделі аналізаторів', icon: 'fas fa-server', to: { name: 'lab-dictionary', params: { name: 'analyzer-types' } } },
             { name: 'd-reflex', label: 'Reflex-правила', icon: 'fas fa-random', to: { name: 'lab-dictionary', params: { name: 'reflex-rules' } } },
+            { name: 'path-dict', label: 'Довідники патоморфології', icon: 'fas fa-book-medical', to: { name: 'lab-path-dictionaries' } },
             { name: 'd-micro', label: 'Мікроорганізми / антибіотики', icon: 'fas fa-disease', to: { name: 'lab-dictionary', params: { name: 'organisms' } } }
           ]
         },
@@ -151,16 +169,16 @@ export default {
         }
       ];
       const modules = this.$store.getters['context/modules'];
-      return groups.map(g => ({ ...g, items: g.items.filter(i => routeAllowed(i.to && i.to.name, this.rights, modules)) }));
+      return groups.map(g => ({ ...g, items: g.items.filter(i => routeAllowed(i.to && i.to.name, this.rights, modules)) })).filter(g => g.items.length);
     }
   },
   methods: {
     badge (item) {
       switch (item.badgeKey) {
         case 'panic':
-          return this.panicCount > 0 ? { label: `${this.panicCount} CITO`, color: 'negative' } : null;
+          return this.panicCount > 0 ? { label: `${this.panicCount} CITO`, color: 'negative', hint: 'Усі невирішені критичні результати без дзвінка — за весь час' } : null;
         case 'cito':
-          return this.citoCount > 0 ? { label: String(this.citoCount), color: 'deep-orange-6' } : null;
+          return this.citoCount > 0 ? { label: String(this.citoCount), color: 'deep-orange-6', hint: 'Термінові направлення' } : null;
         case 'pending': {
           const n = Number(this.summary && this.summary.pending) || 0;
           return n > 0 ? { label: String(n), color: 'teal-6' } : null;
@@ -169,8 +187,17 @@ export default {
           const n = Number(this.summary && this.summary.distributionPending) || 0;
           return n > 0 ? { label: String(n), color: 'orange-7' } : null;
         }
+        case 'pathIncoming':
+        case 'pathCito':
+        case 'pathOverdue': {
+          const key = { pathIncoming: 'pathologyIncoming', pathCito: 'pathologyCito', pathOverdue: 'pathologyOverdue' }[item.badgeKey];
+          const n = Number(this.summary && this.summary[key]) || 0;
+          const color = { pathIncoming: 'orange-7', pathCito: 'negative', pathOverdue: 'red-5' }[item.badgeKey];
+          const hint = { pathIncoming: 'Направлень у черзі прийому', pathCito: 'Термінових справ у роботі', pathOverdue: 'Прострочених справ' }[item.badgeKey];
+          return n > 0 ? { label: String(n), color, hint } : null;
+        }
         case 'lockout':
-          return this.lockoutCount > 0 ? { label: 'Lock', color: 'purple-6' } : null;
+          return this.lockoutCount > 0 ? { label: 'Lock', color: 'purple-6', hint: 'Активні блокування за ВКЯ' } : null;
         default:
           return null;
       }

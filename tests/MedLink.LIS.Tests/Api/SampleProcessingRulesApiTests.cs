@@ -129,6 +129,19 @@ public class SampleProcessingRulesApiTests
     }
 
     [Fact]
+    public async Task Cytology_section_samples_are_kept_3650_days_by_default()
+    {
+        var c = await LabAsync("STORE29", "CYTOLOGY");
+        var barcode = await ReceivedSampleAsync(c);
+        await Json(await Stage(c.Admin, barcode, new { stageCode = "CENTRIFUGED" }));
+        var stored = await Json(await Stage(c.Admin, barcode, new { stageCode = "STORED" }));
+        Assert.Equal(DateTime.UtcNow.Date.AddDays(3650), stored["retainUntil"]!.GetValue<DateTime>().Date);
+        var kept = await ReceivedSampleAsync(c);
+        await Json(await Stage(c.Admin, kept, new { stageCode = "CENTRIFUGED" }));
+        Assert.Equal(DateTime.UtcNow.Date.AddDays(30), (await Json(await Stage(c.Admin, kept, new { stageCode = "STORED", retentionDays = 30 })))["retainUntil"]!.GetValue<DateTime>().Date);
+    }
+
+    [Fact]
     public async Task Workflow_templates_are_validated_and_kept_per_tenant()
     {
         var tenantA = await _f.CreateTenantAsync();

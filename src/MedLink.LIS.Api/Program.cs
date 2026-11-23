@@ -146,6 +146,8 @@ builder.Services.AddScoped<OrderMatrixService>();
 builder.Services.AddScoped<RoutingService>();
 builder.Services.AddScoped<MisCatalogService>();
 builder.Services.AddScoped<MisReferralService>();
+builder.Services.AddScoped<PathologyService>();
+builder.Services.AddScoped<PathologyExtService>();
 MedLink.LIS.Api.Services.Notifications.NotificationsServiceCollectionExtensions.AddNotificationsAndMisDelivery(builder.Services);
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();

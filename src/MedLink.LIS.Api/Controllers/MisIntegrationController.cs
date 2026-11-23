@@ -107,7 +107,18 @@ public sealed class MisController : LisControllerBase
 
     [HttpPost("mis/referrals")]
     [OperationRight(nameof(ApplicationOperations.MisReferralCreate))]
-    public async Task<IActionResult> Create([FromBody] MisReferralRequest req) => StatusCode(201, await _referrals.CreateAsync(req));
+    public async Task<IActionResult> Create([FromBody] MisReferralRequest req, [FromServices] PathologyService pathology)
+    {
+        if (!string.Equals(req.Type, "PATHOLOGY", StringComparison.OrdinalIgnoreCase)) return StatusCode(201, await _referrals.CreateAsync(req));
+        var p = req.Pathology ?? throw Infrastructure.ValidationException.Field("pathology", "Для type=PATHOLOGY потрібен блок pathology");
+        if (string.IsNullOrWhiteSpace(p.PatientId)) p.PatientId = req.PatientId;
+        p.MisReferralId ??= req.MisReferralId; p.ReferralNumber ??= req.ReferralNumber; p.HospitalizationId ??= req.HospitalizationId;
+        p.Department ??= req.Department; p.Ward ??= req.Ward; p.DoctorId ??= req.DoctorId; p.DoctorName ??= req.DoctorName; p.ClinicalData ??= req.ClinicalNotes;
+        p.ClinicalDiagnosis ??= req.Icd10; p.EhealthReferralNumber ??= req.EhealthReferralNumber; p.PartnerName ??= req.PartnerName; p.CreatedAt ??= req.ReceivedAt;
+        if (req.Source != null && p.Source == Data.Entities.ReferralSources.Inpatient) p.Source = req.Source;
+        if (req.Priority.Equals("CITO", StringComparison.OrdinalIgnoreCase)) p.Kind = "CITO";
+        return StatusCode(201, await pathology.CreateReferralAsync(p));
+    }
 
     [HttpGet("mis/referrals")]
     [OperationRight(nameof(ApplicationOperations.MisReferralsRead))]

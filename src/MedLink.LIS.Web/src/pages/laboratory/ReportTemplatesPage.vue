@@ -3,7 +3,7 @@
     <page-header title="Шаблони бланків результатів" icon="fas fa-file-alt" :breadcrumbs="[{ label: 'Довідники' }, { label: 'Шаблони бланків' }]">
       <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
     </page-header>
-    <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
+    <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
     <q-banner v-if="!canCreate && !canUpdate && !canActivate && !canDelete" dense rounded class="bg-blue-1 text-grey-9 q-mb-md" data-testid="tplReadOnly">
       <template v-slot:avatar><q-icon name="visibility" color="primary" /></template>
       Режим перегляду: бланки змінює адміністратор лабораторії.

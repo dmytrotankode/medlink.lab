@@ -958,6 +958,108 @@ public static class ApplicationOperations
     [Display(Name = "Кабінет пацієнта: Видати посилання", Description = "Кабінет пацієнта: Видати посилання")]
     public static readonly string PortalLinkIssue = "Кабінет пацієнта: Видати посилання";
 
+    [Display(Name = "Перегляд патоморфології: прийом, журнал, справа, архів, форма 014/о", Description = "Перегляд патоморфології: прийом, журнал, справа, архів, форма 014/о")]
+    public static readonly string PathologyRead = "Перегляд патоморфології: прийом, журнал, справа, архів, форма 014/о";
+
+    [Display(Name = "Патоморфологія: Створити направлення", Description = "Патоморфологія: Створити направлення")]
+    public static readonly string PathologyReferralCreate = "Патоморфологія: Створити направлення";
+
+    [Display(Name = "Патоморфологія: Прийняти матеріал", Description = "Патоморфологія: Прийняти матеріал")]
+    public static readonly string PathologyIntakeAccept = "Патоморфологія: Прийняти матеріал";
+
+    [Display(Name = "Патоморфологія: Відмовити в прийомі", Description = "Патоморфологія: Відмовити в прийомі")]
+    public static readonly string PathologyIntakeReject = "Патоморфологія: Відмовити в прийомі";
+
+    [Display(Name = "Патоморфологія: Запит лікарю-направнику", Description = "Патоморфологія: Запит лікарю-направнику")]
+    public static readonly string PathologyIntakeQuery = "Патоморфологія: Запит лікарю-направнику";
+
+    [Display(Name = "Патоморфологія: Вирізка", Description = "Патоморфологія: Вирізка")]
+    public static readonly string PathologyGrossSave = "Патоморфологія: Вирізка";
+
+    [Display(Name = "Патоморфологія: Етап обробки за штрихкодом", Description = "Патоморфологія: Етап обробки за штрихкодом")]
+    public static readonly string PathologyStageScan = "Патоморфологія: Етап обробки за штрихкодом";
+
+    [Display(Name = "Патоморфологія: Етап обробки справи", Description = "Патоморфологія: Етап обробки справи")]
+    public static readonly string PathologyStageAdvance = "Патоморфологія: Етап обробки справи";
+
+    [Display(Name = "Патоморфологія: Додаткове фарбування або ІГХ", Description = "Патоморфологія: Додаткове фарбування або ІГХ")]
+    public static readonly string PathologyAdditionalStudy = "Патоморфологія: Додаткове фарбування або ІГХ";
+
+    [Display(Name = "Патоморфологія: Скельце ІГХ готове", Description = "Патоморфологія: Скельце ІГХ готове")]
+    public static readonly string PathologySlideReady = "Патоморфологія: Скельце ІГХ готове";
+
+    [Display(Name = "Патоморфологія: Зберегти висновок", Description = "Патоморфологія: Зберегти висновок")]
+    public static readonly string PathologyReportSave = "Патоморфологія: Зберегти висновок";
+
+    [Display(Name = "Патоморфологія: Попередній висновок", Description = "Патоморфологія: Попередній висновок")]
+    public static readonly string PathologyReportPreliminary = "Патоморфологія: Попередній висновок";
+
+    [Display(Name = "Патоморфологія: Підписати висновок", Description = "Патоморфологія: Підписати висновок")]
+    public static readonly string PathologyReportSign = "Патоморфологія: Підписати висновок";
+
+    [Display(Name = "Патоморфологія: Доповнення до висновку", Description = "Патоморфологія: Доповнення до висновку")]
+    public static readonly string PathologyAddendum = "Патоморфологія: Доповнення до висновку";
+
+    [Display(Name = "Патоморфологія: Повідомлення CITO", Description = "Патоморфологія: Повідомлення CITO")]
+    public static readonly string PathologyCitoNotice = "Патоморфологія: Повідомлення CITO";
+
+    [Display(Name = "Перегляд аналітики і розширеного журналу патоморфології", Description = "Перегляд аналітики і розширеного журналу патоморфології")]
+    public static readonly string PathologyJournalRead = "Перегляд аналітики і розширеного журналу патоморфології";
+
+    [Display(Name = "Патоморфологія: Видати блоки або скельця", Description = "Патоморфологія: Видати блоки або скельця")]
+    public static readonly string PathologyBlockIssue = "Патоморфологія: Видати блоки або скельця";
+
+    [Display(Name = "Патоморфологія: Повернення блоків або скелець", Description = "Патоморфологія: Повернення блоків або скелець")]
+    public static readonly string PathologyBlockReturn = "Патоморфологія: Повернення блоків або скелець";
+
+    [Display(Name = "Патоморфологія: Списати скельце", Description = "Патоморфологія: Списати скельце")]
+    public static readonly string PathologySlideDispose = "Патоморфологія: Списати скельце";
+
+    [Display(Name = "Патоморфологія: Місце зберігання блока", Description = "Патоморфологія: Місце зберігання блока")]
+    public static readonly string PathologyBlockStorageSet = "Патоморфологія: Місце зберігання блока";
+
+    [Display(Name = "Патоморфологія: Додати приміщення архіву", Description = "Патоморфологія: Додати приміщення архіву")]
+    public static readonly string PathologyRoomCreate = "Патоморфологія: Додати приміщення архіву";
+
+    [Display(Name = "Патоморфологія: Ціна методу фарбування", Description = "Патоморфологія: Ціна методу фарбування")]
+    public static readonly string PathologyMethodPriceSet = "Патоморфологія: Ціна методу фарбування";
+
+    [Display(Name = "Патоморфологія: Надіслати висновок", Description = "Патоморфологія: Надіслати висновок")]
+    public static readonly string PathologyReportDispatch = "Патоморфологія: Надіслати висновок";
+
+    [Display(Name = "Цитологія: Приготувати препарати", Description = "Цитологія: Приготувати препарати")]
+    public static readonly string CytologyPrepare = "Цитологія: Приготувати препарати";
+
+    [Display(Name = "Цитологія: Повторне приготування", Description = "Цитологія: Повторне приготування")]
+    public static readonly string CytologyPrepareRepeat = "Цитологія: Повторне приготування";
+
+    [Display(Name = "Цитологія: Скринінг", Description = "Цитологія: Скринінг")]
+    public static readonly string CytologyScreening = "Цитологія: Скринінг";
+
+    [Display(Name = "Патоморфологія: Прикріпити цифрове скельце", Description = "Патоморфологія: Прикріпити цифрове скельце")]
+    public static readonly string PathologyWsiAttach = "Патоморфологія: Прикріпити цифрове скельце";
+
+    [Display(Name = "Патоморфологія: Відкріпити цифрове скельце", Description = "Патоморфологія: Відкріпити цифрове скельце")]
+    public static readonly string PathologyWsiDetach = "Патоморфологія: Відкріпити цифрове скельце";
+
+    [Display(Name = "Патоморфологія: Результат контролю ІГХ", Description = "Патоморфологія: Результат контролю ІГХ")]
+    public static readonly string PathologyIhcControlSet = "Патоморфологія: Результат контролю ІГХ";
+
+    [Display(Name = "Патоморфологія: Розбіжність термінового і планового висновку", Description = "Патоморфологія: Розбіжність термінового і планового висновку")]
+    public static readonly string PathologyCitoDiscrepancySet = "Патоморфологія: Розбіжність термінового і планового висновку";
+
+    [Display(Name = "Патоморфологія: Відправити блок у зовнішню лабораторію", Description = "Патоморфологія: Відправити блок у зовнішню лабораторію")]
+    public static readonly string PathologyBlockSendOut = "Патоморфологія: Відправити блок у зовнішню лабораторію";
+
+    [Display(Name = "Патоморфологія: Повернення блока із зовнішньої лабораторії", Description = "Патоморфологія: Повернення блока із зовнішньої лабораторії")]
+    public static readonly string PathologySendOutReturn = "Патоморфологія: Повернення блока із зовнішньої лабораторії";
+
+    [Display(Name = "Патоморфологія: Скасувати відправку блока", Description = "Патоморфологія: Скасувати відправку блока")]
+    public static readonly string PathologySendOutCancel = "Патоморфологія: Скасувати відправку блока";
+
+    [Display(Name = "Патоморфологія: Зберегти пристрій обробки", Description = "Патоморфологія: Зберегти пристрій обробки")]
+    public static readonly string PathologyDeviceEdit = "Патоморфологія: Зберегти пристрій обробки";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

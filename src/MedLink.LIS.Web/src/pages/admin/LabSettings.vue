@@ -102,6 +102,7 @@
             <div class="col-12 col-md-6"><q-input v-model.number="form.courierMaxTransitMinutes" outlined dense type="number" min="10" max="2880" :disable="!form.modulePreanalytics" label="Допустимий час у дорозі, хв" hint="Для маніфестів без власного маршруту" data-testid="settingsCourierTransit" /></div>
             <div class="col-12"><q-toggle v-model="form.preprintedBarcodes" color="primary" :disable="!form.modulePreanalytics" label="Режим попередньо надрукованих штрихкодів: забір лише з прив'язаним рулонним кодом" data-testid="settingsPreprinted" /></div>
             <div class="col-6 col-md-3"><q-toggle v-model="form.modulePathologyExt" color="primary" label="Патоморфологія: розширення" data-testid="settingsModulePathologyExt" /></div>
+            <div class="col-12 col-md-8"><q-select v-model="doubleSignModel" multiple emit-value map-options :options="doubleSignOptions" outlined dense :disable="!form.modulePathologyExt" label="Подвійний підпис патоморфолога для типів справ" hint="Не обрано — справа підписується одним лікарем. Другий підпис ставить інший патоморфолог" data-testid="settingsDoubleSign" /></div>
             <div class="col-12 col-md-4"><q-toggle v-model="form.moduleQueue" color="primary" label="Електронна черга" data-testid="settingsModuleQueue" /></div>
             <div class="col-12 col-md-4"><q-toggle v-model="form.moduleDoctorPortal" color="primary" label="Портал лікаря-замовника" data-testid="settingsModuleDoctorPortal" /></div>
             <div class="col-12 col-md-4"><q-toggle v-model="form.moduleClinicPortal" color="primary" label="Портал клініки-клієнта" data-testid="settingsModuleClinicPortal" /></div>
@@ -198,6 +199,7 @@ export default {
         moduleBloodGroupJournal: true, bloodGroupTestCodes: 'BLOOD_ABO', bloodGroupJournalOnlyVerified: false, rhTestCodes: 'RH_FACTOR', misOpenUrlTemplate: '', conclusionTemplatesEnabled: true, progressiveRelease: true, resultPublishOn: 'RELEASED'
       },
       publishOptions: [{ label: 'Виконано (після видачі)', value: 'RELEASED' }, { label: 'Підписано (після підпису КЕП)', value: 'SIGNED' }],
+      doubleSignOptions: [{ value: 'FIRST_MALIGNANT', label: 'Перша злоякісна знахідка пацієнта' }, { value: 'CONSULT', label: 'Консультація готових препаратів' }],
       symbologyOptions: [
         { label: 'Code 128 (10 знаків mod-10, стандарт)', value: 'Code128' },
         { label: 'EAN-13 (13 знаків)', value: 'EAN13' },
@@ -222,6 +224,10 @@ export default {
     };
   },
   computed: {
+    doubleSignModel: {
+      get () { return (this.form.pathDoubleSignTypes || '').split(',').filter(Boolean); },
+      set (v) { this.form = { ...this.form, pathDoubleSignTypes: (v || []).join(',') }; }
+    },
     me () { return this.$store.getters['context/currentEmployee']; },
     employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
     canSendMisReferral () { return getOperationAccessLevel(this.$store.state.context.rights, 'MisReferralCreate') > 0; },

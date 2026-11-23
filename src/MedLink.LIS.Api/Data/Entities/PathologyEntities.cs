@@ -3,6 +3,191 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MedLink.LIS.Api.Data.Entities;
 
+public static class LabDepartments
+{
+    public const string Pathology = "PATHOLOGY";
+}
+
+public static class PathKinds
+{
+    public const string Operative = "OPERATIVE", Biopsy = "BIOPSY", Cito = "CITO", Consult = "CONSULT", Cyto = "CYTO";
+    public static readonly string[] All = { Operative, Biopsy, Cito, Consult, Cyto };
+    public static string Label(string? k) => k switch
+    {
+        Operative => "Операційний матеріал", Biopsy => "Біопсія діагностична", Cito => "Термінова інтраопераційна (CITO)", Consult => "Консультація готових препаратів", Cyto => "Цитологічне дослідження", _ => k ?? "—"
+    };
+}
+
+public static class PathStages
+{
+    public const string Received = "RCV", Gross = "GROSS", Decalcification = "DECALC", Processing = "PROC", Embedding = "EMB", Sectioning = "SECT", Staining = "STAIN", Microscopy = "MICRO", Signed = "SIGNED";
+    public const string Coverslip = "COVER";
+    public static readonly string[] All = { Received, Gross, Decalcification, Processing, Embedding, Sectioning, Staining, Microscopy, Signed };
+    public static readonly string[] Lab = { Decalcification, Processing, Embedding, Sectioning, Staining };
+    public static string Label(string? s) => s switch
+    {
+        Received => "Прийнято", Gross => "Вирізка", Decalcification => "Декальцинація", Coverslip => "Покриття скла", Processing => "Проводка", Embedding => "Заливка", Sectioning => "Мікротомія", Staining => "Фарбування",
+        Microscopy => "Мікроскопія й опис", Signed => "Підписано", _ => s ?? "—"
+    };
+    public static string LabelFor(string? kind, string? s) => kind == PathKinds.Cyto
+        ? s switch { Received => "Прийом і приготування", Gross => "Приготування препаратів", Microscopy => "Скринінг і висновок", _ => Label(s) }
+        : Label(s);
+    public static string? Next(string stage) { var i = Array.IndexOf(All, stage); return i >= 0 && i < All.Length - 1 ? All[i + 1] : null; }
+}
+
+public sealed class PathPrices
+{
+    public static readonly (string Code, string Name, decimal Default)[] Defaults =
+    {
+        ("FIRST_BLOCK", "Вирізка: перший блок", 420m), ("NEXT_BLOCK", "Вирізка: кожен наступний блок", 140m), ("IHC", "ІГХ-маркер (типова ціна)", 650m),
+        ("CONSULT_SLIDE", "Консультація готових препаратів: за скельце", 210m), ("CITO", "Надбавка за термінове (CITO)", 900m),
+        ("CYTO_SLIDE", "Цитологія: скельце (типова ціна)", 160m), ("IHC_EXTRA_DAYS", "ІГХ: додаткові робочі дні до терміну", 3m)
+    };
+
+    private readonly Dictionary<string, decimal> _values;
+    private PathPrices(Dictionary<string, decimal> values) => _values = values;
+
+    private decimal Get(string code) => _values.TryGetValue(code, out var v) ? v : Defaults.First(d => d.Code == code).Default;
+    public decimal FirstBlock => Get("FIRST_BLOCK");
+    public decimal NextBlock => Get("NEXT_BLOCK");
+    public decimal Ihc => Get("IHC");
+    public decimal ConsultSlide => Get("CONSULT_SLIDE");
+    public decimal Cito => Get("CITO");
+    public decimal CytoSlide => Get("CYTO_SLIDE");
+    public int IhcExtraWorkdays => (int)Get("IHC_EXTRA_DAYS");
+
+    public static PathPrices From(IEnumerable<LabPathPrice> rows) =>
+        new(rows.Where(r => r.IsActive && r.RecordState != RecordStates.Deleted).GroupBy(r => r.Code).ToDictionary(g => g.Key, g => g.First().Amount));
+}
+
+public static class PathIntake
+{
+    public const string Incoming = "INCOMING", Accepted = "ACCEPTED", Rejected = "REJECTED";
+}
+
+public static class PathReportKinds
+{
+    public const string Main = "MAIN", Preliminary = "PRELIMINARY", Addendum = "ADDENDUM", Cito = "CITO";
+}
+
+public static class PathTracks
+{
+    public const string Standard = "STANDARD", Decalc = "DECALC";
+    public static readonly string[] All = { Standard, Decalc };
+    public static string Label(string? t) => t == Decalc ? "Декальцинація → проводка" : "Проводка";
+}
+
+public static class PathRemainder
+{
+    public const string None = "NONE", Kept = "KEPT", Discarded = "DISCARDED";
+    public static readonly string[] All = { None, Kept, Discarded };
+}
+
+public static class PathUk
+{
+    public static string Addendum(string? code) => (code ?? "").ToUpperInvariant() switch
+    {
+        "IHC" => "результат ІГХ", "MOLECULAR" => "молекулярне дослідження", "REVIEW" => "повторний перегляд", "CORRECTION" => "виправлення", "CONSULT" => "висновок консультанта", var c => c == "" ? "—" : c
+    };
+    public static string Assessment(string? code) => (code ?? "").ToUpperInvariant() switch { "NORMAL" => "норма", "SUSPECT" => "підозра", var c => c == "" ? "—" : c };
+    public static readonly string[] NoticeMethods = { "PHONE", "INTERCOM", "IN_PERSON" };
+    public static string StageList => "декальцинація, проводка, заливка, мікротомія, фарбування";
+}
+
+public static class PathDeviceKinds
+{
+    public static readonly string[] All = { "PROCESSOR", "EMBEDDER", "MICROTOME", "STAINER", "OTHER" };
+    public static string Label(string? k) => k switch { "PROCESSOR" => "гістопроцесор", "EMBEDDER" => "станція заливки", "MICROTOME" => "мікротом", "STAINER" => "автомат фарбування", "OTHER" => "інший", _ => k ?? "—" };
+}
+
+public static class PathDoubleSign
+{
+    public const string FirstMalignant = "FIRST_MALIGNANT";
+    public const string Consult = "CONSULT";
+    public static readonly string[] All = { FirstMalignant, Consult };
+    public static string Label(string? code) => code switch { FirstMalignant => "перша злоякісна знахідка", Consult => "консультація препаратів", _ => code ?? "—" };
+
+    public static string? Normalize(string? value)
+    {
+        var parts = (value ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim().ToUpperInvariant()).Distinct().ToList();
+        var bad = parts.FirstOrDefault(p => !All.Contains(p));
+        if (bad != null) throw MedLink.LIS.Api.Infrastructure.ValidationException.Field("pathDoubleSignTypes", $"Невідомий тип подвійного підпису «{bad}». Допустимі: {string.Join(", ", All)}");
+        return parts.Count == 0 ? null : string.Join(",", parts);
+    }
+
+    public static HashSet<string> Parse(string? value) => (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim().ToUpperInvariant()).ToHashSet();
+}
+
+public static class CytoItemKinds
+{
+    public const string Material = "MATERIAL", Adequacy = "ADEQUACY", Category = "CATEGORY";
+    public static readonly string[] All = { Material, Adequacy, Category };
+}
+
+public sealed class PathCytology
+{
+    public sealed record CategoryDef(string Code, string Name, bool High, bool Normal, string[] Materials);
+
+    public static readonly (string Code, string Name)[] DefaultMaterials =
+    {
+        ("GYN", "Гінекологічний мазок"), ("LIQUID", "Рідинна цитологія"), ("ASPIRATE", "Пунктат / аспірат"),
+        ("DISCHARGE", "Виділення і змиви"), ("SEROUS", "Серозна рідина")
+    };
+    public static readonly (string Code, string Name)[] DefaultAdequacy =
+    {
+        ("SATISFACTORY", "Задовільний для оцінки"), ("LIMITED", "Обмежено придатний"), ("UNSATISFACTORY", "Непридатний для оцінки")
+    };
+    public static readonly CategoryDef[] DefaultCategories =
+    {
+        new("NILM", "Без інтраепітеліальних уражень і злоякісності", false, true, new[] { "GYN" }),
+        new("ASC-US", "Атипові клітини плоского епітелію невизначеного значення", false, false, new[] { "GYN" }),
+        new("LSIL", "Плоскоклітинне інтраепітеліальне ураження низького ступеня", false, false, new[] { "GYN" }),
+        new("ASC-H", "Атипові клітини, не виключено ураження високого ступеня", true, false, new[] { "GYN" }),
+        new("HSIL", "Плоскоклітинне інтраепітеліальне ураження високого ступеня", true, false, new[] { "GYN" }),
+        new("AGC", "Атипові залозисті клітини", true, false, new[] { "GYN" }),
+        new("BENIGN", "Доброякісні зміни", false, true, new[] { "ASPIRATE", "DISCHARGE", "SEROUS" }),
+        new("ATYPICAL", "Атипові клітини", false, false, new[] { "ASPIRATE", "DISCHARGE", "SEROUS" }),
+        new("SUSPICIOUS", "Підозра на злоякісність", true, false, new[] { "ASPIRATE", "DISCHARGE", "SEROUS" }),
+        new("MALIGNANT", "Злоякісні клітини", true, false, Array.Empty<string>())
+    };
+    public static readonly string[] Assessments = { "NORMAL", "SUSPECT" };
+
+    private readonly CategoryDef[] _categories;
+
+    private PathCytology((string Code, string Name)[] materials, (string Code, string Name)[] adequacy, CategoryDef[] categories)
+    {
+        Materials = materials; Adequacy = adequacy; _categories = categories;
+    }
+
+    public static PathCytology Default { get; } = new(DefaultMaterials, DefaultAdequacy, DefaultCategories);
+
+    public (string Code, string Name)[] Materials { get; }
+    public (string Code, string Name)[] Adequacy { get; }
+    public (string Code, string Name, bool High)[] Categories => _categories.Select(c => (c.Code, c.Name, c.High)).ToArray();
+
+    public string? MaterialName(string? code) => code == null ? null : Materials.FirstOrDefault(m => m.Code == code).Name;
+
+    public bool CategoryAllowed(string? material, string? category)
+    {
+        if (category == null) return true;
+        var def = _categories.FirstOrDefault(c => c.Code == category);
+        if (def == null) return false;
+        if (string.IsNullOrEmpty(material) || material == "LIQUID") return true;
+        return def.Materials.Length == 0 || def.Materials.Contains(material);
+    }
+    public bool IsHigh(string? c) => _categories.Any(x => x.High && x.Code == c);
+    public bool IsNormal(string? c) => _categories.Any(x => x.Normal && x.Code == c);
+
+    public static PathCytology From(IEnumerable<LabPathCytoItem> rows)
+    {
+        var list = rows.Where(r => r.IsActive && r.RecordState != RecordStates.Deleted).OrderBy(r => r.SortOrder).ThenBy(r => r.Code).ToList();
+        var mats = list.Where(r => r.Kind == CytoItemKinds.Material).Select(r => (r.Code, r.Name)).ToArray();
+        var adq = list.Where(r => r.Kind == CytoItemKinds.Adequacy).Select(r => (r.Code, r.Name)).ToArray();
+        var cats = list.Where(r => r.Kind == CytoItemKinds.Category).Select(r => new CategoryDef(r.Code, r.Name, r.IsHigh, r.IsNormal, (r.Materials ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))).ToArray();
+        return new PathCytology(mats.Length > 0 ? mats : DefaultMaterials, adq.Length > 0 ? adq : DefaultAdequacy, cats.Length > 0 ? cats : DefaultCategories);
+    }
+}
+
 [Table("lab_path_referral")]
 public class LabPathReferral : TenantEntity
 {

@@ -10,7 +10,8 @@ export const ROUTE_MODULES = {
   'lab-courier-routes': 'preanalytics',
   'lab-blood-group-journal': 'blood_group_journal',
   'lab-queue': 'queue',
-  'lab-partner-access': ['doctorPortal', 'clinicPortal']
+  'lab-partner-access': ['doctorPortal', 'clinicPortal'],
+  'lab-path-analytics': 'pathology_ext'
 };
 
 export const ROUTE_OPERATIONS = {
@@ -39,7 +40,15 @@ export const ROUTE_OPERATIONS = {
   'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead'],
   'lab-courier-routes': ['PreanalyticsRead', 'CourierCheckpointScan', 'ManifestRouteAssign'],
   'lab-queue': ['QueueTicketsRead', 'QueueSetupRead'],
-  'lab-partner-access': 'PartnerKeysRead'
+  'lab-partner-access': 'PartnerKeysRead',
+  'lab-path-intake': 'PathologyRead',
+  'lab-path-cases': 'PathologyRead',
+  'lab-cyto-cases': 'PathologyRead',
+  'lab-path-cito': 'PathologyRead',
+  'lab-path-case': 'PathologyRead',
+  'lab-path-archive': 'PathologyRead',
+  'lab-path-analytics': 'PathologyJournalRead',
+  'lab-path-dictionaries': 'DictionaryEntryUpdate'
 };
 
 export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];

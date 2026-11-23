@@ -8,12 +8,17 @@ export default {
   data () {
     return {
       loading: false,
-      apiError: null
+      apiError: null,
+      apiErrorStatus: 0
     };
   },
   computed: {
     apiOffline () {
       return this.$store.state.laboratory.apiOffline;
+    },
+    apiErrorRetryable () {
+      const s = this.apiErrorStatus;
+      return s === 0 || s === 408 || s >= 500;
     }
   },
   methods: {
@@ -27,7 +32,9 @@ export default {
         return result;
       } catch (e) {
         const info = describeApiError(e);
-        if (!silent) this.apiError = info.message;
+        this.apiErrorStatus = info.status;
+        const actionError = !info.offline && info.status >= 400 && info.status < 500 && info.status !== 404 && info.status !== 408;
+        if (!silent) this.apiError = actionError ? null : info.message;
         if (!info.offline && !silent) {
           this.notifyProblem(info);
         }

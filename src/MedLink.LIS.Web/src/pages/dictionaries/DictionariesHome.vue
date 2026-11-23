@@ -25,15 +25,29 @@
           </div>
         </router-link>
       </div>
+      <div v-if="pathAllowed" class="col-12 col-sm-6 col-lg-4">
+        <router-link :to="{ name: 'lab-path-dictionaries' }" style="text-decoration: none" data-testid="pathDictionariesCard">
+          <div class="medlink-card q-pa-md dict-card">
+            <div class="row items-center no-wrap">
+              <q-avatar color="teal-1" text-color="teal-8" icon="fas fa-book-medical" size="44px" class="q-mr-md" />
+              <div><div class="text-subtitle1 text-weight-bold text-grey-9">Довідники патоморфології (усі разом)</div><div class="text-caption text-grey-7">Усі довідники ПГД та цитології на одному екрані з вкладками</div></div>
+            </div>
+          </div>
+        </router-link>
+      </div>
     </div>
   </div>
 </template>
 
 <script>
 import { DICTIONARY_LIST } from './dictionarySchemas';
+import { routeAllowed } from '../../utils/menuAccess';
 export default {
   name: 'DictionariesHome',
-  computed: { list () { return DICTIONARY_LIST; } }
+  computed: {
+    list () { return DICTIONARY_LIST; },
+    pathAllowed () { return routeAllowed('lab-path-dictionaries', this.$store.state.context.rights, this.$store.getters['context/modules']); }
+  }
 };
 </script>
 

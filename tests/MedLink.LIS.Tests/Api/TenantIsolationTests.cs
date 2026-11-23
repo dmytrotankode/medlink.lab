@@ -107,7 +107,22 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/queue/public/{tenantId:guid}/rooms/{id}", "GET api/v1/lab/queue/public/tickets/{accessCode}",
         "GET api/v1/lab/partner-keys", "POST api/v1/lab/partner-keys", "POST api/v1/lab/partner-keys/{id}/revoke", "GET api/v1/lab/portal-links/{patientId}",
         "GET api/v1/lab/partner/me", "GET api/v1/lab/partner/orders", "GET api/v1/lab/partner/orders/{id}", "GET api/v1/lab/partner/orders/{id}/report.pdf", "GET api/v1/lab/partner/critical",
-        "GET api/v1/lab/partner/catalog", "POST api/v1/lab/partner/orders", "GET api/v1/lab/partner/orders/{id}/labels", "GET api/v1/lab/partner/invoices", "GET api/v1/lab/partner/invoices/{id}/print"
+        "GET api/v1/lab/partner/catalog", "POST api/v1/lab/partner/orders", "GET api/v1/lab/partner/orders/{id}/labels", "GET api/v1/lab/partner/invoices", "GET api/v1/lab/partner/invoices/{id}/print",
+        "GET api/v1/lab/pathology/incoming", "POST api/v1/lab/pathology/referrals", "POST api/v1/lab/pathology/incoming/{id}/accept", "POST api/v1/lab/pathology/incoming/{id}/reject", "POST api/v1/lab/pathology/incoming/{id}/query",
+        "GET api/v1/lab/pathology/cases", "GET api/v1/lab/pathology/summary", "GET api/v1/lab/pathology/cases/{id}",
+        "PUT api/v1/lab/pathology/cases/{id}/gross", "POST api/v1/lab/pathology/cases/{id}/blocks", "POST api/v1/lab/pathology/scan", "POST api/v1/lab/pathology/cases/{id}/advance",
+        "POST api/v1/lab/pathology/cases/{id}/additional", "POST api/v1/lab/pathology/slides/{id}/ready",
+        "PUT api/v1/lab/pathology/cases/{id}/report", "POST api/v1/lab/pathology/cases/{id}/report/preliminary", "POST api/v1/lab/pathology/cases/{id}/report/sign",
+        "POST api/v1/lab/pathology/cases/{id}/report/addendum", "POST api/v1/lab/pathology/cases/{id}/cito-notice",
+        "GET api/v1/lab/pathology/archive", "POST api/v1/lab/pathology/blocks/{id}/issue", "GET api/v1/lab/pathology/issues/{id}/act.pdf", "POST api/v1/lab/pathology/blocks/{id}/return",
+        "POST api/v1/lab/pathology/slides/{id}/dispose", "PUT api/v1/lab/pathology/blocks/{id}/storage", "GET api/v1/lab/pathology/rooms", "POST api/v1/lab/pathology/rooms",
+        "PUT api/v1/lab/pathology/methods/{code}/price", "GET api/v1/lab/pathology/staff", "POST api/v1/lab/pathology/cases/{id}/dispatch", "GET api/v1/lab/pathology/cases/{id}/dispatches",
+        "POST api/v1/lab/pathology/cases/{id}/prepare", "POST api/v1/lab/pathology/cases/{id}/prepare-repeat", "POST api/v1/lab/pathology/cases/{id}/screening",
+        "GET api/v1/lab/pathology/cytology/analytics", "GET api/v1/lab/pathology/dictionaries", "GET api/v1/lab/pathology/cases/{id}/form014", "GET api/v1/lab/pathology/cases/{id}/form014.pdf",
+        "PUT api/v1/lab/pathology/slides/{id}/wsi", "DELETE api/v1/lab/pathology/slides/{id}/wsi", "GET api/v1/lab/pathology/cases/{id}/wsi", "POST api/v1/lab/pathology/slides/{id}/control",
+        "POST api/v1/lab/pathology/cases/{id}/cito-discrepancy", "POST api/v1/lab/pathology/blocks/{id}/send-out", "GET api/v1/lab/pathology/send-outs", "POST api/v1/lab/pathology/send-outs/{id}/return",
+        "POST api/v1/lab/pathology/send-outs/{id}/cancel", "GET api/v1/lab/pathology/devices", "POST api/v1/lab/pathology/devices", "PUT api/v1/lab/pathology/devices/{id}",
+        "GET api/v1/lab/pathology/blocks/{id}/history", "GET api/v1/lab/pathology/analytics"
     };
 
     private static readonly HashSet<string> PublicTokenEndpoints = new()
@@ -210,6 +225,14 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["tickets/{accessCode}"] = "SELECT access_code FROM lab_queue_ticket WHERE tenant_id = @a",
         ["partner-keys/{id}"] = "SELECT id FROM lab_partner_access WHERE tenant_id = @a",
         ["portal-links/{patientId}"] = "SELECT patient_id FROM lab_order WHERE tenant_id = @a",
+        ["incoming/{id}"] = "SELECT order_id FROM lab_path_referral WHERE tenant_id = @a",
+        ["pathology/cases/{id}"] = "SELECT order_id FROM lab_path_referral WHERE tenant_id = @a",
+        ["pathology/slides/{id}"] = "SELECT id FROM lab_path_slide WHERE tenant_id = @a",
+        ["pathology/blocks/{id}"] = "SELECT id FROM lab_path_block WHERE tenant_id = @a",
+        ["pathology/issues/{id}"] = "SELECT id FROM lab_path_issue WHERE tenant_id = @a",
+        ["pathology/methods/{code}"] = "SELECT code FROM lab_stain_method WHERE tenant_id = @a AND code = 'ISO-PATH-M1'",
+        ["pathology/send-outs/{id}"] = "SELECT id FROM lab_path_sendout WHERE tenant_id = @a",
+        ["pathology/devices/{id}"] = "SELECT id FROM lab_path_device WHERE tenant_id = @a AND code = 'ISO-DEV'",
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
 
@@ -232,7 +255,16 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["cancel-reasons"] = "SELECT id::text FROM lab_cancel_reason WHERE tenant_id = @a",
         ["test-synonyms"] = "SELECT id FROM lab_test_synonym WHERE tenant_id = @a",
         ["work-calendar"] = "SELECT id FROM lab_work_calendar WHERE tenant_id = @a",
-        ["reagent-items"] = "SELECT id FROM lab_reagent_item WHERE tenant_id = @a"
+        ["reagent-items"] = "SELECT id FROM lab_reagent_item WHERE tenant_id = @a",
+        ["path-methods"] = "SELECT id FROM lab_stain_method WHERE tenant_id = @a AND code = 'ISO-PATH-M1'",
+        ["path-material-types"] = "SELECT id FROM lab_path_material_type WHERE tenant_id = @a",
+        ["path-fixatives"] = "SELECT id FROM lab_fixative WHERE tenant_id = @a",
+        ["path-reject-reasons"] = "SELECT id FROM lab_path_reject_reason WHERE tenant_id = @a",
+        ["path-templates"] = "SELECT id FROM lab_path_template WHERE tenant_id = @a",
+        ["path-rooms"] = "SELECT id FROM lab_path_storage_room WHERE tenant_id = @a",
+        ["path-ihc-rules"] = "SELECT id FROM lab_ihc_reflex_rule WHERE tenant_id = @a",
+        ["path-cytology"] = "SELECT id FROM lab_path_cyto_item WHERE tenant_id = @a",
+        ["path-prices"] = "SELECT id FROM lab_path_price WHERE tenant_id = @a"
     };
 
     private static readonly Regex Parameter = new(@"\{(?<name>[^}:]+)[^}]*\}", RegexOptions.Compiled);
@@ -510,6 +542,39 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             }
             if (!await db.PartnerAccesses.AnyAsync())
                 db.PartnerAccesses.Add(new LabPartnerAccess { Kind = "DOCTOR", SubjectId = DemoDataSeeder.Doctor, SubjectName = "Ізоляція, лікар порталу", KeyHash = new string('a', 64), KeyHint = "ISOA", ExpiresAt = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
+            if (!await db.PathBlocks.AnyAsync(b => b.Barcode == "PB90000001"))
+            {
+                var pathOrder = new LabOrder { OrderNumber = "ISO-PATH-0001", PatientId = orderTest.Order!.PatientId, LabDepartment = LabDepartments.Pathology, PathologyKind = PathKinds.Biopsy, MisReferralId = "0c290000-0000-4000-8000-000000000001", ReferralType = ReferralTypes.Internal };
+                db.Orders.Add(pathOrder);
+                db.PathReferrals.Add(new LabPathReferral { OrderId = pathOrder.Id, ReferringDoctor = "Ізоляція, направник ПГД", ClinicalData = "Ізоляція, клінічні дані ПГД" });
+                var pathObject = new LabPathObject { OrderId = pathOrder.Id, Mark = "1", Description = "Ізоляція, контейнер ПГД", Barcode = "PO90000001" };
+                var pathBlock = new LabPathBlock { ObjectId = pathObject.Id, OrderId = pathOrder.Id, Code = "A1", Barcode = "PB90000001" };
+                db.PathObjects.Add(pathObject);
+                db.PathBlocks.Add(pathBlock);
+                db.PathSlides.Add(new LabPathSlide { BlockId = pathBlock.Id, OrderId = pathOrder.Id, Code = "A1-1", Barcode = "PS90000001" });
+            }
+            await db.SaveChangesAsync();
+            if (!await db.PathIssues.AnyAsync())
+            {
+                var issuedBlock = await db.PathBlocks.FirstAsync(b => b.Barcode == "PB90000001");
+                db.PathIssues.Add(new LabPathIssue { BlockId = issuedBlock.Id, OrderId = issuedBlock.OrderId, Recipient = "Ізоляція, отримувач блока", Purpose = "Консультація", Document = "Ізоляція, акт" });
+                db.PathDispatches.Add(new LabPathDispatch { OrderId = issuedBlock.OrderId, ReportId = issuedBlock.Id, Address = "iso-dispatch@example.org" });
+            }
+            if (!await db.PathSendOuts.AnyAsync())
+            {
+                var sentBlock = await db.PathBlocks.FirstAsync(b => b.Barcode == "PB90000001");
+                db.PathSendOuts.Add(new LabPathSendOut { OrderId = sentBlock.OrderId, BlockId = sentBlock.Id, PerformerId = performer.Id, Purpose = "Ізоляція, направлення блока" });
+            }
+            if (!await db.PathDevices.AnyAsync(d => d.Code == "ISO-DEV")) db.PathDevices.Add(new LabPathDevice { Code = "ISO-DEV", Name = "Ізоляція, пристрій", Kind = "PROCESSOR" });
+            if (!await db.StainMethods.AnyAsync(m => m.Code == "ISO-PATH-M1")) db.StainMethods.Add(new LabStainMethod { Code = "ISO-PATH-M1", Name = "Ізоляція, методика", Price = 1 });
+            if (!await db.PathMaterialTypes.AnyAsync(m => m.Code == "ISO-MT")) db.PathMaterialTypes.Add(new LabPathMaterialType { Code = "ISO-MT", Name = "Ізоляція, тип матеріалу", SlaDays = 5, ServiceGroup = "ISO-SG" });
+            if (!await db.Fixatives.AnyAsync(f => f.Name == "Ізоляція, фіксатор")) db.Fixatives.Add(new LabFixative { Name = "Ізоляція, фіксатор", MinHours = 6, MaxHours = 72 });
+            if (!await db.PathRejectReasons.AnyAsync(r => r.Code == "ISO-RR")) db.PathRejectReasons.Add(new LabPathRejectReason { Code = "ISO-RR", Name = "Ізоляція, причина відмови" });
+            if (!await db.PathTemplates.AnyAsync(t => t.Name == "Ізоляція, шаблон")) db.PathTemplates.Add(new LabPathTemplate { Name = "Ізоляція, шаблон", Macro = "Ізоляція, макроопис", Micro = "Ізоляція, мікроопис" });
+            if (!await db.PathStorageRooms.AnyAsync(r => r.Code == "ISO-ROOM")) db.PathStorageRooms.Add(new LabPathStorageRoom { Code = "ISO-ROOM", Name = "Ізоляція, приміщення архіву" });
+            if (!await db.IhcReflexRules.AnyAsync(r => r.Panel == "ISO-PANEL")) db.IhcReflexRules.Add(new LabIhcReflexRule { TopoFrom = "C50", TopoTo = "C50.9", MorphCodes = "8500/3", Panel = "ISO-PANEL", Why = "Ізоляція, правило" });
+            if (!await db.PathCytoItems.AnyAsync(c => c.Code == "ISO-CY")) db.PathCytoItems.Add(new LabPathCytoItem { Kind = CytoItemKinds.Material, Code = "ISO-CY", Name = "Ізоляція, цитологічний матеріал" });
+            if (!await db.PathPriceItems.AnyAsync(p => p.Name == "Ізоляція, тариф")) db.PathPriceItems.Add(new LabPathPrice { Code = "IHC_EXTRA_DAYS", Name = "Ізоляція, тариф", Amount = 3 });
             if (!await db.InterventionMaps.AnyAsync(m => m.IsActive))
             {
                 var intervention = new LabEhealthIntervention { Code = "ISO-IV-1", Name = "Ізоляція, інтервенція", Category = "laboratory_procedure" };

@@ -1,0 +1,225 @@
+<template>
+  <div class="medlink-card q-pa-md" data-testid="pathExtPanel">
+    <div class="text-weight-bold q-mb-xs">Цифрові скельця (WSI)</div>
+    <div class="text-caption text-grey-7 q-mb-sm">Зображення зберігається у вашому сховищі або переглядачі; тут фіксуються посилання та метадані сканування.</div>
+    <q-markup-table dense flat bordered class="q-mb-md">
+      <thead><tr><th class="text-left">Скельце</th><th class="text-left">Методика</th><th class="text-left">Цифрове зображення</th><th class="text-left">Контроль ІГХ</th><th class="text-left">Дії</th></tr></thead>
+      <tbody>
+        <tr v-for="s in slides" :key="s.id" :data-testid="`extSlide-${s.code}`">
+          <td><b>{{ s.code }}</b> <span class="text-caption text-grey-7">блок {{ s.blockCode }}</span></td>
+          <td class="text-caption">{{ s.stainMethod }}</td>
+          <td>
+            <template v-if="s.wsi">
+              <a :href="s.wsi.url" target="_blank" rel="noopener noreferrer" :data-testid="`wsiOpen-${s.code}`"><q-icon name="open_in_new" size="xs" /> Відкрити у переглядачі</a>
+              <div class="text-caption text-grey-7">{{ [s.wsi.format, s.wsi.magnification ? s.wsi.magnification + '×' : null, s.wsi.scanner].filter(Boolean).join(' · ') }}<span v-if="s.wsi.scannedAt"> · {{ s.wsi.scannedAt | datetime }}</span></div>
+            </template>
+            <span v-else class="text-grey-6">—</span>
+          </td>
+          <td>
+            <template v-if="s.isIhc">
+              <q-badge v-if="s.controlResult" :color="s.controlResult === 'PASS' ? 'positive' : 'negative'" :label="s.controlResult === 'PASS' ? 'пройдено' : 'не пройдено'" class="q-mr-xs" />
+              <q-btn flat dense no-caps size="sm" color="positive" label="Пройдено" :disable="!canControl" :data-testid="`controlPass-${s.code}`" @click="setControl(s, 'PASS')" />
+              <q-btn flat dense no-caps size="sm" color="negative" label="Не пройдено" :disable="!canControl" :data-testid="`controlFail-${s.code}`" @click="setControl(s, 'FAIL')" />
+              <q-btn v-if="s.controlResult" flat dense round size="xs" icon="close" :disable="!canControl" @click="setControl(s, '')"><q-tooltip>Зняти позначку</q-tooltip></q-btn>
+            </template>
+            <span v-else class="text-grey-6">—</span>
+          </td>
+          <td>
+            <q-btn flat dense no-caps size="sm" color="primary" icon="link" :label="s.wsi ? 'Змінити' : 'Прикріпити'" :disable="!canAttach || s.status === 'DISPOSED'" :data-testid="`wsiEdit-${s.code}`" @click="openWsi(s)"><q-tooltip v-if="!canAttach">{{ noRight('Патоморфологія: Прикріпити цифрове скельце') }}</q-tooltip></q-btn>
+            <q-btn v-if="s.wsi" flat dense no-caps size="sm" color="negative" icon="link_off" label="Відкріпити" :disable="!canDetach" :data-testid="`wsiRemove-${s.code}`" @click="removeWsi(s)" />
+          </td>
+        </tr>
+        <tr v-if="!slides.length"><td colspan="5" class="text-grey-6">Скелець немає</td></tr>
+      </tbody>
+    </q-markup-table>
+
+    <div class="text-weight-bold q-mb-xs">Направлення блоків у зовнішню лабораторію</div>
+    <q-markup-table dense flat bordered class="q-mb-md">
+      <thead><tr><th class="text-left">Блок</th><th class="text-left">Лабораторія</th><th class="text-left">Мета</th><th class="text-left">Стан</th><th class="text-left">Дії</th></tr></thead>
+      <tbody>
+        <tr v-for="b in blocks" :key="'b' + b.id">
+          <td><b>{{ b.code }}</b></td>
+          <td colspan="3" class="text-caption text-grey-7">
+            <span v-for="x in sendOutsOf(b.id)" :key="x.id" class="q-mr-md" :data-testid="`sendOut-${b.code}`">
+              {{ x.performer }} · {{ x.purpose }} · <b :class="x.status === 'SENT' ? 'text-orange-9' : x.status === 'RETURNED' ? 'text-positive' : 'text-grey-7'">{{ x.statusLabel }}</b><span v-if="x.overdue" class="text-negative"> (прострочено)</span>
+              <q-btn v-if="x.status === 'SENT'" flat dense no-caps size="sm" color="primary" label="Повернути результат" :disable="!canReturn" :data-testid="`sendOutReturn-${b.code}`" @click="openReturn(x)" />
+              <q-btn v-if="x.status === 'SENT'" flat dense no-caps size="sm" color="negative" label="Скасувати" :disable="!canCancel" :data-testid="`sendOutCancel-${b.code}`" @click="cancelSendOut(x)" />
+              <span v-if="x.addendumVersion"> · доповнення v{{ x.addendumVersion }}</span>
+            </span>
+            <span v-if="!sendOutsOf(b.id).length">не направлявся</span>
+          </td>
+          <td>
+            <q-btn flat dense no-caps size="sm" color="primary" icon="outbox" label="Направити" :disable="!canSendOut || b.isExternal || !!openSendOut(b.id)" :data-testid="`sendOutBtn-${b.code}`" @click="openSend(b)" />
+          </td>
+        </tr>
+      </tbody>
+    </q-markup-table>
+
+    <div class="row items-center q-gutter-sm q-mb-xs">
+      <div class="text-weight-bold">Історія блока</div>
+      <q-select v-model="historyBlock" dense outlined emit-value map-options :options="blocks.map(b => ({ label: b.code, value: b.id }))" label="Блок" style="min-width: 140px" data-testid="historyBlock" @input="loadHistory" />
+    </div>
+    <q-markup-table v-if="history.length" dense flat bordered class="q-mb-md" data-testid="blockHistory">
+      <thead><tr><th class="text-left">Етап</th><th class="text-left">Виконавець</th><th class="text-left">Пристрій</th><th class="text-left">Час</th><th class="text-left">Примітка</th></tr></thead>
+      <tbody><tr v-for="(h, i) in history" :key="i"><td>{{ h.stageLabel }}</td><td>{{ h.executor || '—' }}</td><td>{{ h.device || '—' }}</td><td>{{ h.performedAt | datetime }}</td><td class="text-caption">{{ h.comment }}</td></tr></tbody>
+    </q-markup-table>
+
+    <div v-if="c.kind === 'CITO' && c.stage === 'SIGNED'" class="q-mb-md" data-testid="citoDiscrepancy">
+      <div class="text-weight-bold q-mb-xs">Розбіжність терміновий / плановий висновок</div>
+      <div v-if="c.citoDiscrepancy" class="text-caption">Зафіксовано: <b>{{ levelLabel(c.citoDiscrepancy.level) }}</b><span v-if="c.citoDiscrepancy.note"> — {{ c.citoDiscrepancy.note }}</span></div>
+      <div class="row items-center q-gutter-sm q-mt-xs">
+        <q-select v-model="disc.level" dense outlined emit-value map-options :options="discLevels" label="Рівень" style="min-width: 190px" data-testid="discLevel" />
+        <q-input v-model="disc.note" dense outlined label="Опис розбіжності" style="min-width: 320px" data-testid="discNote" />
+        <q-btn unelevated color="primary" label="Зберегти" :disable="!canDiscrepancy || !disc.level || (disc.level !== 'NONE' && !disc.note.trim())" data-testid="discSave" @click="saveDiscrepancy" />
+      </div>
+    </div>
+
+    <q-dialog v-model="wsiOpen">
+      <q-card style="min-width: 480px" data-testid="wsiDialog">
+        <q-card-section class="text-h6">Цифрове скельце {{ wsi.slide && wsi.slide.code }}</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <q-input v-model="wsi.url" dense outlined autofocus label="Посилання на переглядач *" placeholder="https://…" data-testid="wsiUrl" />
+          <div class="row q-col-gutter-sm">
+            <div class="col-6"><q-select v-model="wsi.format" dense outlined clearable :options="['SVS', 'NDPI', 'MRXS', 'TIFF', 'DICOM', 'OTHER']" label="Формат" /></div>
+            <div class="col-6"><q-input v-model.number="wsi.magnification" dense outlined type="number" min="5" max="100" label="Збільшення, ×" data-testid="wsiMagnification" /></div>
+            <div class="col-12"><q-input v-model="wsi.scanner" dense outlined label="Сканер" data-testid="wsiScanner" /></div>
+            <div class="col-12"><q-input v-model="wsi.note" dense outlined label="Примітка" /></div>
+          </div>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Зберегти" :disable="!wsi.url.trim()" data-testid="wsiSave" @click="saveWsi" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="sendOpen">
+      <q-card style="min-width: 480px" data-testid="sendOutDialog">
+        <q-card-section class="text-h6">Направити блок {{ send.block && send.block.code }}</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <q-select v-model="send.performerId" dense outlined emit-value map-options :options="performerOptions" label="Зовнішня лабораторія *" data-testid="sendOutPerformer" />
+          <q-input v-model="send.purpose" dense outlined label="Мета *" placeholder="Наприклад, молекулярне дослідження" data-testid="sendOutPurpose" />
+          <q-input v-model="send.externalNumber" dense outlined label="Номер у зовнішній лабораторії" />
+          <q-input v-model="send.note" dense outlined label="Примітка" />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Направити" :disable="!send.performerId || !send.purpose.trim()" data-testid="sendOutOk" @click="doSend" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="returnOpen">
+      <q-card style="min-width: 520px" data-testid="sendOutReturnDialog">
+        <q-card-section class="text-h6">Результат від зовнішньої лабораторії</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <q-banner dense class="bg-blue-1 text-blue-10">{{ c.stage === 'SIGNED' ? 'Справу підписано — результат буде оформлено доповненням (молекулярне дослідження) і підписано КЕП.' : 'Справу ще не підписано — результат збережеться в направленні; внесіть його у висновок.' }}</q-banner>
+          <q-input v-model="ret.resultText" dense outlined type="textarea" autogrow autofocus label="Результат *" data-testid="sendOutResult" />
+          <q-checkbox v-if="c.stage === 'SIGNED'" v-model="ret.changesDiagnosis" label="Змінює діагноз / стадію" />
+          <q-input v-if="c.stage === 'SIGNED' && ret.changesDiagnosis" v-model="ret.reason" dense outlined label="Обґрунтування" />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Зберегти результат" :disable="!ret.resultText.trim()" data-testid="sendOutResultOk" @click="doReturn" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+  </div>
+</template>
+
+<script>
+import apiMixin from '../../../mixins/apiMixin';
+import { getOperationAccessLevel } from '../../../services/securityService';
+
+export default {
+  name: 'PathologyExtPanel',
+  mixins: [apiMixin],
+  props: { c: { type: Object, required: true } },
+  data () {
+    return {
+      sendOuts: [], performers: [], history: [], historyBlock: null,
+      wsiOpen: false, wsi: { slide: null, url: '', format: null, magnification: null, scanner: '', note: '' },
+      sendOpen: false, send: { block: null, performerId: null, purpose: '', externalNumber: '', note: '' },
+      returnOpen: false, ret: { target: null, resultText: '', changesDiagnosis: false, reason: '' },
+      disc: { level: null, note: '' },
+      discLevels: [{ label: 'Розбіжності немає', value: 'NONE' }, { label: 'Незначна', value: 'MINOR' }, { label: 'Значна', value: 'MAJOR' }]
+    };
+  },
+  computed: {
+    rights () { return this.$store.state.context.rights; },
+    blocks () { return this.c.objects.flatMap(o => o.blocks); },
+    slides () { return this.c.objects.flatMap(o => o.blocks.flatMap(b => b.slides.map(s => ({ ...s, blockCode: b.code })))); },
+    canAttach () { return this.can('PathologyWsiAttach'); },
+    canDetach () { return this.can('PathologyWsiDetach'); },
+    canControl () { return this.can('PathologyIhcControlSet'); },
+    canSendOut () { return this.can('PathologyBlockSendOut'); },
+    canCancel () { return this.can('PathologySendOutCancel'); },
+    canReturn () { return this.can('PathologySendOutReturn'); },
+    canDiscrepancy () { return this.can('PathologyCitoDiscrepancySet'); },
+    performerOptions () { return this.performers.filter(p => p.isActive !== false && p.kind === 'EXTERNAL').map(p => ({ label: p.name, value: p.id })); }
+  },
+  watch: {
+    'c.id': { immediate: true, handler () { this.reload(); } }
+  },
+  methods: {
+    can (operation) { return getOperationAccessLevel(this.rights, operation) > 0; },
+    noRight (name) { return `Немає права «${name}»`; },
+    async reload () {
+      const list = await this.callApi(() => this.$api.pathSendOuts({ caseId: this.c.id }));
+      this.sendOuts = list || [];
+      if (!this.historyBlock && this.blocks.length) { this.historyBlock = this.blocks[0].id; }
+      if (this.historyBlock) await this.loadHistory();
+    },
+    async loadHistory () {
+      if (!this.historyBlock) return;
+      const h = await this.callApi(() => this.$api.pathBlockHistory(this.historyBlock));
+      this.history = h ? h.history : [];
+    },
+    sendOutsOf (blockId) { return this.sendOuts.filter(x => x.blockId === blockId && x.status !== 'CANCELLED'); },
+    openSendOut (blockId) { return this.sendOuts.find(x => x.blockId === blockId && x.status === 'SENT'); },
+    levelLabel (l) { return (this.discLevels.find(x => x.value === l) || {}).label || l; },
+    openWsi (s) { const w = s.wsi || {}; this.wsi = { slide: s, url: w.url || '', format: w.format || null, magnification: w.magnification || null, scanner: w.scanner || '', note: w.note || '' }; this.wsiOpen = true; },
+    async saveWsi () {
+      const w = this.wsi;
+      const r = await this.callApi(() => this.$api.pathWsiAttach(w.slide.id, { url: w.url.trim(), format: w.format, magnification: w.magnification || null, scanner: w.scanner || null, note: w.note || null }), { success: 'Цифрове скельце прикріплено' });
+      if (r) { this.wsiOpen = false; this.$emit('changed'); }
+    },
+    removeWsi (s) {
+      this.$q.dialog({ title: 'Відкріпити цифрове скельце?', message: `Посилання на зображення скельця ${s.code} буде видалено з картки.`, cancel: { label: 'Скасувати', flat: true }, ok: { label: 'Відкріпити', color: 'negative' }, persistent: true })
+        .onOk(async () => { if (await this.callApi(() => this.$api.pathWsiDetach(s.id), { success: 'Посилання видалено' })) this.$emit('changed'); });
+    },
+    async setControl (s, result) {
+      if (await this.callApi(() => this.$api.pathSlideControl(s.id, result), { success: result ? 'Контроль ІГХ зафіксовано' : 'Позначку знято' })) this.$emit('changed');
+    },
+    async openSend (b) {
+      if (!this.performers.length) this.performers = (await this.callApi(() => this.$api.performers(false))) || [];
+      this.send = { block: b, performerId: null, purpose: '', externalNumber: '', note: '' }; this.sendOpen = true;
+    },
+    async doSend () {
+      const s = this.send;
+      const r = await this.callApi(() => this.$api.pathSendOut(s.block.id, { performerId: s.performerId, purpose: s.purpose.trim(), externalNumber: s.externalNumber || null, note: s.note || null }), { success: 'Блок направлено' });
+      if (r) { this.sendOpen = false; await this.reload(); this.$emit('changed'); }
+    },
+    openReturn (x) { this.ret = { target: x, resultText: '', changesDiagnosis: false, reason: '' }; this.returnOpen = true; },
+    async doReturn () {
+      const t = this.ret.target;
+      const body = { resultText: this.ret.resultText.trim(), changesDiagnosis: this.ret.changesDiagnosis, reason: this.ret.reason || null };
+      if (this.c.stage === 'SIGNED') {
+        const s = await this.$api.ehealthSession();
+        body.signer = s && s.testCertificate;
+        if (!body.signer) { this.$q.notify({ type: 'negative', message: 'Сертифікат КЕП недоступний — підписати доповнення неможливо' }); return; }
+      }
+      const r = await this.callApi(() => this.$api.pathSendOutReturn(t.id, body), { success: 'Результат повернуто в справу' });
+      if (r) { this.returnOpen = false; await this.reload(); this.$emit('changed'); }
+    },
+    cancelSendOut (x) {
+      this.$q.dialog({ title: 'Скасувати направлення?', message: `${x.performer}: ${x.purpose}`, cancel: { label: 'Ні', flat: true }, ok: { label: 'Скасувати направлення', color: 'negative' }, persistent: true })
+        .onOk(async () => { if (await this.callApi(() => this.$api.pathSendOutCancel(x.id), { success: 'Направлення скасовано' })) { await this.reload(); this.$emit('changed'); } });
+    },
+    async saveDiscrepancy () {
+      const r = await this.callApi(() => this.$api.pathCitoDiscrepancy(this.c.id, { level: this.disc.level, note: this.disc.note || null }), { success: 'Розбіжність зафіксовано' });
+      if (r) { this.disc = { level: null, note: '' }; this.$emit('changed'); }
+    }
+  }
+};
+</script>

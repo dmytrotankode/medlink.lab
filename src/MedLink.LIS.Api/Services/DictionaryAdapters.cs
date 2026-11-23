@@ -70,6 +70,7 @@ public sealed class SimpleDict<T> : IDictAdapter where T : GuidEntity, new()
 public static class DictionaryAdapters
 {
     private static string D(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static bool TopoOk(string s) => System.Text.RegularExpressions.Regex.IsMatch(s ?? "", @"^C\d{2}(\.\d)?$");
 
     public static readonly IReadOnlyDictionary<string, IDictAdapter> All = Build();
 
@@ -77,6 +78,57 @@ public static class DictionaryAdapters
     {
         var list = new IDictAdapter[]
         {
+            new SimpleDict<LabStainMethod>("path-methods", "lab_stain_method", db => db.StainMethods, x => x.Code, x => $"{x.Code} {x.Name}",
+                validate: (db, x, isNew) =>
+                {
+                    if (string.IsNullOrWhiteSpace(x.Name)) throw ValidationException.Field("name", "Назва обов'язкова");
+                    if (x.Price < 0) throw ValidationException.Field("price", "Ціна не може бути від'ємною");
+                    return Task.CompletedTask;
+                }),
+            new SimpleDict<LabPathMaterialType>("path-material-types", "lab_path_material_type", db => db.PathMaterialTypes, x => x.Code, x => $"{x.Code} {x.Name} {x.ServiceGroup}",
+                validate: (db, x, isNew) =>
+                {
+                    if (string.IsNullOrWhiteSpace(x.Name)) throw ValidationException.Field("name", "Назва обов'язкова");
+                    if (x.SlaDays < 0 || x.SlaDays > 365) throw ValidationException.Field("slaDays", "Строк у робочих днях: 0–365");
+                    if (x.BasePrice < 0) throw ValidationException.Field("basePrice", "Ціна не може бути від'ємною");
+                    return Task.CompletedTask;
+                }),
+            new SimpleDict<LabFixative>("path-fixatives", "lab_fixative", db => db.Fixatives, x => x.Name, x => x.Name, keyLabel: "Назва",
+                validate: (db, x, isNew) =>
+                {
+                    if (x.MinHours < 0 || x.MaxHours < 0) throw ValidationException.Field("minHours", "Тривалість не може бути від'ємною");
+                    if (x.MaxHours > 0 && x.MinHours > x.MaxHours) throw ValidationException.Field("minHours", "Мінімальна тривалість фіксації перевищує максимальну");
+                    return Task.CompletedTask;
+                }),
+            new SimpleDict<LabPathRejectReason>("path-reject-reasons", "lab_path_reject_reason", db => db.PathRejectReasons, x => x.Code, x => $"{x.Code} {x.Name}",
+                validate: (db, x, isNew) => string.IsNullOrWhiteSpace(x.Name) ? throw ValidationException.Field("name", "Назва обов'язкова") : Task.CompletedTask),
+            new SimpleDict<LabPathTemplate>("path-templates", "lab_path_template", db => db.PathTemplates, x => x.Name, x => $"{x.Name} {x.Macro} {x.Micro}", keyLabel: "Назва"),
+            new SimpleDict<LabPathStorageRoom>("path-rooms", "lab_path_storage_room", db => db.PathStorageRooms, x => x.Code, x => $"{x.Code} {x.Name}",
+                validate: (db, x, isNew) => string.IsNullOrWhiteSpace(x.Name) ? throw ValidationException.Field("name", "Назва обов'язкова") : Task.CompletedTask,
+                deps: (db, x) => db.PathBlocks.CountAsync(b => b.RoomId == x.Id)),
+            new SimpleDict<LabIhcReflexRule>("path-ihc-rules", "lab_ihc_reflex_rule", db => db.IhcReflexRules, x => $"{x.TopoFrom}-{x.TopoTo}|{x.MorphCodes}|{x.Panel}", x => $"{x.TopoFrom} {x.TopoTo} {x.MorphCodes} {x.Panel} {x.Why}", keyLabel: "Діапазон топографії, морфологія й панель",
+                validate: (db, x, isNew) =>
+                {
+                    x.TopoFrom = (x.TopoFrom ?? "").Trim().ToUpperInvariant(); x.TopoTo = (x.TopoTo ?? "").Trim().ToUpperInvariant();
+                    if (!TopoOk(x.TopoFrom) || !TopoOk(x.TopoTo)) throw ValidationException.Field("topoFrom", "Топографія МКХ-О у форматі C00 або C50.9");
+                    if (string.CompareOrdinal(x.TopoFrom, x.TopoTo) > 0) throw ValidationException.Field("topoFrom", "Початок діапазону топографії більший за кінець");
+                    if (string.IsNullOrWhiteSpace(x.Panel)) throw ValidationException.Field("panel", "Вкажіть панель маркерів");
+                    return Task.CompletedTask;
+                }),
+            new SimpleDict<LabPathCytoItem>("path-cytology", "lab_path_cyto_item", db => db.PathCytoItems, x => $"{x.Kind}:{x.Code}", x => $"{x.Kind} {x.Code} {x.Name}", keyLabel: "Вид і код",
+                validate: (db, x, isNew) =>
+                {
+                    if (!CytoItemKinds.All.Contains(x.Kind)) throw ValidationException.Field("kind", "Вид позиції: матеріал, адекватність або категорія висновку");
+                    if (string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Name)) throw ValidationException.Field("name", "Код і назва обов'язкові");
+                    return Task.CompletedTask;
+                }),
+            new SimpleDict<LabPathPrice>("path-prices", "lab_path_price", db => db.PathPriceItems, x => x.Code, x => $"{x.Code} {x.Name}",
+                validate: (db, x, isNew) =>
+                {
+                    if (!PathPrices.Defaults.Any(d => d.Code == x.Code)) throw ValidationException.Field("code", "Невідомий тариф. Доступні: " + string.Join(", ", PathPrices.Defaults.Select(d => d.Code)));
+                    if (x.Amount < 0) throw ValidationException.Field("amount", "Значення не може бути від'ємним");
+                    return Task.CompletedTask;
+                }),
             new SimpleDict<LabTestSynonym>("test-synonyms", "lab_test_synonym", db => db.TestSynonyms, x => $"{x.TestCode}|{x.Synonym}".ToLowerInvariant(), x => $"{x.TestCode} {x.Synonym}", keyLabel: "Показник і синонім",
                 validate: async (db, x, isNew) =>
                 {
