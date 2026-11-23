@@ -46,7 +46,7 @@
             <div class="col-6"><q-input v-model="form.orderNumberMask" outlined dense label="Маска номера замовлення" hint="{yyMM}-{000000}" /></div>
             <div class="col-6"><q-input v-model="form.barcodePrefix" outlined dense label="Префікс штрихкоду" /></div>
             <div class="col-6">
-              <q-select v-model="form.barcodeSymbology" :options="symbologyOptions" emit-value map-options outlined dense label="Символіка штрихкоду проб" hint="Code128 (8 цифр Simplex) — стандарт" />
+              <q-select v-model="form.barcodeSymbology" :options="symbologyOptions" emit-value map-options outlined dense label="Символіка штрихкоду проб" hint="Code128 (10 знаків mod-10) — стандарт" />
             </div>
             <div class="col-6">
               <q-select v-model="form.defaultLabelSize" :options="labelSizeOptions" emit-value map-options outlined dense label="Розмір етикетки за замовчуванням" hint="30×20 мм або 50×25 мм" />
@@ -61,6 +61,40 @@
               </tbody>
             </q-markup-table>
             <q-btn flat dense color="primary" label="Зберегти нумератори" class="q-mt-xs" @click="saveNumerators" />
+          </div>
+        </div>
+
+        <div class="medlink-card q-pa-md q-mb-md" data-testid="moduleSettings">
+          <div class="section-title">Модулі</div>
+          <div class="row q-col-gutter-sm">
+            <div class="col-12 col-md-8">
+              <q-select v-model="clinicProfileCode" :options="clinicProfiles" option-value="code" option-label="caption" emit-value map-options outlined dense label="Профіль налаштувань (набір правил однією дією)" data-testid="settingsProfile">
+                <template v-slot:option="scope">
+                  <q-item v-bind="scope.itemProps" v-on="scope.itemEvents"><q-item-section><q-item-label>{{ scope.opt.caption }}</q-item-label><q-item-label caption>{{ scope.opt.description }}</q-item-label></q-item-section></q-item>
+                </template>
+              </q-select>
+            </div>
+            <div class="col-12 col-md-4"><q-btn outline color="primary" icon="playlist_add_check" label="Застосувати профіль" class="full-width" :disable="!clinicProfileCode" :loading="applying" data-testid="settingsProfileApply" @click="applyProfile" /></div>
+            <div v-if="form.clinicProfile" class="col-12 text-caption text-grey-7">Останній застосований профіль: <b>{{ clinicProfileCaption(form.clinicProfile) }}</b>. Окремі правила нижче можна змінити й зберегти.</div>
+            <div class="col-12"><q-toggle v-model="form.simplifiedProcess" color="primary" label="Спрощений процес: без забору, тари та приймання" data-testid="settingsSimplifiedProcess" /><div class="text-caption text-grey-7">Нові замовлення одразу вважаються прийнятими в лабораторії (штрихкод уже є на пробі). Для клінік, де забір окремо не ведеться.</div></div>
+            <div class="col-12"><q-toggle v-model="form.acceptLongBarcodes" color="primary" label="Приймати довгий штрихкод (12 цифр)" data-testid="settingsLongBarcode" /><div class="text-caption text-grey-7">Увімкнено — 12-значний штрихкод із приладу (напр. що починається з 200) береться повністю, без обрізання до 8 знаків. Налаштування передається коннектору разом із конфігурацією.</div></div>
+            <div class="col-12 col-md-6"><q-input v-model.number="form.resultAcceptWindowDays" outlined dense type="number" min="0" max="365" label="Вікно прийому результатів приладу, діб" hint="0 — без обмеження. Результат до старішого замовлення потрапляє в «Незіставлені»" data-testid="settingsResultWindow" /></div>
+            <div class="col-12 col-md-6"><q-toggle v-model="form.lockClosedOrders" color="primary" label="Заборона запису в закриті замовлення" data-testid="settingsLockClosed" /><div class="text-caption text-grey-7">Видане замовлення не повертається в роботу, результати приладу в нього не пишуться.</div></div>
+            <div class="col-12"><q-toggle v-model="form.requireDoctorVerification" color="primary" label="Підтвердження лікарем — окремий крок" data-testid="settingsDoctorStep" /><div class="text-caption text-grey-7">Вимкнено — результат підтверджує й лаборант, окремого кроку лікаря-лаборанта немає (затвердження — підписом КЕП).</div></div>
+            <div class="col-12"><q-toggle v-model="form.requireCollectChecklist" color="primary" label="Чек-лист забору — обов'язковий" data-testid="settingsCollectChecklist" /><div class="text-caption text-grey-7">Вимкнено — забір без чек-листа (як у ХОЦО). Увімкніть для повного процесу.</div></div>
+            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleQc" color="primary" label="ВКЯ" data-testid="settingsModuleQc" /></div>
+            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleReagents" color="primary" label="Реагенти" data-testid="settingsModuleReagents" /></div>
+            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleBiobank" color="primary" label="Біобанк" data-testid="settingsModuleBiobank" /></div>
+            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleMicrobiology" color="primary" label="Мікробіологія" data-testid="settingsModuleMicrobiology" /></div>
+            <div class="col-12"><q-toggle v-model="form.modulePreanalytics" color="primary" label="Рулонні штрихкоди, схема ідентифікації, маршрути кур'єра" data-testid="settingsModulePreanalytics" /></div>
+            <div class="col-12 col-md-6"><q-select v-model="form.identificationScheme" :options="identificationSchemes" emit-value map-options outlined dense :disable="!form.modulePreanalytics" label="Схема ідентифікації проб" hint="Для схеми із суфіксом потрібен «довгий штрихкод» вище" data-testid="settingsIdScheme" /></div>
+            <div class="col-12"><q-toggle v-model="form.preprintedBarcodes" color="primary" :disable="!form.modulePreanalytics" label="Режим попередньо надрукованих штрихкодів: забір лише з прив'язаним рулонним кодом" data-testid="settingsPreprinted" /></div>
+            <div class="col-6 col-md-3"><q-toggle v-model="form.modulePathologyExt" color="primary" label="Патоморфологія: розширення" data-testid="settingsModulePathologyExt" /></div>
+            <div class="col-12 col-md-4"><q-toggle v-model="form.moduleQueue" color="primary" label="Електронна черга" data-testid="settingsModuleQueue" /></div>
+            <div class="col-12 col-md-4"><q-toggle v-model="form.moduleDoctorPortal" color="primary" label="Портал лікаря-замовника" data-testid="settingsModuleDoctorPortal" /></div>
+            <div class="col-12 col-md-4"><q-toggle v-model="form.moduleClinicPortal" color="primary" label="Портал клініки-клієнта" data-testid="settingsModuleClinicPortal" /></div>
+            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleFinance" color="primary" label="Фінанси" data-testid="settingsModuleFinance" /></div>
+            <div class="col-12 col-md-4"><q-toggle v-model="form.moduleBloodGroupJournal" color="primary" label="Журнал групи крові і резус" data-testid="settingsModuleBloodGroup" /></div>
           </div>
         </div>
       </div>
@@ -110,6 +144,12 @@
           <div class="text-caption">Співробітник профілю: <b>{{ me ? (me.fullName || me.name) : '—' }}</b> · роль {{ roleLabel }} · профіль <b>{{ profileCaption || '—' }}</b> (вхід через сервер ідентифікації, <code>Authorization: Bearer</code>)</div>
           <div class="text-caption q-mt-xs">API: <code>{{ apiBase }}</code> · <a :href="apiBase.replace(/\/api\/v1\/lab$/, '') + '/swagger'" target="_blank" class="text-primary">Swagger</a> · <a :href="apiBase.replace(/\/api\/v1\/lab$/, '') + '/health'" target="_blank" class="text-primary">/health</a></div>
         </div>
+
+        <div v-if="canSendMisReferral" class="medlink-card q-pa-md q-mt-md" data-testid="demoTools">
+          <q-toggle v-model="demoTools" color="primary" label="Показувати інструменти демонстрації" @input="saveDemoFlag" />
+          <div class="text-caption text-grey-7">Імітація передачі направлення з МІС. У робочих екранах не показується.</div>
+          <mis-emulator-panel v-if="demoTools" class="q-mt-md" />
+        </div>
       </div>
     </div>
   </div>
@@ -117,12 +157,18 @@
 
 <script>
 import apiMixin from '../../mixins/apiMixin';
+import MisEmulatorPanel from '../../components/mis/MisEmulatorPanel.vue';
+import { getOperationAccessLevel } from '../../services/securityService';
 import { ROLE } from '../../utils/statuses';
 import { API_BASE } from '../../services/http';
 import { printTest, printerFromSettings, agentStatus, AGENT_UNREACHABLE_MESSAGE } from '../../services/printAgentService';
 
+const DEMO_TOOLS_KEY = 'medlink.lis.demoTools';
+function readDemoFlag () { try { return window.localStorage.getItem(DEMO_TOOLS_KEY) === '1'; } catch (e) { return false; } }
+
 export default {
   name: 'LabSettings',
+  components: { MisEmulatorPanel },
   mixins: [apiMixin],
   data () {
     return {
@@ -130,10 +176,11 @@ export default {
         reportFinalEnabled: true, reportPreliminaryEnabled: true, reportCitoEnabled: true,
         reportShowQr: true, reportShowPreviousValues: true,
         reportPageSize: 'A4', defaultLabelSize: '30x20', barcodeSymbology: 'Code128',
-        messageRetentionDays: 90, connectorLogRetentionDays: 30, labelPrinterPort: 9100
+        messageRetentionDays: 90, connectorLogRetentionDays: 30, labelPrinterPort: 9100,
+        moduleBloodGroupJournal: true
       },
       symbologyOptions: [
-        { label: 'Code 128 (8 цифр Simplex, стандарт)', value: 'Code128' },
+        { label: 'Code 128 (10 знаків mod-10, стандарт)', value: 'Code128' },
         { label: 'EAN-13 (13 знаків)', value: 'EAN13' },
         { label: 'Code 39', value: 'CODE39' },
         { label: 'EAN-8 (історичний Simplex)', value: 'EAN8' }
@@ -146,18 +193,21 @@ export default {
         { label: 'A4 (стандартний аркуш)', value: 'A4' },
         { label: 'A5 (компактний бланк)', value: 'A5' }
       ],
-      numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null
+      identificationSchemes: [{ value: 'TUBE_UNIQUE', label: 'Унікальний штрихкод на кожну пробірку (типово)' }, { value: 'ORDER_PLUS_SUFFIX', label: 'Штрихкод замовлення + суфікс пробірки' }],
+      demoTools: readDemoFlag(), numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null, clinicProfiles: [], clinicProfileCode: null, applying: false
     };
   },
   computed: {
     me () { return this.$store.getters['context/currentEmployee']; },
+    canSendMisReferral () { return getOperationAccessLevel(this.$store.state.context.rights, 'MisReferralCreate') > 0; },
     roleLabel () { return ROLE[this.$store.getters['context/currentRole']] || '—'; },
     profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
     apiBase () { return API_BASE.startsWith('http') ? API_BASE : window.location.origin + API_BASE; },
     logoSrc () { const b = this.form.logoBase64 || ''; return b.startsWith('data:') ? b : `data:image/png;base64,${b}`; }
   },
-  created () { this.load(); agentStatus().then(s => { this.agentOnline = s.online; }); },
+  created () { this.load(); this.loadProfiles(); agentStatus().then(s => { this.agentOnline = s.online; }); },
   methods: {
+    saveDemoFlag (v) { try { window.localStorage.setItem(DEMO_TOOLS_KEY, v ? '1' : '0'); } catch (e) { } },
     async load () {
       const res = await this.callApi(() => this.$api.labSettings());
       if (res) {
@@ -193,6 +243,19 @@ export default {
             symbologyEan13: this.form.barcodeSymbology === 'EAN13',
             symbologyCode39: this.form.barcodeSymbology === 'CODE39',
             symbologyEan8: this.form.barcodeSymbology === 'EAN8'
+          },
+          modules: {
+            qc: !!this.form.moduleQc,
+            reagents: !!this.form.moduleReagents,
+            biobank: !!this.form.moduleBiobank,
+            microbiology: !!this.form.moduleMicrobiology,
+            preanalytics: !!this.form.modulePreanalytics,
+            pathology_ext: !!this.form.modulePathologyExt,
+            queue: !!this.form.moduleQueue,
+            doctorPortal: !!this.form.moduleDoctorPortal,
+            clinicPortal: !!this.form.moduleClinicPortal,
+            finance: !!this.form.moduleFinance,
+            blood_group_journal: this.form.moduleBloodGroupJournal !== false
           }
         };
         const res = await this.$api.saveLabSettings(payload);
@@ -203,6 +266,17 @@ export default {
       } catch (e) { this.notifyError(e); } finally { this.saving = false; }
     },
     async saveNumerators () { try { await this.$api.saveNumerators(this.numeratorRows); this.notifyOk('Нумератори збережено'); } catch (e) { this.notifyError(e); } },
+    async loadProfiles () { try { this.clinicProfiles = (await this.$api.clinicProfiles()) || []; } catch (e) { this.clinicProfiles = []; } },
+    clinicProfileCaption (code) { const p = this.clinicProfiles.find(x => x.code === code); return p ? p.caption : code; },
+    applyProfile () {
+      const p = this.clinicProfiles.find(x => x.code === this.clinicProfileCode);
+      if (!p) return;
+      this.$q.dialog({ title: `Застосувати профіль «${p.caption}»?`, message: p.description + ' Реквізити лабораторії не змінюються.', cancel: { label: 'Скасувати', flat: true }, ok: { label: 'Застосувати', color: 'primary' }, persistent: true })
+        .onOk(async () => {
+          this.applying = true;
+          try { const res = await this.$api.applyClinicProfile(p.code); if (res) this.form = { ...this.form, ...res }; this.notifyOk(`Профіль «${p.caption}» застосовано`); this.$store.dispatch('context/loadMe'); } catch (e) { this.notifyError(e); } finally { this.applying = false; }
+        });
+    },
     readLogo (file) {
       if (!file) return;
       if (file.size > 300 * 1024) { this.$q.notify({ type: 'warning', message: 'Файл понад 300 КБ' }); return; }

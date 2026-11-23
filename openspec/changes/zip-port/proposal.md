@@ -13,16 +13,15 @@ A code-reading check (entries 111-114) found what the zip project has and this b
 | `findings-3-finance-queue-logistics.md` | finance, queue, logistics (FQL-1…73, rows numbered in file order) | 73 | 25 | 35 | 8 | 5 |
 | `findings-4-results-dicts-quality-other.md` | results, dictionaries, quality, other (RDQ-A1…N6) | 93 | 18 | 53 | 19 | 3 |
 
-MISSING: our code for the feature was read and does not do it. NOT FOUND (search): searches of our code found nothing; our code was not read. Still unchecked: role rules per action and the zip's pathology demo and seed files.
+MISSING: our code for the feature was read and does not do it. NOT FOUND (search): searches of our code found nothing; our code was not read. Still unchecked: role rules per action. The zip's pathology demo and seed files are checked in edits-needed.md section 2.
 
 ## What Changes
 
 The functionality of every MISSING, NOT FOUND (search) and PARTIAL row is built into our project, with the zip code as the source and our model as the target. No merge, no new branch, no zip file copied over a file of ours.
 
-- **Phase 2 - Data:** EF migrations 0006 onwards with tenant isolation for the data those rows need; our tenants, divisions, settings, sequences and patients replace the zip's `org_*`, `lab_department_settings`, `lab_counter`, `mis_patient_card`; seed dictionaries per tenant after the user's go-ahead on seed files.
-- **Phase 3 - Access:** a right for every new operation, roles from the ТЗ and our seed, the public and partner-key list, module switches checked with rights, personal-data masking by role, the access-denied screen.
-- **Phase 4 - Modules:** the functionality itself, area by area: clinic settings and platform, dictionaries, results and quality, preanalytics and logistics, reports and notifications, MIS integration, eHealth, finance, queue and partner portals, pathology and cytology, in-app guide.
-- **Phase 5 - Verify:** the whole application checked against the ТЗ v4 ред. 4.4 (entry 82).
+- **Phase 1 - Remove what is not a port of a feature:** every file changed since branch `reports-and-barcodes` is reviewed and what is not a port of a zip feature is removed from the code ("everything that is not a port of a feature must not be in code", "even the already commited files by the old plan", user, 2026-11-22).
+- **Phase 2 - Modules:** the missing features first, area by area: clinic settings and platform, dictionaries, results and quality, preanalytics and logistics, reports and notifications, MIS integration, eHealth, finance, queue and partner portals, pathology and cytology, in-app guide. With each feature: the database and the existing seed files edited as that feature needs ("we do the missing features first and edit the db and seed files by need for that feature", user, 2026-11-22), its rights (a right the documents do not settle goes to admin and doctor for testing and into the rights map, settled at the end), module switches, personal-data masking, the access-denied screen, and its tests ("no test before the featur in question is implemented").
+- **Phase 3 - Project-wide test and the steps at the end:** the full .NET and Playwright suites once all features are ported ("check that they work and do the project wide test", user, 2026-11-22); then the seed files generated from the final schema with all the zip seed data in one step, and the rights map settled with the user ("the planed data steps at the end"; "we are doing the data edit for the seeds to the end"). There is no data phase: the tables a feature needs are built with the feature (migrations 0006-0018 already exist; our tenants, divisions, settings, sequences and patients replace the zip's `org_*`, `lab_department_settings`, `lab_counter`, `mis_patient_card`).
 
 Not in scope:
 - PRESENT rows: EM-6, EM-56, FQL-28, 29, 30, 36, 53, PAT-1, PAT-2, RDQ-C1, D3, J1, and FQL-49 (found present by task 1.2, data-map.md).

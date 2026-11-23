@@ -89,7 +89,7 @@ public sealed class ResultPipelineService
         var policy = PolicyFor(entry.IsSystem);
 
         if (OrderStatuses.Terminal.Contains(order.Status) || order.Status == OrderStatuses.Released)
-            throw new ConflictException($"Замовлення {order.OrderNumber} у статусі {order.Status} — введення результатів неможливе");
+            throw new ConflictException($"Замовлення {order.OrderNumber} у статусі «{UkLabels.Status(LisEntities.Order, order.Status)}» — введення результатів неможливе");
 
         // Коннектор: проба на приладі = фактично прийнята
         if (entry.IsSystem && test.Sample != null) _samples.SystemReceive(test.Sample);
@@ -318,6 +318,8 @@ public sealed class ResultPipelineService
     public async Task<WorklistRowDto> RejectAsync(string orderTestId, string reason)
     {
         if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину відхилення");
+        var (reasonCode, reasonText) = await ReasonCatalog.ResolveRejectionAsync(_db, reason);
+        reason = reasonText;
         var test = await LoadAsync(orderTestId);
         var rule = _policy.Ensure(LisEntities.OrderTest, TestActions.Reject, test.Status, $"Тест {test.TestCode}");
         var before = test.Status;
@@ -328,7 +330,7 @@ public sealed class ResultPipelineService
         _state.RecomputeCompletion(test.Order!);
         // Відхилений до отримання результату тест не тарифікується (FR-GAP-060)
         if (test.Result == null && !await _db.Invoices.AnyAsync(i => i.OrderId == test.OrderId && i.Status != "CANCELLED")) await _billing.RecalculateAsync(test.Order!);
-        _audit.Log("REJECT", "lab_order_test", test.Id, new { status = before }, new { test.Status, reason });
+        _audit.Log("REJECT", "lab_order_test", test.Id, new { status = before }, new { test.Status, reason, reasonCode });
         await _db.SaveChangesAsync();
         return await RowAsync(test.Id);
     }

@@ -7,6 +7,7 @@
 // =============================================================================
 using System.Globalization;
 using System.Text.RegularExpressions;
+using MedLink.LIS.Core.Barcodes;
 using MedLink.LIS.Core.Contracts;
 
 namespace MedLink.LIS.Core.Protocols.Parsers;
@@ -141,9 +142,12 @@ public class AstmGenericParser : IAnalyzerMessageParser
 {
     public virtual string Kind => "ASTM_GENERIC";
 
+    protected AnalyzerConfigDto Config { get; private set; } = new();
+
     public AnalyzerInboundMessage Parse(AnalyzerConfigDto cfg, string raw)
     {
         raw ??= "";
+        Config = cfg ?? new AnalyzerConfigDto();
         try
         {
             if (Hl7Parser.LooksLikeHl7(raw)) return Hl7Fallback(cfg, raw);
@@ -538,6 +542,8 @@ public sealed class AstmMek7300Parser : AstmGenericParser
         {
             // legacy: LOCATE('P|1|||')+6 → поле P-5 ("10116418 0001"), перші 8 символів
             var f = AstmParseHelpers.FirstNonEmpty(p.Field(5), p.Field(4), p.Field(3));
+            var token = f.Split(' ', '^')[0].Trim();
+            if (Config.KeepFullBarcode && HocoBarcode.IsLongNumeric(token)) return token;
             if (f.Length >= 8) f = f[..8];
             f = f.Split('^')[0].Trim();
             if (f.Length > 0) return f;

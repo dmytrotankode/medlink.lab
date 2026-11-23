@@ -8,6 +8,7 @@ using Core.Services;
 using MedLink.LIS.Api.Configuration;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Helpers;
+using MedLink.LIS.Api.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -83,6 +84,9 @@ public class ApiAuthorizationFilter : IAsyncAuthorizationFilter
             }
             else
             {
+                var module = context.ActionDescriptor.EndpointMetadata.OfType<LabModuleAttribute>().LastOrDefault()?.Module;
+                if (module != null && !await context.HttpContext.RequestServices.GetRequiredService<IClinicSettings>().ModuleEnabledAsync(module))
+                    throw LabModules.DisabledError(module);
                 var operationValidationError = await GetOperationValidationFailedError(context, userInfo);
                 if (!string.IsNullOrEmpty(operationValidationError))
                 {

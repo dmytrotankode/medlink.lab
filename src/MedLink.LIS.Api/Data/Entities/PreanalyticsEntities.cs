@@ -3,6 +3,18 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MedLink.LIS.Api.Data.Entities;
 
+public static class IdentificationSchemes
+{
+    public const string TubeUnique = "TUBE_UNIQUE", OrderPlusSuffix = "ORDER_PLUS_SUFFIX";
+    public static readonly string[] All = { TubeUnique, OrderPlusSuffix };
+    public static string Label(string s) => s switch
+    {
+        TubeUnique => "Унікальний штрихкод на кожну пробірку",
+        OrderPlusSuffix => "Штрихкод замовлення + суфікс пробірки",
+        _ => s
+    };
+}
+
 [Table("lab_courier_route")]
 public class LabCourierRoute : TenantEntity
 {

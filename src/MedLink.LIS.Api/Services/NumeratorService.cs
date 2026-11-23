@@ -12,6 +12,7 @@ public interface INumeratorService
     Task<string> NextOrderNumberAsync(DateTime at, CancellationToken ct = default);
     Task<long> NextCounterAsync(string counterCode, CancellationToken ct = default);
     Task<string> NextTubeBarcodeAsync(CancellationToken ct = default);
+    Task<string> NextSampleBarcodeAsync(LabOrder order, CancellationToken ct = default);
     Task<string> NextManifestNumberAsync(DateTime at, CancellationToken ct = default);
     Task<string> NextBatchCodeAsync(DateTime at, CancellationToken ct = default);
     static string FormatMask(string mask, DateTime at, long value) => NumeratorService.ApplyMask(mask, at, value);
@@ -61,17 +62,43 @@ public sealed class NumeratorService : INumeratorService
 
     public async Task<string> NextTubeBarcodeAsync(CancellationToken ct = default)
     {
+        var settings = await _db.LabSettingsAsync();
+        var symbology = settings?.BarcodeSymbology;
+        var prefix = settings?.BarcodePrefix;
+
         // Повтор на випадок колізії унікального індексу (напр. після відновлення БД)
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var counter = await NextCounterAsync(TubeBarcodeGenerator.CounterCode, ct);
-            var barcode = TubeBarcodeGenerator.Generate(counter);
+            var barcode = TubeBarcodeGenerator.GenerateFormatted(counter, symbology, prefix);
             bool taken;
             using (_db.Division.RunAs(null))
-                taken = await _db.Samples.AsNoTracking().AnyAsync(s => s.Barcode == barcode, ct);
+                taken = await _db.Samples.AsNoTracking().AnyAsync(s => s.Barcode == barcode || s.ExternalBarcode == barcode, ct);
             if (!taken) return barcode;
         }
         throw new InvalidOperationException("Не вдалося згенерувати унікальний штрихкод пробірки");
+    }
+
+    public async Task<string> NextSampleBarcodeAsync(LabOrder order, CancellationToken ct = default)
+    {
+        var settings = await _db.LabSettingsAsync();
+        if (settings is not { ModulePreanalytics: true } || settings.IdentificationScheme != IdentificationSchemes.OrderPlusSuffix)
+            return await NextTubeBarcodeAsync(ct);
+        var orderCode = new string((order.OrderNumber ?? "").Where(char.IsDigit).ToArray());
+        if (orderCode.Length == 0 || orderCode.Length > 28) return await NextTubeBarcodeAsync(ct);
+        List<string> saved;
+        using (_db.Division.RunAs(null))
+            saved = await _db.Samples.AsNoTracking().Where(s => s.OrderId == order.Id && s.Barcode.StartsWith(orderCode)).Select(s => s.Barcode).ToListAsync(ct);
+        var used = saved.Concat(order.Samples.Select(s => s.Barcode)).Distinct().ToList();
+        var next = used.Where(b => b.Length == orderCode.Length + 2 && int.TryParse(b.AsSpan(orderCode.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            .Select(b => int.Parse(b.AsSpan(orderCode.Length), NumberStyles.None, CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max() + 1;
+        if (next > 99) throw new Infrastructure.ConflictException($"У замовленні {order.OrderNumber} вже 99 пробірок: суфікс штрихкоду вичерпано");
+        var barcode = orderCode + next.ToString("00", CultureInfo.InvariantCulture);
+        bool taken;
+        using (_db.Division.RunAs(null))
+            taken = await _db.Samples.AsNoTracking().AnyAsync(s => s.Barcode == barcode || s.ExternalBarcode == barcode, ct);
+        if (taken) throw new Infrastructure.ConflictException($"Штрихкод {barcode} уже використовується іншою пробіркою");
+        return barcode;
     }
 
     /// <summary>Маска: {yyMM}, {yyMMdd}, {yyyy} → дата; {000000} → значення з доповненням нулями.</summary>

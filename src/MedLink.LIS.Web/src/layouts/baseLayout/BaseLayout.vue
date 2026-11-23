@@ -1,6 +1,7 @@
 <template>
   <q-layout view="hHh LpR fFf" class="base-layout">
     <q-header id="main-header" :reveal-offset="80">
+      <medlink-shell @logout="logOut" />
       <div class="brand-gradient-line" />
       <q-toolbar class="q-px-sm" style="min-height: 52px">
         <q-btn flat dense round icon="menu" color="grey-8" aria-label="Меню" @click="toggleDrawer" />
@@ -14,6 +15,7 @@
             <div class="text-caption text-grey-7 ellipsis" style="font-size: 11.5px; line-height: 1.1; max-width: 260px">{{ labName }}</div>
           </div>
         </router-link>
+        <medlink-hint text="Шапка, головне меню та плитка «Лабораторія» — з МІС" detail="У реальній системі верхню смугу, перемикач профілю/організації та плитку модуля надає фронт МедЛінк; лабораторія вбудовується під нею." />
 
         <q-space />
 
@@ -60,6 +62,7 @@
           <q-tooltip>Активна організація — змінюється вибором профілю</q-tooltip>
         </div>
 
+        <medlink-hint text="Вхід і профіль — Identity МедЛінк" detail="Особу визначає токен Identity (sub → співробітник)." />
         <q-btn v-if="hasActiveUser" flat no-caps dense class="header-user" data-testid="headerUser">
           <q-avatar color="primary" text-color="white" size="28px" icon="person" class="q-mr-sm" />
           <div class="column items-start no-wrap text-left" style="line-height: 1.1">
@@ -93,7 +96,10 @@
     <q-page-container>
       <q-page class="q-pa-md" style="min-height: calc(100vh - 56px)">
         <api-error-banner v-if="apiOffline" offline-only @retry="refreshStatus" />
-        <router-view v-if="showPageContent" :key="$route.fullPath" />
+        <template v-if="showPageContent">
+          <access-denied v-if="!routeIsAllowed" />
+          <router-view v-else :key="$route.fullPath" />
+        </template>
         <div v-else class="text-center q-pa-xl" data-testid="authInProgress">
           <q-spinner-dots color="primary" size="3em" />
           <div class="text-subtitle2 text-uppercase q-mt-sm">Триває процес авторизації</div>
@@ -107,13 +113,17 @@
 import { mapState, mapGetters } from 'vuex';
 import MenuDrawer from '../../components/baseElements/menuDrawer.vue';
 import ProfilesMenu from '../../components/baseElements/profilesMenu.vue';
+import AccessDenied from '../../components/common/AccessDenied.vue';
+import MedlinkHint from '../../components/medlink-shell/MedlinkHint.vue';
+import MedlinkShell from '../../components/medlink-shell/MedlinkShell.vue';
+import { routeAllowed } from '../../utils/menuAccess';
 import authLayoutMixin from '../../mixins/authLayoutMixin';
 import { ROLE } from '../../utils/statuses';
 import { getOperationAccessLevel } from '../../services/securityService';
 
 export default {
   name: 'BaseLayout',
-  components: { MenuDrawer, ProfilesMenu },
+  components: { MenuDrawer, ProfilesMenu, AccessDenied, MedlinkHint, MedlinkShell },
   mixins: [authLayoutMixin],
   data () {
     return {
@@ -127,6 +137,7 @@ export default {
     ...mapGetters('laboratory', ['panicCount', 'gatewayOnline', 'gatewayTotal', 'analyzersOnline', 'lockoutCount']),
     ...mapGetters('context', ['labName', 'currentRole', 'organizationName']),
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
+    routeIsAllowed () { return routeAllowed(this.$route && this.$route.name, this.$store.state.context.rights, this.$store.getters['context/modules']); },
     profileLabel () {
       const role = ROLE[this.currentRole];
       return [this.user && this.user.profileCaption, role].filter(Boolean).join(' · ');

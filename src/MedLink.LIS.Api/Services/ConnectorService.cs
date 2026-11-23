@@ -236,6 +236,7 @@ $@"MedLink LabConnector — інструкція з встановлення (і
     {
         var analyzers = await _db.Analyzers.AsNoTracking().Include(a => a.AnalyzerType).Include(a => a.ParameterMap)
             .Where(a => a.ConnectorId == c.Id && a.IsActive && a.RecordState != RecordStates.Deleted).OrderBy(a => a.Code).ToListAsync();
+        var keepFullBarcode = (await _db.LabSettingsAsync())?.AcceptLongBarcodes ?? false;
         return new ConnectorConfigDto
         {
             ConnectorId = c.Id, ConfigVersion = c.ConfigVersion, PollIntervalSec = c.PollIntervalSec, HeartbeatIntervalSec = c.HeartbeatIntervalSec,
@@ -253,7 +254,7 @@ $@"MedLink LabConnector — інструкція з встановлення (і
                     BopBase64 = a.AnalyzerType?.BopBase64, EopBase64 = a.AnalyzerType?.EopBase64, Checksum = a.AnalyzerType?.ControlSum ?? true,
                     SleepMs = a.AnalyzerType?.SleepMs ?? 100, MaxFrameLen = 240, AckAfterRecord = true
                 },
-                AutoQueryOrders = a.AutoQueryOrders, OrderTemplate = a.AnalyzerType?.OrderTemplate ?? "ASTM_GENERIC",
+                AutoQueryOrders = a.AutoQueryOrders, KeepFullBarcode = keepFullBarcode, OrderTemplate = a.AnalyzerType?.OrderTemplate ?? "ASTM_GENERIC",
                 ParameterMap = a.ParameterMap.Select(m => new AnalyzerParameterMapDto { AnalyzerCode = m.AnalyzerCode, TestCode = m.TestCode, Factor = m.Factor, Offset = m.Offset, UnitOverride = m.UnitOverride }).ToList()
             }).ToList()
         };
@@ -270,6 +271,7 @@ $@"MedLink LabConnector — інструкція з встановлення (і
         {
             var a = analyzers.FirstOrDefault(x => x.Id == hb.AnalyzerId);
             if (a == null) continue;
+            if (a.IsOnline && !hb.IsConnected) a.OfflineSince = DateTime.UtcNow; else if (hb.IsConnected) a.OfflineSince = null;
             a.IsOnline = hb.IsConnected; a.LastError = hb.LastError;
             if (hb.LastMessageAt.HasValue) a.LastMessageAt = hb.LastMessageAt;
         }
@@ -339,8 +341,17 @@ $@"MedLink LabConnector — інструкція з встановлення (і
         var analyzer = await _db.Analyzers.Include(a => a.ParameterMap).FirstOrDefaultAsync(a => a.Id == batch.AnalyzerId)
                        ?? throw new ValidationException($"Аналізатор {batch.AnalyzerId} не знайдено");
         if (analyzer.ConnectorId != null && analyzer.ConnectorId != c.Id) throw new ForbiddenConnectorException("Аналізатор належить іншій інсталяції коннектора");
-        analyzer.LastMessageAt = DateTime.UtcNow; analyzer.IsOnline = true;
+        analyzer.LastMessageAt = DateTime.UtcNow; analyzer.IsOnline = true; analyzer.OfflineSince = null;
         var response = new AnalyzerResultsAcceptedDto { Accepted = batch.Results.Count };
+        var clinic = await _db.LabSettingsAsync() ?? new LabSettings();
+
+        if (batch.IsQc && !clinic.ModuleQc)
+        {
+            foreach (var item in batch.Results)
+                response.Unmatched.Add(new UnmatchedResultDto { Barcode = item.Barcode, AnalyzerCode = item.AnalyzerCode, Reason = $"Модуль «{LabModules.Label(LabModules.Qc)}» вимкнено в налаштуваннях клініки" });
+            await _db.SaveChangesAsync();
+            return response;
+        }
 
         if (batch.IsQc)
         {
@@ -366,6 +377,8 @@ $@"MedLink LabConnector — інструкція з встановлення (і
             if (testCode == null) { await StoreUnmatched(analyzer, batch, item, response, $"Код приладу '{item.AnalyzerCode}' не зіставлено з тестом"); continue; }
             var sample = await _db.Samples.AsNoTracking().FirstOrDefaultAsync(s => s.Barcode == item.Barcode);
             if (sample == null) { await StoreUnmatched(analyzer, batch, item, response, $"Штрихкод '{item.Barcode}' не знайдено"); continue; }
+            var clinicRule = await ClinicRuleRejectionAsync(clinic, sample.OrderId);
+            if (clinicRule != null) { await StoreUnmatched(analyzer, batch, item, response, clinicRule); continue; }
             var test = await _db.OrderTests.Where(t => t.OrderId == sample.OrderId && t.TestCode == testCode && t.Status != OrderTestStatuses.Rejected)
                 .OrderBy(t => t.SampleId == sample.Id ? 0 : 1).ThenBy(t => OrderTestStatuses.VerifiedAny.Contains(t.Status) ? 1 : 0).FirstOrDefaultAsync();
             if (test == null) { await StoreUnmatched(analyzer, batch, item, response, $"У замовленні немає тесту {testCode}"); continue; }
@@ -387,6 +400,21 @@ $@"MedLink LabConnector — інструкція з встановлення (і
         }
         await _db.SaveChangesAsync();
         return response;
+    }
+
+    private async Task<string?> ClinicRuleRejectionAsync(LabSettings clinic, string orderId)
+    {
+        if (clinic.ResultAcceptWindowDays <= 0 && !clinic.LockClosedOrders) return null;
+        var order = await _db.Orders.AsNoTracking().Where(o => o.Id == orderId).Select(o => new { o.OrderNumber, o.OrderDatetime, o.Status }).FirstOrDefaultAsync();
+        if (order == null) return null;
+        if (clinic.LockClosedOrders && order.Status == OrderStatuses.Released)
+            return $"Замовлення {order.OrderNumber} закрите (видане): запис результатів у закриті замовлення заборонено налаштуваннями клініки";
+        if (clinic.ResultAcceptWindowDays > 0 && order.OrderDatetime < DateTime.UtcNow.AddDays(-clinic.ResultAcceptWindowDays))
+        {
+            var timeZone = await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync();
+            return $"Замовлення {order.OrderNumber} від {order.OrderDatetime.ToLab(timeZone):dd.MM.yyyy} старше {clinic.ResultAcceptWindowDays} діб: результат приладу поза вікном прийому (налаштування клініки)";
+        }
+        return null;
     }
 
     private static bool TryParse(string? s, out double v) =>

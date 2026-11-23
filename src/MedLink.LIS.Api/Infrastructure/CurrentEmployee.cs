@@ -67,6 +67,7 @@ public sealed class CurrentEmployeeMiddleware
         }
         current.Set(employee, employeeId, ip, profileId);
         db.CurrentUserId = string.IsNullOrEmpty(employeeId) ? null : employeeId;
+        PersonalDataAccess.Use(current.IsResolved, current.LabRole);
         await _next(context);
     }
 }

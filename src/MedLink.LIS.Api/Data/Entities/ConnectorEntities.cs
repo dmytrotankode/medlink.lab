@@ -84,6 +84,7 @@ public class LabAnalyzerParameterMap : TenantEntity
     public double? AutoDilutionFactor { get; set; }
     public bool IsEnabled { get; set; } = true;
     public int? Priority { get; set; }
+    public bool RequiresDilution { get; set; }
 
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
 }

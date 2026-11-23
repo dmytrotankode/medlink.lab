@@ -44,6 +44,7 @@ public sealed class AnalyzerConfigDto
     public bool AutoQueryOrders { get; set; } = true;
     /// <summary>Ключ побудовника замовлення (IAnalyzerOrderBuilder), напр. COBAS411, SYSMEX_XN, MINDRAY_HL7.</summary>
     public string OrderTemplate { get; set; } = "ASTM_GENERIC";
+    public bool KeepFullBarcode { get; set; }
     public List<AnalyzerParameterMapDto> ParameterMap { get; set; } = new();
 }
 

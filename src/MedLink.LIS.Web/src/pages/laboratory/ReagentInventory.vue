@@ -55,6 +55,7 @@
         <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="inventory" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ form.id ? 'Партія реагенту' : 'Новий лот реагенту' }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section>
           <div class="row q-col-gutter-sm">
+            <div class="col-12"><q-select v-model="form.reagentItemId" outlined dense clearable emit-value map-options label="Реагент із номенклатури" :options="itemOptions" hint="Назву, виробника та показник буде взято з довідника «Реагенти»" data-testid="lotItem" @input="onItem" /></div>
             <div class="col-8"><q-input v-model="form.name" outlined dense label="Назва реагенту *" data-testid="lotName" /></div>
             <div class="col-4"><q-input v-model="form.lotNumber" outlined dense label="Лот *" data-testid="lotNumber" /></div>
             <div class="col-6"><q-input v-model="form.manufacturer" outlined dense label="Виробник" /></div>
@@ -121,7 +122,7 @@ export default {
     return {
       lots: [], alerts: [], search: '', onlyProblems: false, testFilter: '',
       lotOpen: false, consumeOpen: false, cardOpen: false, deleteOpen: false,
-      form: {}, formError: '', saving: false, active: null, consumeTests: 1, consumeError: '',
+      reagentItems: [], form: {}, formError: '', saving: false, active: null, consumeTests: 1, consumeError: '',
       columns: [
         { name: 'name', label: 'Реагент', field: 'name', align: 'left', sortable: true },
         { name: 'lotNumber', label: 'Лот', field: 'lotNumber', align: 'left' },
@@ -138,6 +139,7 @@ export default {
   computed: {
     analyzers () { return this.$store.state.laboratory.analyzers; },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
+    itemOptions () { return this.reagentItems.map(x => ({ value: x.id, label: x.name + (x.manufacturer ? ' · ' + x.manufacturer : '') })); },
     testCodes () { const f = this.testFilter.toLowerCase(); return this.$store.getters['dictionaries/items']('tests').map(t => t.code).filter(c => !f || c.toLowerCase().includes(f)); },
     filtered () {
       const s = (this.search || '').toLowerCase();
@@ -161,12 +163,17 @@ export default {
       if (results[1].status === 'fulfilled') this.alerts = this.asList(results[1].value);
       const failed = results.find(r => r.status === 'rejected');
       this.apiError = failed && !this.apiOffline ? failed.reason.userMessage : null;
+      this.$api.dictList('reagent-items', { isActive: true }).then(r => { this.reagentItems = this.asList(r); }).catch(() => {});
       this.$store.dispatch('laboratory/refreshStatus');
+    },
+    onItem (id) {
+      const it = this.reagentItems.find(x => x.id === id);
+      if (it) { this.form.name = it.name; this.form.manufacturer = it.manufacturer || ''; if (it.testCode) this.form.testCodes = [it.testCode]; }
     },
     filterTests (val, update) { update(() => { this.testFilter = val || ''; }); },
     openLot (l) {
       this.form = l ? { ...l, expiryDate: (l.expiryDate || '').slice(0, 10), openedAt: (l.openedAt || '').slice(0, 10), testCodes: l.testCodes || (l.testCode ? [l.testCode] : []), remainingTests: this.remaining(l), initialTests: this.initial(l), minimumTests: l.minimumTests || l.minimum || null }
-        : { id: null, name: '', lotNumber: '', manufacturer: '', catalogNumber: '', analyzerId: null, testCodes: [], initialTests: 100, remainingTests: 100, minimumTests: 20, expiryDate: '', openedAt: '', onboardStabilityDays: null, storageConditions: '+2…+8 °C' };
+        : { id: null, reagentItemId: null, name: '', lotNumber: '', manufacturer: '', catalogNumber: '', analyzerId: null, testCodes: [], initialTests: 100, remainingTests: 100, minimumTests: 20, expiryDate: '', openedAt: '', onboardStabilityDays: null, storageConditions: '+2…+8 °C' };
       this.formError = ''; this.lotOpen = true;
     },
     async saveLot () {

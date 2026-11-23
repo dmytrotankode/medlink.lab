@@ -59,6 +59,7 @@ export const DICTIONARIES = {
     columns: ['code', 'name', 'unit', 'resultType', 'category', 'biomaterialTypeId', 'tubeTypeId', 'requiredVolumeMl', 'requiresSeparateTube', 'deltaCheckMaxPct', 'requiresManualVerification', 'isQcTracked', 'isActive'],
     fields: [...codeName,
       { name: 'shortName', label: 'Коротка назва', type: 'text', col: 4 },
+      { name: 'nameEn', label: 'Назва англійською (для бланка en)', type: 'text', col: 8 },
       { name: 'loincCode', label: 'LOINC', type: 'text', col: 4 },
       { name: 'category', label: 'Категорія', type: 'text', col: 4 },
       { name: 'unit', label: 'Одиниця', type: 'text', col: 3 },
@@ -88,6 +89,7 @@ export const DICTIONARIES = {
       { name: 'organizationServiceId', label: 'Послуга прайсу MedLink (org_organization_service)', type: 'text', col: 4, readonly: true, hint: 'призначається МІС' },
       { name: 'code', label: 'Код', type: 'text', required: true, col: 3 },
       { name: 'name', label: 'Назва', type: 'text', required: true, col: 5, readonlyIf: f => !!f.organizationServiceId },
+      { name: 'nameEn', label: 'Назва англійською (для бланка en)', type: 'text', col: 12 },
       { name: 'category', label: 'Категорія', type: 'select', options: ['Гематологія', 'Біохімія', 'Гормони', 'Імунологія', 'Коагулологія', 'Загальноклінічні', 'Мікробіологія', 'ПЛР', 'Інше'], allowCustom: true, col: 4 },
       { name: 'turnaroundHours', label: 'TAT, год', type: 'number', col: 3, default: 24 },
       { name: 'price', label: 'Ціна, грн (з МІС)', type: 'decimal', col: 3, readonlyIf: f => !!f.organizationServiceId },
@@ -159,6 +161,91 @@ export const DICTIONARIES = {
       { name: 'email', label: 'E-mail', type: 'text', col: 6 },
       { name: 'allowedDepartmentIds', label: 'Доступні підрозділи (порожньо — уся організація)', type: 'dictMulti', dict: 'departments', col: 12 },
       active]
+  },
+  'test-synonyms': {
+    title: 'Синоніми показників', icon: 'fas fa-spell-check', description: 'Альтернативні назви показників для пошуку в направленнях: «глікований гемоглобін» знаходить HbA1c',
+    columns: ['testCode', 'synonym', 'language', 'isActive'],
+    fields: [
+      { name: 'testCode', label: 'Показник', type: 'dict', dict: 'tests', labelField: 'code', valueField: 'code', required: true, col: 6 },
+      { name: 'synonym', label: 'Синонім', type: 'text', required: true, col: 6 },
+      { name: 'language', label: 'Мова', type: 'select', col: 4, default: 'uk', options: [{ value: 'uk', label: 'Українська' }, { value: 'en', label: 'English' }, { value: 'ru', label: 'Російська' }] },
+      active]
+  },
+  'work-calendar': {
+    title: 'Виробничий календар', icon: 'fas fa-calendar-alt', description: 'Святкові дні в будні та робочі суботи/неділі: впливають на строки виконання (наприклад, патоморфології)',
+    columns: ['day', 'kind', 'name', 'isActive'],
+    fields: [
+      { name: 'day', label: 'Дата', type: 'date', required: true, col: 4 },
+      { name: 'kind', label: 'Вид дня', type: 'select', required: true, col: 4, default: 'HOLIDAY', options: [{ value: 'HOLIDAY', label: 'Вихідний (свято в будній день)' }, { value: 'WORKDAY', label: 'Робочий (перенесення на вихідний)' }] },
+      { name: 'name', label: 'Назва', type: 'text', col: 4 },
+      active]
+  },
+  'reagent-items': {
+    title: 'Номенклатура реагентів', icon: 'fas fa-prescription-bottle', description: 'Довідник реагентів окремо від лотів: назва, виробник, каталожний номер, показник, мінімальний запас',
+    columns: ['code', 'name', 'manufacturer', 'catalogNumber', 'testCode', 'minimumTests', 'isActive'],
+    fields: [...codeName,
+      { name: 'manufacturer', label: 'Виробник', type: 'text', col: 4 },
+      { name: 'catalogNumber', label: 'Каталожний номер', type: 'text', col: 4 },
+      { name: 'unit', label: 'Одиниця обліку', type: 'text', col: 4, hint: 'тест, мл, набір' },
+      { name: 'testCode', label: 'Показник', type: 'dict', dict: 'tests', labelField: 'code', valueField: 'code', col: 6 },
+      { name: 'storage', label: 'Зберігання', type: 'text', col: 3, hint: '+2…+8 °C' },
+      { name: 'minimumTests', label: 'Мін. запас, тестів', type: 'number', col: 3, default: 50 },
+      active]
+  },
+  units: {
+    title: 'Одиниці виміру', icon: 'fas fa-ruler', description: 'Одиниці результатів показників і норм: ммоль/л, мг/дл, Од/л; величина та система (SI / традиційна)',
+    columns: ['code', 'name', 'fullName', 'dimension', 'systemKind', 'sortOrder', 'isActive'],
+    fields: [{ name: 'code', label: 'Код', type: 'text', required: true, col: 4, readonlyIf: f => !!f.id, hint: 'Код не змінюється після створення' }, codeName[1],
+      { name: 'fullName', label: 'Повна назва', type: 'text', col: 6 },
+      { name: 'dimension', label: 'Величина', type: 'select', col: 3, default: 'OTHER', options: [
+        { value: 'CONC_SUBSTANCE', label: 'Кількість речовини' }, { value: 'CONC_MASS', label: 'Маса' }, { value: 'ENZYME', label: 'Активність ферменту' }, { value: 'CELLS', label: 'Клітини' },
+        { value: 'PERCENT', label: 'Відсотки' }, { value: 'RATIO', label: 'Співвідношення' }, { value: 'TIME', label: 'Час' }, { value: 'PRESSURE', label: 'Тиск' }, { value: 'DIMENSIONLESS', label: 'Безрозмірна' }, { value: 'OTHER', label: 'Інша' }] },
+      { name: 'systemKind', label: 'Система', type: 'select', col: 3, default: 'OTHER', options: [{ value: 'SI', label: 'SI' }, { value: 'TRADITIONAL', label: 'Традиційна' }, { value: 'OTHER', label: 'Інша' }] },
+      { name: 'sortOrder', label: 'Порядок', type: 'number', col: 3, default: 100 },
+      active]
+  },
+  'unit-conversions': {
+    title: 'Перерахунок одиниць', icon: 'fas fa-exchange-alt', description: 'Правила перерахунку результату показника з однієї одиниці в іншу: до = від × множник + зсув',
+    columns: ['testCode', 'fromUnitId', 'toUnitId', 'factor', 'offset', 'note', 'isActive'],
+    fields: [
+      { name: 'testCode', label: 'Показник', type: 'dict', dict: 'tests', labelField: 'code', valueField: 'code', required: true, col: 6 },
+      { name: 'fromUnitId', label: 'З одиниці', type: 'dict', dict: 'units', labelField: 'name', valueField: 'id', required: true, col: 3 },
+      { name: 'toUnitId', label: 'В одиницю', type: 'dict', dict: 'units', labelField: 'name', valueField: 'id', required: true, col: 3 },
+      { name: 'factor', label: 'Множник', type: 'decimal', col: 4, default: 1, hint: 'не нуль' },
+      { name: 'offset', label: 'Зсув', type: 'decimal', col: 4, default: 0 },
+      { name: 'note', label: 'Примітка', type: 'text', col: 4 },
+      active]
+  },
+  'age-groups': {
+    title: 'Вікові групи', icon: 'fas fa-baby', description: 'Вікові групи для референтних норм: межі включно, в днях, місяцях або роках',
+    columns: ['code', 'name', 'ageFrom', 'ageTo', 'ageUnit', 'sortOrder', 'isActive'],
+    fields: [...codeName,
+      { name: 'ageFrom', label: 'Вік від', type: 'decimal', col: 3, default: 0 },
+      { name: 'ageTo', label: 'Вік до', type: 'decimal', col: 3, default: 120 },
+      { name: 'ageUnit', label: 'Одиниця віку', type: 'select', required: true, col: 3, default: 'YEARS', options: [{ value: 'DAYS', label: 'Дні' }, { value: 'MONTHS', label: 'Місяці' }, { value: 'YEARS', label: 'Роки' }] },
+      { name: 'sortOrder', label: 'Порядок', type: 'number', col: 3, default: 100 },
+      active]
+  },
+  'rejection-reasons': {
+    title: 'Причини браку', icon: 'fas fa-ban', description: 'Причини відбракування проби чи результату: забір, якість матеріалу, ідентифікація, транспортування, аналітика',
+    columns: ['code', 'name', 'category', 'requiresRecollection', 'sortOrder', 'isActive'],
+    fields: [...codeName,
+      { name: 'category', label: 'Категорія', type: 'select', col: 4, default: 'OTHER', options: [
+        { value: 'COLLECTION', label: 'Забір' }, { value: 'SAMPLE_QUALITY', label: 'Якість матеріалу' }, { value: 'IDENTIFICATION', label: 'Ідентифікація' },
+        { value: 'TRANSPORT', label: 'Транспортування' }, { value: 'ANALYTIC', label: 'Аналітика' }, { value: 'OTHER', label: 'Інше' }] },
+      { name: 'requiresRecollection', label: 'Потрібен повторний забір', type: 'toggle', default: true },
+      { name: 'sortOrder', label: 'Порядок', type: 'number', col: 4, default: 100 },
+      active]
+  },
+  'cancel-reasons': {
+    title: 'Причини відмови', icon: 'fas fa-times-circle', description: 'Причини відмови від направлення або його скасування: пацієнт, лікар, лабораторія, оплата',
+    columns: ['code', 'name', 'category', 'sortOrder', 'isActive'],
+    fields: [...codeName,
+      { name: 'category', label: 'Категорія', type: 'select', col: 4, default: 'OTHER', options: [
+        { value: 'PATIENT', label: 'Пацієнт' }, { value: 'DOCTOR', label: 'Лікар' }, { value: 'LABORATORY', label: 'Лабораторія' },
+        { value: 'PAYMENT', label: 'Оплата' }, { value: 'ADMIN', label: 'Адміністративна' }, { value: 'OTHER', label: 'Інше' }] },
+      { name: 'sortOrder', label: 'Порядок', type: 'number', col: 4, default: 100 },
+      active]
   }
 };
 
@@ -167,5 +254,5 @@ export const DICTIONARY_LIST = Object.keys(DICTIONARIES).map(k => ({ name: k, ..
 export function columnLabel (dict, col) {
   const f = (dict.fields || []).find(x => x.name === col);
   if (f) return f.label;
-  return { itemsCount: 'Показників', colorCode: 'Колір', biomaterialTypeId: 'Біоматеріал', departmentId: 'Відділення', antibioticId: 'Антибіотик', departmentTypeName: 'Тип підрозділу MedLink' }[col] || col;
+  return { itemsCount: 'Показників', colorCode: 'Колір', biomaterialTypeId: 'Біоматеріал', departmentId: 'Відділення', antibioticId: 'Антибіотик', departmentTypeName: 'Тип підрозділу MedLink', fromUnitId: 'З одиниці', toUnitId: 'В одиницю' }[col] || col;
 }

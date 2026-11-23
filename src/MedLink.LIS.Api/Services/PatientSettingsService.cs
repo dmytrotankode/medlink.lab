@@ -21,7 +21,8 @@ public sealed class PatientService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();
-            q = q.Where(p => (p.Caption != null && p.Caption.Contains(s)) || (p.Phone != null && p.Phone.Contains(s)) || (p.Ipn != null && p.Ipn.Contains(s)));
+            var byIpn = PersonalDataAccess.Level == PersonalDataLevel.Full;
+            q = q.Where(p => (p.Caption != null && p.Caption.Contains(s)) || (p.Phone != null && p.Phone.Contains(s)) || (byIpn && p.Ipn != null && p.Ipn.Contains(s)));
         }
         var paged = await q.OrderBy(p => p.Caption).ToPagedAsync(paging);
         return new PagedResult<PatientDto> { Total = paged.Total, Page = paged.Page, PageSize = paged.PageSize, Items = paged.Items.Select(p => DtoMapper.ToDto(p)).ToList() };
@@ -45,6 +46,7 @@ public sealed class PatientService
     {
         var p = await LoadAsync(id);
         var before = MedLinkPeople.ToDto(p);
+        if (PersonalDataAccess.Level != PersonalDataLevel.Full || (req.TaxId?.Contains('*') ?? false)) req.TaxId = null;
         if (!string.IsNullOrWhiteSpace(req.Gender)) req.Gender = OrderService.NormalizeGender(req.Gender);
         MedLinkPeople.Apply(p, req, isNew: false);
         _audit.Log("UPDATE", "ord_patient", p.Id, before, req);
@@ -114,6 +116,15 @@ public sealed class LabSettingsRequest
     public int? LabelPrinterPort { get; set; }
     public string? LabelPrinterName { get; set; }
     public Dictionary<string, bool>? ReportTemplates { get; set; }
+    public Dictionary<string, bool>? Modules { get; set; }
+    public bool? AcceptLongBarcodes { get; set; }
+    public string? IdentificationScheme { get; set; }
+    public bool? PreprintedBarcodes { get; set; }
+    public int? ResultAcceptWindowDays { get; set; }
+    public bool? LockClosedOrders { get; set; }
+    public bool? RequireDoctorVerification { get; set; }
+    public bool? SimplifiedProcess { get; set; }
+    public bool? RequireCollectChecklist { get; set; }
 }
 
 public sealed class NumeratorRequest
@@ -140,13 +151,53 @@ public sealed class SettingsService
         var r = await _db.Requisites.FirstOrDefaultAsync();
         if (r == null) { r = new TnRequisites { LegalName = s.Name }; _db.Requisites.Add(r); }
         s.Name = r.LegalName; s.Edrpou = r.Edrpou; s.Address = r.Address; s.Phone = r.Phone; s.Email = r.Email; s.LicenseNumber = r.LicenseNumber; s.LogoBase64 = r.LogoUrl;
-        var before = new { s.Name, s.Edrpou, s.Address, s.Phone, s.Email, s.LicenseNumber, s.DirectorName, s.OrderNumberMask, s.PanicPhone, s.ColdChainMinC, s.ColdChainMaxC };
+        var before = new { s.Name, s.Edrpou, s.Address, s.Phone, s.Email, s.LicenseNumber, s.DirectorName, s.OrderNumberMask, s.PanicPhone, s.ColdChainMinC, s.ColdChainMaxC, modules = LabModules.Map(s), s.IdentificationScheme, s.PreprintedBarcodes, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification };
         if (req.Name != null) s.Name = req.Name; if (req.Edrpou != null) s.Edrpou = req.Edrpou; if (req.Address != null) s.Address = req.Address; if (req.Phone != null) s.Phone = req.Phone;
         if (req.Email != null) s.Email = req.Email; if (req.LicenseNumber != null) s.LicenseNumber = req.LicenseNumber; if (req.LogoBase64 != null) s.LogoBase64 = req.LogoBase64;
         if (req.DirectorName != null) s.DirectorName = req.DirectorName; if (req.WorkingHours != null) s.WorkingHours = req.WorkingHours; if (req.BarcodePrefix != null) s.BarcodePrefix = req.BarcodePrefix;
         if (req.ReportFooter != null) s.ReportFooter = req.ReportFooter; if (req.PanicPhone != null) s.PanicPhone = req.PanicPhone;
         if (req.ColdChainMinC.HasValue) s.ColdChainMinC = req.ColdChainMinC.Value; if (req.ColdChainMaxC.HasValue) s.ColdChainMaxC = req.ColdChainMaxC.Value;
         if (req.LabelPrinterHost != null) s.LabelPrinterHost = req.LabelPrinterHost; if (req.LabelPrinterPort.HasValue) s.LabelPrinterPort = req.LabelPrinterPort.Value; if (req.LabelPrinterName != null) s.LabelPrinterName = req.LabelPrinterName;
+        if (req.SimplifiedProcess.HasValue) s.SimplifiedProcess = req.SimplifiedProcess.Value;
+        if (req.AcceptLongBarcodes.HasValue && req.AcceptLongBarcodes.Value != s.AcceptLongBarcodes)
+        {
+            s.AcceptLongBarcodes = req.AcceptLongBarcodes.Value;
+            await BumpAllConnectorConfigsAsync();
+        }
+        if (req.ResultAcceptWindowDays.HasValue)
+        {
+            if (req.ResultAcceptWindowDays.Value is < 0 or > 365) throw ValidationException.Field("resultAcceptWindowDays", "Вікно прийому результатів: від 0 (без обмеження) до 365 діб");
+            s.ResultAcceptWindowDays = req.ResultAcceptWindowDays.Value;
+        }
+        if (req.LockClosedOrders.HasValue) s.LockClosedOrders = req.LockClosedOrders.Value;
+        if (req.RequireDoctorVerification.HasValue) s.RequireDoctorVerification = req.RequireDoctorVerification.Value;
+        if (req.RequireCollectChecklist.HasValue) s.RequireCollectChecklist = req.RequireCollectChecklist.Value;
+        if (req.Modules != null)
+            foreach (var (code, on) in req.Modules)
+                switch (LabModules.Normalize(code))
+                {
+                    case LabModules.Qc: s.ModuleQc = on; break;
+                    case LabModules.Reagents: s.ModuleReagents = on; break;
+                    case LabModules.Biobank: s.ModuleBiobank = on; break;
+                    case LabModules.Microbiology: s.ModuleMicrobiology = on; break;
+                    case LabModules.Preanalytics: s.ModulePreanalytics = on; break;
+                    case LabModules.PathologyExt: s.ModulePathologyExt = on; break;
+                    case LabModules.Queue: s.ModuleQueue = on; break;
+                    case LabModules.DoctorPortal: s.ModuleDoctorPortal = on; break;
+                    case LabModules.ClinicPortal: s.ModuleClinicPortal = on; break;
+                    case LabModules.Finance: s.ModuleFinance = on; break;
+                    case LabModules.BloodGroupJournal: s.ModuleBloodGroupJournal = on; break;
+                    default: throw ValidationException.Field("modules", $"Невідомий модуль «{code}». Допустимі: {string.Join(", ", LabModules.Known)}");
+                }
+        if (req.IdentificationScheme != null)
+        {
+            var scheme = req.IdentificationScheme.Trim().ToUpperInvariant();
+            if (!IdentificationSchemes.All.Contains(scheme)) throw ValidationException.Field("identificationScheme", "Схема ідентифікації: TUBE_UNIQUE (унікальний на пробірку) або ORDER_PLUS_SUFFIX (штрихкод замовлення + суфікс)");
+            s.IdentificationScheme = scheme;
+        }
+        if (req.PreprintedBarcodes.HasValue) s.PreprintedBarcodes = req.PreprintedBarcodes.Value;
+        if (s.IdentificationScheme == IdentificationSchemes.OrderPlusSuffix && !s.AcceptLongBarcodes)
+            throw ValidationException.Field("identificationScheme", "Схема «штрихкод замовлення + суфікс» дає довгі штрихкоди: спершу ввімкніть прийом довгого штрихкоду від приладів (acceptLongBarcodes), інакше прилади обріжуть код до 8 символів і проби зіллються");
         if (req.ReportTemplates != null) { var rt = s.ReportTemplates; foreach (var kv in req.ReportTemplates) rt[kv.Key] = kv.Value; s.ReportTemplates = rt; }
         if (!string.IsNullOrWhiteSpace(req.OrderNumberMask))
         {
@@ -159,6 +210,42 @@ public sealed class SettingsService
         _audit.Log("UPDATE", "lab_settings", s.Id, before, req);
         await _db.SaveChangesAsync();
         return s;
+    }
+
+    public static object ClinicRulesSnapshot(LabSettings s) => new
+    {
+        s.SimplifiedProcess, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification, s.ReagentWriteOff, s.RequireCollectChecklist, s.ProgressiveRelease, s.ConclusionTemplatesEnabled, modules = LabModules.Map(s), s.ResultPublishOn, s.ClinicProfile,
+        s.CriticalNotifyEnabled, s.CriticalEscalationMinutes, s.CompetencyCheckMode, s.IdentificationScheme, s.PreprintedBarcodes, s.PathDoubleSignTypes,
+        s.BloodGroupTestCodes, s.RhTestCodes, s.BloodGroupJournalOnlyVerified
+    };
+
+    public static List<object> Profiles() => ClinicProfiles.All.Select(p =>
+    {
+        var preview = new LabSettings();
+        p.Apply(preview);
+        return (object)new { p.Code, p.Caption, p.Description, rules = ClinicRulesSnapshot(preview) };
+    }).ToList();
+
+    public async Task<LabSettings> ApplyProfileAsync(string code)
+    {
+        var profile = ClinicProfiles.Find(code) ?? throw NotFoundException.For("Профіль налаштувань", code);
+        var s = await _db.Settings.FirstOrDefaultAsync();
+        if (s == null) { s = new LabSettings(); _db.Settings.Add(s); }
+        var before = ClinicRulesSnapshot(s);
+        profile.Apply(s);
+        s.ClinicProfile = profile.Code;
+        _audit.Log("APPLY_PROFILE", "lab_settings", s.Id, before, ClinicRulesSnapshot(s), $"Профіль «{profile.Caption}»");
+        await _db.SaveChangesAsync();
+        return await GetAsync();
+    }
+
+    private async Task BumpAllConnectorConfigsAsync()
+    {
+        foreach (var c in await _db.Connectors.Where(c => c.Status != LisStateMachine.ConnectorDisabled).ToListAsync())
+        {
+            c.ConfigVersion++;
+            _db.ConnectorCommands.Add(new LabConnectorCommand { ConnectorId = c.Id, Type = "RELOAD_CONFIG" });
+        }
     }
 
     public async Task<List<LabNumerator>> NumeratorsAsync()

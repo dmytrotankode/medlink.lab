@@ -102,6 +102,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabAgeGroup> AgeGroups => Set<LabAgeGroup>();
     public DbSet<LabRejectionReason> RejectionReasons => Set<LabRejectionReason>();
     public DbSet<LabCancelReason> CancelReasons => Set<LabCancelReason>();
+    public DbSet<LabSeedMarker> SeedMarkers => Set<LabSeedMarker>();
     public DbSet<LabTestSynonym> TestSynonyms => Set<LabTestSynonym>();
     public DbSet<LabWorkCalendarDay> WorkCalendar => Set<LabWorkCalendarDay>();
     public DbSet<LabReagentItem> ReagentItems => Set<LabReagentItem>();
@@ -367,13 +368,13 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabEhealthIntervention>().HasIndex(i => i.Code).IsUnique();
         mb.Entity<LabInterventionMap>().HasIndex(m => new { m.TenantId, m.InterventionId });
         mb.Entity<LabInterventionMapTest>().HasIndex(t => new { t.MapId, t.TestId }).IsUnique();
-        mb.Entity<LabInterventionMapTest>().HasOne(t => t.Map).WithMany().HasForeignKey(t => t.MapId).OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<LabInterventionMapTest>().HasOne(t => t.Map).WithMany(m => m.Tests).HasForeignKey(t => t.MapId).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<LabAnalyzerService>().HasIndex(s => new { s.AnalyzerId, s.ProfileId }).IsUnique();
-        mb.Entity<LabOrderItem>().HasOne(i => i.Order).WithMany().HasForeignKey(i => i.OrderId).OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<LabOrderItem>().HasOne(i => i.Order).WithMany(o => o.Items).HasForeignKey(i => i.OrderId).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<LabOrderItem>().HasIndex(i => new { i.TenantId, i.OrderId });
         mb.Entity<LabOrderItem>().HasIndex(i => new { i.TenantId, i.InterventionId });
         mb.Entity<LabOrderItem>().HasIndex(i => new { i.TenantId, i.ProfileId });
-        mb.Entity<LabOrderItemIndicator>().HasOne(x => x.Item).WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<LabOrderItemIndicator>().HasOne(x => x.Item).WithMany(i => i.Indicators).HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<LabOrderItemIndicator>().HasIndex(x => new { x.TenantId, x.ItemId });
         mb.Entity<LabOrder>().HasIndex(o => o.MisReferralId);
         mb.Entity<LabOrderTest>().HasIndex(t => new { t.AssignedAnalyzerId, t.Status });
@@ -388,6 +389,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabAnalyzer>().Property(a => a.ServiceStatus).HasDefaultValue("ACTIVE");
         mb.Entity<LabAnalyzer>().Property(a => a.AvgTatMinutes).HasDefaultValue(30).HasSentinel(30);
         mb.Entity<LabAnalyzerParameterMap>().Property(p => p.IsEnabled).HasDefaultValue(true).HasSentinel(true);
+        mb.Entity<LabTestProfileItem>().Property(i => i.IsDefaultSelected).HasDefaultValue(true).HasSentinel(true);
         mb.Entity<LabEhealthSubmission>().HasIndex(s => new { s.OrderId, s.Status });
         mb.Entity<EheOutbox>().HasIndex(o => o.IdempotencyKey).IsUnique();
         mb.Entity<EheOutbox>().HasIndex(o => new { o.Status, o.NextAttemptAt });
@@ -396,7 +398,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabEhealthSpecimen>().HasIndex(x => x.EhealthId).IsUnique();
         mb.Entity<LabEhealthSignSession>().HasIndex(x => new { x.EmployeeId, x.State });
         mb.Entity<LabConclusionTemplate>().HasIndex(x => x.Code);
-        mb.Entity<LabConclusionTemplate>().HasIndex(x => new { x.TenantId, x.ServiceCatalogServiceId });
         mb.Entity<LabReportConclusion>().HasIndex(x => new { x.TenantId, x.OrderId }).IsUnique();
         mb.Entity<LabReportConclusion>().HasOne<LabOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<LabReportConclusion>().HasOne<OrgEmployee>().WithMany().HasForeignKey(x => x.PerformerEmployeeId);
@@ -497,6 +498,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             s.Property(x => x.PreprintedBarcodes).HasDefaultValue(false);
             s.Property(x => x.LockClosedOrders).HasDefaultValue(false);
             s.Property(x => x.AcceptLongBarcodes).HasDefaultValue(false);
+            s.Property(x => x.SimplifiedProcess).HasDefaultValue(false);
+            s.Property(x => x.RequireCollectChecklist).HasDefaultValue(false);
             s.Property(x => x.ResultAcceptWindowDays).HasDefaultValue(0);
             s.Property(x => x.IdentificationScheme).HasDefaultValue("TUBE_UNIQUE");
             s.Property(x => x.BlockOnExpiredCalibration).HasDefaultValue(false);
@@ -549,6 +552,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabNumerator>().HasKey(n => new { n.TenantId, n.Code });
         mb.Entity<LabWorkflowTemplate>().HasKey(t => new { t.TenantId, t.Code });
         mb.Entity<TnSequence>().HasKey(s => new { s.TenantId, s.Key, s.ScopeKey });
+        mb.Entity<LabSeedMarker>().HasKey(m => new { m.TenantId, m.Code });
         mb.Entity<TnDivision>().HasIndex(d => new { d.TenantId, d.Code }).IsUnique();
         mb.Entity<TnDivision>().Property(d => d.Type).HasConversion(v => v.ToLowerInvariant(), v => v.ToUpperInvariant());
         mb.Entity<IdUser>().HasIndex(u => u.Sub).IsUnique();
@@ -690,7 +694,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             && (AllowedDepartmentIds == null || (e.OrderId != null && Orders.Any(o => o.Id == e.OrderId))));
     }
 
-    private static readonly HashSet<Type> UuidKeyedTypes = new() { typeof(TnTenant), typeof(TnDivision), typeof(IdUser), typeof(IdMembership), typeof(IdMembershipDivision), typeof(OrdPatientIdentifier), typeof(OrdOrderIdentifier), typeof(OrdRequester), typeof(OrdPatientInsurance), typeof(IdRole), typeof(IdRolePermission), typeof(IdMembershipRole) };
+    private static readonly HashSet<Type> UuidKeyedTypes = new() { typeof(TnTenant), typeof(TnDivision), typeof(IdUser), typeof(IdMembership), typeof(IdMembershipDivision), typeof(OrdPatientIdentifier), typeof(OrdOrderIdentifier), typeof(OrdRequester), typeof(OrdPatientInsurance), typeof(IdRole), typeof(IdRolePermission), typeof(IdMembershipRole), typeof(LabSeedMarker) };
 
     public static Guid ToUuid(string? value) => Guid.TryParse(value, out var g) ? g : Guid.Empty;
 

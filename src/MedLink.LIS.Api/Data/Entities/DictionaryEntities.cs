@@ -145,6 +145,7 @@ public class LabTestProfileItem : TenantEntity
     [MaxLength(64)] public string TestId { get; set; } = "";
     public int DisplayOrder { get; set; }
     public bool IsRequired { get; set; } = true;
+    public bool IsDefaultSelected { get; set; } = true;
 
     [ForeignKey(nameof(ProfileId))] public LabTestProfile? Profile { get; set; }
     [ForeignKey(nameof(TestId))] public LabTestDefinition? Test { get; set; }
@@ -186,6 +187,7 @@ public class LabReferenceLayer : TenantEntity
     /// <summary>norm_code — код показника на приладі</summary>
     [MaxLength(64)] public string? AnalyzerCode { get; set; }
     public double? Dilution { get; set; }
+    [MaxLength(256)] public string? Source { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

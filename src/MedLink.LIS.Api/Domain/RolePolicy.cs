@@ -4,6 +4,7 @@ using Core.Data;
 using Core.Security;
 using Core.Services;
 using MedLink.LIS.Api.Data;
+using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Filters;
 using MedLink.LIS.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,7 @@ public sealed class RolePolicy : IRolePolicy
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly LisDbContext _db;
     private readonly Dictionary<string, bool> _checked = new();
+    private LabSettings? _clinic;
 
     public RolePolicy(ICurrentEmployee current, IUserInfoService userService, IHttpContextAccessor httpContextAccessor, LisDbContext db)
     {
@@ -59,12 +61,30 @@ public sealed class RolePolicy : IRolePolicy
     {
         if (!_current.IsResolved)
             throw new ForbiddenException(NotResolvedMessage(_current));
+        if (ClosedLocked(entity, action, currentStatus))
+            throw new ConflictException($"{objectLabel ?? "Замовлення"} закрите (видане): за правилами клініки результати закритого замовлення не змінюються і в роботу воно не повертається. Зняти заборону може адміністратор: «Налаштування лабораторії» → «Заборона запису в закриті».") { Code = "ORDER_CLOSED" };
         var rule = LisStateMachine.EnsureStatus(entity, action, currentStatus, objectLabel);
-        Require(rule.Operation);
+        if (!TechnicianVerifies(entity, action)) Require(rule.Operation);
         return rule;
     }
 
-    public List<AllowedActionDto> AllowedActions(string entity, string status) => LisStateMachine.AllowedActions(entity, status, Can);
+    public List<AllowedActionDto> AllowedActions(string entity, string status)
+    {
+        var list = LisStateMachine.AllowedActions(entity, status, Can);
+        if (!_current.IsResolved) return list;
+        if (TechnicianVerifies(entity, TestActions.Verify) && !list.Any(a => a.Action == TestActions.Verify))
+            list.AddRange(LisStateMachine.AllowedActions(entity, status, _ => true).Where(a => a.Action == TestActions.Verify));
+        if (ClosedLocked(entity, OrderActions.Reopen, status)) list.RemoveAll(a => a.Action == OrderActions.Reopen);
+        return list;
+    }
+
+    private LabSettings Clinic => _clinic ??= _db.Settings.AsNoTracking().FirstOrDefault() ?? new LabSettings();
+
+    private bool TechnicianVerifies(string entity, string action) =>
+        _current.LabRole == LabRoles.Technician && action == TestActions.Verify && (entity == LisEntities.OrderTest || entity == LisEntities.Order) && !Clinic.RequireDoctorVerification;
+
+    private bool ClosedLocked(string entity, string action, string status) =>
+        entity == LisEntities.Order && action == OrderActions.Reopen && status == OrderStatuses.Released && Clinic.LockClosedOrders;
 
     private BaseUserInfo? CurrentUser() => _httpContextAccessor.HttpContext == null ? _userService.SystemUser : _userService.GetCurrentUserInfo();
 

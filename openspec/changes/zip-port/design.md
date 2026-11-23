@@ -27,7 +27,6 @@ The ТЗ sets role duties for transport containers (22.20, S-134), pathology (22
 **Goals:**
 - Every in-scope row works end to end in our project for a signed-in user with the right roles, inside one tenant.
 - Our existing behaviour stays; PARTIAL rows extend it.
-- The whole application is checked against the ТЗ.
 
 **Non-Goals:**
 - PRESENT rows and rows left out by written rules (proposal.md).
@@ -36,49 +35,44 @@ The ТЗ sets role duties for transport containers (22.20, S-134), pathology (22
 
 ## Decisions
 
-### Phase 2 - Data
+### Phase 1 - Remove what is not a port of a feature
 
-1. **EF migrations only**, one per area, each reviewable and reversible alone; the zip's SQL migrations and runtime schema tools are not used.
-2. **Tenancy on every new table**, same pattern as `0002_tenancy` (guide tables: rows with no tenant shared by all tenants).
-3. **Our organization and patient model**: zip references to `org_organization`, `org_department`, `lab_department_settings`, `lab_counter`, `mis_patient_card` become `tn_tenant`, `tn_division`, `tn_division` (it already holds the department kind, phone and active flag; data-map.md), `tn_sequence`, `ord_patient`; the zip's `lab_settings` columns go on our `lab_settings`.
-4. **Written fresh in our code**: zip entity files are read as the source; our entity files are written for our model.
-5. **Seed per tenant**; seed files are changed only after the user says so (standing rule: seed files are never changed by agents).
+1. **Only ports of zip features are in code** (user, 2026-11-22: "the task was to port any features in feedback-on-lab/MedLink_LIS_sources_20261111 that we do not have in our project in the reports-and-barcodes branch, not a single action outside of this task is allowed"; "everything that is not a port of a feature must not be in code"; "even the already commited files by the old plan"): the files changed since branch `reports-and-barcodes` are reviewed and what is not a port is removed.
 
-### Phase 3 - Access
-
-1. **One right per operation**, named like the existing `ApplicationOperations`; read endpoints of one area may share a read right.
-2. **Roles from the ТЗ and our role descriptions**; a right neither settles is put to the user before it is seeded.
-3. **Public list in one place**: patient portal signed link, queue kiosk / boards / ticket status while the module is on, partner portals by key, connector by API key, QR verification; a test makes every other endpoint reject anonymous calls.
-4. **Module switch before right**: a disabled module answers 404 MODULE_DISABLED even with the right.
-5. **The zip's access code is not taken**; our identity login and `ApiAuthorizationFilter` stay the only access path.
-
-### Phase 4 - Modules
+### Phase 2 - Modules
 
 1. **One area at a time, in proposal.md order**, each finished (API, pages, menu, tests) before the next starts.
 2. **Zip code as source, our model as target**: the zip files a row cites are read in full; the behaviour is written into our services, controllers and pages with our tenancy, rights, patients and EF model; no zip file is copied over ours.
 3. **NOT FOUND (search) rows confirmed first**: our related code is read before building; a feature found present is dropped and recorded in tasks.md with our file and line.
 4. **Tests per row group**: .NET API tests with two-tenant isolation and allowed and denied roles; Playwright tests per page; a failing test is fixed in the application, not the test.
 5. **Background workers** (eHealth outbox, MIS delivery, notification sending, critical-alert escalation, daily statistics) run per tenant and are off in the test environment unless a test drives them.
+6. **Data and database changes with the feature** (user, 2026-11-22): "first the functionality, the db gets edited on needed basis for that functionality to work and the edits might be added to seeds after the feature was mooved"; "we do the missing features first and edit the db and seed files by need for that feature"; tests: "no test before the featur in question is implemented". The database a feature needs is built with it, by these rules: **EF migrations only**, one per area, each reviewable and reversible alone; the zip's SQL migrations and runtime schema tools are not used. **Tenancy on every new table**, same pattern as `0002_tenancy` (guide tables: rows with no tenant shared by all tenants). **Our organization and patient model**: zip references to `org_organization`, `org_department`, `lab_department_settings`, `lab_counter`, `mis_patient_card` become `tn_tenant`, `tn_division`, `tn_division` (it already holds the department kind, phone and active flag; data-map.md), `tn_sequence`, `ord_patient`; the zip's `lab_settings` columns go on our `lab_settings`. **Written fresh in our code**: zip entity files are read as the source; our entity files are written for our model.
 
-### Phase 5 - Verify
+### Phase 2 - Rights and guards (part of each feature, not features by themselves)
 
-1. **The ТЗ is read in consecutive line ranges**, each read in full, long lines whole; requirements go to `checklist.md` with their line numbers.
-2. **Checks run against the application as the user runs it**, signed in through the identity server, inside a test tenant, never against `lis` data.
-3. **A failure stops that area until fixed**; the user rebuilds and restarts; the check is repeated.
-4. **Evidence per requirement** in `results/`.
+1. **One right per operation**, named like the existing `ApplicationOperations`; read endpoints of one area may share a read right.
+2. **Roles from the ТЗ and our role descriptions**; a right neither settles goes to LAB_ADMIN and LAB_DOCTOR for testing and stays in `rights-map.md` as a question for the user, settled at the end (user, 2026-11-22: "the roles if unknown we athorise admin and doctor for the test and put the roles to the roles map at the end for questioning and settling it").
+3. **Public list in one place**: patient portal signed link, queue kiosk / boards / ticket status while the module is on, partner portals by key, connector by API key, QR verification.
+4. **Module switch before right**: a disabled module answers 404 MODULE_DISABLED even with the right.
+5. **The zip's access code is not taken**; our identity login and `ApiAuthorizationFilter` stay the only access path.
+6. **Shared system dictionaries**: biomaterials, tube types, methods, analyzer types, micro-organisms and antibiotics are shared by all tenants (ТЗ v4 4.4 §24.2 FR-TEN-004, page not determinable; user R50 (a), prompt log entry 157); their rows are added and changed only by LAB_ADMIN (user, prompt log entries 162-163) through the operations SharedDictionaryEntryCreate and SharedDictionaryEntryUpdate; delete and import stay on the existing LAB_ADMIN-only DictionaryEntryDelete and DictionaryImport.
+
+### Phase 3 - Project-wide test and the steps at the end
+
+1. **The full .NET and Playwright suites run once all features are ported** (user, 2026-11-22: "first we port the missing features from the zip, check that they work and do the project wide test and the planed data steps at the end"); the endpoint test of tasks.md 17.1 runs then.
+2. **Seed per tenant**; the existing seed files are edited with the database changes while the features are developed, and the seed files are generated at the end of the feature work (user, 2026-11-22: "we are doing the data edit for the seeds to the end"; "the existing are edited with the db changes while developing features"). The zip seed data is added in one step after the functionality port (tasks.md 31.1), when the schema is final (user's answer "yes" to "Make all the zip seed data one step after the functionality port?").
 
 ## Risks / Trade-offs
 
-- [A NOT FOUND (search) row turns out present] → Phase 4 decision 3.
-- [Zip code assumes one organization and its own access model] → Phase 2 decision 3, Phase 3 decision 5, isolation tests.
+- [A NOT FOUND (search) row turns out present] → Phase 2 Modules decision 3.
+- [Zip code assumes one organization and its own access model] → Phase 2 Modules decision 6 (our organization and patient model), Phase 2 Rights and guards decision 5, the two-tenant tests of each feature.
 - [Wrong role assignment] → one allowed-role and one denied-role test per right.
-- [An endpoint left unguarded] → a test lists all endpoints and fails for one without a right that is not public.
 - [A row depends on a later area] → the dependency is moved earlier and recorded in tasks.md.
 - [External services (eHealth, fiscal, SMS) unavailable] → Mock and Replay modes and test doubles.
-- [ТЗ and our project's rules disagree (e.g. the ТЗ's "no user authorization in the module" against the docx's identity login, roles and tenancy)] → the docx rules stand; Phase 5 records the difference.
+- [ТЗ and our project's rules disagree (e.g. the ТЗ's "no user authorization in the module" against the docx's identity login, roles and tenancy)] → the docx rules stand.
 
 ## Migration Plan
 
-- Each migration has a working `Down`; nothing is dropped or truncated in `lis`; the application upgrades `lis` when the user runs it.
+- Each migration has a working `Down`; nothing is dropped or truncated in `lis`; the migrations are applied to `lis` with `dotnet-ef database update` as `postgres` (user's R10; the API start applies none), by the team (user, 2026-11-22: "i will not test them by hand, you will need to test after it is done").
 - Tests never use `lis`; each run builds its own temporary database.
 - Each area lands as its own commit series in branch `feedback` (commits by the user); rollback reverts that area's commits.

@@ -26,10 +26,17 @@
     <ProjectReference Include="..\..\src\MedLink.LIS.Core\MedLink.LIS.Core.csproj" />
     <ProjectReference Include="..\..\src\MedLink.LIS.Api\MedLink.LIS.Api.csproj" />
     <ProjectReference Include="..\..\src\MedLink.LabConnector\MedLink.LabConnector.csproj" />
+    <ProjectReference Include="..\..\tools\demo\hoco-demo-load\HocoDemoLoad.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Update="appsettings.Tests.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\protocol_samples\**\*" Link="tests\protocol_samples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\MedLink.LIS.sln" Link="MedLink.LIS.sln" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\db\postgres\medlink_lis_schema.sql" Link="db\postgres\medlink_lis_schema.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

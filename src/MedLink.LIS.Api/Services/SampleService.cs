@@ -87,6 +87,11 @@ public sealed class SampleService
         var sample = await LoadByBarcodeAsync(barcode);
         var rule = _policy.Ensure(LisEntities.Sample, SampleActions.Collect, sample.Status, $"Пробірка {barcode}");
         if (req.Checklist != null && !req.Checklist.IdVerified) throw new ValidationException("Чек-лист забору: особу пацієнта не підтверджено");
+        if (req.Checklist == null && await _db.Settings.AsNoTracking().Select(x => x.RequireCollectChecklist).FirstOrDefaultAsync())
+            throw ValidationException.Field("checklist", "Чек-лист забору обов'язковий (налаштування клініки)");
+        var clinic = await _db.Settings.AsNoTracking().FirstOrDefaultAsync();
+        if (clinic is { ModulePreanalytics: true, PreprintedBarcodes: true } && sample.ExternalBarcode == null)
+            throw new ConflictException($"Пробірка {sample.Barcode}: у режимі попередньо надрукованих штрихкодів спершу відскануйте рулонний штрихкод пробірки") { Code = "EXTERNAL_BARCODE_REQUIRED" };
         var before = sample.Status;
         sample.Status = rule.ToStatus!;
         sample.CollectedAt = req.CollectedAt ?? DateTime.UtcNow;
@@ -145,11 +150,14 @@ public sealed class SampleService
     public async Task<object> RejectAsync(string barcode, RejectSampleRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Reason)) throw ValidationException.Field("reason", "Вкажіть причину відбраковки");
+        var (reasonCode, reasonText) = await ReasonCatalog.ResolveRejectionAsync(_db, req.Reason);
+        req.Reason = reasonText;
         var sample = await LoadByBarcodeAsync(barcode);
         var rule = _policy.Ensure(LisEntities.Sample, SampleActions.Reject, sample.Status, $"Пробірка {barcode}");
         var before = sample.Status;
         sample.Status = rule.ToStatus!;
         sample.RejectReason = req.Reason;
+        sample.RejectReasonCode = reasonCode;
         var order = sample.Order!;
         var affected = order.Tests.Where(t => t.SampleId == sample.Id && !OrderTestStatuses.Final.Contains(t.Status)).ToList();
         foreach (var t in affected) { t.Status = OrderTestStatuses.Rejected; t.RejectReason = "Пробірку відбраковано: " + req.Reason; }
@@ -204,7 +212,7 @@ public sealed class SampleService
         var sample = await LoadAsync(idOrBarcode);
         _policy.Ensure(LisEntities.Sample, SampleActions.Replace, sample.Status, $"Пробірка {sample.Barcode}");
         var oldBarcode = sample.Barcode;
-        sample.Barcode = await _numerators.NextTubeBarcodeAsync();
+        sample.Barcode = await _numerators.NextSampleBarcodeAsync(sample.Order!);
         sample.Status = SampleStatuses.Pending;
         sample.CollectedAt = null; sample.CollectedById = null; sample.ReceivedAt = null; sample.RejectReason = null;
         sample.IsHemolyzed = sample.IsLipemic = sample.IsIcteric = sample.IsClotted = sample.IsInsufficientVolume = false;

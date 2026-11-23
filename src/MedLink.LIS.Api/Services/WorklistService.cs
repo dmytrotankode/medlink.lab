@@ -126,9 +126,11 @@ public sealed class WorklistService
         var ordersToday = await _db.Orders.AsNoTracking().CountAsync(o => o.OrderDatetime >= today);
         var lockouts = await _db.Lockouts.AsNoTracking().CountAsync(l => l.ResolvedAt == null);
         var unmatched = await _db.UnmatchedResults.AsNoTracking().CountAsync(u => !u.IsLinked);
+        var distributionPending = await _db.Orders.AsNoTracking().CountAsync(o => o.Status != OrderStatuses.Cancelled && (o.DistributionStatus == "PROPOSED" || o.DistributionStatus == "NEEDS_SELECTION"));
+        var noEquipment = await active.CountAsync(t => t.RoutingStatus == RoutingStatuses.NoEquipment && t.Status == OrderTestStatuses.Pending);
         if (!DtoMapper.CanReadResults(_policy))
-            return new { pending, resulted, needsReview, panic = (int?)null, cito, autoVerifiedToday = (int?)null, verifiedToday = (int?)null, ordersToday, activeLockouts = lockouts, unmatched = (int?)null };
-        return new { pending, resulted, needsReview, panic = (int?)panic, cito, autoVerifiedToday = (int?)autoVerifiedToday, verifiedToday = (int?)verifiedToday, ordersToday, activeLockouts = lockouts, unmatched = (int?)unmatched };
+            return new { pending, resulted, needsReview, panic = (int?)null, cito, autoVerifiedToday = (int?)null, verifiedToday = (int?)null, ordersToday, activeLockouts = lockouts, unmatched = (int?)null, distributionPending, noEquipment };
+        return new { pending, resulted, needsReview, panic = (int?)panic, cito, autoVerifiedToday = (int?)autoVerifiedToday, verifiedToday = (int?)verifiedToday, ordersToday, activeLockouts = lockouts, unmatched = (int?)unmatched, distributionPending, noEquipment };
     }
 
     // ------------------------------------------------------------------ panic calls

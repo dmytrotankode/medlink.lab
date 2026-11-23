@@ -1,0 +1,53 @@
+import { getOperationAccessLevel } from '../services/securityService';
+
+export const ROUTE_MODULES = {
+  'lab-qc': 'qc',
+  'lab-reagents': 'reagents',
+  'lab-biobank': 'biobank',
+  'lab-microbiology': 'microbiology',
+  'lab-culture-card': 'microbiology'
+};
+
+export const ROUTE_OPERATIONS = {
+  'lab-orders': 'OrdersRead',
+  'lab-order-card': 'OrdersRead',
+  'lab-workstation': 'ResultsRead',
+  'lab-validation': 'ResultsRead',
+  'lab-microbiology': 'ResultsRead',
+  'lab-culture-card': 'ResultsRead',
+  'lab-analytics-tat': 'ReportsRead',
+  'lab-analyzer-messages': 'ResultsRead',
+  'lab-audit': 'ReportsRead',
+  'lab-analyzer-services': 'MisCatalogRead',
+  'lab-incoming-referrals': 'DistributionRead'
+};
+
+export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];
+
+export const MODULE_DISABLED_TEXT = {
+  title: 'Модуль вимкнено',
+  message: 'Цей модуль вимкнено в налаштуваннях клініки. Увімкнути його може адміністратор лабораторії: «Налаштування лабораторії» → «Правила клініки та модулі».'
+};
+
+export const ACCESS_DENIED_TEXT = {
+  title: 'Недостатньо прав',
+  message: 'Цей розділ недоступний для вашого профілю. Оберіть інший профіль у верхньому правому куті або поверніться на головну сторінку.',
+  button: 'На головну'
+};
+
+export function routeModuleEnabled (routeName, modules) {
+  const code = routeName && ROUTE_MODULES[routeName];
+  if (!code || !modules) return true;
+  const on = c => (OPTIONAL_MODULES.includes(c) ? modules[c] === true : modules[c] !== false);
+  return Array.isArray(code) ? code.some(on) : on(code);
+}
+
+export function routeRightGranted (routeName, rights) {
+  const operation = routeName && ROUTE_OPERATIONS[routeName];
+  if (!operation) return true;
+  return getOperationAccessLevel(rights, operation) > 0;
+}
+
+export function routeAllowed (routeName, rights, modules) {
+  return routeModuleEnabled(routeName, modules) && routeRightGranted(routeName, rights);
+}

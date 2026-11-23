@@ -76,7 +76,8 @@
             </div>
           </q-expansion-item>
         </q-list>
-        <empty-state v-if="!batches.length" title="Реєстрів немає" hint="Сформуйте реєстр на вкладці «До відправки»" icon="local_shipping" />
+        <loading-block v-if="loading && !batches.length" />
+        <empty-state v-else-if="!batches.length" title="Реєстрів немає" hint="Сформуйте реєстр на вкладці «До відправки»" icon="local_shipping" />
       </div>
 
       <!-- Лабораторії -->

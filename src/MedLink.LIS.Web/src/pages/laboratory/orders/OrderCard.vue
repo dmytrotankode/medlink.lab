@@ -27,6 +27,7 @@
         <q-list dense>
           <q-item clickable v-close-popup @click="$openApiFile($api.orderBarcodesPdfUrl(order.id))"><q-item-section avatar><q-icon name="qr_code" /></q-item-section><q-item-section>Аркуш штрихкодів (PDF A4)</q-item-section></q-item>
           <q-item clickable v-close-popup @click="editOpen = true" data-testid="orderEdit"><q-item-section avatar><q-icon name="edit" /></q-item-section><q-item-section>Редагувати замовлення</q-item-section></q-item>
+          <q-item v-if="canReroute && movableTests.length" clickable v-close-popup @click="openAnalyzerReroute(null)" data-testid="orderReroute"><q-item-section avatar><q-icon name="alt_route" color="purple-6" /></q-item-section><q-item-section>Перенаправити на інший прилад</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goWorkstation"><q-item-section avatar><q-icon name="fas fa-microscope" /></q-item-section><q-item-section>Відкрити на робочому столі</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goPortal" :disable="!order || !order.patientId"><q-item-section avatar><q-icon name="person" /></q-item-section><q-item-section>Кабінет пацієнта</q-item-section></q-item>
           <q-separator />
@@ -78,6 +79,8 @@
           </q-item>
         </q-list>
       </div>
+
+      <order-items-panel v-if="order.items && order.items.length" :order="order" />
 
       <!-- Оплата (FR-GAP-060) -->
       <order-billing :order-id="order.id" />
@@ -178,6 +181,7 @@
                   <q-td v-if="canReadResults" key="actions" :props="props" class="text-right no-wrap">
                     <q-btn flat dense round size="sm" icon="edit_note" color="primary" @click="editResult(props.row)"><q-tooltip>Ввести / змінити результат</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="how_to_reg" color="green-8" :disable="!['RESULTED', 'NEEDS_REVIEW'].includes(props.row.status)" @click="verifyResult(props.row)"><q-tooltip>Верифікувати</q-tooltip></q-btn>
+                    <q-btn v-if="canReroute && ['PENDING', 'RERUN'].includes(props.row.status)" flat dense round size="sm" icon="alt_route" color="purple-6" data-testid="rerouteTest" @click="openAnalyzerReroute(props.row)"><q-tooltip>Перенаправити на інший прилад</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="replay" color="purple-6" @click="rerun(props.row)"><q-tooltip>Повтор (rerun)</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="block" color="negative" @click="rejectResult(props.row)"><q-tooltip>Відхилити результат</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="history" color="grey-8" @click="showHistory(props.row)"><q-tooltip>Історія версій</q-tooltip></q-btn>
@@ -223,12 +227,29 @@
     <result-editor-dialog v-model="resultOpen" :row="activeRow" @saved="load" />
     <verify-result-dialog v-model="verifyOpen" :row="activeRow" @verified="load" />
     <edit-order-dialog v-model="editOpen" :order="order || {}" @saved="load" />
-    <confirm-dialog v-model="cancelOpen" title="Скасувати замовлення" :message="`Замовлення ${order && order.orderNumber} буде скасовано. Вкажіть причину.`" ok-label="Скасувати замовлення" color="grey-8" icon="cancel" with-reason reason-required @confirm="doCancel" />
+    <confirm-dialog v-model="cancelOpen" title="Скасувати замовлення" :message="`Замовлення ${order && order.orderNumber} буде скасовано. Вкажіть причину.`" ok-label="Скасувати замовлення" color="grey-8" icon="cancel" with-reason reason-required :reason-options="cancelReasonNames" @confirm="doCancel" />
     <confirm-dialog v-model="deleteOpen" title="Видалити замовлення" message="Замовлення буде видалено (soft delete з аудитом). Дію неможливо скасувати через UI." ok-label="Видалити" color="negative" icon="delete_forever" @confirm="doDelete" />
     <confirm-dialog v-model="deleteSampleOpen" title="Видалити пробу" :message="`Пробу ${activeSample && activeSample.barcode} буде видалено.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDeleteSample" />
     <confirm-dialog v-model="deleteResultOpen" title="Видалити результат" :message="`Запис результату ${activeRow.testCode} буде видалено; тест повернеться у статус PENDING.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDeleteResult" />
-    <confirm-dialog v-model="rejectResultOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required @confirm="doRejectResult" />
+    <confirm-dialog v-model="rejectResultOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doRejectResult" />
     <confirm-dialog v-model="releaseOpen" title="Видати результати" message="Усі тести мають бути VERIFIED/AUTO_VERIFIED. Пацієнт отримає сповіщення, бланк отримає QR верифікації." ok-label="Видати" color="positive" icon="verified" @confirm="doRelease" />
+
+    <q-dialog v-model="arOpen">
+      <q-card style="width: 480px; max-width: 96vw" data-testid="rerouteDialog">
+        <q-card-section class="row items-center bg-purple-6 text-white q-py-sm">
+          <div class="text-subtitle1">Перенаправити на інший прилад</div><q-space /><q-btn flat round dense icon="close" v-close-popup />
+        </q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <div class="text-caption text-grey-7">{{ arTest ? `Показник: ${arTest.testName || arTest.testCode}` : 'Усі показники направлення, що чекають на виконання' }}</div>
+          <q-select v-model="arAnalyzerId" outlined dense emit-value map-options :options="arOptions" label="Прилад *" :loading="arLoading" data-testid="rerouteAnalyzer" />
+          <q-input v-model="arReason" outlined dense autogrow label="Причина *" data-testid="rerouteReason" />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Перенаправити" :loading="acting" :disable="!arAnalyzerId || !arReason.trim()" data-testid="rerouteSave" @click="doAnalyzerReroute" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <q-dialog v-model="historyOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
@@ -247,6 +268,7 @@
 
 <script>
 import OrderBilling from '../../../components/orders/OrderBilling.vue';
+import OrderItemsPanel from '../../../components/orders/OrderItemsPanel.vue';
 import apiMixin from '../../../mixins/apiMixin';
 import LabelsDialog from '../../../components/common/LabelsDialog.vue';
 import HtmlPreviewDialog from '../../../components/common/HtmlPreviewDialog.vue';
@@ -261,6 +283,7 @@ import ResultEditorDialog from '../../../components/results/ResultEditorDialog.v
 import VerifyResultDialog from '../../../components/results/VerifyResultDialog.vue';
 import EditOrderDialog from './EditOrderDialog.vue';
 import labelPrintMixin from '../../../mixins/labelPrintMixin';
+import reasonsMixin from '../../../mixins/reasonsMixin';
 import { resolveActions } from '../../../utils/orderActions';
 import { getOperationAccessLevel } from '../../../services/securityService';
 import { isCritical, flagMeta, ROLE } from '../../../utils/statuses';
@@ -268,8 +291,8 @@ import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirth
 
 export default {
   name: 'OrderCard',
-  mixins: [apiMixin, labelPrintMixin],
-  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, EditOrderDialog, OrderBilling },
+  mixins: [apiMixin, labelPrintMixin, reasonsMixin],
+  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, EditOrderDialog, OrderBilling, OrderItemsPanel },
   props: { id: { type: String, required: true } },
   data () {
     return {
@@ -296,6 +319,7 @@ export default {
       ],
       tab: 'tests',
       acting: false,
+      arOpen: false, arTest: null, arAnalyzerId: null, arReason: '', arOptions: [], arLoading: false,
       labelsOpen: false, labels: [], labelsLoading: false,
       reportOpen: false, reportHtml: '', reportLoading: false, reportError: '',
       collectOpen: false, receiveOpen: false, rejectOpen: false, sampleEditOpen: false,
@@ -352,6 +376,8 @@ export default {
     resultedIds () { return this.tests.filter(t => ['RESULTED', 'NEEDS_REVIEW'].includes(t.status)).map(t => t.id); },
     currentEmployeeId () { return this.$store.state.context.employeeId; },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
+    canReroute () { return getOperationAccessLevel(this.$store.state.context.rights, 'OrderReroute') > 0; },
+    movableTests () { return this.tests.filter(t => ['PENDING', 'RERUN'].includes(t.status) && !t.performerId); },
     visibleTestColumns () { return this.canReadResults ? this.testColumns : this.testColumns.filter(c => !['value', 'reference', 'flag', 'delta', 'actions'].includes(c.name)); }
   },
   watch: {
@@ -467,6 +493,24 @@ export default {
         default:
           await this.runAction(() => this.$api.orderTransition(this.order.id, code), `Дію ${code} виконано`);
       }
+    },
+    async openAnalyzerReroute (t) {
+      this.arTest = t; this.arAnalyzerId = null; this.arReason = ''; this.arOptions = []; this.arOpen = true; this.arLoading = true;
+      try {
+        const probe = t || this.movableTests[0];
+        const res = await this.$api.analyzerCandidates(probe.id);
+        this.arOptions = ((res && res.candidates) || []).filter(c => !c.current).map(c => ({ value: c.analyzerId, label: `${c.name} · черга ${c.queue}${c.available ? '' : ' · недоступний: ' + c.reason}`, disable: !c.available }));
+      } catch (e) { this.notifyError(e); } finally { this.arLoading = false; }
+    },
+    async doAnalyzerReroute () {
+      const ids = this.arTest ? [this.arTest.id] : null;
+      await this.runAction(async () => {
+        const res = await this.$api.rerouteOrder(this.order.id, this.arAnalyzerId, this.arReason.trim(), ids);
+        const sk = (res && res.skipped) || [];
+        if (sk.length) this.$q.notify({ type: 'warning', message: `Перенаправлено: ${(res.moved || []).length}; не перенесено: ${sk.map(s => s.testCode + ' — ' + s.reason).join('; ')}`, timeout: 7000 });
+        else this.notifyOk(`Перенаправлено на ${res.analyzer}: ${(res.moved || []).length}`);
+      });
+      this.arOpen = false;
     },
     async runAction (fn, successMessage) {
       this.acting = true;

@@ -3,6 +3,89 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MedLink.LIS.Api.Data.Entities;
 
+public static class ReferralContexts
+{
+    public const string Ambulatory = "AMBULATORY", Inpatient = "INPATIENT";
+    public static readonly string[] All = { Ambulatory, Inpatient };
+    public static string Label(string? c) => c switch { Ambulatory => "Амбулаторія", Inpatient => "Стаціонар", _ => "—" };
+}
+
+public static class ReferralSources
+{
+    public const string Inpatient = "INPATIENT", Polyclinic = "POLYCLINIC", Ehealth = "EHEALTH", Partner = "PARTNER", Other = "OTHER";
+    public static readonly string[] All = { Inpatient, Polyclinic, Ehealth, Partner, Other };
+    public static string Label(string s) => s switch
+    {
+        Inpatient => "Стаціонар", Polyclinic => "Поліклініка", Ehealth => "Е-направлення ЄСОЗ", Partner => "Клініка-партнер", _ => "Інше"
+    };
+
+    public static string Of(LabOrder o) =>
+        o.ReferralType == ReferralTypes.Ehealth ? Ehealth
+        : o.ReferralType == ReferralTypes.ExternalClinic ? Partner
+        : o.ReferralContext == ReferralContexts.Inpatient ? Inpatient
+        : o.ReferralType == ReferralTypes.Internal ? Polyclinic
+        : Other;
+}
+
+public static class SelectionModes
+{
+    public const string Fixed = "FIXED", Selectable = "SELECTABLE", SelectableAny = "SELECTABLE_ANY";
+    public static readonly string[] All = { Fixed, Selectable, SelectableAny };
+    public static string Label(string m) => m switch
+    {
+        Fixed => "Фіксований склад", Selectable => "Лікар обирає (є обов'язкові)", _ => "Лікар обирає довільно"
+    };
+}
+
+public static class SelectionSources
+{
+    public const string ReferringDoctor = "REFERRING_DOCTOR", Registrar = "REGISTRAR", LabDoctor = "LAB_DOCTOR", Fixed = "FIXED";
+}
+
+public static class Readiness
+{
+    public const string Unmapped = "UNMAPPED", NoEquipment = "NO_EQUIPMENT", Partial = "PARTIAL", Ready = "READY";
+    public static string Label(string r) => r switch
+    {
+        Unmapped => "Не співставлено", NoEquipment => "Немає обладнання", Partial => "Частково", _ => "Готово"
+    };
+}
+
+public static class RoutingStatuses
+{
+    public const string Proposed = "PROPOSED", Routed = "ROUTED", NoEquipment = "NO_EQUIPMENT", SendOut = "SENDOUT", Manual = "MANUAL";
+}
+
+public static class RoutingEvents
+{
+    public const string Propose = "PROPOSE", Change = "CHANGE", Confirm = "CONFIRM", Reroute = "REROUTE", Route = "ROUTE";
+}
+
+public static class MisEvents
+{
+    public const string Received = "RECEIVED", Collected = "COLLECTED", ResultReady = "RESULT_READY", Completed = "COMPLETED", Cancelled = "CANCELLED",
+        CriticalResult = "CRITICAL_RESULT", ItemIndicatorsChanged = "ITEM_INDICATORS_CHANGED", CatalogChanged = "CATALOG_CHANGED",
+        Rejected = "REJECTED", Query = "QUERY", StageChanged = "STAGE_CHANGED", AdditionalStudyOrdered = "ADDITIONAL_STUDY_ORDERED",
+        ResultPreliminary = "RESULT_PRELIMINARY", ResultFinal = "RESULT_FINAL", Addendum = "ADDENDUM";
+
+    public static string Label(string e) => e switch
+    {
+        Received => "Прийнято в роботу", Collected => "Матеріал отримано", ResultReady => "Результат готовий", Completed => "Направлення виконано", Cancelled => "Скасовано",
+        CriticalResult => "Критичний результат", ItemIndicatorsChanged => "Змінено показники", CatalogChanged => "Змінено каталог", Rejected => "Відхилено", Query => "Запит лікаря",
+        StageChanged => "Змінено етап", AdditionalStudyOrdered => "Призначено додаткове дослідження", ResultPreliminary => "Попередній результат", ResultFinal => "Остаточний результат", Addendum => "Доповнення", _ => e
+    };
+}
+
+public static class AnalyzerKinds
+{
+    public const string Analyzer = "ANALYZER", Manual = "MANUAL";
+}
+
+public static class AnalyzerServiceStatuses
+{
+    public const string Active = "ACTIVE", Maintenance = "MAINTENANCE", Retired = "RETIRED";
+}
+
 [Table("lab_ehealth_intervention")]
 public class LabEhealthIntervention : TenantEntity
 {
@@ -21,15 +104,16 @@ public class LabInterventionMap : TenantEntity
 {
     [MaxLength(64)] public string InterventionId { get; set; } = "";
     [MaxLength(64)] public string? ProfileId { get; set; }
-    [MaxLength(16)] public string IndicatorSelectionMode { get; set; } = "SELECTABLE";
+    [MaxLength(16)] public string IndicatorSelectionMode { get; set; } = SelectionModes.Selectable;
     public int MinSelected { get; set; } = 1;
-    [MaxLength(16)] public string Readiness { get; set; } = "UNMAPPED";
+    [MaxLength(16)] public string Readiness { get; set; } = Entities.Readiness.Unmapped;
     public bool IsPathology { get; set; }
     public bool IsActive { get; set; } = true;
     [MaxLength(512)] public string? Note { get; set; }
 
     [ForeignKey(nameof(InterventionId))] public LabEhealthIntervention? Intervention { get; set; }
     [ForeignKey(nameof(ProfileId))] public LabTestProfile? Profile { get; set; }
+    public List<LabInterventionMapTest> Tests { get; set; } = new();
 }
 
 [Table("lab_intervention_map_test")]
@@ -68,8 +152,8 @@ public class LabOrderItem : TenantEntity
     [MaxLength(64)] public string? InterventionCode { get; set; }
     [MaxLength(512)] public string? InterventionName { get; set; }
     [MaxLength(64)] public string? ProfileId { get; set; }
-    [MaxLength(32)] public string SelectionSource { get; set; } = "REFERRING_DOCTOR";
-    [MaxLength(16)] public string SelectionMode { get; set; } = "SELECTABLE";
+    [MaxLength(32)] public string SelectionSource { get; set; } = SelectionSources.ReferringDoctor;
+    [MaxLength(16)] public string SelectionMode { get; set; } = SelectionModes.Selectable;
     [MaxLength(16)] public string Status { get; set; } = "ACTIVE";
     [MaxLength(64)] public string? EhealthServiceRequestId { get; set; }
     public int? PackageItemNo { get; set; }
@@ -80,6 +164,7 @@ public class LabOrderItem : TenantEntity
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
     [ForeignKey(nameof(InterventionId))] public LabEhealthIntervention? Intervention { get; set; }
     [ForeignKey(nameof(ProfileId))] public LabTestProfile? Profile { get; set; }
+    public List<LabOrderItemIndicator> Indicators { get; set; } = new();
 }
 
 [Table("lab_order_item_indicator")]

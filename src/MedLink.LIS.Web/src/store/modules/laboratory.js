@@ -47,14 +47,17 @@ const mutations = {
 };
 
 const actions = {
-  async refreshStatus ({ commit }) {
+  async refreshStatus ({ commit, rootGetters }) {
     commit('SET_REFRESHING', true);
+    const modules = rootGetters['context/modules'];
+    const qcOn = !modules || modules.qc !== false;
     const results = await Promise.allSettled([
       labApi.worklistSummary(),
       labApi.getConnectors(),
       labApi.getAnalyzers(),
-      labApi.qcLockouts(true)
+      qcOn ? labApi.qcLockouts(true) : Promise.reject(new Error('skipped'))
     ]);
+    if (!qcOn) commit('SET_LOCKOUTS', []);
     if (results[0].status === 'fulfilled') commit('SET_SUMMARY', results[0].value);
     if (results[1].status === 'fulfilled') commit('SET_CONNECTORS', results[1].value);
     if (results[2].status === 'fulfilled') commit('SET_ANALYZERS', results[2].value);

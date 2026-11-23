@@ -137,6 +137,7 @@ public class LabOrder : TenantEntity
     [ForeignKey(nameof(DoctorId))] public OrgEmployee? Doctor { get; set; }
     [ForeignKey(nameof(DepartmentId))] public TnDivision? Department { get; set; }
     [ForeignKey(nameof(EhealthReferralId))] public EheIncomingMedicalReferral? Referral { get; set; }
+    public List<LabOrderItem> Items { get; set; } = new();
     public List<LabOrderSample> Samples { get; set; } = new();
     public List<LabOrderTest> Tests { get; set; } = new();
 }

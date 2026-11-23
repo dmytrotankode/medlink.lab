@@ -1,6 +1,6 @@
 <template>
   <div class="order-actions-bar row items-center q-gutter-xs" data-testid="orderActions">
-    <template v-for="code in visibleCodes">
+    <template v-for="code in barCodes">
       <q-btn
         :key="code"
         :color="meta(code).color"
@@ -24,6 +24,22 @@
         </q-tooltip>
       </q-btn>
     </template>
+    <q-btn
+      v-if="simplifiedDone && isAllowed('VERIFY')"
+      color="green-8" icon="task_alt" label="Виконано" :disable="busy" unelevated no-caps
+      data-testid="action-DONE" data-allowed="1"
+      @click="$emit('action', 'VERIFY')"
+    >
+      <q-tooltip><b>Виконано</b><br><span>Показники готові: результат одразу бачить лікар</span></q-tooltip>
+    </q-btn>
+    <q-btn-dropdown v-if="moreCodes.length" flat dense no-caps color="grey-8" label="Ще" data-testid="orderActionsMore">
+      <q-list dense>
+        <q-item v-for="code in moreCodes" :key="code" v-close-popup clickable :disable="busy" :data-testid="`action-${code}`" @click="$emit('action', code)">
+          <q-item-section avatar><q-icon :name="meta(code).icon" :color="meta(code).color" /></q-item-section>
+          <q-item-section>{{ meta(code).label }}</q-item-section>
+        </q-item>
+      </q-list>
+    </q-btn-dropdown>
     <q-badge v-if="source === 'local'" outline color="grey-6" class="q-ml-sm" title="API не повернуло allowedActions — використано локальні правила за статусом">правила: локальні</q-badge>
   </div>
 </template>
@@ -45,7 +61,10 @@ export default {
     only: { type: Array, default: null }
   },
   computed: {
-    ...mapState('context', ['rights']),
+    ...mapState('context', ['rights', 'clinic']),
+    simplifiedDone () { return !!(this.clinic && this.clinic.simplifiedProcess) && !this.dense && !this.only; },
+    barCodes () { return this.simplifiedDone ? this.visibleCodes.filter(c => ['COLLECT', 'RECEIVE', 'ENTER_RESULT'].includes(c)) : this.visibleCodes; },
+    moreCodes () { return this.simplifiedDone ? this.visibleCodes.filter(c => !this.barCodes.includes(c) && this.isAllowed(c)) : []; },
     visibleCodes () {
       const codes = this.only || ACTION_ORDER;
       return codes.filter(c => ORDER_ACTIONS[c] && this.accessLevel(c) > 0);

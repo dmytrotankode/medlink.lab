@@ -1,6 +1,7 @@
 // Робочий лист, результати, панічні дзвінки, незв'язані результати, батчі; ВКЯ (Вестгард, Леві-Дженнінгс, lockout)
 using Core.Security;
 using MedLink.LIS.Api.Data.Helpers;
+using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Api.Services;
@@ -127,6 +128,7 @@ public sealed class WorklistController : LisControllerBase
 
 public sealed class LinkRequest { public string OrderTestId { get; set; } = ""; }
 
+[LabModule(LabModules.Qc)]
 public sealed class QcController : LisControllerBase
 {
     private readonly QcService _qc;

@@ -289,6 +289,15 @@ public static class ApplicationOperations
     [Display(Name = "Імпорт довідника", Description = "Імпорт довідника")]
     public static readonly string DictionaryImport = "Імпорт довідника";
 
+    [Display(Name = "Перегляд довідників: експорт, перерахунок одиниць, перевірка формул", Description = "Перегляд довідників: експорт, перерахунок одиниць, перевірка формул")]
+    public static readonly string DictionariesRead = "Перегляд довідників: експорт, перерахунок одиниць, перевірка формул";
+
+    [Display(Name = "Створення запису спільного системного довідника", Description = "Створення запису спільного системного довідника")]
+    public static readonly string SharedDictionaryEntryCreate = "Створення запису спільного системного довідника";
+
+    [Display(Name = "Редагування запису спільного системного довідника", Description = "Редагування запису спільного системного довідника")]
+    public static readonly string SharedDictionaryEntryUpdate = "Редагування запису спільного системного довідника";
+
     [Display(Name = "Збереження співробітника", Description = "Збереження співробітника")]
     public static readonly string EmployeeSave = "Збереження співробітника";
 
@@ -409,6 +418,15 @@ public static class ApplicationOperations
     [Display(Name = "Зміна налаштувань лабораторії", Description = "Зміна налаштувань лабораторії")]
     public static readonly string LabSettingsUpdate = "Зміна налаштувань лабораторії";
 
+    [Display(Name = "Перегляд профілів налаштувань клініки", Description = "Перегляд профілів налаштувань клініки")]
+    public static readonly string ClinicProfilesRead = "Перегляд профілів налаштувань клініки";
+
+    [Display(Name = "Налаштування клініки: Застосувати профіль", Description = "Налаштування клініки: Застосувати профіль")]
+    public static readonly string ClinicProfileApply = "Налаштування клініки: Застосувати профіль";
+
+    [Display(Name = "Перегляд поточного тенанта", Description = "Перегляд поточного тенанта")]
+    public static readonly string TenantContextRead = "Перегляд поточного тенанта";
+
     [Display(Name = "Зміна нумератора", Description = "Зміна нумератора")]
     public static readonly string NumeratorUpdate = "Зміна нумератора";
 
@@ -459,6 +477,78 @@ public static class ApplicationOperations
 
     [Display(Name = "Перегляд звітів", Description = "Перегляд звітів")]
     public static readonly string ReportsRead = "Перегляд звітів";
+
+    [Display(Name = "Перегляд інтервенцій, співставлень і послуг обладнання", Description = "Перегляд інтервенцій, співставлень і послуг обладнання")]
+    public static readonly string MisCatalogRead = "Перегляд інтервенцій, співставлень і послуг обладнання";
+
+    [Display(Name = "Інтервенції ЕСОЗ: Синхронізувати", Description = "Інтервенції ЕСОЗ: Синхронізувати")]
+    public static readonly string InterventionsSync = "Інтервенції ЕСОЗ: Синхронізувати";
+
+    [Display(Name = "Співставлення інтервенції: Зберегти", Description = "Співставлення інтервенції: Зберегти")]
+    public static readonly string InterventionMapEdit = "Співставлення інтервенції: Зберегти";
+
+    [Display(Name = "Співставлення інтервенції: Видалити", Description = "Співставлення інтервенції: Видалити")]
+    public static readonly string InterventionMapDelete = "Співставлення інтервенції: Видалити";
+
+    [Display(Name = "Послуги обладнання: Зберегти", Description = "Послуги обладнання: Зберегти")]
+    public static readonly string AnalyzerServicesEdit = "Послуги обладнання: Зберегти";
+
+    [Display(Name = "Послуги обладнання: Заповнити з показників", Description = "Послуги обладнання: Заповнити з показників")]
+    public static readonly string AnalyzerServicesPrefill = "Послуги обладнання: Заповнити з показників";
+
+    [Display(Name = "Послуга ЕСОЗ × аналізатори: Імпорт CSV", Description = "Послуга ЕСОЗ × аналізатори: Імпорт CSV")]
+    public static readonly string AnalyzerServicesImport = "Послуга ЕСОЗ × аналізатори: Імпорт CSV";
+
+    [Display(Name = "Картка послуги: Зберегти", Description = "Картка послуги: Зберегти")]
+    public static readonly string AnalyzerServiceCardEdit = "Картка послуги: Зберегти";
+
+    [Display(Name = "Перегляд каталогу послуг для МІС", Description = "Перегляд каталогу послуг для МІС")]
+    public static readonly string MisServiceCatalogRead = "Перегляд каталогу послуг для МІС";
+
+    [Display(Name = "Направлення МІС: Прийняти", Description = "Направлення МІС: Прийняти")]
+    public static readonly string MisReferralCreate = "Направлення МІС: Прийняти";
+
+    [Display(Name = "Перегляд направлень МІС", Description = "Перегляд направлень МІС")]
+    public static readonly string MisReferralsRead = "Перегляд направлень МІС";
+
+    [Display(Name = "Направлення МІС: Скасувати", Description = "Направлення МІС: Скасувати")]
+    public static readonly string MisReferralCancel = "Направлення МІС: Скасувати";
+
+    [Display(Name = "Направлення МІС: Змінити обрані показники", Description = "Направлення МІС: Змінити обрані показники")]
+    public static readonly string MisReferralIndicatorsSet = "Направлення МІС: Змінити обрані показники";
+
+    [Display(Name = "Перегляд розподілу направлень", Description = "Перегляд розподілу направлень")]
+    public static readonly string DistributionRead = "Перегляд розподілу направлень";
+
+    [Display(Name = "Розподіл: Змінити прилади", Description = "Розподіл: Змінити прилади")]
+    public static readonly string DistributionChange = "Розподіл: Змінити прилади";
+
+    [Display(Name = "Розподіл: Розподілити автоматично", Description = "Розподіл: Розподілити автоматично")]
+    public static readonly string DistributionAuto = "Розподіл: Розподілити автоматично";
+
+    [Display(Name = "Розподіл: Підтвердити", Description = "Розподіл: Підтвердити")]
+    public static readonly string DistributionConfirm = "Розподіл: Підтвердити";
+
+    [Display(Name = "Перегляд маршрутизації і черг приладів", Description = "Перегляд маршрутизації і черг приладів")]
+    public static readonly string RoutingRead = "Перегляд маршрутизації і черг приладів";
+
+    [Display(Name = "Замовлення: Перенаправити на інший прилад", Description = "Замовлення: Перенаправити на інший прилад")]
+    public static readonly string OrderReroute = "Замовлення: Перенаправити на інший прилад";
+
+    [Display(Name = "Маршрутизація: Попередній перегляд", Description = "Маршрутизація: Попередній перегляд")]
+    public static readonly string RoutingPreview = "Маршрутизація: Попередній перегляд";
+
+    [Display(Name = "Тест: Перенаправити на інший прилад", Description = "Тест: Перенаправити на інший прилад")]
+    public static readonly string OrderTestReroute = "Тест: Перенаправити на інший прилад";
+
+    [Display(Name = "Аналізатор: Переназначити чергу", Description = "Аналізатор: Переназначити чергу")]
+    public static readonly string AnalyzerQueueReroute = "Аналізатор: Переназначити чергу";
+
+    [Display(Name = "Перегляд подій для МІС", Description = "Перегляд подій для МІС")]
+    public static readonly string MisEventsRead = "Перегляд подій для МІС";
+
+    [Display(Name = "Подія для МІС: Повторити доставку", Description = "Подія для МІС: Повторити доставку")]
+    public static readonly string MisEventRetry = "Подія для МІС: Повторити доставку";
 
     static ApplicationOperations()
     {

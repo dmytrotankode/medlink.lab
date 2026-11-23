@@ -88,7 +88,7 @@ Tests and services SHALL have an English name used where a form is printed in En
 - **THEN** test names are the English names
 
 ### Requirement: Biochemistry catalog seed
-A new tenant SHALL get the biochemistry catalog and reference seed (units, conversions, age groups, reasons, tests with norms, blood group tests). (Findings: RDQ-F12)
+A new tenant, and the existing tenant at the first start after this change, SHALL get the biochemistry catalog and reference seed (units, conversions, age groups, reasons, tests with norms, blood group tests). (Findings: RDQ-F12; user's R4)
 
 #### Scenario: New tenant
 - **WHEN** a new tenant is seeded

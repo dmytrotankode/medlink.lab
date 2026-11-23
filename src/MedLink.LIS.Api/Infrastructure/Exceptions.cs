@@ -6,6 +6,7 @@ public class LisException : Exception
     public int StatusCode { get; }
     public string Title { get; }
     public IDictionary<string, string[]>? Errors { get; }
+    public string? Code { get; init; }
 
     public LisException(int statusCode, string title, string detail, IDictionary<string, string[]>? errors = null) : base(detail)
     {

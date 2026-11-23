@@ -21,7 +21,8 @@ public sealed class ContextController : LisControllerBase
     private readonly ICurrentEmployee _current;
     private readonly IRolePolicy _policy;
     private readonly OrgDictionaryService _org;
-    public ContextController(LisDbContext db, ICurrentEmployee current, IRolePolicy policy, OrgDictionaryService org) { _db = db; _current = current; _policy = policy; _org = org; }
+    private readonly IConfiguration _cfg;
+    public ContextController(LisDbContext db, ICurrentEmployee current, IRolePolicy policy, OrgDictionaryService org, IConfiguration cfg) { _db = db; _current = current; _policy = policy; _org = org; _cfg = cfg; }
 
     /// <summary>Поточний співробітник (з обраного профілю) та лабораторія.</summary>
     [HttpGet("context/me")]
@@ -29,6 +30,7 @@ public sealed class ContextController : LisControllerBase
     {
         var emp = await _db.Employees.AsNoTracking().Include(e => e.Department).Include(e => e.PositionType).FirstOrDefaultAsync(e => e.Id == _current.EmployeeId);
         var lab = await _db.LabSettingsAsync();
+        var rules = lab ?? new LabSettings();
         var organization = await _db.Tenants.AsNoTracking().Where(o => o.Id == _db.CurrentTenantId).Select(o => new { o.Id, name = o.Name }).FirstOrDefaultAsync();
         return Ok(new
         {
@@ -36,8 +38,19 @@ public sealed class ContextController : LisControllerBase
             organization,
             requestedEmployeeId = _current.EmployeeId, isResolved = _current.IsResolved,
             lab = lab == null ? null : new { lab.Name, lab.Edrpou, lab.Address, lab.Phone, lab.Email, lab.LicenseNumber, lab.DirectorName, lab.WorkingHours, lab.PanicPhone },
+            clinic = new { modules = LabModules.Map(rules), rules.RequireDoctorVerification, rules.LockClosedOrders, rules.SimplifiedProcess, rules.ResultAcceptWindowDays, rules.RequireCollectChecklist, rules.ClinicProfile },
+            shellHints = ShellHintsEnabled(),
             roles = LabRoles.All, assignableRoles = _org.AssignableRoles(), stateMachine = new { order = LisStateMachine.Describe(LisEntities.Order), sample = LisStateMachine.Describe(LisEntities.Sample), orderTest = LisStateMachine.Describe(LisEntities.OrderTest), manifest = LisStateMachine.Describe(LisEntities.Manifest), culture = LisStateMachine.Describe(LisEntities.Culture), connector = LisStateMachine.Describe(LisEntities.Connector) }
         });
+    }
+
+    private bool ShellHintsEnabled()
+    {
+        var raw = Environment.GetEnvironmentVariable("LIS_SHELL_HINTS");
+        if (string.IsNullOrWhiteSpace(raw)) raw = _cfg["Lab:ShellHints"];
+        if (string.IsNullOrWhiteSpace(raw)) return true;
+        var v = raw.Trim().ToLowerInvariant();
+        return !(v is "0" or "false" or "off" or "no" or "ні");
     }
 
     /// <summary>Співробітники для перемикача «Працюю як…».</summary>
@@ -78,13 +91,35 @@ public sealed class DictionariesController : LisControllerBase
     /// <summary>Імпорт довідника (JSON-масив або CSV у тілі як text) з попереднім переглядом ?dryRun=true.</summary>
     [HttpPost("dictionaries/import")]
     [OperationRight(nameof(ApplicationOperations.DictionaryImport))]
-    [Consumes("application/json", "text/plain", "text/csv")]
-    public async Task<IActionResult> Import([FromQuery] string name, [FromQuery] bool dryRun = true)
+    [Consumes("application/json", "text/plain", "text/csv", "multipart/form-data")]
+    [RequestSizeLimit(20_000_000)]
+    public async Task<IActionResult> Import([FromQuery] string? name, [FromQuery] bool dryRun = true)
     {
-        using var reader = new StreamReader(Request.Body);
-        var content = await reader.ReadToEndAsync();
+        string content;
+        if (Request.HasFormContentType)
+        {
+            var form = await Request.ReadFormAsync();
+            if (string.IsNullOrWhiteSpace(name)) name = form["dictionary"].ToString();
+            var file = form.Files.FirstOrDefault() ?? throw new ValidationException("Файл не передано (поле form-data «file»)");
+            using var fr = new StreamReader(file.OpenReadStream());
+            content = await fr.ReadToEndAsync();
+        }
+        else
+        {
+            using var reader = new StreamReader(Request.Body);
+            content = await reader.ReadToEndAsync();
+        }
+        if (string.IsNullOrWhiteSpace(name)) throw ValidationException.Field("name", "Вкажіть довідник (параметр name)");
         if (string.IsNullOrWhiteSpace(content)) throw new ValidationException("Порожнє тіло запиту");
         return Ok(await _dict.ImportAsync(name, content, dryRun));
+    }
+
+    [HttpGet("dictionaries/{name}/export")]
+    [OperationRight(nameof(ApplicationOperations.DictionariesRead))]
+    public async Task<IActionResult> Export(string name, [FromQuery] string format = "csv", [FromQuery] bool? isActive = null, [FromQuery] string? search = null)
+    {
+        var (bytes, type, file) = await _dict.ExportAsync(name, format, isActive, search);
+        return File(bytes, type, file);
     }
 
     /// <summary>У яких профілях використовується тест.</summary>
@@ -167,7 +202,7 @@ public sealed class NormsController : LisControllerBase
         if (!new[] { LayerTypes.Baseline, LayerTypes.Demographic, LayerTypes.ClinicalIcd10, LayerTypes.MenstrualPhase, LayerTypes.Pregnancy }.Contains(layer.LayerType)) throw ValidationException.Field("layerType", "BASELINE|DEMOGRAPHIC|CLINICAL_ICD10|MENSTRUAL_PHASE|PREGNANCY");
         if (layer.PriorityOrder <= 0) layer.PriorityOrder = LayerTypes.DefaultPriority(layer.LayerType);
         layer.TestId = test.Id;
-        layer.Unit ??= test.Unit;
+        await UnitCatalog.SyncLayerAsync(_db, layer, test);
         var existing = string.IsNullOrWhiteSpace(layer.Id) ? null : await _db.ReferenceLayers.FirstOrDefaultAsync(l => l.Id == layer.Id);
         if (existing == null)
         {

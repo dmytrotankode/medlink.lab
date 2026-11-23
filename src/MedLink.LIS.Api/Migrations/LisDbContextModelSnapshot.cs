@@ -2442,6 +2442,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("record_state");
 
+                    b.Property<bool>("RequiresDilution")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_dilution");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -3514,14 +3518,8 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_lab_conclusion_template");
 
-                    b.HasIndex("ServiceCatalogServiceId")
-                        .HasDatabaseName("ix_lab_conclusion_template_service_catalog_service_id");
-
                     b.HasIndex("TenantId", "Code")
                         .HasDatabaseName("ix_lab_conclusion_template_tenant_id_code");
-
-                    b.HasIndex("TenantId", "ServiceCatalogServiceId")
-                        .HasDatabaseName("ix_lab_conclusion_template_tenant_id_service_catalog_service_id");
 
                     b.ToTable("lab_conclusion_template");
                 });
@@ -12119,6 +12117,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("record_state");
 
+                    b.Property<string>("Source")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("source");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -13530,6 +13533,34 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_section_journal_entry");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabSeedMarker", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Code")
+                        .HasColumnType("uuid")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("AppliedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("applied_on");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("note");
+
+                    b.HasKey("TenantId", "Code")
+                        .HasName("pk_lab_seed_marker");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_lab_seed_marker_tenant_id");
+
+                    b.ToTable("lab_seed_marker");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabSendOut", b =>
                 {
                     b.Property<string>("Id")
@@ -14150,6 +14181,12 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("report_templates_json");
 
+                    b.Property<bool>("RequireCollectChecklist")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_collect_checklist");
+
                     b.Property<bool>("RequireDistributionConfirmation")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -14197,6 +14234,12 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(24)")
                         .HasDefaultValue("PRIORITY_THEN_LOAD")
                         .HasColumnName("routing_strategy");
+
+                    b.Property<bool>("SimplifiedProcess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("simplified_process");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -15072,6 +15115,12 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("integer")
                         .HasColumnName("display_order");
+
+                    b.Property<bool>("IsDefaultSelected")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_default_selected");
 
                     b.Property<bool>("IsRequired")
                         .HasColumnType("boolean")
@@ -17873,16 +17922,6 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Register");
                 });
 
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabConclusionTemplate", b =>
-                {
-                    b.HasOne("MedLink.LIS.Api.Data.Entities.EheServiceCatalogService", "ServiceCatalogService")
-                        .WithMany()
-                        .HasForeignKey("ServiceCatalogServiceId")
-                        .HasConstraintName("fk_lab_conclusion_template_service_catalog_service_id");
-
-                    b.Navigation("ServiceCatalogService");
-                });
-
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabCourierCheckpoint", b =>
                 {
                     b.HasOne("MedLink.LIS.Api.Data.Entities.TnDivision", "Department")
@@ -18052,7 +18091,7 @@ namespace MedLink.LIS.Api.Migrations
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabInterventionMapTest", b =>
                 {
                     b.HasOne("MedLink.LIS.Api.Data.Entities.LabInterventionMap", "Map")
-                        .WithMany()
+                        .WithMany("Tests")
                         .HasForeignKey("MapId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
@@ -18205,7 +18244,7 @@ namespace MedLink.LIS.Api.Migrations
                         .HasConstraintName("fk_lab_order_item_intervention_id");
 
                     b.HasOne("MedLink.LIS.Api.Data.Entities.LabOrder", "Order")
-                        .WithMany()
+                        .WithMany("Items")
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
@@ -18226,7 +18265,7 @@ namespace MedLink.LIS.Api.Migrations
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderItemIndicator", b =>
                 {
                     b.HasOne("MedLink.LIS.Api.Data.Entities.LabOrderItem", "Item")
-                        .WithMany()
+                        .WithMany("Indicators")
                         .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
@@ -19360,6 +19399,11 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Isolates");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabInterventionMap", b =>
+                {
+                    b.Navigation("Tests");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabIsolate", b =>
                 {
                     b.Navigation("Susceptibilities");
@@ -19369,9 +19413,16 @@ namespace MedLink.LIS.Api.Migrations
                 {
                     b.Navigation("Charges");
 
+                    b.Navigation("Items");
+
                     b.Navigation("Samples");
 
                     b.Navigation("Tests");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderItem", b =>
+                {
+                    b.Navigation("Indicators");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderTest", b =>

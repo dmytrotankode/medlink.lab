@@ -48,8 +48,8 @@ public class TubeBarcodeGeneratorTests
     public void Invalid_barcodes_are_rejected()
     {
         Assert.False(TubeBarcodeGenerator.IsValid("10000015"));
-        Assert.False(TubeBarcodeGenerator.IsValid("1234"));
-        Assert.False(TubeBarcodeGenerator.IsValid("ABCDEFGH"));
+        Assert.False(TubeBarcodeGenerator.IsValid("1000000015"));
+        Assert.False(TubeBarcodeGenerator.IsValid("ABC#DEFG"));
     }
 }
 

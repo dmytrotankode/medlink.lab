@@ -126,6 +126,9 @@ public static class DbContextExtensions
         await db.ReferralCategories.AsNoTracking().Where(c => c.Code == code).Select(c => c.Id).SingleOrDefaultAsync()
         ?? throw new InvalidOperationException($"ehe_medical_referral_category {code} не знайдено");
 
+    public static async Task<int> NextIdentityIdAsync(this LisDbContext db, string table) =>
+        await db.Database.SqlQueryRaw<int>("SELECT nextval(pg_get_serial_sequence({0}, 'id'))::int AS \"Value\"", table).SingleAsync();
+
     private static Task SetLocalAsync(LisDbContext db, string setting, string value, CancellationToken ct) =>
         db.Database.ExecuteSqlRawAsync("SELECT set_config({0}, {1}, true)", new object[] { setting, value }, ct);
 

@@ -13,8 +13,8 @@
         <router-link :to="tile.to" style="text-decoration: none">
           <div class="kpi-tile" :class="tile.cls">
             <div class="kpi-tile__label">{{ tile.label }}</div>
-            <div class="kpi-tile__value">{{ tile.value }}</div>
-            <div class="kpi-tile__hint">{{ tile.hint }}</div>
+            <div class="kpi-tile__value">{{ loaded ? tile.value : '—' }}</div>
+            <div class="kpi-tile__hint">{{ loaded ? tile.hint : '' }}</div>
           </div>
         </router-link>
       </div>
@@ -100,6 +100,7 @@
               </q-item-section>
             </q-item>
           </q-list>
+          <loading-block v-else-if="!loaded" />
           <empty-state v-else title="Активних блокувань немає" icon="lock_open" hint="Усі аналізатори в контролі" />
         </div>
       </div>
@@ -131,6 +132,7 @@
               </q-item-section>
             </q-item>
           </q-list>
+          <loading-block v-else-if="!loaded" />
           <empty-state v-else title="Коннектори не налаштовані" icon="router" hint="Створіть інсталяцію коннектора та додайте аналізатори" />
         </div>
       </div>
@@ -165,6 +167,7 @@
               </div>
             </div>
           </div>
+          <loading-block v-else-if="!loaded" />
           <empty-state v-else title="Даних TAT ще немає" icon="timer_off" />
         </div>
       </div>
@@ -200,6 +203,7 @@ export default {
       citoOrders: [],
       panicPending: [],
       tat: null,
+      loaded: false,
       citoColumns: [
         { name: 'orderNumber', label: '№', field: 'orderNumber', align: 'left' },
         { name: 'patient', label: 'Пацієнт', field: r => (r.patient && (r.patient.fullName || `${r.patient.lastName || ''} ${r.patient.firstName || ''}`)) || r.patientName || '—', align: 'left' },
@@ -231,7 +235,8 @@ export default {
         { key: 'panic', label: 'Паніка', value: s.panic || 0, hint: 'критичних без дзвінка', cls: 'kpi-tile--negative', to: { name: 'lab-validation', query: { tab: 'panic' } } },
         { key: 'cito', label: 'CITO', value: s.cito || 0, hint: 'термінових замовлень', cls: 'kpi-tile--negative', to: { name: 'lab-orders', query: { cito: 'true' } } },
         { key: 'auto', label: 'Автоверифіковано', value: s.autoVerifiedToday || 0, hint: 'сьогодні', cls: 'kpi-tile--positive', to: { name: 'lab-workstation', query: { status: 'AUTO_VERIFIED' } } },
-        { key: 'lock', label: 'Lockout ВКЯ', value: this.lockouts.length, hint: 'активних блокувань', cls: 'kpi-tile--warning', to: { name: 'lab-qc', query: { tab: 'lockouts' } } }
+        { key: 'lock', label: 'Lockout ВКЯ', value: this.lockouts.length, hint: 'активних блокувань', cls: 'kpi-tile--warning', to: { name: 'lab-qc', query: { tab: 'lockouts' } } },
+        { key: 'dist', label: 'Направлення МІС до розподілу', value: s.distributionPending || 0, hint: 'направлень чекають розподілу', cls: 'kpi-tile--warning', to: { name: 'lab-incoming-referrals' } }
       ];
       return this.canReadResults ? tiles : tiles.filter(t => !['pending', 'review', 'panic', 'auto'].includes(t.key));
     }
@@ -255,6 +260,7 @@ export default {
       const failed = results.find(r => r.status === 'rejected');
       if (failed && !this.apiOffline) this.apiError = failed.reason.userMessage || 'Частину даних не вдалося завантажити';
       this.loading = false;
+      this.loaded = true;
     },
     analyzerName (id) {
       const a = this.analyzers.find(x => x.id === id);

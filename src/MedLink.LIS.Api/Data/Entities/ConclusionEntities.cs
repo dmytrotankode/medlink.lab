@@ -12,8 +12,6 @@ public class LabConclusionTemplate : TenantEntity
     [MaxLength(64)] public string? ProfileId { get; set; }
     [MaxLength(64)] public string? ServiceCatalogServiceId { get; set; }
     public bool IsActive { get; set; } = true;
-
-    [ForeignKey(nameof(ServiceCatalogServiceId))] public EheServiceCatalogService? ServiceCatalogService { get; set; }
 }
 
 [Table("lab_report_conclusion")]

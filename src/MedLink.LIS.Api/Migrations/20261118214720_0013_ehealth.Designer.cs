@@ -3338,14 +3338,8 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_lab_conclusion_template");
 
-                    b.HasIndex("ServiceCatalogServiceId")
-                        .HasDatabaseName("ix_lab_conclusion_template_service_catalog_service_id");
-
                     b.HasIndex("TenantId", "Code")
                         .HasDatabaseName("ix_lab_conclusion_template_tenant_id_code");
-
-                    b.HasIndex("TenantId", "ServiceCatalogServiceId")
-                        .HasDatabaseName("ix_lab_conclusion_template_tenant_id_service_catalog_service_id");
 
                     b.ToTable("lab_conclusion_template");
                 });
@@ -14215,16 +14209,6 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Analyzer");
 
                     b.Navigation("ReagentLot");
-                });
-
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabConclusionTemplate", b =>
-                {
-                    b.HasOne("MedLink.LIS.Api.Data.Entities.EheServiceCatalogService", "ServiceCatalogService")
-                        .WithMany()
-                        .HasForeignKey("ServiceCatalogServiceId")
-                        .HasConstraintName("fk_lab_conclusion_template_service_catalog_service_id");
-
-                    b.Navigation("ServiceCatalogService");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabCourierCheckpoint", b =>

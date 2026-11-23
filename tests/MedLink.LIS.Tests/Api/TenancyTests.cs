@@ -23,6 +23,9 @@ public class TenancyTests
     private readonly LisApiFactory _f;
     public TenancyTests(LisApiFactory f) => _f = f;
 
+    private static readonly string[] SharedSystemDictionaries = { "lab_analyzer_type", "lab_antibiotic", "lab_biomaterial_type", "lab_method_type", "lab_micro_organism", "lab_tube_type" };
+    private static readonly string SharedSystemDictionaryList = string.Join(", ", SharedSystemDictionaries.Select(t => $"'{t}'"));
+
     private static async Task<JsonNode> Json(HttpResponseMessage r)
     {
         var text = await r.Content.ReadAsStringAsync();
@@ -101,13 +104,13 @@ public class TenancyTests
         await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
         await connection.OpenAsync();
         Assert.Equal(new[] { "False" }, await ReadStringsAsync(connection, "SELECT rolbypassrls FROM pg_roles WHERE rolname = 'lab_app'"));
-        Assert.Empty(await ReadStringsAsync(connection, """
+        Assert.Empty(await ReadStringsAsync(connection, $"""
             SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'public' AND c.relkind = 'r'
+            WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT IN ({SharedSystemDictionaryList})
               AND (c.relname = 'tn_tenant' OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
               AND NOT (c.relrowsecurity AND c.relforcerowsecurity AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation'))
             """));
-        Assert.Empty(await ReadStringsAsync(connection, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id' AND (data_type <> 'uuid' OR is_nullable <> 'NO')"));
+        Assert.Empty(await ReadStringsAsync(connection, $"SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id' AND (data_type <> 'uuid' OR (is_nullable <> 'NO' AND table_name NOT IN ({SharedSystemDictionaryList})))"));
         Assert.Empty(await ReadStringsAsync(connection, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'organization_id'"));
         Assert.Empty(await ReadStringsAsync(connection, """
             SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -115,6 +118,22 @@ public class TenancyTests
               AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
               AND NOT EXISTS (SELECT 1 FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] WHERE i.indrelid = c.oid AND a.attname = 'tenant_id')
             """));
+    }
+
+    [Fact]
+    public async Task Shared_system_dictionaries_keep_a_nullable_uuid_tenant_column_without_tenant_row_level_security()
+    {
+        await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
+        await connection.OpenAsync();
+        var shared = await ReadStringsAsync(connection, $"""
+            SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+            WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname IN ({SharedSystemDictionaryList})
+              AND format_type(a.atttypid, a.atttypmod) = 'uuid' AND NOT a.attnotnull
+              AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity
+              AND NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation')
+            """);
+        Assert.Equal(SharedSystemDictionaries, shared.OrderBy(t => t, StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
@@ -169,7 +188,7 @@ public class TenancyTests
     public void Every_tenant_scoped_entity_has_a_required_uuid_tenant_column_that_leads_an_index_and_a_query_filter()
     {
         using var db = Context(_f.AppConnectionString);
-        var global = new HashSet<Type> { typeof(CmnEnumRecord), typeof(CmnPerson), typeof(EheServiceCatalogService), typeof(TnTenant), typeof(IdUser), typeof(IdPermission) };
+        var global = new HashSet<Type> { typeof(CmnEnumRecord), typeof(CmnPerson), typeof(EheServiceCatalogService), typeof(TnTenant), typeof(IdUser), typeof(IdPermission), typeof(LabBiomaterialType), typeof(LabTubeType), typeof(LabMethodType), typeof(LabAnalyzerType), typeof(LabMicroOrganism), typeof(LabAntibiotic) };
         var failures = new List<string>();
         foreach (var entity in db.Model.GetEntityTypes().Where(e => e.ClrType.Namespace == typeof(TnTenant).Namespace && e.GetTableName() != null && !e.IsOwned()))
         {

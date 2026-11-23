@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using MedLink.LIS.Core.Barcodes;
 using MedLink.LIS.Core.Contracts;
 
 namespace MedLink.LIS.Core.Protocols.Parsers;
@@ -164,7 +165,7 @@ public sealed class FujiParser : TextParserBase
         if (f.Length < 15) { result.Warnings.Add("Замало полів у записі FUJI"); return; }
         result.Kind = InboundMessageKind.Results;
         var barcode = f[5].Trim();
-        if (barcode.Length > 8) barcode = barcode[..8];
+        barcode = HocoBarcode.Truncate(barcode, 8, cfg.KeepFullBarcode);
         if (barcode.Length == 0) barcode = f[4].Trim();
         result.Barcodes.Add(barcode);
         var measuredAt = ParseDate(f[2].Trim(), f[3].Trim());
@@ -330,7 +331,7 @@ public sealed class GenericKeyValueParser : TextParserBase
             var tokens = flat[(bcIdx + "Barcode".Length)..].Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length == 0) { result.Warnings.Add("Barcode без значення"); return; }
             var barcode = tokens[0].Trim(':');
-            if (barcode.Length > 8 && barcode.All(char.IsDigit)) barcode = barcode[..8];
+            if (barcode.All(char.IsDigit)) barcode = HocoBarcode.Truncate(barcode, 8, cfg.KeepFullBarcode);
             result.Kind = InboundMessageKind.Results;
             result.Barcodes.Add(barcode);
             for (int i = 1; i + 1 < tokens.Length; i += 2)
@@ -453,7 +454,7 @@ public sealed class ApotiParser : TextParserBase
         var f = text.Split('|');
         if (f.Length < 10) { result.Warnings.Add("Замало полів APOTI"); return; }
         var barcode = f[1].Trim();
-        if (barcode.Length > 8) barcode = barcode[..8];
+        barcode = HocoBarcode.Truncate(barcode, 8, cfg.KeepFullBarcode);
         result.Kind = InboundMessageKind.Results;
         result.Barcodes.Add(barcode);
         var measured = f.Length > 11 ? Hl7Parser.ParseTimestamp(f[11].Trim()) : null;

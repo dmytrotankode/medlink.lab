@@ -71,7 +71,7 @@
     <verify-result-dialog v-model="verifyOpen" :row="activeRow" @verified="load" />
     <batch-dialog v-model="batchOpen" :items="selected" @created="selected = []" />
     <create-order-dialog v-model="createOpen" @created="onOrderCreated" />
-    <confirm-dialog v-model="rejectOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} (${activeRow.barcode}) буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required @confirm="doReject" />
+    <confirm-dialog v-model="rejectOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} (${activeRow.barcode}) буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
     <confirm-dialog v-model="deleteOpen" title="Видалити результат" :message="`Запис результату ${activeRow.testCode} буде видалено; тест повернеться до PENDING.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDelete" />
     <q-dialog v-model="historyOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
@@ -87,6 +87,7 @@
 <script>
 import { mapState } from 'vuex';
 import apiMixin from '../../../mixins/apiMixin';
+import reasonsMixin from '../../../mixins/reasonsMixin';
 import WorklistTable from './WorklistTable.vue';
 import WorklistDetail from './WorklistDetail.vue';
 import BatchDialog from './BatchDialog.vue';
@@ -98,7 +99,7 @@ import { formatNumber, formatDateTime } from '../../../utils/format';
 
 export default {
   name: 'LabWorkstation',
-  mixins: [apiMixin],
+  mixins: [apiMixin, reasonsMixin],
   components: { WorklistTable, WorklistDetail, BatchDialog, ResultEditorDialog, VerifyResultDialog, CreateOrderDialog },
   data () {
     return {

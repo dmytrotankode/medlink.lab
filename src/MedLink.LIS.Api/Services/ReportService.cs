@@ -4,6 +4,7 @@ using System.Net;
 using System.Text;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Core.Barcodes;
 using MedLink.LIS.Core.Clinical;
@@ -45,6 +46,7 @@ public sealed class ReportService
         public string Variant { get; set; } = "final";
         public bool ShowCitoBadge { get; set; }
         public Dictionary<string, bool> Templates { get; set; } = new();
+        public TimeZoneInfo Zone { get; set; } = LabClock.Zone(null);
     }
 
     public static string NormalizeVariant(string? variant) => (variant ?? "final").Trim().ToLowerInvariant() switch
@@ -75,9 +77,10 @@ public sealed class ReportService
     {
         var order = await _orders.LoadAsync(orderId);
         if (order.Status is OrderStatuses.New or OrderStatuses.Collected or OrderStatuses.InTransit or OrderStatuses.Received)
-            throw new ConflictException($"Бланк недоступний: замовлення {order.OrderNumber} у статусі {order.Status} (немає результатів)");
+            throw new ConflictException($"Бланк недоступний: направлення {order.OrderNumber} має статус «{UkLabels.Status(LisEntities.Order, order.Status)}» (немає результатів)");
         var lab = await _db.LabSettingsAsync() ?? new LabSettings();
         var employees = await _db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
+        var timeZone = await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync();
         var baseUrl = (_config["Lab:PublicBaseUrl"] ?? (host != null ? $"http://{host}" : "http://localhost:5055")).TrimEnd('/');
         var token = order.VerifyToken ?? _state.VerifyToken(order.Id, order.ReleasedAt ?? order.CompletedAt ?? order.OrderDatetime);
         var url = $"{baseUrl}/verify/{token}";
@@ -90,7 +93,7 @@ public sealed class ReportService
         return new ReportModel
         {
             Order = order, Lab = lab, Employees = employees, VerifyUrl = url, QrSvg = templates.TryGetValue("showQr", out var qr) && !qr ? "" : QrSvg.Render(url, 3, 2),
-            IsPreliminary = isPreliminary, Variant = v, ShowCitoBadge = v == "cito" || order.IsUrgentCito, Templates = templates
+            IsPreliminary = isPreliminary, Variant = v, ShowCitoBadge = v == "cito" || order.IsUrgentCito, Templates = templates, Zone = LabClock.Zone(timeZone)
         };
     }
 
@@ -127,10 +130,10 @@ public sealed class ReportService
         sb.Append($"<tr><td><b>Пацієнт:</b></td><td>{H(p?.Caption)}</td></tr><tr><td><b>Дата народження:</b></td><td>{(p?.Birthday?.ToString("dd.MM.yyyy") ?? "—")} ({Age(p, o.OrderDatetime)}), стать: {(p?.Gender == "M" ? "чоловіча" : p?.Gender == "F" ? "жіноча" : "—")}</td></tr>");
         sb.Append($"<tr><td><b>Телефон:</b></td><td>{H(p?.Phone)}</td></tr><tr><td><b>Напрямок:</b></td><td>{H(o.Doctor?.Caption ?? "—")} {(o.Department != null ? "· " + H(o.Department.Name) : "")}</td></tr></table>");
         sb.Append("<table>");
-        sb.Append($"<tr><td><b>Замовлення:</b></td><td>{o.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm}{(o.IsUrgentCito ? " <b style=\"color:#b91c1c\">CITO</b>" : "")}</td></tr>");
+        sb.Append($"<tr><td><b>Замовлення:</b></td><td>{o.OrderDatetime.ToLab(m.Zone):dd.MM.yyyy HH:mm}{(o.IsUrgentCito ? " <b style=\"color:#b91c1c\">CITO</b>" : "")}</td></tr>");
         var collected = o.Samples.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min();
-        sb.Append($"<tr><td><b>Забір матеріалу:</b></td><td>{(collected?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—")}</td></tr>");
-        sb.Append($"<tr><td><b>Видано:</b></td><td>{(o.ReleasedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—")}</td></tr><tr><td><b>Штрихкоди:</b></td><td>{string.Join(", ", o.Samples.Select(s => s.Barcode))}</td></tr></table></div>");
+        sb.Append($"<tr><td><b>Забір матеріалу:</b></td><td>{(collected?.ToLab(m.Zone).ToString("dd.MM.yyyy HH:mm") ?? "—")}</td></tr>");
+        sb.Append($"<tr><td><b>Видано:</b></td><td>{(o.ReleasedAt?.ToLab(m.Zone).ToString("dd.MM.yyyy HH:mm") ?? "—")}</td></tr><tr><td><b>Штрихкоди:</b></td><td>{string.Join(", ", o.Samples.Select(s => s.Barcode))}</td></tr></table></div>");
 
         sb.Append("<table class=\"res\"><tr><th style=\"width:38%\">Показник</th><th>Результат</th><th>Од. вимір.</th><th>Референтні значення</th><th>Прапорець</th><th>Попередній</th></tr>");
         foreach (var grp in VisibleTests(m).OrderBy(t => t.DisplayOrder).GroupBy(t => t.Profile?.Name ?? "Окремі дослідження"))
@@ -141,7 +144,7 @@ public sealed class ReportService
                 var r = t.Result;
                 var val = r == null ? "—" : DtoMapper.FormatValue(r.NumericValue, r.StringValue, t.Test?.DecimalPlaces ?? 2);
                 var cls = r?.Flag ?? "";
-                var prev = r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLocalTime():dd.MM.yy}) {(r.DeltaPercent.HasValue ? $"Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
+                var prev = r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}) {(r.DeltaPercent.HasValue ? $"Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
                 var unverified = r != null && !OrderTestStatuses.VerifiedAny.Contains(t.Status) ? " <span class=\"small\">(не верифіковано)</span>" : "";
                 sb.Append($"<tr><td>{H(t.TestName)}{ExternalMark(t)}{(t.IsReflex ? " <span class=\"small\">(reflex)</span>" : "")}</td><td class=\"{cls}\">{H(val)}{unverified}</td><td>{H(r?.Unit ?? t.Test?.Unit)}</td><td>{H(r?.ReferenceDisplay)}</td><td class=\"{cls}\">{FlagLabel(r?.Flag ?? "")}</td><td class=\"small\">{H(prev)}</td></tr>");
             }
@@ -451,10 +454,10 @@ public sealed class ReportService
                 });
                 r.RelativeItem().Column(cc =>
                 {
-                    cc.Item().Text(t => { t.Span("Замовлення: ").Bold(); t.Span($"{o.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm}{(o.IsUrgentCito ? "  CITO" : "")}"); });
+                    cc.Item().Text(t => { t.Span("Замовлення: ").Bold(); t.Span($"{o.OrderDatetime.ToLab(m.Zone):dd.MM.yyyy HH:mm}{(o.IsUrgentCito ? "  CITO" : "")}"); });
                     var collected = o.Samples.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min();
-                    cc.Item().Text(t => { t.Span("Забір: ").Bold(); t.Span(collected?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—"); });
-                    cc.Item().Text(t => { t.Span("Видано: ").Bold(); t.Span(o.ReleasedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—"); });
+                    cc.Item().Text(t => { t.Span("Забір: ").Bold(); t.Span(collected?.ToLab(m.Zone).ToString("dd.MM.yyyy HH:mm") ?? "—"); });
+                    cc.Item().Text(t => { t.Span("Видано: ").Bold(); t.Span(o.ReleasedAt?.ToLab(m.Zone).ToString("dd.MM.yyyy HH:mm") ?? "—"); });
                     cc.Item().Text(t => { t.Span("Штрихкоди: ").Bold(); t.Span(string.Join(", ", o.Samples.Select(s => s.Barcode))); });
                 });
             });
@@ -477,7 +480,7 @@ public sealed class ReportService
                         var isCrit = ResultFlags.IsCritical(r?.Flag);
                         var isAbn = ResultFlags.IsAbnormal(r?.Flag);
                         var color = isCrit ? "#b91c1c" : isAbn ? "#b45309" : "#212121";
-                        var prev = r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLocalTime():dd.MM.yy}){(r.DeltaPercent.HasValue ? $" Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
+                        var prev = r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}){(r.DeltaPercent.HasValue ? $" Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
                         IContainer Cell() => table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Background(isCrit ? "#fee2e2" : "#ffffff");
                         Cell().Text(t.TestName + ExternalMark(t) + (t.IsReflex ? " (reflex)" : ""));
                         Cell().Text(val).FontColor(color).Bold();

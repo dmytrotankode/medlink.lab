@@ -63,6 +63,8 @@ public class LabSettings : TenantEntity
     public bool LockClosedOrders { get; set; }
     public int ResultAcceptWindowDays { get; set; }
     public bool AcceptLongBarcodes { get; set; }
+    public bool SimplifiedProcess { get; set; }
+    public bool RequireCollectChecklist { get; set; }
     public bool BlockOnExpiredCalibration { get; set; }
     public int CalibrationWarnDays { get; set; } = 7;
     public bool ReagentWriteOff { get; set; }
@@ -122,4 +124,13 @@ public class LabNumerator : ITenantScoped
     [NotMapped] public string? PeriodKey { get; set; }
     public bool ResetByPeriod { get; set; } = true;
     public DateTime? ModifiedOn { get; set; }
+}
+
+[Table("lab_seed_marker")]
+public class LabSeedMarker : ITenantScoped
+{
+    [Key, MaxLength(64)] public string Code { get; set; } = "";
+    public string TenantId { get; set; } = "";
+    public DateTime AppliedOn { get; set; } = DateTime.UtcNow;
+    [MaxLength(256)] public string? Note { get; set; }
 }

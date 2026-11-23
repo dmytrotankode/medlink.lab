@@ -5,7 +5,13 @@
       <div class="col-6 col-md-3"><q-toggle v-model="onlyActive" label="Тільки активні" color="primary" /></div>
       <div class="col-6 col-md-5 row justify-end q-gutter-xs">
         <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-        <q-btn v-if="allowImport" outline dense color="grey-8" icon="upload_file" label="Імпорт" @click="importOpen = true" />
+        <q-btn-dropdown outline dense color="grey-8" icon="download" label="Експорт" no-caps data-testid="dictExport">
+          <q-list dense>
+            <q-item clickable v-close-popup data-testid="dictExportCsv" @click="doExport('csv')"><q-item-section>Таблиця CSV (Excel)</q-item-section></q-item>
+            <q-item clickable v-close-popup data-testid="dictExportJson" @click="doExport('json')"><q-item-section>Файл JSON</q-item-section></q-item>
+          </q-list>
+        </q-btn-dropdown>
+        <q-btn v-if="allowImport && canImport" outline dense color="grey-8" icon="upload_file" label="Імпорт" data-testid="dictImport" @click="openImport" />
         <q-btn v-if="name !== 'employees' || assignableRoles.length" unelevated dense color="primary" icon="add" label="Створити" data-testid="dictCreate" @click="openForm(null)" />
       </div>
     </div>
@@ -21,8 +27,11 @@
             <template v-else-if="props.col.name === 'labRole'">{{ roleLabel(props.value) }}</template>
             <template v-else-if="props.col.name === 'category' && name === 'analyzer-types'">{{ categoryLabel(props.value) }}</template>
             <template v-else-if="typeof props.value === 'boolean'"><q-icon :name="props.value ? 'check_circle' : 'radio_button_unchecked'" :color="props.value ? 'positive' : 'grey-5'" /></template>
+            <template v-else-if="props.col.name === 'testCode' && name === 'unit-conversions'">{{ testWithName(props.value) }}</template>
+            <template v-else-if="name === 'unit-conversions' && (props.col.name === 'factor' || props.col.name === 'offset')">{{ props.value === null || props.value === undefined ? '—' : String(props.value).replace('.', ',') }}</template>
             <template v-else-if="props.col.name.endsWith('Id')">{{ refLabel(props.col.name, props.value) }}</template>
             <template v-else-if="props.col.name === 'itemsCount'">{{ (props.row.items || []).length }}</template>
+            <template v-else-if="props.col.name === 'day'">{{ dayLabel(props.value) }}</template>
             <template v-else-if="selectField(props.col.name)">{{ displayValue(selectField(props.col.name), props.value) }}</template>
             <template v-else>{{ props.value === null || props.value === undefined ? '—' : props.value }}</template>
           </q-td>
@@ -56,12 +65,37 @@
     </q-dialog>
 
     <q-dialog v-model="importOpen">
-      <q-card style="min-width: 520px">
-        <q-card-section class="row items-center bg-primary text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">Імпорт довідника «{{ schema.title }}» (JSON/CSV)</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+      <q-card style="min-width: 640px; max-width: 96vw" data-testid="dictImportDialog">
+        <q-card-section class="row items-center bg-primary text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">Імпорт довідника «{{ schema.title }}»</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
-          <q-file v-model="importFile" outlined dense label="Файл JSON або CSV" accept=".json,.csv" />
-          <div class="row q-gutter-sm"><q-btn outline color="primary" label="Попередній перегляд (dryRun)" :disable="!importFile" :loading="importing" @click="runImport(true)" /><q-btn color="primary" label="Імпортувати" :disable="!importFile || !importPreview" :loading="importing" @click="runImport(false)" /></div>
-          <pre v-if="importPreview" class="mono bg-grey-2 q-pa-sm" style="max-height: 240px; overflow: auto; font-size: 11px">{{ JSON.stringify(importPreview, null, 2) }}</pre>
+          <div class="text-caption text-grey-8">
+            Файл CSV (роздільник «;» або «,», перший рядок — назви колонок) або JSON-масив, до {{ importLimit }} рядків.
+            Записи, що вже є в довіднику, оновлюються; порожні клітинки не змінюють значення. Зразок файлу — кнопка «Експорт».
+          </div>
+          <q-file v-model="importFile" outlined dense label="Файл CSV або JSON" accept=".json,.csv,.txt" data-testid="dictImportFile" @input="importPreview = null"><template v-slot:prepend><q-icon name="attach_file" /></template></q-file>
+          <div class="row q-gutter-sm">
+            <q-btn outline color="primary" label="Попередній перегляд" :disable="!importFile" :loading="importing" data-testid="dictImportPreview" @click="runImport(true)" />
+            <q-btn color="primary" label="Імпортувати" :disable="!importFile || !importPreview || !importPreview.dryRun || (importPreview.create + importPreview.update) === 0" :loading="importing" data-testid="dictImportRun" @click="runImport(false)" />
+          </div>
+          <div v-if="importPreview" data-testid="dictImportReport">
+            <div class="row q-gutter-xs q-mb-xs">
+              <q-badge color="positive" :label="`Буде створено: ${importPreview.create}`" />
+              <q-badge color="primary" :label="`Буде оновлено: ${importPreview.update}`" />
+              <q-badge color="grey-7" :label="`Пропущено: ${importPreview.skip}`" />
+              <q-badge :color="importPreview.error ? 'negative' : 'grey-5'" :label="`З помилками: ${importPreview.error}`" />
+            </div>
+            <div v-if="importPreview.error" class="text-caption text-negative q-mb-xs">Рядки з помилками не будуть імпортовані; решту можна завантажити.</div>
+            <q-markup-table dense flat bordered style="max-height: 280px; overflow: auto">
+              <thead><tr><th class="text-left">Рядок</th><th class="text-left">Запис</th><th class="text-left">Дія</th><th class="text-left">Пояснення</th></tr></thead>
+              <tbody>
+                <tr v-for="(r, i) in importPreview.rows" :key="i" v-show="importShowAll || r.action !== 'SKIP' || i < 50">
+                  <td>{{ r.line }}</td><td>{{ r.key || '—' }}</td>
+                  <td><q-badge :color="actionColor(r.action)" :label="actionLabel(r.action)" /></td>
+                  <td class="text-caption">{{ r.reason || '' }}</td>
+                </tr>
+              </tbody>
+            </q-markup-table>
+          </div>
         </q-card-section>
       </q-card>
     </q-dialog>
@@ -83,12 +117,13 @@ export default {
   components: { DictionaryFormDialog },
   props: { name: { type: String, required: true }, allowImport: { type: Boolean, default: true } },
   data () {
-    return { items: [], search: '', onlyActive: true, formOpen: false, viewOpen: false, deleteOpen: false, importOpen: false, active: null, usedIn: [], importFile: null, importPreview: null, importing: false, pagination: { rowsPerPage: 25, sortBy: 'code' } };
+    return { items: [], search: '', onlyActive: true, formOpen: false, viewOpen: false, deleteOpen: false, importOpen: false, active: null, usedIn: [], importFile: null, importPreview: null, importing: false, importShowAll: false, importLimit: 5000, pagination: { rowsPerPage: 25, sortBy: 'code' } };
   },
   computed: {
     schema () { return DICTIONARIES[this.name] || { title: this.name, fields: [], columns: ['code', 'name'], icon: 'list' }; },
     assignableRoles () { return this.$store.state.context.assignableRoles || []; },
     canDelete () { return getOperationAccessLevel(this.$store.state.context.rights, 'DictionaryEntryDelete') > 0; },
+    canImport () { return getOperationAccessLevel(this.$store.state.context.rights, 'DictionaryImport') > 0; },
     columns () {
       return [...this.schema.columns.map(c => ({ name: c, label: columnLabel(this.schema, c), field: c === 'itemsCount' ? r => (r.items || []).length : c, align: 'left', sortable: true })), { name: 'actions', label: '', align: 'right' }];
     },
@@ -102,10 +137,16 @@ export default {
   methods: {
     roleLabel (r) { return ROLE[r] || r || '—'; },
     canEdit (row) { return this.name !== 'employees' || this.assignableRoles.includes(row.labRole); },
+    testWithName (code) {
+      if (!code) return '—';
+      const t = this.$store.getters['dictionaries/items']('tests').find(x => x.code === code);
+      return t ? `${t.name} (${code})` : code;
+    },
+    dayLabel (v) { if (!v) return '—'; const d = String(v).slice(0, 10).split('-'); return d.length === 3 ? `${d[2]}.${d[1]}.${d[0]}` : v; },
     categoryLabel (c) { const x = ANALYZER_CATEGORIES.find(a => a.value === c); return x ? x.label : c; },
     refLabel (col, id) {
       if (id === null || id === undefined) return '—';
-      const map = { biomaterialTypeId: 'biomaterials', departmentId: 'departments', methodId: 'method-types', antibioticId: 'antibiotics', testId: 'tests', analyzerTypeId: 'analyzer-types' };
+      const map = { biomaterialTypeId: 'biomaterials', departmentId: 'departments', methodId: 'method-types', antibioticId: 'antibiotics', testId: 'tests', analyzerTypeId: 'analyzer-types', fromUnitId: 'units', toUnitId: 'units' };
       const d = map[col]; if (!d) return id;
       const it = this.$store.getters['dictionaries/byId'](d, id);
       return it ? (it.name || it.fullName || it.code) : id;
@@ -123,10 +164,10 @@ export default {
     async load () {
       const res = await this.callApi(() => this.$api.dictList(this.name));
       if (res !== undefined) { this.items = this.asList(res); this.$emit('loaded', this.items); }
-      const refs = { biomaterialTypeId: 'biomaterials', departmentId: 'departments', methodId: 'method-types', antibioticId: 'antibiotics', testId: 'tests' };
+      const refs = { biomaterialTypeId: 'biomaterials', departmentId: 'departments', methodId: 'method-types', antibioticId: 'antibiotics', testId: 'tests', fromUnitId: 'units', toUnitId: 'units' };
       const needed = new Set();
       this.schema.columns.forEach(c => { if (refs[c]) needed.add(refs[c]); });
-      if (this.name === 'profiles') needed.add('tests');
+      if (this.name === 'profiles' || this.name === 'unit-conversions') needed.add('tests');
       if (needed.size) this.$store.dispatch('dictionaries/loadMany', [...needed]);
     },
     openForm (item) { this.active = item; this.formOpen = true; },
@@ -138,10 +179,36 @@ export default {
     async doDelete () {
       try { await this.$api.dictDelete(this.name, this.active.id); this.notifyOk('Запис видалено'); this.$store.dispatch('dictionaries/invalidate', this.name); this.load(); } catch (e) { this.notifyError(e); }
     },
+    actionLabel (a) { return { CREATE: 'Створити', UPDATE: 'Оновити', SKIP: 'Пропустити', ERROR: 'Помилка' }[a] || a; },
+    actionColor (a) { return { CREATE: 'positive', UPDATE: 'primary', SKIP: 'grey-6', ERROR: 'negative' }[a] || 'grey'; },
+    openImport () { this.importFile = null; this.importPreview = null; this.importOpen = true; },
+    async doExport (format) {
+      try {
+        const blob = await this.$api.dictExport(this.name, format);
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `${this.name}.${format}`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      } catch (e) { this.notifyError(e); }
+    },
     async runImport (dryRun) {
       this.importing = true;
-      const fd = new FormData(); fd.append('file', this.importFile); fd.append('dictionary', this.name);
-      try { const res = await this.$api.dictImport(fd, dryRun); if (dryRun) this.importPreview = res; else { this.notifyOk('Імпорт виконано'); this.importOpen = false; this.importPreview = null; this.load(); } } catch (e) { this.notifyError(e); } finally { this.importing = false; }
+      try {
+        const text = await this.readFile(this.importFile);
+        const res = await this.$api.dictImportText(this.name, text, dryRun);
+        if (dryRun) this.importPreview = res;
+        else {
+          this.notifyOk(`Імпорт виконано: створено ${res.created}, оновлено ${res.updated}, пропущено ${res.skipped}, з помилками ${res.errors}`);
+          this.importOpen = false; this.importPreview = null; this.$store.dispatch('dictionaries/invalidate', this.name); this.load();
+        }
+      } catch (e) { this.notifyError(e); } finally { this.importing = false; }
+    },
+    readFile (file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = () => reject(new Error('Не вдалося прочитати файл'));
+        r.readAsText(file, 'utf-8');
+      });
     }
   }
 };

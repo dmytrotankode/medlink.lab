@@ -258,7 +258,7 @@ public class ApiIntegrationTests
         Assert.Matches(@"^\d{4}-\d{6}$", order["orderNumber"]!.GetValue<string>());
         Assert.Equal("NEW", order["status"]!.GetValue<string>());
         var barcode = order["samples"]![0]!["barcode"]!.GetValue<string>();
-        Assert.Equal(8, barcode.Length);
+        Assert.Equal(10, barcode.Length);
 
         // Медсестра пункту забору збирає пробірку
         var sample = await Json(await nurse.PostAsJsonAsync($"/api/v1/lab/samples/{barcode}/collect", new { checklist = new { idVerified = true, fasting = true, orderOfDraw = true, mixing = true }, volumeMl = 4.0 }));

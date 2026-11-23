@@ -27,7 +27,10 @@ static string ConnectionString(IConfiguration cfg) => cfg.GetConnectionString("D
     ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
 builder.Services.AddSingleton<ITenantContext, TenantContext>();
 builder.Services.AddSingleton<IDivisionContext, DivisionContext>();
-builder.Services.AddDbContext<LisDbContext>((sp, o) => o.UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>())));
+var pgQuery = new PgQuerySettings { Collation = builder.Configuration["Database:Collation"] ?? "uk-x-icu" };
+if (string.IsNullOrWhiteSpace(pgQuery.Collation)) pgQuery.Collation = null;
+builder.Services.AddSingleton(pgQuery);
+builder.Services.AddDbContext<LisDbContext>((sp, o) => o.UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>())).AddInterceptors(new PgQueryInterceptor(pgQuery)));
 
 builder.Services.AddMemoryCache();
 builder.Services.AddStackExchangeRedisCache(o => o.Configuration = builder.Configuration.GetConnectionString("Redis"));
@@ -48,6 +51,7 @@ builder.Services.AddControllers(o => o.Filters.Add<ApiAuthorizationFilter>())
         o.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
         o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         o.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        o.JsonSerializerOptions.TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver { Modifiers = { PersonalDataAccess.ModifyJson } };
     })
     .ConfigureApiBehaviorOptions(o =>
     {
@@ -77,6 +81,7 @@ builder.Services.AddSwaggerGen(c =>
 
 // --- Сервіси домену ---
 builder.Services.AddScoped<ICurrentEmployee, CurrentEmployee>();
+builder.Services.AddScoped<IClinicSettings, ClinicSettings>();
 builder.Services.AddScoped<IRolePolicy, RolePolicy>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<INumeratorService, NumeratorService>();
@@ -123,6 +128,14 @@ builder.Services.AddScoped<SectionJournalService>();
 builder.Services.AddScoped<ProgressiveReleaseService>();
 builder.Services.AddScoped<SampleProcessingService>();
 builder.Services.AddScoped<OrderMatrixService>();
+builder.Services.AddScoped<RoutingService>();
+builder.Services.AddScoped<MisCatalogService>();
+builder.Services.AddScoped<MisReferralService>();
+builder.Services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection("MisDelivery").Get<MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions>() ?? new MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions());
+builder.Services.AddHttpClient(MedLink.LIS.Api.Services.Notifications.MisDeliveryEngine.HttpClientName);
+builder.Services.AddSingleton<MedLink.LIS.Api.Services.Notifications.MisDeliveryEngine>();
+builder.Services.AddHostedService<MedLink.LIS.Api.Services.Notifications.MisDeliveryWorker>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Notifications.NotificationAdminService>();
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
 // Парсер повідомлень аналізаторів: локальна реалізація; замінюється на MedLink.LIS.Core.Protocols однією реєстрацією
@@ -148,6 +161,11 @@ if (ddlArg >= 0)
 using (var scope = app.Services.CreateScope())
 {
     var seedDb = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+    if (pgQuery.Collation != null)
+    {
+        var have = await seedDb.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_collation WHERE collname = {0}", pgQuery.Collation).ToListAsync();
+        if (have.FirstOrDefault() == 0) { app.Logger.LogWarning("Колація {Collation} відсутня в кластері PostgreSQL — сортування за колацією БД", pgQuery.Collation); pgQuery.Collation = null; }
+    }
     var tenantIds = await seedDb.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync();
     var seedTenantId = tenantIds.Count switch
     {
@@ -156,12 +174,16 @@ using (var scope = app.Services.CreateScope())
         _ => throw new InvalidOperationException($"tn_tenant: очікувався один рядок, знайдено {tenantIds.Count}")
     };
     await seedDb.RunAsTenantAsync(seedTenantId, () => scope.ServiceProvider.GetRequiredService<SeedService>().SeedAsync());
+    await seedDb.RunAsTenantAsync(seedTenantId, () => UnitCatalog.LinkAllAsync(seedDb));
     if (app.Configuration.GetValue<bool?>("Lab:SeedDemoData") ?? true)
     {
         try { await seedDb.RunAsTenantAsync(seedTenantId, () => scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync()); }
         catch (Exception ex) { app.Logger.LogError(ex, "Помилка створення демо-даних"); }
     }
 }
+
+var configWarnings = StartupConfigCheck.Evaluate(app.Configuration, app.Environment);
+StartupConfigCheck.LogWarnings(app.Logger, configWarnings);
 
 app.UseMiddleware<ProblemDetailsMiddleware>();
 app.UseDefaultFiles();
@@ -177,10 +199,11 @@ app.UseMiddleware<CurrentEmployeeMiddleware>();
 app.MapControllers();
 
 // Health
-app.MapGet("/health", async (LisDbContext db) =>
+app.MapGet("/health", async (LisDbContext db, MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions mis) =>
 {
     var ok = await db.Database.CanConnectAsync();
-    return Results.Json(new { status = ok ? "Healthy" : "Unhealthy", db = ok ? "ok" : "error", version = "4.0.0", utc = DateTime.UtcNow }, statusCode: ok ? 200 : 503);
+    var integrations = new { misDelivery = mis.IsConfigured ? "Webhook" : "Disabled" };
+    return Results.Json(new { status = ok ? "Healthy" : "Unhealthy", db = ok ? "ok" : "error", version = "4.0.0", utc = DateTime.UtcNow, configWarnings = configWarnings.Select(w => new { w.Code, w.Message }), integrations }, statusCode: ok ? 200 : 503);
 });
 
 // Публічна сторінка верифікації бланка за QR (без ПІБ): /verify/{token}

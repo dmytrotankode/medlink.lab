@@ -116,13 +116,14 @@
     <verify-result-dialog v-model="verifyOpen" :row="activeRow" @verified="afterVerify" />
     <result-editor-dialog v-model="editorOpen" :row="activeRow" @saved="load" />
     <panic-call-dialog v-model="callOpen" :result="activeRow" :call="activeCall" @saved="load" />
-    <confirm-dialog v-model="rejectOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required @confirm="doReject" />
+    <confirm-dialog v-model="rejectOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
     <confirm-dialog v-model="deleteCallOpen" title="Видалити запис дзвінка" message="Запис буде видалено з журналу (з аудитом)." ok-label="Видалити" color="negative" icon="delete" @confirm="doDeleteCall" />
   </div>
 </template>
 
 <script>
 import apiMixin from '../../../mixins/apiMixin';
+import reasonsMixin from '../../../mixins/reasonsMixin';
 import VerifyResultDialog from '../../../components/results/VerifyResultDialog.vue';
 import ResultEditorDialog from '../../../components/results/ResultEditorDialog.vue';
 import PanicCallDialog from './PanicCallDialog.vue';
@@ -132,7 +133,7 @@ import { referenceDisplay, formatNumber, formatDateTime } from '../../../utils/f
 
 export default {
   name: 'ValidationPanic',
-  mixins: [apiMixin],
+  mixins: [apiMixin, reasonsMixin],
   components: { VerifyResultDialog, ResultEditorDialog, PanicCallDialog, TrendMini },
   data () {
     return {

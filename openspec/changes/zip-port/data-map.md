@@ -1,4 +1,4 @@
-# Data map (Phase 2, tasks 1.1 and 1.2)
+# Data map (Phase 4, tasks 1.1 and 1.2)
 
 Written by two read-only worker agents under a task gatekeeper and a rules gatekeeper (prompt log entries 123-124); both FINALs accepted, no rule breaches. Part A covers clinic settings, dictionaries, results and quality, preanalytics and logistics, reports and notifications; part B covers MIS integration, eHealth, finance, queue and portals, pathology and cytology, guide. Z = zip tree, O = `laboratory/src/MedLink.LIS.Api`.
 
@@ -10,14 +10,14 @@ Written by two read-only worker agents under a task gatekeeper and a rules gatek
 
 ## Decisions taken from the code
 
-- `lab_department_settings` maps to our `tn_division`, which already holds the department kind, phone and active flag (O `Data/Entities/TenancyEntities.cs:11-14, 34-37`); design.md Phase 2 decision 3 is corrected accordingly.
+- `lab_department_settings` maps to our `tn_division`, which already holds the department kind, phone and active flag (O `Data/Entities/TenancyEntities.cs:11-14, 34-37`); design.md Phase 4 decision 3 is corrected accordingly.
 - The zip's `lab_settings` columns go on our `lab_settings` (O `Data/Entities/SystemEntities.cs:24-64`), the table with the same role in our model.
 - No new price package fields: the zip's and our `LabPricePackage` have the same columns.
 - EM-45 belongs to Reports and notifications (design.md table); tasks.md groups 7 and 8 are corrected accordingly.
 
 ## Points the code does not settle (implementation follows the design; to review)
 
-- Guide tables need a nullable `tenant_id` with shared rows; our code has no pattern for it (O `Base.cs:36-49`, `LisDbContext.cs:338-339`). Tasks 12.2 implements the shared-row policy of design.md Phase 2 decision 2.
+- Guide tables need a nullable `tenant_id` with shared rows; our code has no pattern for it (O `Base.cs:36-49`, `LisDbContext.cs:338-339`). Tasks 12.2 implements the shared-row policy of design.md Phase 4 decision 2.
 - Public lookups by partner key hash and queue access code: following the connector key pattern (O `LisDbContext.cs:32-37`), they are looked up across tenants and then work inside the found tenant.
 - The queue day boundary uses the tenant's time zone (O `TenancyEntities.cs:23`), Europe/Kyiv by default (spec clinic-settings, "Kyiv time on printed forms").
 

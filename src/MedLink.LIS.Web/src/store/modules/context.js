@@ -2,6 +2,11 @@ import labApi from '../../services/labApiService';
 import { getUserInfo } from '../../services/accountApiService';
 
 const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
+const HINTS_KEY = 'medlink.lis.shellHints';
+
+function readHints () {
+  try { return window.localStorage.getItem(HINTS_KEY) !== '0'; } catch (e) { return true; }
+}
 
 function readAuthenticated () {
   try {
@@ -22,7 +27,10 @@ const state = {
   assignableRoles: [],
   lab: null,
   organization: null,
+  clinic: null,
   labSettings: null, // GET /settings/lab (принтер етикеток, бланки, retention)
+  shellHints: true,
+  hintsUser: readHints(),
   loaded: false,
   loading: false
 };
@@ -32,6 +40,9 @@ const getters = {
   currentRole: (s, g) => (g.currentEmployee && (g.currentEmployee.labRole || g.currentEmployee.role)) || null,
   labName: s => (s.lab && s.lab.name) || 'Клініко-діагностична лабораторія',
   organizationName: s => (s.user && s.user.organizationCaption) || (s.organization && s.organization.name) || '',
+  modules: s => (s.clinic && s.clinic.modules) || null,
+  shellEnabled: s => s.shellHints !== false,
+  shellHints: s => s.shellHints !== false && s.hintsUser,
   hasProfile: s => !!(s.user && s.user.profileId && s.user.profileId !== EMPTY_GUID),
   employeeOptions: s => s.employees.map(e => ({
     value: e.id,
@@ -55,6 +66,8 @@ const mutations = {
     s.assignableRoles = (me && me.assignableRoles) || [];
     s.lab = (me && me.lab) || null;
     s.organization = (me && me.organization) || null;
+    s.clinic = (me && me.clinic) || null;
+    s.shellHints = !(me && me.shellHints === false);
     s.loaded = true;
   },
   RESET_ORGANIZATION_DATA (s) {
@@ -63,10 +76,15 @@ const mutations = {
     s.assignableRoles = [];
     s.lab = null;
     s.organization = null;
+    s.clinic = null;
     s.labSettings = null;
     s.loaded = false;
   },
   SET_LAB_SETTINGS (s, v) { s.labSettings = v || null; },
+  SET_HINTS_USER (s, v) {
+    s.hintsUser = !!v;
+    try { window.localStorage.setItem(HINTS_KEY, v ? '1' : '0'); } catch (e) { }
+  },
   SET_LOADING (s, v) { s.loading = v; }
 };
 

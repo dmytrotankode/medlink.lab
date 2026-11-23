@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Controllers;
 
+[LabModule(LabModules.Biobank)]
 public sealed class BiobankController : LisControllerBase
 {
     private readonly BiobankService _biobank;
@@ -36,6 +37,7 @@ public sealed class BiobankController : LisControllerBase
 public sealed class CellUpdateRequest { public DateTime? ExpiryAt { get; set; } }
 
 
+[LabModule(LabModules.Reagents)]
 public sealed class ReagentsController : LisControllerBase
 {
     private readonly ReagentService _reagents;
@@ -54,6 +56,7 @@ public sealed class ReagentsController : LisControllerBase
 
 public sealed class ConsumeRequest { public int Tests { get; set; } }
 
+[LabModule(LabModules.Microbiology)]
 public sealed class MicrobiologyController : LisControllerBase
 {
     private readonly MicrobiologyService _micro;
@@ -131,6 +134,8 @@ public sealed class SettingsController : LisControllerBase
     /// <summary>Реквізити лабораторії, принтер етикеток (TCP/RAW 9100), шаблони бланків.</summary>
     [HttpGet("settings/lab")] public async Task<IActionResult> Lab() => Ok(await _settings.GetAsync());
     [HttpPut("settings/lab")] [OperationRight(nameof(ApplicationOperations.LabSettingsUpdate))] public async Task<IActionResult> UpdateLab([FromBody] LabSettingsRequest req) => Ok(await _settings.UpdateAsync(req));
+    [HttpGet("settings/lab/profiles")] [OperationRight(nameof(ApplicationOperations.ClinicProfilesRead))] public IActionResult Profiles() => Ok(SettingsService.Profiles());
+    [HttpPost("settings/lab/profiles/{code}/apply")] [OperationRight(nameof(ApplicationOperations.ClinicProfileApply))] public async Task<IActionResult> ApplyProfile(string code) => Ok(await _settings.ApplyProfileAsync(code));
 
     /// <summary>Користувачі = org_employee (CRUD, LAB_ADMIN).</summary>
     [HttpGet("settings/users")] public async Task<IActionResult> Users([FromQuery] string? search, [FromQuery] bool? isActive, [FromQuery] PagingQuery paging) => Ok(await _dict.ListAsync("employees", search, isActive, paging));

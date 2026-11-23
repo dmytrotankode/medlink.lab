@@ -193,11 +193,6 @@ namespace MedLink.LIS.Api.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_lab_conclusion_template", x => x.id);
-                    table.ForeignKey(
-                        name: "fk_lab_conclusion_template_service_catalog_service_id",
-                        column: x => x.service_catalog_service_id,
-                        principalTable: "ehe_service_catalog_service",
-                        principalColumn: "id");
                 });
 
             migrationBuilder.CreateTable(
@@ -361,19 +356,9 @@ namespace MedLink.LIS.Api.Migrations
                 columns: new[] { "tenant_id", "status", "next_attempt_at" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_lab_conclusion_template_service_catalog_service_id",
-                table: "lab_conclusion_template",
-                column: "service_catalog_service_id");
-
-            migrationBuilder.CreateIndex(
                 name: "ix_lab_conclusion_template_tenant_id_code",
                 table: "lab_conclusion_template",
                 columns: new[] { "tenant_id", "code" });
-
-            migrationBuilder.CreateIndex(
-                name: "ix_lab_conclusion_template_tenant_id_service_catalog_service_id",
-                table: "lab_conclusion_template",
-                columns: new[] { "tenant_id", "service_catalog_service_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_lab_ehealth_sign_session_tenant_id_employee_id_state",

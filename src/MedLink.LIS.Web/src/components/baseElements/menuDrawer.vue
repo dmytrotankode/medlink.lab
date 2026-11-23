@@ -20,6 +20,7 @@
         <div class="text-white text-weight-bold" style="font-size: 13.5px; line-height: 1.1">Модулі лабораторії</div>
         <div class="drawer-header-title" style="font-size: 10px">Навігація процесів ЛІС</div>
       </div>
+      <medlink-hint class="q-ml-auto" text="Навігація модуля — секція «Лабораторія» в меню МІС" detail="У реальній системі пункти цього меню додаються до бічного меню МедЛінк як секція «Лабораторія»; маршрути /laboratory/* лишаються нашими." />
     </div>
 
     <q-scroll-area style="height: calc(100% - 52px)">
@@ -66,10 +67,12 @@
 
 <script>
 import { mapGetters, mapState } from 'vuex';
-import { getOperationAccessLevel } from '../../services/securityService';
+import { routeAllowed } from '../../utils/menuAccess';
+import MedlinkHint from '../medlink-shell/MedlinkHint.vue';
 
 export default {
   name: 'MenuDrawer',
+  components: { MedlinkHint },
   props: {
     value: { type: Boolean, default: true }
   },
@@ -85,18 +88,19 @@ export default {
             { name: 'dashboard', label: 'Дашборд', icon: 'fas fa-tachometer-alt', to: { name: 'lab-dashboard' } },
             { name: 'orders', label: 'Реєстрація направлень', icon: 'fas fa-file-medical', to: { name: 'lab-orders' }, badgeKey: 'cito' },
             { name: 'referrals', label: 'Журнал направлень', icon: 'fas fa-clipboard-list', to: { name: 'lab-referrals' } },
+            { name: 'refs', label: 'Вхідні направлення', icon: 'fas fa-inbox', to: { name: 'lab-incoming-referrals' }, badgeKey: 'distribution' },
             { name: 'matrix', label: 'Матриця призначень', icon: 'fas fa-th', to: { name: 'lab-order-matrix' } },
             { name: 'phlebotomy', label: 'Пункт забору', icon: 'fas fa-syringe', to: { name: 'lab-phlebotomy' } },
             { name: 'journal', label: 'Журнал відділення', icon: 'fas fa-book', to: { name: 'lab-section-journal' } },
             { name: 'logistics', label: 'Логістика', icon: 'fas fa-truck', to: { name: 'lab-logistics' } },
             { name: 'clients', label: 'Клієнти (клініки)', icon: 'fas fa-handshake', to: { name: 'lab-clients' } },
             { name: 'send-out', label: 'Зовнішні лабораторії', icon: 'fas fa-share-square', to: { name: 'lab-send-out' } },
-            { name: 'workstation', label: 'Робочий стіл лаборанта', icon: 'fas fa-microscope', to: { name: 'lab-workstation' }, badgeKey: 'pending', operation: 'ResultsRead' },
-            { name: 'validation', label: 'Валідація та паніка', icon: 'fas fa-user-check', to: { name: 'lab-validation' }, badgeKey: 'panic', operation: 'ResultsRead' },
+            { name: 'workstation', label: 'Робочий стіл лаборанта', icon: 'fas fa-microscope', to: { name: 'lab-workstation' }, badgeKey: 'pending' },
+            { name: 'validation', label: 'Валідація та паніка', icon: 'fas fa-user-check', to: { name: 'lab-validation' }, badgeKey: 'panic' },
             { name: 'qc', label: 'Контроль якості', icon: 'fas fa-chart-line', to: { name: 'lab-qc' }, badgeKey: 'lockout' },
             { name: 'biobank', label: 'Біобанк', icon: 'fas fa-snowflake', to: { name: 'lab-biobank' } },
             { name: 'reagents', label: 'Реагенти', icon: 'fas fa-boxes', to: { name: 'lab-reagents' } },
-            { name: 'microbiology', label: 'Мікробіологія', icon: 'fas fa-bacterium', to: { name: 'lab-microbiology' }, operation: 'ResultsRead' },
+            { name: 'microbiology', label: 'Мікробіологія', icon: 'fas fa-bacterium', to: { name: 'lab-microbiology' } },
             { name: 'tat', label: 'Аналітика TAT', icon: 'fas fa-chart-pie', to: { name: 'lab-analytics-tat' } }
           ]
         },
@@ -119,7 +123,8 @@ export default {
           title: 'Інтеграції',
           items: [
             { name: 'analyzers', label: 'Аналізатори та коннектори', icon: 'fas fa-network-wired', to: { name: 'lab-analyzers' }, exact: true },
-            { name: 'messages', label: 'Журнал обміну', icon: 'fas fa-exchange-alt', to: { name: 'lab-analyzer-messages' }, operation: 'ResultsRead' },
+            { name: 'analyzer-services', label: 'Послуги ЄСОЗ та аналізатори', icon: 'fas fa-project-diagram', to: { name: 'lab-analyzer-services' } },
+            { name: 'messages', label: 'Журнал обміну', icon: 'fas fa-exchange-alt', to: { name: 'lab-analyzer-messages' } },
             { name: 'import', label: 'Імпорт результатів', icon: 'fas fa-file-import', to: { name: 'lab-import' } }
           ]
         },
@@ -132,7 +137,8 @@ export default {
           ]
         }
       ];
-      return groups.map(g => ({ ...g, items: g.items.filter(i => !i.operation || getOperationAccessLevel(this.rights, i.operation) > 0) }));
+      const modules = this.$store.getters['context/modules'];
+      return groups.map(g => ({ ...g, items: g.items.filter(i => routeAllowed(i.to && i.to.name, this.rights, modules)) }));
     }
   },
   methods: {
@@ -145,6 +151,10 @@ export default {
         case 'pending': {
           const n = Number(this.summary && this.summary.pending) || 0;
           return n > 0 ? { label: String(n), color: 'teal-6' } : null;
+        }
+        case 'distribution': {
+          const n = Number(this.summary && this.summary.distributionPending) || 0;
+          return n > 0 ? { label: String(n), color: 'orange-7' } : null;
         }
         case 'lockout':
           return this.lockoutCount > 0 ? { label: 'Lock', color: 'purple-6' } : null;

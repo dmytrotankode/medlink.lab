@@ -34,7 +34,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/microbiology/cultures", "GET api/v1/lab/microbiology/cultures/{id}", "POST api/v1/lab/microbiology/cultures", "PUT api/v1/lab/microbiology/cultures/{id}", "DELETE api/v1/lab/microbiology/cultures/{id}", "POST api/v1/lab/microbiology/cultures/{id}/transition", "POST api/v1/lab/microbiology/cultures/{id}/isolates",
         "PUT api/v1/lab/microbiology/isolates/{id}", "DELETE api/v1/lab/microbiology/isolates/{id}", "POST api/v1/lab/microbiology/isolates/{id}/susceptibility", "DELETE api/v1/lab/microbiology/susceptibility/{id}", "GET api/v1/lab/microbiology/cultures/{id}/report",
         "GET api/v1/lab/analytics/tat", "GET api/v1/lab/analytics/volume", "GET api/v1/lab/analytics/export.xlsx", "GET api/v1/lab/analytics/export.csv", "GET api/v1/lab/analytics/export.pdf", "GET api/v1/lab/audit", "POST api/v1/lab/maintenance/retention/run",
-        "GET api/v1/lab/settings/lab", "PUT api/v1/lab/settings/lab", "GET api/v1/lab/settings/users", "GET api/v1/lab/settings/users/{id}", "POST api/v1/lab/settings/users", "PUT api/v1/lab/settings/users/{id}", "DELETE api/v1/lab/settings/users/{id}", "GET api/v1/lab/settings/numerators", "PUT api/v1/lab/settings/numerators/{code}", "GET api/v1/lab/settings/counters",
+        "GET api/v1/lab/settings/lab", "PUT api/v1/lab/settings/lab", "GET api/v1/lab/settings/lab/profiles", "POST api/v1/lab/settings/lab/profiles/{code}/apply", "GET api/v1/lab/settings/users", "GET api/v1/lab/settings/users/{id}", "POST api/v1/lab/settings/users", "PUT api/v1/lab/settings/users/{id}", "DELETE api/v1/lab/settings/users/{id}", "GET api/v1/lab/settings/numerators", "PUT api/v1/lab/settings/numerators/{code}", "GET api/v1/lab/settings/counters",
         "GET api/v1/lab/portal/{patientId}/orders", "GET api/v1/lab/portal/{patientId}/orders/{id}", "GET api/v1/lab/portal/{patientId}/orders/{id}/report.pdf", "GET api/v1/lab/portal/{patientId}/trend/{testCode}", "GET api/v1/lab/portal/{patientId}/history", "GET api/v1/lab/portal/{patientId}/notifications",
         "POST api/v1/lab/import/results",
         "GET api/v1/lab/analyzers", "GET api/v1/lab/analyzers/{id}", "POST api/v1/lab/analyzers", "PUT api/v1/lab/analyzers/{id}", "DELETE api/v1/lab/analyzers/{id}", "GET api/v1/lab/analyzers/{id}/messages", "DELETE api/v1/lab/analyzers/{id}/messages/{messageId}", "POST api/v1/lab/analyzers/{id}/simulate", "GET api/v1/lab/analyzers/{id}/order-preview/{barcode}",
@@ -46,8 +46,14 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/orders/{orderId}/attachments", "POST api/v1/lab/orders/{orderId}/attachments", "GET api/v1/lab/attachments/{id}/content", "GET api/v1/lab/ehealth/exchange-log", "GET api/v1/lab/referrals/ehealth/lookup", "GET api/v1/lab/referrals/journal",
         "GET api/v1/lab/payers", "POST api/v1/lab/payers", "PUT api/v1/lab/payers/{id}", "GET api/v1/lab/price-lists", "POST api/v1/lab/price-lists", "PUT api/v1/lab/price-lists/{id}", "GET api/v1/lab/patients/{patientId}/insurances", "POST api/v1/lab/patients/{patientId}/insurances", "PUT api/v1/lab/patients/{patientId}/insurances/{id}", "POST api/v1/lab/billing/quote",
         "GET api/v1/lab/orders/{id}/billing", "PUT api/v1/lab/orders/{id}/payer", "PUT api/v1/lab/orders/{id}/charges/{chargeId}/patient-choice", "POST api/v1/lab/orders/{id}/payments", "POST api/v1/lab/orders/{id}/invoice", "GET api/v1/lab/orders/{id}/receipt", "POST api/v1/lab/invoices/{id}/cancel", "POST api/v1/lab/invoices/{id}/paid", "GET api/v1/lab/invoices/{id}/print",
-        "GET api/v1/lab/context/me", "GET api/v1/lab/context/employees",
-        "GET api/v1/lab/dictionaries", "GET api/v1/lab/dictionaries/order-matrix", "GET api/v1/lab/dictionaries/order-matrix/favorites", "PUT api/v1/lab/dictionaries/order-matrix/favorites", "DELETE api/v1/lab/dictionaries/order-matrix/favorites/{id}", "POST api/v1/lab/dictionaries/import", "GET api/v1/lab/dictionaries/tests/{code}/profiles",
+        "GET api/v1/lab/context/me", "GET api/v1/lab/context/employees", "GET api/v1/lab/context/tenant",
+        "GET api/v1/lab/interventions", "POST api/v1/lab/interventions/sync", "GET api/v1/lab/intervention-map", "GET api/v1/lab/intervention-map/suggest", "GET api/v1/lab/intervention-map/coverage", "GET api/v1/lab/intervention-map/{id}", "POST api/v1/lab/intervention-map", "PUT api/v1/lab/intervention-map/{id}", "DELETE api/v1/lab/intervention-map/{id}",
+        "GET api/v1/lab/analyzers/{id}/services", "PUT api/v1/lab/analyzers/{id}/services", "POST api/v1/lab/analyzers/{id}/services/prefill", "GET api/v1/lab/analyzer-services/matrix", "GET api/v1/lab/analyzer-services/export", "POST api/v1/lab/analyzer-services/import", "GET api/v1/lab/analyzer-services/{key}", "PUT api/v1/lab/analyzer-services/{key}", "GET api/v1/lab/mis/catalog", "GET api/v1/lab/mis/catalog/packages",
+        "POST api/v1/lab/mis/referrals", "GET api/v1/lab/mis/referrals", "GET api/v1/lab/mis/referrals/{id}", "POST api/v1/lab/mis/referrals/{id}/cancel", "PUT api/v1/lab/mis/referrals/{id}/items/{itemId}/indicators",
+        "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
+        "GET api/v1/lab/order-tests/{id}/analyzer-candidates", "POST api/v1/lab/orders/{id}/reroute", "POST api/v1/lab/routing/preview", "GET api/v1/lab/routing/log", "GET api/v1/lab/analyzers/{id}/queue", "PUT api/v1/lab/order-tests/{id}/analyzer", "POST api/v1/lab/analyzers/{id}/reroute",
+        "GET api/v1/lab/mis-events", "GET api/v1/lab/mis-events/status", "POST api/v1/lab/mis-events/{id}/retry",
+        "GET api/v1/lab/dictionaries", "GET api/v1/lab/dictionaries/order-matrix", "GET api/v1/lab/dictionaries/order-matrix/favorites", "PUT api/v1/lab/dictionaries/order-matrix/favorites", "DELETE api/v1/lab/dictionaries/order-matrix/favorites/{id}", "POST api/v1/lab/dictionaries/import", "GET api/v1/lab/dictionaries/tests/{code}/profiles", "GET api/v1/lab/dictionaries/units/convert", "GET api/v1/lab/dictionaries/units/conversions", "GET api/v1/lab/dictionaries/{name}/export",
         "GET api/v1/lab/dictionaries/{name}", "GET api/v1/lab/dictionaries/{name}/{id}", "POST api/v1/lab/dictionaries/{name}", "PUT api/v1/lab/dictionaries/{name}/{id}", "DELETE api/v1/lab/dictionaries/{name}/{id}",
         "GET api/v1/lab/norms/layers", "GET api/v1/lab/norms/combinations", "GET api/v1/lab/norms/combinations/{id}", "POST api/v1/lab/norms/combinations", "PUT api/v1/lab/norms/combinations/{id}", "DELETE api/v1/lab/norms/combinations/{id}", "POST api/v1/lab/norms/resolve-cascade", "GET api/v1/lab/norms/service-card/{profileId}",
         "GET api/v1/lab/patients", "GET api/v1/lab/patients/{id}", "POST api/v1/lab/patients", "PUT api/v1/lab/patients/{id}", "DELETE api/v1/lab/patients/{id}", "GET api/v1/lab/patients/{id}/history", "GET api/v1/lab/patients/{id}/trend/{testCode}",
@@ -116,23 +122,36 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["manifests/{id}"] = "SELECT logistics_id FROM lab_sample_logistics_item WHERE tenant_id = @a",
         ["manifests/{id}/items/{itemId}"] = "SELECT id FROM lab_sample_logistics_item WHERE tenant_id = @a",
         ["sections/{id}"] = "SELECT id FROM lab_section WHERE tenant_id = @a",
-        ["journal-entries/{entryId}"] = "SELECT id FROM lab_section_journal_entry WHERE tenant_id = @a"
+        ["journal-entries/{entryId}"] = "SELECT id FROM lab_section_journal_entry WHERE tenant_id = @a",
+        ["intervention-map/{id}"] = "SELECT id FROM lab_intervention_map WHERE tenant_id = @a",
+        ["order-tests/{id}"] = "SELECT id FROM lab_order_test WHERE tenant_id = @a",
+        ["mis-events/{id}"] = "SELECT id FROM lab_mis_event_log WHERE tenant_id = @a",
+        ["mis/referrals/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
+        ["referrals/{id}/items/{itemId}"] = "SELECT id FROM lab_order_item WHERE tenant_id = @a",
+        ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
+        ["analyzer-services/{key}"] = "SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
+
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD" };
+
+    private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
     private static readonly Dictionary<string, string> DictionarySources = new()
     {
-        ["biomaterials"] = "SELECT id::text FROM lab_biomaterial_type WHERE tenant_id = @a",
-        ["tube-types"] = "SELECT id::text FROM lab_tube_type WHERE tenant_id = @a",
-        ["method-types"] = "SELECT id::text FROM lab_method_type WHERE tenant_id = @a",
-        ["analyzer-types"] = "SELECT id::text FROM lab_analyzer_type WHERE tenant_id = @a",
         ["tests"] = "SELECT id FROM lab_test_definition WHERE tenant_id = @a",
         ["profiles"] = "SELECT id FROM lab_test_profile WHERE tenant_id = @a",
         ["reflex-rules"] = "SELECT id FROM lab_reflex_rule WHERE tenant_id = @a",
-        ["organisms"] = "SELECT id::text FROM lab_micro_organism WHERE tenant_id = @a",
-        ["antibiotics"] = "SELECT id::text FROM lab_antibiotic WHERE tenant_id = @a",
         ["eucast-breakpoints"] = "SELECT id FROM lab_eucast_breakpoint WHERE tenant_id = @a",
         ["departments"] = "SELECT id FROM tn_division WHERE tenant_id = @a",
-        ["employees"] = "SELECT id FROM org_employee WHERE tenant_id = @a"
+        ["employees"] = "SELECT id FROM org_employee WHERE tenant_id = @a",
+        ["units"] = "SELECT id::text FROM lab_unit WHERE tenant_id = @a",
+        ["unit-conversions"] = "SELECT id FROM lab_unit_conversion WHERE tenant_id = @a",
+        ["age-groups"] = "SELECT id::text FROM lab_age_group WHERE tenant_id = @a",
+        ["rejection-reasons"] = "SELECT id::text FROM lab_rejection_reason WHERE tenant_id = @a",
+        ["cancel-reasons"] = "SELECT id::text FROM lab_cancel_reason WHERE tenant_id = @a",
+        ["test-synonyms"] = "SELECT id FROM lab_test_synonym WHERE tenant_id = @a",
+        ["work-calendar"] = "SELECT id FROM lab_work_calendar WHERE tenant_id = @a",
+        ["reagent-items"] = "SELECT id FROM lab_reagent_item WHERE tenant_id = @a"
     };
 
     private static readonly Regex Parameter = new(@"\{(?<name>[^}:]+)[^}]*\}", RegexOptions.Compiled);
@@ -230,7 +249,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         {
             var method = endpoint[..endpoint.IndexOf(' ')];
             var template = endpoint[(endpoint.IndexOf(' ') + 1)..];
-            IEnumerable<string?> names = template.Contains("{name}") ? DictionaryService.Names : new string?[] { null };
+            IEnumerable<string?> names = template.Contains("{name}") ? DictionaryService.Names.Where(n => !SharedSystemDictionaries.Contains(n)) : new string?[] { null };
             foreach (var dictionary in names)
             {
                 var urlA = template;
@@ -248,9 +267,14 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                     {
                         var before = template[..m.Index].TrimEnd('/').Split('/');
                         var candidates = new[] { string.Join('/', before.TakeLast(3)) + "/" + m.Value, string.Join('/', before.TakeLast(2)) + "/" + m.Value, before.Last() + "/" + m.Value };
-                        var source = candidates.Select(c => template.Contains(c) && ParameterSources.TryGetValue(c, out var sql) ? sql : null).FirstOrDefault(s => s != null);
-                        if (source == null) { missing.Add($"{endpoint}: no source for {m.Value}"); value = null; }
-                        else value = await ScalarAsync(connection, source);
+                        var fixedKey = candidates.FirstOrDefault(c => template.Contains(c) && FixedParameters.ContainsKey(c));
+                        if (fixedKey != null) { value = FixedParameters[fixedKey]; objectParameter = false; }
+                        else
+                        {
+                            var source = candidates.Select(c => template.Contains(c) && ParameterSources.TryGetValue(c, out var sql) ? sql : null).FirstOrDefault(s => s != null);
+                            if (source == null) { missing.Add($"{endpoint}: no source for {m.Value}"); value = null; }
+                            else value = await ScalarAsync(connection, source);
+                        }
                     }
                     if (value == null) { missing.Add($"{endpoint}: tenant A has no row for {m.Value} {dictionary}"); continue; }
                     var random = objectParameter ? RandomFor(value) : value;
@@ -312,6 +336,33 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             if (!await db.Invoices.AnyAsync()) db.Invoices.Add(new LabInvoice { Number = "INV-ISO-001", PayerId = payer.Id, OrderId = orderTest.OrderId, Amount = 1 });
             if (!await db.OrderFavorites.AnyAsync()) db.OrderFavorites.Add(new LabOrderFavorite { EmployeeId = DemoDataSeeder.Admin, Name = "Ізоляція" });
             if (!await db.StageEvents.AnyAsync()) db.StageEvents.Add(new LabSampleStageEvent { SampleId = orderTest.SampleId!, StageCode = "CENTRIFUGE" });
+            if (await db.Units.CountAsync() < 2)
+            {
+                db.Units.Add(new LabUnit { Id = await db.NextIdentityIdAsync("lab_unit"), Code = "ISO_FROM", Name = "ізоляція/з" });
+                db.Units.Add(new LabUnit { Id = await db.NextIdentityIdAsync("lab_unit"), Code = "ISO_TO", Name = "ізоляція/до" });
+                await db.SaveChangesAsync();
+            }
+            var units = await db.Units.OrderBy(u => u.Id).Take(2).Select(u => u.Id).ToListAsync();
+            if (!await db.UnitConversions.AnyAsync()) db.UnitConversions.Add(new LabUnitConversion { TestCode = orderTest.TestCode, FromUnitId = units[0], ToUnitId = units[1], Factor = 2, Note = "Ізоляція" });
+            if (!await db.AgeGroups.AnyAsync()) db.AgeGroups.Add(new LabAgeGroup { Id = await db.NextIdentityIdAsync("lab_age_group"), Code = "ISO_ADULT", Name = "Ізоляція, дорослі", AgeFrom = 18, AgeTo = 120 });
+            if (!await db.RejectionReasons.AnyAsync()) db.RejectionReasons.Add(new LabRejectionReason { Id = await db.NextIdentityIdAsync("lab_rejection_reason"), Code = "ISO_HEMOLYSIS", Name = "Ізоляція, гемоліз", Category = "SAMPLE_QUALITY" });
+            if (!await db.CancelReasons.AnyAsync()) db.CancelReasons.Add(new LabCancelReason { Id = await db.NextIdentityIdAsync("lab_cancel_reason"), Code = "ISO_REFUSED", Name = "Ізоляція, відмова", Category = "PATIENT" });
+            if (!await db.TestSynonyms.AnyAsync()) db.TestSynonyms.Add(new LabTestSynonym { TestCode = orderTest.TestCode, Synonym = "Ізоляційний синонім" });
+            if (!await db.WorkCalendar.AnyAsync()) db.WorkCalendar.Add(new LabWorkCalendarDay { Day = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), Kind = "HOLIDAY", Name = "Ізоляція, свято" });
+            if (!await db.ReagentItems.AnyAsync()) db.ReagentItems.Add(new LabReagentItem { Code = "ISO_RGT", Name = "Ізоляція, реагент", TestCode = orderTest.TestCode });
+            if (!await db.OrderItems.AnyAsync())
+            {
+                orderTest.Order!.MisReferralId ??= "0c250000-0000-4000-8000-0000000002f1";
+                orderTest.Order.DistributionStatus = "PROPOSED";
+                db.OrderItems.Add(new LabOrderItem { OrderId = orderTest.OrderId, InterventionCode = "ISO-IV-1", InterventionName = "Ізоляція, позиція направлення", DisplayOrder = 1 });
+            }
+            if (!await db.MisEvents.AnyAsync()) db.MisEvents.Add(new LabMisEventLog { OrderId = orderTest.OrderId, MisReferralId = orderTest.Order!.MisReferralId, Event = MisEvents.Received, Payload = "{\"orderNumber\":\"ISO\"}", Status = "FAILED", LastError = "Ізоляція" });
+            if (!await db.InterventionMaps.AnyAsync(m => m.IsActive))
+            {
+                var intervention = new LabEhealthIntervention { Code = "ISO-IV-1", Name = "Ізоляція, інтервенція", Category = "laboratory_procedure" };
+                db.Interventions.Add(intervention);
+                db.InterventionMaps.Add(new LabInterventionMap { InterventionId = intervention.Id, ProfileId = await db.Profiles.Select(x => x.Id).FirstAsync(), IndicatorSelectionMode = SelectionModes.Selectable });
+            }
             await db.SaveChangesAsync();
         });
     }
@@ -351,5 +402,85 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         var after = await FingerprintAsync(connection, tables);
         failures.AddRange(tables.Where(t => before[t] != after[t]).Select(t => $"tenant A rows of {t} changed"));
         Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    private static async Task<JsonNode> JsonOkAsync(HttpResponseMessage response)
+    {
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode} {response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}: {text}");
+        return JsonNode.Parse(text)!;
+    }
+
+    [Fact]
+    public async Task Shared_system_dictionary_rows_are_the_same_rows_for_every_tenant()
+    {
+        var tenantB = await _f.CreateTenantAsync();
+        var adminB = await _f.AsAsync(tenantB);
+        var adminA = _f.As(DemoDataSeeder.Admin);
+        foreach (var name in SharedSystemDictionaries)
+        {
+            var pageA = await JsonOkAsync(await adminA.GetAsync($"/{Lab}dictionaries/{name}?pageSize=200"));
+            var pageB = await JsonOkAsync(await adminB.GetAsync($"/{Lab}dictionaries/{name}?pageSize=200"));
+            var rowsA = pageA["items"]!.AsArray().Select(r => r!["id"]!.ToString() + "|" + r["code"]!.GetValue<string>()).ToList();
+            var rowsB = pageB["items"]!.AsArray().Select(r => r!["id"]!.ToString() + "|" + r["code"]!.GetValue<string>()).ToList();
+            Assert.NotEmpty(rowsA);
+            Assert.Equal(pageA["total"]!.GetValue<int>(), pageB["total"]!.GetValue<int>());
+            Assert.Equal(rowsA, rowsB);
+            var id = pageA["items"]![0]!["id"]!.ToString();
+            var rowA = await JsonOkAsync(await adminA.GetAsync($"/{Lab}dictionaries/{name}/{id}"));
+            var rowB = await JsonOkAsync(await adminB.GetAsync($"/{Lab}dictionaries/{name}/{id}"));
+            Assert.Equal(rowA.ToJsonString(), rowB.ToJsonString());
+        }
+    }
+
+    private static readonly (string Name, string Create, string Update, string Field)[] SharedWrites =
+    {
+        ("biomaterials", """{"code":"ISO-SH-BM","name":"Спільний біоматеріал","stabilityHours":12}""", """{"name":"Спільний біоматеріал (змінено)"}""", "name"),
+        ("tube-types", """{"code":"ISO-SH-TUBE","name":"Спільна пробірка","colorCode":"#123456","volumeMl":2}""", """{"volumeMl":3}""", "volumeMl"),
+        ("method-types", """{"code":"ISO-SH-METH","name":"Спільна методика"}""", """{"name":"Спільна методика (змінено)"}""", "name"),
+        ("analyzer-types", """{"code":"ISO-SH-AT","name":"Shared Analyzer","category":"BIOCHEM","exchType":"ASTM"}""", """{"sleepMs":200}""", "sleepMs"),
+        ("organisms", """{"code":"ISO-SH-ORG","latinName":"Sharedus organismus","kingdom":"BACTERIA"}""", """{"commonName":"Спільний"}""", "commonName"),
+        ("antibiotics", """{"code":"ISO-SH-AB","name":"Спільноміцин","groupName":"Test"}""", """{"defaultDiskContentMcg":10}""", "defaultDiskContentMcg")
+    };
+
+    private static readonly Dictionary<string, string> SharedDoctorCreates = new()
+    {
+        ["biomaterials"] = """{"code":"ISO-SHD-BM","name":"Спільний біоматеріал","stabilityHours":12}""",
+        ["tube-types"] = """{"code":"ISO-SHD-TUBE","name":"Спільна пробірка","colorCode":"#123456","volumeMl":2}""",
+        ["method-types"] = """{"code":"ISO-SHD-METH","name":"Спільна методика"}""",
+        ["analyzer-types"] = """{"code":"ISO-SHD-AT","name":"Shared Analyzer","category":"BIOCHEM","exchType":"ASTM"}""",
+        ["organisms"] = """{"code":"ISO-SHD-ORG","latinName":"Sharedus organismus","kingdom":"BACTERIA"}""",
+        ["antibiotics"] = """{"code":"ISO-SHD-AB","name":"Спільноміцин","groupName":"Test"}"""
+    };
+
+    [Fact]
+    public async Task Shared_system_dictionary_rows_are_created_and_updated_by_a_lab_admin_or_doctor_deleted_only_by_a_lab_admin_and_are_the_same_row_for_both_tenants()
+    {
+        var tenantB = await _f.CreateTenantAsync();
+        var adminB = await _f.AsAsync(tenantB);
+        var adminA = _f.As(DemoDataSeeder.Admin);
+        var doctorA = _f.As(DemoDataSeeder.Doctor);
+        var technicianA = _f.As(DemoDataSeeder.Technician);
+        foreach (var (name, create, update, field) in SharedWrites)
+        {
+            var url = $"/{Lab}dictionaries/{name}";
+            Assert.Equal(HttpStatusCode.Forbidden, (await technicianA.PostAsync(url, new StringContent(SharedDoctorCreates[name], Encoding.UTF8, "application/json"))).StatusCode);
+            var byDoctor = await JsonOkAsync(await doctorA.PostAsync(url, new StringContent(SharedDoctorCreates[name], Encoding.UTF8, "application/json")));
+            Assert.True((await JsonOkAsync(await adminB.DeleteAsync($"{url}/{byDoctor["id"]}")))["deleted"]!.GetValue<bool>());
+            var created = await JsonOkAsync(await adminB.PostAsync(url, new StringContent(create, Encoding.UTF8, "application/json")));
+            var id = created["id"]!.ToString();
+            var seenByA = await JsonOkAsync(await adminA.GetAsync($"{url}/{id}"));
+            Assert.Equal(created.ToJsonString(), seenByA.ToJsonString());
+            Assert.Equal(HttpStatusCode.Forbidden, (await technicianA.PutAsync($"{url}/{id}", new StringContent(update, Encoding.UTF8, "application/json"))).StatusCode);
+            var updatedByDoctor = await JsonOkAsync(await doctorA.PutAsync($"{url}/{id}", new StringContent(update, Encoding.UTF8, "application/json")));
+            Assert.Equal(HttpStatusCode.Forbidden, (await doctorA.DeleteAsync($"{url}/{id}")).StatusCode);
+            Assert.Equal(updatedByDoctor.ToJsonString(), (await JsonOkAsync(await adminB.GetAsync($"{url}/{id}"))).ToJsonString());
+            var updated = await JsonOkAsync(await adminB.PutAsync($"{url}/{id}", new StringContent(update, Encoding.UTF8, "application/json")));
+            Assert.Equal(JsonNode.Parse(update)![field]!.ToJsonString(), updated[field]!.ToJsonString());
+            Assert.Equal(updated.ToJsonString(), (await JsonOkAsync(await adminA.GetAsync($"{url}/{id}"))).ToJsonString());
+            var deleted = await JsonOkAsync(await adminB.DeleteAsync($"{url}/{id}"));
+            Assert.True(deleted["deleted"]!.GetValue<bool>());
+            Assert.Equal(HttpStatusCode.NotFound, (await adminA.GetAsync($"{url}/{id}")).StatusCode);
+        }
     }
 }

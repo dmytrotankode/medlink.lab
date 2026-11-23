@@ -27,7 +27,7 @@ public sealed class ProblemDetailsMiddleware
         }
         catch (LisException ex)
         {
-            await WriteAsync(context, ex.StatusCode, ex.Title, ex.Message, ex.Errors);
+            await WriteAsync(context, ex.StatusCode, ex.Title, ex.Message, ex.Errors, ex.Code);
         }
         catch (Exception ex) when (Find<TenantNotSetException>(ex) != null || Find<PostgresException>(ex)?.SqlState == PostgresErrorCodes.UndefinedObject)
         {

@@ -115,8 +115,14 @@ public static class TubeBarcodeGenerator
 
     public static bool IsValid(string? barcode)
     {
-        if (string.IsNullOrEmpty(barcode) || barcode.Length != 8 || !barcode.All(char.IsDigit)) return false;
-        return CheckDigit(barcode.Substring(0, 7)) == barcode[7] - '0';
+        if (string.IsNullOrEmpty(barcode)) return false;
+        if (barcode.Length == 8 && barcode.All(char.IsDigit))
+            return CheckDigit(barcode.Substring(0, 7)) == barcode[7] - '0';
+        if (barcode.Length == 10 && barcode.All(char.IsDigit))
+            return CheckDigitMod10(barcode.Substring(0, 9)) == barcode[9] - '0';
+        if (barcode.Length == 13 && barcode.All(char.IsDigit))
+            return Ean13Svg.IsValid(barcode);
+        return Code39Svg.IsValid(barcode);
     }
 
     /// <summary>
