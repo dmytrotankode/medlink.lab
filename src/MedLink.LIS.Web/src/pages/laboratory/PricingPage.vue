@@ -2,13 +2,13 @@
   <div data-testid="pricingPage">
     <page-header title="Прайси та платники" icon="fas fa-file-invoice-dollar" subtitle="Платники (каса, страхові програми, НСЗУ, клініки-партнери) та прайс-листи" :breadcrumbs="[{ label: 'Прайси та платники' }]">
       <q-badge v-if="hasDirty" color="orange-8" label="Є незбережені зміни" class="q-mr-sm" data-testid="priceDirtyBadge" />
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="reload" />
+      <q-btn data-guide-id="pricing-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="reload" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
     <div class="medlink-card">
       <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8">
-        <q-tab name="payers" icon="account_balance" :label="`Платники (${payers.length})`" />
-        <q-tab name="lists" icon="list_alt" :label="`Прайс-листи (${lists.length})`" />
+        <q-tab data-guide-id="pricing-tab-payers" name="payers" icon="account_balance" :label="`Платники (${payers.length})`" />
+        <q-tab data-guide-id="pricing-tab-lists" name="lists" icon="list_alt" :label="`Прайс-листи (${lists.length})`" />
       </q-tabs>
       <q-separator />
       <div v-show="tab === 'payers'" class="q-pa-sm">
@@ -17,7 +17,7 @@
           <q-space />
           <span><q-btn unelevated dense color="primary" icon="add" label="Додати платника" :disable="!canEditPayers" data-testid="payerCreate" @click="openPayer(null)"><q-tooltip v-if="!canEditPayers">{{ noRightHint }}</q-tooltip></q-btn></span>
         </div>
-        <q-table :data="visiblePayers" :columns="payerColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 50 }">
+        <q-table data-guide-id="pricing-payers" :data="visiblePayers" :columns="payerColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 50 }">
           <template v-slot:body-cell-actions="props">
             <q-td :props="props" class="text-right no-wrap">
               <q-btn flat dense round size="sm" icon="edit" color="primary" :disable="!canEditPayers" :data-testid="`payerEdit-${props.row.code}`" @click="openPayer(props.row)"><q-tooltip>{{ canEditPayers ? 'Редагувати' : noRightHint }}</q-tooltip></q-btn>
@@ -42,23 +42,23 @@
           <span><q-btn unelevated dense color="primary" icon="add" label="Додати прайс-лист" :disable="!canEditLists" data-testid="listCreate" @click="openList(null)"><q-tooltip v-if="!canEditLists">{{ noRightHint }}</q-tooltip></q-btn></span>
         </div>
         <q-list separator>
-          <q-expansion-item v-for="l in visibleLists" :key="l.id" group="pl">
+          <q-expansion-item data-guide-id="pricing-expansion-pl" v-for="l in visibleLists" :key="l.id" group="pl">
             <template v-slot:header>
               <q-item-section avatar><q-icon :name="l.isDefault ? 'storefront' : 'description'" :color="l.isDefault ? 'positive' : 'primary'" /></q-item-section>
               <q-item-section>
-                <q-item-label><b>{{ l.name }}</b> <span class="text-grey-6">· {{ l.code }}</span> <q-badge v-if="l.isDefault" color="positive" label="роздрібний" class="q-ml-xs" /> <q-badge v-if="dirty[l.id]" color="orange-8" label="не збережено" class="q-ml-xs" /> <q-badge v-if="l.isActive === false" color="grey-6" label="архів" class="q-ml-xs" /></q-item-label>
+                <q-item-label><b>{{ l.name }}</b> <span class="text-grey-6">· {{ l.code }}</span> <q-badge data-guide-id="pricing-retail" v-if="l.isDefault" color="positive" label="роздрібний" class="q-ml-xs" /> <q-badge v-if="dirty[l.id]" color="orange-8" label="не збережено" class="q-ml-xs" /> <q-badge v-if="l.isActive === false" color="grey-6" label="архів" class="q-ml-xs" /></q-item-label>
                 <q-item-label caption>{{ l.validFrom | date }} — {{ l.validTo ? $options.filters.date(l.validTo) : 'безстроково' }} · <span v-if="l.isDefault && !l.items.length">ціни беруться з прайсу МІС</span><span v-else>позицій {{ l.itemsCount }}</span> · пакетів {{ l.packages.length }}</q-item-label>
               </q-item-section>
             </template>
             <div class="q-pa-sm bg-grey-1">
               <div v-if="l.isDefault && !l.items.length" class="text-caption text-grey-7 q-mb-sm">Роздрібні ціни беруться з прайсу послуг МІС; змінити їх можна там.</div>
-              <q-markup-table v-if="l.items.length" dense flat bordered class="q-mb-sm">
+              <q-markup-table data-guide-id="pricing-items" v-if="l.items.length" dense flat bordered class="q-mb-sm">
                 <thead><tr><th class="text-left">Послуга / показник</th><th class="text-right" style="width:190px">Ціна, грн</th></tr></thead>
                 <tbody>
                   <tr v-for="i in l.items" :key="i.id">
                     <td>{{ itemCode(i) }} <span class="text-grey-7">{{ itemTitle(i) }}</span></td>
                     <td class="text-right">
-                      <q-input
+                      <q-input data-guide-id="pricing-price"
                         v-model.number="i.price"
                         dense
                         outlined
@@ -91,7 +91,7 @@
                 <span><q-btn v-if="l.isActive === false" dense outline color="positive" icon="restore_from_trash" label="З архіву" :disable="!canEditLists" @click="restoreList(l)" /><q-btn v-else-if="!l.isDefault" dense outline color="grey-8" icon="delete" label="В архів / видалити" :disable="!canDeleteLists" data-testid="listDelete" @click="askRemove('list', l)" /></span>
               </div>
               <div v-if="!canEditLists && l.items.length" class="text-caption text-grey-7">Змінювати ціни може адміністратор лабораторії.</div>
-              <q-btn v-if="dirty[l.id] && canEditLists" dense unelevated color="primary" icon="save" label="Зберегти ціни" class="q-mt-sm" data-testid="savePricesBtn" :disable="!!listError(l)" @click="saveList(l)">
+              <q-btn data-guide-id="pricing-save" v-if="dirty[l.id] && canEditLists" dense unelevated color="primary" icon="save" label="Зберегти ціни" class="q-mt-sm" data-testid="savePricesBtn" :disable="!!listError(l)" @click="saveList(l)">
                 <q-tooltip v-if="listError(l)">{{ listError(l) }}</q-tooltip>
               </q-btn>
             </div>
@@ -173,7 +173,7 @@
               <q-badge color="positive" :label="`Нових позицій: ${importPreview.create}`" /><q-badge color="primary" :label="`Змінених цін: ${importPreview.update}`" />
               <q-badge color="grey-7" :label="`Пропущено: ${importPreview.skip}`" /><q-badge :color="importPreview.error ? 'negative' : 'grey-5'" :label="`З помилками: ${importPreview.error}`" />
             </div>
-            <q-markup-table dense flat bordered style="max-height: 260px; overflow: auto">
+            <q-markup-table data-guide-id="pricing-items" dense flat bordered style="max-height: 260px; overflow: auto">
               <thead><tr><th class="text-left">Рядок</th><th class="text-left">Код</th><th class="text-left">Дія</th><th class="text-left">Пояснення</th></tr></thead>
               <tbody><tr v-for="(r, i) in importPreview.rows" :key="i"><td>{{ r.line }}</td><td>{{ r.key || '—' }}</td><td><q-badge :color="{ CREATE: 'positive', UPDATE: 'primary', ERROR: 'negative', SKIP: 'grey-6' }[r.action]" :label="{ CREATE: 'Додати', UPDATE: 'Змінити', ERROR: 'Помилка', SKIP: 'Пропустити' }[r.action]" /></td><td class="text-caption">{{ r.reason || '' }}</td></tr></tbody>
             </q-markup-table>

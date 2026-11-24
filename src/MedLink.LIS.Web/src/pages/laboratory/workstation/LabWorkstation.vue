@@ -1,9 +1,9 @@
 <template>
   <div class="workstation-page" data-testid="workstationPage" tabindex="0" @keydown.enter.exact="onEnter" @keydown.esc="onEsc">
     <page-header title="Робочий стіл лаборанта" icon="fas fa-microscope" subtitle="Журнал досліджень: прийом результатів з аналізаторів, ручне введення, delta-check, автоверифікація" :breadcrumbs="[{ label: 'Робочий стіл' }]">
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
+      <q-btn data-guide-id="workstation-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
       <q-btn outline dense color="primary" icon="add" label="Нове замовлення" data-testid="wsCreateOrder" @click="createOpen = true" />
-      <q-btn outline dense color="primary" icon="playlist_add" :label="selected.length ? `Батч (${selected.length})` : 'Батчі'" @click="batchOpen = true" />
+      <q-btn data-testid="wsBatch" outline dense color="primary" icon="playlist_add" :label="selected.length ? `Батч (${selected.length})` : 'Батчі'" @click="batchOpen = true" />
       <span class="inline-block">
         <q-btn unelevated dense color="teal-7" icon="verified" label="Автоверифікація" data-testid="wsAutoverify" :disable="!canAutoverify" @click="autoverify" />
         <q-tooltip>{{ canAutoverify ? 'Автоматично верифікує показники зі статусом «Є результат» (виділені або всі) за правилами; решту залишає лікарю' : rightHint }}</q-tooltip>
@@ -21,10 +21,10 @@
           </q-input>
         </div>
         <div class="col-6 col-md-2"><q-select v-model="filters.sectionId" dense outlined clearable label="Підрозділ" :options="sectionOptions" emit-value map-options data-testid="wsSection" @input="load" /></div>
-        <div class="col-6 col-md-1"><q-select v-model="filters.status" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="load" /></div>
-        <div class="col-6 col-md-2"><q-select v-model="filters.analyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options @input="load" /></div>
-        <div class="col-6 col-md-1"><q-select v-model="filters.flag" dense outlined clearable label="Прапорець" :options="flagOptions" emit-value map-options @input="load" /></div>
-        <div class="col-6 col-md-1"><q-toggle v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
+        <div class="col-6 col-md-1"><q-select data-guide-id="workstation-status" v-model="filters.status" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="load" /></div>
+        <div class="col-6 col-md-2"><q-select data-guide-id="workstation-analyzer" v-model="filters.analyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options @input="load" /></div>
+        <div class="col-6 col-md-1"><q-select data-guide-id="workstation-flag" v-model="filters.flag" dense outlined clearable label="Прапорець" :options="flagOptions" emit-value map-options @input="load" /></div>
+        <div class="col-6 col-md-1"><q-toggle data-guide-id="workstation-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
         <div class="col-12 col-md-2 row justify-end q-gutter-xs">
           <q-chip dense outline color="primary" icon="assignment">{{ rows.length }} ряд.</q-chip>
           <q-chip dense outline color="negative" icon="warning">Паніка {{ summary.panic || 0 }}</q-chip>
@@ -50,7 +50,7 @@
         @delete="askDelete"
         @open-order="openOrder"
       />
-      <div class="row items-center q-px-sm q-py-xs text-caption text-grey-7 bg-grey-1">
+      <div data-guide-id="workstation-hintbar" class="row items-center q-px-sm q-py-xs text-caption text-grey-7 bg-grey-1">
         <span>Подвійний клік або Enter — введення; Enter — зберегти; Tab — наступний; Esc — скасувати. Віртуальний скрол: {{ rows.length }} рядків{{ total > rows.length ? ` з ${total}` : '' }}.</span>
         <q-space />
         <span v-if="selected.length" class="inline-block">

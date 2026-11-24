@@ -4,16 +4,16 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="run" />
 
     <div class="medlink-card q-pa-sm q-mb-sm row q-gutter-sm items-center">
-      <q-input v-model="from" dense outlined type="date" label="З" stack-label data-testid="bgjFrom" />
-      <q-input v-model="to" dense outlined type="date" label="По" stack-label data-testid="bgjTo" />
-      <q-btn unelevated color="primary" icon="play_arrow" label="Сформувати" :loading="loading" data-testid="bgjRun" @click="run" />
+      <q-input data-guide-id="bgj-from" v-model="from" dense outlined type="date" label="З" stack-label data-testid="bgjFrom" />
+      <q-input data-guide-id="bgj-to" v-model="to" dense outlined type="date" label="По" stack-label data-testid="bgjTo" />
+      <q-btn data-guide-id="bgj-run" unelevated color="primary" icon="play_arrow" label="Сформувати" :loading="loading" data-testid="bgjRun" @click="run" />
       <q-space />
       <span class="inline-block">
-        <q-btn flat dense color="primary" icon="grid_on" label="Завантажити CSV" :disable="!ready" data-testid="bgjCsv" @click="download('csv')" />
+        <q-btn data-guide-id="bgj-csv" flat dense color="primary" icon="grid_on" label="Завантажити CSV" :disable="!ready" data-testid="bgjCsv" @click="download('csv')" />
         <q-tooltip v-if="!ready">Спершу сформуйте журнал</q-tooltip>
       </span>
       <span class="inline-block">
-        <q-btn flat dense color="primary" icon="print" label="Друк (PDF)" :disable="!ready" data-testid="bgjPdf" @click="download('pdf')" />
+        <q-btn data-guide-id="bgj-print" flat dense color="primary" icon="print" label="Друк (PDF)" :disable="!ready" data-testid="bgjPdf" @click="download('pdf')" />
         <q-tooltip v-if="!ready">Спершу сформуйте журнал</q-tooltip>
       </span>
     </div>
@@ -21,7 +21,7 @@
     <div v-if="journal" class="medlink-card q-pa-sm">
       <div class="text-subtitle1 text-weight-bold">{{ journal.title }}</div>
       <div class="text-caption text-grey-7 q-mb-sm">Записів: {{ journal.total }}</div>
-      <q-table :data="journal.rows" :columns="columns" row-key="orderId" dense flat :pagination="{ rowsPerPage: 50 }" no-data-label="За вибраний період записів немає" data-testid="bgjTable">
+      <q-table data-guide-id="bgj-table" :data="journal.rows" :columns="columns" row-key="orderId" dense flat :pagination="{ rowsPerPage: 50 }" no-data-label="За вибраний період записів немає" data-testid="bgjTable">
         <template v-slot:body-cell-orderNumber="props">
           <q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }">{{ props.row.orderNumber }}</router-link></q-td>
         </template>

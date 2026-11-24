@@ -19,6 +19,7 @@ public class ReferralApiTests
     public ReferralApiTests(LisApiFactory f) => _f = f;
 
     private EhealthMockState Mock => _f.Services.GetRequiredService<EhealthMockState>();
+    private EhealthMockState.Registry Registry => Mock.For(_f.TenantId);
 
     private static async Task<JsonNode> Json(HttpResponseMessage r)
     {
@@ -58,7 +59,7 @@ public class ReferralApiTests
             });
         }
         else id = Guid.NewGuid().ToString();
-        var sr = Mock.Register(number, patientId, "LAB-BIOCHEM", programId, lastName, id);
+        var sr = Registry.Register(number, patientId, "LAB-BIOCHEM", programId, lastName, id);
         sr.ExpirationDate = expires ?? DateTime.UtcNow.AddDays(30);
         sr.Quantity = issued; sr.RemainingQuantity = remaining;
         return id;
@@ -108,8 +109,8 @@ public class ReferralApiTests
         Assert.NotNull(mirror.LastSyncedAt);
         Assert.Equal(HttpStatusCode.NotFound, (await reg.GetAsync("/api/v1/lab/referrals/ehealth/lookup?number=NOT-IN-ESOZ")).StatusCode);
 
-        Mock.ServiceRequests[srId].RemainingQuantity = 1;
-        Mock.ServiceRequests[srId].Status = "recalled";
+        Registry.ServiceRequests[srId].RemainingQuantity = 1;
+        Registry.ServiceRequests[srId].Status = "recalled";
         var again = await Json(await reg.GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={number}"));
         Assert.False(again["canUse"]!.GetValue<bool>());
         Assert.Contains(again["problems"]!.AsArray(), p => S(p).Contains("статус «recalled»"));
@@ -127,10 +128,9 @@ public class ReferralApiTests
             });
         }
         var b = await _f.AsAsync(tenantB);
-        var inB = await Json(await b.GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={number}"));
-        Assert.NotEqual(S(found["id"]), S(inB["id"]));
-        Assert.Null(inB["patientId"]);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={number}")).StatusCode);
         Assert.Single(await Db(db => db.Referrals.AsNoTracking().Where(r => r.RefNumber == number).ToListAsync()));
+        Assert.Equal(S(found["id"]), S((await Json(await reg.GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={number}")))["id"]));
     }
 
     [Fact]
@@ -155,10 +155,10 @@ public class ReferralApiTests
         var reg = _f.As(DemoDataSeeder.Registrar);
         var taken = "T-" + Guid.NewGuid().ToString("N")[..8];
         var takenId = await NewReferralAsync(taken);
-        Mock.ServiceRequests[takenId].UsedByLegalEntity = "11111111-2222-4333-8444-555555555555";
+        Registry.ServiceRequests[takenId].UsedByLegalEntity = "11111111-2222-4333-8444-555555555555";
         var t = await Json(await reg.GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={taken}"));
         Assert.Contains(t["problems"]!.AsArray(), p => S(p) == "Направлення вже використовується іншим закладом");
-        Mock.ServiceRequests[takenId].UsedByLegalEntity = EhealthClient.SimulatedLegalEntityId(_f.TenantId);
+        Registry.ServiceRequests[takenId].UsedByLegalEntity = EhealthClient.SimulatedLegalEntityId(_f.TenantId);
         Assert.True((await Json(await reg.GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={taken}")))["canUse"]!.GetValue<bool>());
 
         var surname = "T-" + Guid.NewGuid().ToString("N")[..8];
@@ -170,7 +170,7 @@ public class ReferralApiTests
 
         var category = "T-" + Guid.NewGuid().ToString("N")[..8];
         var categoryId = await NewReferralAsync(category);
-        Mock.ServiceRequests[categoryId].Category = "409063005";
+        Registry.ServiceRequests[categoryId].Category = "409063005";
         var c = await Json(await reg.GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={category}"));
         Assert.Contains(c["problems"]!.AsArray(), p => S(p) == "Категорія направлення в ЕСОЗ не «лабораторна процедура»");
     }
@@ -239,10 +239,10 @@ public class ReferralApiTests
         Assert.Contains(Mock.Calls, c => c.StartsWith("GET /jobs/"));
         Assert.Equal("9183a36b-4d45-4244-9339-63d81cd08d9c", await Db(db => db.Referrals.Where(r => r.Id == refId).Select(r => r.EhealthProgramId).FirstAsync()));
         Assert.True(await Db(db => db.Referrals.Where(r => r.Id == refId).Select(r => r.UsedInEhealth).FirstAsync()));
-        Assert.Equal(("in_progress", EhealthClient.SimulatedLegalEntityId(_f.TenantId)), (Mock.ServiceRequests[refId].ProgramProcessingStatus, Mock.ServiceRequests[refId].UsedByLegalEntity));
+        Assert.Equal(("in_progress", EhealthClient.SimulatedLegalEntityId(_f.TenantId)), (Registry.ServiceRequests[refId].ProgramProcessingStatus, Registry.ServiceRequests[refId].UsedByLegalEntity));
         await Json(await reg.PostAsJsonAsync($"/api/v1/lab/orders/{S(o["id"])}/cancel", new { reason = "Помилка реєстрації" }));
         Assert.Contains(Mock.Calls, c => c.StartsWith("PATCH") && c.Contains($"/service_requests/{refId}/actions/release"));
-        Assert.Null(Mock.ServiceRequests[refId].UsedByLegalEntity);
+        Assert.Null(Registry.ServiceRequests[refId].UsedByLegalEntity);
         Assert.False(await Db(db => db.Referrals.Where(r => r.Id == refId).Select(r => r.UsedInEhealth).FirstAsync()));
         Assert.Equal("new", await ProcessingAsync(refId));
 

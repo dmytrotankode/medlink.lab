@@ -68,7 +68,7 @@ public sealed class PartnerPortalService
         new(401, "Потрібен ключ доступу", "Введіть ключ доступу до порталу, який видала лабораторія.") { Code = "PARTNER_KEY_REQUIRED" };
 
     public static LisException KeyInvalid() =>
-        new(401, "Ключ недійсний", "Ключ доступу недійсний, відкликаний або його строк дії минув. Зверніться до лабораторії за новим ключем.") { Code = "PARTNER_KEY_INVALID" };
+        new(403, "Ключ недійсний", "Ключ доступу недійсний, відкликаний або його строк дії минув. Зверніться до лабораторії за новим ключем.") { Code = "PARTNER_KEY_INVALID" };
 
     public async Task<object> IssueKeyAsync(IssuePartnerKeyRequest req)
     {

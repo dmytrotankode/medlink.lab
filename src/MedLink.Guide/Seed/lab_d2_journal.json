@@ -1,0 +1,525 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "rp-reports",
+      "caption": "Звіти лабораторії",
+      "icon": "description",
+      "sortOrder": 190
+    },
+    {
+      "code": "clinic-settings",
+      "caption": "Правила клініки та модулі",
+      "icon": "rule",
+      "sortOrder": 426
+    },
+    {
+      "code": "ord-registry",
+      "caption": "Реєстрація направлень",
+      "icon": "assignment",
+      "sortOrder": 120
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.rp.blood-group-journal",
+      "folderCode": "rp-reports",
+      "caption": "Журнал групи крові і резус за період",
+      "description": "Контрольний журнал реєстрації групи крові і резус приналежності: оберіть період, сформуйте журнал, завантажте CSV або роздрукуйте форму.",
+      "icon": "water_drop",
+      "startRoute": "/laboratory/reports/blood-group-journal",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "REGISTRAR"
+      ],
+      "requiredModule": "blood_group_journal",
+      "tags": [
+        "журнал",
+        "група крові",
+        "резус",
+        "звіти"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 300,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Період",
+          "body": "Вкажіть дати «З» і «По». Кінцева дата включається повністю — весь день.",
+          "transcript": "Період. Вкажіть дати «З» і «По». Кінцева дата включається повністю — весь день.",
+          "route": "/laboratory/reports/blood-group-journal",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.bgj.from",
+            "caption": "Поле «З»",
+            "routePattern": "/laboratory/reports/blood-group-journal",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bgj-from\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"bgjFrom\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Кінець періоду",
+          "body": "Дата «По» входить у журнал разом з усіма записами цього дня.",
+          "transcript": "Кінець періоду. Дата «По» входить у журнал разом з усіма записами цього дня.",
+          "route": "/laboratory/reports/blood-group-journal",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.bgj.to",
+            "caption": "Поле «По»",
+            "routePattern": "/laboratory/reports/blood-group-journal",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bgj-to\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"bgjTo\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Сформувати",
+          "body": "Натисніть «Сформувати»: журнал збирається за результатами показників групи крові та резусу.",
+          "transcript": "Сформувати. Натисніть «Сформувати»: журнал збирається за результатами показників групи крові та резусу.",
+          "route": "/laboratory/reports/blood-group-journal",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.bgj.run",
+            "caption": "Кнопка «Сформувати»",
+            "routePattern": "/laboratory/reports/blood-group-journal",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bgj-run\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"bgjRun\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Записи журналу",
+          "body": "У кожному рядку — дата, пацієнт, номер замовлення, група крові, резус, виконавець і прилад або методика. Номер замовлення відкриває його картку.",
+          "transcript": "Записи журналу. У кожному рядку — дата, пацієнт, номер замовлення, група крові, резус, виконавець і прилад або методика. Номер замовлення відкриває його картку.",
+          "route": "/laboratory/reports/blood-group-journal",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.bgj.table",
+            "caption": "Таблиця журналу",
+            "routePattern": "/laboratory/reports/blood-group-journal",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bgj-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"bgjTable\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Вивантаження CSV",
+          "body": "CSV відкривається в Excel (роздільник «;», кодування UTF-8).",
+          "transcript": "Вивантаження CSV. CSV відкривається в Excel (роздільник «;», кодування UTF-8).",
+          "route": "/laboratory/reports/blood-group-journal",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.bgj.csv",
+            "caption": "Кнопка «Завантажити CSV»",
+            "routePattern": "/laboratory/reports/blood-group-journal",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bgj-csv\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"bgjCsv\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Друкована форма",
+          "body": "PDF — друкована форма журналу з полем підпису відповідальної особи.",
+          "transcript": "Друкована форма. PDF — друкована форма журналу з полем підпису відповідальної особи.",
+          "route": "/laboratory/reports/blood-group-journal",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.bgj.print",
+            "caption": "Кнопка «Друк (PDF)»",
+            "routePattern": "/laboratory/reports/blood-group-journal",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bgj-print\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"bgjPdf\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.settings.blood-group-journal",
+      "folderCode": "clinic-settings",
+      "caption": "Журнал групи крові: модуль і коди показників",
+      "description": "Увімкніть або вимкніть журнал групи крові і резус та вкажіть коди показників, з яких він збирається.",
+      "icon": "water_drop",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "журнал",
+        "група крові"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Модуль журналу",
+          "body": "Вимкнений модуль зникає з меню, а його API повертає «Модуль вимкнено». Типово модуль увімкнено.",
+          "transcript": "Модуль журналу. Вимкнений модуль зникає з меню, а його API повертає «Модуль вимкнено». Типово модуль увімкнено.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.module-blood-group",
+            "caption": "Перемикач «Журнал групи крові і резус»",
+            "routePattern": "/laboratory/admin/settings",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-blood-group-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsModuleBloodGroup\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Коди групи крові",
+          "body": "Через кому вкажіть коди показників групи крові. Типово BLOOD_ABO; порожнє поле поверне типове значення.",
+          "transcript": "Коди групи крові. Через кому вкажіть коди показників групи крові. Типово BLOOD_ABO; порожнє поле поверне типове значення.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.blood-group-codes",
+            "caption": "Поле «Коди показників групи крові»",
+            "routePattern": "/laboratory/admin/settings",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-blood-group-codes\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsBloodGroupCodes\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Коди резусу",
+          "body": "Так само — коди показників резус-приналежності. Типово RH_FACTOR.",
+          "transcript": "Коди резусу. Так само — коди показників резус-приналежності. Типово RH_FACTOR.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.rh-codes",
+            "caption": "Поле «Коди показників резусу»",
+            "routePattern": "/laboratory/admin/settings",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-rh-codes\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsRhCodes\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Лише підтверджені",
+          "body": "Типово в журнал потрапляють усі введені результати. Увімкніть, щоб брати лише підтверджені лікарем.",
+          "transcript": "Лише підтверджені. Типово в журнал потрапляють усі введені результати. Увімкніть, щоб брати лише підтверджені лікарем.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.blood-group-verified",
+            "caption": "Перемикач «Лише підтверджені лікарем»",
+            "routePattern": "/laboratory/admin/settings",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-blood-group-verified\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsBloodGroupOnlyVerified\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.settings.mis-open-link",
+      "folderCode": "clinic-settings",
+      "caption": "Кнопка «Відкрити в МІС»: шаблон посилання",
+      "description": "Задайте адресу МІС з підстановками, і в картці замовлення з’явиться кнопка «Відкрити в МІС». Порожній шаблон ховає кнопку.",
+      "icon": "open_in_new",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "МІС",
+        "посилання"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Шаблон посилання",
+          "body": "Вкажіть адресу http:// або https:// із підстановками {patientId}, {orderId}, {visitId}. Значення кодуються автоматично; посилання відкривається в новій вкладці. Порожнє поле ховає кнопку.",
+          "transcript": "Шаблон посилання. Вкажіть адресу http:// або https:// із підстановками {patientId}, {orderId}, {visitId}. Значення кодуються автоматично; посилання відкривається в новій вкладці. Порожнє поле ховає кнопку.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.mis-open-url",
+            "caption": "Поле «Посилання „Відкрити в МІС“»",
+            "routePattern": "/laboratory/admin/settings",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-mis-open-url\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsMisOpenUrl\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.orders.open-in-mis",
+      "folderCode": "ord-registry",
+      "caption": "Відкрити замовлення в МІС",
+      "description": "Кнопка в картці замовлення відкриває відповідну сторінку МІС у новій вкладці (з’являється, якщо адміністратор задав шаблон посилання).",
+      "icon": "open_in_new",
+      "startRoute": "/laboratory/orders",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "PHLEBOTOMIST",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "замовлення",
+        "МІС"
+      ],
+      "estMinutes": 1,
+      "sortOrder": 200,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкриття направлення",
+          "body": "У списку відкрийте будь-яке направлення.",
+          "transcript": "Відкриття направлення. У списку відкрийте будь-яке направлення.",
+          "route": "/laboratory/orders",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "route",
+          "waitRoute": "/laboratory/orders/:id",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ol.ord-row",
+            "caption": "Рядок черги направлень",
+            "routePattern": "/laboratory/orders",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"orders-row\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Кнопка «Відкрити в МІС»",
+          "body": "Кнопка відкриває сторінку цього пацієнта чи візиту в МІС у новій вкладці. Якщо в замовленні немає потрібного ідентифікатора, кнопка неактивна, а підказка пояснює чому.",
+          "transcript": "Кнопка «Відкрити в МІС». Кнопка відкриває сторінку цього пацієнта чи візиту в МІС у новій вкладці. Якщо в замовленні немає потрібного ідентифікатора, кнопка неактивна, а підказка пояснює чому.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.order-card.open-mis",
+            "caption": "Кнопка «Відкрити в МІС»",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"order-card-open-mis\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"orderOpenMis\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

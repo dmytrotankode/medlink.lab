@@ -92,9 +92,23 @@ public sealed class EhealthMockState
     public ConcurrentQueue<string> Identities { get; } = new();
     public static string SessionKey(string clientId, string userId) => clientId + "|" + userId;
     public void GrantSession(string clientId, string userId) => Sessions[SessionKey(clientId, userId)] = true;
-    public ConcurrentDictionary<string, MockServiceRequest> ServiceRequests { get; } = new();
-    public ConcurrentDictionary<string, MockReport> Reports { get; } = new();
-    public ConcurrentDictionary<string, MockSpecimen> Specimens { get; } = new();
+    public sealed class Registry
+    {
+        public ConcurrentDictionary<string, MockServiceRequest> ServiceRequests { get; } = new();
+        public ConcurrentDictionary<string, MockReport> Reports { get; } = new();
+        public ConcurrentDictionary<string, MockSpecimen> Specimens { get; } = new();
+
+        public MockServiceRequest Register(MockServiceRequest sr) { ServiceRequests[sr.Id] = sr; return sr; }
+
+        public MockServiceRequest Register(string requisition, string? patientId = null, string? serviceCode = null, string? programId = null, string? lastName = null, string? id = null)
+            => Register(new MockServiceRequest { Id = id ?? Guid.NewGuid().ToString(), Requisition = requisition, PatientId = patientId, ServiceCode = serviceCode, ProgramId = programId, IdentityLastName = lastName });
+    }
+
+    private readonly ConcurrentDictionary<string, Registry> _registries = new();
+    public Registry For(string? tenantId) => _registries.GetOrAdd(tenantId ?? "", _ => new Registry());
+    public ConcurrentDictionary<string, MockServiceRequest> ServiceRequests => For(null).ServiceRequests;
+    public ConcurrentDictionary<string, MockReport> Reports => For(null).Reports;
+    public ConcurrentDictionary<string, MockSpecimen> Specimens => For(null).Specimens;
     public ConcurrentDictionary<string, MockJob> Jobs { get; } = new();
     private readonly List<MockFailure> _failures = new();
     private readonly List<QueuedJobFailure> _jobFailures = new();
@@ -102,10 +116,10 @@ public sealed class EhealthMockState
     public bool Seeded { get; set; }
     public ConcurrentQueue<string> Calls { get; } = new();
 
-    public MockServiceRequest Register(MockServiceRequest sr) { ServiceRequests[sr.Id] = sr; return sr; }
+    public MockServiceRequest Register(MockServiceRequest sr) => For(null).Register(sr);
 
     public MockServiceRequest Register(string requisition, string? patientId = null, string? serviceCode = null, string? programId = null, string? lastName = null, string? id = null)
-        => Register(new MockServiceRequest { Id = id ?? Guid.NewGuid().ToString(), Requisition = requisition, PatientId = patientId, ServiceCode = serviceCode, ProgramId = programId, IdentityLastName = lastName });
+        => For(null).Register(requisition, patientId, serviceCode, programId, lastName, id);
 
     public void QueueFailure(string method, string pathContains, int status, string? message = null, int times = 1)
     { lock (_gate) _failures.Add(new MockFailure { Method = method, PathContains = pathContains, Status = status, Message = message, Times = times }); }
@@ -137,7 +151,7 @@ public sealed class EhealthMockState
 
     public void Reset()
     {
-        ServiceRequests.Clear(); Reports.Clear(); Jobs.Clear(); Sessions.Clear(); Specimens.Clear();
+        _registries.Clear(); Jobs.Clear(); Sessions.Clear();
         lock (_gate) { _failures.Clear(); _jobFailures.Clear(); }
         while (Calls.TryDequeue(out _)) { }
         while (Identities.TryDequeue(out _)) { }
@@ -200,36 +214,37 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         if (!isDictionary && _options.Mock.RequireSession && !_state.Sessions.ContainsKey(session))
             return Error(HttpStatusCode.Unauthorized, "token_not_found", "Token not found: user is not signed in to eHealth");
 
-        await SeedOnMissAsync(method, path, query["requisition"]);
+        var reg = _state.For(_tenant?.TenantId);
+        await SeedOnMissAsync(reg, method, path, query["requisition"]);
 
         if (method == "GET" && isDictionary) return Json(HttpStatusCode.OK, new JsonObject { ["data"] = new JsonArray(), ["meta"] = Meta(200) });
         if (method == "GET" && path.EndsWith("/equipments")) return Json(HttpStatusCode.OK, new JsonObject { ["data"] = new JsonArray(), ["paging"] = new JsonObject { ["page_number"] = 1, ["total_pages"] = 1 }, ["meta"] = Meta(200) });
-        if (method == "GET" && SearchRx.IsMatch(path)) return Search(query["requisition"], query["status"]);
-        if (method == "POST" && path.EndsWith("/" + EhealthClient.PatientSearchPath)) return SearchByPerson(body);
-        if (method == "POST" && SpecimensRx.Match(path) is { Success: true } spc) return CreateSpecimen(spc.Groups["pid"].Value, body);
-        if (method == "PATCH" && SpecimenProcessRx.Match(path) is { Success: true } spp) return ProcessSpecimen(spp.Groups["pid"].Value, spp.Groups["id"].Value, body);
-        if (method == "GET" && SpecimenRx.Match(path) is { Success: true } spg) return GetSpecimen(spg.Groups["pid"].Value, spg.Groups["id"].Value);
+        if (method == "GET" && SearchRx.IsMatch(path)) return Search(reg, query["requisition"], query["status"]);
+        if (method == "POST" && path.EndsWith("/" + EhealthClient.PatientSearchPath)) return SearchByPerson(reg, body);
+        if (method == "POST" && SpecimensRx.Match(path) is { Success: true } spc) return CreateSpecimen(reg, spc.Groups["pid"].Value, body);
+        if (method == "PATCH" && SpecimenProcessRx.Match(path) is { Success: true } spp) return ProcessSpecimen(reg, spp.Groups["pid"].Value, spp.Groups["id"].Value, body);
+        if (method == "GET" && SpecimenRx.Match(path) is { Success: true } spg) return GetSpecimen(reg, spg.Groups["pid"].Value, spg.Groups["id"].Value);
         if (method == "GET" && DetailsRx.Match(path) is { Success: true } dm)
-            return _state.ServiceRequests.TryGetValue(dm.Groups["id"].Value, out var found)
+            return reg.ServiceRequests.TryGetValue(dm.Groups["id"].Value, out var found)
                 ? Json(HttpStatusCode.OK, new JsonObject { ["data"] = ToJson(found), ["meta"] = Meta(200) })
                 : Error(HttpStatusCode.NotFound, "not_found", "Service request not found");
         var m = ActionRx.Match(path);
-        if (method == "PATCH" && m.Success) return ServiceRequestAction(m.Groups["id"].Value, m.Groups["action"].Value, body);
+        if (method == "PATCH" && m.Success) return ServiceRequestAction(reg, m.Groups["id"].Value, m.Groups["action"].Value, body);
         var jm = JobRx.Match(path);
         if (method == "GET" && jm.Success) return PollJob(jm.Groups["id"].Value);
         var pm = PackageRx.Match(path);
-        if (pm.Success && (method == "POST" || method == "PATCH")) return Package(pm.Groups["pid"].Value, body, cancel: method == "PATCH");
+        if (pm.Success && (method == "POST" || method == "PATCH")) return Package(reg, pm.Groups["pid"].Value, body, cancel: method == "PATCH");
         var rm = ReportRx.Match(path);
-        if (method == "GET" && rm.Success) return GetReport(rm.Groups["pid"].Value, rm.Groups["id"].Value);
+        if (method == "GET" && rm.Success) return GetReport(reg, rm.Groups["pid"].Value, rm.Groups["id"].Value);
 
         return Error(HttpStatusCode.NotFound, "not_found", $"Mock eHealth: endpoint {method} {path} is not emulated");
     }
 
-    private HttpResponseMessage Search(string? requisition, string? status)
+    private HttpResponseMessage Search(EhealthMockState.Registry reg, string? requisition, string? status)
     {
         if (string.IsNullOrWhiteSpace(requisition)) return Invalid("$.requisition", "required", "requisition is required");
         var data = new JsonArray();
-        foreach (var sr in _state.ServiceRequests.Values.Where(s => s.Requisition == requisition && (string.IsNullOrEmpty(status) || s.Status == status)))
+        foreach (var sr in reg.ServiceRequests.Values.Where(s => s.Requisition == requisition && (string.IsNullOrEmpty(status) || s.Status == status)))
             data.Add(ToJson(sr));
         return Json(HttpStatusCode.OK, new JsonObject
         {
@@ -238,18 +253,18 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         });
     }
 
-    private HttpResponseMessage SearchByPerson(JsonNode? body)
+    private HttpResponseMessage SearchByPerson(EhealthMockState.Registry reg, JsonNode? body)
     {
         var ipn = body?["tax_id"]?.GetValue<string>();
         if (!EhealthReferralLookup.IsValidIpn(ipn)) return Invalid("$.tax_id", "format", "tax_id must be 10 digits");
         var status = body?["status"]?.GetValue<string>();
         var data = new JsonArray();
-        foreach (var sr in _state.ServiceRequests.Values.Where(s => s.PatientIpn == ipn && (string.IsNullOrEmpty(status) || s.Status == status)).OrderBy(s => s.Requisition))
+        foreach (var sr in reg.ServiceRequests.Values.Where(s => s.PatientIpn == ipn && (string.IsNullOrEmpty(status) || s.Status == status)).OrderBy(s => s.Requisition))
             data.Add(ToJson(sr));
         return Json(HttpStatusCode.OK, new JsonObject { ["data"] = data, ["meta"] = Meta(200), ["paging"] = new JsonObject { ["page_number"] = 1, ["total_entries"] = data.Count, ["total_pages"] = 1 } });
     }
 
-    private HttpResponseMessage CreateSpecimen(string patientId, JsonNode? body)
+    private HttpResponseMessage CreateSpecimen(EhealthMockState.Registry reg, string patientId, JsonNode? body)
     {
         var signed = body?["signed_data"]?.GetValue<string>();
         if (string.IsNullOrWhiteSpace(signed)) return Invalid("$.signed_data", "required", "signed_data is required");
@@ -262,18 +277,18 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         var errors = EhealthSpecimenContract.Validate(sp);
         if (errors.Count > 0) return InvalidMany(errors);
         var id = sp!["id"]!.GetValue<string>();
-        if (_state.Specimens.ContainsKey(id)) return Error(HttpStatusCode.Conflict, "request_conflict", "Specimen with this id already exists");
+        if (reg.Specimens.ContainsKey(id)) return Error(HttpStatusCode.Conflict, "request_conflict", "Specimen with this id already exists");
         if (sp["request"] is JsonArray rq)
             foreach (var r in rq)
-                if (Ident(r) is { } srId && !_state.ServiceRequests.ContainsKey(srId)) return Invalid("$.request", "not_found", "Service request not found");
+                if (Ident(r) is { } srId && !reg.ServiceRequests.ContainsKey(srId)) return Invalid("$.request", "not_found", "Service request not found");
         var spec = new EhealthMockState.MockSpecimen { Id = id, PatientId = patientId, PackageJson = sp.ToJsonString() };
-        _state.Specimens[id] = spec;
-        return Accepted(NewJob("specimen", () => spec.Registered = true, "specimen", $"/patients/{patientId}/specimens/{id}", onFail: () => _state.Specimens.TryRemove(id, out _)));
+        reg.Specimens[id] = spec;
+        return Accepted(NewJob("specimen", () => spec.Registered = true, "specimen", $"/patients/{patientId}/specimens/{id}", onFail: () => reg.Specimens.TryRemove(id, out _)));
     }
 
-    private HttpResponseMessage ProcessSpecimen(string patientId, string id, JsonNode? body)
+    private HttpResponseMessage ProcessSpecimen(EhealthMockState.Registry reg, string patientId, string id, JsonNode? body)
     {
-        if (!_state.Specimens.TryGetValue(id, out var sp) || sp.PatientId != patientId || !sp.Registered) return Error(HttpStatusCode.NotFound, "not_found", "Specimen not found");
+        if (!reg.Specimens.TryGetValue(id, out var sp) || sp.PatientId != patientId || !sp.Registered) return Error(HttpStatusCode.NotFound, "not_found", "Specimen not found");
         var rt = body?["received_time"]?.GetValue<string>();
         if (rt == null || !DateTime.TryParse(rt, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var when))
             return Invalid("$.received_time", "required", "received_time is required (ISO 8601)");
@@ -281,9 +296,9 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         return Accepted(NewJob("specimen_process", () => sp.ReceivedTime = when, "specimen", $"/patients/{patientId}/specimens/{id}"));
     }
 
-    private HttpResponseMessage GetSpecimen(string patientId, string id)
+    private HttpResponseMessage GetSpecimen(EhealthMockState.Registry reg, string patientId, string id)
     {
-        if (!_state.Specimens.TryGetValue(id, out var sp) || sp.PatientId != patientId || !sp.Registered) return Error(HttpStatusCode.NotFound, "not_found", "Specimen not found");
+        if (!reg.Specimens.TryGetValue(id, out var sp) || sp.PatientId != patientId || !sp.Registered) return Error(HttpStatusCode.NotFound, "not_found", "Specimen not found");
         var d = new JsonObject { ["id"] = sp.Id, ["status"] = sp.Status, ["accession_identifier"] = "SP-" + sp.Id[..8].ToUpperInvariant() };
         if (sp.ReceivedTime != null) d["received_time"] = sp.ReceivedTime.Value.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
         return Json(HttpStatusCode.OK, new JsonObject { ["data"] = d, ["meta"] = Meta(200) });
@@ -308,9 +323,9 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         return o;
     }
 
-    private HttpResponseMessage ServiceRequestAction(string id, string action, JsonNode? body)
+    private HttpResponseMessage ServiceRequestAction(EhealthMockState.Registry reg, string id, string action, JsonNode? body)
     {
-        if (!_state.ServiceRequests.TryGetValue(id, out var sr)) return Error(HttpStatusCode.NotFound, "not_found", "Service request not found");
+        if (!reg.ServiceRequests.TryGetValue(id, out var sr)) return Error(HttpStatusCode.NotFound, "not_found", "Service request not found");
         switch (action)
         {
             case "use":
@@ -340,7 +355,7 @@ public sealed class EhealthMockHandler : HttpMessageHandler
                 if (sr.Status != "active") return Error(HttpStatusCode.Conflict, "request_conflict", $"Service request is {sr.Status}");
                 if (cwType == "diagnostic_report")
                 {
-                    if (!_state.Reports.TryGetValue(cwId, out var rep) || !rep.Registered || rep.Status != "final" || rep.ServiceRequestId != sr.Id)
+                    if (!reg.Reports.TryGetValue(cwId, out var rep) || !rep.Registered || rep.Status != "final" || rep.ServiceRequestId != sr.Id)
                         return Invalid("$.completed_with", "not_found", "Diagnostic report referencing this service request was not found");
                 }
                 if (sr.ProgramId != null)
@@ -357,7 +372,7 @@ public sealed class EhealthMockHandler : HttpMessageHandler
 
     private static string? Ident(JsonNode? n) => n?["identifier"]?["value"]?.GetValue<string>();
 
-    private HttpResponseMessage Package(string patientId, JsonNode? body, bool cancel)
+    private HttpResponseMessage Package(EhealthMockState.Registry reg, string patientId, JsonNode? body, bool cancel)
     {
         var signed = body?["signed_data"]?.GetValue<string>();
         if (string.IsNullOrWhiteSpace(signed)) return Invalid("$.signed_data", "required", "signed_data is required");
@@ -378,30 +393,30 @@ public sealed class EhealthMockHandler : HttpMessageHandler
 
         if (!cancel)
         {
-            if (_state.Reports.ContainsKey(drId)) return Error(HttpStatusCode.Conflict, "request_conflict", "Diagnostic report with this id already exists");
+            if (reg.Reports.ContainsKey(drId)) return Error(HttpStatusCode.Conflict, "request_conflict", "Diagnostic report with this id already exists");
             string? srId = null;
             if (dr["based_on"] != null)
             {
                 srId = Ident(dr["based_on"]);
-                if (srId == null || !_state.ServiceRequests.TryGetValue(srId, out var sr)) return Invalid("$.diagnostic_report.based_on", "not_found", "Service request not found");
+                if (srId == null || !reg.ServiceRequests.TryGetValue(srId, out var sr)) return Invalid("$.diagnostic_report.based_on", "not_found", "Service request not found");
                 if (sr.Status != "active") return Error(HttpStatusCode.Conflict, "request_conflict", $"Service request is {sr.Status}");
             }
             var rep = new EhealthMockState.MockReport { Id = drId, PatientId = patientId, ServiceRequestId = srId, ObservationIds = obsIds, PackageJson = package.ToJsonString() };
-            _state.Reports[drId] = rep;
-            return Accepted(NewJob(cancel ? "cancel" : "submit", () => rep.Registered = true, "diagnostic_report", $"/patients/{patientId}/diagnostic_reports/{drId}", onFail: () => _state.Reports.TryRemove(drId, out _)));
+            reg.Reports[drId] = rep;
+            return Accepted(NewJob(cancel ? "cancel" : "submit", () => rep.Registered = true, "diagnostic_report", $"/patients/{patientId}/diagnostic_reports/{drId}", onFail: () => reg.Reports.TryRemove(drId, out _)));
         }
         else
         {
-            if (!_state.Reports.TryGetValue(drId, out var rep) || rep.PatientId != patientId) return Error(HttpStatusCode.NotFound, "not_found", "Diagnostic report not found");
+            if (!reg.Reports.TryGetValue(drId, out var rep) || rep.PatientId != patientId) return Error(HttpStatusCode.NotFound, "not_found", "Diagnostic report not found");
             if (!rep.Registered || rep.Status != "final") return Error(HttpStatusCode.Conflict, "request_conflict", $"Diagnostic report is {rep.Status}");
             if (!rep.ObservationIds.OrderBy(x => x).SequenceEqual(obsIds.OrderBy(x => x))) return Invalid("$.observations", "invalid", "Cancel package must contain all observations of the diagnostic report");
             return Accepted(NewJob("cancel", () => rep.Status = "entered_in_error", "diagnostic_report", $"/patients/{patientId}/diagnostic_reports/{drId}"));
         }
     }
 
-    private HttpResponseMessage GetReport(string patientId, string id)
+    private HttpResponseMessage GetReport(EhealthMockState.Registry reg, string patientId, string id)
     {
-        if (!_state.Reports.TryGetValue(id, out var rep) || rep.PatientId != patientId || !rep.Registered) return Error(HttpStatusCode.NotFound, "not_found", "Diagnostic report not found");
+        if (!reg.Reports.TryGetValue(id, out var rep) || rep.PatientId != patientId || !rep.Registered) return Error(HttpStatusCode.NotFound, "not_found", "Diagnostic report not found");
         return Json(HttpStatusCode.OK, new JsonObject { ["data"] = new JsonObject { ["id"] = rep.Id, ["status"] = rep.Status }, ["meta"] = Meta(200) });
     }
 
@@ -493,7 +508,7 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         }
     }
 
-    private async Task SeedOnMissAsync(string method, string path, string? requisition)
+    private async Task SeedOnMissAsync(EhealthMockState.Registry reg, string method, string path, string? requisition)
     {
         if (!_options.Mock.SeedFromMirror || _scopes == null || string.IsNullOrEmpty(_tenant?.TenantId)) return;
         string? number = null, srId = null;
@@ -501,14 +516,14 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         else if (method == "PATCH" && ActionRx.Match(path) is { Success: true } m) srId = m.Groups["id"].Value;
         else if (method == "GET" && DetailsRx.Match(path) is { Success: true } dm) srId = dm.Groups["id"].Value;
         if (string.IsNullOrWhiteSpace(number) && string.IsNullOrWhiteSpace(srId)) return;
-        if (number != null && _state.ServiceRequests.Values.Any(s => s.Requisition == number)) return;
-        if (srId != null && _state.ServiceRequests.ContainsKey(srId)) return;
+        if (number != null && reg.ServiceRequests.Values.Any(s => s.Requisition == number)) return;
+        if (srId != null && reg.ServiceRequests.ContainsKey(srId)) return;
 
         await SeedGate.WaitAsync();
         try
         {
-            if (number != null && _state.ServiceRequests.Values.Any(s => s.Requisition == number)) return;
-            if (srId != null && _state.ServiceRequests.ContainsKey(srId)) return;
+            if (number != null && reg.ServiceRequests.Values.Any(s => s.Requisition == number)) return;
+            if (srId != null && reg.ServiceRequests.ContainsKey(srId)) return;
             using var scope = _scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
             var r = await db.RunInTenantAsync(async () =>
@@ -518,8 +533,8 @@ public sealed class EhealthMockHandler : HttpMessageHandler
             });
             if (r == null) return;
             var id = r.EhealthId ?? r.Id;
-            if (_state.ServiceRequests.ContainsKey(id)) return;
-            _state.Register(new EhealthMockState.MockServiceRequest
+            if (reg.ServiceRequests.ContainsKey(id)) return;
+            reg.Register(new EhealthMockState.MockServiceRequest
             {
                 Id = id, Requisition = r.RefNumber!, PatientId = r.PatientCardId, ServiceCode = r.ServiceCatalogService?.Code, ServiceName = r.ServiceCatalogService?.Name,
                 ExpirationDate = r.ExpirationDate, IdentityLastName = r.PatientCard?.Caption?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(),

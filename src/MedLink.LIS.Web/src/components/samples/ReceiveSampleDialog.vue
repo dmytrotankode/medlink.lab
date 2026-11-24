@@ -20,7 +20,7 @@
         </q-list>
         <div class="section-title">Візуальна оцінка якості</div>
         <div class="row q-gutter-sm">
-          <q-checkbox v-model="flags.isHemolyzed" label="Гемоліз" color="negative" />
+          <q-checkbox data-guide-id="order-rcv-hemolysis" v-model="flags.isHemolyzed" label="Гемоліз" color="negative" />
           <q-checkbox v-model="flags.isLipemic" label="Ліпемія" color="warning" />
           <q-checkbox v-model="flags.isIcteric" label="Іктеричність" color="warning" />
           <q-checkbox v-model="flags.isClotted" label="Згусток" color="negative" />

@@ -9,7 +9,7 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
-      <q-tab name="catalog" icon="grid_view" :label="`Каталог послуг (${filtered.length})`" />
+      <q-tab data-guide-id="norms-tab-catalog" name="catalog" icon="grid_view" :label="`Каталог послуг (${filtered.length})`" />
       <q-tab name="resolver" icon="calculate" label="Резолвер норм" />
     </q-tabs>
 
@@ -23,7 +23,7 @@
         </div>
         <div class="row q-col-gutter-md">
           <div v-for="p in filtered" :key="p.id" class="col-12 col-sm-6 col-lg-4">
-            <div class="medlink-card service-card cursor-pointer" :data-testid="`profile-${p.code}`" @click="openCard(p)">
+            <div data-guide-id="norms-profile" class="medlink-card service-card cursor-pointer" :data-testid="`profile-${p.code}`" @click="openCard(p)">
               <div class="q-pa-md">
                 <div class="row items-center justify-between q-mb-xs">
                   <div class="row q-gutter-xs"><q-badge color="primary" :label="p.code" /><q-badge v-if="p.isActive === false" color="grey-5" label="неактивна" /></div>

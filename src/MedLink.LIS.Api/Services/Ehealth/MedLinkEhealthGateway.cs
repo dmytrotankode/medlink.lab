@@ -5,7 +5,9 @@ namespace MedLink.LIS.Api.Services.Ehealth;
 public sealed class MedLinkEhealthGateway : IEhealthGateway
 {
     private readonly EhealthOptions _options;
-    public MedLinkEhealthGateway(EhealthOptions options) => _options = options;
+    private readonly IEhealthTenantIdentity? _identity;
+    private readonly Tenancy.ITenantContext? _tenant;
+    public MedLinkEhealthGateway(EhealthOptions options, IEhealthTenantIdentity? identity = null, Tenancy.ITenantContext? tenant = null) { _options = options; _identity = identity; _tenant = tenant; }
 
     public string ProviderName => "MEDLINK";
 
@@ -13,7 +15,7 @@ public sealed class MedLinkEhealthGateway : IEhealthGateway
     {
         var missing = new List<string> { "Бібліотеку eHealth MedLink не підключено до MedLinkEhealthGateway" };
         if (string.IsNullOrWhiteSpace(_options.MedLink.BaseUrl)) missing.Add("Ehealth:MedLink:BaseUrl");
-        if (string.IsNullOrWhiteSpace(_options.ClientIdValue)) missing.Add("Ehealth:MedLink:ClientId або Ehealth:LegalEntityId");
+        if (string.IsNullOrWhiteSpace(_identity?.ClientId(_tenant?.TenantId))) missing.Add(EhealthClient.ClientIdSettingHint);
         return new EhealthGatewayInfo(ProviderName, false, missing, false);
     }
 

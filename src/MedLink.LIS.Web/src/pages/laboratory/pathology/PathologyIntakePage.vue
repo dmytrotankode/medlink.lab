@@ -11,7 +11,7 @@
       <div class="col-12 col-md-4">
         <div class="medlink-card">
           <q-list separator dense>
-            <q-item v-for="r in shownList" :key="r.id" clickable :active="current && current.id === r.id" active-class="bg-blue-1" :data-testid="`incoming-${r.orderNumber}`" @click="select(r)">
+            <q-item data-guide-id="pathintake-queue" v-for="r in shownList" :key="r.id" clickable :active="current && current.id === r.id" active-class="bg-blue-1" :data-testid="`incoming-${r.orderNumber}`" @click="select(r)">
               <q-item-section avatar><q-icon :name="sourceIcon(r.source)" :color="r.cito ? 'negative' : 'primary'"><q-tooltip>{{ r.sourceLabel }}</q-tooltip></q-icon></q-item-section>
               <q-item-section>
                 <q-item-label><b>{{ r.patient }}</b> <q-badge v-if="r.cito" color="negative" label="Терміново" /></q-item-label>
@@ -42,7 +42,7 @@
             <q-icon name="history" /> У пацієнта вже є прийняті справи — перевірте, чи це не повторне направлення:
             <template v-for="(p, i) in current.priorCases"><span :key="p.id"><span v-if="i">, </span><router-link :to="{ name: 'lab-path-case', params: { id: p.id } }" class="text-amber-10 text-weight-bold">{{ p.caseNo }}</router-link> ({{ kindText(p.kindLabel).toLowerCase() }}, {{ p.stageLabel.toLowerCase() }})</span></template>.
           </q-banner>
-          <q-markup-table dense flat bordered wrap-cells class="q-mb-md form014">
+          <q-markup-table data-guide-id="pathintake-form014" dense flat bordered wrap-cells class="q-mb-md form014">
             <tbody>
               <tr v-if="facility"><td>Заклад</td><td>{{ facility }}</td></tr>
               <tr><td>Відділення / направник</td><td>{{ current.department }}<span v-if="ref.ward"> · {{ ref.ward }}</span> · {{ ref.referringDoctor }}<span v-if="ref.medicalCardNo"> · карта {{ ref.medicalCardNo }}</span></td></tr>
@@ -80,7 +80,7 @@
                 <td>
                   <q-badge v-if="!o.labeled" color="negative" :label="o.problem" />
                   <q-badge v-else-if="scanned[o.barcode]" color="positive" icon="check" label="Відскановано" />
-                  <q-btn v-else flat dense size="sm" color="primary" icon="qr_code_scanner" label="Сканувати" :data-testid="`scan-${o.mark}`" @click="markScanned(o.barcode)" />
+                  <q-btn data-guide-id="pathintake-scan-btn" v-else flat dense size="sm" color="primary" icon="qr_code_scanner" label="Сканувати" :data-testid="`scan-${o.mark}`" @click="markScanned(o.barcode)" />
                 </td>
               </tr>
             </tbody>
@@ -89,7 +89,7 @@
           <q-banner v-if="unlabeled" dense class="bg-red-1 text-negative q-mb-sm"><q-icon name="block" /> Контейнери без маркування — прийом заблоковано. Відмовте з причиною або надішліть запит направнику.</q-banner>
           <div class="row q-gutter-sm justify-end items-center">
             <span v-if="!canIntake" class="text-caption text-grey-7">{{ noRightHint }}</span>
-            <q-btn flat color="grey-8" icon="help_outline" label="Запит направнику" :disable="!canQuery" @click="queryOpen = true" />
+            <q-btn data-guide-id="pathintake-query" flat color="grey-8" icon="help_outline" label="Запит направнику" :disable="!canQuery" @click="queryOpen = true" />
             <q-btn outline color="negative" icon="block" label="Відмовити" data-testid="rejectBtn" :disable="!canReject" @click="rejectOpen = true" />
             <span>
               <q-btn unelevated color="primary" icon="assignment_turned_in" label="Прийняти й присвоїти №" data-testid="acceptBtn" :disable="!canAccept" @click="accept" />
@@ -103,10 +103,10 @@
 
     <q-dialog v-model="rejectOpen">
       <q-card style="min-width: 460px">
-        <q-card-section class="text-h6">Відмова в прийомі: {{ currentTitle }}</q-card-section>
+        <q-card-section data-guide-id="pathintake-reject-dialog" class="text-h6">Відмова в прийомі: {{ currentTitle }}</q-card-section>
         <q-card-section class="q-gutter-sm">
           <q-select v-model="reject.reason" dense outlined autofocus emit-value map-options :options="reasons" label="Причина *" data-testid="rejectReason" />
-          <q-input v-model="reject.comment" dense outlined type="textarea" autogrow label="Коментар" placeholder="Необов'язково: що саме не так з матеріалом" />
+          <q-input data-guide-id="pathintake-reject-comment" v-model="reject.comment" dense outlined type="textarea" autogrow label="Коментар" placeholder="Необов'язково: що саме не так з матеріалом" />
           <div class="text-caption text-grey-7">Лікаря-направника буде повідомлено про відмову; е-направлення ЄСОЗ не погашається.</div>
         </q-card-section>
         <q-card-actions align="right">
@@ -118,10 +118,10 @@
     <q-dialog v-model="queryOpen">
       <q-card style="min-width: 460px">
         <q-card-section class="text-h6">Запит направнику: {{ currentTitle }}</q-card-section>
-        <q-card-section><q-input v-model="queryText" dense outlined type="textarea" autogrow autofocus label="Що уточнити *" /></q-card-section>
+        <q-card-section><q-input data-guide-id="pathintake-query-text" v-model="queryText" dense outlined type="textarea" autogrow autofocus label="Що уточнити *" /></q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Надіслати" :disable="!queryText" @click="doQuery" />
+          <q-btn data-guide-id="pathintake-query-send" unelevated color="primary" label="Надіслати" :disable="!queryText" @click="doQuery" />
         </q-card-actions>
       </q-card>
     </q-dialog>

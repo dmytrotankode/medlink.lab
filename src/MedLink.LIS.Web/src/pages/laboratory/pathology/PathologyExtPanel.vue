@@ -1,6 +1,6 @@
 <template>
   <div class="medlink-card q-pa-md" data-testid="pathExtPanel">
-    <div class="text-weight-bold q-mb-xs">Цифрові скельця (WSI)</div>
+    <div data-guide-id="pathext-wsi" class="text-weight-bold q-mb-xs">Цифрові скельця (WSI)</div>
     <div class="text-caption text-grey-7 q-mb-sm">Зображення зберігається у вашому сховищі або переглядачі; тут фіксуються посилання та метадані сканування.</div>
     <q-markup-table dense flat bordered class="q-mb-md">
       <thead><tr><th class="text-left">Скельце</th><th class="text-left">Методика</th><th class="text-left">Цифрове зображення</th><th class="text-left">Контроль ІГХ</th><th class="text-left">Дії</th></tr></thead>
@@ -10,7 +10,7 @@
           <td class="text-caption">{{ s.stainMethod }}</td>
           <td>
             <template v-if="s.wsi">
-              <a :href="s.wsi.url" target="_blank" rel="noopener noreferrer" :data-testid="`wsiOpen-${s.code}`"><q-icon name="open_in_new" size="xs" /> Відкрити у переглядачі</a>
+              <a data-guide-id="pathext-wsi-open" :href="s.wsi.url" target="_blank" rel="noopener noreferrer" :data-testid="`wsiOpen-${s.code}`"><q-icon name="open_in_new" size="xs" /> Відкрити у переглядачі</a>
               <div class="text-caption text-grey-7">{{ [s.wsi.format, s.wsi.magnification ? s.wsi.magnification + '×' : null, s.wsi.scanner].filter(Boolean).join(' · ') }}<span v-if="s.wsi.scannedAt"> · {{ s.wsi.scannedAt | datetime }}</span></div>
             </template>
             <span v-else class="text-grey-6">—</span>
@@ -18,14 +18,14 @@
           <td>
             <template v-if="s.isIhc">
               <q-badge v-if="s.controlResult" :color="s.controlResult === 'PASS' ? 'positive' : 'negative'" :label="s.controlResult === 'PASS' ? 'пройдено' : 'не пройдено'" class="q-mr-xs" />
-              <q-btn flat dense no-caps size="sm" color="positive" label="Пройдено" :disable="!canControl" :data-testid="`controlPass-${s.code}`" @click="setControl(s, 'PASS')" />
-              <q-btn flat dense no-caps size="sm" color="negative" label="Не пройдено" :disable="!canControl" :data-testid="`controlFail-${s.code}`" @click="setControl(s, 'FAIL')" />
+              <q-btn data-guide-id="pathext-control-pass" flat dense no-caps size="sm" color="positive" label="Пройдено" :disable="!canControl" :data-testid="`controlPass-${s.code}`" @click="setControl(s, 'PASS')" />
+              <q-btn data-guide-id="pathext-control-fail" flat dense no-caps size="sm" color="negative" label="Не пройдено" :disable="!canControl" :data-testid="`controlFail-${s.code}`" @click="setControl(s, 'FAIL')" />
               <q-btn v-if="s.controlResult" flat dense round size="xs" icon="close" :disable="!canControl" @click="setControl(s, '')"><q-tooltip>Зняти позначку</q-tooltip></q-btn>
             </template>
             <span v-else class="text-grey-6">—</span>
           </td>
           <td>
-            <q-btn flat dense no-caps size="sm" color="primary" icon="link" :label="s.wsi ? 'Змінити' : 'Прикріпити'" :disable="!canAttach || s.status === 'DISPOSED'" :data-testid="`wsiEdit-${s.code}`" @click="openWsi(s)"><q-tooltip v-if="!canAttach">{{ noRight('Патоморфологія: Прикріпити цифрове скельце') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="pathext-wsi-edit" flat dense no-caps size="sm" color="primary" icon="link" :label="s.wsi ? 'Змінити' : 'Прикріпити'" :disable="!canAttach || s.status === 'DISPOSED'" :data-testid="`wsiEdit-${s.code}`" @click="openWsi(s)"><q-tooltip v-if="!canAttach">{{ noRight('Патоморфологія: Прикріпити цифрове скельце') }}</q-tooltip></q-btn>
             <q-btn v-if="s.wsi" flat dense no-caps size="sm" color="negative" icon="link_off" label="Відкріпити" :disable="!canDetach" :data-testid="`wsiRemove-${s.code}`" @click="removeWsi(s)" />
           </td>
         </tr>
@@ -33,7 +33,7 @@
       </tbody>
     </q-markup-table>
 
-    <div class="text-weight-bold q-mb-xs">Направлення блоків у зовнішню лабораторію</div>
+    <div data-guide-id="pathext-sendout" class="text-weight-bold q-mb-xs">Направлення блоків у зовнішню лабораторію</div>
     <q-markup-table dense flat bordered class="q-mb-md">
       <thead><tr><th class="text-left">Блок</th><th class="text-left">Лабораторія</th><th class="text-left">Мета</th><th class="text-left">Стан</th><th class="text-left">Дії</th></tr></thead>
       <tbody>
@@ -42,20 +42,20 @@
           <td colspan="3" class="text-caption text-grey-7">
             <span v-for="x in sendOutsOf(b.id)" :key="x.id" class="q-mr-md" :data-testid="`sendOut-${b.code}`">
               {{ x.performer }} · {{ x.purpose }} · <b :class="x.status === 'SENT' ? 'text-orange-9' : x.status === 'RETURNED' ? 'text-positive' : 'text-grey-7'">{{ x.statusLabel }}</b><span v-if="x.overdue" class="text-negative"> (прострочено)</span>
-              <q-btn v-if="x.status === 'SENT'" flat dense no-caps size="sm" color="primary" label="Повернути результат" :disable="!canReturn" :data-testid="`sendOutReturn-${b.code}`" @click="openReturn(x)" />
+              <q-btn data-guide-id="pathext-sendout-return" v-if="x.status === 'SENT'" flat dense no-caps size="sm" color="primary" label="Повернути результат" :disable="!canReturn" :data-testid="`sendOutReturn-${b.code}`" @click="openReturn(x)" />
               <q-btn v-if="x.status === 'SENT'" flat dense no-caps size="sm" color="negative" label="Скасувати" :disable="!canCancel" :data-testid="`sendOutCancel-${b.code}`" @click="cancelSendOut(x)" />
               <span v-if="x.addendumVersion"> · доповнення v{{ x.addendumVersion }}</span>
             </span>
             <span v-if="!sendOutsOf(b.id).length">не направлявся</span>
           </td>
           <td>
-            <q-btn flat dense no-caps size="sm" color="primary" icon="outbox" label="Направити" :disable="!canSendOut || b.isExternal || !!openSendOut(b.id)" :data-testid="`sendOutBtn-${b.code}`" @click="openSend(b)" />
+            <q-btn data-guide-id="pathext-sendout-add" flat dense no-caps size="sm" color="primary" icon="outbox" label="Направити" :disable="!canSendOut || b.isExternal || !!openSendOut(b.id)" :data-testid="`sendOutBtn-${b.code}`" @click="openSend(b)" />
           </td>
         </tr>
       </tbody>
     </q-markup-table>
 
-    <div class="row items-center q-gutter-sm q-mb-xs">
+    <div data-guide-id="pathext-history" class="row items-center q-gutter-sm q-mb-xs">
       <div class="text-weight-bold">Історія блока</div>
       <q-select v-model="historyBlock" dense outlined emit-value map-options :options="blocks.map(b => ({ label: b.code, value: b.id }))" label="Блок" style="min-width: 140px" data-testid="historyBlock" @input="loadHistory" />
     </div>
@@ -64,7 +64,7 @@
       <tbody><tr v-for="(h, i) in history" :key="i"><td>{{ h.stageLabel }}</td><td>{{ h.executor || '—' }}</td><td>{{ h.device || '—' }}</td><td>{{ h.performedAt | datetime }}</td><td class="text-caption">{{ h.comment }}</td></tr></tbody>
     </q-markup-table>
 
-    <div v-if="c.kind === 'CITO' && c.stage === 'SIGNED'" class="q-mb-md" data-testid="citoDiscrepancy">
+    <div data-guide-id="pathext-discrepancy" v-if="c.kind === 'CITO' && c.stage === 'SIGNED'" class="q-mb-md" data-testid="citoDiscrepancy">
       <div class="text-weight-bold q-mb-xs">Розбіжність терміновий / плановий висновок</div>
       <div v-if="c.citoDiscrepancy" class="text-caption">Зафіксовано: <b>{{ levelLabel(c.citoDiscrepancy.level) }}</b><span v-if="c.citoDiscrepancy.note"> — {{ c.citoDiscrepancy.note }}</span></div>
       <div class="row items-center q-gutter-sm q-mt-xs">
@@ -78,7 +78,7 @@
       <q-card style="min-width: 480px" data-testid="wsiDialog">
         <q-card-section class="text-h6">Цифрове скельце {{ wsi.slide && wsi.slide.code }}</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-input v-model="wsi.url" dense outlined autofocus label="Посилання на переглядач *" placeholder="https://…" data-testid="wsiUrl" />
+          <q-input data-guide-id="pathext-wsi-url" v-model="wsi.url" dense outlined autofocus label="Посилання на переглядач *" placeholder="https://…" data-testid="wsiUrl" />
           <div class="row q-col-gutter-sm">
             <div class="col-6"><q-select v-model="wsi.format" dense outlined clearable :options="['SVS', 'NDPI', 'MRXS', 'TIFF', 'DICOM', 'OTHER']" label="Формат" /></div>
             <div class="col-6"><q-input v-model.number="wsi.magnification" dense outlined type="number" min="5" max="100" label="Збільшення, ×" data-testid="wsiMagnification" /></div>
@@ -97,7 +97,7 @@
       <q-card style="min-width: 480px" data-testid="sendOutDialog">
         <q-card-section class="text-h6">Направити блок {{ send.block && send.block.code }}</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="send.performerId" dense outlined emit-value map-options :options="performerOptions" label="Зовнішня лабораторія *" data-testid="sendOutPerformer" />
+          <q-select data-guide-id="pathext-sendout-lab" v-model="send.performerId" dense outlined emit-value map-options :options="performerOptions" label="Зовнішня лабораторія *" data-testid="sendOutPerformer" />
           <q-input v-model="send.purpose" dense outlined label="Мета *" placeholder="Наприклад, молекулярне дослідження" data-testid="sendOutPurpose" />
           <q-input v-model="send.externalNumber" dense outlined label="Номер у зовнішній лабораторії" />
           <q-input v-model="send.note" dense outlined label="Примітка" />

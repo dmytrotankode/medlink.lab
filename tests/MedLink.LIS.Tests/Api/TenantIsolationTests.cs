@@ -588,7 +588,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             if (!await db.PathStorageRooms.AnyAsync(r => r.Code == "ISO-ROOM")) db.PathStorageRooms.Add(new LabPathStorageRoom { Code = "ISO-ROOM", Name = "Ізоляція, приміщення архіву" });
             if (!await db.IhcReflexRules.AnyAsync(r => r.Panel == "ISO-PANEL")) db.IhcReflexRules.Add(new LabIhcReflexRule { TopoFrom = "C50", TopoTo = "C50.9", MorphCodes = "8500/3", Panel = "ISO-PANEL", Why = "Ізоляція, правило" });
             if (!await db.PathCytoItems.AnyAsync(c => c.Code == "ISO-CY")) db.PathCytoItems.Add(new LabPathCytoItem { Kind = CytoItemKinds.Material, Code = "ISO-CY", Name = "Ізоляція, цитологічний матеріал" });
-            if (!await db.PathPriceItems.AnyAsync(p => p.Name == "Ізоляція, тариф")) db.PathPriceItems.Add(new LabPathPrice { Code = "IHC_EXTRA_DAYS", Name = "Ізоляція, тариф", Amount = 3 });
+            if (!await db.PathPriceItems.AnyAsync(p => p.Code == "IHC_EXTRA_DAYS")) db.PathPriceItems.Add(new LabPathPrice { Code = "IHC_EXTRA_DAYS", Name = "Ізоляція, тариф", Amount = 3 });
             if (!await db.InterventionMaps.AnyAsync(m => m.IsActive))
             {
                 var intervention = new LabEhealthIntervention { Code = "ISO-IV-1", Name = "Ізоляція, інтервенція", Category = "laboratory_procedure" };

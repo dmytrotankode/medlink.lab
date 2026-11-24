@@ -1,0 +1,752 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "queue-portals",
+      "caption": "Електронна черга та портали",
+      "icon": "groups",
+      "sortOrder": 432
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.settings.optional-modules",
+      "folderCode": "queue-portals",
+      "caption": "Увімкнути чергу або портали",
+      "description": "Додаткові модулі типово вимкнені: як увімкнути електронну чергу, портал лікаря-замовника чи портал клініки-клієнта.",
+      "icon": "groups",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "модулі",
+        "черга",
+        "портал"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Електронна черга",
+          "body": "Перемикач вмикає кіоск, табло й робоче місце виклику. У профілі «ХОЦО» модуль вимкнений.",
+          "transcript": "Електронна черга. Перемикач вмикає кіоск, табло й робоче місце виклику. У профілі «ХОЦО» модуль вимкнений.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings-module-queue-toggle",
+            "caption": "Перемикач «Електронна черга»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-queue-toggle\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Портал лікаря-замовника",
+          "body": "Лікар поза МІС бачить результати своїх пацієнтів за ключем доступу.",
+          "transcript": "Портал лікаря-замовника. Лікар поза МІС бачить результати своїх пацієнтів за ключем доступу.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings-module-doctor-portal-toggle",
+            "caption": "Перемикач «Портал лікаря-замовника»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-doctor-portal-toggle\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Портал клініки-клієнта",
+          "body": "Клініка створює замовлення, друкує етикетки, бачить результати й акти за ключем доступу. Збережіть налаштування.",
+          "transcript": "Портал клініки-клієнта. Клініка створює замовлення, друкує етикетки, бачить результати й акти за ключем доступу. Збережіть налаштування.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings-module-clinic-portal-toggle",
+            "caption": "Перемикач «Портал клініки-клієнта»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-clinic-portal-toggle\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.queue.setup",
+      "folderCode": "queue-portals",
+      "caption": "Налаштувати електронну чергу",
+      "description": "Послуги черги (літера талона, норматив очікування) і кабінети виклику.",
+      "icon": "groups",
+      "startRoute": "/laboratory/queue",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "requiredModule": "queue",
+      "tags": [
+        "черга",
+        "налаштування"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Вкладка «Налаштування»",
+          "body": "Тут адміністратор описує послуги й кабінети.",
+          "transcript": "Вкладка «Налаштування». Тут адміністратор описує послуги й кабінети.",
+          "route": "/laboratory/queue",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-desk-tab-setup",
+            "caption": "Вкладка «Налаштування» черги",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-desk-tab-setup\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Додайте послугу",
+          "body": "Літера стане префіксом номера талона (А-001). Норматив очікування потрапляє у звіт.",
+          "transcript": "Додайте послугу. Літера стане префіксом номера талона (А-001). Норматив очікування потрапляє у звіт.",
+          "route": "/laboratory/queue",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-setup-service-add",
+            "caption": "Кнопка «Додати» послугу черги",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-setup-service-add\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Додайте кабінет",
+          "body": "Вкажіть назву для табло («Кабінет 3») і послуги, які він обслуговує.",
+          "transcript": "Додайте кабінет. Вкажіть назву для табло («Кабінет 3») і послуги, які він обслуговує.",
+          "route": "/laboratory/queue",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-setup-room-add",
+            "caption": "Кнопка «Додати» кабінет",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-setup-room-add\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.queue.desk",
+      "folderCode": "queue-portals",
+      "caption": "Викликати пацієнта з черги",
+      "description": "Робоче місце медсестри або реєстратора: виклик наступного, «Не з'явився», повернення в чергу, прив'язка до замовлення.",
+      "icon": "groups",
+      "startRoute": "/laboratory/queue",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "PHLEBOTOMIST",
+        "REGISTRAR"
+      ],
+      "requiredModule": "queue",
+      "tags": [
+        "черга",
+        "виклик"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Оберіть свій кабінет",
+          "body": "Кабінет запам'ятовується на цьому комп'ютері.",
+          "transcript": "Оберіть свій кабінет. Кабінет запам'ятовується на цьому комп'ютері.",
+          "route": "/laboratory/queue",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-desk-room-select",
+            "caption": "Список «Мій кабінет»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-desk-room-select\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Викликати наступного",
+          "body": "Система бере талон з найвищим пріоритетом: CITO, запис на час, пільгові, діти, загальна черга. Табло оголошує номер і кабінет.",
+          "transcript": "Викликати наступного. Система бере талон з найвищим пріоритетом: CITO, запис на час, пільгові, діти, загальна черга. Табло оголошує номер і кабінет.",
+          "route": "/laboratory/queue",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-desk-call-next",
+            "caption": "Кнопка «Викликати наступного»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-desk-call-next\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Поточний пацієнт",
+          "body": "«Почати» — пацієнт зайшов; «Обслуговано» — завершити; «Не з'явився» — якщо пацієнт не підійшов.",
+          "transcript": "Поточний пацієнт. «Почати» — пацієнт зайшов; «Обслуговано» — завершити; «Не з'явився» — якщо пацієнт не підійшов.",
+          "route": "/laboratory/queue",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-desk-current-card",
+            "caption": "Картка поточного талона",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-desk-current-card\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Талони за сьогодні",
+          "body": "«Повернути в чергу» ставить пацієнта на його місце; кнопка-ланцюжок прив'язує талон до замовлення.",
+          "transcript": "Талони за сьогодні. «Повернути в чергу» ставить пацієнта на його місце; кнопка-ланцюжок прив'язує талон до замовлення.",
+          "route": "/laboratory/queue",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-desk-tickets-table",
+            "caption": "Таблиця талонів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-desk-tickets-table\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Талон вручну",
+          "body": "Реєстратура може видати талон сама, зокрема CITO або запис на час з кодом для кіоску.",
+          "transcript": "Талон вручну. Реєстратура може видати талон сама, зокрема CITO або запис на час з кодом для кіоску.",
+          "route": "/laboratory/queue",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-desk-issue-btn",
+            "caption": "Кнопка «Видати талон»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-desk-issue-btn\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.queue.kiosk",
+      "folderCode": "queue-portals",
+      "caption": "Стати в чергу на кіоску",
+      "description": "Що бачить пацієнт на інфокіоску в холі.",
+      "icon": "groups",
+      "startRoute": "/queue/kiosk",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "PHLEBOTOMIST",
+        "REGISTRAR"
+      ],
+      "requiredModule": "queue",
+      "tags": [
+        "черга",
+        "кіоск"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Оберіть послугу",
+          "body": "Забір крові, здача матеріалу чи видача результатів.",
+          "transcript": "Оберіть послугу. Забір крові, здача матеріалу чи видача результатів.",
+          "route": "/queue/kiosk",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-kiosk-services-list",
+            "caption": "Кнопки послуг кіоску",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-kiosk-services-list\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Категорія",
+          "body": "Пільгова категорія та «з дитиною» викликаються раніше загальної черги.",
+          "transcript": "Категорія. Пільгова категорія та «з дитиною» викликаються раніше загальної черги.",
+          "route": "/queue/kiosk",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-kiosk-priority-toggle",
+            "caption": "Перемикач категорії",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-kiosk-priority-toggle\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Стати в чергу",
+          "body": "Кіоск друкує талон з номером і QR — за QR пацієнт бачить свою чергу з телефона.",
+          "transcript": "Стати в чергу. Кіоск друкує талон з номером і QR — за QR пацієнт бачить свою чергу з телефона.",
+          "route": "/queue/kiosk",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-kiosk-take-btn",
+            "caption": "Кнопка «Стати в чергу»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-kiosk-take-btn\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Попередній запис",
+          "body": "Якщо пацієнт записаний, він вводить код із реєстратури — талон стає в чергу з пріоритетом запису на час.",
+          "transcript": "Попередній запис. Якщо пацієнт записаний, він вводить код із реєстратури — талон стає в чергу з пріоритетом запису на час.",
+          "route": "/queue/kiosk",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.queue-kiosk-checkin-input",
+            "caption": "Поле «Код запису»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"queue-kiosk-checkin-input\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.partner.doctor-key",
+      "folderCode": "queue-portals",
+      "caption": "Видати ключ лікарю-замовнику",
+      "description": "Лікар поза МІС відкриває портал за ключем і бачить результати своїх пацієнтів і критичні значення.",
+      "icon": "groups",
+      "startRoute": "/laboratory/partner-access",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "requiredModule": "doctorPortal",
+      "tags": [
+        "портал",
+        "лікар",
+        "ключ"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Видати ключ",
+          "body": "Оберіть «Лікар-замовник» і лікаря.",
+          "transcript": "Видати ключ. Оберіть «Лікар-замовник» і лікаря.",
+          "route": "/laboratory/partner-access",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.partner-keys-issue-btn",
+            "caption": "Кнопка «Видати ключ»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"partner-keys-issue-btn\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Перелік ключів",
+          "body": "Самих ключів тут немає — лише останні символи, строк і останній вхід. Ключ показується один раз під час видачі.",
+          "transcript": "Перелік ключів. Самих ключів тут немає — лише останні символи, строк і останній вхід. Ключ показується один раз під час видачі.",
+          "route": "/laboratory/partner-access",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.partner-keys-table",
+            "caption": "Таблиця ключів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"partner-keys-table\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Відкликати",
+          "body": "Загублений ключ відкличте й видайте новий.",
+          "transcript": "Відкликати. Загублений ключ відкличте й видайте новий.",
+          "route": "/laboratory/partner-access",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.partner-keys-revoke-btn",
+            "caption": "Кнопка «Відкликати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"partner-keys-revoke-btn\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.partner.clinic-key",
+      "folderCode": "queue-portals",
+      "caption": "Видати ключ клініці-клієнту",
+      "description": "Клініка-клієнт створює замовлення, друкує етикетки й бачить результати та акти у своєму порталі.",
+      "icon": "groups",
+      "startRoute": "/laboratory/partner-access",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "requiredModule": "clinicPortal",
+      "tags": [
+        "портал",
+        "клініка",
+        "ключ"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 60,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Видати ключ",
+          "body": "Оберіть «Клініка-клієнт» і клініку зі списку клієнтів.",
+          "transcript": "Видати ключ. Оберіть «Клініка-клієнт» і клініку зі списку клієнтів.",
+          "route": "/laboratory/partner-access",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.partner-keys-issue-btn",
+            "caption": "Кнопка «Видати ключ»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"partner-keys-issue-btn\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Перелік ключів",
+          "body": "Стан «Діє», «Відкликано» або «Минув строк».",
+          "transcript": "Перелік ключів. Стан «Діє», «Відкликано» або «Минув строк».",
+          "route": "/laboratory/partner-access",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.partner-keys-table",
+            "caption": "Таблиця ключів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"partner-keys-table\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.partner.portal",
+      "folderCode": "queue-portals",
+      "caption": "Портал лікаря / клініки",
+      "description": "Як працює зовнішній портал: вхід за ключем, замовлення, критичні значення, нове замовлення клініки.",
+      "icon": "groups",
+      "startRoute": "/partner",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "requiredModule": "clinicPortal",
+      "tags": [
+        "портал",
+        "клініка",
+        "лікар"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 70,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Ключ доступу",
+          "body": "Ключ видає лабораторія; він зберігається лише до закриття вкладки.",
+          "transcript": "Ключ доступу. Ключ видає лабораторія; він зберігається лише до закриття вкладки.",
+          "route": "/partner",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.partner-login-key-input",
+            "caption": "Поле «Ключ доступу»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"partner-login-key-input\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Увійти",
+          "body": "Після входу видно замовлення, критичні значення, а клініці — ще нове замовлення й акти.",
+          "transcript": "Увійти. Після входу видно замовлення, критичні значення, а клініці — ще нове замовлення й акти.",
+          "route": "/partner",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.partner-login-btn",
+            "caption": "Кнопка «Увійти»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"partner-login-btn\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

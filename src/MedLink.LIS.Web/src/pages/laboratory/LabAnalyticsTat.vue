@@ -2,7 +2,7 @@
   <div class="tat-page" data-testid="tatPage">
     <page-header title="Аналітика TAT" icon="fas fa-chart-pie" subtitle="Turnaround Time: етапи order → collected → received → resulted → verified → released, медіана / P90, SLA" :breadcrumbs="[{ label: 'Аналітика TAT' }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-      <q-btn outline dense color="positive" icon="table_view" label="Експорт XLSX" @click="$openApiFile($api.exportXlsxUrl('tat', { from: filters.from, to: filters.to, profileId: filters.profileId, cito: filters.cito || null }), { download: true })" />
+      <q-btn data-guide-id="tat-export" outline dense color="positive" icon="table_view" label="Експорт XLSX" @click="$openApiFile($api.exportXlsxUrl('tat', { from: filters.from, to: filters.to, profileId: filters.profileId, cito: filters.cito || null }), { download: true })" />
       <q-btn outline dense color="negative" icon="picture_as_pdf" label="Експорт PDF" @click="$openApiFile($api.exportPdfUrl('tat', exportFilters), { download: true })" />
       <q-btn outline dense color="secondary" icon="description" label="Експорт CSV" @click="$openApiFile($api.exportCsvUrl('tat', exportFilters), { download: true })" />
     </page-header>
@@ -10,24 +10,24 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card q-pa-sm q-mb-md row q-col-gutter-sm items-center">
-      <div class="col-6 col-md-2"><q-input v-model="filters.from" dense outlined type="date" stack-label label="З" @input="load" /></div>
-      <div class="col-6 col-md-2"><q-input v-model="filters.to" dense outlined type="date" stack-label label="По" @input="load" /></div>
-      <div class="col-12 col-md-3"><q-select v-model="filters.profileId" dense outlined clearable label="Профіль" :options="profileOptions" emit-value map-options @input="load" /></div>
-      <div class="col-6 col-md-2"><q-toggle v-model="filters.cito" label="Тільки CITO" color="deep-orange-6" keep-color @input="load" /></div>
-      <div class="col-6 col-md-3"><q-select v-model="groupBy" dense outlined label="Обсяг за" :options="[{ value: 'day', label: 'днями' }, { value: 'profile', label: 'профілями' }, { value: 'analyzer', label: 'аналізаторами' }, { value: 'employee', label: 'співробітниками' }]" emit-value map-options @input="loadVolume" /></div>
+      <div class="col-6 col-md-2"><q-input data-guide-id="tat-from" v-model="filters.from" dense outlined type="date" stack-label label="З" @input="load" /></div>
+      <div class="col-6 col-md-2"><q-input data-guide-id="tat-to" v-model="filters.to" dense outlined type="date" stack-label label="По" @input="load" /></div>
+      <div class="col-12 col-md-3"><q-select data-guide-id="tat-profile" v-model="filters.profileId" dense outlined clearable label="Профіль" :options="profileOptions" emit-value map-options @input="load" /></div>
+      <div class="col-6 col-md-2"><q-toggle data-guide-id="tat-cito" v-model="filters.cito" label="Тільки CITO" color="deep-orange-6" keep-color @input="load" /></div>
+      <div class="col-6 col-md-3"><q-select data-guide-id="tat-group" v-model="groupBy" dense outlined label="Обсяг за" :options="[{ value: 'day', label: 'днями' }, { value: 'profile', label: 'профілями' }, { value: 'analyzer', label: 'аналізаторами' }, { value: 'employee', label: 'співробітниками' }]" emit-value map-options @input="loadVolume" /></div>
     </div>
 
     <div v-if="tat" class="row q-col-gutter-sm q-mb-md">
-      <div class="col-6 col-md-3"><div class="kpi-tile kpi-tile--accent"><div class="kpi-tile__label">Медіана TAT</div><div class="kpi-tile__value">{{ tat.medianMin | minutes }}</div><div class="kpi-tile__hint">замовлення → видача</div></div></div>
-      <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--warning' : 'kpi-tile--positive'"><div class="kpi-tile__label">P90</div><div class="kpi-tile__value">{{ tat.p90Min | minutes }}</div><div class="kpi-tile__hint">90-й перцентиль</div></div></div>
-      <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--negative' : 'kpi-tile--positive'"><div class="kpi-tile__label">Порушень SLA</div><div class="kpi-tile__value">{{ tat.slaViolations || 0 }}</div><div class="kpi-tile__hint">понад turnaroundHours профілю</div></div></div>
-      <div class="col-6 col-md-3"><div class="kpi-tile"><div class="kpi-tile__label">Замовлень</div><div class="kpi-tile__value">{{ tat.ordersCount || tat.count || totalVolume }}</div><div class="kpi-tile__hint">за період</div></div></div>
+      <div class="col-6 col-md-3"><div data-testid="tatMedian" class="kpi-tile kpi-tile--accent"><div class="kpi-tile__label">Медіана TAT</div><div class="kpi-tile__value">{{ tat.medianMin | minutes }}</div><div class="kpi-tile__hint">замовлення → видача</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--warning' : 'kpi-tile--positive'"><div data-guide-id="tat-k-p90" class="kpi-tile__label">P90</div><div class="kpi-tile__value">{{ tat.p90Min | minutes }}</div><div class="kpi-tile__hint">90-й перцентиль</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--negative' : 'kpi-tile--positive'"><div data-guide-id="tat-k-sla" class="kpi-tile__label">Порушень SLA</div><div class="kpi-tile__value">{{ tat.slaViolations || 0 }}</div><div class="kpi-tile__hint">понад turnaroundHours профілю</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile"><div data-guide-id="tat-k-orders" class="kpi-tile__label">Замовлень</div><div class="kpi-tile__value">{{ tat.ordersCount || tat.count || totalVolume }}</div><div class="kpi-tile__hint">за період</div></div></div>
     </div>
 
     <div class="row q-col-gutter-md">
       <div class="col-12 col-lg-6">
         <div class="medlink-card q-pa-md">
-          <div class="text-subtitle2 text-weight-bold q-mb-sm">Waterfall етапів (медіана, хв)</div>
+          <div data-guide-id="tat-waterfall" class="text-subtitle2 text-weight-bold q-mb-sm">Waterfall етапів (медіана, хв)</div>
           <div v-if="stages.length">
             <div v-for="(s, i) in stages" :key="s.name" class="row items-center q-mb-xs">
               <div class="col-4 text-caption text-grey-8">{{ stageLabel(s.name) }}</div>
@@ -59,7 +59,7 @@
       <div class="col-12">
         <div class="medlink-card">
           <div class="medlink-card__title"><span>За профілями</span><span class="text-caption text-grey-6">медіана / P90 / порушення SLA</span></div>
-          <q-table :data="byProfile" :columns="profileColumns" dense flat row-key="profileId" :pagination="{ rowsPerPage: 25, sortBy: 'p90Min', descending: true }" no-data-label="Даних за профілями немає">
+          <q-table data-guide-id="tat-by-profile" :data="byProfile" :columns="profileColumns" dense flat row-key="profileId" :pagination="{ rowsPerPage: 25, sortBy: 'p90Min', descending: true }" no-data-label="Даних за профілями немає">
             <template v-slot:body-cell-medianMin="props"><q-td :props="props" class="text-right">{{ props.row.medianMin | minutes }}</q-td></template>
             <template v-slot:body-cell-p90Min="props"><q-td :props="props" class="text-right">{{ props.row.p90Min | minutes }}</q-td></template>
             <template v-slot:body-cell-sla="props"><q-td :props="props" class="text-right"><q-badge :color="Number(props.row.slaViolations) ? 'negative' : 'positive'" :label="String(props.row.slaViolations || 0)" /></q-td></template>

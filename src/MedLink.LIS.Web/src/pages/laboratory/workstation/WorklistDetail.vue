@@ -14,10 +14,10 @@
         <q-list dense class="q-mt-sm">
           <q-item class="q-px-none"><q-item-section><q-item-label caption>Замовлення</q-item-label><q-item-label><a href="#" class="text-primary" @click.prevent="$emit('open-order', row)">{{ row.orderNumber }}</a> <q-badge v-if="row.isCito" color="deep-orange-6" label="CITO" /></q-item-label></q-item-section></q-item>
           <q-item class="q-px-none"><q-item-section><q-item-label caption>Проба</q-item-label><q-item-label class="mono">{{ row.barcode }}</q-item-label></q-item-section></q-item>
-          <q-item class="q-px-none"><q-item-section><q-item-label caption>Аналізатор</q-item-label><q-item-label>{{ row.analyzerName || 'ручне введення' }} <q-badge v-if="row.isLockedOut" color="purple-6"><q-icon name="lock" size="10px" /> Lockout ВКЯ</q-badge></q-item-label></q-item-section></q-item>
+          <q-item class="q-px-none"><q-item-section><q-item-label data-guide-id="workstation-analyzer" caption>Аналізатор</q-item-label><q-item-label>{{ row.analyzerName || 'ручне введення' }} <q-badge v-if="row.isLockedOut" color="purple-6"><q-icon name="lock" size="10px" /> Lockout ВКЯ</q-badge></q-item-label></q-item-section></q-item>
           <q-item class="q-px-none"><q-item-section><q-item-label caption>Введено / верифіковано</q-item-label><q-item-label>{{ row.enteredAt | datetime }} / {{ row.verifiedAt | datetime }}</q-item-label></q-item-section></q-item>
         </q-list>
-        <div class="section-title q-mt-sm">Дії процесу</div>
+        <div data-guide-id="workstation-detail-actions" class="section-title q-mt-sm">Дії процесу</div>
         <order-actions-bar :allowed="actions" :source="actionsSource" :status="orderStatus" dense :only="['ENTER_RESULT', 'VERIFY', 'RERUN', 'REJECT', 'RELEASE', 'REOPEN']" @action="$emit('order-action', { row, action: $event })" />
       </div>
       <!-- Права: результат -->
@@ -57,14 +57,14 @@
             <q-tooltip v-if="enterReason">{{ enterReason }}</q-tooltip>
           </span>
           <span class="inline-block">
-            <q-btn outline color="green-8" icon="how_to_reg" label="Верифікувати" no-caps data-testid="detailVerify" :disable="!!verifyReason" @click="$emit('verify', row)" />
+            <q-btn data-guide-id="workstation-detail-verify" outline color="green-8" icon="how_to_reg" label="Верифікувати" no-caps data-testid="detailVerify" :disable="!!verifyReason" @click="$emit('verify', row)" />
             <q-tooltip v-if="verifyReason">{{ verifyReason }}</q-tooltip>
           </span>
           <span class="inline-block">
             <q-btn outline color="teal-7" icon="verified" label="Автоверифікація" no-caps data-testid="detailAutoverify" :disable="!!autoReason" @click="$emit('autoverify', row)" />
             <q-tooltip v-if="autoReason">{{ autoReason }}</q-tooltip>
           </span>
-          <q-btn flat color="grey-8" icon="history" label="Історія" no-caps @click="$emit('history', row)" />
+          <q-btn data-guide-id="workstation-detail-history" flat color="grey-8" icon="history" label="Історія" no-caps @click="$emit('history', row)" />
         </div>
       </div>
     </div>

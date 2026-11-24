@@ -7,12 +7,12 @@
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
     <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8 q-mb-sm" outside-arrows mobile-arrows>
-      <q-tab v-for="t in tabs" :key="t.name" :name="t.name" :label="t.label" :data-testid="`pathTab-${t.name}`" />
+      <q-tab v-for="t in tabs" :key="t.name" :data-guide-id="`pathdict-tab-${t.custom || t.name}`" :name="t.name" :label="t.label" :data-testid="`pathTab-${t.name}`" />
     </q-tabs>
     <dictionary-crud-table v-if="current.crud" :key="current.crud" :name="current.crud" />
     <pathology-devices-table v-else-if="current.custom === 'devices'" />
     <div v-else class="medlink-card">
-      <q-table :data="rows" :columns="columns" row-key="__k" flat dense :pagination="{ rowsPerPage: 50 }" :loading="loading" wrap-cells no-data-label="Нічого не знайдено" data-testid="icdoTable" />
+      <q-table data-guide-id="pathdict-table" :data="rows" :columns="columns" row-key="__k" flat dense :pagination="{ rowsPerPage: 50 }" :loading="loading" wrap-cells no-data-label="Нічого не знайдено" data-testid="icdoTable" />
       <div class="text-caption text-grey-7 q-pa-sm">Класифікатор МКХ-О — лише перегляд; його оновлює постачальник класифікатора разом із оновленням системи.</div>
     </div>
   </div>

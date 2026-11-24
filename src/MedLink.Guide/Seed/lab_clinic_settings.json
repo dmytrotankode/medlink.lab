@@ -1,0 +1,486 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "clinic-settings",
+      "caption": "Правила клініки та модулі",
+      "icon": "rule",
+      "sortOrder": 426
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.settings.clinic-profile",
+      "folderCode": "clinic-settings",
+      "caption": "Профіль клініки «ХОЦО» однією дією",
+      "description": "Як застосувати набір правил клініки: спрощений процес, вікно прийому результатів, заборона запису в закриті, без окремого підтвердження лікарем, вимкнені модулі.",
+      "icon": "rule",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "профіль",
+        "ХОЦО"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Оберіть профіль",
+          "body": "У списку «Профіль налаштувань» оберіть «ХОЦО». Під назвою видно, що саме зміниться.",
+          "transcript": "Оберіть профіль. У списку «Профіль налаштувань» оберіть «ХОЦО». Під назвою видно, що саме зміниться.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.profile-select",
+            "caption": "Список «Профіль налаштувань»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-clinic-profile-select\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsProfile\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Застосуйте профіль",
+          "body": "Натисніть «Застосувати профіль» і підтвердіть. Реквізити лабораторії не змінюються, змінюються лише правила клініки та модулі.",
+          "transcript": "Застосуйте профіль. Натисніть «Застосувати профіль» і підтвердіть. Реквізити лабораторії не змінюються, змінюються лише правила клініки та модулі.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.profile-apply",
+            "caption": "Кнопка «Застосувати профіль»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-clinic-profile-apply\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsProfileApply\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.settings.clinic-rules",
+      "folderCode": "clinic-settings",
+      "caption": "Вікно прийому результатів, закриті замовлення, підтвердження лікарем, довгий штрихкод",
+      "description": "Окремі правила клініки: скільки діб приймати результати приладу, чи можна повертати видане замовлення в роботу, чи потрібен окремий крок лікаря.",
+      "icon": "rule",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "результати",
+        "верифікація"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Вікно прийому результатів",
+          "body": "Вкажіть, скільки діб від дати замовлення приймати результати приладу (для ХОЦО — 30). Результат до старішого замовлення не записується, а потрапляє в «Незіставлені» з поясненням. 0 — без обмеження.",
+          "transcript": "Вікно прийому результатів. Вкажіть, скільки діб від дати замовлення приймати результати приладу (для ХОЦО — 30). Результат до старішого замовлення не записується, а потрапляє в «Незіставлені» з поясненням. 0 — без обмеження.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.result-window",
+            "caption": "Поле «Вікно прийому результатів»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-result-window-input\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsResultWindow\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Заборона запису в закриті",
+          "body": "Увімкнено — видане замовлення не повертається в роботу, і прилад не може дописати в нього результат.",
+          "transcript": "Заборона запису в закриті. Увімкнено — видане замовлення не повертається в роботу, і прилад не може дописати в нього результат.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.closed-lock",
+            "caption": "Перемикач «Заборона запису в закриті»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-closed-lock-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsLockClosed\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Підтвердження лікарем",
+          "body": "Вимкніть, якщо в клініці немає окремого кроку лікаря-лаборанта: тоді результат підтверджує й лаборант. Критичні значення й далі потребують дзвінка лікарю.",
+          "transcript": "Підтвердження лікарем. Вимкніть, якщо в клініці немає окремого кроку лікаря-лаборанта: тоді результат підтверджує й лаборант. Критичні значення й далі потребують дзвінка лікарю.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.doctor-step",
+            "caption": "Перемикач «Підтвердження лікарем — окремий крок»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-doctor-step-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsDoctorStep\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Довгий штрихкод",
+          "body": "Увімкніть, якщо на пробах клініки штрихкод із 12 цифр (напр. починається з 200): коннектор передасть його повністю, без обрізання до 8 знаків, і результат знайде своє замовлення.",
+          "transcript": "Довгий штрихкод. Увімкніть, якщо на пробах клініки штрихкод із 12 цифр (напр. починається з 200): коннектор передасть його повністю, без обрізання до 8 знаків, і результат знайде своє замовлення.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.long-barcode",
+            "caption": "Перемикач «Приймати довгий штрихкод (12 цифр)»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-long-barcode-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsLongBarcode\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Збережіть",
+          "body": "Натисніть «Зберегти» у верхній частині сторінки.",
+          "transcript": "Збережіть. Натисніть «Зберегти» у верхній частині сторінки.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.save",
+            "caption": "Кнопка «Зберегти»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-save\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsSave\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.settings.modules",
+      "folderCode": "clinic-settings",
+      "caption": "Вимкнення модулів, яких немає в клініці",
+      "description": "ВКЯ, реагенти, біобанк і мікробіологію можна вимкнути: пункти зникають з меню та інструкцій, а їхнє API стає недоступним. Списання реагентів — окремий перемикач.",
+      "icon": "rule",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "модулі"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Модуль ВКЯ",
+          "body": "Вимкніть, якщо контроль якості в лабораторії не ведеться. Так само — «Реагенти», «Біобанк», «Мікробіологія».",
+          "transcript": "Модуль ВКЯ. Вимкніть, якщо контроль якості в лабораторії не ведеться. Так само — «Реагенти», «Біобанк», «Мікробіологія».",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.module-qc",
+            "caption": "Перемикач модуля «ВКЯ»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-qc-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsModuleQc\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Мікробіологія",
+          "body": "Вимкнений модуль зникає з меню, а інструкції до нього не показуються.",
+          "transcript": "Мікробіологія. Вимкнений модуль зникає з меню, а інструкції до нього не показуються.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.module-micro",
+            "caption": "Перемикач модуля «Мікробіологія»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-microbiology-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsModuleMicrobiology\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Списання реагентів",
+          "body": "Автосписання реагентів за результатами приладу типово вимкнене. Увімкніть, лише якщо склад реагентів ведеться в системі.",
+          "transcript": "Списання реагентів. Автосписання реагентів за результатами приладу типово вимкнене. Увімкніть, лише якщо склад реагентів ведеться в системі.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.reagent-writeoff",
+            "caption": "Перемикач «Автосписання реагентів»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-reagent-writeoff-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsReagentWriteOff\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Чек-лист забору",
+          "body": "Якщо ввімкнено, забір без заповненого чек-листа неможливий. Вимкнено — забір без чек-листа, як у ХОЦО. Для повного процесу ввімкніть.",
+          "transcript": "Чек-лист забору. Якщо ввімкнено, забір без заповненого чек-листа неможливий. Вимкнено — забір без чек-листа, як у ХОЦО. Для повного процесу ввімкніть.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.collect-checklist",
+            "caption": "Перемикач «Чек-лист забору обов'язковий»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-collect-checklist-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsCollectChecklist\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Поступова видача",
+          "body": "Якщо ввімкнено, окремі тести відкриваються пацієнту одразу після верифікації. Вимкнено — пацієнт бачить результат лише при стані «Виконано», як у ХОЦО.",
+          "transcript": "Поступова видача. Якщо ввімкнено, окремі тести відкриваються пацієнту одразу після верифікації. Вимкнено — пацієнт бачить результат лише при стані «Виконано», як у ХОЦО.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.progressive-release",
+            "caption": "Перемикач «Поступова видача тестів пацієнту»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-progressive-release-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsProgressiveRelease\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Збережіть",
+          "body": "Натисніть «Зберегти» у верхній частині сторінки.",
+          "transcript": "Збережіть. Натисніть «Зберегти» у верхній частині сторінки.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.save",
+            "caption": "Кнопка «Зберегти»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-save\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsSave\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

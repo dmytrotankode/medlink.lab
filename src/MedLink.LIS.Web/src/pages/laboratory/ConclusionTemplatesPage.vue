@@ -1,11 +1,11 @@
 <template>
   <div data-testid="conclusionTemplatesPage">
     <page-header title="Шаблони висновку" icon="fas fa-file-medical" :breadcrumbs="[{ label: 'Довідники' }, { label: 'Шаблони висновку' }]">
-      <q-input v-model="search" dense outlined clearable debounce="300" placeholder="Пошук за назвою" style="min-width: 240px" class="q-mr-sm" data-testid="conclTplSearch" @input="load">
+      <q-input data-guide-id="concl-tpl-search" v-model="search" dense outlined clearable debounce="300" placeholder="Пошук за назвою" style="min-width: 240px" class="q-mr-sm" data-testid="conclTplSearch" @input="load">
         <template v-slot:prepend><q-icon name="search" /></template>
       </q-input>
       <q-toggle v-model="includeInactive" dense label="Разом із вимкненими" class="q-mr-sm" data-testid="conclTplInactive" @input="load" />
-      <q-btn v-if="canWrite" unelevated dense color="primary" icon="add" label="Новий шаблон" data-testid="conclTplNew" @click="openForm(null)" />
+      <q-btn data-guide-id="concl-tpl-new" v-if="canWrite" unelevated dense color="primary" icon="add" label="Новий шаблон" data-testid="conclTplNew" @click="openForm(null)" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
     <q-banner v-if="!canWrite" dense rounded class="bg-blue-1 text-grey-9 q-mb-md" data-testid="conclTplReadOnly">
@@ -14,7 +14,7 @@
     </q-banner>
 
     <div class="medlink-card">
-      <q-markup-table flat dense>
+      <q-markup-table data-guide-id="concl-tpl-table" flat dense>
         <thead><tr><th class="text-left">Код</th><th class="text-left">Назва</th><th class="text-left">Текст</th><th class="text-left">Профіль</th><th class="text-left">Стан</th><th></th></tr></thead>
         <tbody>
           <tr v-for="t in items" :key="t.id" :class="{ 'text-grey-6': !t.isActive }" :data-testid="`conclTpl-${t.code}`">
@@ -40,16 +40,16 @@
           <div class="text-subtitle1 text-weight-bold">{{ form.id ? 'Шаблон висновку' : 'Новий шаблон висновку' }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup />
         </q-card-section>
         <q-card-section class="q-gutter-y-sm" style="max-height: 70vh; overflow: auto">
-          <q-input v-model="form.name" outlined dense label="Назва *" maxlength="256" data-testid="conclTplName" />
+          <q-input data-guide-id="concl-tpl-name" v-model="form.name" outlined dense label="Назва *" maxlength="256" data-testid="conclTplName" />
           <q-input v-model="form.code" outlined dense label="Код" hint="Якщо порожньо — буде присвоєно автоматично" maxlength="32" data-testid="conclTplCode" />
-          <q-input v-model="form.text" outlined dense type="textarea" autogrow label="Текст висновку *" maxlength="4000" counter data-testid="conclTplText" />
+          <q-input data-guide-id="concl-tpl-text" v-model="form.text" outlined dense type="textarea" autogrow label="Текст висновку *" maxlength="4000" counter data-testid="conclTplText" />
           <q-select v-model="form.profileId" :options="profileOptions" option-value="id" option-label="name" emit-value map-options clearable outlined dense label="Профіль (необов'язково)" hint="Шаблон пропонується першим для замовлень цього профілю" data-testid="conclTplProfile" />
           <q-toggle v-model="form.isActive" color="positive" label="Діє" data-testid="conclTplActive" />
           <div v-if="formError" class="text-negative">{{ formError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn color="primary" icon="save" label="Зберегти" :loading="saving" data-testid="conclTplSave" @click="save" />
+          <q-btn data-guide-id="concl-tpl-save" color="primary" icon="save" label="Зберегти" :loading="saving" data-testid="conclTplSave" @click="save" />
         </q-card-actions>
       </q-card>
     </q-dialog>

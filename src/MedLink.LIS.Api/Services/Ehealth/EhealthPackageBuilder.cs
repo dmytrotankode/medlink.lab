@@ -32,8 +32,9 @@ public sealed class EhealthPackageBuilder
     private readonly EhealthOptions _options;
     private readonly EhealthIdentity _identity;
     private readonly ConclusionService _conclusion;
+    private readonly IEhealthTenantIdentity _tenantIdentity;
 
-    public EhealthPackageBuilder(LisDbContext db, EhealthOptions options, EhealthIdentity identity, ConclusionService conclusion) { _db = db; _options = options; _identity = identity; _conclusion = conclusion; }
+    public EhealthPackageBuilder(LisDbContext db, EhealthOptions options, EhealthIdentity identity, IEhealthTenantIdentity tenantIdentity, ConclusionService conclusion) { _db = db; _options = options; _identity = identity; _tenantIdentity = tenantIdentity; _conclusion = conclusion; }
 
     private static readonly UTF8Encoding Utf8 = new(false);
 
@@ -51,9 +52,9 @@ public sealed class EhealthPackageBuilder
         var referral = o.EhealthReferralId == null ? null : await _db.Referrals.AsNoTracking().FirstOrDefaultAsync(r => r.Id == o.EhealthReferralId);
         var paper = o.PaperReferralId == null ? null : await _db.PaperReferrals.AsNoTracking().FirstOrDefaultAsync(r => r.Id == o.PaperReferralId);
 
-        var legalEntity = _identity.LegalEntityId(o.TenantId);
+        var legalEntity = _tenantIdentity.LegalEntityId(o.TenantId);
         var employee = _identity.EmployeeId(signerEmployeeId);
-        if (legalEntity == null) problems.Add("не налаштовано ідентифікатор закладу в ЕСОЗ (Ehealth:LegalEntityId)");
+        if (legalEntity == null) problems.Add("не налаштовано ідентифікатор закладу в ЕСОЗ (налаштування тенанта ehealthLegalEntityId)");
         if (employee == null) problems.Add("не налаштовано ідентифікатор працівника в ЕСОЗ (Ehealth:Employees або Ehealth:DefaultEmployeeId)");
 
         var service = await _db.ServiceCatalog.AsNoTracking().FirstOrDefaultAsync(s => s.Id == report.EhealthServiceCatalogServiceId);

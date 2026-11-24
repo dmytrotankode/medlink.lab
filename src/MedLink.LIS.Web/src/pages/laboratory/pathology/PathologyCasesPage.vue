@@ -6,14 +6,14 @@
       <q-input v-if="!cito" v-model="q" dense outlined clearable debounce="300" placeholder="№ справи, ПІБ, штрихкод" style="min-width: 240px" class="q-mr-sm" data-testid="pathSearch">
         <template v-slot:prepend><q-icon name="search" /></template>
       </q-input>
-      <q-select v-if="!cito" v-model="src" dense outlined clearable emit-value map-options :options="sourceOptions" label="Джерело" style="min-width: 170px" class="q-mr-sm" />
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
+      <q-select data-guide-id="pathjournal-source" v-if="!cito" v-model="src" dense outlined clearable emit-value map-options :options="sourceOptions" label="Джерело" style="min-width: 170px" class="q-mr-sm" />
+      <q-btn data-guide-id="pathjournal-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
 
     <div v-if="!cito" class="row q-col-gutter-sm q-mb-xs">
       <div v-for="t in tiles" :key="t.value" class="col-6 col-sm-4 col-md">
-        <div class="medlink-card q-pa-sm cursor-pointer tile" :class="{ 'tile-active': stage === t.value }" :data-testid="`tile-${t.value}`" @click="stage = stage === t.value ? 'all' : t.value">
+        <div data-guide-id="pathjournal-stage" class="medlink-card q-pa-sm cursor-pointer tile" :class="{ 'tile-active': stage === t.value }" :data-testid="`tile-${t.value}`" @click="stage = stage === t.value ? 'all' : t.value">
           <div class="text-caption text-grey-7">{{ t.label }}</div>
           <div class="text-h6" :class="t.cls">{{ t.count }}</div>
         </div>
@@ -28,7 +28,7 @@
     </div>
 
     <div class="medlink-card">
-      <q-table :data="items" :columns="columns" row-key="id" flat dense :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Справ немає" data-testid="pathCasesTable"
+      <q-table data-guide-id="pathjournal-table" :data="items" :columns="columns" row-key="id" flat dense :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Справ немає" data-testid="pathCasesTable"
         @row-click="(e, r) => openCase(r)">
         <template v-slot:no-data>
           <div class="full-width row flex-center q-pa-md text-grey-7 q-gutter-sm" data-testid="noCases">

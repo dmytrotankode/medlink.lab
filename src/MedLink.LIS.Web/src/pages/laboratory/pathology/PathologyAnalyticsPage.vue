@@ -1,21 +1,21 @@
 <template>
   <div data-testid="pathologyAnalyticsPage">
     <page-header title="Аналітика якості ПГД" icon="fas fa-chart-line" :breadcrumbs="[{ label: 'Патоморфологія' }, { label: 'Аналітика якості' }]">
-      <q-input v-model="from" dense outlined type="date" label="З" style="width: 150px" class="q-mr-sm" data-testid="pathAnalyticsFrom" />
-      <q-input v-model="to" dense outlined type="date" label="По" style="width: 150px" class="q-mr-sm" data-testid="pathAnalyticsTo" />
-      <q-select v-model="kind" dense outlined clearable emit-value map-options :options="kindOptions" label="Тип матеріалу" style="width: 240px" class="q-mr-sm" data-testid="pathAnalyticsKind" />
-      <q-btn unelevated color="primary" icon="refresh" label="Показати" :loading="loading" data-testid="pathAnalyticsRefresh" @click="load" />
+      <q-input data-guide-id="pathanalytics-from" v-model="from" dense outlined type="date" label="З" style="width: 150px" class="q-mr-sm" data-testid="pathAnalyticsFrom" />
+      <q-input data-guide-id="pathanalytics-to" v-model="to" dense outlined type="date" label="По" style="width: 150px" class="q-mr-sm" data-testid="pathAnalyticsTo" />
+      <q-select data-guide-id="pathanalytics-kind" v-model="kind" dense outlined clearable emit-value map-options :options="kindOptions" label="Тип матеріалу" style="width: 240px" class="q-mr-sm" data-testid="pathAnalyticsKind" />
+      <q-btn data-guide-id="pathanalytics-refresh" unelevated color="primary" icon="refresh" label="Показати" :loading="loading" data-testid="pathAnalyticsRefresh" @click="load" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
 
     <template v-if="a">
-      <div class="row q-col-gutter-sm q-mb-md" data-testid="pathAnalyticsTotals">
+      <div data-guide-id="pathanalytics-totals" class="row q-col-gutter-sm q-mb-md" data-testid="pathAnalyticsTotals">
         <div v-for="t in totalCards" :key="t.label" class="col-6 col-md-2"><div class="medlink-card q-pa-sm text-center"><div class="text-h5">{{ t.value }}</div><div class="text-caption text-grey-7">{{ t.label }}</div></div></div>
       </div>
 
       <div class="medlink-card q-pa-sm q-mb-md">
         <div class="text-weight-bold q-mb-xs">Терміни виконання, год (медіана / P90)</div>
-        <q-markup-table dense flat bordered data-testid="pathAnalyticsTat">
+        <q-markup-table data-guide-id="pathanalytics-tat" dense flat bordered data-testid="pathAnalyticsTat">
           <thead><tr><th class="text-left">Тип матеріалу</th><th>Справ</th><th>Надходження → вирізка</th><th>Вирізка → скельця</th><th>Скельця → висновок</th><th>Висновок → видача</th><th>Усього до висновку</th></tr></thead>
           <tbody>
             <tr v-for="t in a.tat" :key="t.kind">
@@ -28,7 +28,7 @@
         <div class="text-caption text-grey-7 q-mt-xs">«Видача» — перша розсилка підписаного висновку. У дужках — кількість справ, за якими відрізок вимірюється.</div>
       </div>
 
-      <div class="row q-col-gutter-md q-mb-md" data-testid="pathAnalyticsQuality">
+      <div data-guide-id="pathanalytics-quality" class="row q-col-gutter-md q-mb-md" data-testid="pathAnalyticsQuality">
         <div class="col-12 col-md-6"><div class="medlink-card q-pa-sm">
           <div class="text-weight-bold q-mb-xs">Відмови в прийомі</div>
           <div>{{ q.rejected.count }} із {{ q.rejected.decided }} ({{ q.rejected.sharePercent }}%)</div>
@@ -50,7 +50,7 @@
         </div></div>
       </div>
 
-      <div class="row q-col-gutter-md" data-testid="pathAnalyticsWorkload">
+      <div data-guide-id="pathanalytics-workload" class="row q-col-gutter-md" data-testid="pathAnalyticsWorkload">
         <div class="col-12 col-md-6"><div class="medlink-card q-pa-sm">
           <div class="text-weight-bold q-mb-xs">Навантаження: лікарі-патологи</div>
           <q-markup-table dense flat bordered><thead><tr><th class="text-left">Лікар</th><th>Справи</th><th>Блоки</th><th>Скельця</th><th>Підписано</th></tr></thead>

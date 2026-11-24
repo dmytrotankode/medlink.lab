@@ -1,70 +1,166 @@
 [
   {
     "id": "09c00000-0000-0000-0000-000000000001",
-    "analyzerCode": "MINDRAY-BS-1",
-    "name": "Біохімічний контроль L2 (mock)",
-    "level": "LEVEL_2_NORMAL",
-    "lotNumber": "QC-MOCK-001",
-    "manufacturer": "Mock",
-    "expiryDate": "2030-12-31T00:00:00Z",
+    "analyzerCode": "SYSMEX-XN-1",
+    "name": "XN CHECK Level 1 (Low)",
+    "level": "LEVEL_1_LOW",
+    "lotNumber": "XN1-24091",
+    "manufacturer": "Sysmex / Streck",
+    "expiryDate": "2027-03-31",
     "targets": [
       {
-        "id": "09d00000-0000-0000-0000-000000000001",
-        "testCode": "GLU",
-        "targetMean": 8.0,
-        "targetSd": 0.3,
-        "unit": "ммоль/л"
+        "testCode": "WBC",
+        "targetMean": 2.9,
+        "targetSd": 0.12,
+        "unit": "10^9/л",
+        "teaPct": 15
       },
       {
-        "id": "09d00000-0000-0000-0000-000000000002",
-        "testCode": "CREAT",
-        "targetMean": 150,
-        "targetSd": 6,
-        "unit": "мкмоль/л"
+        "testCode": "RBC",
+        "targetMean": 2.3,
+        "targetSd": 0.05,
+        "unit": "10^12/л",
+        "teaPct": 6
+      },
+      {
+        "testCode": "HGB",
+        "targetMean": 62,
+        "targetSd": 1.5,
+        "unit": "г/л",
+        "teaPct": 7
+      },
+      {
+        "testCode": "PLT",
+        "targetMean": 60,
+        "targetSd": 5.0,
+        "unit": "10^9/л",
+        "teaPct": 25
       }
-    ]
+    ],
+    "openedAt": "2026-09-20",
+    "openStabilityDays": 30
   },
   {
     "id": "09c00000-0000-0000-0000-000000000002",
     "analyzerCode": "SYSMEX-XN-1",
-    "name": "XN CHECK L2 (mock)",
+    "name": "XN CHECK Level 2 (Normal)",
     "level": "LEVEL_2_NORMAL",
-    "lotNumber": "QC-MOCK-002",
-    "manufacturer": "Mock",
-    "expiryDate": "2030-12-31T00:00:00Z",
+    "lotNumber": "XN2-24092",
+    "manufacturer": "Sysmex / Streck",
+    "expiryDate": "2027-03-31",
     "targets": [
       {
-        "id": "09d00000-0000-0000-0000-000000000003",
         "testCode": "WBC",
         "targetMean": 7.2,
         "targetSd": 0.3,
-        "unit": "10^9/л"
+        "unit": "10^9/л",
+        "teaPct": 15
       },
       {
-        "id": "09d00000-0000-0000-0000-000000000004",
+        "testCode": "RBC",
+        "targetMean": 4.5,
+        "targetSd": 0.08,
+        "unit": "10^12/л",
+        "teaPct": 6
+      },
+      {
         "testCode": "HGB",
         "targetMean": 138,
-        "targetSd": 1.5,
-        "unit": "г/л"
+        "targetSd": 2.5,
+        "unit": "г/л",
+        "teaPct": 7
+      },
+      {
+        "testCode": "PLT",
+        "targetMean": 245,
+        "targetSd": 12.0,
+        "unit": "10^9/л",
+        "teaPct": 25
       }
-    ]
+    ],
+    "openedAt": "2026-09-20",
+    "openStabilityDays": 30
   },
   {
     "id": "09c00000-0000-0000-0000-000000000003",
-    "analyzerCode": "MINDRAY-BS-1",
-    "name": "Біохімічний контроль L1 (mock)",
+    "analyzerCode": "MINDRAY_BS240",
+    "name": "ClinChem Multi Control Level 1",
     "level": "LEVEL_1_LOW",
-    "lotNumber": "QC-MOCK-003",
-    "manufacturer": "Mock",
-    "expiryDate": "2030-12-31T00:00:00Z",
+    "lotNumber": "CCM1-5581",
+    "manufacturer": "Bio-Rad Lyphochek",
+    "expiryDate": "2027-06-30",
     "targets": [
       {
-        "id": "09d00000-0000-0000-0000-000000000005",
         "testCode": "GLU",
-        "targetMean": 4.22,
+        "targetMean": 4.2,
+        "targetSd": 0.15,
+        "unit": "ммоль/л",
+        "teaPct": 10
+      },
+      {
+        "testCode": "CREAT",
+        "targetMean": 85,
+        "targetSd": 4.0,
+        "unit": "мкмоль/л",
+        "teaPct": 15
+      },
+      {
+        "testCode": "ALT",
+        "targetMean": 32,
+        "targetSd": 2.0,
+        "unit": "Од/л",
+        "teaPct": 20
+      },
+      {
+        "testCode": "K",
+        "targetMean": 3.8,
         "targetSd": 0.1,
-        "unit": "ммоль/л"
+        "unit": "ммоль/л",
+        "teaPct": 5.8
       }
-    ]
+    ],
+    "openedAt": "2026-09-25",
+    "openStabilityDays": 14
+  },
+  {
+    "id": "09c00000-0000-0000-0000-000000000004",
+    "name": "ClinChem Multi Control Level 2",
+    "level": "LEVEL_2_NORMAL",
+    "lotNumber": "CCM2-5582",
+    "manufacturer": "Bio-Rad Lyphochek",
+    "expiryDate": "2027-06-30",
+    "openedAt": "2026-09-25",
+    "openStabilityDays": 14,
+    "targets": [
+      {
+        "testCode": "GLU",
+        "targetMean": 12.5,
+        "targetSd": 0.4,
+        "unit": "ммоль/л",
+        "teaPct": 10
+      },
+      {
+        "testCode": "CREAT",
+        "targetMean": 420,
+        "targetSd": 15.0,
+        "unit": "мкмоль/л",
+        "teaPct": 15
+      },
+      {
+        "testCode": "ALT",
+        "targetMean": 120,
+        "targetSd": 6.0,
+        "unit": "Од/л",
+        "teaPct": 20
+      },
+      {
+        "testCode": "K",
+        "targetMean": 6.2,
+        "targetSd": 0.15,
+        "unit": "ммоль/л",
+        "teaPct": 5.8
+      }
+    ],
+    "analyzerCode": "MINDRAY_BS240"
   }
 ]

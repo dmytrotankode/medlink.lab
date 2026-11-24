@@ -11,7 +11,7 @@
       <div class="text-caption text-grey-7 q-mb-sm">Динаміка показника в часі; зелений коридор — референтний інтервал для вас.</div>
       <trend-chart :points="points" :unit="unit" />
       <q-markup-table dense flat class="q-mt-md">
-        <thead><tr><th class="text-left">Дата</th><th class="text-right">Значення</th><th class="text-left">Норма</th><th class="text-center">Оцінка</th><th class="text-right">Зміна</th></tr></thead>
+        <thead><tr><th data-guide-id="orders-th-date" class="text-left">Дата</th><th class="text-right">Значення</th><th class="text-left">Норма</th><th class="text-center">Оцінка</th><th class="text-right">Зміна</th></tr></thead>
         <tbody>
           <tr v-for="(p, i) in sorted" :key="i">
             <td>{{ p.at | datetime }}</td>

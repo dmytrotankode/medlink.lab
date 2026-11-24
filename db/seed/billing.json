@@ -1,5 +1,5 @@
 {
-  "nszuProgramId": "0a0a0000-0000-0000-0000-000000000001",
+  "nszuProgramId": "0e5e0000-0000-0000-0000-000000000001",
   "priceLists": [
     {
       "code": "RETAIL",
@@ -83,7 +83,9 @@
       "items": {
         "PROF_CBC": 230,
         "PROF_LIPID": 350,
-        "PROF_URINE": 160
+        "PROF_URINE": 160,
+        "PROF_BIOCHEM_BASE": 500,
+        "TSH": 180
       },
       "packages": [
         {
@@ -105,7 +107,8 @@
       "validFrom": "2024-01-01T00:00:00Z",
       "items": {
         "PROF_THYROID": 330,
-        "PROF_URINE": 115
+        "PROF_URINE": 115,
+        "PROF_CBC": 240
       },
       "packages": [
         {
@@ -114,6 +117,15 @@
           "price": 420,
           "members": [
             "PROF_THYROID",
+            "PROF_URINE"
+          ]
+        },
+        {
+          "code": "INGO-PKG-1",
+          "name": "ІНГО: ЗАК + ЗАС",
+          "price": 320,
+          "members": [
+            "PROF_CBC",
             "PROF_URINE"
           ]
         }
@@ -125,7 +137,11 @@
       "isDefault": false,
       "validFrom": "2024-01-01T00:00:00Z",
       "items": {
-        "PROF_CBC": 250
+        "PROF_CBC": 250,
+        "PROF_BIOCHEM_BASE": 0,
+        "PROF_URINE": 0,
+        "GLU": 0,
+        "CHOL": 0
       },
       "packages": [
         {
@@ -140,11 +156,15 @@
     },
     {
       "code": "CLINIC-ZD",
-      "name": "Договірний прайс клініки «Здоров'я»",
+      "name": "Клініка «Здоров'я» — договірний прайс",
       "isDefault": false,
-      "validFrom": "2024-01-01T00:00:00Z",
+      "validFrom": "2026-01-01",
       "items": {
         "PROF_CBC": 200,
+        "PROF_BIOCHEM_BASE": 440,
+        "PROF_URINE": 96,
+        "PROF_THYROID": 280,
+        "PROF_LIPID": 300,
         "VITD": 360,
         "GLU": 40
       },
@@ -187,14 +207,15 @@
       "franchiseAmount": 0,
       "requiresPolicy": false,
       "requiresAuthorization": false,
-      "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
+      "medicalProgramId": "0e5e0000-0000-0000-0000-000000000001",
       "contractNumber": "NSZU-2026",
-      "contractValidTo": "2035-12-31T00:00:00Z"
+      "contractValidTo": "2035-12-31T00:00:00Z",
+      "edrpou": "42032422"
     },
     {
       "code": "UNIQA-GOLD",
-      "name": "УНІКА Gold (ДМС)",
-      "organizationName": "УНІКА",
+      "name": "УНІКА — Корпоративна Gold",
+      "organizationName": "ПрАТ «СК «УНІКА»",
       "kind": "INSURANCE",
       "priceListCode": "UNIQA",
       "coveragePct": 90,
@@ -202,27 +223,29 @@
       "requiresPolicy": true,
       "requiresAuthorization": false,
       "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
-      "contractNumber": "UQ-2026",
-      "contractValidTo": "2035-12-31T00:00:00Z"
+      "contractNumber": "ДМС-УН-2026/07",
+      "contractValidTo": "2026-12-31",
+      "edrpou": "20033533"
     },
     {
       "code": "INGO-BASIC",
-      "name": "ІНГО Basic (ДМС)",
-      "organizationName": "ІНГО",
+      "name": "ІНГО — Базова",
+      "organizationName": "ПрАТ «СК «ІНГО»",
       "kind": "INSURANCE",
       "priceListCode": "INGO",
       "coveragePct": 100,
       "franchiseAmount": 150,
-      "requiresPolicy": false,
+      "requiresPolicy": true,
       "requiresAuthorization": true,
       "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
-      "contractNumber": "INGO-2026",
-      "contractValidTo": "2035-12-31T00:00:00Z"
+      "contractNumber": "ДМС-ІН-2026/02",
+      "contractValidTo": "2026-12-31",
+      "edrpou": "16285602"
     },
     {
       "code": "CLINIC-ZD",
-      "name": "Клініка «Здоров'я»",
-      "organizationName": "Клініка «Здоров'я»",
+      "name": "Клініка «Здоров'я» (договір)",
+      "organizationName": "ТОВ «Клініка Здоров'я»",
       "kind": "CLINIC",
       "priceListCode": "CLINIC-ZD",
       "coveragePct": 100,
@@ -230,8 +253,15 @@
       "requiresPolicy": false,
       "requiresAuthorization": false,
       "medicalProgramId": "0a0a0000-0000-0000-0000-000000000001",
-      "contractNumber": "ZD-2026",
-      "contractValidTo": "2035-12-31T00:00:00Z"
+      "contractNumber": "ЛАБ-2026/11",
+      "contractValidTo": "2035-12-31T00:00:00Z",
+      "edrpou": "38800112"
+    },
+    {
+      "code": "INTERNAL",
+      "name": "Внутрішнє (потреби закладу)",
+      "kind": "INTERNAL",
+      "coveragePct": 100
     }
   ],
   "policies": [
@@ -239,8 +269,15 @@
       "patientId": "0b000000-0000-0000-0000-000000000003",
       "payerCode": "UNIQA-GOLD",
       "policyNumber": "UQ-778812",
-      "validFrom": "2024-01-01T00:00:00Z",
-      "validTo": "2035-12-31T00:00:00Z"
+      "validFrom": "2026-01-01",
+      "validTo": "2026-12-31"
+    },
+    {
+      "patientId": "0b000000-0000-0000-0000-000000000002",
+      "payerCode": "INGO-BASIC",
+      "policyNumber": "IN-2026-55410",
+      "validFrom": "2026-01-01",
+      "validTo": "2026-12-31"
     }
   ]
 }

@@ -97,7 +97,7 @@ public class EhealthSessionApiTests
     public async Task Find_by_patient_tax_number_id_and_requisition_masks_the_tax_number_and_audits_the_search()
     {
         var number = "I-" + Guid.NewGuid().ToString("N")[..8];
-        var sr = Mock.Register(number, Patient, "LAB-BIOCHEM", lastName: "Тестенко");
+        var sr = Mock.For(_f.TenantId).Register(number, Patient, "LAB-BIOCHEM", lastName: "Тестенко");
         sr.PatientIpn = "2900000" + Random.Shared.Next(100, 999);
         var courier = _f.As(DemoDataSeeder.Courier);
         var res = await Json(await courier.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { patientIpn = sr.PatientIpn }));

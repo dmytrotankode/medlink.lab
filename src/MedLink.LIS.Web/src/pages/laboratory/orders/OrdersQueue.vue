@@ -1,8 +1,8 @@
 <template>
-  <div class="orders-queue">
-    <page-header title="Реєстрація направлень" icon="fas fa-file-medical" subtitle="Черга замовлень лабораторії: реєстрація, пошук, статуси, CITO" :breadcrumbs="[{ label: 'Замовлення' }]">
+  <div data-testid="ordersPage" data-guide-id="orders-info" class="orders-queue">
+    <page-header data-guide-id="dashboard-orders" title="Реєстрація направлень" icon="fas fa-file-medical" subtitle="Черга замовлень лабораторії: реєстрація, пошук, статуси, CITO" :breadcrumbs="[{ label: 'Замовлення' }]">
       <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
-      <q-btn unelevated color="primary" icon="add" label="Нове направлення" @click="createOpen = true" />
+      <q-btn data-testid="ordersCreate" data-guide-id="orders-new-button" unelevated color="primary" icon="add" label="Нове направлення" @click="createOpen = true" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -11,31 +11,31 @@
     <div class="medlink-card q-pa-sm q-mb-md">
       <div class="row q-col-gutter-sm items-center">
         <div class="col-12 col-md-3">
-          <q-input v-model="filters.search" dense outlined clearable placeholder="№ замовлення, ПІБ, штрихкод" @keyup.enter="applyFilters" @clear="applyFilters">
+          <q-input data-guide-id="orders-search" v-model="filters.search" dense outlined clearable placeholder="№ замовлення, ПІБ, штрихкод" @keyup.enter="applyFilters" @clear="applyFilters">
             <template v-slot:prepend><q-icon name="search" /></template>
           </q-input>
         </div>
         <div class="col-6 col-md-2">
-          <q-select v-model="filters.status" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="applyFilters" />
+          <q-select data-guide-id="orders-f-status" v-model="filters.status" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="applyFilters" />
         </div>
         <div class="col-6 col-md-2">
-          <q-input v-model="filters.from" dense outlined type="date" label="З" stack-label @input="applyFilters" />
+          <q-input data-guide-id="orders-f-from" v-model="filters.from" dense outlined type="date" label="З" stack-label @input="applyFilters" />
         </div>
         <div class="col-6 col-md-2">
           <q-input v-model="filters.to" dense outlined type="date" label="По" stack-label @input="applyFilters" />
         </div>
         <div class="col-6 col-md-2">
-          <q-select v-model="filters.departmentId" dense outlined clearable label="Відділення" :options="departmentOptions" emit-value map-options @input="applyFilters" />
+          <q-select data-guide-id="orders-f-dept" v-model="filters.departmentId" dense outlined clearable label="Відділення" :options="departmentOptions" emit-value map-options @input="applyFilters" />
         </div>
         <div class="col-12 col-md-1 row items-center justify-end">
-          <q-toggle v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="applyFilters" />
+          <q-toggle data-guide-id="orders-f-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="applyFilters" />
         </div>
       </div>
     </div>
 
     <!-- Зона B: черга -->
     <div class="medlink-card">
-      <q-table
+      <q-table data-guide-id="orders-table"
         :data="rows"
         :columns="columns"
         row-key="id"
@@ -50,7 +50,7 @@
         :rows-per-page-label="'Рядків на сторінці'"
       >
         <template v-slot:body="props">
-          <q-tr :props="props" :class="rowClass(props.row)" class="cursor-pointer" @click="openOrder(props.row)">
+          <q-tr data-guide-id="orders-row" :props="props" :class="rowClass(props.row)" class="cursor-pointer" @click="openOrder(props.row)">
             <q-td key="orderNumber" :props="props">
               <span class="text-weight-bold mono">{{ props.row.orderNumber }}</span>
               <q-badge v-if="props.row.isUrgentCito" color="deep-orange-6" label="CITO" class="q-ml-xs" />
@@ -67,8 +67,8 @@
             <q-td key="totalPrice" :props="props" class="text-right">{{ props.row.totalPrice | money }}</q-td>
             <q-td key="status" :props="props"><status-chip :value="props.row.status" type="order" icon /></q-td>
             <q-td key="actions" :props="props" @click.stop>
-              <q-btn flat dense round size="sm" icon="open_in_new" color="primary" @click="openOrder(props.row)"><q-tooltip>Картка замовлення</q-tooltip></q-btn>
-              <q-btn flat dense round size="sm" icon="print" color="grey-8" @click="printLabels(props.row)"><q-tooltip>Етикетки</q-tooltip></q-btn>
+              <q-btn data-guide-id="orders-row-open" flat dense round size="sm" icon="open_in_new" color="primary" @click="openOrder(props.row)"><q-tooltip>Картка замовлення</q-tooltip></q-btn>
+              <q-btn data-guide-id="orders-row-print" flat dense round size="sm" icon="print" color="grey-8" @click="printLabels(props.row)"><q-tooltip data-guide-id="order-card-labels">Етикетки</q-tooltip></q-btn>
             </q-td>
           </q-tr>
         </template>

@@ -7,10 +7,10 @@
     <div class="q-pa-sm">
       <div v-if="info.problems && info.problems.length" class="text-caption text-grey-7 q-mb-sm" data-testid="ehealthPanelProblems">Відправка недоступна: {{ info.problems.join('; ') }}</div>
       <div class="row q-gutter-sm">
-        <q-btn v-if="can('OrderConclusionRead')" outline dense color="primary" icon="edit_note" label="Висновок звіту" data-testid="ehealthConclusion" @click="conclusionOpen = true" />
+        <q-btn data-guide-id="orders-esoz-conclusion" v-if="can('OrderConclusionRead')" outline dense color="primary" icon="edit_note" label="Висновок звіту" data-testid="ehealthConclusion" @click="conclusionOpen = true" />
         <q-btn v-if="info.canSubmit && can('EhealthReportSubmit') && can('EhealthReportPrepare')" unelevated dense color="primary" icon="draw" label="Підписати КЕП і відправити" :loading="busy" data-testid="ehealthSubmit" @click="submit" />
         <q-btn v-if="info.canRetry && can('EhealthReportRetry')" outline dense color="primary" icon="replay" label="Повторити відправку" :loading="busy" data-testid="ehealthRetry" @click="retry" />
-        <q-btn v-if="info.canAnnul && can('EhealthReportAnnul') && can('EhealthReportAnnulPrepare')" flat dense color="negative" icon="block" label="Анулювати" :loading="busy" data-testid="ehealthAnnul" @click="annul" />
+        <q-btn data-guide-id="orders-esoz-annul" v-if="info.canAnnul && can('EhealthReportAnnul') && can('EhealthReportAnnulPrepare')" flat dense color="negative" icon="block" label="Анулювати" :loading="busy" data-testid="ehealthAnnul" @click="annul" />
         <q-btn v-if="sessionLevel !== 'L2'" flat dense color="grey-8" icon="shield" label="Увійти в ЄСОЗ" data-testid="ehealthLogin" @click="$root.$emit('ehealth-login')" />
       </div>
       <q-list v-if="info.outbox && info.outbox.length" dense separator class="q-mt-sm" data-testid="ehealthPanelTasks">

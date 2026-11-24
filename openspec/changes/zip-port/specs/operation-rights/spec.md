@@ -94,7 +94,7 @@ A partner key SHALL be shown once at issue, stored only as a hash, valid 1 to 73
 
 #### Scenario: Revoked key
 - **WHEN** a revoked key is used
-- **THEN** the response is 401 and no data is returned
+- **THEN** the response is 403 and no data is returned
 
 ### Requirement: Module switches checked with rights
 A disabled clinic module SHALL answer each of its endpoints with 404 MODULE_DISABLED even for a user holding its rights, and its menu items and pages SHALL be hidden.

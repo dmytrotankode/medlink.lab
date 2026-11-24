@@ -9,7 +9,7 @@
 
         <template v-if="state.enabled">
           <div class="row items-center q-gutter-sm">
-            <q-btn-dropdown outline dense color="primary" icon="description" label="Шаблон висновку" :disable="state.locked" data-testid="conclusionPickTemplate">
+            <q-btn-dropdown data-guide-id="concl-pick-template" outline dense color="primary" icon="description" label="Шаблон висновку" :disable="state.locked" data-testid="conclusionPickTemplate">
               <q-list dense style="min-width: 320px">
                 <q-item class="q-pa-xs"><q-input v-model="tplSearch" dense outlined clearable placeholder="Пошук за назвою" style="width: 100%" data-testid="conclusionTplSearch" @click.stop /></q-item>
                 <q-item v-for="t in shownTemplates" :key="t.id" v-close-popup clickable :data-testid="`conclusionTpl-${t.code}`" @click="useTemplate(t)">
@@ -18,8 +18,8 @@
                 <q-item v-if="!shownTemplates.length"><q-item-section class="text-grey-6">Шаблонів немає</q-item-section></q-item>
               </q-list>
             </q-btn-dropdown>
-            <q-btn outline dense color="primary" icon="checklist" label="Додати результати показників" :disable="state.locked" data-testid="conclusionAddIndicators" @click="indicatorsOpen = !indicatorsOpen" />
-            <q-btn flat dense color="grey-8" icon="auto_fix_high" label="Автоформування" :disable="state.locked" data-testid="conclusionResetAuto" @click="resetAuto" />
+            <q-btn data-guide-id="concl-add-indicators" outline dense color="primary" icon="checklist" label="Додати результати показників" :disable="state.locked" data-testid="conclusionAddIndicators" @click="indicatorsOpen = !indicatorsOpen" />
+            <q-btn data-guide-id="concl-reset-auto" flat dense color="grey-8" icon="auto_fix_high" label="Автоформування" :disable="state.locked" data-testid="conclusionResetAuto" @click="resetAuto" />
             <q-badge :color="source === 'AUTO' ? 'grey-6' : 'primary'" :label="sourceLabel" data-testid="conclusionSource" />
           </div>
 
@@ -32,7 +32,7 @@
             <div class="q-mt-sm"><q-btn dense unelevated color="primary" icon="playlist_add" label="Додати до висновку" :disable="!picked.length" :loading="busy" data-testid="conclusionInsertIndicators" @click="insertIndicators" /></div>
           </div>
 
-          <q-input v-model="text" outlined dense type="textarea" autogrow maxlength="4000" counter label="Висновок" :readonly="state.locked"
+          <q-input data-guide-id="concl-text" v-model="text" outlined dense type="textarea" autogrow maxlength="4000" counter label="Висновок" :readonly="state.locked"
             :placeholder="state.autoText || ''" hint="Порожньо — у звіт іде автоматичний висновок з результатів" data-testid="conclusionText" @input="onType" />
         </template>
         <template v-else>
@@ -42,11 +42,11 @@
 
         <div class="row q-col-gutter-sm">
           <div class="col-12 col-md-6">
-            <q-select v-model="performerId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="state.locked || !employees.length"
+            <q-select data-guide-id="concl-performer" v-model="performerId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="state.locked || !employees.length"
               label="Виконавець діагностики" :hint="performerHint" data-testid="conclusionPerformer" />
           </div>
           <div class="col-12 col-md-6">
-            <q-select v-model="interpreterId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="state.locked || !employees.length"
+            <q-select data-guide-id="concl-interpreter" v-model="interpreterId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="state.locked || !employees.length"
               label="Інтерпретатор результатів" :hint="interpreterHint" data-testid="conclusionInterpreter" />
           </div>
         </div>
@@ -55,7 +55,7 @@
       <q-card-section v-else class="text-grey-7">Завантаження…</q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Закрити" @click="$emit('input', false)" />
-        <q-btn v-if="canSave" color="primary" icon="save" label="Зберегти" :disable="!state || state.locked" :loading="busy" data-testid="conclusionSave" @click="save" />
+        <q-btn data-guide-id="concl-save" v-if="canSave" color="primary" icon="save" label="Зберегти" :disable="!state || state.locked" :loading="busy" data-testid="conclusionSave" @click="save" />
       </q-card-actions>
     </q-card>
   </q-dialog>

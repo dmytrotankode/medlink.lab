@@ -17,9 +17,9 @@
             </q-select>
           </div>
           <div class="col-4"><q-input :value="protocol" outlined dense readonly label="Протокол (з типу)" bg-color="grey-2" /></div>
-          <div class="col-4"><q-select v-model="form.connectorId" outlined dense clearable label="Коннектор (інсталяція)" :options="connectorOptions" emit-value map-options /></div>
+          <div class="col-4"><q-select data-guide-id="analyzers-connector-sel" v-model="form.connectorId" outlined dense clearable label="Коннектор (інсталяція)" :options="connectorOptions" emit-value map-options /></div>
           <div class="col-4"><q-select v-model="form.departmentId" outlined dense clearable label="Відділення" :options="departmentOptions" emit-value map-options /></div>
-          <div class="col-4"><q-toggle v-model="form.autoQueryOrders" label="Запит замовлень за штрихкодом (host query)" /></div>
+          <div class="col-4"><q-toggle data-guide-id="analyzers-autoquery" v-model="form.autoQueryOrders" label="Запит замовлень за штрихкодом (host query)" /></div>
           <div class="col-4"><q-toggle v-model="form.isActive" label="Активний" color="positive" /></div>
         </div>
 
@@ -43,7 +43,7 @@
           <div class="col-4"><q-input v-model.number="form.filePollSec" outlined dense type="number" label="Опитування, с" /></div>
         </div>
 
-        <q-expansion-item dense class="q-mt-md medlink-card" icon="tune" label="Рамкування та протокол (розширено)" header-class="text-weight-bold">
+        <q-expansion-item data-guide-id="analyzers-advanced" dense class="q-mt-md medlink-card" icon="tune" label="Рамкування та протокол (розширено)" header-class="text-weight-bold">
           <div class="row q-col-gutter-sm q-pa-sm">
             <div class="col-3"><q-input v-model="form.bopBase64" outlined dense label="BOP (base64)" :placeholder="typeDefault('bopBase64')" /></div>
             <div class="col-3"><q-input v-model="form.eopBase64" outlined dense label="EOP (base64)" :placeholder="typeDefault('eopBase64')" /></div>
@@ -57,7 +57,7 @@
 
         <div class="section-title q-mt-md row items-center justify-between">
           <span>Карта параметрів (код приладу → показник ЛІС)</span>
-          <q-btn dense flat size="sm" color="primary" icon="add" label="Додати" @click="form.parameterMap.push({ analyzerCode: '', testCode: null, factor: 1, offset: 0, unitOverride: '' })" />
+          <q-btn data-guide-id="analyzers-param-add" dense flat size="sm" color="primary" icon="add" label="Додати" @click="form.parameterMap.push({ analyzerCode: '', testCode: null, factor: 1, offset: 0, unitOverride: '' })" />
         </div>
         <q-markup-table dense flat bordered data-testid="paramMap">
           <thead><tr><th class="text-left">Код на приладі</th><th class="text-left">Показник ЛІС</th><th>Множник</th><th>Зсув</th><th class="text-left">Одиниця (override)</th><th /></tr></thead>

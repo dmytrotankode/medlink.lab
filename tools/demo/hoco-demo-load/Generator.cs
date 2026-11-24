@@ -133,7 +133,7 @@ public sealed class Generator
         if (Has("посів", "мікробіол", "бактеріол", "чутлив")) return "MICRO";
         if (Has("згортан", "коагул", "мнв", "фібриноген", "ачтч", "аптч", "протромбін", "тромбінов", "гемостаз", "cx6010", "сх6010", "xl1000")) return "COAG";
         if (Has("сеч", "eu 5600", "eu-5600")) return "URINE";
-        if (Has("гематолог", "клінічний аналіз крові", "bc-780", "bc-20s", "bc-3000", "група крові", "резус", "ретикулоц", "шое")) return "HEM";
+        if (Has("гематолог", "клінічний аналіз крові", "bc-780", "bc-20s", "bc-3000", "група крові", "резус", "ретикулоц", "шое")) return "HEMA";
         if (Has("імунохемілюм", "cl-900", "антиген", "антитіл", "онкомаркер", "псa", "пса", "гормон", "ттг", "феритин", "вітамін", "ca 19", "ca-125", "інсулін")) return "IMMUNO";
         return "BIOCHEM";
     }
@@ -152,12 +152,12 @@ public sealed class Generator
         if (n.Contains("ms-380")) return "MS380P";
         if (n.Contains("respons")) return "RESPONS940";
         if (n.Contains("easystat")) return "EASYSTAT";
-        return section switch { "HEM" => "MINDRAY_BC780", "COAG" => "MINDRAY_CX6010", "IMMUNO" => "MINDRAY_CL900I", "URINE" => "EU5600PRO", "BIOCHEM" => "RESPONS940", _ => "MANUAL" };
+        return section switch { "HEMA" => "MINDRAY_BC780", "COAG" => "MINDRAY_CX6010", "IMMUNO" => "MINDRAY_CL900I", "URINE" => "EU5600PRO", "BIOCHEM" => "RESPONS940", _ => "MANUAL" };
     }
 
     public static readonly Dictionary<string, (string Tube, string Bio, int Tat, string Title)> SectionInfo = new()
     {
-        ["HEM"] = ("EDTA_CBC", "BM_18", 8, "Гематологія"), ["COAG"] = ("CITRATE", "BM_05", 12, "Гемостаз"), ["BIOCHEM"] = ("SERUM_GEL", "BM_04", 24, "Біохімія"),
+        ["HEMA"] = ("EDTA_CBC", "BM_18", 8, "Гематологія"), ["COAG"] = ("CITRATE", "BM_05", 12, "Гемостаз"), ["BIOCHEM"] = ("SERUM_GEL", "BM_04", 24, "Біохімія"),
         ["IMMUNO"] = ("SERUM_GEL", "BM_04", 48, "Імунохімія"), ["URINE"] = ("URINE_CONTAINER", "BM_07", 12, "Дослідження сечі"), ["CYTO"] = ("SLIDE", "BM_12", 72, "Цитологія"),
         ["MICRO"] = ("SWAB", "BM_12", 96, "Мікробіологія"), ["PATH"] = ("SLIDE", "BM_12", 120, "Патоморфологія")
     };
@@ -246,7 +246,7 @@ public sealed class Generator
                 {
                     var t = new LabTestDefinition
                     {
-                        Code = code, Name = aname.Length > 250 ? aname[..250] : aname, Unit = unit, ResultType = kind, Category = section switch { "HEM" => "HEMATOLOGY", "COAG" => "COAG", "IMMUNO" => "IMMUNO", "URINE" => "URINE", "BIOCHEM" => "BIOCHEM", "CYTO" => "CYTOLOGY", "PATH" => "PATHOLOGY", _ => "MICRO" },
+                        Code = code, Name = aname.Length > 250 ? aname[..250] : aname, Unit = unit, ResultType = kind, Category = section switch { "HEMA" => "HEMATOLOGY", "COAG" => "COAG", "IMMUNO" => "IMMUNO", "URINE" => "URINE", "BIOCHEM" => "BIOCHEM", "CYTO" => "CYTOLOGY", "PATH" => "PATHOLOGY", _ => "MICRO" },
                         BiomaterialTypeId = _bios[info.Bio], TubeTypeId = _tubes[info.Tube], LabSectionId = _sections.GetValueOrDefault(section), DecimalPlaces = 2, IsActive = true
                     };
                     if (kind == "DROPDOWN") t.DropdownOptionsJson = JsonSerializer.Serialize(options);

@@ -3,33 +3,33 @@
     <div class="medlink-card q-mb-sm">
       <div class="row items-center q-pa-sm">
         <div class="section-title col">Каси</div>
-        <q-btn v-if="canEditRegister" unelevated dense color="primary" icon="add" label="Нова каса" data-testid="registerAdd" @click="openRegister()" />
+        <q-btn data-guide-id="finance-cash-register-add" v-if="canEditRegister" unelevated dense color="primary" icon="add" label="Нова каса" data-testid="registerAdd" @click="openRegister()" />
       </div>
-      <q-table :data="registers" :columns="regColumns" row-key="id" dense flat :loading="loading" hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Кас ще немає — адміністратор додає касу з режимом фіскалізації" data-testid="registerTable">
+      <q-table data-guide-id="finance-cash-registers" :data="registers" :columns="regColumns" row-key="id" dense flat :loading="loading" hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Кас ще немає — адміністратор додає касу з режимом фіскалізації" data-testid="registerTable">
         <template v-slot:body-cell-mode="props"><q-td :props="props">{{ modeLabel(props.row.fiscalMode) }}<span v-if="props.row.fiscalNumber" class="text-grey-7"> · № {{ props.row.fiscalNumber }}</span></q-td></template>
         <template v-slot:body-cell-shift="props">
           <q-td :props="props">
-            <q-chip v-if="props.row.openShift" dense square color="green-2">Зміна {{ props.row.openShift.number }} з {{ formatDateTime(props.row.openShift.openedAt) }}</q-chip>
+            <q-chip data-guide-id="finance-cash-shift-open-chip" v-if="props.row.openShift" dense square color="green-2">Зміна {{ props.row.openShift.number }} з {{ formatDateTime(props.row.openShift.openedAt) }}</q-chip>
             <span v-else class="text-grey-6">зміну не відкрито</span>
           </q-td>
         </template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
-            <q-btn v-if="!props.row.openShift && props.row.isActive" flat dense color="primary" icon="play_arrow" label="Відкрити зміну" data-testid="shiftOpen" @click="openShift(props.row)" />
-            <q-btn v-if="props.row.openShift" flat dense color="negative" icon="stop" label="Закрити зміну" data-testid="shiftClose" @click="openClose(props.row.openShift)" />
-            <q-btn v-if="canEditRegister" flat dense round size="sm" icon="edit" color="grey-8" aria-label="Змінити касу" @click="openRegister(props.row)" />
+            <q-btn data-guide-id="finance-cash-shift-open" v-if="!props.row.openShift && props.row.isActive" flat dense color="primary" icon="play_arrow" label="Відкрити зміну" data-testid="shiftOpen" @click="openShift(props.row)" />
+            <q-btn data-guide-id="finance-cash-shift-close" v-if="props.row.openShift" flat dense color="negative" icon="stop" label="Закрити зміну" data-testid="shiftClose" @click="openClose(props.row.openShift)" />
+            <q-btn data-guide-id="finance-cash-register-edit" v-if="canEditRegister" flat dense round size="sm" icon="edit" color="grey-8" aria-label="Змінити касу" @click="openRegister(props.row)" />
           </q-td>
         </template>
       </q-table>
     </div>
     <div class="medlink-card q-mb-sm">
       <div class="section-title q-pa-sm">Зміни та Z-звіти</div>
-      <q-table :data="shifts" :columns="shiftColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Змін ще не було" data-testid="shiftTable">
+      <q-table data-guide-id="finance-cash-shifts" :data="shifts" :columns="shiftColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Змін ще не було" data-testid="shiftTable">
         <template v-slot:body-cell-status="props"><q-td :props="props"><q-chip dense square :color="props.row.status === 'OPEN' ? 'green-2' : 'blue-grey-1'">{{ props.row.status === 'OPEN' ? 'Відкрита' : 'Закрита' }}</q-chip></q-td></template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
-            <q-btn flat dense round size="sm" icon="receipt" color="primary" aria-label="Фіскальні чеки зміни" @click="showReceipts(props.row)"><q-tooltip>Фіскальні чеки зміни</q-tooltip></q-btn>
-            <q-btn v-if="props.row.status === 'CLOSED'" flat dense round size="sm" icon="summarize" color="primary" aria-label="Z-звіт" @click="showZ(props.row)"><q-tooltip>Z-звіт</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-cash-shift-receipts" flat dense round size="sm" icon="receipt" color="primary" aria-label="Фіскальні чеки зміни" @click="showReceipts(props.row)"><q-tooltip>Фіскальні чеки зміни</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-cash-zreport" v-if="props.row.status === 'CLOSED'" flat dense round size="sm" icon="summarize" color="primary" aria-label="Z-звіт" @click="showZ(props.row)"><q-tooltip>Z-звіт</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
@@ -37,16 +37,16 @@
     <div class="medlink-card q-mb-sm">
       <div class="row items-center q-pa-sm">
         <div class="section-title col">Фіскальні чеки РРО/ПРРО{{ receiptShift ? ` · зміна ${receiptShift.number}` : '' }}</div>
-        <q-select v-model="receiptStatus" :options="receiptStatusOptions" emit-value map-options clearable dense outlined label="Стан" style="min-width: 220px" @input="loadReceipts" />
+        <q-select data-guide-id="finance-cash-receipt-f-status" v-model="receiptStatus" :options="receiptStatusOptions" emit-value map-options clearable dense outlined label="Стан" style="min-width: 220px" @input="loadReceipts" />
       </div>
       <div class="q-px-sm text-caption text-grey-7">Чек пробивається на пристрої РРО/ПРРО; тут вносять його фіскальний номер. Живих викликів фіскальних сервісів немає — адаптер підключається окремо.</div>
-      <q-table :data="receipts" :columns="receiptColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Чеків немає" data-testid="receiptTable">
+      <q-table data-guide-id="finance-cash-receipts" :data="receipts" :columns="receiptColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Чеків немає" data-testid="receiptTable">
         <template v-slot:body-cell-status="props"><q-td :props="props"><q-chip dense square :color="receiptColor(props.row.status)">{{ receiptLabel(props.row.status) }}</q-chip><span v-if="props.row.errorText" class="text-negative text-caption"> {{ props.row.errorText }}</span></q-td></template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
-            <q-btn v-if="['PENDING', 'FAILED'].includes(props.row.status)" flat dense round size="sm" icon="check" color="green-8" aria-label="Внести фіскальний номер" @click="askNumber(props.row)"><q-tooltip>Внести фіскальний номер</q-tooltip></q-btn>
-            <q-btn v-if="props.row.status === 'PENDING'" flat dense round size="sm" icon="error_outline" color="negative" aria-label="Позначити помилку" @click="askFail(props.row)"><q-tooltip>Позначити помилку фіскалізації</q-tooltip></q-btn>
-            <q-btn v-if="props.row.status === 'FAILED'" flat dense round size="sm" icon="replay" color="primary" aria-label="Повторити" @click="retry(props.row)"><q-tooltip>Повторити через адаптер</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-cash-receipt-confirm" v-if="['PENDING', 'FAILED'].includes(props.row.status)" flat dense round size="sm" icon="check" color="green-8" aria-label="Внести фіскальний номер" @click="askNumber(props.row)"><q-tooltip>Внести фіскальний номер</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-cash-receipt-fail" v-if="props.row.status === 'PENDING'" flat dense round size="sm" icon="error_outline" color="negative" aria-label="Позначити помилку" @click="askFail(props.row)"><q-tooltip>Позначити помилку фіскалізації</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-cash-receipt-retry" v-if="props.row.status === 'FAILED'" flat dense round size="sm" icon="replay" color="primary" aria-label="Повторити" @click="retry(props.row)"><q-tooltip>Повторити через адаптер</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
@@ -54,18 +54,18 @@
     <div class="medlink-card">
       <div class="row items-center q-pa-sm q-col-gutter-sm">
         <div class="section-title col-12 col-md">Передача нарахувань у фінмодуль МІС</div>
-        <div class="col-6 col-md-2"><q-input v-model="exp.from" dense outlined type="date" label="З" /></div>
-        <div class="col-6 col-md-2"><q-input v-model="exp.to" dense outlined type="date" label="По" /></div>
-        <div class="col-auto"><q-btn unelevated dense color="primary" icon="outbox" label="Сформувати пакет" :disable="!exp.from || !exp.to" data-testid="exportCreate" @click="createExport" /></div>
+        <div class="col-6 col-md-2"><q-input data-guide-id="finance-export-from" v-model="exp.from" dense outlined type="date" label="З" /></div>
+        <div class="col-6 col-md-2"><q-input data-guide-id="finance-export-to" v-model="exp.to" dense outlined type="date" label="По" /></div>
+        <div class="col-auto"><q-btn data-guide-id="finance-export-create" unelevated dense color="primary" icon="outbox" label="Сформувати пакет" :disable="!exp.from || !exp.to" data-testid="exportCreate" @click="createExport" /></div>
       </div>
-      <q-table :data="exports" :columns="exportColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Пакетів передачі ще немає" data-testid="exportTable">
+      <q-table data-guide-id="finance-export-table" :data="exports" :columns="exportColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Пакетів передачі ще немає" data-testid="exportTable">
         <template v-slot:body-cell-status="props"><q-td :props="props"><q-chip dense square :color="({ READY: 'amber-2', SENT: 'blue-2', CONFIRMED: 'green-2', CANCELLED: 'blue-grey-1' })[props.row.status]">{{ ({ READY: 'Готовий', SENT: 'Відправлений', CONFIRMED: 'Підтверджений', CANCELLED: 'Скасований' })[props.row.status] }}</q-chip></q-td></template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
-            <q-btn flat dense round size="sm" icon="download" color="primary" type="a" :href="payloadUrl(props.row)" target="_blank" rel="noopener" aria-label="Вміст пакета"><q-tooltip>Вміст пакета (JSON)</q-tooltip></q-btn>
-            <q-btn v-if="props.row.status === 'READY'" flat dense round size="sm" icon="send" color="primary" aria-label="Позначити відправленим" @click="exportAction(props.row, 'sent')"><q-tooltip>Позначити відправленим</q-tooltip></q-btn>
-            <q-btn v-if="props.row.status === 'SENT'" flat dense round size="sm" icon="done_all" color="green-8" aria-label="Підтвердити прийняття" @click="exportAction(props.row, 'confirm')"><q-tooltip>Підтвердити прийняття фінмодулем</q-tooltip></q-btn>
-            <q-btn v-if="canCancelExport && ['READY', 'SENT'].includes(props.row.status)" flat dense round size="sm" icon="undo" color="negative" aria-label="Скасувати пакет" @click="exportAction(props.row, 'cancel')"><q-tooltip>Скасувати пакет (повернути в чергу)</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-export-payload" flat dense round size="sm" icon="download" color="primary" type="a" :href="payloadUrl(props.row)" target="_blank" rel="noopener" aria-label="Вміст пакета"><q-tooltip>Вміст пакета (JSON)</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-export-sent" v-if="props.row.status === 'READY'" flat dense round size="sm" icon="send" color="primary" aria-label="Позначити відправленим" @click="exportAction(props.row, 'sent')"><q-tooltip>Позначити відправленим</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-export-confirm" v-if="props.row.status === 'SENT'" flat dense round size="sm" icon="done_all" color="green-8" aria-label="Підтвердити прийняття" @click="exportAction(props.row, 'confirm')"><q-tooltip>Підтвердити прийняття фінмодулем</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-export-cancel" v-if="canCancelExport && ['READY', 'SENT'].includes(props.row.status)" flat dense round size="sm" icon="undo" color="negative" aria-label="Скасувати пакет" @click="exportAction(props.row, 'cancel')"><q-tooltip>Скасувати пакет (повернути в чергу)</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
@@ -75,17 +75,17 @@
         <q-card-section class="text-h6">{{ register.id ? 'Каса' : 'Нова каса' }}</q-card-section>
         <q-card-section class="q-gutter-sm">
           <div class="row q-col-gutter-sm">
-            <div class="col-4"><q-input v-model="register.code" dense outlined label="Код *" :disable="!!register.id" /></div>
-            <div class="col-8"><q-input v-model="register.name" dense outlined label="Назва *" /></div>
+            <div class="col-4"><q-input data-guide-id="finance-cash-dlg-code" v-model="register.code" dense outlined label="Код *" :disable="!!register.id" /></div>
+            <div class="col-8"><q-input data-guide-id="finance-cash-dlg-name" v-model="register.name" dense outlined label="Назва *" /></div>
           </div>
-          <q-select v-model="register.fiscalMode" :options="modeOptions" emit-value map-options dense outlined label="Фіскалізація *" />
-          <q-input v-model="register.fiscalNumber" dense outlined label="Фіскальний номер РРО/ПРРО" :disable="register.fiscalMode === 'NONE'" />
-          <q-select v-model="register.adapterCode" :options="adapterOptions" emit-value map-options dense outlined label="Адаптер фіскалізації" />
+          <q-select data-guide-id="finance-cash-dlg-mode" v-model="register.fiscalMode" :options="modeOptions" emit-value map-options dense outlined label="Фіскалізація *" />
+          <q-input data-guide-id="finance-cash-dlg-fiscal-number" v-model="register.fiscalNumber" dense outlined label="Фіскальний номер РРО/ПРРО" :disable="register.fiscalMode === 'NONE'" />
+          <q-select data-guide-id="finance-cash-dlg-adapter" v-model="register.adapterCode" :options="adapterOptions" emit-value map-options dense outlined label="Адаптер фіскалізації" />
           <q-toggle v-model="register.isActive" label="Каса активна" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Зберегти" :disable="!register.code || !register.name" data-testid="registerSave" @click="saveRegister" />
+          <q-btn data-guide-id="finance-cash-dlg-save" unelevated color="primary" label="Зберегти" :disable="!register.code || !register.name" data-testid="registerSave" @click="saveRegister" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -93,8 +93,8 @@
     <q-dialog v-model="openShiftDlg">
       <q-card style="min-width: 380px">
         <q-card-section class="text-h6">Відкрити зміну · {{ shiftRegister && shiftRegister.name }}</q-card-section>
-        <q-card-section><q-input v-model.number="openingCash" dense outlined type="number" min="0" label="Готівка в касі на початок, грн" data-testid="openingCash" /></q-card-section>
-        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn unelevated color="primary" label="Відкрити" data-testid="shiftOpenSave" @click="doOpenShift" /></q-card-actions>
+        <q-card-section><q-input data-guide-id="finance-cash-dlg-opening" v-model.number="openingCash" dense outlined type="number" min="0" label="Готівка в касі на початок, грн" data-testid="openingCash" /></q-card-section>
+        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn data-guide-id="finance-cash-dlg-open-save" unelevated color="primary" label="Відкрити" data-testid="shiftOpenSave" @click="doOpenShift" /></q-card-actions>
       </q-card>
     </q-dialog>
 
@@ -102,10 +102,10 @@
       <q-card style="min-width: 420px">
         <q-card-section class="text-h6">Закрити зміну {{ closing && closing.number }}</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-input v-model.number="actualCash" dense outlined type="number" min="0" label="Готівка в касі за підрахунком, грн *" data-testid="actualCash" />
-          <q-checkbox v-model="force" label="Закрити, навіть якщо є чеки без фіскального номера" />
+          <q-input data-guide-id="finance-cash-dlg-actual" v-model.number="actualCash" dense outlined type="number" min="0" label="Готівка в касі за підрахунком, грн *" data-testid="actualCash" />
+          <q-checkbox data-guide-id="finance-cash-dlg-force" v-model="force" label="Закрити, навіть якщо є чеки без фіскального номера" />
         </q-card-section>
-        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn unelevated color="negative" label="Закрити зміну" :disable="actualCash === '' || actualCash === null" data-testid="shiftCloseSave" @click="doClose" /></q-card-actions>
+        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn data-guide-id="finance-cash-dlg-close-save" unelevated color="negative" label="Закрити зміну" :disable="actualCash === '' || actualCash === null" data-testid="shiftCloseSave" @click="doClose" /></q-card-actions>
       </q-card>
     </q-dialog>
 
@@ -124,8 +124,8 @@
     <q-dialog v-model="textDlg">
       <q-card style="min-width: 400px">
         <q-card-section class="text-h6">{{ textTitle }}</q-card-section>
-        <q-card-section><q-input v-model="textValue" dense outlined autofocus :label="textLabel" @keyup.enter="doText" /></q-card-section>
-        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn unelevated color="primary" label="Підтвердити" :disable="!textValue.trim()" @click="doText" /></q-card-actions>
+        <q-card-section><q-input data-guide-id="finance-cash-dlg-text" v-model="textValue" dense outlined autofocus :label="textLabel" @keyup.enter="doText" /></q-card-section>
+        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn data-guide-id="finance-cash-dlg-text-save" unelevated color="primary" label="Підтвердити" :disable="!textValue.trim()" @click="doText" /></q-card-actions>
       </q-card>
     </q-dialog>
   </div>

@@ -20,9 +20,10 @@ public sealed class EhealthReferralGateway : IEhealthReferralGateway
     private readonly IEhealthClient _client;
     private readonly EhealthOptions _options;
     private readonly EhealthIdentity _identity;
+    private readonly IEhealthTenantIdentity _tenantIdentity;
     private readonly LisDbContext _db;
-    public EhealthReferralGateway(IEhealthClient client, EhealthOptions options, EhealthIdentity identity, LisDbContext db)
-    { _client = client; _options = options; _identity = identity; _db = db; }
+    public EhealthReferralGateway(IEhealthClient client, EhealthOptions options, EhealthIdentity identity, IEhealthTenantIdentity tenantIdentity, LisDbContext db)
+    { _client = client; _options = options; _identity = identity; _tenantIdentity = tenantIdentity; _db = db; }
 
     private static string EhealthId(EheIncomingMedicalReferral r) => r.EhealthId ?? r.Id;
     public bool SearchEnabled => _options.IsAllowed(EhealthOperation.SearchRead);
@@ -39,7 +40,7 @@ public sealed class EhealthReferralGateway : IEhealthReferralGateway
         {
             if (!_options.IsAllowed(EhealthOperation.Use)) throw new ConflictException("Операцію ЕСОЗ «взяти в роботу» вимкнено (Ehealth:Proxy:Operations:Use)");
             var emp = _identity.EmployeeId(employeeId) ?? throw new ConflictException("Не налаштовано ідентифікатор працівника в ЕСОЗ (Ehealth:DefaultEmployeeId)");
-            var le = _identity.LegalEntityId(tenantId) ?? throw new ConflictException("Не налаштовано ідентифікатор закладу в ЕСОЗ (Ehealth:LegalEntityId)");
+            var le = _tenantIdentity.LegalEntityId(tenantId) ?? throw new ConflictException("Не налаштовано ідентифікатор закладу в ЕСОЗ (налаштування тенанта ehealthLegalEntityId)");
             var job = await Call(async () => await _client.WaitForJobAsync(await _client.UseServiceRequestAsync(EhealthId(r), emp, le, r.EhealthProgramId, _identity.DivisionId())));
             if (job.IsFailed) throw new ConflictException($"ЕСОЗ не взяла направлення в роботу: {job.Error ?? job.RawStatus}");
             r.UsedInEhealth = true;
@@ -89,9 +90,9 @@ public sealed class ReferralService
     private readonly IEhealthReferralGateway _gateway;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
-    private readonly EhealthIdentity _identity;
+    private readonly IEhealthTenantIdentity _identity;
 
-    public ReferralService(LisDbContext db, IEhealthReferralGateway gateway, IAuditService audit, ICurrentEmployee current, EhealthIdentity identity)
+    public ReferralService(LisDbContext db, IEhealthReferralGateway gateway, IAuditService audit, ICurrentEmployee current, IEhealthTenantIdentity identity)
     { _db = db; _gateway = gateway; _audit = audit; _current = current; _identity = identity; }
 
     public async Task<EheIncomingMedicalReferral?> FindEhealthAsync(string idOrNumber) =>

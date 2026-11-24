@@ -1,0 +1,122 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "ord-registry",
+      "caption": "Реєстрація направлень",
+      "icon": "assignment",
+      "sortOrder": 120
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.orders.simplified-done",
+      "folderCode": "ord-registry",
+      "caption": "Поставити «Виконано» (спрощений процес)",
+      "description": "У клініках зі спрощеним процесом (профіль ХОЦО) у картці направлення одна основна дія «Виконано»; решта дій — у меню «Ще».",
+      "icon": "task_alt",
+      "startRoute": "/laboratory/orders",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "PHLEBOTOMIST",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "замовлення",
+        "виконано"
+      ],
+      "estMinutes": 1,
+      "sortOrder": 210,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкриття направлення",
+          "body": "У списку відкрийте будь-яке направлення.",
+          "transcript": "Відкриття направлення. У списку відкрийте будь-яке направлення.",
+          "route": "/laboratory/orders",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "route",
+          "waitRoute": "/laboratory/orders/:id",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ol.ord-row",
+            "caption": "Рядок черги направлень",
+            "routePattern": "/laboratory/orders",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"orders-row\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Кнопка «Виконано»",
+          "body": "Коли показники готові, лаборант натискає «Виконано» — лікар одразу бачить результат. Решта дій (повтор, відхилення, видача, повернення в роботу) — у меню «Ще». Кнопка діє лише для клінік зі спрощеним процесом.",
+          "transcript": "Кнопка Виконано. Коли показники готові, лаборант натискає «Виконано» — лікар одразу бачить результат. Решта дій (повтор, відхилення, видача, повернення в роботу) — у меню «Ще». Кнопка діє лише для клінік зі спрощеним процесом.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.oc.action-done",
+            "caption": "Кнопка «Виконано»",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"order-action-done\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Меню «Ще»",
+          "body": "Додаткові дії з направленням зібрано в меню «Ще».",
+          "transcript": "Меню Ще. Додаткові дії з направленням зібрано в меню «Ще».",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.oc.actions-more",
+            "caption": "Меню «Ще»",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"order-actions-more\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

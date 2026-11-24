@@ -1,5 +1,5 @@
 <template>
-  <div class="biobank-page" data-testid="biobankPage">
+  <div data-guide-id="biobank-racks" class="biobank-page" data-testid="biobankPage">
     <page-header title="Біобанк та кріо-архів" icon="fas fa-snowflake" subtitle="Адресне зберігання: морозильник → полиця → штатив → кріобокс 8×12 (96 комірок)" :breadcrumbs="[{ label: 'Біобанк' }]">
       <q-input v-model="searchBarcode" dense outlined placeholder="Пошук за штрихкодом" style="width: 220px" data-testid="biobankSearch" @keyup.enter="search">
         <template v-slot:prepend><q-icon name="qr_code_scanner" /></template>
@@ -16,11 +16,11 @@
         <div class="medlink-card">
           <div class="medlink-card__title"><span>Штативи / кріобокси</span><span class="text-caption text-grey-6">{{ racks.length }}</span></div>
           <q-list dense separator>
-            <q-item v-for="r in racks" :key="r.id" clickable :active="rack && rack.id === r.id" active-class="bg-blue-1 text-primary" @click="selectRack(r)" :data-testid="`rack-${r.code || r.id}`">
+            <q-item data-guide-id="biobank-rack" v-for="r in racks" :key="r.id" clickable :active="rack && rack.id === r.id" active-class="bg-blue-1 text-primary" @click="selectRack(r)" :data-testid="`rack-${r.code || r.id}`">
               <q-item-section avatar><q-icon name="ac_unit" :color="tempColor(r)" /></q-item-section>
               <q-item-section>
-                <q-item-label class="text-weight-bold">{{ r.name || r.code }}</q-item-label>
-                <q-item-label caption>{{ r.location || [r.freezer, r.shelf].filter(Boolean).join(' / ') }} · {{ r.temperatureRegime || r.temperature || '-80' }} °C · {{ occupied(r) }}/{{ capacity(r) }}</q-item-label>
+                <q-item-label class="text-weight-bold">{{ rackTitle(r) }}</q-item-label>
+                <q-item-label caption>{{ rackCaption(r) }}</q-item-label>
               </q-item-section>
               <q-item-section side>
                 <div class="row no-wrap">
@@ -39,8 +39,8 @@
         <div class="medlink-card q-pa-md" v-if="rack">
           <div class="row items-center justify-between q-mb-sm">
             <div>
-              <div class="text-subtitle1 text-weight-bold">{{ rack.name || rack.code }} <span class="text-grey-7">({{ capacity(rack) }} комірок)</span></div>
-              <div class="text-caption text-grey-7">Температура зберігання: <b>{{ rack.temperatureRegime || rack.temperature || '-80' }} °C</b> · Заповнено: <b>{{ cells.filter(c => c.barcode).length }}/{{ capacity(rack) }}</b></div>
+              <div class="text-subtitle1 text-weight-bold">{{ rackTitle(rack) }} <span class="text-grey-7">({{ capacity(rack) }} комірок)</span></div>
+              <div class="text-caption text-grey-7">Температура зберігання: <b>{{ temp(rack) }}</b> · Заповнено: <b>{{ cells.filter(c => c.barcode).length }}/{{ capacity(rack) }}</b></div>
             </div>
             <div class="row q-gutter-sm text-caption items-center">
               <span v-for="l in legend" :key="l.label"><span class="legend-dot" :style="{ background: l.color }" /> {{ l.label }}</span>
@@ -51,7 +51,7 @@
             <div v-for="c in cols" :key="'h' + c" class="cryo-rowlabel">{{ String(c).padStart(2, '0') }}</div>
             <template v-for="r in rowsCount">
               <div :key="'r' + r" class="cryo-rowlabel">{{ rowLetter(r) }}</div>
-              <div
+              <div data-guide-id="biobank-cell"
                 v-for="c in cols"
                 :key="`${r}-${c}`"
                 class="cryo-cell"
@@ -109,16 +109,17 @@
         <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="ac_unit" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ rackForm.id ? 'Штатив / кріобокс' : 'Новий штатив' }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
           <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-input v-model="rackForm.code" outlined dense label="Код *" data-testid="rackCode" /></div>
+            <div class="col-6"><q-input v-model="rackForm.code" outlined dense label="Код *" data-testid="rackCode" :error="rackTouched && !rackForm.code" hide-bottom-space /></div>
             <div class="col-6"><q-input v-model="rackForm.name" outlined dense label="Назва" data-testid="rackName" /></div>
-            <div class="col-12"><q-input v-model="rackForm.location" outlined dense label="Розташування (морозильник / полиця)" /></div>
-            <div class="col-4"><q-input v-model="rackForm.temperatureRegime" outlined dense label="t°, °C" /></div>
-            <div class="col-4"><q-input v-model.number="rackForm.rows" outlined dense type="number" label="Рядків" /></div>
-            <div class="col-4"><q-input v-model.number="rackForm.cols" outlined dense type="number" label="Стовпців" /></div>
+            <div class="col-6"><q-input data-guide-id="biobank-rack-loc" v-model="rackForm.freezerName" outlined dense label="Морозильник" /></div>
+            <div class="col-6"><q-input v-model="rackForm.shelfNumber" outlined dense label="Полиця" /></div>
+            <div class="col-4"><q-input v-model="rackForm.temperatureCelsius" outlined dense inputmode="decimal" label="Температура, °C" /></div>
+            <div class="col-4"><q-input v-model.number="rackForm.rowsCount" outlined dense type="number" min="1" max="26" label="Рядків" /></div>
+            <div class="col-4"><q-input v-model.number="rackForm.colsCount" outlined dense type="number" min="1" max="50" label="Стовпців" /></div>
           </div>
           <div v-if="rackError" class="text-negative">{{ rackError }}</div>
         </q-card-section>
-        <q-card-actions align="right" class="bg-grey-1"><q-btn flat label="Скасувати" v-close-popup /><q-btn color="primary" icon="save" label="Зберегти" :loading="saving" :disable="!rackForm.code" data-testid="rackSave" @click="saveRack" /></q-card-actions>
+        <q-card-actions align="right" class="bg-grey-1"><q-btn flat label="Скасувати" v-close-popup /><q-btn color="primary" icon="save" label="Зберегти" :loading="saving" data-testid="rackSave" @click="saveRack" /></q-card-actions>
       </q-card>
     </q-dialog>
 
@@ -143,6 +144,7 @@
 
 <script>
 import apiMixin from '../../mixins/apiMixin';
+import { parseDecimal } from '../../utils/format';
 
 const COLORS = { serum: '#d04f45', plasma: '#7c3aed', edta: '#4274A7', urine: '#f2c037', other: '#318F94' };
 
@@ -151,7 +153,7 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      racks: [], rack: null, cells: [],
+      rackTouched: false, racks: [], rack: null, cells: [],
       selected: null, searchBarcode: '', searchResult: null,
       rackOpen: false, placeOpen: false, removeOpen: false, deleteRackOpen: false,
       rackForm: {}, rackError: '', placeForm: {}, placeError: '', saving: false, activeRack: null,
@@ -162,16 +164,19 @@ export default {
     };
   },
   computed: {
-    rowsCount () { return Number(this.rack && this.rack.rows) || 8; },
-    cols () { const n = Number(this.rack && this.rack.cols) || 12; return Array.from({ length: n }, (_, i) => i + 1); },
+    rowsCount () { return Number(this.rack && this.rack.rowsCount) || 8; },
+    cols () { const n = Number(this.rack && this.rack.colsCount) || 12; return Array.from({ length: n }, (_, i) => i + 1); },
     selectedCell () { return this.selected ? this.cellAt(this.selected.row, this.selected.col) : null; }
   },
   created () { this.loadRacks(); },
   methods: {
     rowLetter (r) { return String.fromCharCode(64 + r); },
-    capacity (r) { return (Number(r.rows) || 8) * (Number(r.cols) || 12); },
-    occupied (r) { return r.occupiedCount !== undefined ? r.occupiedCount : (r.id === (this.rack && this.rack.id) ? this.cells.filter(c => c.barcode).length : (r.occupied || 0)); },
-    tempColor (r) { const t = Number(r.temperatureRegime || r.temperature); if (isNaN(t)) return 'light-blue-4'; return t <= -70 ? 'light-blue-8' : (t <= -15 ? 'light-blue-5' : 'teal-5'); },
+    capacity (r) { return r.capacity || (Number(r.rowsCount) || 8) * (Number(r.colsCount) || 12); },
+    occupied (r) { return r.id === (this.rack && this.rack.id) && this.cells.length ? this.cells.filter(c => c.barcode).length : (Number(r.occupied) || 0); },
+    temp (r) { const t = Number(r.temperatureCelsius); return isNaN(t) ? '—' : `${String(t).replace('-', '−')} °C`; },
+    rackTitle (r) { return String(r.name || r.code || '').replace(/,\s*[-−+]?\d+\s*°\s*C(?=\))/i, ''); },
+    rackCaption (r) { return [[r.freezerName, r.shelfNumber].filter(Boolean).join(' / '), this.temp(r), `${this.occupied(r)}/${this.capacity(r)}`].filter(Boolean).join(' · '); },
+    tempColor (r) { const t = Number(r.temperatureCelsius); if (isNaN(t)) return 'light-blue-4'; return t <= -70 ? 'light-blue-8' : (t <= -15 ? 'light-blue-5' : 'teal-5'); },
     cellAt (r, c) {
       return this.cells.find(x => {
         const row = typeof x.row === 'string' ? x.row.toUpperCase().charCodeAt(0) - 64 : Number(x.row);
@@ -215,12 +220,17 @@ export default {
     selectCell (r, c) { this.selected = { row: r, col: c, label: `${this.rowLetter(r)}-${String(c).padStart(2, '0')}` }; },
     openRack (r) {
       this.activeRack = r;
-      this.rackForm = r ? { id: r.id, code: r.code, name: r.name, location: r.location, temperatureRegime: r.temperatureRegime || r.temperature || '-80', rows: r.rows || 8, cols: r.cols || 12 } : { id: null, code: '', name: '', location: '', temperatureRegime: '-80', rows: 8, cols: 12 };
-      this.rackError = ''; this.rackOpen = true;
+      this.rackForm = r ? { id: r.id, code: r.code, name: r.name, freezerName: r.freezerName || '', shelfNumber: r.shelfNumber || '', roomNumber: r.roomNumber || '', temperatureCelsius: String(r.temperatureCelsius), rowsCount: r.rowsCount || 8, colsCount: r.colsCount || 12 } : { id: null, code: '', name: '', freezerName: '', shelfNumber: '', roomNumber: '', temperatureCelsius: '-80', rowsCount: 8, colsCount: 12 };
+      this.rackError = ''; this.rackTouched = false; this.rackOpen = true;
     },
     async saveRack () {
-      this.saving = true; this.rackError = '';
-      const body = { ...this.rackForm }; delete body.id;
+      this.rackTouched = true; this.rackError = '';
+      if (!this.rackForm.code) { this.rackError = 'Вкажіть код штатива'; return; }
+      const t = parseDecimal(this.rackForm.temperatureCelsius);
+      if (t === null) { this.rackError = 'Вкажіть температуру зберігання, наприклад −80'; return; }
+      this.saving = true;
+      const f = this.rackForm;
+      const body = { code: f.code, name: f.name || f.code, roomNumber: f.roomNumber || null, freezerName: f.freezerName || null, shelfNumber: f.shelfNumber || null, temperatureCelsius: t, rowsCount: Number(f.rowsCount) || 8, colsCount: Number(f.colsCount) || 12 };
       try {
         const res = this.rackForm.id ? await this.$api.updateRack(this.rackForm.id, body) : await this.$api.createRack(body);
         this.notifyOk('Штатив збережено'); this.rackOpen = false;

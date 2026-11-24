@@ -8,7 +8,7 @@
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadAll" />
 
-    <q-banner v-for="l in lockouts" :key="l.id" dense rounded class="bg-red-1 text-negative q-mb-sm" style="border-left: 5px solid #d04f45">
+    <q-banner data-guide-id="qc-banner" v-for="l in lockouts" :key="l.id" dense rounded class="bg-red-1 text-negative q-mb-sm" style="border-left: 5px solid #d04f45">
       <template v-slot:avatar><q-icon name="lock" color="negative" size="28px" /></template>
       <div class="text-weight-bold">УВАГА: {{ analyzerName(l.analyzerId) }} заблоковано{{ l.testCode ? ` (тест ${l.testCode})` : '' }} — {{ l.reason }}</div>
       <div class="text-caption text-grey-8">з {{ l.startedAt | datetime }}. Видача результатів цього аналізатора/тесту заморожена до усунення причини.</div>
@@ -16,20 +16,20 @@
     </q-banner>
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
-      <q-tab name="chart" icon="show_chart" label="Карта Леві-Дженнінгса" />
-      <q-tab name="materials" icon="inventory_2" :label="`Матеріали (${materials.length})`" />
+      <q-tab data-guide-id="qc-tab-chart" name="chart" icon="show_chart" label="Карта Леві-Дженнінгса" />
+      <q-tab data-guide-id="qc-tab-materials" name="materials" icon="inventory_2" :label="`Матеріали (${materials.length})`" />
       <q-tab name="lockouts" icon="lock" :label="`Lockout (${lockouts.length})`" data-testid="tab-lockouts" />
-      <q-tab name="report" icon="summarize" label="Звіт ВКЯ" />
+      <q-tab data-guide-id="qc-tab-report" name="report" icon="summarize" label="Звіт ВКЯ" />
     </q-tabs>
 
     <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
       <!-- Карта -->
       <q-tab-panel name="chart" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-12 col-md-3"><q-select v-model="analyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options @input="onAnalyzer" /></div>
+          <div class="col-12 col-md-3"><q-select data-guide-id="qc-analyzer" v-model="analyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options @input="onAnalyzer" /></div>
           <div class="col-12 col-md-3"><q-select v-model="materialId" dense outlined label="Контрольний матеріал / лот" :options="materialOptions" emit-value map-options data-testid="qcMaterialSelect" @input="onMaterial" /></div>
           <div class="col-6 col-md-2"><q-select v-model="testCode" dense outlined label="Показник" :options="testOptions" emit-value map-options data-testid="qcTestSelect" @input="loadChart" /></div>
-          <div class="col-6 col-md-2"><q-select v-model="days" dense outlined label="Період" :options="[{ value: 7, label: '7 днів' }, { value: 30, label: '30 днів' }, { value: 90, label: '90 днів' }]" emit-value map-options @input="loadChart" /></div>
+          <div class="col-6 col-md-2"><q-select data-guide-id="qc-period" v-model="days" dense outlined label="Період" :options="[{ value: 7, label: '7 днів' }, { value: 30, label: '30 днів' }, { value: 90, label: '90 днів' }]" emit-value map-options @input="loadChart" /></div>
           <div class="col-12 col-md-2 text-right"><status-chip v-if="chart" :value="chart.currentStatus || 'OK'" type="qc" icon /></div>
         </div>
 
@@ -73,7 +73,7 @@
           </div>
           <div class="col-12 col-md-5">
             <div class="medlink-card">
-              <div class="medlink-card__title"><span>Правила Вестгарда</span></div>
+              <div class="medlink-card__title"><span data-guide-id="qc-rules">Правила Вестгарда</span></div>
               <q-list dense separator>
                 <q-item v-for="r in rules" :key="r.code">
                   <q-item-section avatar><q-badge :color="r.kind === 'warning' ? 'warning' : 'negative'" :text-color="r.kind === 'warning' ? 'dark' : 'white'" :label="r.label" /></q-item-section>
@@ -107,7 +107,7 @@
       <!-- Lockouts -->
       <q-tab-panel name="lockouts" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row items-center">
-          <q-toggle v-model="onlyActive" label="Тільки активні" color="primary" @input="loadLockouts" />
+          <q-toggle data-guide-id="qc-only-active" v-model="onlyActive" label="Тільки активні" color="primary" @input="loadLockouts" />
         </div>
         <div class="medlink-card">
           <q-table :data="lockoutsAll" :columns="lockoutColumns" dense flat row-key="id" :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Блокувань немає" data-testid="lockoutsTable">
@@ -117,7 +117,7 @@
             <template v-slot:body-cell-state="props"><q-td :props="props"><q-badge :color="props.row.resolvedAt ? 'positive' : 'negative'" :label="props.row.resolvedAt ? 'знято' : 'активне'" /></q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn v-if="!props.row.resolvedAt" dense color="negative" size="sm" icon="lock_open" label="Розблокувати" :data-testid="`resolve-${props.row.id}`" @click="openResolve(props.row)" />
+                <q-btn data-guide-id="qc-resolve-btn" v-if="!props.row.resolvedAt" dense color="negative" size="sm" icon="lock_open" label="Розблокувати" :data-testid="`resolve-${props.row.id}`" @click="openResolve(props.row)" />
                 <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteLockout(props.row)" />
               </q-td>
             </template>
@@ -128,10 +128,10 @@
       <!-- Звіт -->
       <q-tab-panel name="report" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-12 col-md-3"><q-select v-model="reportAnalyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options /></div>
-          <div class="col-6 col-md-2"><q-input v-model="reportFrom" dense outlined type="date" stack-label label="З" /></div>
+          <div class="col-12 col-md-3"><q-select data-guide-id="qc-analyzer" v-model="reportAnalyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options /></div>
+          <div class="col-6 col-md-2"><q-input data-guide-id="qc-rep-from" v-model="reportFrom" dense outlined type="date" stack-label label="З" /></div>
           <div class="col-6 col-md-2"><q-input v-model="reportTo" dense outlined type="date" stack-label label="По" /></div>
-          <div class="col-12 col-md-2"><q-btn color="primary" icon="summarize" label="Сформувати" @click="loadReport" /></div>
+          <div class="col-12 col-md-2"><q-btn data-guide-id="qc-rep-run" color="primary" icon="summarize" label="Сформувати" @click="loadReport" /></div>
         </div>
         <div class="medlink-card q-pa-md">
           <empty-state v-if="!report" title="Зведений звіт ВКЯ" hint="Оберіть період та натисніть «Сформувати»" icon="summarize" />

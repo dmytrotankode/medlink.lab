@@ -1,8 +1,3 @@
-// =============================================================================
-// Сідер довідників з вбудованих ресурсів db/seed/*.json (ідемпотентний: кожна таблиця
-// заповнюється лише якщо порожня). Типи аналізаторів — із ресурсу MedLink.LIS.Core (analyzer_types.json).
-// =============================================================================
-using System.Reflection;
 using System.Text.Json;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Models;
@@ -20,8 +15,15 @@ public sealed class SeedService
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private readonly LisDbContext _db;
     private readonly ILogger<SeedService> _logger;
+    private bool _demoTenant;
 
     public SeedService(LisDbContext db, ILogger<SeedService> logger) { _db = db; _logger = logger; }
+
+    public bool DemoTenant => _demoTenant;
+
+    public string SeedId(string key) => _demoTenant ? DeterministicGuid.For(key) : DeterministicGuid.For(_db.CurrentTenantId + ":" + key);
+
+    public static string MarkerCode(string pack) => DeterministicGuid.For("seed-marker:" + pack);
 
     public static T ReadResource<T>(string name)
     {
@@ -44,7 +46,8 @@ public sealed class SeedService
     public async Task SeedAsync()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        await SeedTenantAsync();
+        var created = await SeedTenantAsync();
+        _demoTenant = created || await HasSeedEmployeesAsync();
         await SeedSettingsAsync();
         await SeedOrgAsync();
         await SeedSecurityAsync();
@@ -55,21 +58,35 @@ public sealed class SeedService
         await SeedReferenceLayersAsync();
         await SeedReflexRulesAsync();
         await SeedMicrobiologyAsync();
-        await SeedAnalyzersAsync();
+        if (_demoTenant) await SeedAnalyzersAsync();
         await SeedPerformersAsync();
         await SeedBillingAsync();
-        await SeedQcMaterialsAsync();
+        if (_demoTenant) await SeedQcMaterialsAsync();
         await SeedCountersAsync();
-        _logger.LogInformation("Сід довідників завершено за {Ms} мс", sw.ElapsedMilliseconds);
+        await SeedContainerTypesAsync();
+        await SeedPathologyAsync();
+        await SeedFirstStartFillsAsync();
+        _logger.LogInformation("Сід довідників тенанта {Tenant} завершено за {Ms} мс", _db.CurrentTenantId, sw.ElapsedMilliseconds);
     }
 
-    private async Task SeedTenantAsync()
+    private async Task<bool> SeedTenantAsync()
     {
+        var created = false;
         if (!await _db.Tenants.AnyAsync())
+        {
             _db.Tenants.Add(new TnTenant { Id = _db.CurrentTenantId, Name = "ТОВ «МедЛінк» — Клініко-діагностична лабораторія", Type = TenantTypes.Laboratory });
+            created = true;
+        }
         if (!await _db.TenantSettings.AnyAsync())
             _db.TenantSettings.Add(new TnSettings());
         await _db.SaveChangesAsync();
+        return created;
+    }
+
+    private async Task<bool> HasSeedEmployeesAsync()
+    {
+        var ids = ReadResource<JsonElement>("org.json").GetProperty("employees").EnumerateArray().Select(e => e.GetProperty("id").GetString()!).ToList();
+        return await _db.Employees.AnyAsync(e => ids.Contains(e.Id));
     }
 
     private async Task SeedSettingsAsync()
@@ -77,7 +94,7 @@ public sealed class SeedService
         if (await _db.Settings.AnyAsync()) return;
         var s = ReadResource<JsonElement>("settings.json");
         var settings = JsonSerializer.Deserialize<LabSettings>(s.GetRawText(), Json) ?? new LabSettings();
-        settings.Id = DeterministicGuid.For("lab-settings-default");
+        settings.Id = SeedId("lab-settings-default");
         if (s.TryGetProperty("reportTemplates", out var rt)) settings.ReportTemplates = JsonSerializer.Deserialize<Dictionary<string, bool>>(rt.GetRawText(), Json) ?? new();
         _db.Settings.Add(settings);
         if (!await _db.Requisites.AnyAsync())
@@ -85,11 +102,6 @@ public sealed class SeedService
         await _db.SaveChangesAsync();
     }
 
-    /// <summary>
-    /// Організаційні дані у структурі MedLink: cmn_enum_record (ті самі GUID, що в evomis DbInitializer),
-    /// tn_division, cmn_person + org_employee + id_membership + lab_employee_settings, ord_patient,
-    /// ehe_service_catalog_service + org_organization_service, ehe_incoming_medical_referral. Вхідний org.json — плоский і читабельний.
-    /// </summary>
     private async Task SeedOrgAsync()
     {
         var org = ReadResource<JsonElement>("org.json");
@@ -123,20 +135,22 @@ public sealed class SeedService
             E("MedicalReferralProcessingStatusInEhealth", "completed", "Виконано");
             await _db.SaveChangesAsync();
         }
-        if (!await _db.Divisions.AnyAsync())
+        if (_demoTenant)
         {
+            var divisionCodes = (await _db.Divisions.Select(d => d.Code).ToListAsync()).ToHashSet();
             foreach (var el in org.GetProperty("departments").EnumerateArray())
             {
+                var code = Str(el, "code")!;
+                if (divisionCodes.Contains(code)) continue;
                 var kind = el.GetProperty("departmentType").GetString()!;
                 _db.Divisions.Add(new TnDivision
                 {
-                    Id = el.GetProperty("id").GetString()!, Code = Str(el, "code")!, Name = Str(el, "name")!, Address = Str(el, "address"),
+                    Id = Str(el, "id") ?? SeedId("division:" + code), Code = code, Name = Str(el, "name")!, Address = Str(el, "address"),
                     Type = kind, Phone = Str(el, "phone"), DepartmentTypeId = await _db.EnumRecordIdAsync("DepartmentType", OrgDictionaryService.DepartmentTypeCodeFor(kind))
                 });
+                divisionCodes.Add(code);
             }
             await _db.SaveChangesAsync();
-        }
-        if (!await _db.Employees.AnyAsync())
             foreach (var el in org.GetProperty("employees").EnumerateArray())
             {
                 var id = el.GetProperty("id").GetString()!;
@@ -167,79 +181,89 @@ public sealed class SeedService
                 e.LabSettings = new LabEmployeeSettings { EmployeeId = id, LabRole = role, PositionName = Str(el, "positionName"), DigitalSignatureCertId = Str(el, "digitalSignatureCertId") };
                 _db.Employees.Add(e);
             }
-        if (!await _db.Patients.AnyAsync())
+            var patientIds = (await _db.Patients.Select(p => p.Id).ToListAsync()).ToHashSet();
             foreach (var el in org.GetProperty("patients").EnumerateArray())
             {
+                var id = el.GetProperty("id").GetString()!;
+                if (patientIds.Contains(id)) continue;
                 var req = JsonSerializer.Deserialize<NewPatientRequest>(el.GetRawText(), Json)!;
                 if (req.BirthDate.HasValue) req.BirthDate = DateTime.SpecifyKind(req.BirthDate.Value, DateTimeKind.Utc);
                 var card = MedLinkPeople.NewPatient(req, _db.CurrentTenantId);
-                card.Id = el.GetProperty("id").GetString()!;
+                card.Id = id;
                 _db.Patients.Add(card);
             }
-        
+        }
+
         if (!await _db.ReferralCategories.AnyAsync(c => c.Code == MedLinkDefaults.ReferralCategoryLaboratoryCode))
         {
             _db.ReferralCategories.Add(new EheMedicalReferralCategory { Code = MedLinkDefaults.ReferralCategoryLaboratoryCode, Name = MedLinkDefaults.ReferralCategoryLaboratoryCode, EhealthCode = MedLinkDefaults.ReferralCategoryLaboratoryCode, IsUsedInEhealth = true });
             await _db.SaveChangesAsync();
         }
         var laboratoryCategoryId = await _db.ReferralCategoryIdAsync(MedLinkDefaults.ReferralCategoryLaboratoryCode);
-        if (!await _db.ServiceCatalog.AnyAsync())
-            foreach (var el in org.GetProperty("services").EnumerateArray())
-            {
-                var code = Str(el, "code")!;
+        var catalogCodes = (await _db.ServiceCatalog.Where(s => s.Code != null).Select(s => s.Code!).ToListAsync()).ToHashSet();
+        var organizationServiceIds = (await _db.OrganizationServices.Select(s => s.Id).ToListAsync()).ToHashSet();
+        foreach (var el in org.GetProperty("services").EnumerateArray())
+        {
+            var code = Str(el, "code")!;
+            if (catalogCodes.Add(code))
                 _db.ServiceCatalog.Add(new EheServiceCatalogService
                 {
                     Id = DeterministicGuid.For("ehealth-service:" + code), Code = code, Name = Str(el, "name"), Caption = Str(el, "name"),
                     MedicalReferralCategoryId = laboratoryCategoryId
                 });
+            var serviceId = el.GetProperty("id").GetString()!;
+            if (_demoTenant && organizationServiceIds.Add(serviceId))
                 _db.OrganizationServices.Add(new OrgOrganizationService
                 {
-                    Id = el.GetProperty("id").GetString()!, Caption = Str(el, "name"), Price = el.GetProperty("price").GetDecimal(), TenantId = _db.CurrentTenantId, Duration = 15
+                    Id = serviceId, Caption = Str(el, "name"), Price = el.GetProperty("price").GetDecimal(), TenantId = _db.CurrentTenantId, Duration = 15
                 });
-            }
-        if (!await _db.ServiceCatalog.AnyAsync(s => s.Code == MedLinkDefaults.GenericLabServiceCode))
+        }
+        if (!catalogCodes.Contains(MedLinkDefaults.GenericLabServiceCode))
             _db.ServiceCatalog.Add(new EheServiceCatalogService
             {
                 Code = MedLinkDefaults.GenericLabServiceCode, Name = "Лабораторне дослідження (загальна послуга)", Caption = "Лабораторне дослідження (загальна послуга)",
                 MedicalReferralCategoryId = laboratoryCategoryId
             });
         await _db.SaveChangesAsync();
-        if (!await _db.Referrals.AnyAsync())
+        if (!_demoTenant) return;
+        var catalog = await _db.ServiceCatalog.AsNoTracking().Where(s => s.Code != null).ToDictionaryAsync(s => s.Code!, s => s.Id);
+        var statusActiveId = await _db.EnumRecordIdAsync("MedicalReferralStatus", "active");
+        var processingNewId = await _db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new");
+        var referralIds = (await _db.Referrals.Select(r => r.Id).ToListAsync()).ToHashSet();
+        foreach (var el in org.GetProperty("referrals").EnumerateArray())
         {
-            var catalog = await _db.ServiceCatalog.AsNoTracking().Where(s => s.Code != null).ToDictionaryAsync(s => s.Code!, s => s.Id);
-            var statusActiveId = await _db.EnumRecordIdAsync("MedicalReferralStatus", "active");
-            var processingNewId = await _db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new");
-            foreach (var el in org.GetProperty("referrals").EnumerateArray())
+            var id = el.GetProperty("id").GetString()!;
+            if (referralIds.Contains(id)) continue;
+            var patientId = Str(el, "patientId");
+            var patient = await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == patientId);
+            _db.Referrals.Add(new EheIncomingMedicalReferral
             {
-                var patientId = Str(el, "patientId");
-                var patient = await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == patientId);
-                _db.Referrals.Add(new EheIncomingMedicalReferral
-                {
-                    Id = el.GetProperty("id").GetString()!, RefNumber = Str(el, "referralCode"), Caption = Str(el, "serviceName"), TenantId = _db.CurrentTenantId,
-                    PatientCardId = patientId, PatientShortName = patient?.Caption, ServiceCatalogServiceId = catalog[Str(el, "serviceCode")!],
-                    MedicalReferralCategoryId = laboratoryCategoryId, StatusId = statusActiveId, PriorityId = MedLinkEnums.EmptyGuid,
-                    ProcessingStatusInEhealthId = processingNewId,
-                    ExpirationDate = DateTime.UtcNow.Date.AddDays(30)
-                });
-            }
-            await _db.SaveChangesAsync();
+                Id = id, RefNumber = Str(el, "referralCode"), Caption = Str(el, "serviceName"), TenantId = _db.CurrentTenantId,
+                PatientCardId = patientId, PatientShortName = patient?.Caption, ServiceCatalogServiceId = catalog[Str(el, "serviceCode")!],
+                MedicalReferralCategoryId = laboratoryCategoryId, StatusId = statusActiveId, PriorityId = MedLinkEnums.EmptyGuid,
+                ProcessingStatusInEhealthId = processingNewId,
+                ExpirationDate = DateTime.UtcNow.Date.AddDays(30)
+            });
         }
+        await _db.SaveChangesAsync();
     }
 
-    /// <summary>Лабораторії-виконавці: власна, зовнішня партнерська (Сінево, обмін файлом) і TerraLab (довідково — обмін веде MedLink).</summary>
     private async Task SeedPerformersAsync()
     {
-        if (await _db.Performers.AnyAsync()) return;
+        var existing = (await _db.Performers.Select(p => p.Code).ToListAsync()).ToHashSet();
         var tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Id);
         foreach (var el in ReadResource<List<JsonElement>>("performers.json"))
         {
             var p = JsonSerializer.Deserialize<LabPerformer>(el.GetRawText(), Json)!;
+            if (!existing.Add(p.Code)) continue;
+            p.Id = _demoTenant && Str(el, "id") is { } jsonId ? jsonId : SeedId("performer:" + p.Code);
             p.Tests = new();
             foreach (var t in el.GetProperty("tests").EnumerateArray())
             {
                 var code = t.GetProperty("testCode").GetString()!;
                 if (!tests.TryGetValue(code, out var testId)) continue;
                 var pt = JsonSerializer.Deserialize<LabPerformerTest>(t.GetRawText(), Json)!;
+                pt.Id = SeedId($"performer-test:{p.Code}:{code}");
                 pt.PerformerId = p.Id; pt.TestId = testId;
                 p.Tests.Add(pt);
             }
@@ -248,50 +272,58 @@ public sealed class SeedService
         await _db.SaveChangesAsync();
     }
 
-    /// <summary>Прайс-листи, пакети, платники (каса, страхові програми, НСЗУ, клініка, внутрішнє), поліси демо-пацієнтів.</summary>
     private async Task SeedBillingAsync()
     {
-        if (await _db.Payers.AnyAsync()) return;
         var b = ReadResource<JsonElement>("billing.json");
         var profiles = await _db.Profiles.AsNoTracking().ToDictionaryAsync(p => p.Code, p => p.Id);
         var tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Id);
         (string? P, string? T) Ref(string code) => profiles.TryGetValue(code, out var p) ? (p, null) : tests.TryGetValue(code, out var t) ? (null, t) : throw new InvalidOperationException($"billing.json: невідомий код {code}");
         DateTime? D(JsonElement el, string n) => el.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? DateTime.SpecifyKind(DateTime.Parse(v.GetString()!), DateTimeKind.Utc) : null;
-        var lists = new Dictionary<string, string>();
+        var lists = await _db.PriceLists.AsNoTracking().ToDictionaryAsync(l => l.Code, l => l.Id);
         foreach (var el in b.GetProperty("priceLists").EnumerateArray())
         {
             var code = el.GetProperty("code").GetString()!;
-            var l = new LabPriceList { Id = DeterministicGuid.For("pricelist:" + code), Code = code, Name = el.GetProperty("name").GetString()!, ValidFrom = D(el, "validFrom"), ValidTo = D(el, "validTo"),
+            if (lists.ContainsKey(code)) continue;
+            var l = new LabPriceList { Id = SeedId("pricelist:" + code), Code = code, Name = el.GetProperty("name").GetString()!, ValidFrom = D(el, "validFrom"), ValidTo = D(el, "validTo"),
                 IsDefault = el.TryGetProperty("isDefault", out var d) && d.GetBoolean() };
-            foreach (var it in el.GetProperty("items").EnumerateObject()) { var (pid, tid) = Ref(it.Name); l.Items.Add(new LabPriceListItem { PriceListId = l.Id, ProfileId = pid, TestId = tid, Price = it.Value.GetDecimal() }); }
+            foreach (var it in el.GetProperty("items").EnumerateObject()) { var (pid, tid) = Ref(it.Name); l.Items.Add(new LabPriceListItem { Id = SeedId($"pricelist-item:{code}:{it.Name}"), PriceListId = l.Id, ProfileId = pid, TestId = tid, Price = it.Value.GetDecimal() }); }
             if (el.TryGetProperty("packages", out var pk))
                 foreach (var pe in pk.EnumerateArray())
-                    l.Packages.Add(new LabPricePackage { PriceListId = l.Id, Code = pe.GetProperty("code").GetString()!, Name = pe.GetProperty("name").GetString()!, Price = pe.GetProperty("price").GetDecimal(),
+                    l.Packages.Add(new LabPricePackage { Id = SeedId($"pricelist-package:{code}:{pe.GetProperty("code").GetString()}"), PriceListId = l.Id, Code = pe.GetProperty("code").GetString()!, Name = pe.GetProperty("name").GetString()!, Price = pe.GetProperty("price").GetDecimal(),
                         MemberIds = pe.GetProperty("members").EnumerateArray().Select(m => { var (pid, tid) = Ref(m.GetString()!); return pid ?? tid!; }).ToList() });
             _db.PriceLists.Add(l);
+            await _db.SaveChangesAsync();
             lists[code] = l.Id;
         }
-        var payers = new Dictionary<string, string>();
+        var payers = await _db.Payers.AsNoTracking().ToDictionaryAsync(p => p.Code, p => p.Id);
         foreach (var el in b.GetProperty("payers").EnumerateArray())
         {
             var p = JsonSerializer.Deserialize<LabPayer>(el.GetRawText(), Json)!;
-            p.Id = DeterministicGuid.For("payer:" + p.Code);
+            if (payers.ContainsKey(p.Code)) continue;
+            p.Id = SeedId("payer:" + p.Code);
             p.ContractValidTo = D(el, "contractValidTo");
             if (el.TryGetProperty("priceListCode", out var pl)) p.PriceListId = lists[pl.GetString()!];
             _db.Payers.Add(p);
             payers[p.Code] = p.Id;
         }
+        await _db.SaveChangesAsync();
+        if (!_demoTenant) return;
+        var policies = (await _db.PatientInsurances.Select(x => x.PolicyNumber).ToListAsync()).ToHashSet();
         foreach (var el in b.GetProperty("policies").EnumerateArray())
+        {
+            var number = el.GetProperty("policyNumber").GetString()!;
+            var patientId = el.GetProperty("patientId").GetString()!;
+            if (policies.Contains(number) || !await _db.Patients.AnyAsync(x => x.Id == patientId)) continue;
             _db.PatientInsurances.Add(new OrdPatientInsurance
             {
-                PatientCardId = el.GetProperty("patientId").GetString()!, PayerId = payers[el.GetProperty("payerCode").GetString()!],
-                PolicyNumber = el.GetProperty("policyNumber").GetString()!, ValidFrom = D(el, "validFrom"), ValidTo = D(el, "validTo")
+                PatientCardId = patientId, PayerId = payers[el.GetProperty("payerCode").GetString()!],
+                PolicyNumber = number, ValidFrom = D(el, "validFrom"), ValidTo = D(el, "validTo")
             });
-        // Е-направлення №1 — за програмою медичних гарантій (платник НСЗУ підставляється автоматично)
+        }
         var program = b.GetProperty("nszuProgramId").GetString();
-        var refNumber = Str(ReadResource<JsonElement>("org.json").GetProperty("referrals")[0], "referralCode") ?? throw new InvalidOperationException("org.json: у першого направлення немає referralCode");
-        var r1 = await _db.Referrals.FirstOrDefaultAsync(r => r.RefNumber == refNumber) ?? throw new InvalidOperationException($"Е-направлення {refNumber} не знайдено");
-        r1.MedicalServiceProgramId = program;
+        var referralId = ReadResource<JsonElement>("org.json").GetProperty("referrals")[0].GetProperty("id").GetString();
+        var r1 = await _db.Referrals.FirstOrDefaultAsync(r => r.Id == referralId);
+        if (r1 != null && string.IsNullOrEmpty(r1.MedicalServiceProgramId)) r1.MedicalServiceProgramId = program;
         await _db.SaveChangesAsync();
     }
 
@@ -364,14 +396,31 @@ public sealed class SeedService
             : throw new InvalidOperationException($"Співробітник {employeeId}: sys_user_profile → sys_profile_role дає {roleIds.Count} ролей, очікувалась одна");
     }
 
+    private static int FreeId(HashSet<int> used, int wanted)
+    {
+        var id = wanted > 0 && !used.Contains(wanted) ? wanted : (used.Count == 0 ? 1 : used.Max() + 1);
+        used.Add(id);
+        return id;
+    }
+
+    private async Task AddSharedAsync<T>(DbSet<T> set, IEnumerable<T> rows, Func<T, string> code) where T : IntEntity
+    {
+        var existing = await set.ToListAsync();
+        var codes = existing.Select(code).ToHashSet();
+        var used = existing.Select(x => x.Id).ToHashSet();
+        foreach (var row in rows)
+        {
+            if (!codes.Add(code(row))) continue;
+            row.Id = FreeId(used, row.Id);
+            set.Add(row);
+        }
+    }
+
     private async Task SeedDictionariesAsync()
     {
-        if (!await _db.BiomaterialTypes.AnyAsync())
-            _db.BiomaterialTypes.AddRange(ReadResource<List<LabBiomaterialType>>("biomaterials.json"));
-        if (!await _db.TubeTypes.AnyAsync())
-            _db.TubeTypes.AddRange(ReadResource<List<LabTubeType>>("tube_types.json"));
-        if (!await _db.MethodTypes.AnyAsync())
-            _db.MethodTypes.AddRange(ReadResource<List<LabMethodType>>("method_types.json"));
+        await AddSharedAsync(_db.BiomaterialTypes, ReadResource<List<LabBiomaterialType>>("biomaterials.json"), x => x.Code);
+        await AddSharedAsync(_db.TubeTypes, ReadResource<List<LabTubeType>>("tube_types.json"), x => x.Code);
+        await AddSharedAsync(_db.MethodTypes, ReadResource<List<LabMethodType>>("method_types.json"), x => x.Code);
         if (!await _db.AnalyzerTypes.AnyAsync())
         {
             foreach (var el in ReadCoreAnalyzerTypes().EnumerateArray())
@@ -411,59 +460,69 @@ public sealed class SeedService
     private async Task SeedSectionsAsync()
     {
         var doc = ReadResource<JsonElement>("sections.json");
-        if (!await _db.WorkflowTemplates.AnyAsync())
+        var templates = (await _db.WorkflowTemplates.Select(t => t.Code).ToListAsync()).ToHashSet();
+        foreach (var el in doc.GetProperty("workflowTemplates").EnumerateArray())
         {
-            foreach (var el in doc.GetProperty("workflowTemplates").EnumerateArray())
-            {
-                var stages = JsonSerializer.Deserialize<List<WorkflowStage>>(el.GetProperty("stages").GetRawText(), Json)!;
-                _db.WorkflowTemplates.Add(new LabWorkflowTemplate { Code = el.GetProperty("code").GetString()!, Name = el.GetProperty("name").GetString()!, Stages = stages });
-            }
+            var code = el.GetProperty("code").GetString()!;
+            if (!templates.Add(code)) continue;
+            var stages = JsonSerializer.Deserialize<List<WorkflowStage>>(el.GetProperty("stages").GetRawText(), Json)!;
+            _db.WorkflowTemplates.Add(new LabWorkflowTemplate { Code = code, Name = el.GetProperty("name").GetString()!, Stages = stages });
         }
-        if (!await _db.Sections.AnyAsync())
-            _db.Sections.AddRange(JsonSerializer.Deserialize<List<LabSection>>(doc.GetProperty("sections").GetRawText(), Json)!);
+        var sections = (await _db.Sections.Select(s => s.Code).ToListAsync()).ToHashSet();
+        var divisions = (await _db.Divisions.AsNoTracking().Select(d => new { d.Code, d.Id }).ToListAsync()).GroupBy(d => d.Code).ToDictionary(g => g.Key, g => g.First().Id);
+        foreach (var el in doc.GetProperty("sections").EnumerateArray())
+        {
+            var s = JsonSerializer.Deserialize<LabSection>(el.GetRawText(), Json)!;
+            if (!sections.Add(s.Code)) continue;
+            s.Id = _demoTenant && Str(el, "id") is { } jsonId ? jsonId : SeedId("section:" + s.Code);
+            s.DepartmentId = Str(el, "departmentCode") is { } dc && divisions.TryGetValue(dc, out var divisionId) ? divisionId : null;
+            _db.Sections.Add(s);
+        }
         await _db.SaveChangesAsync();
     }
 
     private async Task SeedTestsAndProfilesAsync()
     {
-        if (await _db.Tests.AnyAsync()) return;
-        var bm = await _db.BiomaterialTypes.ToDictionaryAsync(b => b.Code, b => b.Id);
-        var tubes = await _db.TubeTypes.ToDictionaryAsync(t => t.Code, t => t.Id);
-        var sections = await _db.Sections.ToDictionaryAsync(s => s.Code, s => s.Id);
-        var tests = new Dictionary<string, LabTestDefinition>();
+        var bm = await _db.BiomaterialTypes.AsNoTracking().ToDictionaryAsync(b => b.Code, b => b.Id);
+        var tubes = await _db.TubeTypes.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Id);
+        var sections = await _db.Sections.AsNoTracking().ToDictionaryAsync(s => s.Code, s => s.Id);
+        var tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Id);
         foreach (var el in ReadResource<List<JsonElement>>("tests.json"))
         {
             var t = JsonSerializer.Deserialize<LabTestDefinition>(el.GetRawText(), Json)!;
-            t.Id = DeterministicGuid.For("test:" + t.Code);
+            if (tests.ContainsKey(t.Code)) continue;
+            t.Id = SeedId("test:" + t.Code);
             t.BiomaterialTypeId = bm[el.GetProperty("biomaterialCode").GetString()!];
             t.TubeTypeId = tubes[el.GetProperty("tubeCode").GetString()!];
             if (el.TryGetProperty("labSectionCode", out var sc) && sc.ValueKind == JsonValueKind.String && sections.TryGetValue(sc.GetString()!, out var sid)) t.LabSectionId = sid;
             if (el.TryGetProperty("dropdownOptions", out var opts) && opts.ValueKind == JsonValueKind.Array) t.DropdownOptions = opts.EnumerateArray().Select(o => o.GetString() ?? "").ToList();
-            tests[t.Code] = t;
+            tests[t.Code] = t.Id;
             _db.Tests.Add(t);
         }
         var org = ReadResource<JsonElement>("org.json");
         var services = org.GetProperty("services").EnumerateArray().ToList();
         var catalog = await _db.ServiceCatalog.AsNoTracking().Where(s => s.Code != null).ToDictionaryAsync(s => s.Code!, s => s.Id);
+        var organizationServiceIds = (await _db.OrganizationServices.Select(s => s.Id).ToListAsync()).ToHashSet();
+        var profiles = (await _db.Profiles.Select(p => p.Code).ToListAsync()).ToHashSet();
         foreach (var el in ReadResource<List<JsonElement>>("profiles.json"))
         {
             var p = JsonSerializer.Deserialize<LabTestProfile>(el.GetRawText(), Json)!;
-            p.Id = DeterministicGuid.For("profile:" + p.Code);
+            if (!profiles.Add(p.Code)) continue;
+            p.Id = SeedId("profile:" + p.Code);
             p.Items = new();
             p.DefaultBiomaterialTypeId = bm[el.GetProperty("biomaterialCode").GetString()!];
             p.DefaultTubeTypeId = tubes[el.GetProperty("tubeCode").GetString()!];
             foreach (var it in el.GetProperty("items").EnumerateArray())
             {
                 var code = it.GetProperty("testCode").GetString()!;
-                p.Items.Add(new LabTestProfileItem { ProfileId = p.Id, TestId = tests[code].Id, DisplayOrder = it.GetProperty("displayOrder").GetInt32(), IsRequired = it.GetProperty("isRequired").GetBoolean() });
+                p.Items.Add(new LabTestProfileItem { Id = SeedId($"profile-item:{p.Code}:{code}"), ProfileId = p.Id, TestId = tests[code], DisplayOrder = it.GetProperty("displayOrder").GetInt32(), IsRequired = it.GetProperty("isRequired").GetBoolean() });
             }
-            // Послуга прайсу MedLink (org_organization_service) і послуга каталогу eHealth ↔ лабораторний профіль (рішення Q-01)
             var svc = services.FirstOrDefault(s => s.GetProperty("labProfileCode").GetString() == p.Code);
             if (svc.ValueKind == JsonValueKind.Object)
             {
-                p.OrganizationServiceId = svc.GetProperty("id").GetString()!;
-                p.EhealthServiceCatalogServiceId = catalog[svc.GetProperty("code").GetString()!];
-                p.Price = svc.GetProperty("price").GetDecimal();
+                var serviceId = svc.GetProperty("id").GetString()!;
+                if (organizationServiceIds.Contains(serviceId)) { p.OrganizationServiceId = serviceId; p.Price = svc.GetProperty("price").GetDecimal(); }
+                if (catalog.TryGetValue(svc.GetProperty("code").GetString()!, out var catalogId)) p.EhealthServiceCatalogServiceId = catalogId;
             }
             _db.Profiles.Add(p);
         }
@@ -472,12 +531,14 @@ public sealed class SeedService
 
     private async Task SeedReferenceLayersAsync()
     {
-        if (await _db.ReferenceLayers.AnyAsync()) return;
-        var tests = await _db.Tests.ToDictionaryAsync(t => t.Code, t => t.Id);
+        var tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Id);
+        var ids = (await _db.ReferenceLayers.Select(l => l.Id).ToListAsync()).ToHashSet();
         foreach (var l in ReadResource<List<LabReferenceLayer>>("reference_layers.json"))
         {
-            l.TestId = tests.TryGetValue(l.TestCode, out var id) ? id : null;
-            if (!Guid.TryParse(l.Id, out _)) l.Id = DeterministicGuid.For("layer:" + l.Id);
+            var id = _demoTenant && Guid.TryParse(l.Id, out _) ? l.Id : SeedId("layer:" + l.Id);
+            if (!ids.Add(id)) continue;
+            l.Id = id;
+            l.TestId = tests.TryGetValue(l.TestCode, out var testId) ? testId : null;
             _db.ReferenceLayers.Add(l);
         }
         await _db.SaveChangesAsync();
@@ -485,88 +546,195 @@ public sealed class SeedService
 
     private async Task SeedReflexRulesAsync()
     {
-        if (await _db.ReflexRules.AnyAsync()) return;
-        _db.ReflexRules.AddRange(ReadResource<List<LabReflexRule>>("reflex_rules.json"));
+        var existing = (await _db.ReflexRules.Select(r => new { r.TriggerTestCode, r.ReflexTestCode }).ToListAsync()).Select(r => (r.TriggerTestCode, r.ReflexTestCode)).ToHashSet();
+        foreach (var r in ReadResource<List<LabReflexRule>>("reflex_rules.json"))
+        {
+            if (!existing.Add((r.TriggerTestCode, r.ReflexTestCode))) continue;
+            r.Id = SeedId($"reflex:{r.TriggerTestCode}:{r.ReflexTestCode}");
+            _db.ReflexRules.Add(r);
+        }
         await _db.SaveChangesAsync();
     }
 
     private async Task SeedMicrobiologyAsync()
     {
         var m = ReadResource<JsonElement>("microbiology.json");
-        if (!await _db.Organisms.AnyAsync()) _db.Organisms.AddRange(JsonSerializer.Deserialize<List<LabMicroOrganism>>(m.GetProperty("organisms").GetRawText(), Json)!);
-        if (!await _db.Antibiotics.AnyAsync()) _db.Antibiotics.AddRange(JsonSerializer.Deserialize<List<LabAntibiotic>>(m.GetProperty("antibiotics").GetRawText(), Json)!);
+        await AddSharedAsync(_db.Organisms, JsonSerializer.Deserialize<List<LabMicroOrganism>>(m.GetProperty("organisms").GetRawText(), Json)!, x => x.Code);
+        await AddSharedAsync(_db.Antibiotics, JsonSerializer.Deserialize<List<LabAntibiotic>>(m.GetProperty("antibiotics").GetRawText(), Json)!, x => x.Code);
         await _db.SaveChangesAsync();
-        if (!await _db.EucastBreakpoints.AnyAsync())
+        var orgs = await _db.Organisms.AsNoTracking().ToDictionaryAsync(o => o.Code, o => o.Id);
+        var abs = await _db.Antibiotics.AsNoTracking().ToDictionaryAsync(a => a.Code, a => a.Id);
+        var fresh = !await _db.EucastBreakpoints.AnyAsync();
+        var added = false;
+        foreach (var el in m.GetProperty("breakpoints").EnumerateArray())
         {
-            var orgs = await _db.Organisms.ToDictionaryAsync(o => o.Code, o => o.Id);
-            var abs = await _db.Antibiotics.ToDictionaryAsync(a => a.Code, a => a.Id);
-            foreach (var el in m.GetProperty("breakpoints").EnumerateArray())
-            {
-                var bp = JsonSerializer.Deserialize<LabEucastBreakpoint>(el.GetRawText(), Json)!;
-                bp.OrganismId = orgs[el.GetProperty("organismCode").GetString()!];
-                bp.AntibioticId = abs[el.GetProperty("antibioticCode").GetString()!];
-                bp.Id = DeterministicGuid.For($"bp:{bp.OrganismId}:{bp.AntibioticId}:{bp.EucastVersion}");
-                _db.EucastBreakpoints.Add(bp);
-            }
-            await _db.SaveChangesAsync();
+            if (!fresh && !(el.TryGetProperty("ensure", out var en) && en.ValueKind == JsonValueKind.True)) continue;
+            if (!orgs.TryGetValue(el.GetProperty("organismCode").GetString()!, out var oid) || !abs.TryGetValue(el.GetProperty("antibioticCode").GetString()!, out var aid)) continue;
+            if (!fresh && await _db.EucastBreakpoints.AnyAsync(b => b.OrganismId == oid && b.AntibioticId == aid)) continue;
+            var bp = JsonSerializer.Deserialize<LabEucastBreakpoint>(el.GetRawText(), Json)!;
+            bp.OrganismId = oid; bp.AntibioticId = aid;
+            bp.Id = SeedId($"bp:{bp.OrganismId}:{bp.AntibioticId}:{bp.EucastVersion}");
+            _db.EucastBreakpoints.Add(bp); added = true;
         }
+        if (added) await _db.SaveChangesAsync();
     }
 
     private async Task SeedAnalyzersAsync()
     {
         var a = ReadResource<JsonElement>("analyzers.json");
-        if (!await _db.Connectors.AnyAsync())
+        var keys = (await _db.Connectors.Select(c => c.InstallKey).ToListAsync()).ToHashSet();
+        foreach (var el in a.GetProperty("connectors").EnumerateArray())
         {
-            foreach (var el in a.GetProperty("connectors").EnumerateArray())
-                _db.Connectors.Add(new LabConnectorInstallation { Id = el.GetProperty("id").GetString()!, Name = el.GetProperty("name").GetString()!, InstallKey = el.GetProperty("installKey").GetString()!, Status = el.GetProperty("status").GetString()! });
-            await _db.SaveChangesAsync();
+            var installKey = el.GetProperty("installKey").GetString()!;
+            if (!keys.Add(installKey)) continue;
+            _db.Connectors.Add(new LabConnectorInstallation { Id = Str(el, "id") ?? SeedId("connector:" + installKey), Name = el.GetProperty("name").GetString()!, InstallKey = installKey, Status = el.GetProperty("status").GetString()! });
         }
-        if (!await _db.Analyzers.AnyAsync())
+        await _db.SaveChangesAsync();
+        var types = await _db.AnalyzerTypes.ToDictionaryAsync(t => t.Code, t => t.Id);
+        var codes = (await _db.Analyzers.Select(x => x.Code).ToListAsync()).ToHashSet();
+        foreach (var el in a.GetProperty("analyzers").EnumerateArray())
         {
-            var types = await _db.AnalyzerTypes.ToDictionaryAsync(t => t.Code, t => t.Id);
-            foreach (var el in a.GetProperty("analyzers").EnumerateArray())
+            var an = JsonSerializer.Deserialize<LabAnalyzer>(el.GetRawText(), Json)!;
+            if (!codes.Add(an.Code)) continue;
+            an.Id = Str(el, "id") ?? SeedId("analyzer:" + an.Code);
+            an.AnalyzerTypeId = types[el.GetProperty("analyzerTypeCode").GetString()!];
+            var installKey = Str(el, "connectorInstallKey");
+            an.ConnectorId = installKey == null ? null : (await _db.Connectors.Where(c => c.InstallKey == installKey).Select(c => c.Id).SingleOrDefaultAsync()
+                ?? throw new InvalidOperationException($"Аналізатор {an.Code}: коннектор з ключем {installKey} не знайдено"));
+            var departmentCode = Str(el, "departmentCode");
+            an.DepartmentId = departmentCode == null ? null : (await _db.Divisions.Where(d => d.Code == departmentCode).Select(d => d.Id).SingleOrDefaultAsync()
+                ?? throw new InvalidOperationException($"Аналізатор {an.Code}: підрозділ з кодом {departmentCode} не знайдено"));
+            an.ParameterMap = el.GetProperty("parameterMap").EnumerateArray().Select(m => new LabAnalyzerParameterMap
             {
-                var an = JsonSerializer.Deserialize<LabAnalyzer>(el.GetRawText(), Json)!;
-                an.AnalyzerTypeId = types[el.GetProperty("analyzerTypeCode").GetString()!];
-                var installKey = Str(el, "connectorInstallKey");
-                an.ConnectorId = installKey == null ? null : (await _db.Connectors.Where(c => c.InstallKey == installKey).Select(c => c.Id).SingleOrDefaultAsync()
-                    ?? throw new InvalidOperationException($"Аналізатор {an.Code}: коннектор з ключем {installKey} не знайдено"));
-                var departmentCode = Str(el, "departmentCode");
-                an.DepartmentId = departmentCode == null ? null : (await _db.Divisions.Where(d => d.Code == departmentCode).Select(d => d.Id).SingleOrDefaultAsync()
-                    ?? throw new InvalidOperationException($"Аналізатор {an.Code}: підрозділ з кодом {departmentCode} не знайдено"));
-                an.ParameterMap = el.GetProperty("parameterMap").EnumerateArray().Select(m => new LabAnalyzerParameterMap
-                {
-                    AnalyzerId = an.Id, AnalyzerCode = m.GetProperty("analyzerCode").GetString()!, TestCode = m.GetProperty("testCode").GetString()!,
-                    Factor = m.TryGetProperty("factor", out var f) ? f.GetDouble() : 1.0, Offset = m.TryGetProperty("offset", out var o) ? o.GetDouble() : 0.0,
-                    UnitOverride = m.TryGetProperty("unitOverride", out var u) ? u.GetString() : null
-                }).ToList();
-                _db.Analyzers.Add(an);
-            }
-            await _db.SaveChangesAsync();
+                Id = SeedId($"parameter-map:{an.Code}:{m.GetProperty("analyzerCode").GetString()}"),
+                AnalyzerId = an.Id, AnalyzerCode = m.GetProperty("analyzerCode").GetString()!, TestCode = m.GetProperty("testCode").GetString()!,
+                Factor = m.TryGetProperty("factor", out var f) ? f.GetDouble() : 1.0, Offset = m.TryGetProperty("offset", out var o) ? o.GetDouble() : 0.0,
+                UnitOverride = m.TryGetProperty("unitOverride", out var u) ? u.GetString() : null
+            }).ToList();
+            _db.Analyzers.Add(an);
         }
+        await _db.SaveChangesAsync();
     }
 
     private async Task SeedQcMaterialsAsync()
     {
-        if (await _db.QcMaterials.AnyAsync()) return;
+        var ids = (await _db.QcMaterials.Select(m => m.Id).ToListAsync()).ToHashSet();
         foreach (var el in ReadResource<List<JsonElement>>("qc_materials.json"))
         {
             var m = JsonSerializer.Deserialize<LabQcMaterial>(el.GetRawText(), Json)!;
+            if (!ids.Add(m.Id)) continue;
             var analyzerCode = Str(el, "analyzerCode") ?? throw new InvalidOperationException($"Контрольний матеріал {m.LotNumber}: analyzerCode не задано");
             m.AnalyzerId = await _db.Analyzers.Where(a => a.Code == analyzerCode).Select(a => a.Id).SingleOrDefaultAsync()
                 ?? throw new InvalidOperationException($"Контрольний матеріал {m.LotNumber}: аналізатор з кодом {analyzerCode} не знайдено");
             m.ExpiryDate = DateTime.SpecifyKind(m.ExpiryDate, DateTimeKind.Utc);
-            m.Targets = el.GetProperty("targets").EnumerateArray().Select(t => JsonSerializer.Deserialize<LabQcTarget>(t.GetRawText(), Json)!).ToList();
-            foreach (var t in m.Targets) t.QcMaterialId = m.Id;
+            if (m.OpenedAt.HasValue) m.OpenedAt = DateTime.SpecifyKind(m.OpenedAt.Value, DateTimeKind.Utc);
+            m.Targets = el.GetProperty("targets").EnumerateArray().Select(te =>
+            {
+                var t = JsonSerializer.Deserialize<LabQcTarget>(te.GetRawText(), Json)!;
+                t.Id = Str(te, "id") ?? SeedId($"qc-target:{m.Id}:{t.TestCode}");
+                t.QcMaterialId = m.Id;
+                return t;
+            }).ToList();
             _db.QcMaterials.Add(m);
         }
         await _db.SaveChangesAsync();
     }
 
+    private async Task SeedContainerTypesAsync()
+    {
+        var codes = (await _db.ContainerTypes.Select(t => t.Code).ToListAsync()).ToHashSet();
+        LabTransportContainerType T(string code, string name, int capacity, double? min, double? max, bool reusable) =>
+            new() { Id = SeedId("container-type-" + code), Code = code, Name = name, Capacity = capacity, TempMinC = min, TempMaxC = max, IsReusable = reusable };
+        foreach (var t in new[]
+        {
+            T("TB-24", "Термобокс на 24 місця", 24, 2, 8, true),
+            T("TB-48", "Термобокс на 48 місць", 48, 2, 8, true),
+            T("BAG-12", "Термосумка на 12 місць", 12, 2, 8, true),
+            T("AMB-24", "Контейнер кімнатної температури на 24 місця", 24, 15, 25, true),
+            T("PKG-10", "Одноразовий пакет на 10 місць", 10, 2, 8, false)
+        })
+            if (codes.Add(t.Code)) _db.ContainerTypes.Add(t);
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task RepairPathologyReferenceAsync()
+    {
+        if (!await _db.PathMaterialTypes.AnyAsync()) return;
+        const string oldEndo = "Ендометрій · зскрібок", newEndo = "Ендометрій · зіскрібок";
+        var endo = await _db.PathTemplates.FirstOrDefaultAsync(t => t.Name == oldEndo);
+        if (endo != null)
+        {
+            endo.Name = newEndo;
+            endo.Macro = endo.Macro?.Replace("Зскрібок", "Зіскрібок");
+            if ((endo.Micro ?? "").Trim() == "{x}") endo.Micro = "Фрагменти ендометрію: {x}. Атипія та злоякісні клітини: {y}.";
+            foreach (var r in await _db.PathReferrals.Where(r => r.TemplateName == oldEndo).ToListAsync()) r.TemplateName = newEndo;
+        }
+        var node = await _db.PathTemplates.FirstOrDefaultAsync(t => t.Name == "Лімфатичний вузол · сторожовий");
+        if (node?.Macro != null && node.Macro.Contains("1,2×0,8×0,6")) node.Macro = node.Macro.Replace("1,2×0,8×0,6", "{a}×{b}×{c}");
+        const string dims = "{a}×{b}×{c}", dimsNew = "{довжина}×{ширина}×{висота}";
+        var renames = new Dictionary<string, (string From, string To)[]>
+        {
+            ["Молочна залоза · секторальна резекція"] = new[] { (dims, dimsNew), ("{t}", "{тубули}"), ("{p}", "{поліморфізм}"), ("{m}", "{мітози}"), ("{s}", "{сума балів}"), ("{lvi}", "{наявність ЛВІ}"), ("{dcis}", "{компонент in situ}"), ("{r}", "{стан країв}") },
+            ["Лімфатичний вузол · сторожовий"] = new[] { (dims, dimsNew), ("{ln}", "{опис лімфовузла}") },
+            ["Сечовий міхур · ТУР-біопсія"] = new[] { ("{g}", "{ступінь}"), ("{inv}", "{глибина інвазії}"), ("{mp}", "{наявність м’язової оболонки}") },
+            ["Шлунок · резекція"] = new[] { ("{a}", "{довжина малої кривизни}"), ("{b}", "{довжина великої кривизни}"), ("{c}", "{розміри пухлини}"), ("{g}", "{ступінь}"), ("{inv}", "{глибина інвазії}") },
+            ["Шкіра · ексцизійна біопсія"] = new[] { (dims, dimsNew), ("{d}", "{розмір утворення}"), ("{x}", "{опис ураження}"), ("{r}", "{стан країв}") },
+            ["Ендометрій · зіскрібок"] = new[] { ("{a}", "{об’єм}"), ("{x}", "{опис фрагментів}"), ("{y}", "{наявність атипії}") }
+        };
+        var tplNames = renames.Keys.ToList();
+        foreach (var t in await _db.PathTemplates.Where(t => tplNames.Contains(t.Name)).ToListAsync())
+            foreach (var (from, to) in renames[t.Name]) { t.Macro = t.Macro?.Replace(from, to); t.Micro = t.Micro?.Replace(from, to); }
+        foreach (var o in await _db.PathObjects.Where(o => o.Description != null && (o.Description.Contains("Зскрібок") || o.Description.Contains("зскрібок"))).ToListAsync())
+            o.Description = o.Description!.Replace("Зскрібок", "Зіскрібок").Replace("зскрібок", "зіскрібок");
+        var cito = await _db.PathMaterialTypes.FirstOrDefaultAsync(t => t.Code == "CITO");
+        if (cito != null && cito.Name == "Біопсія термінова (інтраопераційна)") cito.Name = "Термінова інтраопераційна (CITO)";
+        if (!await _db.PathMaterialTypes.AnyAsync(t => t.Code == "CYTO"))
+            _db.PathMaterialTypes.Add(new LabPathMaterialType { Id = SeedId("path-kind:CYTO"), Code = "CYTO", Name = "Цитологічне дослідження", SlaDays = 3, ServiceGroup = "21729", BasePrice = PathPrices.Defaults.First(d => d.Code == "CYTO_SLIDE").Default });
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task SeedPathologyAsync()
+    {
+        await RepairPathologyReferenceAsync();
+        if (await _db.PathMaterialTypes.AnyAsync()) return;
+        var m = ReadResource<JsonElement>("pathology.json");
+        List<T> Read<T>(string name) => JsonSerializer.Deserialize<List<T>>(m.GetProperty(name).GetRawText(), Json)!;
+        foreach (var t in Read<LabPathTemplate>("templates")) { t.Id = SeedId("path-tpl:" + t.Name); _db.PathTemplates.Add(t); }
+        foreach (var i in Read<LabIcdo>("icdo")) { i.Id = SeedId($"icdo:{i.Axis}:{i.Code}"); _db.Icdo.Add(i); }
+        foreach (var x in Read<LabStainMethod>("stains")) { x.Id = SeedId("stain:" + x.Code); _db.StainMethods.Add(x); }
+        foreach (var r in Read<LabIhcReflexRule>("reflexRules")) { r.Id = SeedId($"ihc-reflex:{r.TopoFrom}:{r.MorphCodes}"); _db.IhcReflexRules.Add(r); }
+        foreach (var t in Read<LabPathMaterialType>("materialTypes")) { t.Id = SeedId("path-kind:" + t.Code); _db.PathMaterialTypes.Add(t); }
+        foreach (var f in Read<LabFixative>("fixatives")) { f.Id = SeedId("fixative:" + f.Name); _db.Fixatives.Add(f); }
+        foreach (var r in Read<LabPathRejectReason>("rejectReasons")) { r.Id = SeedId("path-reject:" + r.Code); _db.PathRejectReasons.Add(r); }
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task SeedFirstStartFillsAsync()
+    {
+        if (!await _db.PathCytoItems.AnyAsync())
+        {
+            var order = 0;
+            foreach (var (code, name) in PathCytology.DefaultMaterials) _db.PathCytoItems.Add(new LabPathCytoItem { Id = SeedId($"cyto-item:{CytoItemKinds.Material}:{code}"), Kind = CytoItemKinds.Material, Code = code, Name = name, SortOrder = ++order });
+            order = 0;
+            foreach (var (code, name) in PathCytology.DefaultAdequacy) _db.PathCytoItems.Add(new LabPathCytoItem { Id = SeedId($"cyto-item:{CytoItemKinds.Adequacy}:{code}"), Kind = CytoItemKinds.Adequacy, Code = code, Name = name, SortOrder = ++order });
+            order = 0;
+            foreach (var c in PathCytology.DefaultCategories) _db.PathCytoItems.Add(new LabPathCytoItem { Id = SeedId($"cyto-item:{CytoItemKinds.Category}:{c.Code}"), Kind = CytoItemKinds.Category, Code = c.Code, Name = c.Name, IsHigh = c.High, IsNormal = c.Normal, Materials = string.Join(",", c.Materials), SortOrder = ++order });
+        }
+        if (!await _db.PathPriceItems.AnyAsync())
+            foreach (var (code, name, def) in PathPrices.Defaults) _db.PathPriceItems.Add(new LabPathPrice { Id = SeedId("path-price:" + code), Code = code, Name = name, Amount = def });
+        if (!await _db.ReportTemplates.AnyAsync())
+        {
+            _db.ReportTemplates.Add(new LabReportTemplate { Id = SeedId("report-template:final"), Variant = "final", Version = 1, Name = "Основний бланк", IsActive = true });
+            _db.ReportTemplates.Add(new LabReportTemplate { Id = SeedId("report-template:preliminary"), Variant = "preliminary", Version = 1, Name = "Попередній бланк", IsActive = true });
+            _db.ReportTemplates.Add(new LabReportTemplate { Id = SeedId("report-template:cito"), Variant = "cito", Version = 1, Name = "Бланк CITO", IsActive = true });
+        }
+        if (_db.ChangeTracker.HasChanges()) await _db.SaveChangesAsync();
+    }
+
     private async Task SeedCountersAsync()
     {
         if (!await _db.Sequences.AnyAsync(s => s.Key == TubeBarcodeGenerator.CounterCode))
-            _db.Sequences.Add(new TnSequence { Key = TubeBarcodeGenerator.CounterCode, ScopeKey = NumeratorService.AllScope, Value = 4800 }); // продовження нумерації Simplex
+            _db.Sequences.Add(new TnSequence { Key = TubeBarcodeGenerator.CounterCode, ScopeKey = NumeratorService.AllScope, Value = 4800 });
         if (!await _db.Numerators.AnyAsync(n => n.Code == NumeratorService.OrderNumerator))
         {
             var mask = (await _db.Settings.AsNoTracking().FirstOrDefaultAsync())?.OrderNumberMask ?? "{yyMM}-{000000}";

@@ -1,0 +1,199 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [],
+  "scenarios": [],
+  "sets": [
+    {
+      "code": "hoco",
+      "caption": "Огляд лабораторії (ХОЦО)",
+      "description": "Набір для клієнта: повний огляд лабораторії MedLink від направлення до підписаного висновку. Послідовно проведе по основних функціях; інструкції, недоступні вашій ролі, пропускаються.",
+      "color": "#e65100",
+      "icon": "slideshow",
+      "sortOrder": 1,
+      "items": [
+        {
+          "scenarioCode": "lab.orders.register-full"
+        },
+        {
+          "scenarioCode": "lab.phlebotomy.collect-full"
+        },
+        {
+          "scenarioCode": "lab.samples.receive"
+        },
+        {
+          "scenarioCode": "lab.sendout.full"
+        },
+        {
+          "scenarioCode": "lab.phlebotomy.scan-barcode"
+        },
+        {
+          "scenarioCode": "lab.logistics.track-status"
+        },
+        {
+          "scenarioCode": "lab.orders.track-status"
+        },
+        {
+          "scenarioCode": "lab.containers.receive"
+        },
+        {
+          "scenarioCode": "lab.containers.receive-from-card"
+        },
+        {
+          "scenarioCode": "lab.an.connect"
+        },
+        {
+          "scenarioCode": "lab.an.simulator"
+        },
+        {
+          "scenarioCode": "lab.im.csv-dryrun"
+        },
+        {
+          "scenarioCode": "lab.qc.add-point"
+        },
+        {
+          "scenarioCode": "lab.qc.lockout-resolve"
+        },
+        {
+          "scenarioCode": "lab.rp.cumulative"
+        },
+        {
+          "scenarioCode": "lab.tat.read"
+        },
+        {
+          "scenarioCode": "lab.val.critical-verify"
+        },
+        {
+          "scenarioCode": "lab.val.verify-one"
+        },
+        {
+          "scenarioCode": "lab.ws.enter-result"
+        },
+        {
+          "scenarioCode": "lab.ws.verify-one"
+        },
+        {
+          "scenarioCode": "lab.an.connector-create"
+        },
+        {
+          "scenarioCode": "lab.an.order-preview"
+        },
+        {
+          "scenarioCode": "lab.qc.read-chart"
+        },
+        {
+          "scenarioCode": "lab.rp.table-report"
+        },
+        {
+          "scenarioCode": "lab.rp.workload"
+        },
+        {
+          "scenarioCode": "lab.rp.critical-cito"
+        },
+        {
+          "scenarioCode": "lab.rp.rejections-management"
+        },
+        {
+          "scenarioCode": "lab.val.critical-call"
+        },
+        {
+          "scenarioCode": "lab.val.verify-batch"
+        },
+        {
+          "scenarioCode": "lab.ws.autoverify"
+        },
+        {
+          "scenarioCode": "lab.ws.fast-entry"
+        },
+        {
+          "scenarioCode": "lab.an.status"
+        },
+        {
+          "scenarioCode": "lab.qc.westgard"
+        },
+        {
+          "scenarioCode": "lab.rp.export"
+        },
+        {
+          "scenarioCode": "lab.val.calls-journal"
+        },
+        {
+          "scenarioCode": "lab.ws.critical-entry"
+        },
+        {
+          "scenarioCode": "lab.an.messages"
+        },
+        {
+          "scenarioCode": "lab.qc.report"
+        },
+        {
+          "scenarioCode": "lab.tat.sla"
+        },
+        {
+          "scenarioCode": "lab.val.lockout-override"
+        },
+        {
+          "scenarioCode": "lab.ws.needs-review"
+        },
+        {
+          "scenarioCode": "lab.an.connection"
+        },
+        {
+          "scenarioCode": "lab.path.cassettes"
+        },
+        {
+          "scenarioCode": "lab.path.gross"
+        },
+        {
+          "scenarioCode": "lab.path.intake-accept"
+        },
+        {
+          "scenarioCode": "lab.path.microscopy"
+        },
+        {
+          "scenarioCode": "lab.path.sign"
+        },
+        {
+          "scenarioCode": "lab.cyto.intake"
+        },
+        {
+          "scenarioCode": "lab.cyto.prepare"
+        },
+        {
+          "scenarioCode": "lab.path.archive-issue"
+        },
+        {
+          "scenarioCode": "lab.cyto.stain-cover"
+        },
+        {
+          "scenarioCode": "lab.cyto.screening"
+        },
+        {
+          "scenarioCode": "lab.cyto.conclusion"
+        },
+        {
+          "scenarioCode": "lab.bill.view-price"
+        },
+        {
+          "scenarioCode": "lab.mis.send-results"
+        },
+        {
+          "scenarioCode": "lab.nav.tour-header"
+        },
+        {
+          "scenarioCode": "lab.dict.view-tests"
+        },
+        {
+          "scenarioCode": "lab.nav.drawer-groups"
+        },
+        {
+          "scenarioCode": "lab.nav.find-by-barcode"
+        }
+      ]
+    }
+  ]
+}

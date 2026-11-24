@@ -137,6 +137,9 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     public async Task Patients_are_visible_only_through_orders_in_allowed_departments()
     {
         var (client, _) = await RestrictedAsync(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) });
+        var admin = _f.As(DemoDataSeeder.Admin);
+        var outsider = (await Json(await admin.PostAsJsonAsync("/api/v1/lab/patients", new { lastName = "Іншопідрозділова", firstName = "Олена " + Guid.NewGuid().ToString("N")[..6], birthDate = "1983-04-15", gender = "F" })))["id"]!.GetValue<string>();
+        await Json(await admin.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = outsider, departmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode), testIds = new[] { "K" } }));
         var visible = await OwnerColumnAsync($"SELECT DISTINCT patient_id FROM lab_order WHERE department_id = '{_f.DivisionId(DemoDataSeeder.DeptCode)}' ORDER BY 1");
         var hidden = (await OwnerColumnAsync($"SELECT patient_id FROM lab_order GROUP BY patient_id HAVING bool_and(department_id IS DISTINCT FROM '{_f.DivisionId(DemoDataSeeder.DeptCode)}') ORDER BY 1")).First();
 
@@ -157,8 +160,9 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
         var volume = await Json(await client.GetAsync($"/api/v1/lab/analytics/volume?groupBy=department&{range}"));
         Assert.Equal(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) }, volume["rows"]!.AsArray().Select(r => r!["key"]!.GetValue<string>()));
         var allowedOrders = (await OwnerColumnAsync($"SELECT id FROM lab_order WHERE department_id = '{_f.DivisionId(DemoDataSeeder.DeptCode)}' AND status <> 'CANCELLED'")).Count;
-        Assert.Equal(allowedOrders, volume["totalOrders"]!.GetValue<int>());
-        Assert.True((await Json(await admin.GetAsync($"/api/v1/lab/analytics/volume?groupBy=department&{range}")))["totalOrders"]!.GetValue<int>() > allowedOrders);
+        var allowedOrdersWithTests = (await OwnerColumnAsync($"SELECT o.id FROM lab_order o WHERE o.department_id = '{_f.DivisionId(DemoDataSeeder.DeptCode)}' AND o.status <> 'CANCELLED' AND EXISTS (SELECT 1 FROM lab_order_test t WHERE t.order_id = o.id)")).Count;
+        Assert.Equal(allowedOrdersWithTests, volume["totalOrders"]!.GetValue<int>());
+        Assert.True((await Json(await admin.GetAsync($"/api/v1/lab/analytics/volume?groupBy=department&{range}")))["totalOrders"]!.GetValue<int>() > allowedOrdersWithTests);
         Assert.Equal(allowedOrders, (await Json(await client.GetAsync($"/api/v1/lab/analytics/tat?{range}")))["orders"]!.GetValue<int>());
     }
 

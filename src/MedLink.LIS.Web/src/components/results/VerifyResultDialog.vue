@@ -36,12 +36,12 @@
           data-testid="verifyComment"
           autofocus
         />
-        <q-toggle v-if="row.isLockedOut" v-model="override" color="purple-6" label="Override Lockout (підтверджую відповідальність)" />
+        <q-toggle data-guide-id="validation-verify-override" v-if="row.isLockedOut" v-model="override" color="purple-6" label="Override Lockout (підтверджую відповідальність)" />
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn :color="critical ? 'negative' : 'green-8'" icon="how_to_reg" label="Верифікувати" :loading="saving" :disable="!canSave" data-testid="verifyConfirm" @click="confirm">
+        <q-btn data-guide-id="workstation-detail-verify" :color="critical ? 'negative' : 'green-8'" icon="how_to_reg" label="Верифікувати" :loading="saving" :disable="!canSave" data-testid="verifyConfirm" @click="confirm">
           <q-tooltip v-if="!canSave">{{ blockReason }}</q-tooltip>
         </q-btn>
       </q-card-actions>

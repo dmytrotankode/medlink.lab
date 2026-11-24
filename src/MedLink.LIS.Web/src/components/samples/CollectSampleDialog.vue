@@ -45,7 +45,7 @@
               </q-item>
             </q-list>
             <q-input v-model="volumeMl" type="number" step="0.1" outlined dense label="Об’єм, мл (необов’язково)" class="q-mt-sm" />
-            <q-input v-if="rollMode" v-model="externalBarcode" outlined dense clearable class="q-mt-sm" :label="rollRequired ? 'Рулонний штрихкод пробірки (обов’язково)' : 'Рулонний штрихкод пробірки'" hint="Відскануйте готову наклейку з рулону" data-testid="collectRollBarcode" />
+            <q-input data-guide-id="collect-roll-barcode-input" v-if="rollMode" v-model="externalBarcode" outlined dense clearable class="q-mt-sm" :label="rollRequired ? 'Рулонний штрихкод пробірки (обов’язково)' : 'Рулонний штрихкод пробірки'" hint="Відскануйте готову наклейку з рулону" data-testid="collectRollBarcode" />
           </div>
         </div>
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>

@@ -11,8 +11,8 @@
         <q-toggle v-model="form.isUrgentCito" color="deep-orange-5" keep-color label="CITO (терміново)" />
         <q-select v-model="form.doctorId" outlined dense clearable label="Лікар-замовник" :options="doctorOptions" emit-value map-options />
         <q-select v-model="form.departmentId" outlined dense clearable label="Відділення" :options="departmentOptions" emit-value map-options />
-        <q-input v-model="form.ehealthReferralId" outlined dense label="ID е-направлення (eHealth)" />
-        <q-input v-model="form.clinicalNotes" outlined dense autogrow label="Клінічні дані / коментар" />
+        <q-input data-guide-id="order-edit-ehealth" v-model="form.ehealthReferralId" outlined dense label="ID е-направлення (eHealth)" />
+        <q-input data-guide-id="order-edit-notes" v-model="form.clinicalNotes" outlined dense autogrow label="Клінічні дані / коментар" />
         <div class="text-caption text-grey-6">Склад досліджень після створення змінюється через повторне замовлення або reflex-тести (аудит).</div>
         <div v-if="error" class="text-negative">{{ error }}</div>
       </q-card-section>

@@ -2,7 +2,7 @@
   {
     "id": "0f0f0000-0000-0000-0000-000000000001",
     "code": "OWN",
-    "name": "Власна лабораторія",
+    "name": "Клініко-діагностична лабораторія «МедЛінк» (власна)",
     "kind": "INTERNAL",
     "exchangeMode": "MANUAL",
     "medlinkProvider": "NONE",
@@ -10,16 +10,8 @@
     "defaultTatHours": 24,
     "address": "м. Київ",
     "reportNote": "Дослідження виконано власною лабораторією.",
-    "tests": [
-      {
-        "testCode": "GLU",
-        "externalCode": "OWN-GLU",
-        "externalName": "Глюкоза",
-        "cost": 0,
-        "tatHours": 24,
-        "isDefaultRoute": false
-      }
-    ]
+    "tests": [],
+    "departmentCode": "LAB-MAIN"
   },
   {
     "id": "0f0f0000-0000-0000-0000-000000000002",
@@ -28,57 +20,55 @@
     "kind": "EXTERNAL",
     "exchangeMode": "FILE",
     "medlinkProvider": "NONE",
-    "edrpou": "00000001",
+    "edrpou": "34522543",
     "defaultTatHours": 72,
     "address": "м. Київ",
-    "reportNote": "Дослідження виконано зовнішньою лабораторією: ТОВ «Сінево Україна».",
+    "reportNote": "Дослідження виконано партнерською лабораторією ТОВ «Сінево Україна» (договір ДГ-2026/014). Результат перевірено лікарем-лаборантом КДЛ «МедЛінк».",
     "tests": [
       {
         "testCode": "VITD",
         "externalCode": "SY-1043",
-        "externalName": "25-OH Vitamin D",
-        "cost": 250,
-        "tatHours": 48,
-        "isDefaultRoute": true
+        "externalName": "Вітамін D, 25-OH",
+        "cost": 290,
+        "tatHours": 72,
+        "isDefaultRoute": true,
+        "specimenRequirements": "Сироватка 1 мл, окрема пробірка, +2..+8 °C"
       },
       {
         "testCode": "AMH",
-        "externalCode": "SY-1044",
-        "externalName": "AMH",
-        "cost": 420,
-        "tatHours": 48,
-        "isDefaultRoute": true
+        "externalCode": "SY-2210",
+        "externalName": "АМГ",
+        "cost": 410,
+        "tatHours": 96,
+        "isDefaultRoute": true,
+        "specimenRequirements": "Сироватка 1 мл, окрема пробірка"
       },
       {
         "testCode": "TSH",
-        "externalCode": "SY-2001",
-        "externalName": "TSH",
-        "cost": 90,
-        "tatHours": 24,
+        "externalCode": "SY-0101",
+        "externalName": "ТТГ",
+        "cost": 120,
+        "tatHours": 48,
         "isDefaultRoute": false
       }
-    ]
+    ],
+    "licenseNumber": "Ліцензія МОЗ (демо)",
+    "phone": "+380800000000",
+    "email": "partners@synevo.example",
+    "contractNumber": "ДГ-2026/014"
   },
   {
     "id": "0f0f0000-0000-0000-0000-000000000003",
     "code": "TERRALAB",
-    "name": "TerraLab (mock, обмін через MedLink)",
+    "name": "TerraLab (інтеграція MedLink)",
     "kind": "EXTERNAL",
     "exchangeMode": "API",
     "medlinkProvider": "TERRALAB",
     "edrpou": "00000003",
     "defaultTatHours": 72,
     "address": "м. Київ",
-    "reportNote": "Дослідження виконано зовнішньою лабораторією: TerraLab.",
-    "tests": [
-      {
-        "testCode": "TROP_I",
-        "externalCode": "TL-TROP",
-        "externalName": "Troponin I",
-        "cost": 180,
-        "tatHours": 48,
-        "isDefaultRoute": false
-      }
-    ]
+    "reportNote": "Направлення в TerraLab оформлюються лікарем у МІС MedLink (е-направлення + позначка «TerraLab»); обмін виконує MedLink.",
+    "tests": [],
+    "isActive": true
   }
 ]

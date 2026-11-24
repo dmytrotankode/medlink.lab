@@ -10,13 +10,13 @@
       <q-card-section>
         <q-select v-if="samples.length > 1" v-model="barcode" outlined dense label="Проба" :options="samples.map(s => ({ value: s.barcode, label: `${s.barcode} · ${s.tubeName || (s.tube && s.tube.name) || ''}` }))" emit-value map-options class="q-mb-sm" />
         <div v-else-if="samples.length === 1" class="q-mb-sm">Проба <b class="mono">{{ samples[0].barcode }}</b></div>
-        <q-select v-model="reason" outlined dense label="Причина відхилення *" :options="reasonList" use-input new-value-mode="add-unique" @new-value="(v, done) => done(v, 'add-unique')" />
-        <q-toggle v-model="createRepeatOrder" label="Створити повторне замовлення на забір" color="primary" class="q-mt-sm" />
+        <q-select data-guide-id="phlebotomy-rej-reason" v-model="reason" outlined dense label="Причина відхилення *" :options="reasonList" use-input new-value-mode="add-unique" @new-value="(v, done) => done(v, 'add-unique')" />
+        <q-toggle data-guide-id="phlebotomy-rej-repeat" v-model="createRepeatOrder" label="Створити повторне замовлення на забір" color="primary" class="q-mt-sm" />
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="negative" icon="block" label="Відхилити" :loading="saving" :disable="!barcode || !reason" data-testid="rejectConfirm" @click="confirm" />
+        <q-btn data-guide-id="phlebotomy-reject-btn" color="negative" icon="block" label="Відхилити" :loading="saving" :disable="!barcode || !reason" data-testid="rejectConfirm" @click="confirm" />
       </q-card-actions>
     </q-card>
   </q-dialog>

@@ -1,0 +1,626 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "d1-conclusion",
+      "caption": "Діагностичний звіт: висновок і направлення",
+      "icon": "description",
+      "sortOrder": 428
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.d1.referral-counters",
+      "folderCode": "d1-conclusion",
+      "caption": "Лічильники е-направлення: виписано і не отримано",
+      "description": "Скільки послуг виписано за е-направленням і скільки ще не отримано. Якщо «не отримано» дорівнює нулю, направлення вже відпрацьоване: працювати з ним і підписувати повторно не можна.",
+      "icon": "description",
+      "startRoute": "/laboratory/refs",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "е-направлення",
+        "ЄСОЗ",
+        "лічильники"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Виписано і не отримано",
+          "body": "У черзі направлень біля е-направлення видно два числа: скільки виписано і скільки ще не отримано. Нуль у «не отримано» значить, що направлення вже відпрацьоване.",
+          "transcript": "Виписано і не отримано. У черзі направлень біля е-направлення видно два числа: скільки виписано і скільки ще не отримано. Нуль у «не отримано» значить, що направлення вже відпрацьоване.",
+          "route": "/laboratory/refs",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.refs-counters",
+            "caption": "Лічильники направлення в черзі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-counters\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Пошук направлення при реєстрації",
+          "body": "При реєстрації замовлення після пошуку е-направлення ті самі два числа показані в картці знайденого направлення. Відпрацьоване направлення використати не вдасться.",
+          "transcript": "Пошук направлення при реєстрації. При реєстрації замовлення після пошуку е-направлення ті самі два числа показані в картці знайденого направлення. Відпрацьоване направлення використати не вдасться.",
+          "route": "/laboratory/orders",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.order-counters",
+            "caption": "Лічильники знайденого е-направлення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"orders-referral-counters\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"referralCounters\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.d1.conclusion",
+      "folderCode": "d1-conclusion",
+      "caption": "Висновок діагностичного звіту: текст, шаблон, показники",
+      "description": "Як заповнити поле «Висновок» перед підписом звіту КЕП: вільним текстом, шаблоном висновку або вибором показників замовлення. Виконавця діагностики й інтерпретатора можна змінити.",
+      "icon": "description",
+      "startRoute": "/laboratory/orders",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "ЄСОЗ",
+        "висновок",
+        "діагностичний звіт"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте висновок",
+          "body": "У картці виконаного замовлення в блоці «ЄСОЗ: діагностичний звіт» натисніть «Висновок звіту».",
+          "transcript": "Відкрийте висновок. У картці виконаного замовлення в блоці «ЄСОЗ: діагностичний звіт» натисніть «Висновок звіту».",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.open-conclusion",
+            "caption": "Кнопка «Висновок звіту»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"orders-esoz-conclusion\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthConclusion\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Шаблон висновку",
+          "body": "Оберіть готовий шаблон: його текст підставиться в поле, і його можна відредагувати.",
+          "transcript": "Шаблон висновку. Оберіть готовий шаблон: його текст підставиться в поле, і його можна відредагувати.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.pick-template",
+            "caption": "Вибір шаблона висновку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-pick-template\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclusionPickTemplate\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Результати показників",
+          "body": "Позначте показники замовлення, і їхні результати стануть рядками висновку у вигляді «Показник: значення од. (норма)».",
+          "transcript": "Результати показників. Позначте показники замовлення, і їхні результати стануть рядками висновку у вигляді «Показник: значення од. (норма)».",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.add-indicators",
+            "caption": "Кнопка «Додати результати показників»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-add-indicators\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclusionAddIndicators\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Текст висновку",
+          "body": "Тут можна просто написати висновок або виправити підставлений. Порожнє поле означає, що в звіт піде автоматичний висновок з результатів.",
+          "transcript": "Текст висновку. Тут можна просто написати висновок або виправити підставлений. Порожнє поле означає, що в звіт піде автоматичний висновок з результатів.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.text",
+            "caption": "Поле «Висновок»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-text\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclusionText\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Виконавець діагностики",
+          "body": "За замовчуванням виконавець той, хто вводив результати. Якщо потрібно, оберіть іншого працівника зі списку.",
+          "transcript": "Виконавець діагностики. За замовчуванням виконавець той, хто вводив результати. Якщо потрібно, оберіть іншого працівника зі списку.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.performer",
+            "caption": "Виконавець діагностики",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-performer\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclusionPerformer\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Інтерпретатор результатів",
+          "body": "За замовчуванням це ви. Якщо результати інтерпретував інший лікар, оберіть його зі списку.",
+          "transcript": "Інтерпретатор результатів. За замовчуванням це ви. Якщо результати інтерпретував інший лікар, оберіть його зі списку.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.interpreter",
+            "caption": "Інтерпретатор результатів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-interpreter\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclusionInterpreter\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Автоформування",
+          "body": "Кнопка повертає автоматичний висновок з результатів, якщо ручний текст не потрібен.",
+          "transcript": "Автоформування. Кнопка повертає автоматичний висновок з результатів, якщо ручний текст не потрібен.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.reset-auto",
+            "caption": "Кнопка «Автоформування»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-reset-auto\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclusionResetAuto\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Збережіть",
+          "body": "Натисніть «Зберегти». Після відправки звіту в ЄСОЗ висновок змінити не можна.",
+          "transcript": "Збережіть. Натисніть «Зберегти». Після відправки звіту в ЄСОЗ висновок змінити не можна.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.save",
+            "caption": "Кнопка «Зберегти»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-save\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclusionSave\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.d1.templates",
+      "folderCode": "d1-conclusion",
+      "caption": "Довідник шаблонів висновку",
+      "description": "Готові тексти висновків для діагностичних звітів: пошук за назвою, створення, прив'язка до профілю. Змінює довідник адміністратор лабораторії.",
+      "icon": "description",
+      "startRoute": "/laboratory/conclusion-templates",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "довідники",
+        "висновок",
+        "шаблони"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Пошук шаблона",
+          "body": "Знайдіть шаблон за назвою.",
+          "transcript": "Пошук шаблона. Знайдіть шаблон за назвою.",
+          "route": "/laboratory/conclusion-templates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.d1.tpl-search",
+            "caption": "Пошук шаблона висновку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-tpl-search\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclTplSearch\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Таблиця шаблонів",
+          "body": "Код, назва, початок тексту, профіль і стан. Вимкнений шаблон не пропонується лікарям.",
+          "transcript": "Таблиця шаблонів. Код, назва, початок тексту, профіль і стан. Вимкнений шаблон не пропонується лікарям.",
+          "route": "/laboratory/conclusion-templates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.d1.tpl-table",
+            "caption": "Таблиця шаблонів висновку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-tpl-table\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Новий шаблон",
+          "body": "Натисніть «Новий шаблон».",
+          "transcript": "Новий шаблон. Натисніть «Новий шаблон».",
+          "route": "/laboratory/conclusion-templates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.d1.tpl-new",
+            "caption": "Кнопка «Новий шаблон»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-tpl-new\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclTplNew\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Назва шаблона",
+          "body": "Коротка назва, за якою лікар знайде шаблон.",
+          "transcript": "Назва шаблона. Коротка назва, за якою лікар знайде шаблон.",
+          "route": "/laboratory/conclusion-templates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.tpl-name",
+            "caption": "Назва шаблона",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-tpl-name\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclTplName\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Текст шаблона",
+          "body": "Готовий текст висновку. Лікар зможе відредагувати його у звіті.",
+          "transcript": "Текст шаблона. Готовий текст висновку. Лікар зможе відредагувати його у звіті.",
+          "route": "/laboratory/conclusion-templates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.tpl-text",
+            "caption": "Текст шаблона",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-tpl-text\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclTplText\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Збереження",
+          "body": "Натисніть «Зберегти». Профіль можна не вказувати: тоді шаблон підходить для всіх замовлень.",
+          "transcript": "Збереження. Натисніть «Зберегти». Профіль можна не вказувати: тоді шаблон підходить для всіх замовлень.",
+          "route": "/laboratory/conclusion-templates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.d1.tpl-save",
+            "caption": "Кнопка «Зберегти» шаблона",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"concl-tpl-save\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"conclTplSave\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.d1.conclusion-setting",
+      "folderCode": "d1-conclusion",
+      "caption": "Налаштування: ручний висновок звіту",
+      "description": "Як вимкнути ручне заповнення висновку, якщо клініка його не використовує: тоді у звіті ЄСОЗ завжди автоматичний висновок з результатів.",
+      "icon": "description",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "висновок"
+      ],
+      "estMinutes": 1,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Ручний висновок звіту",
+          "body": "Перемикач вмикає або вимикає вибір тексту, шаблона й показників для висновку. Типово ввімкнено. Виконавця й інтерпретатора можна змінювати незалежно від нього.",
+          "transcript": "Ручний висновок звіту. Перемикач вмикає або вимикає вибір тексту, шаблона й показників для висновку. Типово ввімкнено. Виконавця й інтерпретатора можна змінювати незалежно від нього.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.d1.setting",
+            "caption": "Перемикач ручного висновку звіту",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-conclusion-templates-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsConclusionTemplates\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

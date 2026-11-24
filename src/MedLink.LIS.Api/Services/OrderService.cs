@@ -47,7 +47,8 @@ public sealed class OrderService
         .Include(o => o.Tests).ThenInclude(t => t.Sample)
         .Include(o => o.Tests).ThenInclude(t => t.AssignedAnalyzer)
         .Include(o => o.Tests).ThenInclude(t => t.Performer)
-        .Include(o => o.Tests).ThenInclude(t => t.Result).ThenInclude(r => r!.Analyzer);
+        .Include(o => o.Tests).ThenInclude(t => t.Result).ThenInclude(r => r!.Analyzer)
+        .AsSplitQuery();
 
     public async Task<LabOrder> LoadAsync(string id)
     {

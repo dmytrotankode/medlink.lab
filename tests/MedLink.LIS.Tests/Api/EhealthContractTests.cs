@@ -37,18 +37,18 @@ public class EhealthContractTests
 
     private static HttpResponseMessage Json(int status, string json) => new((HttpStatusCode)status) { Content = new StringContent(json, new UTF8Encoding(false), "application/json") };
 
-    private static (EhealthClient Client, StubHandler Handler, CapturingLog Log) Make(Func<HttpRequestMessage, int, HttpResponseMessage> respond, Action<EhealthOptions>? cfg = null)
+    private static (EhealthClient Client, StubHandler Handler, CapturingLog Log) Make(Func<HttpRequestMessage, int, HttpResponseMessage> respond, Action<EhealthOptions>? cfg = null, string? clientId = "client-1")
     {
         var o = new EhealthOptions
         {
             Mode = EhealthModes.MedLinkProxy, AccessToken = "test-token",
-            Proxy = new EhealthProxyOptions { BaseUrl = "https://ehealth-proxy.test/", ClientId = "client-1", ServiceUserId = "user-1", Operations = new EhealthOperationFlags { SearchRead = true, Use = true, Complete = true, SubmitDr = true, CancelDr = true, Specimen = true, Equipment = true } },
+            Proxy = new EhealthProxyOptions { BaseUrl = "https://ehealth-proxy.test/", ServiceUserId = "user-1", Operations = new EhealthOperationFlags { SearchRead = true, Use = true, Complete = true, SubmitDr = true, CancelDr = true, Specimen = true, Equipment = true } },
             Http = new EhealthHttpOptions { MaxRetries = 2, RetryBaseDelayMs = 1, TimeoutSeconds = 5, SyncJobWaitSeconds = 3, SyncJobPollDelaysMs = new[] { 1 } }
         };
         cfg?.Invoke(o);
         var h = new StubHandler(respond);
         var log = new CapturingLog();
-        return (new EhealthClient(new StubFactory(h), o, log, new StaticEhealthTokenProvider(o)), h, log);
+        return (new EhealthClient(new StubFactory(h), o, log, new StaticEhealthTokenProvider(o), null, null, new FixedEhealthIdentity(clientId)), h, log);
     }
 
     private const string Accepted = """{"data":{"status":"pending","eta":"2026-10-01T10:00:00Z"},"links":[{"entity":"job","href":"/Jobs/NBXk9EyErUZv1RhXgyvgg"}],"meta":{"code":202}}""";
@@ -208,9 +208,9 @@ public class EhealthContractTests
     public async Task Request_timeout_is_a_transient_error()
     {
         var slow = new SlowHandler(TimeSpan.FromSeconds(5));
-        var o = new EhealthOptions { Mode = EhealthModes.MedLinkProxy, Proxy = new EhealthProxyOptions { ClientId = "client-1", ServiceUserId = "user-1", Operations = new EhealthOperationFlags { SearchRead = true } }, Http = new EhealthHttpOptions { TimeoutSeconds = 1, MaxRetries = 1, RetryBaseDelayMs = 1 } };
+        var o = new EhealthOptions { Mode = EhealthModes.MedLinkProxy, Proxy = new EhealthProxyOptions { ServiceUserId = "user-1", Operations = new EhealthOperationFlags { SearchRead = true } }, Http = new EhealthHttpOptions { TimeoutSeconds = 1, MaxRetries = 1, RetryBaseDelayMs = 1 } };
         var slowLog = new CapturingLog();
-        var client = new EhealthClient(new StubFactory(slow), o, slowLog, new StaticEhealthTokenProvider(o));
+        var client = new EhealthClient(new StubFactory(slow), o, slowLog, new StaticEhealthTokenProvider(o), null, null, new FixedEhealthIdentity("client-1"));
         var ex = await Assert.ThrowsAsync<EhealthException>(() => client.SearchServiceRequestsAsync("AX1"));
         Assert.Equal(EhealthErrorKind.Transient, ex.Kind);
         Assert.Contains("таймаут запиту до проксі MedLink", ex.Message);
@@ -288,7 +288,7 @@ public class EhealthContractTests
         await Assert.ThrowsAsync<EhealthException>(() => c2.CompleteServiceRequestAsync("sr", "diagnostic_report", "dr"));
         Assert.Single(h2.Requests);
 
-        var (c3, h3, _) = Make((_, _) => Json(200, """{"data":[]}"""), o => { o.Proxy.ClientId = null; });
+        var (c3, h3, _) = Make((_, _) => Json(200, """{"data":[]}"""), clientId: null);
         var cfg = await Assert.ThrowsAsync<EhealthException>(() => c3.SearchServiceRequestsAsync("AX1"));
         Assert.Equal(EhealthErrorKind.Config, cfg.Kind);
         Assert.Empty(h3.Requests);

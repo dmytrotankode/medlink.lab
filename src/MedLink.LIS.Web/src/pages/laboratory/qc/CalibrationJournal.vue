@@ -43,7 +43,7 @@
             </q-td>
             <q-td key="status" :props="props"><q-badge :color="statusColor(props.row.status)" :text-color="props.row.status === 'EXPIRING' ? 'dark' : 'white'" :label="props.row.statusText" /></q-td>
             <q-td key="actions" :props="props" class="text-right no-wrap">
-              <q-btn flat dense round size="sm" icon="delete" color="grey-7" aria-label="Видалити запис" :disable="!canDelete" @click="askDelete(props.row)"><q-tooltip>{{ canDelete ? 'Видалити запис журналу' : noRightHint }}</q-tooltip></q-btn>
+              <q-btn data-guide-id="dicttests-del-confirm" flat dense round size="sm" icon="delete" color="grey-7" aria-label="Видалити запис" :disable="!canDelete" @click="askDelete(props.row)"><q-tooltip>{{ canDelete ? 'Видалити запис журналу' : noRightHint }}</q-tooltip></q-btn>
             </q-td>
           </q-tr>
         </template>

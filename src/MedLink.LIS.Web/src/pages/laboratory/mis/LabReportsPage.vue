@@ -7,7 +7,7 @@
       <div class="col-12 col-md-3">
         <div class="medlink-card">
           <q-list dense separator>
-            <q-item v-for="r in list" :key="r.type" clickable :active="type === r.type" active-class="bg-blue-1" :data-testid="`report-${r.type}`" @click="select(r.type)">
+            <q-item data-guide-id="reports-list-item" v-for="r in list" :key="r.type" clickable :active="type === r.type" active-class="bg-blue-1" :data-testid="`report-${r.type}`" @click="select(r.type)">
               <q-item-section avatar><q-icon :name="r.type === 'cumulative' ? 'timeline' : 'table_chart'" color="primary" /></q-item-section>
               <q-item-section><q-item-label>{{ r.title }}</q-item-label><q-item-label v-if="r.description" caption>{{ r.description }}</q-item-label></q-item-section>
             </q-item>
@@ -17,21 +17,21 @@
 
       <div class="col-12 col-md-9">
         <div class="medlink-card q-pa-sm q-mb-sm row q-gutter-sm items-center">
-          <patient-select v-if="type === 'cumulative'" v-model="patient" :allow-create="false" style="min-width: 320px" />
-          <q-input v-model="from" dense outlined type="date" label="З" stack-label />
-          <q-input v-model="to" dense outlined type="date" label="По" stack-label />
+          <patient-select data-guide-id="reports-patient" v-if="type === 'cumulative'" v-model="patient" :allow-create="false" style="min-width: 320px" />
+          <q-input data-guide-id="reports-from" v-model="from" dense outlined type="date" label="З" stack-label />
+          <q-input data-guide-id="reports-to" v-model="to" dense outlined type="date" label="По" stack-label />
           <template v-if="type === 'cumulative'">
             <q-btn-toggle v-model="group" data-testid="reportGroupToggle" dense unelevated toggle-color="primary" color="grey-2" text-color="grey-9" :options="[{ label: 'За дослідженням', value: 'service' }, { label: 'За аналізатором', value: 'analyzer' }]" />
-            <q-toggle v-model="abnormalOnly" dense label="Лише відхилення" />
+            <q-toggle data-guide-id="reports-abnormal" v-model="abnormalOnly" dense label="Лише відхилення" />
           </template>
-          <q-select v-else v-model="source" dense outlined clearable emit-value map-options :options="sourceOptions" label="Джерело" style="min-width: 170px" />
+          <q-select data-guide-id="reports-source" v-else v-model="source" dense outlined clearable emit-value map-options :options="sourceOptions" label="Джерело" style="min-width: 170px" />
           <span class="inline-block">
             <q-btn unelevated color="primary" icon="play_arrow" label="Сформувати" :loading="loading" :disable="type === 'cumulative' && !patientId" data-testid="runReport" @click="run" />
             <q-tooltip v-if="type === 'cumulative' && !patientId">Оберіть пацієнта</q-tooltip>
           </span>
           <q-space />
           <span class="inline-block">
-            <q-btn flat dense color="primary" icon="grid_on" label="Завантажити XLSX" :disable="!canExport" data-testid="reportXlsx" @click="$openApiFile(fileUrl('xlsx'))" />
+            <q-btn data-guide-id="reports-xlsx" flat dense color="primary" icon="grid_on" label="Завантажити XLSX" :disable="!canExport" data-testid="reportXlsx" @click="$openApiFile(fileUrl('xlsx'))" />
             <q-tooltip v-if="!canExport">{{ exportHint }}</q-tooltip>
           </span>
           <span class="inline-block">
@@ -70,9 +70,9 @@
         <div v-if="type !== 'cumulative' && table" class="medlink-card q-pa-sm">
           <div class="text-subtitle1 text-weight-bold">{{ table.title }}</div>
           <div v-if="table.note" class="text-caption text-grey-7 q-mb-sm">{{ table.note }}</div>
-          <q-table :data="table.rows" :columns="tableColumns" row-key="__i" dense flat :pagination="{ rowsPerPage: 50 }" no-data-label="Даних за період немає">
+          <q-table data-guide-id="reports-table" :data="table.rows" :columns="tableColumns" row-key="__i" dense flat :pagination="{ rowsPerPage: 50 }" no-data-label="Даних за період немає">
             <template v-if="table.totalRow" v-slot:bottom-row>
-              <q-tr class="text-weight-bold bg-blue-1" data-testid="reportTotalRow">
+              <q-tr data-guide-id="reports-total-row" class="text-weight-bold bg-blue-1" data-testid="reportTotalRow">
                 <q-td v-for="c in tableColumns" :key="c.name" :class="c.align === 'right' ? 'text-right' : 'text-left'">{{ cell(table.totalRow[c.name]) }}</q-td>
               </q-tr>
             </template>

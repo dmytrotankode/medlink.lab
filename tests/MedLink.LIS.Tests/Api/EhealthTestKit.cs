@@ -15,6 +15,14 @@ public sealed class EhealthReplayApiFactory : LisApiFactory
     protected override IEnumerable<KeyValuePair<string, string?>> ExtraSettings => new Dictionary<string, string?> { ["Ehealth:Mode"] = "Replay", ["Ehealth:Outbox:BackoffJitter"] = "0" };
 }
 
+public sealed class FixedEhealthIdentity : IEhealthTenantIdentity
+{
+    private readonly string? _clientId, _legalEntityId;
+    public FixedEhealthIdentity(string? clientId, string? legalEntityId = null) { _clientId = clientId; _legalEntityId = legalEntityId; }
+    public string? ClientId(string? tenantId) => _clientId ?? _legalEntityId;
+    public string? LegalEntityId(string? tenantId) => _legalEntityId;
+}
+
 public static class EhealthKit
 {
     public const string Patient = "0b000000-0000-0000-0000-000000000006";

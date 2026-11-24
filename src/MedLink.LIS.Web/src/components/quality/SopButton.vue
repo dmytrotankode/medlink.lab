@@ -1,6 +1,6 @@
 <template>
   <span class="inline-block">
-    <q-btn flat dense color="indigo-7" icon="menu_book" label="СОП" :loading="loading" data-testid="sopButton" @click="open">
+    <q-btn data-guide-id="sop-btn-open" flat dense color="indigo-7" icon="menu_book" label="СОП" :loading="loading" data-testid="sopButton" @click="open">
       <q-badge v-if="notAcknowledged > 0" color="orange-8" floating>{{ notAcknowledged }}</q-badge>
       <q-tooltip>{{ items.length ? `Чинні СОП цього екрана: ${items.length}${notAcknowledged ? `, не ознайомлено: ${notAcknowledged}` : ''}` : 'Стандартні операційні процедури цього екрана' }}</q-tooltip>
     </q-btn>
@@ -14,7 +14,7 @@
         <q-card-section>
           <div v-if="!items.length" class="text-grey-7">Для цього екрана чинних СОП немає. Зареєструвати й затвердити СОП можна на екрані «Якість і персонал».</div>
           <q-list v-else separator>
-            <q-item v-for="s in items" :key="s.id">
+            <q-item data-guide-id="sop-dlg-item" v-for="s in items" :key="s.id">
               <q-item-section>
                 <q-item-label><b>{{ s.code }}</b> · {{ s.title }} <q-badge color="grey-6" class="q-ml-xs">версія {{ s.version }}</q-badge></q-item-label>
                 <q-item-label caption>{{ targetLabel(s) }}<span v-if="s.effectiveFrom"> · діє з {{ s.effectiveFrom | date }}</span><span v-if="s.reviewOverdue" class="text-orange-9"> · строк перегляду минув</span></q-item-label>
@@ -22,9 +22,9 @@
               </q-item-section>
               <q-item-section side class="no-wrap">
                 <div class="row q-gutter-xs items-center no-wrap">
-                  <q-btn v-if="s.documentUrl" flat dense color="primary" icon="open_in_new" label="Документ" type="a" :href="s.documentUrl" target="_blank" rel="noopener" />
+                  <q-btn data-guide-id="sop-dlg-doc-open" v-if="s.documentUrl" flat dense color="primary" icon="open_in_new" label="Документ" type="a" :href="s.documentUrl" target="_blank" rel="noopener" />
                   <q-chip v-if="s.acknowledged" dense color="green-1" text-color="green-9" icon="check">Ознайомлено {{ s.acknowledgedAt | date }}</q-chip>
-                  <q-btn v-else unelevated dense color="green-8" icon="done" label="Ознайомлений(а)" :loading="acking === s.id" :data-testid="`sopAck-${s.code}`" @click="ack(s)" />
+                  <q-btn data-guide-id="sop-dlg-ack" v-else unelevated dense color="green-8" icon="done" label="Ознайомлений(а)" :loading="acking === s.id" :data-testid="`sopAck-${s.code}`" @click="ack(s)" />
                 </div>
               </q-item-section>
             </q-item>

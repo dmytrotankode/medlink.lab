@@ -8,18 +8,18 @@
       </q-card-section>
       <q-card-section class="q-gutter-y-sm">
         <div class="row q-col-gutter-sm">
-          <div class="col-6"><q-select v-model="form.analyzerId" outlined dense label="Аналізатор *" :options="analyzerOptions" emit-value map-options /></div>
+          <div class="col-6"><q-select data-guide-id="qc-mat-analyzer" v-model="form.analyzerId" outlined dense label="Аналізатор *" :options="analyzerOptions" emit-value map-options /></div>
           <div class="col-6"><q-input v-model="form.name" outlined dense label="Назва *" data-testid="qcMaterialName" /></div>
-          <div class="col-4"><q-select v-model="form.level" outlined dense label="Рівень *" :options="levels" emit-value map-options /></div>
-          <div class="col-4"><q-input v-model="form.lotNumber" outlined dense label="Лот *" /></div>
+          <div class="col-4"><q-select data-guide-id="qc-mat-level" v-model="form.level" outlined dense label="Рівень *" :options="levels" emit-value map-options /></div>
+          <div class="col-4"><q-input data-guide-id="qc-mat-lot" v-model="form.lotNumber" outlined dense label="Лот *" /></div>
           <div class="col-4"><q-input v-model="form.manufacturer" outlined dense label="Виробник" /></div>
           <div class="col-4"><q-input v-model="form.expiryDate" outlined dense type="date" stack-label label="Придатний до" /></div>
           <div class="col-4"><q-input v-model="form.openedAt" outlined dense type="date" stack-label label="Відкрито" /></div>
           <div class="col-4 row items-center"><q-toggle v-model="form.isActive" label="Активний" color="positive" /></div>
         </div>
         <div class="section-title row items-center justify-between">
-          <span>Цільові значення (targets)</span>
-          <q-btn dense flat size="sm" color="primary" icon="add" label="Додати показник" @click="form.targets.push({ testCode: '', targetMean: null, targetSd: null, unit: '', teaPct: null })" />
+          <span data-guide-id="qc-mat-targets">Цільові значення (targets)</span>
+          <q-btn data-guide-id="qc-mat-add-target" dense flat size="sm" color="primary" icon="add" label="Додати показник" @click="form.targets.push({ testCode: '', targetMean: null, targetSd: null, unit: '', teaPct: null })" />
         </div>
         <q-markup-table dense flat bordered>
           <thead><tr><th class="text-left">Тест</th><th>Mean</th><th>SD</th><th>Од.</th><th>TEa %</th><th /></tr></thead>

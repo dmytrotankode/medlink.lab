@@ -29,7 +29,7 @@ export const ENTITY_LABELS = {
   lab_qc_result: 'Результат ВКЯ', LabQcResult: 'Результат ВКЯ', lab_qc_material: 'Контрольний матеріал', LabQcMaterial: 'Контрольний матеріал', lab_qc_target: 'Цільове значення ВКЯ',
   lab_analyzer_lockout: 'Блокування аналізатора', LabAnalyzerLockout: 'Блокування аналізатора', lab_analyzer: 'Аналізатор', LabAnalyzer: 'Аналізатор',
   lab_analyzer_service: 'Послуга аналізатора', lab_connector_installation: 'Коннектор', LabConnectorInstallation: 'Коннектор',
-  lab_reference_layer: 'Шар норм', LabReferenceLayer: 'Шар норм', lab_test_profile_items: 'Склад послуги', LabTestProfile: 'Послуга', LabTestDefinition: 'Показник',
+  lab_reference_layer: 'Шар норм', LabReferenceLayer: 'Шар норм', lab_test_profile_items: 'Склад послуги', lab_test_profile: 'Послуга', LabTestProfile: 'Послуга', lab_test_definition: 'Показник', LabTestDefinition: 'Показник',
   lab_payer: 'Платник', lab_payment: 'Оплата', lab_invoice: 'Рахунок', lab_price_list: 'Прайс-лист', lab_performer: 'Лабораторія-виконавець',
   lab_send_out: 'Реєстр відправки', lab_send_out_item: 'Позиція реєстру відправки', lab_sample_logistics: 'Логістика проби', lab_transport_container: 'Транспортний контейнер',
   lab_transport_container_type: 'Тип транспортної тари', lab_sample_stage_event: 'Етап обробки проби', lab_workflow_template: 'Шаблон робочого процесу',

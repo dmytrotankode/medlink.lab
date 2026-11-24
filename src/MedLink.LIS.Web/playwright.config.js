@@ -9,6 +9,23 @@ const { defineConfig, devices } = require('@playwright/test');
 
 const mock = process.env.E2E_MOCK === '1';
 const baseURL = process.env.E2E_BASE || (mock ? 'http://localhost:8086' : 'http://localhost:5055');
+const testUsers = process.env.E2E_TEST_USERS ? JSON.parse(process.env.E2E_TEST_USERS) : null;
+const authority = (process.env.OIDC_AUTHORITY || 'https://localhost:5001').replace(/\/$/, '');
+const testSignIn = testUsers
+  ? {
+      extraHTTPHeaders: { 'X-Test-User': testUsers.LAB_ADMIN },
+      storageState: {
+        cookies: [],
+        origins: [{
+          origin: new URL(baseURL).origin,
+          localStorage: [
+            { name: `oidc.user:${authority}:MisFront`, value: JSON.stringify({ id_token: 'e2e', access_token: 'e2e', token_type: 'Bearer', scope: 'openid', profile: { sub: testUsers.LAB_ADMIN }, expires_at: Math.floor(Date.now() / 1000) + 24 * 3600 }) },
+            { name: 'marvel.authenticated', value: 'true' }
+          ]
+        }]
+      }
+    }
+  : {};
 
 module.exports = defineConfig({
   testDir: './tests/e2e',
@@ -24,7 +41,8 @@ module.exports = defineConfig({
     viewport: { width: 1440, height: 900 },
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
-    launchOptions: process.env.CHROME ? { executablePath: process.env.CHROME } : {}
+    launchOptions: process.env.CHROME ? { executablePath: process.env.CHROME } : {},
+    ...testSignIn
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: mock

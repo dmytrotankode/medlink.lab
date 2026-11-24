@@ -21,17 +21,17 @@
       <!-- На верифікацію -->
       <q-tab-panel name="review" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-12 col-md-3"><q-input v-model="filters.search" dense outlined clearable placeholder="Пацієнт / тест / штрихкод" @keyup.enter="load" @clear="load"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
-          <div class="col-6 col-md-2"><q-select v-model="filters.status" dense outlined label="Статус" :options="[{ value: 'NEEDS_REVIEW,RESULTED', label: 'Очікує лікаря + з результатом' }, { value: 'NEEDS_REVIEW', label: 'Тільки очікує лікаря' }, { value: 'RESULTED', label: 'Тільки з результатом' }]" emit-value map-options @input="load" /></div>
-          <div class="col-6 col-md-2"><q-select v-model="filters.flag" dense outlined clearable label="Прапорець" :options="flagOptions" emit-value map-options @input="load" /></div>
-          <div class="col-6 col-md-2"><q-toggle v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
-          <div class="col-6 col-md-3 text-right text-caption text-grey-7">Для CRIT_* коментар лікаря обов’язковий. Lockout ВКЯ — лише з override.</div>
+          <div class="col-12 col-md-3"><q-input data-guide-id="validation-f-search" v-model="filters.search" dense outlined clearable placeholder="Пацієнт / тест / штрихкод" @keyup.enter="load" @clear="load"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
+          <div class="col-6 col-md-2"><q-select data-guide-id="validation-f-status" v-model="filters.status" dense outlined label="Статус" :options="[{ value: 'NEEDS_REVIEW,RESULTED', label: 'Очікує лікаря + з результатом' }, { value: 'NEEDS_REVIEW', label: 'Тільки очікує лікаря' }, { value: 'RESULTED', label: 'Тільки з результатом' }]" emit-value map-options @input="load" /></div>
+          <div class="col-6 col-md-2"><q-select data-guide-id="validation-f-flag" v-model="filters.flag" dense outlined clearable label="Прапорець" :options="flagOptions" emit-value map-options @input="load" /></div>
+          <div class="col-6 col-md-2"><q-toggle data-guide-id="validation-f-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
+          <div data-testid="validationRulesHint" class="col-6 col-md-3 text-right text-caption text-grey-7">Для CRIT_* коментар лікаря обов’язковий. Lockout ВКЯ — лише з override.</div>
         </div>
         <div class="medlink-card">
           <q-table :data="rows" :columns="columns" row-key="orderTestId" dense flat :loading="loading" :selected.sync="selected" selection="multiple" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" no-data-label="Результатів на верифікацію немає" data-testid="reviewTable">
             <template v-slot:body="props">
-              <q-tr :props="props" :class="{ 'bg-red-1': isCritical(props.row.flag), 'row-status--cito': props.row.isCito }" class="cursor-pointer" @click="active = props.row" @dblclick="openVerify(props.row)">
-                <q-td auto-width><q-checkbox v-model="props.selected" dense /></q-td>
+              <q-tr data-guide-id="validation-row" :props="props" :class="{ 'bg-red-1': isCritical(props.row.flag), 'row-status--cito': props.row.isCito }" class="cursor-pointer" @click="active = props.row" @dblclick="openVerify(props.row)">
+                <q-td auto-width><q-checkbox data-guide-id="validation-row-check" v-model="props.selected" dense /></q-td>
                 <q-td key="patient" :props="props"><div>{{ props.row.patientName }}</div><div class="text-caption text-grey-7">{{ props.row.patientAgeGender }} · {{ props.row.orderNumber }}</div></q-td>
                 <q-td key="test" :props="props"><b>{{ props.row.testCode }}</b> <span class="text-grey-7">{{ props.row.testName }}</span></q-td>
                 <q-td key="value" :props="props" class="text-right"><span :class="flagCss(props.row.flag)" class="text-weight-bold">{{ display(props.row.value) }}</span> <span class="text-caption text-grey-7">{{ props.row.unit }}</span></q-td>
@@ -45,7 +45,7 @@
                 <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /><q-badge v-if="props.row.isLockedOut" color="purple-6" class="q-ml-xs"><q-icon name="lock" size="10px" /></q-badge></q-td>
                 <q-td key="actions" :props="props" class="text-right no-wrap" @click.stop>
                   <span class="inline-block">
-                    <q-btn flat dense round size="sm" icon="how_to_reg" color="green-8" :disable="!canVerify" :data-testid="`verify-${props.row.testCode}`" @click="openVerify(props.row)" />
+                    <q-btn data-guide-id="validation-verify-btn" flat dense round size="sm" icon="how_to_reg" color="green-8" :disable="!canVerify" :data-testid="`verify-${props.row.testCode}`" @click="openVerify(props.row)" />
                     <q-tooltip>{{ canVerify ? 'Верифікувати' : verifyHint }}</q-tooltip>
                   </span>
                   <span v-if="isCritical(props.row.flag)" class="inline-block">
@@ -53,15 +53,15 @@
                     <q-tooltip>{{ canCall ? 'Зареєструвати дзвінок' : rightHint }}</q-tooltip>
                   </span>
                   <span class="inline-block">
-                    <q-btn flat dense round size="sm" icon="edit_note" color="primary" :disable="!!editReason(props.row)" :data-testid="`edit-${props.row.testCode}`" @click="openEditor(props.row)" />
+                    <q-btn data-guide-id="validation-ico-edit" flat dense round size="sm" icon="edit_note" color="primary" :disable="!!editReason(props.row)" :data-testid="`edit-${props.row.testCode}`" @click="openEditor(props.row)" />
                     <q-tooltip>{{ editReason(props.row) || 'Коригувати результат' }}</q-tooltip>
                   </span>
                   <span class="inline-block">
-                    <q-btn flat dense round size="sm" icon="replay" color="purple-6" :disable="!canRerun" :data-testid="`rerun-${props.row.testCode}`" @click="rerun(props.row)" />
+                    <q-btn data-guide-id="validation-ico-replay" flat dense round size="sm" icon="replay" color="purple-6" :disable="!canRerun" :data-testid="`rerun-${props.row.testCode}`" @click="rerun(props.row)" />
                     <q-tooltip>{{ canRerun ? 'Повтор' : rightHint }}</q-tooltip>
                   </span>
                   <span class="inline-block">
-                    <q-btn flat dense round size="sm" icon="block" color="negative" :disable="!canReject" :data-testid="`reject-${props.row.testCode}`" @click="askReject(props.row)" />
+                    <q-btn data-guide-id="validation-ico-block" flat dense round size="sm" icon="block" color="negative" :disable="!canReject" :data-testid="`reject-${props.row.testCode}`" @click="askReject(props.row)" />
                     <q-tooltip>{{ canReject ? 'Відхилити' : rightHint }}</q-tooltip>
                   </span>
                   <q-btn flat dense round size="sm" icon="open_in_new" color="grey-8" :disable="!props.row.orderId" @click="$router.push({ name: 'lab-order-card', params: { id: props.row.orderId } })"><q-tooltip>Замовлення</q-tooltip></q-btn>
@@ -100,7 +100,7 @@
 
       <!-- Паніка без дзвінка -->
       <q-tab-panel name="pending" class="q-pa-none">
-        <div class="medlink-card q-pa-sm q-mb-sm text-caption row items-center q-gutter-sm" data-testid="criticalAlertInfo">
+        <div data-guide-id="validation-alert-info" class="medlink-card q-pa-sm q-mb-sm text-caption row items-center q-gutter-sm" data-testid="criticalAlertInfo">
           <q-icon :name="alertsEnabled ? 'notifications_active' : 'notifications_off'" :color="alertsEnabled ? 'negative' : 'grey-6'" size="18px" />
           <span v-if="alertsEnabled">Лікарю-направнику автоматично надсилається сповіщення; якщо дзвінок не зафіксовано за {{ escalationMinutes }} хв — ескалація завідувачу КДЛ.</span>
           <span v-else class="text-grey-7">Автоматичні сповіщення лікарю про критичне вимкнено в налаштуваннях клініки — лише дзвінок і запис у журналі.</span>
@@ -111,7 +111,7 @@
             <template v-slot:body-cell-alert="props">
               <q-td :props="props">
                 <template v-if="alertOf(props.row)">
-                  <q-chip dense square :color="alertOf(props.row).status === 'ESCALATED' ? 'red-2' : 'orange-1'" :text-color="alertOf(props.row).status === 'ESCALATED' ? 'red-10' : 'orange-10'" :icon="alertOf(props.row).status === 'ESCALATED' ? 'campaign' : 'schedule'" :data-testid="`alert-${props.row.testCode}`">
+                  <q-chip data-guide-id="validation-alert-status" dense square :color="alertOf(props.row).status === 'ESCALATED' ? 'red-2' : 'orange-1'" :text-color="alertOf(props.row).status === 'ESCALATED' ? 'red-10' : 'orange-10'" :icon="alertOf(props.row).status === 'ESCALATED' ? 'campaign' : 'schedule'" :data-testid="`alert-${props.row.testCode}`">
                     {{ alertText(alertOf(props.row)) }}
                   </q-chip>
                   <q-tooltip max-width="360px">{{ alertTooltip(alertOf(props.row)) }}</q-tooltip>
@@ -123,7 +123,7 @@
             <template v-slot:body-cell-enteredAt="props"><q-td :props="props">{{ props.row.enteredAt || props.row.resultedAt | datetime }}</q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn dense color="negative" icon="call" label="Дзвінок" size="sm" :disable="!canCall" :data-testid="`call-${props.row.testCode}`" @click="openCall(props.row)"><q-tooltip v-if="!canCall">{{ rightHint }}</q-tooltip></q-btn>
+                <q-btn data-guide-id="validation-call-btn" dense color="negative" icon="call" label="Дзвінок" size="sm" :disable="!canCall" :data-testid="`call-${props.row.testCode}`" @click="openCall(props.row)"><q-tooltip v-if="!canCall">{{ rightHint }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="open_in_new" color="grey-8" :disable="!props.row.orderId" @click="$router.push({ name: 'lab-order-card', params: { id: props.row.orderId } })" />
               </q-td>
             </template>

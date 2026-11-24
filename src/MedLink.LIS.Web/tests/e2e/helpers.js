@@ -3,23 +3,15 @@
  */
 const { expect } = require('@playwright/test');
 
-const ROLE_NAMES = {
-  REGISTRAR: /Реєстратор/i,
-  PHLEBOTOMIST: /Медсестра|пункту забору/i,
-  LOGISTICS_COURIER: /Кур/i,
-  LAB_TECHNICIAN: /лаборант/i,
-  LAB_DOCTOR: /Лікар-лаборант/i,
-  LAB_ADMIN: /Адміністратор/i
-};
-
-/** Перемикає співробітника у хедері за роллю (підпис ролі в опції селекта). */
 async function switchRole (page, role) {
-  const select = page.locator('.header-employee');
-  await select.click();
-  const option = page.locator('.q-menu .q-item').filter({ hasText: ROLE_NAMES[role] }).first();
-  await expect(option).toBeVisible();
-  await option.click();
-  await page.waitForTimeout(400);
+  const users = JSON.parse(process.env.E2E_TEST_USERS || '{}');
+  if (!users[role]) throw new Error(`E2E_TEST_USERS: немає тестового користувача для ролі ${role}`);
+  await page.setExtraHTTPHeaders({ 'X-Test-User': users[role] });
+  const me = page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/lab/context/me');
+  await page.reload();
+  const body = await (await me).json();
+  expect(body.employee && body.employee.labRole).toBe(role);
+  await waitIdle(page);
 }
 
 /** Обирає опцію q-select за текстом */

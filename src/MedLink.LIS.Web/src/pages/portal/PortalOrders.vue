@@ -82,8 +82,9 @@ export default {
     servicesOf (o) { const names = (o.profiles || []).map(p => p.name || p.profileName); if (names.length) return names.join(', '); const t = (o.tests || []).map(x => x.testName || x.testCode); return t.length > 5 ? `${t.slice(0, 5).join(', ')} +${t.length - 5}` : (t.join(', ') || `${o.testsCount || 0} показн.`); },
     isCancelled (o) { return ['CANCELLED', 'REJECTED'].includes(o.status); },
     progress (o) {
-      const total = Number(o.totalTests !== undefined ? o.totalTests : (o.tests || []).length) || 0;
-      const released = Number(o.releasedTests !== undefined ? o.releasedTests : (o.tests || []).filter(t => ['VERIFIED', 'AUTO_VERIFIED', 'RELEASED'].includes(t.status)).length) || 0;
+      const p = o.progress || o;
+      const total = Number(p.totalTests !== undefined ? p.totalTests : (o.tests || []).length) || 0;
+      const released = Number(p.releasedTests !== undefined ? p.releasedTests : (o.tests || []).filter(t => ['VERIFIED', 'AUTO_VERIFIED', 'RELEASED'].includes(t.status)).length) || 0;
       if (!total) return null;
       return { total, released, ratio: released / total };
     },

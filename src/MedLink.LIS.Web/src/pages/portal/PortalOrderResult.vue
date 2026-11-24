@@ -68,9 +68,10 @@ export default {
   data () { return { order: null }; },
   computed: {
     tests () { return (this.order && (this.order.releasedTestsList || this.order.tests)) || []; },
-    totalCount () { const o = this.order || {}; return Number(o.totalTests !== undefined ? o.totalTests : this.tests.length) || 0; },
-    releasedCount () { const o = this.order || {}; if (o.releasedTests !== undefined) return Number(o.releasedTests) || 0; return this.tests.filter(t => this.visible(t)).length; },
-    pendingCount () { const o = this.order || {}; if (o.pendingTests !== undefined) return Number(o.pendingTests) || 0; return Math.max(0, this.totalCount - this.tests.length); },
+    progressInfo () { return (this.order && (this.order.progress || this.order)) || {}; },
+    totalCount () { const o = this.progressInfo; return Number(o.totalTests !== undefined ? o.totalTests : this.tests.length) || 0; },
+    releasedCount () { const o = this.progressInfo; if (o.releasedTests !== undefined) return Number(o.releasedTests) || 0; return this.tests.filter(t => this.visible(t)).length; },
+    pendingCount () { const o = this.progressInfo; if (o.pendingTests !== undefined && !Array.isArray(o.pendingTests)) return Number(o.pendingTests) || 0; return Math.max(0, this.totalCount - this.tests.length); },
     pendingPlaceholders () { return Math.min(this.pendingCount, 20); },
     patientName () { return this.order ? (patientDisplay(this.order.patient) !== '—' ? patientDisplay(this.order.patient) : this.order.patientName) : ''; },
     labName () { return this.$store.getters['context/labName']; }

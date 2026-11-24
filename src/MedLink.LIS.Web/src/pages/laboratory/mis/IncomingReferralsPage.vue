@@ -3,21 +3,21 @@
     <page-header title="Вхідні направлення" icon="fas fa-inbox" :breadcrumbs="[{ label: 'Вхідні направлення' }]">
       <q-btn-toggle v-model="state" data-testid="irStateToggle" dense unelevated toggle-color="primary" color="grey-2" text-color="grey-9" class="q-mr-sm"
         :options="[{ label: 'Очікують', value: 'pending' }, { label: 'Усі за добу', value: 'all' }]" />
-      <q-select v-model="source" dense outlined clearable emit-value map-options :options="sourceOptions" label="Джерело" style="min-width: 190px" class="q-mr-sm" />
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
+      <q-select data-guide-id="refs-source" v-model="source" dense outlined clearable emit-value map-options :options="sourceOptions" label="Джерело" style="min-width: 190px" class="q-mr-sm" />
+      <q-btn data-guide-id="refs-inc-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8 q-mb-sm">
-      <q-tab name="inbox" icon="move_to_inbox" label="Розподіл" />
-      <q-tab name="journal" icon="list_alt" label="Журнал направлень МІС" />
+      <q-tab data-guide-id="refs-tab-inbox" name="inbox" icon="move_to_inbox" label="Розподіл" />
+      <q-tab data-guide-id="refs-tab-journal" name="journal" icon="list_alt" label="Журнал направлень МІС" />
     </q-tabs>
 
     <div v-show="tab === 'inbox'" class="row q-col-gutter-md">
       <div class="col-12 col-md-5">
         <div class="medlink-card">
           <q-list separator dense>
-            <q-item v-for="r in inboxItems" :key="r.orderId" clickable :active="current && current.orderId === r.orderId" active-class="bg-blue-1" :data-testid="`inbox-${r.referralNumber}`" @click="open(r.orderId)">
+            <q-item data-guide-id="refs-item" v-for="r in inboxItems" :key="r.orderId" clickable :active="current && current.orderId === r.orderId" active-class="bg-blue-1" :data-testid="`inbox-${r.referralNumber}`" @click="open(r.orderId)">
               <q-item-section avatar>
                 <q-icon :name="sourceIcon(r.source)" :color="r.isCito ? 'deep-orange-6' : 'primary'" />
               </q-item-section>
@@ -32,7 +32,7 @@
               <q-item-section side>
                 <q-badge :color="stateColor(r)" :label="r.state" />
                 <div class="text-caption text-grey-7">{{ r.receivedAt | datetime }}</div>
-                <div v-if="r.quantityIssued != null || r.quantityRemaining != null" class="text-caption" :class="r.worked ? 'text-negative' : 'text-grey-8'" :data-testid="`inboxCounters-${r.referralNumber}`">
+                <div data-guide-id="refs-counters" v-if="r.quantityIssued != null || r.quantityRemaining != null" class="text-caption" :class="r.worked ? 'text-negative' : 'text-grey-8'" :data-testid="`inboxCounters-${r.referralNumber}`">
                   виписано {{ r.quantityIssued != null ? r.quantityIssued : '—' }} · не отримано {{ r.quantityRemaining != null ? r.quantityRemaining : '—' }}
                   <q-tooltip v-if="r.worked">{{ r.workedMessage }}</q-tooltip>
                 </div>
@@ -64,18 +64,18 @@
             <div class="row items-center q-mb-xs">
               <div class="text-weight-bold">{{ item.interventionName }}</div>
               <q-space />
-              <q-btn v-if="item.status === 'NEEDS_SELECTION' || item.status === 'ACTIVE'" flat dense size="sm" color="primary" icon="checklist" label="Обрати показники" @click="openIndicators(item)" />
+              <q-btn data-guide-id="refs-select-ind" v-if="item.status === 'NEEDS_SELECTION' || item.status === 'ACTIVE'" flat dense size="sm" color="primary" icon="checklist" label="Обрати показники" @click="openIndicators(item)" />
             </div>
             <q-banner v-if="item.status === 'NEEDS_SELECTION'" dense class="bg-red-1 text-negative q-mb-xs">Показники не передано — оберіть показники для цієї послуги</q-banner>
             <q-banner v-if="item.status === 'UNMAPPED'" dense class="bg-orange-1 text-orange-9 q-mb-xs">Інтервенцію не співставлено з послугою ЛІС — задача адміністратору</q-banner>
             <q-banner v-if="item.splitWarning" dense class="bg-amber-1 text-amber-10 q-mb-xs"><q-icon name="call_split" /> {{ item.splitWarning }}</q-banner>
-            <q-markup-table v-if="item.tests.length" dense flat bordered>
+            <q-markup-table data-guide-id="refs-table" v-if="item.tests.length" dense flat bordered>
               <thead><tr><th class="text-left">Показник</th><th class="text-left">Прилад</th><th class="text-left">Черга · час виконання</th><th class="text-left">Стан</th></tr></thead>
               <tbody>
                 <tr v-for="t in item.tests" :key="t.orderTestId" :class="t.routingStatus === 'NO_EQUIPMENT' ? 'bg-red-1' : ''">
                   <td><b>{{ t.code }}</b>&nbsp;<span class="text-grey-7">{{ t.name }}</span> <q-badge v-if="t.isRequired" outline color="grey-7" label="обов’язковий" class="q-ml-xs" /></td>
                   <td style="min-width: 220px">
-                    <q-select v-if="editable(t)" dense outlined emit-value map-options :value="t.analyzerId" :options="candidateOptions(t)" :data-testid="`analyzer-${t.code}`"
+                    <q-select data-guide-id="refs-analyzer" v-if="editable(t)" dense outlined emit-value map-options :value="t.analyzerId" :options="candidateOptions(t)" :data-testid="`analyzer-${t.code}`"
                       @input="v => change(t, v)">
                       <template v-slot:no-option><q-item><q-item-section class="text-grey">Немає приладів</q-item-section></q-item></template>
                     </q-select>
@@ -85,7 +85,7 @@
                   <td class="text-caption">{{ queueInfo(t) }}</td>
                   <td>
                     <q-badge :color="routingColor(t.routingStatus)" :label="routingLabel(t.routingStatus)" />
-                    <q-select v-if="t.routingStatus === 'NO_EQUIPMENT' && current.distributionStatus !== 'CONFIRMED'" v-model="noEq[t.orderTestId]" dense outlined emit-value map-options class="q-mt-xs"
+                    <q-select data-guide-id="refs-noeq" v-if="t.routingStatus === 'NO_EQUIPMENT' && current.distributionStatus !== 'CONFIRMED'" v-model="noEq[t.orderTestId]" dense outlined emit-value map-options class="q-mt-xs"
                       :options="noEqOptions" label="Рішення" style="min-width: 170px" />
                   </td>
                 </tr>
@@ -95,7 +95,7 @@
           </div>
 
           <div class="row q-gutter-sm justify-end">
-            <q-btn flat color="grey-8" icon="autorenew" label="Авторозподіл" :disable="current.distributionStatus === 'NEEDS_SELECTION'" @click="auto" />
+            <q-btn data-guide-id="refs-auto" flat color="grey-8" icon="autorenew" label="Авторозподіл" :disable="current.distributionStatus === 'NEEDS_SELECTION'" @click="auto" />
             <q-btn unelevated color="primary" icon="playlist_add_check" label="Підтвердити й поставити в черги" data-testid="confirmDistribution"
               :disable="current.distributionStatus === 'NEEDS_SELECTION' || current.distributionStatus === 'CONFIRMED'" @click="confirm" />
           </div>
@@ -105,13 +105,13 @@
     </div>
 
     <div v-show="tab === 'journal'" class="medlink-card">
-      <q-table :data="journal" :columns="journalColumns" row-key="orderId" dense flat :pagination="{ rowsPerPage: 25 }" :rows-per-page-options="[25, 50, 100]" no-data-label="Направлень МІС немає">
+      <q-table data-guide-id="refs-journal" :data="journal" :columns="journalColumns" row-key="orderId" dense flat :pagination="{ rowsPerPage: 25 }" :rows-per-page-options="[25, 50, 100]" no-data-label="Направлень МІС немає">
         <template v-slot:body-cell-order="props">
           <q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary">{{ props.row.orderNumber }}</router-link></q-td>
         </template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right">
-            <q-btn v-if="props.row.misStatus === 'В роботі' && canCancelInMis" flat dense size="sm" color="negative" icon="cancel" label="Скасувати в МІС" @click="cancelReferral(props.row)" />
+            <q-btn data-guide-id="refs-cancel" v-if="props.row.misStatus === 'В роботі' && canCancelInMis" flat dense size="sm" color="negative" icon="cancel" label="Скасувати в МІС" @click="cancelReferral(props.row)" />
           </q-td>
         </template>
       </q-table>
@@ -143,12 +143,12 @@
             <q-btn flat dense no-caps size="sm" color="grey-8" label="Зняти всі" @click="indSelected = []" />
           </div>
           <q-option-group v-model="indSelected" type="checkbox" :options="indOptions" dense style="max-height: 46vh; overflow: auto" />
-          <q-select v-model="indBy" dense outlined emit-value map-options class="q-mt-sm" label="Хто обрав" :options="[{ label: 'Реєстратор', value: 'REGISTRAR' }, { label: 'Лікар-лаборант', value: 'LAB_DOCTOR' }, { label: 'Лікар, що направив', value: 'REFERRING_DOCTOR' }]" />
-          <q-input v-model="indReason" dense outlined class="q-mt-sm" label="Причина (для дозамовлення)" hint="Потрібна, лише якщо дозамовляєте показники" />
+          <q-select data-guide-id="refs-ind-by" v-model="indBy" dense outlined emit-value map-options class="q-mt-sm" label="Хто обрав" :options="[{ label: 'Реєстратор', value: 'REGISTRAR' }, { label: 'Лікар-лаборант', value: 'LAB_DOCTOR' }, { label: 'Лікар, що направив', value: 'REFERRING_DOCTOR' }]" />
+          <q-input data-guide-id="refs-ind-reason" v-model="indReason" dense outlined class="q-mt-sm" label="Причина (для дозамовлення)" hint="Потрібна, лише якщо дозамовляєте показники" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Зберегти вибір" :disable="!indSelected.length" @click="saveIndicators" />
+          <q-btn data-guide-id="refs-ind-save" unelevated color="primary" label="Зберегти вибір" :disable="!indSelected.length" @click="saveIndicators" />
         </q-card-actions>
       </q-card>
     </q-dialog>

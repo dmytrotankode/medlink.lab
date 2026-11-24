@@ -9,7 +9,7 @@ const DICTS = [
   { name: 'tube-types', fill: { code: `E2ET${stamp}`, name: `E2E пробірка ${stamp}`, colorCode: '#ff00aa' } },
   { name: 'method-types', fill: { code: `E2EM${stamp}`, name: `E2E методика ${stamp}` } },
   { name: 'analyzer-types', fill: { code: `E2EA${stamp}`, name: `E2E модель ${stamp}` } },
-  { name: 'tests', fill: { code: `E2E${stamp}`, name: `E2E показник ${stamp}`, unit: 'ммоль/л' } },
+  { name: 'tests', fill: { code: `E2E${stamp}`, name: `E2E показник ${stamp}`, unit: 'ммоль/л' }, select: { biomaterialTypeId: /./ } },
   { name: 'profiles', fill: { code: `E2EP${stamp}`, name: `E2E послуга ${stamp}` } },
   { name: 'organisms', fill: { code: `E2EO${stamp}`, name: `E2E organism ${stamp}` } },
   { name: 'antibiotics', fill: { code: `E2EAB${stamp}`, name: `E2E антибіотик ${stamp}` } },
@@ -28,11 +28,11 @@ for (const d of DICTS) {
     const form = page.getByTestId(`dictForm-${d.name}`);
     await expect(form).toBeVisible();
     for (const [field, value] of Object.entries(d.fill)) {
-      await form.getByTestId(`f-${field}`).locator('input').first().fill(value);
+      await form.getByTestId(`f-${field}`).fill(value);
     }
     if (d.select) {
       for (const [field, text] of Object.entries(d.select)) {
-        await form.getByTestId(`f-${field}`).click();
+        await form.getByTestId(`f-${field}`).first().click();
         await page.locator('.q-menu .q-item').filter({ hasText: text }).first().click();
       }
     }
@@ -42,21 +42,21 @@ for (const d of DICTS) {
 
     // find the created row by search
     const searchValue = d.fill.code || d.fill.fullName;
-    await page.getByTestId('dictSearch').locator('input').fill(searchValue);
+    await page.getByTestId('dictSearch').fill(searchValue);
     const row = page.locator('[data-testid="dictTable"] tbody tr').filter({ hasText: searchValue }).first();
     await expect(row).toBeVisible();
 
     // edit
     await row.locator('[data-testid^="edit-"]').click();
     await expect(form).toBeVisible();
-    const nameField = form.getByTestId(d.fill.name ? 'f-name' : 'f-fullName').locator('input').first();
+    const nameField = form.getByTestId(d.fill.name ? 'f-name' : 'f-fullName');
     await nameField.fill(`${d.fill.name || d.fill.fullName} (ред.)`);
     await form.getByTestId('dictSave').click();
     await expectNotify(page, /оновлено|створено/i);
 
     // delete with confirm
     await waitIdle(page);
-    await page.getByTestId('dictSearch').locator('input').fill(searchValue);
+    await page.getByTestId('dictSearch').fill(searchValue);
     const row2 = page.locator('[data-testid="dictTable"] tbody tr').filter({ hasText: searchValue }).first();
     await expect(row2).toBeVisible();
     await row2.locator('[data-testid^="delete-"]').click();

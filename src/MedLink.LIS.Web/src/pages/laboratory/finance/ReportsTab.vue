@@ -1,46 +1,46 @@
 <template>
   <div data-testid="financeReportsTab">
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-      <div class="col-6 col-md-2"><q-input v-model="from" dense outlined type="date" label="З" /></div>
-      <div class="col-6 col-md-2"><q-input v-model="to" dense outlined type="date" label="По" /></div>
-      <div class="col-12 col-md-3"><q-select v-model="groupBy" :options="groupOptions" emit-value map-options dense outlined label="Виручка за" /></div>
-      <div class="col-auto"><q-btn unelevated dense color="primary" icon="refresh" label="Сформувати" :loading="loading" data-testid="reportRun" @click="load" /></div>
+      <div class="col-6 col-md-2"><q-input data-guide-id="finance-rep-from" v-model="from" dense outlined type="date" label="З" /></div>
+      <div class="col-6 col-md-2"><q-input data-guide-id="finance-rep-to" v-model="to" dense outlined type="date" label="По" /></div>
+      <div class="col-12 col-md-3"><q-select data-guide-id="finance-rep-group" v-model="groupBy" :options="groupOptions" emit-value map-options dense outlined label="Виручка за" /></div>
+      <div class="col-auto"><q-btn data-guide-id="finance-rep-run" unelevated dense color="primary" icon="refresh" label="Сформувати" :loading="loading" data-testid="reportRun" @click="load" /></div>
     </div>
 
     <div class="medlink-card q-mb-sm">
       <div class="section-title q-pa-sm">Виручка (нараховано) за {{ groupLabel }}</div>
-      <q-table :data="revenue.rows || []" :columns="revColumns" row-key="key" dense flat :pagination="{ rowsPerPage: 15 }" no-data-label="Немає даних за період" data-testid="revenueTable">
+      <q-table data-guide-id="finance-rep-revenue" :data="revenue.rows || []" :columns="revColumns" row-key="key" dense flat :pagination="{ rowsPerPage: 15 }" no-data-label="Немає даних за період" data-testid="revenueTable">
         <template v-slot:bottom-row>
           <q-tr v-if="revenue.totals" class="text-weight-bold"><q-td>Разом</q-td><q-td class="text-right">{{ revenue.totals.orders }}</q-td><q-td />
             <q-td class="text-right">{{ money(revenue.totals.amount) }}</q-td><q-td class="text-right">{{ money(revenue.totals.payerAmount) }}</q-td><q-td class="text-right">{{ money(revenue.totals.patientAmount) }}</q-td></q-tr>
         </template>
       </q-table>
-      <div v-if="revenue.received" class="q-pa-sm text-caption text-grey-8">
+      <div data-guide-id="finance-rep-received" v-if="revenue.received" class="q-pa-sm text-caption text-grey-8">
         Надійшло в касу за період: готівка {{ money(revenue.received.cash) }}, картка {{ money(revenue.received.card) }}, переказ {{ money(revenue.received.transfer) }}; повернення {{ money(revenue.received.refunds) }}; чисто {{ money(revenue.received.net) }} грн.
       </div>
     </div>
 
     <div class="medlink-card q-mb-sm">
       <div class="section-title q-pa-sm">Дебіторка платників на сьогодні</div>
-      <q-table :data="receivables.rows || []" :columns="rcvColumns" row-key="payerId" dense flat :pagination="{ rowsPerPage: 15 }" no-data-label="Заборгованості платників немає" data-testid="receivablesTable" />
-      <div v-if="receivables.patientDebt" class="q-pa-sm text-caption text-grey-8">
+      <q-table data-guide-id="finance-rep-receivables" :data="receivables.rows || []" :columns="rcvColumns" row-key="payerId" dense flat :pagination="{ rowsPerPage: 15 }" no-data-label="Заборгованості платників немає" data-testid="receivablesTable" />
+      <div data-guide-id="finance-rep-patient-debt" v-if="receivables.patientDebt" class="q-pa-sm text-caption text-grey-8">
         Борг пацієнтів у касі: {{ receivables.patientDebt.orders }} замовлень на {{ money(receivables.patientDebt.amount) }} грн.
       </div>
     </div>
 
     <div class="medlink-card">
       <div class="section-title q-pa-sm">Маржа з урахуванням собівартості зовнішніх досліджень</div>
-      <q-banner v-if="margin.totals" dense class="bg-blue-grey-1 text-blue-grey-10 q-mx-sm" rounded>
+      <q-banner data-guide-id="finance-rep-margin-note" v-if="margin.totals" dense class="bg-blue-grey-1 text-blue-grey-10 q-mx-sm" rounded>
         Вартість реагентів у ЛІС не ведеться й до маржі не входить. Собівартість — за прайсом лабораторій-виконавців.
       </q-banner>
-      <div v-if="margin.totals" class="row q-col-gutter-md q-pa-sm" data-testid="marginTotals">
+      <div data-guide-id="finance-rep-margin-totals" v-if="margin.totals" class="row q-col-gutter-md q-pa-sm" data-testid="marginTotals">
         <div class="col-6 col-md-3"><div class="text-caption text-grey-7">Виручка</div><div class="text-h6">{{ money(margin.totals.revenue) }}</div></div>
         <div class="col-6 col-md-3"><div class="text-caption text-grey-7">Собівартість send-out</div><div class="text-h6">{{ money(margin.totals.sendOutCost) }}</div></div>
         <div class="col-6 col-md-3"><div class="text-caption text-grey-7">Маржа</div><div class="text-h6">{{ money(margin.totals.margin) }}</div></div>
         <div class="col-6 col-md-3"><div class="text-caption text-grey-7">Маржа, %</div><div class="text-h6">{{ margin.totals.marginPct }}</div></div>
       </div>
-      <q-table :data="margin.byService || []" :columns="marginColumns" row-key="code" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Немає даних за період" />
-      <q-table :data="margin.byPerformer || []" :columns="perfColumns" row-key="performerId" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Зовнішніх досліджень за період немає" />
+      <q-table data-guide-id="finance-rep-margin-table" :data="margin.byService || []" :columns="marginColumns" row-key="code" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Немає даних за період" />
+      <q-table data-guide-id="finance-rep-margin-performers" :data="margin.byPerformer || []" :columns="perfColumns" row-key="performerId" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Зовнішніх досліджень за період немає" />
     </div>
   </div>
 </template>

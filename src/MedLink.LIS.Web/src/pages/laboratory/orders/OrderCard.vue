@@ -11,7 +11,7 @@
         <q-badge v-if="order && order.isUrgentCito" color="deep-orange-6" label="CITO" />
       </template>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load"><q-tooltip>Оновити</q-tooltip></q-btn>
-      <span v-if="misLink && misLink.enabled" class="inline-block">
+      <span data-guide-id="order-card-open-mis" v-if="misLink && misLink.enabled" class="inline-block">
         <q-btn outline dense color="primary" icon="open_in_new" label="Відкрити в МІС" :disable="!misLink.available" data-testid="orderOpenMis" @click="openInMis" />
         <q-tooltip v-if="!misLink.available">{{ misLink.reason || 'Немає даних для відкриття в МІС' }}</q-tooltip>
       </span>
@@ -37,14 +37,14 @@
       </q-btn-dropdown>
       <q-btn v-if="canReadResults" outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" @click="$openApiFile($api.orderReportPdfUrl(order.id, reportVariant, reportLang))" />
       <q-btn outline dense color="primary" icon="assignment" label="Направлення" :disable="!order" @click="$openApiFile($api.orderReferralPdfUrl(order.id))" />
-      <q-btn-dropdown outline dense color="grey-8" icon="more_horiz" :disable="!order">
+      <q-btn-dropdown data-guide-id="order-card-more" outline dense color="grey-8" icon="more_horiz" :disable="!order">
         <q-list dense>
           <q-item clickable v-close-popup @click="$openApiFile($api.orderBarcodesPdfUrl(order.id))"><q-item-section avatar><q-icon name="qr_code" /></q-item-section><q-item-section>Аркуш штрихкодів (PDF A4)</q-item-section></q-item>
           <q-item clickable v-close-popup @click="editOpen = true" data-testid="orderEdit"><q-item-section avatar><q-icon name="edit" /></q-item-section><q-item-section>Редагувати замовлення</q-item-section></q-item>
           <q-item v-if="canReroute && movableTests.length" clickable v-close-popup @click="openAnalyzerReroute(null)" data-testid="orderReroute"><q-item-section avatar><q-icon name="alt_route" color="purple-6" /></q-item-section><q-item-section>Перенаправити на інший прилад</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goWorkstation"><q-item-section avatar><q-icon name="fas fa-microscope" /></q-item-section><q-item-section>Відкрити на робочому столі</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goPortal" :disable="!order || !order.patientId"><q-item-section avatar><q-icon name="person" /></q-item-section><q-item-section>Кабінет пацієнта</q-item-section></q-item>
-          <q-item v-if="canIssuePortalLink" clickable v-close-popup @click="copyPortalLink" :disable="!order || !order.patientId" data-testid="orderPortalLink"><q-item-section avatar><q-icon name="link" /></q-item-section><q-item-section>Скопіювати посилання на кабінет для пацієнта</q-item-section></q-item>
+          <q-item data-guide-id="order-portal-link-copy" v-if="canIssuePortalLink" clickable v-close-popup @click="copyPortalLink" :disable="!order || !order.patientId" data-testid="orderPortalLink"><q-item-section avatar><q-icon name="link" /></q-item-section><q-item-section>Скопіювати посилання на кабінет для пацієнта</q-item-section></q-item>
           <q-separator />
           <q-item clickable v-close-popup class="text-negative" @click="deleteOpen = true" data-testid="orderDelete"><q-item-section avatar><q-icon name="delete" color="negative" /></q-item-section><q-item-section>Видалити замовлення</q-item-section></q-item>
         </q-list>
@@ -54,6 +54,11 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div v-if="order">
+      <q-banner v-if="debt > 0 && order.status !== 'CANCELLED'" dense rounded class="bg-orange-2 text-deep-orange-10 q-mb-md" data-testid="orderDebtBanner" data-guide-id="order-debt-banner">
+        <template v-slot:avatar><q-icon name="warning" color="deep-orange-7" /></template>
+        <span v-if="order.releasedWithDebt"><b>Результати видано з боргом: {{ debt | money }}.</b> Нагадайте пацієнту про оплату.</span>
+        <span v-else><b>У пацієнта борг {{ debt | money }}.</b> Видача результатів не блокується — попередьте пацієнта й з'ясуйте оплату.</span>
+      </q-banner>
       <!-- Пацієнт -->
       <div class="medlink-card q-pa-sm q-mb-md" style="border-left: 4px solid #4274A7">
         <div class="row items-center q-col-gutter-md">
@@ -104,7 +109,7 @@
       <!-- Процес + дії -->
       <div class="medlink-card q-mb-md">
         <div class="medlink-card__title">
-          <span><q-icon name="route" class="q-mr-xs" />Процес замовлення</span>
+          <span data-guide-id="order-card-stepper"><q-icon name="route" class="q-mr-xs" />Процес замовлення</span>
           <span class="text-caption text-grey-6">роль: {{ roleLabel }}</span>
         </div>
         <div class="q-pa-sm">
@@ -144,7 +149,7 @@
               </template>
               <template v-slot:body-cell-quality="props">
                 <q-td :props="props">
-                  <q-badge v-if="props.row.isHemolyzed" color="negative" label="Гемоліз" class="q-mr-xs" />
+                  <q-badge data-guide-id="order-rcv-hemolysis" v-if="props.row.isHemolyzed" color="negative" label="Гемоліз" class="q-mr-xs" />
                   <q-badge v-if="props.row.isLipemic" color="warning" text-color="dark" label="Ліпемія" class="q-mr-xs" />
                   <q-badge v-if="props.row.isIcteric" color="warning" text-color="dark" label="Іктер." class="q-mr-xs" />
                   <q-badge v-if="props.row.isClotted" color="negative" label="Згусток" class="q-mr-xs" />
@@ -153,12 +158,12 @@
                 </q-td>
               </template>
               <template v-slot:body-cell-actions="props">
-                <q-td :props="props" class="text-right no-wrap">
+                <q-td data-guide-id="order-card-sample-more" :props="props" class="text-right no-wrap">
                   <q-btn flat dense round size="sm" icon="label" color="grey-8" @click="previewLabel(props.row)"><q-tooltip>Етикетка (перегляд)</q-tooltip></q-btn>
                   <q-btn flat dense round size="sm" icon="print" color="primary" @click="printSampleLabel(props.row.barcode, { patientName, orderNumber: order.orderNumber })"><q-tooltip>Друк етикетки</q-tooltip></q-btn>
                   <q-btn flat dense round size="sm" icon="colorize" color="teal-6" :disable="props.row.status !== 'PENDING'" @click="collectSample(props.row)"><q-tooltip>Забір</q-tooltip></q-btn>
-                  <q-btn flat dense round size="sm" icon="inbox" color="cyan-7" :disable="!['COLLECTED', 'IN_TRANSIT'].includes(props.row.status)" @click="receiveSamples([props.row])"><q-tooltip>Прийняти</q-tooltip></q-btn>
-                  <q-btn flat dense round size="sm" icon="block" color="negative" :disable="['REJECTED', 'DISPOSED'].includes(props.row.status)" @click="rejectSamples([props.row])"><q-tooltip>Відхилити</q-tooltip></q-btn>
+                  <q-btn data-guide-id="order-card-sample-row-receive" flat dense round size="sm" icon="inbox" color="cyan-7" :disable="!['COLLECTED', 'IN_TRANSIT'].includes(props.row.status)" @click="receiveSamples([props.row])"><q-tooltip>Прийняти</q-tooltip></q-btn>
+                  <q-btn data-guide-id="order-card-sample-row-reject" flat dense round size="sm" icon="block" color="negative" :disable="['REJECTED', 'DISPOSED'].includes(props.row.status)" @click="rejectSamples([props.row])"><q-tooltip>Відхилити</q-tooltip></q-btn>
                   <q-btn flat dense round size="sm" icon="biotech" color="teal-7" :to="{ name: 'lab-sample-processing', params: { barcode: props.row.barcode } }"><q-tooltip>Обробка зразка (аліквоти, етапи)</q-tooltip></q-btn>
                   <q-btn flat dense round size="sm" icon="edit" color="primary" @click="editSample(props.row)"><q-tooltip>Картка проби</q-tooltip></q-btn>
                   <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteSample(props.row)"><q-tooltip>Видалити пробу</q-tooltip></q-btn>
@@ -247,7 +252,7 @@
             <template v-slot:body-cell-hash="props"><q-td :props="props"><span class="text-caption">{{ String(props.row.contentHash).slice(0, 12) }}…</span></q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn v-if="props.row.hasPdf" flat dense size="sm" icon="picture_as_pdf" label="PDF" @click="$openApiFile($api.reportArchivePdfUrl(order.id, props.row.versionNo))" />
+                <q-btn data-guide-id="reports-pdf" v-if="props.row.hasPdf" flat dense size="sm" icon="picture_as_pdf" label="PDF" @click="$openApiFile($api.reportArchivePdfUrl(order.id, props.row.versionNo))" />
                 <q-btn flat dense size="sm" icon="content_copy" label="Дублікат" @click="$openApiFile($api.reportDuplicateUrl(order.id, props.row.versionNo))" />
               </q-td>
             </template>
@@ -269,7 +274,12 @@
     <confirm-dialog v-model="deleteSampleOpen" title="Видалити пробу" :message="`Пробу ${activeSample && activeSample.barcode} буде видалено.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDeleteSample" />
     <confirm-dialog v-model="deleteResultOpen" title="Видалити результат" :message="`Запис результату ${activeRow.testCode} буде видалено; тест повернеться у статус PENDING.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDeleteResult" />
     <confirm-dialog v-model="rejectResultOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doRejectResult" />
-    <confirm-dialog v-model="releaseOpen" title="Видати результати" message="Усі тести мають бути VERIFIED/AUTO_VERIFIED. Пацієнт отримає сповіщення, бланк отримає QR верифікації." ok-label="Видати" color="positive" icon="verified" @confirm="doRelease" />
+    <confirm-dialog v-model="releaseOpen" title="Видати результати" message="Усі тести мають бути VERIFIED/AUTO_VERIFIED. Пацієнт отримає сповіщення, бланк отримає QR верифікації." ok-label="Видати" color="positive" icon="verified" @confirm="doRelease">
+      <q-banner v-if="debt > 0" dense rounded class="bg-orange-2 text-deep-orange-10 q-mt-sm" data-testid="releaseDebtWarning">
+        <template v-slot:avatar><q-icon name="warning" color="deep-orange-7" /></template>
+        У пацієнта борг {{ debt | money }}. Видача не блокується, але пацієнта слід попередити.
+      </q-banner>
+    </confirm-dialog>
 
     <q-dialog v-model="arOpen">
       <q-card style="width: 480px; max-width: 96vw" data-testid="rerouteDialog">
@@ -279,7 +289,7 @@
         <q-card-section class="q-gutter-sm">
           <div class="text-caption text-grey-7">{{ arTest ? `Показник: ${arTest.testName || arTest.testCode}` : 'Усі показники направлення, що чекають на виконання' }}</div>
           <q-select v-model="arAnalyzerId" outlined dense emit-value map-options :options="arOptions" label="Прилад *" :loading="arLoading" data-testid="rerouteAnalyzer" />
-          <q-input v-model="arReason" outlined dense autogrow label="Причина *" data-testid="rerouteReason" />
+          <q-input data-guide-id="order-cancel-reason" v-model="arReason" outlined dense autogrow label="Причина *" data-testid="rerouteReason" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
@@ -411,6 +421,7 @@ export default {
     };
   },
   computed: {
+    debt () { return this.order ? Number(this.order.patientDebt) || 0 : 0; },
     samples () { return (this.order && this.order.samples) || []; },
     tests () { return (this.order && this.order.tests) || []; },
     patientName () { return this.order ? (patientDisplay(this.order.patient) !== '—' ? patientDisplay(this.order.patient) : (this.order.patientName || '—')) : ''; },
@@ -487,7 +498,7 @@ export default {
       if (!this.order) return;
       this.auditLoading = true;
       try {
-        const res = await this.$api.audit({ entity: 'LabOrder', entityId: this.order.id, pageSize: 200 });
+        const res = await this.$api.audit({ entity: 'lab_order', entityId: this.order.id, pageSize: 200 });
         this.audit = this.asList(res).sort((a, b) => new Date(b.at) - new Date(a.at));
       } catch (e) {
         this.audit = [];

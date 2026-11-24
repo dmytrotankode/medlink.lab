@@ -84,7 +84,7 @@
               <q-markup-table dense flat>
                 <thead><tr><th class="text-left">Тип</th><th>Пріор.</th><th class="text-left">Назва</th><th>Стать</th><th>Вік</th><th class="text-left">Умова</th><th>Норма</th><th>Критичні</th><th class="text-left">Текст</th><th>Прилад</th><th /></tr></thead>
                 <tbody>
-                  <tr v-for="l in group.layers" :key="l.id" :class="{ 'text-grey-5': l.isActive === false }" :data-testid="`layer-${l.id}`">
+                  <tr data-guide-id="norms-layer" v-for="l in group.layers" :key="l.id" :class="{ 'text-grey-5': l.isActive === false }" :data-testid="`layer-${l.id}`">
                     <td><q-badge :color="layerColor(l.layerType)" :label="layerLabel(l.layerType)" /></td>
                     <td class="text-center">{{ l.priorityOrder }}</td>
                     <td>{{ l.normName }}</td>

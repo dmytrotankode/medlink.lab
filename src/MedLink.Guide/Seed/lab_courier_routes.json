@@ -1,0 +1,757 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "courier-routes",
+      "caption": "Преаналітика: маршрути кур'єра та рулонні штрихкоди",
+      "icon": "alt_route",
+      "sortOrder": 186
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.courier.route-create",
+      "folderCode": "courier-routes",
+      "caption": "Створення маршруту кур'єра",
+      "description": "Маршрут — це список підрозділів із плановим часом прибуття. За ним система знаходить пропущені та позачергові контрольні точки й запізнення.",
+      "icon": "alt_route",
+      "startRoute": "/laboratory/courier-routes",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "requiredModule": "preanalytics",
+      "tags": [
+        "логістика",
+        "маршрут"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Новий маршрут",
+          "body": "Натисніть «Новий маршрут».",
+          "transcript": "Новий маршрут. Натисніть «Новий маршрут».",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-route-add",
+            "caption": "Кнопка «Новий маршрут»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-route-add\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Код і назва",
+          "body": "Вкажіть короткий код маршруту та його назву.",
+          "transcript": "Код і назва. Вкажіть короткий код маршруту та його назву.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-route-code",
+            "caption": "Код маршруту",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-route-code\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Пункти маршруту",
+          "body": "Додайте пункти за порядком руху кур'єра.",
+          "transcript": "Пункти маршруту. Додайте пункти за порядком руху кур'єра.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-route-point-add",
+            "caption": "Кнопка «Додати пункт»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-route-point-add\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Плановий час",
+          "body": "Для кожного пункту за потреби вкажіть плановий час прибуття у хвилинах від відправлення. Запізнення понад 15 хвилин потрапить у звіт порушень.",
+          "transcript": "Плановий час. Для кожного пункту за потреби вкажіть плановий час прибуття у хвилинах від відправлення. Запізнення понад 15 хвилин потрапить у звіт порушень.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-route-point-offset",
+            "caption": "Плановий час пункту",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-route-point-offset\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Час у дорозі",
+          "body": "Допустимий час у дорозі від відправлення до приймання. Порожньо — береться значення з налаштувань клініки.",
+          "transcript": "Час у дорозі. Допустимий час у дорозі від відправлення до приймання. Порожньо — береться значення з налаштувань клініки.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-route-transit",
+            "caption": "Допустимий час у дорозі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-route-transit\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Збереження",
+          "body": "Збережіть маршрут.",
+          "transcript": "Збереження. Збережіть маршрут.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-route-save",
+            "caption": "Кнопка «Зберегти»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-route-save\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 60
+        }
+      ]
+    },
+    {
+      "code": "lab.courier.checkpoints",
+      "folderCode": "courier-routes",
+      "caption": "Контрольні точки маршруту",
+      "description": "Кур'єр відскановує контрольні точки в дорозі; система рахує час у дорозі та показує порушення одразу.",
+      "icon": "alt_route",
+      "startRoute": "/laboratory/courier-routes",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LOGISTICS_COURIER",
+        "PHLEBOTOMIST",
+        "LAB_TECHNICIAN",
+        "LAB_DOCTOR"
+      ],
+      "requiredModule": "preanalytics",
+      "tags": [
+        "логістика",
+        "кур'єр"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Контрольні точки»",
+          "body": "Відкрийте вкладку «Контрольні точки».",
+          "transcript": "Вкладка «Контрольні точки». Відкрийте вкладку «Контрольні точки».",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-tab-track",
+            "caption": "Вкладка «Контрольні точки»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-tab-track\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "select",
+          "title": "Маршрутний лист",
+          "body": "Оберіть відправлений маршрутний лист.",
+          "transcript": "Маршрутний лист. Оберіть відправлений маршрутний лист.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-manifest-select",
+            "caption": "Вибір маршрутного листа",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-manifest-select\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "select",
+          "title": "Маршрут",
+          "body": "Призначте маршрут, за яким їде лист (за потреби).",
+          "transcript": "Маршрут. Призначте маршрут, за яким їде лист (за потреби).",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-manifest-route",
+            "caption": "Вибір маршруту",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-manifest-route\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "select",
+          "title": "Підрозділ",
+          "body": "Оберіть підрозділ, у якому кур'єр зараз.",
+          "transcript": "Підрозділ. Оберіть підрозділ, у якому кур'єр зараз.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-cp-department",
+            "caption": "Підрозділ контрольної точки",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-cp-department\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Фіксація точки",
+          "body": "Натисніть «Зафіксувати»: час і виконавець запишуться автоматично.",
+          "transcript": "Фіксація точки. Натисніть «Зафіксувати»: час і виконавець запишуться автоматично.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-cp-scan",
+            "caption": "Кнопка «Зафіксувати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-cp-scan\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.courier.violations-report",
+      "folderCode": "courier-routes",
+      "caption": "Звіт порушень маршрутів і відбраковка",
+      "description": "Звіт показує перевищення часу в дорозі, пропущені та позачергові точки, запізнення й порушення холодового ланцюга; окрема вкладка — статистика відбраковки.",
+      "icon": "alt_route",
+      "startRoute": "/laboratory/courier-routes",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "requiredModule": "preanalytics",
+      "tags": [
+        "логістика",
+        "звіт",
+        "відбраковка"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Порушення»",
+          "body": "Відкрийте вкладку «Порушення».",
+          "transcript": "Вкладка «Порушення». Відкрийте вкладку «Порушення».",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-tab-report",
+            "caption": "Вкладка «Порушення»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-tab-report\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Період",
+          "body": "Оберіть період звіту.",
+          "transcript": "Період. Оберіть період звіту.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-report-from",
+            "caption": "Початок періоду",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-report-from\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Таблиця порушень",
+          "body": "Для кожного маршрутного листа показано час у дорозі та перелік порушень із поясненням.",
+          "transcript": "Таблиця порушень. Для кожного маршрутного листа показано час у дорозі та перелік порушень із поясненням.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-report-table",
+            "caption": "Таблиця порушень",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-report-table\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Відбраковка»",
+          "body": "Перейдіть на вкладку «Відбраковка».",
+          "transcript": "Вкладка «Відбраковка». Перейдіть на вкладку «Відбраковка».",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-tab-rejections",
+            "caption": "Вкладка «Відбраковка»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-tab-rejections\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "За причинами",
+          "body": "Скільки проб відбраковано і з яких причин.",
+          "transcript": "За причинами. Скільки проб відбраковано і з яких причин.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-rej-reasons",
+            "caption": "Відбраковка за причинами",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-rej-reasons\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "info",
+          "title": "За медсестрами",
+          "body": "Частка відбракованих проб серед забраних кожною медсестрою.",
+          "transcript": "За медсестрами. Частка відбракованих проб серед забраних кожною медсестрою.",
+          "route": "/laboratory/courier-routes",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.courier-rej-nurses",
+            "caption": "Відбраковка за медсестрами",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"courier-rej-nurses\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 60
+        }
+      ]
+    },
+    {
+      "code": "lab.settings.preanalytics",
+      "folderCode": "courier-routes",
+      "caption": "Розширена преаналітика: рулонні штрихкоди та маршрути",
+      "description": "Типово вимкнено. Вмикається для лабораторій, що працюють з попередньо надрукованими рулонами штрихкодів і веде маршрути кур'єрів.",
+      "icon": "alt_route",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "преаналітика"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Модуль преаналітики",
+          "body": "Увімкніть модуль «Рулонні штрихкоди, схема ідентифікації, маршрути кур'єра».",
+          "transcript": "Модуль преаналітики. Увімкніть модуль «Рулонні штрихкоди, схема ідентифікації, маршрути кур'єра».",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings-module-preanalytics-toggle",
+            "caption": "Перемикач модуля преаналітики",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-preanalytics-toggle\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "select",
+          "title": "Схема ідентифікації",
+          "body": "Оберіть схему: унікальний штрихкод на пробірку (типово) або штрихкод замовлення + суфікс пробірки. Друга схема потребує «довгого штрихкоду».",
+          "transcript": "Схема ідентифікації. Оберіть схему: унікальний штрихкод на пробірку (типово) або штрихкод замовлення + суфікс пробірки. Друга схема потребує «довгого штрихкоду».",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings-id-scheme-select",
+            "caption": "Схема ідентифікації проб",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-id-scheme-select\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Режим рулонних кодів",
+          "body": "Увімкніть, якщо забір має бути можливим лише з відсканованим рулонним штрихкодом.",
+          "transcript": "Режим рулонних кодів. Увімкніть, якщо забір має бути можливим лише з відсканованим рулонним штрихкодом.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings-preprinted-toggle",
+            "caption": "Перемикач режиму рулонних штрихкодів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-preprinted-toggle\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "input",
+          "title": "Час у дорозі",
+          "body": "Допустимий час у дорозі для маніфестів без власного маршруту.",
+          "transcript": "Час у дорозі. Допустимий час у дорозі для маніфестів без власного маршруту.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings-courier-transit-input",
+            "caption": "Допустимий час у дорозі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-courier-transit-input\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.preanalytics.roll-barcode",
+      "folderCode": "courier-routes",
+      "caption": "Забір із рулонним штрихкодом",
+      "description": "Під час забору відскануйте готову наклейку з рулону — її код прив'язується до пробірки й далі діє як штрихкод проби.",
+      "icon": "alt_route",
+      "startRoute": "/laboratory/phlebotomy",
+      "requiredRoles": [
+        "PHLEBOTOMIST",
+        "LAB_ADMIN",
+        "REGISTRAR"
+      ],
+      "requiredModule": "preanalytics",
+      "tags": [
+        "забір",
+        "штрихкод"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Забрати",
+          "body": "Відкрийте вікно забору.",
+          "transcript": "Забрати. Відкрийте вікно забору.",
+          "route": "/laboratory/phlebotomy",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.phlebotomy-collect-btn",
+            "caption": "Кнопка «Забрати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"phlebotomy-collect-btn\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Рулонний штрихкод",
+          "body": "Відскануйте штрихкод наклейки. Код має бути унікальним серед усіх проб.",
+          "transcript": "Рулонний штрихкод. Відскануйте штрихкод наклейки. Код має бути унікальним серед усіх проб.",
+          "route": "/laboratory/phlebotomy",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.collect-roll-barcode-input",
+            "caption": "Рулонний штрихкод пробірки",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"collect-roll-barcode-input\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        }
+      ]
+    }
+  ]
+}

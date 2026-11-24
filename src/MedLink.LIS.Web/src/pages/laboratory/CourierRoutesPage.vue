@@ -5,17 +5,17 @@
     </page-header>
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary" @input="reload">
-      <q-tab v-if="canRead" name="routes" icon="alt_route" label="Маршрути" data-testid="tab-routes" />
-      <q-tab v-if="canTrack" name="track" icon="qr_code_scanner" label="Контрольні точки" data-testid="tab-track" />
-      <q-tab v-if="canRead" name="report" icon="report_problem" label="Порушення" data-testid="tab-report" />
-      <q-tab v-if="canRead" name="rejections" icon="block" label="Відбраковка" data-testid="tab-rejections" />
+      <q-tab data-guide-id="courier-tab-routes" v-if="canRead" name="routes" icon="alt_route" label="Маршрути" data-testid="tab-routes" />
+      <q-tab data-guide-id="courier-tab-track" v-if="canTrack" name="track" icon="qr_code_scanner" label="Контрольні точки" data-testid="tab-track" />
+      <q-tab data-guide-id="courier-tab-report" v-if="canRead" name="report" icon="report_problem" label="Порушення" data-testid="tab-report" />
+      <q-tab data-guide-id="courier-tab-rejections" v-if="canRead" name="rejections" icon="block" label="Відбраковка" data-testid="tab-rejections" />
     </q-tabs>
 
     <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
       <q-tab-panel name="routes" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row items-center">
           <div class="col text-caption text-grey-7">Маршрут — впорядкований список підрозділів із плановим часом прибуття від відправлення. Маніфест, прив'язаний до маршруту, перевіряється на пропущені та позачергові точки й запізнення.</div>
-          <q-btn unelevated dense color="primary" icon="add" label="Новий маршрут" :disable="!canCreate" data-testid="routeAdd" @click="openRoute()" />
+          <q-btn data-guide-id="courier-route-add" unelevated dense color="primary" icon="add" label="Новий маршрут" :disable="!canCreate" data-testid="routeAdd" @click="openRoute()" />
         </div>
         <div class="medlink-card">
           <q-table :data="routes" :columns="routeColumns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Маршрутів ще немає" data-testid="routesTable">
@@ -23,8 +23,8 @@
             <template v-slot:body-cell-isActive="props"><q-td :props="props"><q-chip dense square :color="props.row.isActive ? 'green-1' : 'grey-3'">{{ props.row.isActive ? 'Діє' : 'Вимкнено' }}</q-chip></q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn flat dense round size="sm" icon="edit" color="primary" aria-label="Редагувати маршрут" :disable="!canUpdate" @click="openRoute(props.row)"><q-tooltip>Редагувати</q-tooltip></q-btn>
-                <q-btn flat dense round size="sm" icon="delete" color="negative" aria-label="Видалити маршрут" :disable="!canDelete" @click="askDelete(props.row)"><q-tooltip>Видалити (за наявності маніфестів — вимкнути)</q-tooltip></q-btn>
+                <q-btn data-guide-id="courier-route-edit" flat dense round size="sm" icon="edit" color="primary" aria-label="Редагувати маршрут" :disable="!canUpdate" @click="openRoute(props.row)"><q-tooltip>Редагувати</q-tooltip></q-btn>
+                <q-btn data-guide-id="courier-route-delete" flat dense round size="sm" icon="delete" color="negative" aria-label="Видалити маршрут" :disable="!canDelete" @click="askDelete(props.row)"><q-tooltip>Видалити (за наявності маніфестів — вимкнути)</q-tooltip></q-btn>
               </q-td>
             </template>
           </q-table>
@@ -33,21 +33,21 @@
 
       <q-tab-panel name="track" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-12 col-md-5"><q-select v-model="manifestId" :options="manifestOptions" emit-value map-options dense outlined label="Маршрутний лист (відправлений)" data-testid="trackManifest" @input="loadTrack" /></div>
-          <div class="col-12 col-md-4"><q-select v-model="trackRouteId" :options="routeOptions" emit-value map-options clearable dense outlined label="Маршрут" :disable="!manifestId || !canAssign" data-testid="trackRoute" @input="assignRoute" /></div>
+          <div class="col-12 col-md-5"><q-select data-guide-id="courier-manifest-select" v-model="manifestId" :options="manifestOptions" emit-value map-options dense outlined label="Маршрутний лист (відправлений)" data-testid="trackManifest" @input="loadTrack" /></div>
+          <div class="col-12 col-md-4"><q-select data-guide-id="courier-manifest-route" v-model="trackRouteId" :options="routeOptions" emit-value map-options clearable dense outlined label="Маршрут" :disable="!manifestId || !canAssign" data-testid="trackRoute" @input="assignRoute" /></div>
           <div class="col-12 col-md-3 text-caption text-grey-7">Час у дорозі: <b>{{ track && track.transitMinutes != null ? track.transitMinutes + ' хв' : '—' }}</b> (допустимо {{ track ? track.maxTransitMinutes : '—' }} хв)</div>
         </div>
         <div v-if="manifestId" class="medlink-card q-pa-sm q-mb-sm">
           <div class="row q-col-gutter-sm items-center">
-            <div class="col-12 col-md-4"><q-select v-model="cp.departmentId" :options="depOptions" emit-value map-options dense outlined label="Підрозділ (контрольна точка)" data-testid="cpDepartment" /></div>
-            <div class="col-6 col-md-2"><q-select v-model="cp.kind" :options="kindOptions" emit-value map-options dense outlined label="Тип" /></div>
-            <div class="col-6 col-md-2"><q-input v-model="cp.temperature" dense outlined label="t°, °C" /></div>
+            <div class="col-12 col-md-4"><q-select data-guide-id="courier-cp-department" v-model="cp.departmentId" :options="depOptions" emit-value map-options dense outlined label="Підрозділ (контрольна точка)" data-testid="cpDepartment" /></div>
+            <div class="col-6 col-md-2"><q-select data-guide-id="courier-cp-kind" v-model="cp.kind" :options="kindOptions" emit-value map-options dense outlined label="Тип" /></div>
+            <div class="col-6 col-md-2"><q-input data-guide-id="courier-cp-temp" v-model="cp.temperature" dense outlined label="t°, °C" /></div>
             <div class="col-12 col-md-2"><q-input v-model="cp.note" dense outlined label="Примітка" /></div>
-            <div class="col-12 col-md-2 text-right"><q-btn unelevated color="primary" icon="qr_code_scanner" label="Зафіксувати" :disable="!cp.departmentId || !canScan" :loading="saving" data-testid="cpScan" @click="scan" /></div>
+            <div class="col-12 col-md-2 text-right"><q-btn data-guide-id="courier-cp-scan" unelevated color="primary" icon="qr_code_scanner" label="Зафіксувати" :disable="!cp.departmentId || !canScan" :loading="saving" data-testid="cpScan" @click="scan" /></div>
           </div>
         </div>
         <div v-if="track" class="medlink-card">
-          <q-banner v-for="v in track.violations" :key="v.code + v.detail" dense class="bg-orange-1 text-deep-orange-9"><template v-slot:avatar><q-icon name="warning" color="deep-orange" /></template>{{ v.label }}: {{ v.detail }}</q-banner>
+          <q-banner data-guide-id="courier-track-violation" v-for="v in track.violations" :key="v.code + v.detail" dense class="bg-orange-1 text-deep-orange-9"><template v-slot:avatar><q-icon name="warning" color="deep-orange" /></template>{{ v.label }}: {{ v.detail }}</q-banner>
           <q-table :data="track.checkpoints" :columns="cpColumns" row-key="id" dense flat hide-bottom :pagination="{ rowsPerPage: 0 }" no-data-label="Контрольних точок ще не відскановано" data-testid="checkpointsTable">
             <template v-slot:body-cell-scannedAt="props"><q-td :props="props">{{ formatDateTime(props.row.scannedAt) }}</q-td></template>
             <template v-slot:body-cell-kind="props"><q-td :props="props">{{ kindLabel(props.row.kind) }}</q-td></template>
@@ -57,17 +57,17 @@
 
       <q-tab-panel name="report" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-6 col-md-2"><q-input v-model="filter.from" type="date" dense outlined label="З" @input="loadReport" /></div>
+          <div class="col-6 col-md-2"><q-input data-guide-id="courier-report-from" v-model="filter.from" type="date" dense outlined label="З" @input="loadReport" /></div>
           <div class="col-6 col-md-2"><q-input v-model="filter.to" type="date" dense outlined label="По" @input="loadReport" /></div>
-          <div class="col-12 col-md-4"><q-select v-model="filter.routeId" :options="routeOptions" emit-value map-options clearable dense outlined label="Маршрут" @input="loadReport" /></div>
-          <div class="col-12 col-md-4"><q-toggle v-model="filter.onlyViolations" label="Лише з порушеннями" @input="loadReport" /></div>
+          <div class="col-12 col-md-4"><q-select data-guide-id="courier-report-route" v-model="filter.routeId" :options="routeOptions" emit-value map-options clearable dense outlined label="Маршрут" @input="loadReport" /></div>
+          <div class="col-12 col-md-4"><q-toggle data-guide-id="courier-report-only" v-model="filter.onlyViolations" label="Лише з порушеннями" @input="loadReport" /></div>
         </div>
         <div v-if="report" class="medlink-card q-pa-sm q-mb-sm text-caption" data-testid="reportSummary">
           Маршрутних листів: <b>{{ report.manifests }}</b> · з порушеннями: <b>{{ report.withViolations }}</b> · середній час у дорозі: <b>{{ report.avgTransitMinutes != null ? report.avgTransitMinutes + ' хв' : '—' }}</b> · найдовший: <b>{{ report.maxTransitMinutes != null ? report.maxTransitMinutes + ' хв' : '—' }}</b>
           <q-chip v-for="c in report.byCode" :key="c.code" dense square color="orange-1" class="q-ml-sm">{{ c.label }}: {{ c.count }}</q-chip>
         </div>
         <div class="medlink-card">
-          <q-table :data="reportItems" :columns="reportColumns" row-key="manifestId" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Порушень за період немає" data-testid="reportTable">
+          <q-table data-guide-id="courier-report-table" :data="reportItems" :columns="reportColumns" row-key="manifestId" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Порушень за період немає" data-testid="reportTable">
             <template v-slot:body-cell-dispatchedAt="props"><q-td :props="props">{{ formatDateTime(props.row.dispatchedAt) }}</q-td></template>
             <template v-slot:body-cell-violations="props"><q-td :props="props"><div v-for="v in props.row.violations" :key="v.code + v.detail" class="text-caption"><b>{{ v.label }}.</b> {{ v.detail }}</div><span v-if="!props.row.violations.length" class="text-grey-6">—</span></q-td></template>
           </q-table>
@@ -76,19 +76,19 @@
 
       <q-tab-panel name="rejections" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-6 col-md-2"><q-input v-model="filter.from" type="date" dense outlined label="З" @input="loadRejections" /></div>
+          <div class="col-6 col-md-2"><q-input data-guide-id="courier-rej-from" v-model="filter.from" type="date" dense outlined label="З" @input="loadRejections" /></div>
           <div class="col-6 col-md-2"><q-input v-model="filter.to" type="date" dense outlined label="По" @input="loadRejections" /></div>
           <div v-if="rejections" class="col-12 col-md-8 text-caption" data-testid="rejSummary">Проб: <b>{{ rejections.samples }}</b> · відбраковано: <b>{{ rejections.rejected }}</b> ({{ rejections.rate }}%)</div>
         </div>
         <div v-if="rejections" class="row q-col-gutter-sm">
           <div class="col-12 col-md-4"><div class="medlink-card">
-            <q-table title="За причинами" :data="rejections.byReason" :columns="reasonColumns" row-key="name" dense flat hide-bottom :pagination="{ rowsPerPage: 0 }" no-data-label="Відбракованих проб немає" />
+            <q-table data-guide-id="courier-rej-reasons" title="За причинами" :data="rejections.byReason" :columns="reasonColumns" row-key="name" dense flat hide-bottom :pagination="{ rowsPerPage: 0 }" no-data-label="Відбракованих проб немає" />
           </div></div>
           <div class="col-12 col-md-4"><div class="medlink-card">
-            <q-table title="За підрозділами" :data="rejections.byDepartment" :columns="depColumns" row-key="name" dense flat hide-bottom :pagination="{ rowsPerPage: 0 }" no-data-label="Відбракованих проб немає" />
+            <q-table data-guide-id="courier-rej-departments" title="За підрозділами" :data="rejections.byDepartment" :columns="depColumns" row-key="name" dense flat hide-bottom :pagination="{ rowsPerPage: 0 }" no-data-label="Відбракованих проб немає" />
           </div></div>
           <div class="col-12 col-md-4"><div class="medlink-card">
-            <q-table title="За медсестрами" :data="rejections.byNurse" :columns="nurseColumns" row-key="employeeId" dense flat hide-bottom :pagination="{ rowsPerPage: 0 }" no-data-label="Відбракованих проб немає" />
+            <q-table data-guide-id="courier-rej-nurses" title="За медсестрами" :data="rejections.byNurse" :columns="nurseColumns" row-key="employeeId" dense flat hide-bottom :pagination="{ rowsPerPage: 0 }" no-data-label="Відбракованих проб немає" />
           </div></div>
         </div>
       </q-tab-panel>
@@ -98,24 +98,24 @@
       <q-card style="min-width: 640px; max-width: 96vw" data-testid="routeDialog">
         <q-card-section class="text-subtitle1 text-weight-bold">{{ form.id ? 'Маршрут ' + form.code : 'Новий маршрут' }}</q-card-section>
         <q-card-section class="row q-col-gutter-sm">
-          <div class="col-4"><q-input v-model="form.code" dense outlined label="Код *" :disable="!!form.id" data-testid="routeCode" /></div>
-          <div class="col-8"><q-input v-model="form.name" dense outlined label="Назва *" data-testid="routeName" /></div>
+          <div class="col-4"><q-input data-guide-id="courier-route-code" v-model="form.code" dense outlined label="Код *" :disable="!!form.id" data-testid="routeCode" /></div>
+          <div class="col-8"><q-input data-guide-id="courier-route-name" v-model="form.name" dense outlined label="Назва *" data-testid="routeName" /></div>
           <div class="col-5"><q-input v-model="form.courierName" dense outlined label="Кур'єр" /></div>
           <div class="col-4"><q-input v-model="form.courierPhone" dense outlined label="Телефон" /></div>
-          <div class="col-3"><q-input v-model.number="form.maxTransitMinutes" dense outlined type="number" label="Макс. у дорозі, хв" hint="Порожньо — з налаштувань" /></div>
+          <div class="col-3"><q-input data-guide-id="courier-route-transit" v-model.number="form.maxTransitMinutes" dense outlined type="number" label="Макс. у дорозі, хв" hint="Порожньо — з налаштувань" /></div>
           <div class="col-12 text-caption text-grey-8 q-mt-sm">Пункти маршруту за порядком:</div>
           <div v-for="(p, i) in form.points" :key="i" class="col-12 row q-col-gutter-sm items-center">
             <div class="col-1 text-center text-weight-bold">{{ i + 1 }}</div>
-            <div class="col-7"><q-select v-model="p.departmentId" :options="depOptions" emit-value map-options dense outlined label="Підрозділ" /></div>
-            <div class="col-3"><q-input v-model.number="p.plannedOffsetMinutes" dense outlined type="number" label="План, хв" /></div>
+            <div class="col-7"><q-select data-guide-id="courier-route-point-dep" v-model="p.departmentId" :options="depOptions" emit-value map-options dense outlined label="Підрозділ" /></div>
+            <div class="col-3"><q-input data-guide-id="courier-route-point-offset" v-model.number="p.plannedOffsetMinutes" dense outlined type="number" label="План, хв" /></div>
             <div class="col-1"><q-btn flat dense round icon="close" color="negative" aria-label="Прибрати пункт" @click="form.points.splice(i, 1)" /></div>
           </div>
-          <div class="col-12"><q-btn flat dense color="primary" icon="add" label="Додати пункт" data-testid="routePointAdd" @click="form.points.push({ departmentId: null, plannedOffsetMinutes: null })" /></div>
+          <div class="col-12"><q-btn data-guide-id="courier-route-point-add" flat dense color="primary" icon="add" label="Додати пункт" data-testid="routePointAdd" @click="form.points.push({ departmentId: null, plannedOffsetMinutes: null })" /></div>
           <div v-if="form.id" class="col-12"><q-toggle v-model="form.isActive" label="Маршрут діє" /></div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" icon="check" label="Зберегти" :disable="!form.code || !form.name" :loading="saving" data-testid="routeSave" @click="saveRoute" />
+          <q-btn data-guide-id="courier-route-save" unelevated color="primary" icon="check" label="Зберегти" :disable="!form.code || !form.name" :loading="saving" data-testid="routeSave" @click="saveRoute" />
         </q-card-actions>
       </q-card>
     </q-dialog>

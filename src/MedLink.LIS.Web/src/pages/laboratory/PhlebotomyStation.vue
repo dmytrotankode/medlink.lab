@@ -63,13 +63,13 @@
               <div class="text-caption text-grey-7">Усі пробірки замовлення в порядку забору</div>
               <tube-plan-list :items="orderTubePlan" :active-key="sample.id" />
             </div>
-            <div class="row q-gutter-sm q-mt-md">
-              <q-btn color="teal-6" icon="colorize" label="Забір за чек-листом" :disable="sample.status !== 'PENDING'" data-testid="collectBtn" @click="collectOpen = true" />
+            <div data-guide-id="phlebotomy-more" class="row q-gutter-sm q-mt-md">
+              <q-btn data-guide-id="phlebotomy-collect-btn" color="teal-6" icon="colorize" label="Забір за чек-листом" :disable="sample.status !== 'PENDING'" data-testid="collectBtn" @click="collectOpen = true" />
               <q-btn color="primary" icon="print" label="Друк етикетки" data-testid="printLabelAgent" @click="printSampleLabel(sample.barcode, { patientName, orderNumber: order.orderNumber })" />
               <q-btn outline color="primary" icon="label" label="Етикетка" @click="showLabel(sample.barcode)" />
-              <q-btn outline color="grey-8" icon="edit" label="Картка" @click="editSample(sample)" />
-              <q-btn outline color="teal-7" icon="biotech" label="Обробка зразка" :to="{ name: 'lab-sample-processing', params: { barcode: sample.barcode } }" />
-              <q-btn flat color="negative" icon="block" label="Відхилити" @click="rejectOpen = true" />
+              <q-btn data-guide-id="phlebotomy-card-btn" outline color="grey-8" icon="edit" label="Картка" @click="editSample(sample)" />
+              <q-btn data-guide-id="phlebotomy-proc-btn" outline color="teal-7" icon="biotech" label="Обробка зразка" :to="{ name: 'lab-sample-processing', params: { barcode: sample.barcode } }" />
+              <q-btn data-guide-id="phlebotomy-reject-btn" flat color="negative" icon="block" label="Відхилити" @click="rejectOpen = true" />
             </div>
             <div v-if="sample.status !== 'PENDING'" class="text-caption text-grey-7 q-mt-sm"><q-icon name="info" /> Проба вже у статусі «{{ sample.status }}» — забір недоступний.</div>
           </div>
@@ -80,11 +80,11 @@
 
         <!-- Етикетка -->
         <div v-if="label" class="medlink-card q-pa-md" data-testid="labelPreview">
-          <div class="section-title">Етикетка 40×25 мм (Code128 з API)</div>
+          <div data-guide-id="phlebotomy-label-btn" class="section-title">Етикетка 40×25 мм (Code128 з API)</div>
           <label-sticker :label="label" />
           <div class="row justify-center q-gutter-sm q-mt-sm">
             <q-btn dense color="primary" icon="print" label="Друк етикетки" :disable="!label.zpl" @click="printLabelsViaAgent([label])" />
-            <q-btn dense outline color="primary" icon="content_copy" label="ZPL" :disable="!label.zpl" @click="copyZpl" />
+            <q-btn data-testid="labelCopyZpl" dense outline color="primary" icon="content_copy" label="ZPL" :disable="!label.zpl" @click="copyZpl" />
             <q-btn dense outline color="grey-8" icon="open_in_full" label="Перегляд / SVG" @click="labelsOpen = true" />
           </div>
         </div>
@@ -94,11 +94,11 @@
       <div class="col-12 col-lg-7">
         <div class="medlink-card">
           <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8">
-            <q-tab name="pending" :label="`Очікують забору (${pending.length})`" icon="hourglass_empty" />
-            <q-tab name="collected" :label="`Забрано сьогодні (${collectedToday.length})`" icon="colorize" />
+            <q-tab data-guide-id="phlebotomy-tab-pending" name="pending" :label="`Очікують забору (${pending.length})`" icon="hourglass_empty" />
+            <q-tab data-guide-id="phlebotomy-tab-collected" name="collected" :label="`Забрано сьогодні (${collectedToday.length})`" icon="colorize" />
           </q-tabs>
           <q-separator />
-          <q-table
+          <q-table data-guide-id="phlebotomy-samples-table"
             :data="tab === 'pending' ? pending : collectedToday"
             :columns="columns"
             row-key="id"

@@ -1,13 +1,13 @@
 <template>
   <div data-testid="referralJournal">
     <page-header title="Журнал направлень" icon="fas fa-clipboard-list" subtitle="Облік направлень за типами: е-направлення ЕСОЗ, паперові, внутрішні, клініки-партнери, самозвернення" :breadcrumbs="[{ label: 'Журнал направлень' }]">
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
+      <q-btn data-guide-id="referrals-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="row q-col-gutter-sm q-mb-md">
       <div v-for="s in summary" :key="s.type" class="col-6 col-md">
-        <div class="medlink-card q-pa-sm cursor-pointer" :class="filter.type === s.type ? 'bg-blue-1' : ''" @click="filter.type = filter.type === s.type ? null : s.type">
+        <div data-guide-id="referrals-summary" class="medlink-card q-pa-sm cursor-pointer" :class="filter.type === s.type ? 'bg-blue-1' : ''" @click="filter.type = filter.type === s.type ? null : s.type">
           <div class="text-caption text-grey-7">{{ s.name }}</div>
           <div class="text-h6">{{ s.count }}</div>
           <div class="text-caption text-grey-6">{{ s.amount | money }}</div>
@@ -17,11 +17,11 @@
 
     <div class="medlink-card q-pa-sm">
       <div class="row q-col-gutter-sm q-mb-sm">
-        <div class="col-6 col-md-2"><q-input v-model="filter.from" outlined dense type="date" stack-label label="З" /></div>
-        <div class="col-6 col-md-2"><q-input v-model="filter.to" outlined dense type="date" stack-label label="По" /></div>
-        <div class="col-12 col-md-5"><q-input v-model="filter.search" outlined dense clearable label="Пошук: № направлення, замовлення, пацієнт, направник" debounce="400" /></div>
+        <div class="col-6 col-md-2"><q-input data-guide-id="referrals-from" v-model="filter.from" outlined dense type="date" stack-label label="З" /></div>
+        <div class="col-6 col-md-2"><q-input data-guide-id="referrals-to" v-model="filter.to" outlined dense type="date" stack-label label="По" /></div>
+        <div class="col-12 col-md-5"><q-input data-guide-id="referrals-search" v-model="filter.search" outlined dense clearable label="Пошук: № направлення, замовлення, пацієнт, направник" debounce="400" /></div>
       </div>
-      <q-table :data="items" :columns="columns" row-key="orderId" dense flat :loading="loading" :pagination="{ rowsPerPage: 30 }" no-data-label="Направлень немає">
+      <q-table data-guide-id="referrals-table" :data="items" :columns="columns" row-key="orderId" dense flat :loading="loading" :pagination="{ rowsPerPage: 30 }" no-data-label="Направлень немає">
         <template v-slot:body-cell-order="props">
           <q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary">{{ props.row.orderNumber }}</router-link></q-td>
         </template>

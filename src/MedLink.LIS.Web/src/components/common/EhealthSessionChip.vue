@@ -36,7 +36,7 @@
           <q-btn v-if="state === 'active' && canRefresh" flat label="Оновити сесію" :loading="busy" data-testid="ehealthRefresh" @click="doRefresh" />
           <q-space />
           <q-btn flat label="Закрити" v-close-popup data-testid="ehealthClose" />
-          <q-btn v-if="state === 'none' && canLogin" unelevated color="primary" icon="login" label="Увійти в ЄСОЗ" :loading="busy" :disable="status.loginAvailable === false" data-testid="ehealthSignIn" @click="doLogin" />
+          <q-btn data-guide-id="orders-esoz-login" v-if="state === 'none' && canLogin" unelevated color="primary" icon="login" label="Увійти в ЄСОЗ" :loading="busy" :disable="status.loginAvailable === false" data-testid="ehealthSignIn" @click="doLogin" />
         </q-card-actions>
       </q-card>
     </q-dialog>

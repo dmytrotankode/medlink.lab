@@ -60,7 +60,7 @@ test('портал клініки: вхід за ключем, замовлен�
     const path = new URL(req.url()).pathname;
     const key = req.headers()['x-medlink-partner-key'];
     headers.push(key);
-    if (key !== 'mlp_good') return route.fulfill({ status: 401, json: { title: 'Ключ недійсний', status: 401, detail: 'Ключ доступу недійсний, відкликаний або його строк дії минув.', code: 'PARTNER_KEY_INVALID' } });
+    if (key !== 'mlp_good') return route.fulfill({ status: 403, json: { title: 'Ключ недійсний', status: 403, detail: 'Ключ доступу недійсний, відкликаний або його строк дії минув.', code: 'PARTNER_KEY_INVALID' } });
     if (path.endsWith('/partner/me')) return route.fulfill({ json: { kind: 'CLINIC', kindLabel: 'Клініка-клієнт', subjectName: 'Клініка Здоров\'я', canCreateOrders: true, canPrintLabels: true, canSeeInvoices: true } });
     if (path.endsWith('/partner/orders') && req.method() === 'GET') return route.fulfill({ json: [PORTAL_ORDER] });
     if (path.endsWith('/partner/orders') && req.method() === 'POST') { created.push(req.postDataJSON()); return route.fulfill({ status: 201, json: { id: ORDER_ID, orderNumber: '2611-283002', status: 'NEW' } }); }

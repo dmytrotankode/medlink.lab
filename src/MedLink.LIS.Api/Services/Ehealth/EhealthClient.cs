@@ -98,10 +98,20 @@ public sealed class EhealthClient : IEhealthGateway
     private readonly IEhealthTokenProvider _tokens;
     private readonly ICurrentEmployee? _current;
     private readonly ITenantContext? _tenant;
+    private readonly IEhealthTenantIdentity? _identity;
 
-    public EhealthClient(IHttpClientFactory factory, EhealthOptions options, IEhealthExchangeLog log, IEhealthTokenProvider tokens, ICurrentEmployee? current = null, ITenantContext? tenant = null)
+    public EhealthClient(IHttpClientFactory factory, EhealthOptions options, IEhealthExchangeLog log, IEhealthTokenProvider tokens, ICurrentEmployee? current = null, ITenantContext? tenant = null, IEhealthTenantIdentity? identity = null)
     {
-        _factory = factory; _options = options; _log = log; _tokens = tokens; _current = current; _tenant = tenant;
+        _factory = factory; _options = options; _log = log; _tokens = tokens; _current = current; _tenant = tenant; _identity = identity;
+    }
+
+    public const string ClientIdSettingHint = "налаштування тенанта ehealthClientId або ehealthLegalEntityId";
+
+    private string? TenantClientId()
+    {
+        var tenantId = _tenant?.TenantId;
+        if (_identity != null) return _identity.ClientId(tenantId);
+        return _options.Simulated && !string.IsNullOrEmpty(tenantId) ? SimulatedLegalEntityId(tenantId) : null;
     }
 
     public static JsonObject Identifier(string code, string value) => EhealthRef.Identifier(code, value);
@@ -117,7 +127,7 @@ public sealed class EhealthClient : IEhealthGateway
     {
         var missing = new List<string>();
         if (_options.IsProxy && string.IsNullOrWhiteSpace(_options.Proxy.BaseUrl)) missing.Add("Ehealth:Proxy:BaseUrl");
-        if (_options.IsReal && string.IsNullOrWhiteSpace(_options.ClientIdValue)) missing.Add("Ehealth:Proxy:ClientId або Ehealth:LegalEntityId");
+        if (_options.IsReal && string.IsNullOrWhiteSpace(TenantClientId())) missing.Add(ClientIdSettingHint);
         if (_options.IsReal && string.IsNullOrWhiteSpace(_options.DivisionId)) missing.Add("Ehealth:DivisionId");
         return new EhealthGatewayInfo(ProviderName, missing.Count == 0, missing, _options.Simulated);
     }
@@ -367,9 +377,9 @@ public sealed class EhealthClient : IEhealthGateway
 
     private (string ClientId, string UserId) ProxyIdentity()
     {
-        var client = _options.ClientIdValue ?? (_options.Simulated && _tenant?.TenantId is { Length: > 0 } tenantId ? SimulatedLegalEntityId(tenantId) : null);
+        var client = TenantClientId();
         if (string.IsNullOrWhiteSpace(client))
-            throw new EhealthException(0, "Не налаштовано ClientId: id організації в ЕСОЗ (Ehealth:Proxy:ClientId або Ehealth:LegalEntityId)", EhealthErrorKind.Config);
+            throw new EhealthException(0, $"Не налаштовано ClientId: id закладу в ЕСОЗ ({ClientIdSettingHint})", EhealthErrorKind.Config);
         var user = EhealthCallContext.UserId ?? (_current is { IsResolved: true } ? _current.EmployeeId : null) ?? (string.IsNullOrWhiteSpace(_options.ServiceUserIdValue) ? null : _options.ServiceUserIdValue) ?? (_options.Simulated ? "system" : null);
         if (string.IsNullOrWhiteSpace(user))
             throw new EhealthException(0, "Не визначено користувача для проксі (заголовок UserId): виклик без співробітника і не задано Ehealth:Proxy:ServiceUserId", EhealthErrorKind.Config);

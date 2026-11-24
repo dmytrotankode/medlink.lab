@@ -10,8 +10,8 @@
       <div class="col-12 col-lg-5">
         <div class="medlink-card">
           <div class="medlink-card__title"><span><q-icon name="business" class="q-mr-xs" />Клініки</span><q-toggle v-model="showArchive" dense label="Показувати архівні" color="primary" data-testid="clientArchiveToggle" /></div>
-          <q-list separator>
-            <q-item v-for="c in visibleClients" :key="c.id" clickable :active="current && current.id === c.id" active-class="bg-blue-1" @click="select(c)">
+          <q-list data-guide-id="clients-list" separator>
+            <q-item data-guide-id="clients-item" v-for="c in visibleClients" :key="c.id" clickable :active="current && current.id === c.id" active-class="bg-blue-1" @click="select(c)">
               <q-item-section>
                 <q-item-label><b>{{ c.name }}</b> <q-badge v-if="c.isActive === false" color="grey-6" label="архів" class="q-ml-xs" /></q-item-label>
                 <q-item-label caption>{{ c.organizationName }} · ЄДРПОУ {{ c.edrpou }} · договір {{ c.contractNumber || '—' }} · {{ c.priceListName }}</q-item-label>
@@ -36,13 +36,13 @@
             <q-space />
             <span><q-btn dense flat color="primary" icon="edit" label="Реквізити" :disable="!canEdit" data-testid="clientEdit" @click="openForm(current)"><q-tooltip v-if="!canEdit">{{ noRightHint }}</q-tooltip></q-btn></span>
             <span><q-btn v-if="current.isActive === false" dense flat color="positive" icon="restore_from_trash" label="З архіву" :disable="!canEdit" @click="restore(current)" /><q-btn v-else dense flat color="grey-8" icon="delete" label="Прибрати" :disable="!canDelete" data-testid="clientDelete" @click="askRemove(current)" /></span>
-            <q-btn dense unelevated color="primary" icon="upload_file" label="Імпорт реєстру клініки" @click="$refs.file.click()" />
-            <q-btn dense outline color="purple-6" icon="request_quote" label="Акт / рахунок за період" :disable="!orders.length" data-testid="clientAct" @click="act"><q-tooltip v-if="!orders.length">За вибраний період немає направлень — змініть дати</q-tooltip></q-btn>
+            <q-btn data-guide-id="clients-import" dense unelevated color="primary" icon="upload_file" label="Імпорт реєстру клініки" @click="$refs.file.click()" />
+            <q-btn data-guide-id="clients-act" dense outline color="purple-6" icon="request_quote" label="Акт / рахунок за період" :disable="!orders.length" data-testid="clientAct" @click="act"><q-tooltip v-if="!orders.length">За вибраний період немає направлень — змініть дати</q-tooltip></q-btn>
           </div>
           <div class="text-caption text-grey-7 q-mt-xs">Реєстр CSV/XLSX: lastName; firstName; middleName; birthDate; gender; phone; clinicNumber; doctor; tests (коди через кому); cito. <a class="text-primary cursor-pointer" data-testid="registrySample" @click="downloadSample">Завантажити зразок файлу</a></div>
           <div class="row q-col-gutter-sm q-mt-xs">
-            <div class="col-6 col-md-3"><q-input v-model="from" dense outlined type="date" stack-label label="З" /></div>
-            <div class="col-6 col-md-3"><q-input v-model="to" dense outlined type="date" stack-label label="По" /></div>
+            <div class="col-6 col-md-3"><q-input data-guide-id="clients-from" v-model="from" dense outlined type="date" stack-label label="З" /></div>
+            <div class="col-6 col-md-3"><q-input data-guide-id="clients-to" v-model="to" dense outlined type="date" stack-label label="По" /></div>
           </div>
         </div>
 
@@ -68,7 +68,7 @@
         </div>
 
         <div class="medlink-card q-pa-sm">
-          <q-table :data="orders" :columns="columns" row-key="id" dense flat :pagination="{ rowsPerPage: 20 }" no-data-label="Замовлень за період немає" title="Замовлення клієнта">
+          <q-table data-guide-id="clients-orders" :data="orders" :columns="columns" row-key="id" dense flat :pagination="{ rowsPerPage: 20 }" no-data-label="Замовлень за період немає" title="Замовлення клієнта">
             <template v-slot:body-cell-order="props"><q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.id } }" class="text-primary">{{ props.row.orderNumber }}</router-link></q-td></template>
             <template v-slot:body-cell-ready="props"><q-td :props="props">{{ props.row.testsReady }}/{{ props.row.testsTotal }} <q-icon v-if="props.row.reportUrl" name="picture_as_pdf" color="red-6" /></q-td></template>
           </q-table>

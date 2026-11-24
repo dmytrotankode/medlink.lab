@@ -1,6 +1,6 @@
 <template>
   <q-dialog :value="value" @input="$emit('input', $event)" persistent>
-    <q-card style="min-width: 720px; max-width: 96vw" :data-testid="`dictForm-${name}`">
+    <q-card data-guide-id="norms-dict-dlg" style="min-width: 720px; max-width: 96vw" :data-testid="`dictForm-${name}`">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
         <q-icon :name="schema.icon" class="q-mr-sm" />
         <div class="text-subtitle1 text-weight-bold">{{ form.id ? 'Редагування' : 'Створення' }}: {{ schema.title }}</div>
@@ -126,6 +126,7 @@ export default {
       this.saving = true; this.error = '';
       const body = { ...this.form };
       this.schema.fields.filter(f => f.type === 'decimal').forEach(f => { body[f.name] = parseDecimal(body[f.name]); });
+      if (!body.id) this.schema.fields.filter(f => body[f.name] === null || body[f.name] === '').forEach(f => { delete body[f.name]; });
       this.schema.fields.filter(f => f.type === 'select' && f.options && f.options[0] === '—').forEach(f => { if (body[f.name] === '—') body[f.name] = null; });
       const id = body.id; delete body.id;
       try {

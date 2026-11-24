@@ -1,18 +1,18 @@
 <template>
-  <div class="order-matrix-page" data-testid="orderMatrixPage">
+  <div data-guide-id="ordermatrix-order-matrix-page" class="order-matrix-page" data-testid="orderMatrixPage">
     <page-header title="Матриця призначень" icon="fas fa-th" subtitle="Швидке призначення лікарем / медсестрою: оберіть пацієнта, позначте послуги та показники по підрозділах, створіть замовлення" :breadcrumbs="[{ label: 'Матриця призначень' }]">
       <q-toggle v-model="isUrgentCito" color="deep-orange-5" keep-color label="CITO" />
     </page-header>
 
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-      <div class="col-12 col-md-6"><patient-select v-model="patient" :allow-create="false" /></div>
-      <div class="col-6 col-md-3"><q-select v-model="doctorId" dense outlined clearable label="Лікар-замовник" :options="doctorOptions" emit-value map-options /></div>
-      <div class="col-6 col-md-3"><q-select v-model="departmentId" dense outlined clearable label="Відділення" :options="departmentOptions" emit-value map-options /></div>
+      <div class="col-12 col-md-6"><patient-select data-guide-id="ordermatrix-mx-patient" v-model="patient" :allow-create="false" /></div>
+      <div class="col-6 col-md-3"><q-select data-testid="mxDoctor" v-model="doctorId" dense outlined clearable label="Лікар-замовник" :options="doctorOptions" emit-value map-options /></div>
+      <div class="col-6 col-md-3"><q-select data-guide-id="ordermatrix-mx-dept" v-model="departmentId" dense outlined clearable label="Відділення" :options="departmentOptions" emit-value map-options /></div>
     </div>
 
     <order-matrix v-model="selection" height="48vh">
       <template v-slot:actions>
-        <q-input v-model="clinicalNotes" dense outlined autogrow label="Клінічні дані / коментар" class="q-mt-sm" />
+        <q-input data-guide-id="ordermatrix-mx-notes" v-model="clinicalNotes" dense outlined autogrow label="Клінічні дані / коментар" class="q-mt-sm" />
         <q-btn color="primary" icon="save" label="Створити замовлення" class="full-width q-mt-sm" :loading="saving" :disable="!canSubmit" data-testid="matrixSubmit" @click="submit" />
         <div v-if="error" class="text-negative text-caption q-mt-xs">{{ error }}</div>
       </template>

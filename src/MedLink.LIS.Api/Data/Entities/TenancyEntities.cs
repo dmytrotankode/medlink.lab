@@ -62,6 +62,8 @@ public class TnSettings : ITenantScoped
     [Column("status_color_markers")] public string? StatusColorsJson { get; set; }
     [Column("criticality_color_markers")] public string? CriticalityColorsJson { get; set; }
     [MaxLength(8), Column("default_form_language")] public string? ReportLanguage { get; set; } = "uk";
+    [MaxLength(64)] public string? EhealthClientId { get; set; }
+    [MaxLength(64)] public string? EhealthLegalEntityId { get; set; }
 }
 
 [Table("tn_sequence")]

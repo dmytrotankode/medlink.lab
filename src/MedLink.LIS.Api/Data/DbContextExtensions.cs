@@ -127,8 +127,10 @@ public static class DbContextExtensions
             settings.Name = requisites.LegalName; settings.Edrpou = requisites.Edrpou; settings.Address = requisites.Address; settings.Phone = requisites.Phone;
             settings.Email = requisites.Email; settings.LicenseNumber = requisites.LicenseNumber; settings.LogoBase64 = requisites.LogoUrl;
         }
-        var language = await db.TenantSettings.AsNoTracking().Select(t => t.ReportLanguage).FirstOrDefaultAsync();
-        if (!string.IsNullOrWhiteSpace(language)) settings.ReportLanguage = language;
+        var tenant = await db.TenantSettings.AsNoTracking().Select(t => new { t.ReportLanguage, t.EhealthClientId, t.EhealthLegalEntityId }).FirstOrDefaultAsync();
+        if (!string.IsNullOrWhiteSpace(tenant?.ReportLanguage)) settings.ReportLanguage = tenant.ReportLanguage;
+        settings.EhealthClientId = tenant?.EhealthClientId;
+        settings.EhealthLegalEntityId = tenant?.EhealthLegalEntityId;
         return settings;
     }
 

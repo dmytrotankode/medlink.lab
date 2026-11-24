@@ -7,9 +7,9 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8 q-mb-sm">
-      <q-tab name="matrix" icon="grid_on" label="Матриця" />
-      <q-tab name="interventions" icon="fas fa-book-medical" :label="`Інтервенції ЄСОЗ (${interventions.total || 0})`" />
-      <q-tab name="packages" icon="inventory_2" :label="`Пакети (${packages.length})`" />
+      <q-tab data-guide-id="anservices-tab-matrix" name="matrix" icon="grid_on" label="Матриця" />
+      <q-tab data-guide-id="anservices-tab-interventions" name="interventions" icon="fas fa-book-medical" :label="`Інтервенції ЄСОЗ (${interventions.total || 0})`" />
+      <q-tab data-guide-id="anservices-tab-pk" name="packages" icon="inventory_2" :label="`Пакети (${packages.length})`" />
     </q-tabs>
 
     <div v-show="tab === 'matrix'" class="medlink-card q-pa-sm">
@@ -36,7 +36,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in matrix.rows" :key="r.mapId" class="cursor-pointer" @click="openCard(r.serviceCode)">
+            <tr data-guide-id="anservices-row" v-for="r in matrix.rows" :key="r.mapId" class="cursor-pointer" @click="openCard(r.serviceCode)">
               <td class="sticky-col">
                 <div class="text-weight-bold">{{ r.serviceName }}</div>
                 <div class="text-caption text-grey-7">{{ r.serviceCode }} · {{ r.profileCode || 'набір показників' }} · {{ r.modeLabel }} · {{ r.indicators }} пок.</div>
@@ -57,8 +57,8 @@
 
     <div v-show="tab === 'interventions'" class="medlink-card q-pa-sm">
       <div class="row q-gutter-sm items-center q-mb-sm">
-        <q-input v-model="ivSearch" dense outlined clearable label="Пошук (код / назва)" style="min-width: 260px" @keyup.enter="loadInterventions" />
-        <q-select v-model="ivStatus" dense outlined clearable emit-value map-options label="Готовність" style="min-width: 200px" :options="readinessOptions" @input="loadInterventions" />
+        <q-input data-guide-id="anservices-iv-search" v-model="ivSearch" dense outlined clearable label="Пошук (код / назва)" style="min-width: 260px" @keyup.enter="loadInterventions" />
+        <q-select data-guide-id="anservices-iv-status" v-model="ivStatus" dense outlined clearable emit-value map-options label="Готовність" style="min-width: 200px" :options="readinessOptions" @input="loadInterventions" />
         <q-space />
         <span v-for="(n, k) in interventions.summary || {}" :key="k"><q-badge :color="readinessColor(k)" :label="`${readinessText(k)}: ${n}`" /></span>
         <q-btn outline dense color="primary" icon="sync" label="Оновити довідник інтервенцій з ЄСОЗ" data-testid="syncInterventions" @click="confirmSync"><q-tooltip>Завантажити з ЄСОЗ актуальний перелік послуг (інтервенцій)</q-tooltip></q-btn>
@@ -69,7 +69,7 @@
         </template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right">
-            <q-btn v-if="props.row.mapId && !props.row.isPathology" flat dense size="sm" color="primary" icon="open_in_new" label="Картка" @click="openCard(props.row.code)" />
+            <q-btn data-guide-id="anservices-card-btn" v-if="props.row.mapId && !props.row.isPathology" flat dense size="sm" color="primary" icon="open_in_new" label="Картка" @click="openCard(props.row.code)" />
           </q-td>
         </template>
       </q-table>
@@ -102,12 +102,12 @@
             <div class="text-subtitle1 text-weight-bold">{{ card.serviceName || card.profileName }}</div>
             <div class="text-caption text-grey-7">{{ card.serviceCode }} · профіль {{ card.profileCode }} · <q-badge :color="readinessColor(card.readiness)" :label="readinessText(card.readiness)" /></div>
           </div>
-          <q-select v-if="card.mapId" v-model="cardMode" dense outlined emit-value map-options label="Режим вибору показників" style="min-width: 260px" :options="modeOptions" />
+          <q-select data-guide-id="anservices-card-mode" v-if="card.mapId" v-model="cardMode" dense outlined emit-value map-options label="Режим вибору показників" style="min-width: 260px" :options="modeOptions" />
         </q-card-section>
         <q-separator />
         <q-card-section class="q-pa-sm">
           <div class="text-weight-bold q-mb-xs">Прилади послуги</div>
-          <q-markup-table dense flat bordered>
+          <q-markup-table data-guide-id="anservices-card-an" dense flat bordered>
             <thead><tr><th class="text-left">Прилад</th><th>У послузі</th><th>Пріоритет</th><th>Час виконання, хв</th><th>Черга</th><th class="text-left">Стан</th></tr></thead>
             <tbody>
               <tr v-for="a in cardAnalyzers" :key="a.id">

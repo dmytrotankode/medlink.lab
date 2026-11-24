@@ -1,12 +1,12 @@
 [
   {
     "code": "PROF_BIOCHEM_BASE",
-    "name": "Біохімія: базовий профіль",
-    "category": "Біохімія",
-    "turnaroundHours": 24,
+    "name": "Базовий біохімічний профіль (ниркові + печінкові проби + глюкоза)",
+    "category": "Клінічна біохімія",
+    "turnaroundHours": 4,
     "fastingRequired": true,
-    "price": 420,
-    "biomaterialCode": "SERUM",
+    "price": 550,
+    "biomaterialCode": "BM_04",
     "tubeCode": "SERUM_GEL",
     "items": [
       {
@@ -44,16 +44,17 @@
         "displayOrder": 7,
         "isRequired": true
       }
-    ]
+    ],
+    "nameEn": "Basic biochemistry panel (renal and liver tests, glucose)"
   },
   {
     "code": "PROF_LIPID",
-    "name": "Ліпідограма",
-    "category": "Біохімія",
-    "turnaroundHours": 24,
+    "name": "Ліпідограма (холестерин, ЛПВЩ, ЛПНЩ, тригліцериди)",
+    "category": "Клінічна біохімія",
+    "turnaroundHours": 4,
     "fastingRequired": true,
     "price": 380,
-    "biomaterialCode": "SERUM",
+    "biomaterialCode": "BM_04",
     "tubeCode": "SERUM_GEL",
     "items": [
       {
@@ -76,16 +77,17 @@
         "displayOrder": 4,
         "isRequired": true
       }
-    ]
+    ],
+    "nameEn": "Lipid panel (cholesterol, HDL, LDL, triglycerides)"
   },
   {
     "code": "PROF_CBC",
-    "name": "Загальний аналіз крові",
+    "name": "Загальний аналіз крові розгорнутий (ЗАК + ШОЕ)",
     "category": "Гематологія",
-    "turnaroundHours": 4,
+    "turnaroundHours": 3,
     "fastingRequired": false,
     "price": 250,
-    "biomaterialCode": "WB_EDTA",
+    "biomaterialCode": "BM_18",
     "tubeCode": "EDTA_CBC",
     "items": [
       {
@@ -94,30 +96,66 @@
         "isRequired": true
       },
       {
-        "testCode": "HGB",
+        "testCode": "RBC",
         "displayOrder": 2,
         "isRequired": true
       },
       {
-        "testCode": "RBC",
+        "testCode": "HGB",
         "displayOrder": 3,
         "isRequired": true
       },
       {
-        "testCode": "PLT",
+        "testCode": "HCT",
         "displayOrder": 4,
         "isRequired": true
+      },
+      {
+        "testCode": "MCV",
+        "displayOrder": 5,
+        "isRequired": true
+      },
+      {
+        "testCode": "MCH",
+        "displayOrder": 6,
+        "isRequired": true
+      },
+      {
+        "testCode": "MCHC",
+        "displayOrder": 7,
+        "isRequired": true
+      },
+      {
+        "testCode": "PLT",
+        "displayOrder": 8,
+        "isRequired": true
+      },
+      {
+        "testCode": "NEUT_PCT",
+        "displayOrder": 9,
+        "isRequired": true
+      },
+      {
+        "testCode": "LYMPH_PCT",
+        "displayOrder": 10,
+        "isRequired": true
+      },
+      {
+        "testCode": "ESR",
+        "displayOrder": 11,
+        "isRequired": true
       }
-    ]
+    ],
+    "nameEn": "Complete blood count with differential and ESR"
   },
   {
     "code": "PROF_COAG",
-    "name": "Коагулограма",
-    "category": "Коагулологія",
-    "turnaroundHours": 6,
-    "fastingRequired": false,
+    "name": "Коагулограма (скринінг гемостазу)",
+    "category": "Гемостаз",
+    "turnaroundHours": 3,
+    "fastingRequired": true,
     "price": 300,
-    "biomaterialCode": "PLASMA_CIT",
+    "biomaterialCode": "BM_05",
     "tubeCode": "CITRATE",
     "items": [
       {
@@ -140,16 +178,17 @@
         "displayOrder": 4,
         "isRequired": true
       }
-    ]
+    ],
+    "nameEn": "Coagulation panel (hemostasis screening)"
   },
   {
     "code": "PROF_THYROID",
-    "name": "Щитоподібна залоза",
-    "category": "Імунологія",
-    "turnaroundHours": 48,
+    "name": "Тиреоїдна панель (ТТГ + Т4 вільний)",
+    "category": "Імунохімія та гормони",
+    "turnaroundHours": 6,
     "fastingRequired": true,
-    "price": 280,
-    "biomaterialCode": "SERUM",
+    "price": 350,
+    "biomaterialCode": "BM_04",
     "tubeCode": "SERUM_GEL",
     "items": [
       {
@@ -162,16 +201,17 @@
         "displayOrder": 2,
         "isRequired": true
       }
-    ]
+    ],
+    "nameEn": "Thyroid panel (TSH + free T4)"
   },
   {
     "code": "PROF_URINE",
-    "name": "Загальний аналіз сечі",
-    "category": "Сеча",
-    "turnaroundHours": 4,
+    "name": "Загальний аналіз сечі (тест-смужка + фізичні властивості)",
+    "category": "Клінічні дослідження сечі",
+    "turnaroundHours": 2,
     "fastingRequired": false,
-    "price": 180,
-    "biomaterialCode": "URINE",
+    "price": 120,
+    "biomaterialCode": "BM_07",
     "tubeCode": "URINE_CONTAINER",
     "items": [
       {
@@ -224,6 +264,7 @@
         "displayOrder": 10,
         "isRequired": true
       }
-    ]
+    ],
+    "nameEn": "Urinalysis (dipstick + physical properties)"
   }
 ]

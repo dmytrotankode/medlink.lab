@@ -11,7 +11,9 @@
     "serve": "node tools/serve-dist.js",
     "e2e": "playwright test",
     "e2e:mock": "cross-env E2E_MOCK=1 playwright test tests/e2e/ui-smoke.spec.js",
-    "mock-api": "node tools/mock-api.js 5055"
+    "mock-api": "node tools/mock-api.js 5055",
+    "guide:audit": "node ../../tools/guide/guide_audit.mjs",
+    "guide:e2e": "node ../../tools/guide/guide_e2e.mjs"
   },
   "dependencies": {
     "@fontsource/source-sans-pro": "^5.0.0",

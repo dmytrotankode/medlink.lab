@@ -21,7 +21,7 @@
     data-testid="worklistTable"
   >
     <template v-slot:body="props">
-      <q-tr
+      <q-tr data-guide-id="workstation-row"
         :props="props"
         :class="rowClass(props.row)"
         class="cursor-pointer"
@@ -29,13 +29,13 @@
         @click="$emit('select', props.row)"
         @dblclick="startEdit(props.row)"
       >
-        <q-td auto-width><q-checkbox v-model="props.selected" dense /></q-td>
+        <q-td auto-width><q-checkbox data-guide-id="workstation-row-check" v-model="props.selected" dense /></q-td>
         <q-td key="barcode" :props="props">
           <span class="mono text-weight-bold">{{ props.row.barcode }}</span>
           <q-badge v-if="props.row.isCito" color="deep-orange-6" label="CITO" class="q-ml-xs" />
         </q-td>
         <q-td key="orderNumber" :props="props">
-          <a href="#" class="text-primary" @click.prevent.stop="$emit('open-order', props.row)">{{ props.row.orderNumber }}</a>
+          <a data-guide-id="workstation-row-order-link" href="#" class="text-primary" @click.prevent.stop="$emit('open-order', props.row)">{{ props.row.orderNumber }}</a>
         </q-td>
         <q-td key="journalNumber" :props="props">
           <span class="mono">{{ props.row.journalNumber || '—' }}</span>
@@ -98,7 +98,7 @@
           <q-icon v-if="props.row.deltaAlert" name="trending_up" color="orange-9" size="14px"><q-tooltip>Delta-check: попереднє {{ props.row.previousValue | num }} ({{ props.row.previousAt | datetime }})</q-tooltip></q-icon>
         </q-td>
         <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /></q-td>
-        <q-td key="actions" :props="props" class="text-right no-wrap" @click.stop>
+        <q-td data-guide-id="workstation-row-actions" key="actions" :props="props" class="text-right no-wrap" @click.stop>
           <span v-for="a in rowActions(props.row)" :key="a.key" class="inline-block">
             <q-btn flat dense round size="sm" :icon="a.icon" :color="a.color" :disable="a.disabled" :aria-label="a.label" :data-testid="`row-${a.key}`" :to="a.to" @click="a.handler && a.handler()" />
             <q-tooltip>{{ a.disabled && a.reason ? a.reason : a.label }}</q-tooltip>

@@ -3,15 +3,15 @@
     <div class="text-caption text-grey-7 q-mb-sm">Імітація передачі направлення з МІС: оберіть послуги та показники й надішліть направлення в ЛІС. Інструмент для перевірки, доступний адміністратору.</div>
     <div class="row q-col-gutter-sm">
       <div class="col-12 col-md-4"><patient-select v-model="em.patient" :allow-create="false" /></div>
-      <div class="col-6 col-md-2"><q-select v-model="em.context" dense outlined emit-value map-options :options="[{ label: 'Стаціонар', value: 'INPATIENT' }, { label: 'Амбулаторія', value: 'AMBULATORY' }]" label="Контур" /></div>
-      <div class="col-6 col-md-2"><q-select v-model="em.source" dense outlined emit-value map-options clearable :options="sourceOptions" label="Джерело" /></div>
-      <div class="col-6 col-md-2"><q-input v-model="em.department" dense outlined label="Відділення" /></div>
-      <div class="col-3 col-md-1"><q-input v-model="em.ward" dense outlined label="Палата" /></div>
-      <div class="col-3 col-md-1"><q-input v-model="em.bed" dense outlined label="Ліжко" /></div>
-      <div class="col-6 col-md-3"><q-input v-model="em.doctorName" dense outlined label="Лікар" /></div>
-      <div class="col-6 col-md-3"><q-input v-model="em.ehealthReferralNumber" dense outlined label="№ е-направлення (зовнішній контур)" hint="Заповнюйте, лише якщо направлення створено в ЄСОЗ" /></div>
-      <div class="col-6 col-md-3"><q-select v-model="em.package" dense outlined clearable :options="packages" option-label="name" label="Пакет послуг" @input="applyPackage" /></div>
-      <div class="col-6 col-md-3 row items-center"><q-toggle v-model="em.cito" label="Терміново" color="deep-orange-6" /></div>
+      <div class="col-6 col-md-2"><q-select data-guide-id="refs-em-context" v-model="em.context" dense outlined emit-value map-options :options="[{ label: 'Стаціонар', value: 'INPATIENT' }, { label: 'Амбулаторія', value: 'AMBULATORY' }]" label="Контур" /></div>
+      <div class="col-6 col-md-2"><q-select data-guide-id="refs-source" v-model="em.source" dense outlined emit-value map-options clearable :options="sourceOptions" label="Джерело" /></div>
+      <div class="col-6 col-md-2"><q-input data-guide-id="refs-em-dep" v-model="em.department" dense outlined label="Відділення" /></div>
+      <div class="col-3 col-md-1"><q-input data-guide-id="refs-em-ward" v-model="em.ward" dense outlined label="Палата" /></div>
+      <div class="col-3 col-md-1"><q-input data-guide-id="refs-em-bed" v-model="em.bed" dense outlined label="Ліжко" /></div>
+      <div class="col-6 col-md-3"><q-input data-guide-id="refs-em-doctor" v-model="em.doctorName" dense outlined label="Лікар" /></div>
+      <div class="col-6 col-md-3"><q-input data-guide-id="refs-em-ehnum" v-model="em.ehealthReferralNumber" dense outlined label="№ е-направлення (зовнішній контур)" hint="Заповнюйте, лише якщо направлення створено в ЄСОЗ" /></div>
+      <div class="col-6 col-md-3"><q-select data-guide-id="refs-em-package" v-model="em.package" dense outlined clearable :options="packages" option-label="name" label="Пакет послуг" @input="applyPackage" /></div>
+      <div class="col-6 col-md-3 row items-center"><q-toggle data-guide-id="refs-em-cito" v-model="em.cito" label="Терміново" color="deep-orange-6" /></div>
     </div>
     <q-separator class="q-my-sm" />
     <div class="row q-col-gutter-sm">

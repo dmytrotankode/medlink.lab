@@ -117,6 +117,8 @@ public sealed class LabSettingsRequest
     public string? LabelPrinterName { get; set; }
     public Dictionary<string, bool>? ReportTemplates { get; set; }
     public string? ReportLanguage { get; set; }
+    public string? EhealthClientId { get; set; }
+    public string? EhealthLegalEntityId { get; set; }
     public bool? BlockOnExpiredCalibration { get; set; }
     public int? CalibrationWarnDays { get; set; }
     public Dictionary<string, bool>? Modules { get; set; }
@@ -160,6 +162,14 @@ public sealed class SettingsService
     public SettingsService(LisDbContext db, IAuditService audit) { _db = db; _audit = audit; }
 
     public async Task<LabSettings> GetAsync() => await _db.LabSettingsAsync() ?? new LabSettings();
+
+    private static string? EhealthSetting(string value, string field)
+    {
+        var v = value.Trim();
+        if (v.Length == 0) return null;
+        if (v.Length > 64) throw ValidationException.Field(field, "Ідентифікатор ЕСОЗ: не більше 64 символів");
+        return v;
+    }
 
     public async Task<LabSettings> UpdateAsync(LabSettingsRequest req)
     {
@@ -258,6 +268,14 @@ public sealed class SettingsService
             tenantSettings.ReportLanguage = language;
         }
         s.ReportLanguage = string.IsNullOrWhiteSpace(tenantSettings?.ReportLanguage) ? "uk" : tenantSettings.ReportLanguage;
+        if (req.EhealthClientId != null || req.EhealthLegalEntityId != null)
+        {
+            if (tenantSettings == null) { tenantSettings = new TnSettings(); _db.TenantSettings.Add(tenantSettings); }
+            if (req.EhealthClientId != null) tenantSettings.EhealthClientId = EhealthSetting(req.EhealthClientId, "ehealthClientId");
+            if (req.EhealthLegalEntityId != null) tenantSettings.EhealthLegalEntityId = EhealthSetting(req.EhealthLegalEntityId, "ehealthLegalEntityId");
+        }
+        s.EhealthClientId = tenantSettings?.EhealthClientId;
+        s.EhealthLegalEntityId = tenantSettings?.EhealthLegalEntityId;
         if (!string.IsNullOrWhiteSpace(req.OrderNumberMask))
         {
             if (!req.OrderNumberMask.Contains("{0")) throw ValidationException.Field("orderNumberMask", "Маска має містити лічильник, напр. {yyMM}-{000000}");

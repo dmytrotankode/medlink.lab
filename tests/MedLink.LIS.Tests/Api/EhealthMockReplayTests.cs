@@ -17,13 +17,13 @@ public class EhealthMockReplayTests
         return o;
     }
 
-    private static (EhealthClient Client, EhealthMockState State, CapturingLog Log) Mock(Action<EhealthOptions>? cfg = null, ITenantContext? tenant = null)
+    private static (EhealthClient Client, EhealthMockState State, CapturingLog Log) Mock(Action<EhealthOptions>? cfg = null, ITenantContext? tenant = null, IEhealthTenantIdentity? identity = null)
     {
         var o = Options(EhealthModes.Mock, cfg);
         var state = new EhealthMockState { JobPendingPolls = o.Mock.JobPendingPolls };
         var log = new CapturingLog();
         var handler = new EhealthMockHandler(state, o);
-        return (new EhealthClient(new StubFactory(handler, "https://ehealth-proxy.mock/"), o, log, new StaticEhealthTokenProvider(o), null, tenant ?? new TenantContext()), state, log);
+        return (new EhealthClient(new StubFactory(handler, "https://ehealth-proxy.mock/"), o, log, new StaticEhealthTokenProvider(o), null, tenant ?? new TenantContext(), identity), state, log);
     }
 
     private static (EhealthClient Client, EhealthReplayState State, CapturingLog Log) Replay(ITenantContext? tenant = null)
@@ -52,7 +52,7 @@ public class EhealthMockReplayTests
         Assert.NotEqual(EhealthClient.SimulatedLegalEntityId(TenantA), EhealthClient.SimulatedLegalEntityId(TenantB));
         Assert.All(log.Entries, e => Assert.StartsWith("/patients/service_requests?requisition=REQ-1", e.Url));
 
-        var (configured, cs, _) = Mock(o => o.Proxy.ClientId = "client-cfg");
+        var (configured, cs, _) = Mock(identity: new FixedEhealthIdentity("client-cfg"));
         cs.Register("REQ-2");
         Assert.Single(await configured.SearchServiceRequestsAsync("REQ-2"));
         Assert.Equal("GET /patients/service_requests | client-cfg | system", Assert.Single(cs.Identities));

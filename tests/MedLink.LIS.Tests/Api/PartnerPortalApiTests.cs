@@ -87,21 +87,21 @@ public class PartnerPortalApiTests
             Assert.Equal(key[^4..], row.KeyHint);
 
             Assert.Equal("PARTNER_KEY_REQUIRED", (await Problem(await _f.CreateClient().GetAsync(Api + "partner/me"), HttpStatusCode.Unauthorized))["code"]?.GetValue<string>());
-            Assert.Equal("PARTNER_KEY_INVALID", (await Problem(await Partner("mlp_wrong").GetAsync(Api + "partner/me"), HttpStatusCode.Unauthorized))["code"]?.GetValue<string>());
+            Assert.Equal("PARTNER_KEY_INVALID", (await Problem(await Partner("mlp_wrong").GetAsync(Api + "partner/me"), HttpStatusCode.Forbidden))["code"]?.GetValue<string>());
             var me = await Json(await Partner(key).GetAsync(Api + "partner/me"));
             Assert.Equal("DOCTOR", S(me["kind"]));
             Assert.False(me["canCreateOrders"]!.GetValue<bool>());
             Assert.NotNull((await _f.Db(db => db.PartnerAccesses.AsNoTracking().FirstAsync(a => a.Id == S(issued["id"])))).LastUsedAt);
 
             await Json(await Admin.PostAsync(Api + $"partner-keys/{S(issued["id"])}/revoke", null));
-            var revoked = await Problem(await Partner(key).GetAsync(Api + "partner/orders"), HttpStatusCode.Unauthorized);
+            var revoked = await Problem(await Partner(key).GetAsync(Api + "partner/orders"), HttpStatusCode.Forbidden);
             Assert.Equal("PARTNER_KEY_INVALID", revoked["code"]?.GetValue<string>());
             Assert.Null(revoked["items"]);
             Assert.Contains("REVOKED", await Admin.GetStringAsync(Api + "partner-keys?kind=DOCTOR"));
 
             var expiring = await Json(await Admin.PostAsJsonAsync(Api + "partner-keys", new { kind = "DOCTOR", subjectId = DemoDataSeeder.Doctor, days = 1 }));
             await _f.Db(async db => { var a = await db.PartnerAccesses.FirstAsync(x => x.Id == S(expiring["id"])); a.ExpiresAt = DateTime.UtcNow.AddMinutes(-1); await db.SaveChangesAsync(); return 0; });
-            await Problem(await Partner(S(expiring["key"])).GetAsync(Api + "partner/me"), HttpStatusCode.Unauthorized);
+            Assert.Equal("PARTNER_KEY_INVALID", (await Problem(await Partner(S(expiring["key"])).GetAsync(Api + "partner/me"), HttpStatusCode.Forbidden))["code"]?.GetValue<string>());
         });
     }
 

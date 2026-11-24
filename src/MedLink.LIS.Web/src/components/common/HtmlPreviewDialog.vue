@@ -6,7 +6,7 @@
         <div class="text-subtitle1 text-weight-bold">{{ title }}</div>
         <q-space />
         <q-btn v-if="url" flat dense no-caps icon="open_in_new" label="У новій вкладці" class="q-mr-sm" @click="$openApiFile(url)" />
-        <q-btn v-if="pdfUrl" flat dense no-caps icon="picture_as_pdf" label="PDF" class="q-mr-sm" @click="$openApiFile(pdfUrl)" />
+        <q-btn data-guide-id="reports-pdf" v-if="pdfUrl" flat dense no-caps icon="picture_as_pdf" label="PDF" class="q-mr-sm" @click="$openApiFile(pdfUrl)" />
         <medlink-hint text="Друк і формати бланків — сервіс друку МІС" detail="Підпис КЕП і друк офіційних бланків виконує сервіс МІС; лабораторія віддає HTML/PDF бланка за адресою API." />
         <q-btn flat dense no-caps icon="print" label="Друк" class="q-mr-sm" @click="print" />
         <q-btn flat round dense icon="close" v-close-popup />

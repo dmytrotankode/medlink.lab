@@ -64,7 +64,7 @@ public class EhealthOutboxApiTests
         var r = await _f.Db(db => db.Referrals.AsNoTracking().Include(x => x.Status).Include(x => x.ProcessingStatus).FirstAsync(x => x.Id == refId));
         var reportId = await _f.Db(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.DiagnosticReportId).FirstAsync());
         Assert.Equal(("completed", "completed", reportId, "DiagnosticReport"), (r.Status!.Code, r.ProcessingStatus!.Code, r.CompletedWithItemEntityId, r.CompletedWithItemEntityName));
-        Assert.Equal("completed", _f.Mock().ServiceRequests[refId].Status);
+        Assert.Equal("completed", _f.Mock().For(_f.TenantId).ServiceRequests[refId].Status);
         var calls = _f.Mock().Calls.ToList();
         var iPost = calls.FindIndex(c => c.StartsWith("POST") && c.EndsWith("/diagnostic_report_package"));
         var iDone = calls.FindIndex(c => c.StartsWith("PATCH") && c.Contains($"/service_requests/{refId}/actions/complete"));
@@ -101,9 +101,10 @@ public class EhealthOutboxApiTests
         var problems = await _f.Db(async db =>
         {
             var o = await db.Orders.Include(x => x.Tests).ThenInclude(t => t.Result).Include(x => x.Tests).ThenInclude(t => t.Test).FirstAsync(x => x.Id == orderId);
-            var options = new EhealthOptions { Mode = EhealthModes.MedLinkProxy, LegalEntityId = "4f9a0000-0000-4000-8000-000000000001", DefaultEmployeeId = "4f9a0000-0000-4000-8000-000000000002" };
+            o.Tests.Single(t => t.TestCode == "GLU").Test!.LoincCode = null;
+            var options = new EhealthOptions { Mode = EhealthModes.MedLinkProxy, DefaultEmployeeId = "4f9a0000-0000-4000-8000-000000000002" };
             var conclusion = new ConclusionService(db, new AuditService(db, new CurrentEmployee()), new CurrentEmployee(), new ClinicSettings(db));
-            var (pkg, list) = await new EhealthPackageBuilder(db, options, new EhealthIdentity(options), conclusion).BuildSubmitAsync(o, DemoDataSeeder.Doctor);
+            var (pkg, list) = await new EhealthPackageBuilder(db, options, new EhealthIdentity(options), new FixedEhealthIdentity(null, "4f9a0000-0000-4000-8000-000000000001"), conclusion).BuildSubmitAsync(o, DemoDataSeeder.Doctor);
             Assert.Null(pkg);
             return list;
         });
@@ -244,7 +245,7 @@ public class EhealthOutboxApiTests
         Assert.True(submitted["results"]![0]!["ok"]!.GetValue<bool>());
         await _f.Pump();
         Assert.Equal("REGISTERED", await _f.Db(db => db.EhealthSpecimens.Where(x => x.EhealthId == specimenId).Select(x => x.Status).FirstAsync()));
-        Assert.True(_f.Mock().Specimens[specimenId].Registered);
+        Assert.True(_f.Mock().For(_f.TenantId).Specimens[specimenId].Registered);
         var again = await Json(await doc.PostAsync($"/api/v1/lab/orders/{orderId}/ehealth/specimens/prepare", null));
         Assert.Equal("REGISTERED", S(again["items"]![0]!["status"]));
         var pkg = await Json(await doc.PostAsync($"/api/v1/lab/orders/{orderId}/ehealth/prepare", null));

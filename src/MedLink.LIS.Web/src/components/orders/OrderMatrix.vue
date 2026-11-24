@@ -8,7 +8,7 @@
         <span class="text-caption text-grey-7"><q-icon name="star" color="amber-7" /> Обране:</span>
         <q-chip v-for="f in favoriteRows" :key="'fav' + f.key" dense clickable removable color="amber-1" text-color="grey-9" :icon="isSelected(f) ? 'check_box' : 'check_box_outline_blank'" @click="toggle(f)" @remove="toggleFavorite(f)">{{ f.code }}</q-chip>
         <span v-if="!favoriteRows.length" class="text-caption text-grey-5">немає — натисніть ☆ біля рядка</span>
-        <q-btn dense flat size="sm" color="grey-7" icon="clear_all" label="Очистити вибір" :disable="!selectedKeys.length" @click="clear" />
+        <q-btn data-guide-id="ordermatrix-mx-clear" dense flat size="sm" color="grey-7" icon="clear_all" label="Очистити вибір" :disable="!selectedKeys.length" @click="clear" />
       </div>
     </div>
 
@@ -25,9 +25,9 @@
             <tr :key="'s' + section.name" class="matrix-section"><td colspan="8"><q-icon name="folder" size="14px" class="q-mr-xs" />{{ section.name }} <span class="text-grey-6">({{ section.count }})</span></td></tr>
             <template v-for="cat in section.categories">
               <tr v-if="cat.name" :key="'c' + section.name + cat.name" class="matrix-category"><td colspan="8">{{ cat.name }}</td></tr>
-              <tr v-for="row in cat.rows" :key="row.key" :class="{ 'matrix-row--selected': isSelected(row), 'matrix-row--profile': row.kind === 'PROFILE' }" class="cursor-pointer" :data-testid="`matrix-${row.code}`" @click="toggle(row)">
+              <tr data-guide-id="ordermatrix-mx-row" v-for="row in cat.rows" :key="row.key" :class="{ 'matrix-row--selected': isSelected(row), 'matrix-row--profile': row.kind === 'PROFILE' }" class="cursor-pointer" :data-testid="`matrix-${row.code}`" @click="toggle(row)">
                 <td @click.stop><q-checkbox :value="isSelected(row)" dense @input="toggle(row)" /></td>
-                <td @click.stop><q-icon :name="isFavorite(row) ? 'star' : 'star_border'" :color="isFavorite(row) ? 'amber-7' : 'grey-4'" size="18px" class="cursor-pointer" @click="toggleFavorite(row)" /></td>
+                <td @click.stop><q-icon data-testid="mxFavorite" :name="isFavorite(row) ? 'star' : 'star_border'" :color="isFavorite(row) ? 'amber-7' : 'grey-4'" size="18px" class="cursor-pointer" @click="toggleFavorite(row)" /></td>
                 <td class="mono">{{ row.code }}<q-badge v-if="row.kind === 'PROFILE'" color="primary" label="профіль" class="q-ml-xs" /></td>
                 <td><div>{{ row.name }}</div><div v-if="row.kind === 'PROFILE'" class="text-caption text-grey-6">{{ (row.memberTestCodes || []).join(', ') }}</div></td>
                 <td class="text-caption">{{ row.biomaterialName || '—' }}</td>
@@ -154,14 +154,50 @@ export default {
       this.loading = true; this.error = '';
       try {
         const res = await this.$api.orderMatrix();
-        const list = Array.isArray(res) ? res : (res && (res.rows || res.items)) || [];
-        this.rows = list.map(r => this.normalize(r));
+        this.rows = this.flatten(res).map(r => this.normalize(r));
+        await this.fillTubes();
       } catch (e) {
         if (e.apiStatus === 404) await this.buildFallback();
         else if (!e.isOffline) this.error = e.userMessage;
         else this.rows = [];
       } finally { this.loading = false; }
       this.loadFavorites();
+    },
+    flatten (res) {
+      if (Array.isArray(res)) return res;
+      if (!res) return [];
+      if (res.rows || res.items) return res.rows || res.items;
+      const out = []; const seen = new Set();
+      const add = (r, isProfile, sectionName) => {
+        if (!r) return;
+        const key = (isProfile ? 'P:' : 'T:') + r.id;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ ...r, kind: isProfile ? 'PROFILE' : 'TEST', section: r.labSectionName || sectionName || 'Інше', category: '' });
+      };
+      (res.sections || []).forEach(s => (s.categories || []).forEach(c => (c.tests || []).forEach(t => add(t, false, s.sectionName))));
+      if (res.other) (res.other.tests || []).forEach(t => add(t, false, 'Інше'));
+      const profiles = res.allProfiles || [];
+      profiles.forEach(p => add(p, true, 'Профілі'));
+      if (!profiles.length) {
+        (res.sections || []).forEach(s => (s.categories || []).forEach(c => (c.profiles || []).forEach(p => add(p, true, s.sectionName))));
+        if (res.other) (res.other.profiles || []).forEach(p => add(p, true, 'Профілі'));
+      }
+      return out;
+    },
+    async fillTubes () {
+      if (!this.rows.some(r => r.kind === 'TEST' && r.biomaterialName && !r.tubeName)) return;
+      try {
+        await this.$store.dispatch('dictionaries/loadMany', ['biomaterials', 'tube-types']);
+        const g = n => this.$store.getters['dictionaries/items'](n);
+        const bios = g('biomaterials'); const tubes = g('tube-types');
+        this.rows = this.rows.map(r => {
+          if (r.tubeName || !r.biomaterialName) return r;
+          const bio = bios.find(b => b.name === r.biomaterialName);
+          const tube = tubes.find(tt => bio && bio.defaultContainer && (tt.code === bio.defaultContainer || tt.name === bio.defaultContainer));
+          return tube ? { ...r, tubeName: tube.name, tubeColor: r.tubeColor || tube.colorCode, orderOfDrawIndex: r.orderOfDrawIndex || tube.orderOfDrawIndex } : r;
+        });
+      } catch (e) { }
     },
     normalize (r) {
       const kind = (r.kind || r.type || (r.memberTestIds || r.items ? 'PROFILE' : 'TEST')).toUpperCase();
@@ -173,7 +209,8 @@ export default {
         memberTestCodes: r.memberTestCodes || (r.items || []).map(i => i.testCode).filter(Boolean),
         tubeColor: r.tubeColor || r.tubeColorCode || (r.tube && r.tube.colorCode),
         tubeName: r.tubeName || (r.tube && r.tube.name),
-        biomaterialName: r.biomaterialName || (r.biomaterial && r.biomaterial.name)
+        turnaroundHours: r.turnaroundHours || r.tatHours || null,
+        biomaterialName: r.biomaterialName || (typeof r.biomaterial === 'string' ? r.biomaterial : (r.biomaterial && r.biomaterial.name)) || null
       };
     },
     async buildFallback () {
@@ -205,13 +242,19 @@ export default {
       try {
         const res = await this.$api.orderMatrixFavorites(this.employeeId);
         const list = Array.isArray(res) ? res : (res && (res.items || res.keys || res.favorites)) || [];
-        this.favorites = list.map(f => typeof f === 'string' ? f : `${(f.kind || 'TEST').toUpperCase()}:${f.id}`);
+        const keys = [];
+        list.forEach(f => {
+          if (typeof f === 'string') keys.push(f);
+          else if (f.profileIds || f.testIds) { (f.profileIds || []).forEach(id => keys.push(`PROFILE:${id}`)); (f.testIds || []).forEach(id => keys.push(`TEST:${id}`)); } else keys.push(`${(f.kind || 'TEST').toUpperCase()}:${f.id}`);
+        });
+        this.favorites = keys;
       } catch (e) { /* 404 — обраного ще немає */ }
     },
     async toggleFavorite (r) {
       this.favorites = this.isFavorite(r) ? this.favorites.filter(k => k !== r.key) : [...this.favorites, r.key];
       try {
-        await this.$api.saveOrderMatrixFavorites(this.employeeId, { items: this.favorites.map(k => { const [kind, id] = k.split(':'); return { kind, id }; }) });
+        const ids = prefix => this.favorites.filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length));
+        await this.$api.saveOrderMatrixFavorites(this.employeeId, this.favorites.length ? [{ name: 'Обране', profileIds: ids('PROFILE:'), testIds: ids('TEST:'), displayOrder: 1 }] : []);
       } catch (e) { this.$q.notify({ type: 'warning', message: 'Обране не збережено на сервері: ' + (e.userMessage || '') }); }
     }
   }

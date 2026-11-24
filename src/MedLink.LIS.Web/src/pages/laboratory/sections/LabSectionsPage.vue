@@ -9,7 +9,7 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card">
-      <q-table :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Підрозділів ще немає" data-testid="sectionsTable">
+      <q-table data-guide-id="sections-table" :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Підрозділів ще немає" data-testid="sectionsTable">
         <template v-slot:body-cell-journalMask="props"><q-td :props="props"><code class="mono">{{ props.row.journalMask }}</code></q-td></template>
         <template v-slot:body-cell-resetPeriod="props"><q-td :props="props">{{ resetLabel(props.row.resetPeriod) }}</q-td></template>
         <template v-slot:body-cell-autoRelease="props"><q-td :props="props"><q-icon :name="props.row.autoRelease ? 'check_circle' : 'radio_button_unchecked'" :color="props.row.autoRelease ? 'positive' : 'grey-5'" /></q-td></template>
@@ -18,7 +18,7 @@
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
             <q-btn flat dense round size="sm" icon="book" color="primary" :to="{ name: 'lab-section-journal', query: { sectionId: props.row.id } }"><q-tooltip>Журнал</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="edit" color="primary" :data-testid="`sectionEdit-${props.row.code}`" @click="openForm(props.row)" />
+            <q-btn data-guide-id="sections-edit" flat dense round size="sm" icon="edit" color="primary" :data-testid="`sectionEdit-${props.row.code}`" @click="openForm(props.row)" />
             <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDelete(props.row)" />
           </q-td>
         </template>
@@ -34,14 +34,14 @@
             <div class="col-5"><q-input v-model="form.name" outlined dense label="Назва *" data-testid="sectionName" /></div>
             <div class="col-4"><q-select v-model="form.type" outlined dense label="Тип" :options="types" use-input new-value-mode="add-unique" /></div>
             <div class="col-6"><q-select v-model="form.departmentId" outlined dense clearable label="Відділення (org_department)" :options="depOptions" emit-value map-options /></div>
-            <div class="col-6"><q-select v-model="form.workflowTemplate" outlined dense label="Шаблон робочого процесу" :options="workflowOptions" emit-value map-options /></div>
+            <div class="col-6"><q-select data-guide-id="sections-workflow" v-model="form.workflowTemplate" outlined dense label="Шаблон робочого процесу" :options="workflowOptions" emit-value map-options /></div>
             <div class="col-12"><div class="section-title q-mt-sm">Журнальна нумерація</div></div>
             <div class="col-6">
               <q-select v-model="form.journalMask" outlined dense label="Маска журнального номера *" :options="maskPresets" use-input new-value-mode="add-unique" data-testid="sectionMask" @input="previewMask" />
               <div class="text-caption text-grey-6 q-mt-xs">Токени: {yyyy} {yy} {MM} {dd} {seq6} {seq5} {dayseq3} — послідовність і денний лічильник</div>
             </div>
-            <div class="col-3"><q-select v-model="form.resetPeriod" outlined dense label="Скидання лічильника" :options="resetOptions" emit-value map-options @input="previewMask" /></div>
-            <div class="col-3 row items-center"><q-toggle v-model="form.autoRelease" label="Автовидача після верифікації" color="positive" /></div>
+            <div class="col-3"><q-select data-guide-id="sections-reset" v-model="form.resetPeriod" outlined dense label="Скидання лічильника" :options="resetOptions" emit-value map-options @input="previewMask" /></div>
+            <div class="col-3 row items-center"><q-toggle data-guide-id="sections-autorelease" v-model="form.autoRelease" label="Автовидача після верифікації" color="positive" /></div>
             <div class="col-12">
               <q-banner dense rounded class="bg-grey-2">
                 <div class="row items-center">

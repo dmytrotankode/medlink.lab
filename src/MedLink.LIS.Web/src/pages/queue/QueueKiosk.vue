@@ -3,7 +3,7 @@
     <div class="text-h4 text-weight-bold text-center q-mb-md">Електронна черга</div>
     <api-error-banner v-if="apiError" :message="apiError" @retry="load" />
 
-    <div v-if="ticket" class="kiosk-ticket text-center q-pa-lg q-mx-auto">
+    <div data-guide-id="queue-kiosk-ticket-view" v-if="ticket" class="kiosk-ticket text-center q-pa-lg q-mx-auto">
       <div class="text-subtitle1 text-grey-8">{{ ticket.serviceName }}</div>
       <div class="kiosk-number text-weight-bold" data-testid="queueKioskNumber">{{ ticket.number }}</div>
       <div v-if="ticket.priority !== 'NORMAL'" class="text-subtitle2 text-primary">{{ ticket.priorityLabel }}</div>
@@ -11,14 +11,14 @@
       <div class="q-mt-md" v-html="ticket.qrSvg" />
       <div class="text-caption text-grey-7">Скануйте QR, щоб стежити за чергою з телефона. Слідкуйте за табло — номер і кабінет буде оголошено.</div>
       <div class="row q-gutter-md justify-center q-mt-lg no-print">
-        <q-btn color="primary" size="lg" icon="print" label="Друкувати талон" @click="print" />
-        <q-btn outline color="primary" size="lg" icon="check" label="Готово" data-testid="queueKioskDone" @click="reset" />
+        <q-btn data-guide-id="queue-kiosk-ticket-print" color="primary" size="lg" icon="print" label="Друкувати талон" @click="print" />
+        <q-btn data-guide-id="queue-kiosk-ticket-done" outline color="primary" size="lg" icon="check" label="Готово" data-testid="queueKioskDone" @click="reset" />
       </div>
     </div>
 
     <div v-else class="q-mx-auto" style="max-width: 900px">
       <div class="text-h6 text-center q-mb-md">Оберіть послугу</div>
-      <div class="row q-col-gutter-md">
+      <div data-guide-id="queue-kiosk-services-list" class="row q-col-gutter-md">
         <div v-for="s in services" :key="s.id" class="col-12 col-sm-6">
           <q-btn class="full-width kiosk-btn" :color="selected === s.code ? 'primary' : 'white'" :text-color="selected === s.code ? 'white' : 'primary'" size="xl" no-caps
                  :label="s.name" :data-testid="'queueKioskService-' + s.code" @click="selected = s.code" />
@@ -27,16 +27,16 @@
       </div>
       <div class="text-subtitle1 text-center q-mt-lg q-mb-sm">Категорія</div>
       <div class="row justify-center">
-        <q-btn-toggle v-model="priority" :options="priorities" toggle-color="primary" size="lg" no-caps />
+        <q-btn-toggle data-guide-id="queue-kiosk-priority-toggle" v-model="priority" :options="priorities" toggle-color="primary" size="lg" no-caps />
       </div>
       <div class="text-center q-mt-lg">
-        <q-btn color="positive" size="xl" icon="confirmation_number" label="Стати в чергу" :disable="!selected" :loading="loading" data-testid="queueKioskTake" @click="take" />
+        <q-btn data-guide-id="queue-kiosk-take-btn" color="positive" size="xl" icon="confirmation_number" label="Стати в чергу" :disable="!selected" :loading="loading" data-testid="queueKioskTake" @click="take" />
       </div>
       <q-separator class="q-my-xl" />
       <div class="text-subtitle1 text-center">Я записаний заздалегідь</div>
       <div class="row justify-center q-gutter-sm q-mt-sm">
-        <q-input v-model="checkInCode" outlined label="Код запису (6 цифр)" mask="######" style="width: 220px" data-testid="queueKioskCheckInCode" />
-        <q-btn color="primary" outline size="lg" label="Підтвердити" :disable="!checkInCode || checkInCode.length < 6" data-testid="queueKioskCheckIn" @click="checkIn" />
+        <q-input data-guide-id="queue-kiosk-checkin-input" v-model="checkInCode" outlined label="Код запису (6 цифр)" mask="######" style="width: 220px" data-testid="queueKioskCheckInCode" />
+        <q-btn data-guide-id="queue-kiosk-checkin-btn" color="primary" outline size="lg" label="Підтвердити" :disable="!checkInCode || checkInCode.length < 6" data-testid="queueKioskCheckIn" @click="checkIn" />
       </div>
     </div>
   </div>

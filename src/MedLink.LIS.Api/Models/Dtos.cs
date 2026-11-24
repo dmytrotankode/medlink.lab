@@ -170,6 +170,8 @@ public sealed class OrderDto
     public decimal PayerAmount { get; set; }
     public decimal PatientAmount { get; set; }
     public decimal PaidAmount { get; set; }
+    public decimal PatientDebt => Math.Max(0m, PatientAmount - PaidAmount);
+    public bool ReleasedWithDebt => Status == "RELEASED" && PatientDebt > 0m;
     public string? EhealthReferralId { get; set; }
     public string? ClinicalNotes { get; set; }
     public bool IsPregnant { get; set; }

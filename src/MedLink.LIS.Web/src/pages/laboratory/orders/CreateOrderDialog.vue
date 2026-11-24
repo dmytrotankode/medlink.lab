@@ -1,11 +1,11 @@
 <template>
   <q-dialog :value="value" @input="$emit('input', $event)" persistent maximized-mobile>
-    <q-card style="width: 980px; max-width: 98vw">
+    <q-card data-testid="createOrderDialog" style="width: 980px; max-width: 98vw">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
         <q-icon name="post_add" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">Нове направлення / замовлення</div>
+        <div data-guide-id="orders-new-button" class="text-subtitle1 text-weight-bold">Нове направлення / замовлення</div>
         <q-space />
-        <q-toggle v-model="form.isUrgentCito" color="deep-orange-5" keep-color label="CITO (терміново)" class="q-mr-md" />
+        <q-toggle data-testid="citoToggle" v-model="form.isUrgentCito" color="deep-orange-5" keep-color label="CITO (терміново)" class="q-mr-md" />
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
 
@@ -15,10 +15,10 @@
           <div class="section-title">1. Пацієнт</div>
           <div v-if="!newPatientMode" class="row q-col-gutter-sm items-start">
             <div class="col-12 col-md-8">
-              <patient-select v-model="patient" :rules="[v => !!v || 'Оберіть пацієнта']" @create="startNewPatient" />
+              <patient-select data-guide-id="orders-cr-patient" v-model="patient" :rules="[v => !!v || 'Оберіть пацієнта']" @create="startNewPatient" />
             </div>
             <div class="col-12 col-md-4">
-              <q-btn outline color="primary" icon="person_add" label="Швидко створити пацієнта" class="full-width" @click="startNewPatient('')" />
+              <q-btn data-guide-id="orders-cr-quick-patient" outline color="primary" icon="person_add" label="Швидко створити пацієнта" class="full-width" @click="startNewPatient('')" />
             </div>
             <div v-if="patient" class="col-12">
               <q-banner dense class="bg-blue-1 text-grey-9" rounded>
@@ -28,18 +28,18 @@
             </div>
           </div>
           <div v-else class="row q-col-gutter-sm">
-            <div class="col-12 col-md-4"><q-input v-model="newPatient.lastName" outlined dense label="Прізвище *" :rules="[v => !!v || 'Обов’язково']" /></div>
+            <div class="col-12 col-md-4"><q-input data-guide-id="orders-cr-np-last" v-model="newPatient.lastName" outlined dense label="Прізвище *" :rules="[v => !!v || 'Обов’язково']" /></div>
             <div class="col-12 col-md-4"><q-input v-model="newPatient.firstName" outlined dense label="Ім’я *" :rules="[v => !!v || 'Обов’язково']" /></div>
             <div class="col-12 col-md-4"><q-input v-model="newPatient.middleName" outlined dense label="По батькові" /></div>
-            <div class="col-6 col-md-3"><q-input v-model="newPatient.birthDate" outlined dense type="date" label="Дата народження *" stack-label :rules="[v => !!v || 'Обов’язково']" /></div>
+            <div class="col-6 col-md-3"><q-input data-guide-id="orders-cr-np-birth" v-model="newPatient.birthDate" outlined dense type="date" label="Дата народження *" stack-label :rules="[v => !!v || 'Обов’язково']" /></div>
             <div class="col-6 col-md-3">
               <q-select v-model="newPatient.gender" outlined dense label="Стать *" :options="[{ value: 'M', label: 'Чоловіча' }, { value: 'F', label: 'Жіноча' }]" emit-value map-options :rules="[v => !!v || 'Обов’язково']" />
             </div>
-            <div class="col-6 col-md-3"><q-input v-model="newPatient.phone" outlined dense label="Телефон" mask="+38 (###) ###-##-##" unmasked-value fill-mask /></div>
+            <div class="col-6 col-md-3"><q-input data-guide-id="orders-cr-np-phone" v-model="newPatient.phone" outlined dense label="Телефон" mask="+38 (###) ###-##-##" unmasked-value fill-mask /></div>
             <div class="col-6 col-md-3"><q-input v-model="newPatient.taxId" outlined dense label="ІПН" mask="##########" /></div>
             <div class="col-12 col-md-8"><q-input v-model="newPatient.email" outlined dense label="E-mail (для сповіщень)" type="email" /></div>
             <div class="col-12 col-md-4 text-right">
-              <q-btn flat color="grey-8" label="Назад до пошуку" icon="arrow_back" @click="newPatientMode = false" />
+              <q-btn data-guide-id="orders-cr-np-back" flat color="grey-8" label="Назад до пошуку" icon="arrow_back" @click="newPatientMode = false" />
             </div>
           </div>
 
@@ -59,7 +59,7 @@
                 <q-banner v-if="referralInfo" dense rounded :class="referralInfo.canUse ? 'bg-green-1' : 'bg-red-1'" data-testid="referralInfo">
                   <template v-if="referralInfo.serviceName || referralInfo.patientName">
                     <b>{{ referralInfo.serviceName }}</b><span v-if="referralInfo.patientName"> · {{ referralInfo.patientName }}</span><span v-if="referralInfo.expirationDate"> · дійсне до {{ referralInfo.expirationDate | date }}</span><span v-if="referralInfo.statusName"> · {{ referralInfo.statusName }}</span>
-                    <div v-if="referralInfo.quantityIssued != null || referralInfo.quantityRemaining != null" class="text-caption" data-testid="referralCounters">
+                    <div data-guide-id="orders-referral-counters" v-if="referralInfo.quantityIssued != null || referralInfo.quantityRemaining != null" class="text-caption" data-testid="referralCounters">
                       Виписано: <b>{{ referralInfo.quantityIssued != null ? referralInfo.quantityIssued : '—' }}</b> · Не отримано: <b :class="referralInfo.worked ? 'text-negative' : ''">{{ referralInfo.quantityRemaining != null ? referralInfo.quantityRemaining : '—' }}</b>
                     </div>
                   </template>
@@ -69,23 +69,23 @@
               </div>
             </template>
             <template v-if="form.referralType === 'PAPER'">
-              <div class="col-6 col-md-3"><q-input v-model="paper.number" outlined dense label="№ паперового направлення *" /></div>
+              <div class="col-6 col-md-3"><q-input data-guide-id="orders-cr-paper-number" v-model="paper.number" outlined dense label="№ паперового направлення *" /></div>
               <div class="col-6 col-md-3"><q-input v-model="paper.date" outlined dense type="date" stack-label label="Дата" /></div>
-              <div class="col-12 col-md-4"><q-input v-model="paper.requesterLegalEntityName" outlined dense label="Заклад-направник *" /></div>
+              <div class="col-12 col-md-4"><q-input data-guide-id="orders-cr-paper-entity" v-model="paper.requesterLegalEntityName" outlined dense label="Заклад-направник *" /></div>
               <div class="col-6 col-md-2"><q-input v-model="paper.requesterLegalEntityEdrpou" outlined dense label="ЄДРПОУ" mask="########" /></div>
-              <div class="col-6 col-md-4"><q-input v-model="paper.requesterEmployeeName" outlined dense label="Лікар-направник" /></div>
+              <div class="col-6 col-md-4"><q-input data-guide-id="orders-cr-paper-doc" v-model="paper.requesterEmployeeName" outlined dense label="Лікар-направник" /></div>
             </template>
             <template v-if="form.referralType === 'EXTERNAL_CLINIC'">
-              <div class="col-12 col-md-4"><q-input v-model="form.referrerOrganizationName" outlined dense label="Клініка-партнер *" /></div>
+              <div class="col-12 col-md-4"><q-input data-guide-id="orders-cr-clinic-name" v-model="form.referrerOrganizationName" outlined dense label="Клініка-партнер *" /></div>
               <div class="col-6 col-md-2"><q-input v-model="form.referrerOrganizationEdrpou" outlined dense label="ЄДРПОУ" mask="########" /></div>
-              <div class="col-6 col-md-3"><q-input v-model="form.referrerDoctorName" outlined dense label="Лікар клініки" /></div>
-              <div class="col-12 col-md-3"><q-input v-model="form.referrerNumber" outlined dense label="№ направлення клініки" /></div>
+              <div class="col-6 col-md-3"><q-input data-guide-id="orders-cr-clinic-doc" v-model="form.referrerDoctorName" outlined dense label="Лікар клініки" /></div>
+              <div class="col-12 col-md-3"><q-input data-guide-id="orders-cr-clinic-num" v-model="form.referrerNumber" outlined dense label="№ направлення клініки" /></div>
             </template>
             <div class="col-12 col-md-4">
               <q-select v-model="form.doctorId" outlined dense clearable :label="form.referralType === 'INTERNAL' ? 'Лікар закладу *' : 'Лікар-замовник'" :options="doctorOptions" emit-value map-options use-input input-debounce="0" @filter="filterDoctors" />
             </div>
             <div class="col-12 col-md-4">
-              <q-select v-model="form.departmentId" outlined dense clearable label="Відділення" :options="departmentOptions" emit-value map-options />
+              <q-select data-guide-id="orders-f-dept" v-model="form.departmentId" outlined dense clearable label="Відділення" :options="departmentOptions" emit-value map-options />
             </div>
             <div class="col-12">
               <q-input v-model="form.clinicalNotes" outlined dense autogrow label="Клінічні дані / діагноз (МКХ-10), коментар" />
@@ -100,7 +100,7 @@
           <order-matrix v-if="pickMode === 'matrix'" :value="{ profileIds: form.profileIds, testIds: form.testIds }" height="34vh" @input="onMatrix" />
           <div v-show="pickMode === 'lists'" class="row q-col-gutter-sm">
             <div class="col-12 col-md-6">
-              <q-select
+              <q-select data-testid="profileSelect"
                 v-model="form.profileIds"
                 outlined dense multiple use-chips use-input input-debounce="0"
                 label="Профілі (послуги)"
@@ -120,7 +120,7 @@
               </q-select>
             </div>
             <div class="col-12 col-md-6">
-              <q-select
+              <q-select data-testid="testSelect"
                 v-model="form.testIds"
                 outlined dense multiple use-chips use-input input-debounce="0"
                 label="Окремі показники (тести)"
@@ -153,7 +153,7 @@
                 </q-banner>
                 <tube-plan-list v-if="planItems.length" :items="planItems" />
                 <div v-else-if="planError" class="q-pa-md text-negative text-caption">{{ planError }}</div>
-                <div v-else class="q-pa-md text-grey-6 text-caption">Оберіть профілі або показники — сервер сформує план пробірок за правилами тари: окремі пробірки, об’єм, ліміт тестів, сумісність.</div>
+                <div v-else class="q-pa-md text-grey-6 text-caption">Оберіть послуги — тут з’явиться перелік пробірок.</div>
               </div>
             </div>
             <div class="col-12 col-md-5">
@@ -164,14 +164,14 @@
                 <q-separator class="q-my-sm" />
                 <q-select v-model="payerId" outlined dense emit-value map-options :options="payerOptions" label="Платник" data-testid="payerSelect" class="q-mb-xs" />
                 <div v-if="selectedPayer && selectedPayer.requiresPolicy" class="q-mb-xs">
-                  <q-select v-if="policies.length" v-model="policyId" outlined dense emit-value map-options :options="policyOptions" label="Поліс пацієнта" />
+                  <q-select data-guide-id="orders-policy" v-if="policies.length" v-model="policyId" outlined dense emit-value map-options :options="policyOptions" label="Поліс пацієнта" />
                   <div v-else class="row q-gutter-xs items-center">
                     <q-input v-model="newPolicy.number" outlined dense label="№ полісу *" class="col" />
                     <q-input v-model="newPolicy.validTo" outlined dense type="date" stack-label label="Дійсний до" class="col" />
                     <q-btn dense unelevated color="primary" icon="add" :disable="!newPolicy.number || !patient" @click="addPolicy"><q-tooltip>Додати поліс пацієнту</q-tooltip></q-btn>
                   </div>
                 </div>
-                <q-input v-if="selectedPayer && selectedPayer.requiresAuthorization" v-model="authorizationNumber" outlined dense label="№ гарантійного листа *" class="q-mb-xs" />
+                <q-input data-guide-id="orders-auth" v-if="selectedPayer && selectedPayer.requiresAuthorization" v-model="authorizationNumber" outlined dense label="№ гарантійного листа *" class="q-mb-xs" />
                 <div v-if="payerId === 'AUTO' && quote" class="text-caption text-grey-7 q-mb-xs">Визначено: <b>{{ quote.payerName }}</b><span v-if="quote.policyNumber"> · поліс {{ quote.policyNumber }}</span></div>
                 <q-banner v-if="quote && quote.warning" dense rounded class="bg-orange-1 text-deep-orange-9 q-mb-xs">{{ quote.warning }}</q-banner>
                 <template v-if="quote">
@@ -192,7 +192,7 @@
         <q-card-actions align="right" class="bg-grey-1">
           <div v-if="submitError" class="text-negative text-caption q-mr-md ellipsis" style="max-width: 50%">{{ submitError }}</div>
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn type="submit" color="primary" icon="save" label="Створити замовлення" :loading="saving" :disable="!canSubmit" />
+          <q-btn data-testid="createOrderSubmit" type="submit" color="primary" icon="save" label="Створити замовлення" :loading="saving" :disable="!canSubmit" />
         </q-card-actions>
       </q-form>
     </q-card>

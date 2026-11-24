@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
@@ -68,7 +69,7 @@ public class EhealthModesApiTests
         var mock = _f.Services.GetRequiredService<EhealthMockState>();
         var lookup = await Json(await _f.As(DemoDataSeeder.Registrar).GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={numberA}&patientId={Patient}"));
         Assert.True(lookup["canUse"]!.GetValue<bool>());
-        Assert.Equal(refId, mock.ServiceRequests[refId].Id);
+        Assert.Equal(refId, mock.For(_f.TenantId).ServiceRequests[refId].Id);
         Assert.Contains($"GET /patients/service_requests | {EhealthClient.SimulatedLegalEntityId(_f.TenantId)} | {DemoDataSeeder.Registrar}", mock.Identities);
 
         var tenantB = await _f.CreateTenantAsync();
@@ -78,9 +79,10 @@ public class EhealthModesApiTests
         {
             var client = scope.ServiceProvider.GetRequiredService<IEhealthClient>();
             Assert.Empty(await client.SearchServiceRequestsAsync(numberB));
-            var shared = Assert.Single(await client.SearchServiceRequestsAsync(numberA, status: ""));
-            Assert.Equal((refId, Patient), (shared.Id, shared.PatientId));
+            Assert.Empty(await client.SearchServiceRequestsAsync(numberA, status: ""));
         }
+        Assert.False(mock.For(tenantB.TenantId).ServiceRequests.ContainsKey(refId));
+        Assert.True(mock.For(_f.TenantId).ServiceRequests.ContainsKey(refId));
         Assert.Contains($"GET /patients/service_requests | {EhealthClient.SimulatedLegalEntityId(tenantB.TenantId)} | system", mock.Identities);
 
         var logA = await Json(await _f.As(DemoDataSeeder.Doctor).GetAsync("/api/v1/lab/ehealth/exchange-log?take=1000"));
@@ -96,5 +98,47 @@ public class EhealthModesApiTests
         Assert.Contains(itemsB, l => S(l!["url"]) == $"/patients/service_requests?requisition={numberB}&status=active&page=1&page_size=50");
         Assert.Contains(itemsB, l => S(l!["url"]) == $"/patients/service_requests?requisition={numberA}&page=1&page_size=50");
         Assert.Single(itemsA, l => S(l!["url"]).Contains(numberA));
+    }
+
+    [Fact]
+    public async Task Each_tenant_holds_its_own_ehealth_identity_and_tenant_b_finds_nothing_of_tenant_a_in_the_double()
+    {
+        var numberA = "T26I-" + Guid.NewGuid().ToString("N")[..8];
+        var refId = await NewReferralAsync(numberA);
+        var mock = _f.Services.GetRequiredService<EhealthMockState>();
+        Assert.True((await Json(await _f.As(DemoDataSeeder.Registrar).GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={numberA}&patientId={Patient}")))["canUse"]!.GetValue<bool>());
+
+        var tenantB = await _f.CreateTenantAsync();
+        var adminB = await _f.AsAsync(tenantB);
+        var clientB = Guid.NewGuid().ToString();
+        var legalB = Guid.NewGuid().ToString();
+        var saved = await Json(await adminB.PutAsJsonAsync("/api/v1/lab/settings/lab", new { ehealthClientId = clientB, ehealthLegalEntityId = legalB }));
+        Assert.Equal((clientB, legalB), (S(saved["ehealthClientId"]), S(saved["ehealthLegalEntityId"])));
+        var readB = await Json(await adminB.GetAsync("/api/v1/lab/settings/lab"));
+        Assert.Equal((clientB, legalB), (S(readB["ehealthClientId"]), S(readB["ehealthLegalEntityId"])));
+        var readA = await Json(await _f.As(DemoDataSeeder.Admin).GetAsync("/api/v1/lab/settings/lab"));
+        Assert.Null(readA["ehealthClientId"]);
+        Assert.Null(readA["ehealthLegalEntityId"]);
+
+        using (var scope = _f.Services.CreateScope())
+        using (scope.ServiceProvider.GetRequiredService<ITenantContext>().RunAs(tenantB.TenantId))
+        {
+            var identity = scope.ServiceProvider.GetRequiredService<IEhealthTenantIdentity>();
+            Assert.Equal((clientB, legalB), (identity.ClientId(tenantB.TenantId), identity.LegalEntityId(tenantB.TenantId)));
+            Assert.NotEqual(clientB, identity.ClientId(_f.TenantId));
+            var client = scope.ServiceProvider.GetRequiredService<IEhealthClient>();
+            Assert.Empty(await client.SearchServiceRequestsAsync(numberA, status: ""));
+        }
+        Assert.Contains($"GET /patients/service_requests | {clientB} | system", mock.Identities);
+        Assert.False(mock.For(tenantB.TenantId).ServiceRequests.ContainsKey(refId));
+        Assert.Equal(numberA, mock.For(_f.TenantId).ServiceRequests[refId].Requisition);
+
+        using (var scope = _f.Services.CreateScope())
+        using (scope.ServiceProvider.GetRequiredService<ITenantContext>().RunAs(_f.TenantId))
+            Assert.Equal(EhealthClient.SimulatedLegalEntityId(_f.TenantId), scope.ServiceProvider.GetRequiredService<IEhealthTenantIdentity>().ClientId(_f.TenantId));
+
+        var cleared = await Json(await adminB.PutAsJsonAsync("/api/v1/lab/settings/lab", new { ehealthClientId = "", ehealthLegalEntityId = "" }));
+        Assert.Null(cleared["ehealthClientId"]);
+        Assert.Null(cleared["ehealthLegalEntityId"]);
     }
 }

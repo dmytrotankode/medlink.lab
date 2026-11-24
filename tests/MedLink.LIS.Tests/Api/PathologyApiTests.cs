@@ -582,12 +582,12 @@ public class PathologyApiTests
         }));
         var slides = Slides(done).ToDictionary(x => S(x["code"]));
         Assert.Equal(new[] { "A1-1", "A1-2", "A2-1", "B1-1" }, slides.Keys.OrderBy(k => k).ToArray());
-        Assert.Equal("ШИК-реакція (PAS)", S(slides["A1-2"]["stainMethod"]));
+        Assert.Equal("ШИК-реакція", S(slides["A1-2"]["stainMethod"]));
         Assert.Equal("Гематоксилін-еозин (Г-Е)", S(slides["A2-1"]["stainMethod"]));
         Assert.Equal("ІГХ ER", S(slides["B1-1"]["stainMethod"]));
         Assert.Equal("IHC_IN_WORK", S(slides["B1-1"]["status"]));
         Assert.All(slides.Values, x => Assert.StartsWith("PS", S(x["barcode"])));
-        Assert.Equal(420m + 140m * 2 + 180m + 650m, done["price"]!.GetValue<decimal>());
+        Assert.Equal(420m + 140m * 2 + 190m + 650m, done["price"]!.GetValue<decimal>());
         Assert.Equal(PathStages.Decalcification, S(done["stage"]));
         Assert.Equal(DemoDataSeeder.Doctor, S(done["pathologist"]!["id"]));
         Assert.Equal(DemoDataSeeder.Technician, S(done["assistant"]!["id"]));
@@ -690,7 +690,7 @@ public class PathologyApiTests
         var newSlides = Slides(ordered).Where(x => S(x["code"]) != "A1-1").ToList();
         Assert.Equal(new[] { "A1-2", "A1-3" }, newSlides.Select(x => S(x["code"])).OrderBy(x => x).ToArray());
         Assert.All(newSlides, x => { Assert.Equal("IHC_IN_WORK", S(x["status"])); Assert.Equal("MIS", S(x["orderedFrom"])); Assert.True(x["isIhc"]!.GetValue<bool>()); });
-        Assert.Equal(price + 650m + 700m, ordered["price"]!.GetValue<decimal>());
+        Assert.Equal(price + 650m + 650m, ordered["price"]!.GetValue<decimal>());
         var moved = ordered["slaDueAt"]!.GetValue<DateTime>();
         Assert.True(moved >= due.AddDays(3) && moved <= due.AddDays(7));
         Assert.Contains(MisEvents.AdditionalStudyOrdered, await Events(id));
@@ -848,7 +848,7 @@ public class PathologyApiTests
         Assert.Contains("Лімфатичні вузли: уражено 2 з 10.", composed);
         Assert.Contains("ІГХ: ER — позитивний (8/8).", composed);
         Assert.Contains("МКХ-О: C50.4, 8500/3.", composed);
-        var reflex = saved["reflex"]!.AsArray().Single()!;
+        var reflex = saved["reflex"]!.AsArray().Single(r => string.Join(",", r!["panel"]!.AsArray().Select(x => S(x))) == "ER,PR,HER2,KI67")!;
         Assert.Equal(new[] { "PR", "HER2", "KI67" }, reflex["missing"]!.AsArray().Select(x => S(x)).ToArray());
         Assert.Equal("Рак молочної залози", S(reflex["why"]));
 
@@ -1397,14 +1397,14 @@ public class PathologyApiTests
         await Json(await adminB.PostAsJsonAsync($"{Dict}/path-prices", new { code = "FIRST_BLOCK", name = "Вирізка: перший блок", amount = 500 }));
         await Json(await adminB.PostAsJsonAsync($"{Dict}/path-prices", new { code = "CYTO_SLIDE", name = "Цитологія: скельце", amount = 170 }));
         await Problem(await adminB.PostAsJsonAsync($"{Dict}/path-methods", new { code = "BAD", name = "Метод", price = -5 }), HttpStatusCode.BadRequest);
-        await Json(await adminB.PostAsJsonAsync($"{Dict}/path-methods", new { code = "GIEMSA", name = "Гімза", price = 120 }));
+        await Json(await adminB.PostAsJsonAsync($"{Dict}/path-methods", new { code = "ISO-GIEMSA", name = "Ізоляція, Гімза", price = 120 }));
         await Problem(await adminB.PostAsJsonAsync($"{Dict}/path-material-types", new { code = "BIOPSY", name = "Біопсія", slaDays = 400 }), HttpStatusCode.BadRequest);
         await Json(await adminB.PostAsJsonAsync($"{Dict}/path-material-types", new { code = "BIOPSY", name = "Біопсія", slaDays = 7, serviceGroup = "21730", basePrice = 300 }));
         await Problem(await adminB.PostAsJsonAsync($"{Dict}/path-fixatives", new { name = "Формалін", minHours = 80, maxHours = 72 }), HttpStatusCode.BadRequest);
         await Json(await adminB.PostAsJsonAsync($"{Dict}/path-fixatives", new { name = "Формалін 10%", minHours = 6, maxHours = 72 }));
         await Problem(await adminB.PostAsJsonAsync($"{Dict}/path-reject-reasons", new { code = "R1", name = " " }), HttpStatusCode.BadRequest);
         await Json(await adminB.PostAsJsonAsync($"{Dict}/path-reject-reasons", new { code = "R1", name = "Без направлення" }));
-        await Json(await adminB.PostAsJsonAsync($"{Dict}/path-templates", new { name = "Молочна залоза · секторальна резекція", macro = "Фрагмент {a}×{b} см", micro = "Протокова карцинома {g}" }));
+        await Json(await adminB.PostAsJsonAsync($"{Dict}/path-templates", new { name = "Ізоляція, молочна залоза · секторальна резекція", macro = "Фрагмент {a}×{b} см", micro = "Протокова карцинома {g}" }));
         await Problem(await adminB.PostAsJsonAsync($"{Dict}/path-ihc-rules", new { topoFrom = "50", topoTo = "C50.9", panel = "ER" }), HttpStatusCode.BadRequest);
         await Problem(await adminB.PostAsJsonAsync($"{Dict}/path-ihc-rules", new { topoFrom = "C51", topoTo = "C50", panel = "ER" }), HttpStatusCode.BadRequest);
         await Problem(await adminB.PostAsJsonAsync($"{Dict}/path-ihc-rules", new { topoFrom = "C50", topoTo = "C50.9", panel = " " }), HttpStatusCode.BadRequest);
@@ -1417,7 +1417,7 @@ public class PathologyApiTests
         var after = await Json(await adminB.GetAsync($"{B}/dictionaries"));
         Assert.Equal(500m, after["prices"]!["firstBlock"]!.GetValue<decimal>());
         Assert.Equal(170m, after["cytology"]!["slidePrice"]!.GetValue<decimal>());
-        Assert.Contains(after["stains"]!.AsArray(), s => S(s!["code"]) == "GIEMSA" && s["price"]!.GetValue<decimal>() == 120m);
+        Assert.Contains(after["stains"]!.AsArray(), s => S(s!["code"]) == "ISO-GIEMSA" && s["price"]!.GetValue<decimal>() == 120m);
         Assert.Equal("21730", S(after["materialTypes"]!.AsArray().Single()!["serviceGroup"]));
         Assert.Equal(72, after["fixatives"]!.AsArray().Single()!["maxHours"]!.GetValue<int>());
         Assert.Equal("Без направлення", S(after["rejectReasons"]!.AsArray().Single()!["name"]));
@@ -1425,8 +1425,8 @@ public class PathologyApiTests
         Assert.Equal("C50.9", S(after["reflex"]!.AsArray().Single()!["topoTo"]));
         Assert.Equal(new[] { "URINE" }, after["cytology"]!["materials"]!.AsArray().Select(m => S(m!["code"])).ToArray());
         var dA = await Json(await Registrar.GetAsync($"{B}/dictionaries"));
-        Assert.DoesNotContain(dA["stains"]!.AsArray(), s => S(s!["code"]) == "GIEMSA");
-        Assert.DoesNotContain(dA["templates"]!.AsArray(), t => S(t!["name"]) == "Молочна залоза · секторальна резекція");
+        Assert.DoesNotContain(dA["stains"]!.AsArray(), s => S(s!["code"]) == "ISO-GIEMSA");
+        Assert.DoesNotContain(dA["templates"]!.AsArray(), t => S(t!["name"]) == "Ізоляція, молочна залоза · секторальна резекція");
         Assert.Equal(1, (await Json(await adminB.GetAsync($"{Dict}/path-prices?pageSize=50")))["items"]!.AsArray().Count(p => S(p!["code"]) == "FIRST_BLOCK"));
 
         var staff = await Json(await Registrar.GetAsync($"{B}/staff"));
@@ -1476,6 +1476,7 @@ public class PathologyApiTests
         Assert.InRange((citoA["slaDueAt"]!.GetValue<DateTime>() - citoA["receivedAt"]!.GetValue<DateTime>()).TotalMinutes, 19.9, 20.1);
 
         await EnsureMethods(tenantB.TenantId);
+        var pasPriceA = (await Db(_f.TenantId, db => db.StainMethods.AsNoTracking().SingleAsync(m => m.Code == "PAS"))).Price;
         async Task<JsonNode> Grossed()
         {
             var c = await AcceptedCase(adminB, patientB, PathKinds.Biopsy, new[] { Container("1", "Шкіра") });
@@ -1492,7 +1493,7 @@ public class PathologyApiTests
         var pasRow = await Db(tenantB.TenantId, db => db.StainMethods.AsNoTracking().SingleAsync(m => m.Code == "PAS"));
         await Json(await adminB.PutAsJsonAsync($"{Api}dictionaries/path-methods/{pasRow.Id}", new { code = "PAS", name = pasRow.Name, price = 300, isActive = true }));
         Assert.Equal(420m + 300m, (await Grossed())["price"]!.GetValue<decimal>());
-        Assert.Equal(180m, (await Db(_f.TenantId, db => db.StainMethods.AsNoTracking().SingleAsync(m => m.Code == "PAS"))).Price);
+        Assert.Equal(pasPriceA, (await Db(_f.TenantId, db => db.StainMethods.AsNoTracking().SingleAsync(m => m.Code == "PAS"))).Price);
     }
 
     [Fact]

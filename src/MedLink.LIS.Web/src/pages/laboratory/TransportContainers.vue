@@ -4,7 +4,7 @@
 
     <div class="medlink-card q-pa-sm q-mb-md row items-center q-col-gutter-sm">
       <div class="col-12 col-md-3">
-        <q-select v-model="statusFilter" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options data-testid="containerStatusFilter" @input="load" />
+        <q-select data-guide-id="logistics-status" v-model="statusFilter" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options data-testid="containerStatusFilter" @input="load" />
       </div>
       <div class="col-12 col-md-4">
         <q-input v-model="search" dense outlined clearable label="Штрихкод контейнера або пробірки" data-testid="containerSearch" @keyup.enter="load" @clear="load">
@@ -127,7 +127,7 @@
           </q-expansion-item>
         </q-card-section>
         <q-card-actions v-if="active" align="right" class="bg-grey-1">
-          <q-btn v-if="canDo('DELETE')" flat color="grey-8" icon="delete" label="Видалити" data-testid="containerDeleteBtn" @click="deleteOpen = true" />
+          <q-btn data-guide-id="logistics-row-delete" v-if="canDo('DELETE')" flat color="grey-8" icon="delete" label="Видалити" data-testid="containerDeleteBtn" @click="deleteOpen = true" />
           <q-space />
           <q-btn v-if="canDo('SEAL')" unelevated color="deep-purple-5" icon="lock" label="Запечатати" data-testid="containerSealBtn" @click="openSeal" />
           <q-btn v-if="canDo('DISPATCH')" unelevated color="indigo-5" icon="local_shipping" label="Відправити" data-testid="containerDispatchBtn" @click="openDispatch" />
@@ -284,7 +284,7 @@
         <q-card-actions align="right" class="bg-grey-1">
           <q-btn flat label="Закрити" v-close-popup />
           <q-btn v-if="typeForm.id" flat label="Новий тип" @click="resetTypeForm" />
-          <q-btn v-if="typeForm.id" flat color="grey-8" icon="delete" label="В архів / вилучити" data-testid="typeDelete" @click="removeType" />
+          <q-btn data-guide-id="logistics-row-delete" v-if="typeForm.id" flat color="grey-8" icon="delete" label="В архів / вилучити" data-testid="typeDelete" @click="removeType" />
           <q-btn color="primary" icon="save" label="Зберегти" :loading="saving" :disable="!typeForm.code || !typeForm.name || !typeForm.capacity" data-testid="typeSave" @click="saveType" />
         </q-card-actions>
       </q-card>

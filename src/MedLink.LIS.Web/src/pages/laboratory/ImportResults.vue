@@ -8,7 +8,7 @@
           <q-file v-model="file" outlined dense label="Файл CSV / XLSX / XML" accept=".csv,.xlsx,.xml,.txt" data-testid="importFile" @input="preview = null">
             <template v-slot:prepend><q-icon name="attach_file" /></template>
           </q-file>
-          <div class="text-caption text-grey-7 q-mt-sm">Очікувані колонки CSV: <code>barcode;testCode;value;unit;measuredAt;flags</code>. Роздільник — «;» або «,», кодування UTF-8.</div>
+          <div class="text-caption text-grey-7 q-mt-sm">Очікувані колонки CSV: <code data-guide-id="import-hint">barcode;testCode;value;unit;measuredAt;flags</code>. Роздільник — «;» або «,», кодування UTF-8.</div>
           <div class="row q-gutter-sm q-mt-md">
             <q-btn outline color="primary" icon="preview" label="Перевірити (dryRun)" :disable="!file" :loading="busy" data-testid="importDryRun" @click="run(true)" />
             <q-btn color="positive" icon="publish" label="Застосувати" :disable="!file || !preview" :loading="busy" data-testid="importApply" @click="run(false)" />

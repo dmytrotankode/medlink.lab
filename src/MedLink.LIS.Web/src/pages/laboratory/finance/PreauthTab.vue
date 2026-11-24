@@ -1,25 +1,25 @@
 <template>
   <div data-testid="preauthTab">
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-      <div class="col-12 col-md-3"><q-select v-model="statusFilter" :options="statusOptions" emit-value map-options clearable dense outlined label="Стан" @input="load" /></div>
+      <div class="col-12 col-md-3"><q-select data-guide-id="finance-preauth-f-status" v-model="statusFilter" :options="statusOptions" emit-value map-options clearable dense outlined label="Стан" @input="load" /></div>
       <div class="col text-caption text-grey-7">Запит гарантійного листа → очікування → «погоджено» (з переліком послуг) або «відмовлено». Погоджений лист застосовується до замовлення того самого пацієнта.</div>
-      <div class="col-auto"><q-btn unelevated dense color="primary" icon="add" label="Новий запит" data-testid="preauthAdd" @click="openCreate" /></div>
+      <div class="col-auto"><q-btn data-guide-id="finance-preauth-add" unelevated dense color="primary" icon="add" label="Новий запит" data-testid="preauthAdd" @click="openCreate" /></div>
     </div>
 
     <div class="medlink-card">
-      <q-table :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Запитів на погодження ще немає" data-testid="preauthTable">
+      <q-table data-guide-id="finance-preauth-table" :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Запитів на погодження ще немає" data-testid="preauthTable">
         <template v-slot:body-cell-status="props">
-          <q-td :props="props"><q-chip dense square :color="statusColor(props.row)">{{ statusLabel(props.row) }}</q-chip></q-td>
+          <q-td :props="props"><q-chip data-guide-id="finance-preauth-status" dense square :color="statusColor(props.row)">{{ statusLabel(props.row) }}</q-chip></q-td>
         </template>
         <template v-slot:body-cell-items="props">
           <q-td :props="props"><span v-for="i in props.row.items" :key="i.id" class="q-mr-xs"><q-badge :color="props.row.status === 'APPROVED' ? (i.isApproved ? 'green-7' : 'grey-5') : 'blue-grey-4'" :label="i.code" /></span></q-td>
         </template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
-            <q-btn v-if="props.row.status === 'REQUESTED'" flat dense round size="sm" icon="check_circle" color="green-8" aria-label="Погоджено" @click="openApprove(props.row)"><q-tooltip>Внести відповідь «погоджено»</q-tooltip></q-btn>
-            <q-btn v-if="props.row.status === 'REQUESTED'" flat dense round size="sm" icon="cancel" color="negative" aria-label="Відмовлено" @click="askReason(props.row, 'reject')"><q-tooltip>Внести відповідь «відмовлено»</q-tooltip></q-btn>
-            <q-btn v-if="props.row.status === 'APPROVED' && !props.row.isExpired" flat dense round size="sm" icon="assignment_turned_in" color="primary" aria-label="Застосувати до замовлення" @click="openApply(props.row)"><q-tooltip>Застосувати до замовлення</q-tooltip></q-btn>
-            <q-btn v-if="['REQUESTED', 'APPROVED'].includes(props.row.status)" flat dense round size="sm" icon="block" color="grey-8" aria-label="Скасувати запит" @click="askReason(props.row, 'cancel')"><q-tooltip>Скасувати запит</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-preauth-approve" v-if="props.row.status === 'REQUESTED'" flat dense round size="sm" icon="check_circle" color="green-8" aria-label="Погоджено" @click="openApprove(props.row)"><q-tooltip>Внести відповідь «погоджено»</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-preauth-reject" v-if="props.row.status === 'REQUESTED'" flat dense round size="sm" icon="cancel" color="negative" aria-label="Відмовлено" @click="askReason(props.row, 'reject')"><q-tooltip>Внести відповідь «відмовлено»</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-preauth-apply" v-if="props.row.status === 'APPROVED' && !props.row.isExpired" flat dense round size="sm" icon="assignment_turned_in" color="primary" aria-label="Застосувати до замовлення" @click="openApply(props.row)"><q-tooltip>Застосувати до замовлення</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-preauth-cancel" v-if="['REQUESTED', 'APPROVED'].includes(props.row.status)" flat dense round size="sm" icon="block" color="grey-8" aria-label="Скасувати запит" @click="askReason(props.row, 'cancel')"><q-tooltip>Скасувати запит</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
@@ -29,14 +29,14 @@
       <q-card style="min-width: 520px">
         <q-card-section class="text-h6">Запит на погодження страхової</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="form.payer" :options="payerOptions" option-value="id" option-label="label" emit-value map-options dense outlined label="Страхова програма / платник *" />
-          <q-select v-model="form.patient" :options="patientOptions" option-label="label" use-input input-debounce="300" dense outlined label="Пацієнт *" @filter="searchPatients" />
-          <q-select v-model="form.tests" :options="testOptions" option-label="label" multiple use-chips use-input input-debounce="300" dense outlined label="Послуги для погодження *" @filter="searchTests" />
+          <q-select data-guide-id="finance-preauth-dlg-payer" v-model="form.payer" :options="payerOptions" option-value="id" option-label="label" emit-value map-options dense outlined label="Страхова програма / платник *" />
+          <q-select data-guide-id="finance-preauth-dlg-patient" v-model="form.patient" :options="patientOptions" option-label="label" use-input input-debounce="300" dense outlined label="Пацієнт *" @filter="searchPatients" />
+          <q-select data-guide-id="finance-preauth-dlg-tests" v-model="form.tests" :options="testOptions" option-label="label" multiple use-chips use-input input-debounce="300" dense outlined label="Послуги для погодження *" @filter="searchTests" />
           <q-input v-model="form.note" dense outlined label="Примітка" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Створити запит" :disable="!form.payer || !form.patient || !form.tests.length" data-testid="preauthSave" @click="create" />
+          <q-btn data-guide-id="finance-preauth-dlg-save" unelevated color="primary" label="Створити запит" :disable="!form.payer || !form.patient || !form.tests.length" data-testid="preauthSave" @click="create" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -45,14 +45,14 @@
       <q-card style="min-width: 480px">
         <q-card-section class="text-h6">Відповідь страхової: погоджено</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-input v-model="approve.authorizationNumber" dense outlined label="Номер гарантійного листа *" data-testid="preauthLetter" />
-          <q-input v-model="approve.validTo" dense outlined type="date" label="Діє до" />
+          <q-input data-guide-id="finance-preauth-dlg-letter" v-model="approve.authorizationNumber" dense outlined label="Номер гарантійного листа *" data-testid="preauthLetter" />
+          <q-input data-guide-id="finance-preauth-dlg-valid" v-model="approve.validTo" dense outlined type="date" label="Діє до" />
           <div class="text-caption text-grey-8">Погоджені послуги:</div>
-          <q-option-group v-model="approve.testIds" type="checkbox" :options="approveItems" />
+          <q-option-group data-guide-id="finance-preauth-dlg-items" v-model="approve.testIds" type="checkbox" :options="approveItems" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="positive" label="Зберегти" :disable="!approve.authorizationNumber || !approve.testIds.length" data-testid="preauthApproveSave" @click="doApprove" />
+          <q-btn data-guide-id="finance-preauth-dlg-approve-save" unelevated color="positive" label="Зберегти" :disable="!approve.authorizationNumber || !approve.testIds.length" data-testid="preauthApproveSave" @click="doApprove" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -61,12 +61,12 @@
       <q-card style="min-width: 480px">
         <q-card-section class="text-h6">Застосувати погодження до замовлення</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="apply.orderId" :options="orderOptions" option-value="id" option-label="label" emit-value map-options dense outlined label="Замовлення пацієнта *" />
-          <q-checkbox v-model="apply.allowPartial" label="Дозволити часткове застосування (послуги поза погодженими оплатить пацієнт)" />
+          <q-select data-guide-id="finance-preauth-dlg-order" v-model="apply.orderId" :options="orderOptions" option-value="id" option-label="label" emit-value map-options dense outlined label="Замовлення пацієнта *" />
+          <q-checkbox data-guide-id="finance-preauth-dlg-partial" v-model="apply.allowPartial" label="Дозволити часткове застосування (послуги поза погодженими оплатить пацієнт)" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Застосувати" :disable="!apply.orderId" @click="doApply" />
+          <q-btn data-guide-id="finance-preauth-dlg-apply-save" unelevated color="primary" label="Застосувати" :disable="!apply.orderId" @click="doApply" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -74,10 +74,10 @@
     <q-dialog v-model="reasonOpen">
       <q-card style="min-width: 420px">
         <q-card-section class="text-h6">{{ reasonKind === 'reject' ? 'Причина відмови страхової' : 'Причина скасування запиту' }}</q-card-section>
-        <q-card-section><q-input v-model="reason" dense outlined autofocus label="Причина *" @keyup.enter="doReason" /></q-card-section>
+        <q-card-section><q-input data-guide-id="finance-preauth-dlg-reason" v-model="reason" dense outlined autofocus label="Причина *" @keyup.enter="doReason" /></q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Підтвердити" :disable="!reason.trim()" @click="doReason" />
+          <q-btn data-guide-id="finance-preauth-dlg-reason-save" unelevated color="primary" label="Підтвердити" :disable="!reason.trim()" @click="doReason" />
         </q-card-actions>
       </q-card>
     </q-dialog>

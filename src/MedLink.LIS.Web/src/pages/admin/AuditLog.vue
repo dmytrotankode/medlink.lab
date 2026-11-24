@@ -17,7 +17,7 @@
     <div class="row q-col-gutter-md">
       <div class="col-12 col-lg-7">
         <div class="medlink-card">
-          <q-table :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" @request="onRequest" no-data-label="Подій аудиту немає" data-testid="auditTable">
+          <q-table data-guide-id="audit-table" :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" @request="onRequest" no-data-label="Подій аудиту немає" data-testid="auditTable">
             <template v-slot:body="props">
               <q-tr :props="props" :class="{ 'row-selected': active && active.id === props.row.id }" class="cursor-pointer" @click="active = props.row">
                 <q-td key="at" :props="props">{{ props.row.at | datetime }}</q-td>
@@ -36,7 +36,7 @@
           <div class="medlink-card__title"><span>Зміни (до / після)</span><span v-if="active" class="text-caption text-grey-6">{{ entityLabel(active.entity) }} · {{ actionLabel(active.action) }}</span></div>
           <div v-if="active" class="q-pa-sm">
             <div class="text-caption q-mb-sm">{{ active.at | datetime }} · {{ userName(active.userId) }} · <span class="mono">{{ active.entityId }}</span>
-              <q-btn v-if="active.entity === 'LabOrder'" flat dense size="sm" color="primary" label="Відкрити замовлення" :to="{ name: 'lab-order-card', params: { id: active.entityId } }" />
+              <q-btn v-if="active.entity === 'lab_order'" data-testid="auditOpenOrder" flat dense size="sm" color="primary" label="Відкрити замовлення" :to="{ name: 'lab-order-card', params: { id: active.entityId } }" />
             </div>
             <json-diff-viewer :before="active.before" :after="active.after" />
           </div>
@@ -61,7 +61,7 @@ export default {
     return {
       rows: [], active: null,
       filters: { entity: null, entityId: '', userId: null, from: daysAgoIso(7), to: todayIso() },
-      entities: ['LabOrder', 'LabOrderSample', 'LabOrderTest', 'LabTestResult', 'LabPanicCall', 'LabQcResult', 'LabAnalyzerLockout', 'LabQcMaterial', 'LabAnalyzer', 'LabConnectorInstallation', 'LabReferenceLayer', 'LabTestProfile', 'LabTestDefinition', 'LabArchiveCell', 'LabReagentLot', 'LabCultureOrder', 'LabSampleLogistics', 'LabSettings', 'OrgEmployee'],
+      entities: ['lab_order', 'lab_order_sample', 'lab_order_test', 'lab_test_result', 'lab_panic_call', 'lab_qc_result', 'lab_analyzer_lockout', 'lab_qc_material', 'lab_analyzer', 'lab_connector_installation', 'lab_reference_layer', 'lab_test_profile', 'lab_test_definition', 'lab_archive_cell', 'lab_reagent_lot', 'lab_culture_order', 'lab_sample_logistics', 'lab_settings', 'org_employee'],
       pagination: { page: 1, rowsPerPage: 50, rowsNumber: 0 },
       columns: [
         { name: 'at', label: 'Час', field: 'at', align: 'left' },

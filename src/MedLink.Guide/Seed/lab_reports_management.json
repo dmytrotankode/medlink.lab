@@ -1,0 +1,477 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "rp-reports",
+      "caption": "Звіти лабораторії",
+      "icon": "description",
+      "sortOrder": 190
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.rp.workload",
+      "folderCode": "rp-reports",
+      "caption": "Навантаження лабораторії: секції, послуги, відділення",
+      "description": "Скільки направлень і показників виконує кожна секція, послуга та відділення-замовник; де найбільше термінових.",
+      "icon": "description",
+      "startRoute": "/laboratory/reports",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "звіт",
+        "навантаження",
+        "завідувач"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 70,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Звіт «Навантаження: секції та послуги»",
+          "body": "Оберіть у списку звіт «Навантаження: секції та послуги». Він будується одразу за період, заданий угорі.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть звіт про навантаження секцій та послуг.",
+          "anchor": {
+            "code": "aq.rp.workload",
+            "caption": "Навантаження: секції та послуги",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"report-workload\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Період",
+          "body": "Змініть «З» і «По», щоб побачити інший проміжок; звіт перебудується після кнопки «Сформувати».",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Період змінюється полями з і по.",
+          "anchor": {
+            "code": "aq.rp.from"
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Таблиця",
+          "body": "Рядок — секція й послуга: скільки направлень, показників, результатів, верифіковано, термінових (CITO) і відхилено.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "У таблиці секція та послуга, а далі кількість направлень, показників, результатів, верифікованих, термінових і відхилених.",
+          "anchor": {
+            "code": "aq.rp.table"
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Підсумок",
+          "body": "Нижній рядок — разом за період. Кількість направлень у ньому унікальна: направлення з кількома послугами не задвоюється.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Нижній рядок показує підсумок за період.",
+          "anchor": {
+            "code": "aq.rp.total-row",
+            "caption": "Підсумковий рядок звіту",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"reports-total-row\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"reportTotalRow\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Звіт «Навантаження: відділення-замовники»",
+          "body": "Другий розріз: звідки надходять направлення — відділення стаціонару або амбулаторні звернення, і яка частка термінових.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Другий розріз показує відділення-замовники.",
+          "anchor": {
+            "code": "aq.rp.departments",
+            "caption": "Навантаження: відділення-замовники",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"report-departments\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.rp.critical-cito",
+      "folderCode": "rp-reports",
+      "caption": "Критичні значення та термінові (CITO)",
+      "description": "Які показники дають критичні результати, чи повідомлено лікаря, та як лабораторія виконує термінові направлення.",
+      "icon": "description",
+      "startRoute": "/laboratory/reports",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "звіт",
+        "критичні",
+        "CITO"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 80,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Звіт «Критичні значення»",
+          "body": "Оберіть «Критичні значення»: у таблиці лише показники, де були критичні результати.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть звіт про критичні значення.",
+          "anchor": {
+            "code": "aq.rp.critical",
+            "caption": "Критичні значення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"report-critical\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Таблиця",
+          "body": "Для кожного показника: скільки результатів, скільки поза нормою, скільки критичних, чи повідомлено лікаря і чи було зворотне прочитання. «Без повідомлення» — критичні, за якими дзвінок не зареєстровано.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Для кожного показника видно кількість критичних результатів і чи повідомлено лікаря.",
+          "anchor": {
+            "code": "aq.rp.table"
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Підсумок",
+          "body": "Нижній рядок — разом по всіх показниках періоду, включно з тими, де критичних немає.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Нижній рядок показує підсумок за період.",
+          "anchor": {
+            "code": "aq.rp.total-row",
+            "caption": "Підсумковий рядок звіту",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"reports-total-row\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"reportTotalRow\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Звіт «Термінові (CITO) за місяцями»",
+          "body": "Тут по місяцях: частка термінових, медіана їх виконання та частка, виконана за 60 хвилин.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Другий звіт показує термінові направлення по місяцях.",
+          "anchor": {
+            "code": "aq.rp.cito",
+            "caption": "Термінові (CITO) за місяцями",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"report-cito\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.rp.rejections-management",
+      "folderCode": "rp-reports",
+      "caption": "Відмови, відхилення та зведення для керівництва",
+      "description": "Відхилені проби й скасовані направлення за причинами та єдине зведення ключових показників лабораторії по місяцях.",
+      "icon": "description",
+      "startRoute": "/laboratory/reports",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "звіт",
+        "відхилення",
+        "керівництво"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 90,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Звіт «Відмови та відхилення зразків»",
+          "body": "Оберіть «Відмови та відхилення зразків»: окремо відхилені проби і скасовані направлення, кожне за причиною.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть звіт про відмови та відхилення зразків.",
+          "anchor": {
+            "code": "aq.rp.rejections",
+            "caption": "Відмови та відхилення зразків",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"report-rejections\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Таблиця й примітка",
+          "body": "Частка проби — від усіх проб за період, частка направлення — від усіх направлень. Загальні відсотки наведено в примітці під назвою звіту.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Частка проби рахується від усіх проб, а частка направлення від усіх направлень.",
+          "anchor": {
+            "code": "aq.rp.table"
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Звіт «Зведення для керівництва»",
+          "body": "Одна таблиця по місяцях: направлення, пацієнти, показники, частка термінових, відхилені проби, скасування, медіана виконання, відсоток у нормативі, критичні.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Зведення для керівництва об'єднує ключові показники по місяцях.",
+          "anchor": {
+            "code": "aq.rp.management",
+            "caption": "Зведення для керівництва",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"report-management\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Підсумок за період",
+          "body": "Нижній рядок — показники за весь період; медіана й відсотки в ньому рахуються за всіма даними, а не як середнє по місяцях.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Підсумковий рядок рахується за весь період.",
+          "anchor": {
+            "code": "aq.rp.total-row",
+            "caption": "Підсумковий рядок звіту",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"reports-total-row\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"reportTotalRow\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Завантажте XLSX",
+          "body": "Для звіту керівництву завантажте XLSX: числа в таблиці — числові клітинки.",
+          "route": "/laboratory/reports",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Завантажте звіт у форматі ікс-ел-ес-ікс.",
+          "anchor": {
+            "code": "aq.rp.xlsx"
+          },
+          "sortOrder": 50
+        }
+      ]
+    }
+  ]
+}

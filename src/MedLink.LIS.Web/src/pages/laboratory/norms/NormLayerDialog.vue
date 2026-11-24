@@ -20,8 +20,8 @@
           <div class="col-12"><div class="section-title q-mt-sm">Демографія</div></div>
           <div class="col-6 col-md-3"><q-select v-model="form.gender" outlined dense label="Стать" :options="[{ value: 'ANY', label: 'Будь-яка' }, { value: 'M', label: 'Чоловіча' }, { value: 'F', label: 'Жіноча' }]" emit-value map-options @input="form.isGender = form.gender !== 'ANY'" /></div>
           <div class="col-6 col-md-3"><q-select v-model="form.ageUnit" outlined dense label="Одиниця віку" :options="ageUnits" emit-value map-options /></div>
-          <div class="col-6 col-md-3"><q-input v-model.number="form.ageFrom" outlined dense type="number" label="Вік від" @input="form.isAge = form.ageFrom !== null || form.ageTo !== null" /></div>
-          <div class="col-6 col-md-3"><q-input v-model.number="form.ageTo" outlined dense type="number" label="Вік до" @input="form.isAge = form.ageFrom !== null || form.ageTo !== null" /></div>
+          <div class="col-6 col-md-3"><q-input data-guide-id="norms-layer-age-from" v-model.number="form.ageFrom" outlined dense type="number" label="Вік від" @input="form.isAge = form.ageFrom !== null || form.ageTo !== null" /></div>
+          <div class="col-6 col-md-3"><q-input data-guide-id="norms-layer-age-to" v-model.number="form.ageTo" outlined dense type="number" label="Вік до" @input="form.isAge = form.ageFrom !== null || form.ageTo !== null" /></div>
 
           <template v-if="form.layerType === 'PREGNANCY'">
             <div class="col-12"><div class="section-title q-mt-sm">Вагітність</div></div>
@@ -40,10 +40,10 @@
           <div class="col-12"><div class="section-title q-mt-sm">Референтні межі</div></div>
           <div class="col-6 col-md-2"><q-input v-model="form.normLow" outlined dense label="Норма від" inputmode="decimal" data-testid="normLow" /></div>
           <div class="col-6 col-md-2"><q-input v-model="form.normHigh" outlined dense label="Норма до" inputmode="decimal" data-testid="normHigh" /></div>
-          <div class="col-6 col-md-2"><q-input v-model="form.critLow" outlined dense label="Крит. низько" inputmode="decimal" input-class="text-negative" /></div>
-          <div class="col-6 col-md-2"><q-input v-model="form.critHigh" outlined dense label="Крит. високо" inputmode="decimal" input-class="text-negative" /></div>
+          <div class="col-6 col-md-2"><q-input data-guide-id="norms-crit-low" v-model="form.critLow" outlined dense label="Крит. низько" inputmode="decimal" input-class="text-negative" /></div>
+          <div class="col-6 col-md-2"><q-input data-guide-id="norms-crit-high" v-model="form.critHigh" outlined dense label="Крит. високо" inputmode="decimal" input-class="text-negative" /></div>
           <div class="col-6 col-md-2"><q-input v-model="form.unit" outlined dense label="Одиниця" /></div>
-          <div class="col-6 col-md-2"><q-input v-model="form.deltaCheckMaxPct" outlined dense label="Delta %, поріг" inputmode="decimal" /></div>
+          <div class="col-6 col-md-2"><q-input data-guide-id="norms-delta" v-model="form.deltaCheckMaxPct" outlined dense label="Delta %, поріг" inputmode="decimal" /></div>
           <div class="col-12 col-md-6"><q-input v-model="form.normText" outlined dense label="Текстова норма (для якісних показників: «негативний», «не виявлено»)" /></div>
           <div class="col-6 col-md-3"><q-input v-model="form.analyzerCode" outlined dense label="Код на приладі (norm_code)" /></div>
           <div class="col-6 col-md-3"><q-input v-model="form.dilution" outlined dense label="Розведення" /></div>

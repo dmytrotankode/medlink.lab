@@ -10,13 +10,13 @@
       <div class="medlink-card q-pa-sm q-mb-sm">
         <div class="row items-center q-col-gutter-sm">
           <div class="col-12 col-md">
-            <div class="stages row no-wrap" data-testid="caseStages">
+            <div data-guide-id="pathcase-stages" class="stages row no-wrap" data-testid="caseStages">
               <div v-for="s in c.stages" :key="s.code" class="stage" :class="{ done: s.done, cur: s.current }">{{ s.label }}</div>
             </div>
           </div>
           <div class="col-auto text-right">
             <q-badge v-if="c.cito" color="negative" label="Терміново" class="q-mr-xs" />
-            <q-badge v-if="c.overdue" color="negative" outline label="Прострочено" class="q-mr-xs" />
+            <q-badge data-guide-id="patharchive-status" v-if="c.overdue" color="negative" outline label="Прострочено" class="q-mr-xs" />
             <span v-if="signed" class="text-caption text-grey-7">Підписано: <b>{{ c.signedAt | datetime }}</b> · вартість <b>{{ c.price | money }}</b></span>
             <span v-else class="text-caption text-grey-7">Строк: <b :class="c.overdue ? 'text-negative' : ''">{{ c.slaDueAt | datetime }}</b> · вартість <b>{{ c.price | money }}</b></span>
           </div>
@@ -40,14 +40,14 @@
       </div>
 
       <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8 q-mb-sm">
-        <q-tab name="ref" icon="description" label="Направлення" />
-        <q-tab v-if="!isCyto" name="gross" icon="content_cut" label="Вирізка" data-testid="grossTabBtn" />
+        <q-tab data-guide-id="pathcase-tab-ref" name="ref" icon="description" label="Направлення" />
+        <q-tab data-guide-id="pathcase-tab-gross" v-if="!isCyto" name="gross" icon="content_cut" label="Вирізка" data-testid="grossTabBtn" />
         <q-tab v-else name="prep" icon="science" label="Приготування" data-testid="prepTab" />
-        <q-tab name="blocks" icon="view_module" :label="isCyto ? `Скельця (${c.totals.slides})` : `Блоки і скельця (${c.totals.blocks}/${c.totals.slides})`" data-testid="blocksTabBtn" />
-        <q-tab name="report" icon="biotech" label="Опис і висновок" data-testid="reportTabBtn" />
-        <q-tab v-if="!isCyto" name="print" icon="print" label="Друк 014/о" data-testid="printTabBtn" />
-        <q-tab v-if="extOn" name="ext" icon="view_in_ar" label="Цифрові скельця й send-out" data-testid="extTab" />
-        <q-tab name="events" icon="history" label="Події" data-testid="eventsTabBtn" />
+        <q-tab data-guide-id="pathcase-tab-blocks" name="blocks" icon="view_module" :label="isCyto ? `Скельця (${c.totals.slides})` : `Блоки і скельця (${c.totals.blocks}/${c.totals.slides})`" data-testid="blocksTabBtn" />
+        <q-tab data-guide-id="pathcase-tab-report" name="report" icon="biotech" label="Опис і висновок" data-testid="reportTabBtn" />
+        <q-tab data-guide-id="pathcase-tab-print" v-if="!isCyto" name="print" icon="print" label="Друк 014/о" data-testid="printTabBtn" />
+        <q-tab data-guide-id="pathcase-tab-ext" v-if="extOn" name="ext" icon="view_in_ar" label="Цифрові скельця й send-out" data-testid="extTab" />
+        <q-tab data-guide-id="pathcase-tab-events" name="events" icon="history" label="Події" data-testid="eventsTabBtn" />
       </q-tabs>
 
       <div v-show="tab === 'ref'" class="medlink-card q-pa-md" data-testid="refTab">
@@ -79,7 +79,7 @@
       <div v-show="tab === 'gross'" class="medlink-card q-pa-md" data-testid="grossTab">
         <div class="row q-col-gutter-sm q-mb-sm">
           <div class="col-12 col-md-6">
-            <q-select v-model="gross.templateName" dense outlined emit-value map-options :options="templateOptions" label="Шаблон макроопису (орган · вид матеріалу)" :disable="grossLocked" @input="applyMacroTemplate" />
+            <q-select data-guide-id="pathcase-gross-template" v-model="gross.templateName" dense outlined emit-value map-options :options="templateOptions" label="Шаблон макроопису (орган · вид матеріалу)" :disable="grossLocked" @input="applyMacroTemplate" />
           </div>
           <div class="col-12 col-md-6 text-right text-caption text-grey-8 self-center">
             Блоків <b>{{ grossBlocks }}</b> · шматочків <b>{{ grossPieces }}</b> · вартість вирізки <b data-testid="grossPrice">{{ grossPrice | money }}</b>
@@ -91,7 +91,7 @@
           <div class="col-12 col-md-6"><q-select v-model="gross.pathologistId" dense outlined emit-value map-options :options="staffOptions('pathologists')" label="Лікар-патолог *" :disable="grossLocked" data-testid="grossPathologist" /></div>
           <div class="col-12 col-md-6"><q-select v-model="gross.assistantId" dense outlined emit-value map-options :options="staffOptions('assistants')" label="Вирізку провів (асистент) *" :disable="grossLocked" data-testid="grossAssistant" /></div>
         </div>
-        <q-input v-model="gross.macro" dense outlined type="textarea" autogrow label="Макроопис (п. 17) *" :readonly="grossLocked" input-style="min-height: 6em" class="q-mb-sm" data-testid="grossMacro" />
+        <q-input data-guide-id="pathcase-gross-macro" v-model="gross.macro" dense outlined type="textarea" autogrow label="Макроопис (п. 17) *" :readonly="grossLocked" input-style="min-height: 6em" class="q-mb-sm" data-testid="grossMacro" />
         <q-banner v-if="macroOpen.length" dense class="bg-amber-1 text-amber-10 q-mb-md" data-testid="macroPlaceholders">
           <q-icon name="warning" /> Заповніть заготовки у фігурних дужках: {{ macroOpen.join(', ') }} — з ними вирізку завершити не можна.
         </q-banner>
@@ -99,16 +99,16 @@
           <div class="row items-center q-mb-xs">
             <b>Об'єкт №{{ o.mark }}</b>&nbsp;<span class="text-grey-7">{{ o.description }}</span>
             <q-space />
-            <q-select v-model="o.remainderState" dense outlined emit-value map-options :options="remainderOptions" label="Залишок матеріалу" style="min-width: 190px" class="q-mr-sm" :disable="grossLocked" />
+            <q-select data-guide-id="pathcase-gross-remainder" v-model="o.remainderState" dense outlined emit-value map-options :options="remainderOptions" label="Залишок матеріалу" style="min-width: 190px" class="q-mr-sm" :disable="grossLocked" />
             <q-input v-if="o.remainderState && o.remainderState !== 'NONE'" v-model="o.remainderNote" dense outlined label="Де / примітка" style="min-width: 180px" class="q-mr-sm" :readonly="grossLocked" />
             <q-btn v-if="grossEditable" flat dense size="sm" color="primary" icon="add" label="Додати блок" no-caps :disable="!canGross" :data-testid="`addBlock-${o.mark}`" @click="o.blocks.push({ pieces: 1, track: 'STANDARD', methods: ['HE'] })" />
           </div>
           <div class="row q-gutter-sm">
-            <div v-for="(b, i) in o.blocks" :key="i" class="block-chip">
+            <div data-guide-id="pathcase-gross-chip" v-for="(b, i) in o.blocks" :key="i" class="block-chip">
               <div class="text-weight-bold">{{ o.letter }}{{ i + 1 }}</div>
-              <q-input v-model.number="b.pieces" dense outlined type="number" min="1" style="width: 104px" label="Шматочків" :readonly="grossLocked" />
-              <q-toggle v-model="b.track" true-value="DECALC" false-value="STANDARD" dense label="Декальцинація" :disable="grossLocked" />
-              <q-select v-model="b.methods" dense outlined multiple use-chips emit-value map-options :options="gross5Options" :label="`Методики (до ${maxMethods})`" style="min-width: 190px; max-width: 260px"
+              <q-input data-guide-id="pathcase-gross-pieces" v-model.number="b.pieces" dense outlined type="number" min="1" style="width: 104px" label="Шматочків" :readonly="grossLocked" />
+              <q-toggle data-guide-id="pathcase-gross-decalc" v-model="b.track" true-value="DECALC" false-value="STANDARD" dense label="Декальцинація" :disable="grossLocked" />
+              <q-select data-guide-id="pathcase-gross-methods" v-model="b.methods" dense outlined multiple use-chips emit-value map-options :options="gross5Options" :label="`Методики (до ${maxMethods})`" style="min-width: 190px; max-width: 260px"
                         :disable="grossLocked" :rules="[v => !v || v.length <= maxMethods || `не більше ${maxMethods}`]" />
               <q-btn v-if="grossEditable" flat dense round size="xs" icon="close" :disable="!canGross" @click="o.blocks.splice(i, 1)"><q-tooltip>Прибрати блок</q-tooltip></q-btn>
             </div>
@@ -117,7 +117,7 @@
         </div>
         <div v-if="grossEditable" class="row q-gutter-sm justify-end items-center">
           <span v-if="!canGross" class="text-caption text-grey-7">{{ noRight('Патоморфологія: Вирізка') }}</span>
-          <q-btn flat color="primary" icon="save" label="Зберегти" :disable="!canGross" data-testid="saveGross" @click="saveGross(false)" />
+          <q-btn data-guide-id="pathcase-gross-save" flat color="primary" icon="save" label="Зберегти" :disable="!canGross" data-testid="saveGross" @click="saveGross(false)" />
           <span>
             <q-btn unelevated color="primary" icon="done_all" label="Завершити вирізку" data-testid="finishGross" :disable="!canFinishGross" @click="saveGross(true)" />
             <q-tooltip v-if="!canFinishGross" max-width="380px" :content-style="{ whiteSpace: 'normal' }">{{ !canGross ? noRight('Патоморфологія: Вирізка') : `Бракує: ${grossMissing.join(', ')}` }}</q-tooltip>
@@ -131,17 +131,17 @@
           <div class="text-caption text-grey-8 q-mb-sm">Для кожного контейнера вкажіть скельця й методику (за замовчуванням Папаніколау). Вартість скельця — за довідником методик; разом <b data-testid="prepSum">{{ prepSum | money }}</b>.</div>
           <div v-for="o in prep.objects" :key="o.objectId" class="q-mb-sm">
             <div class="row items-center q-mb-xs"><b>Контейнер №{{ o.mark }}</b>&nbsp;<span class="text-grey-7">{{ o.description }}</span><q-space />
-              <q-btn flat dense size="sm" color="primary" icon="add" label="Скельце" :disable="o.slides.length >= 10 || !canPrepare" :data-testid="`prepAdd-${o.mark}`" @click="o.slides.push({ method: 'PAP' })" /></div>
+              <q-btn data-guide-id="pathcase-prep-add" flat dense size="sm" color="primary" icon="add" label="Скельце" :disable="o.slides.length >= 10 || !canPrepare" :data-testid="`prepAdd-${o.mark}`" @click="o.slides.push({ method: 'PAP' })" /></div>
             <div class="row q-gutter-sm">
-              <div v-for="(s, i) in o.slides" :key="i" class="block-chip">
+              <div data-guide-id="pathcase-gross-chip" v-for="(s, i) in o.slides" :key="i" class="block-chip">
                 <div class="text-weight-bold">{{ i + 1 }}</div>
-                <q-select v-model="s.method" dense outlined emit-value map-options :options="cytoMethodOptions" style="min-width: 190px" :disable="!canPrepare" />
+                <q-select data-guide-id="pathcase-gross-methods" v-model="s.method" dense outlined emit-value map-options :options="cytoMethodOptions" style="min-width: 190px" :disable="!canPrepare" />
                 <q-btn flat dense round size="xs" icon="close" :disable="!canPrepare" @click="o.slides.splice(i, 1)"><q-tooltip>Прибрати скельце</q-tooltip></q-btn>
               </div>
               <div v-if="!o.slides.length" class="text-caption text-grey-6">Скелець немає</div>
             </div>
           </div>
-          <q-input v-model="prep.note" dense outlined label="Примітка до приготування" class="q-mb-sm" :readonly="!canPrepare" data-testid="prepNote" />
+          <q-input data-guide-id="pathcase-prep-note" v-model="prep.note" dense outlined label="Примітка до приготування" class="q-mb-sm" :readonly="!canPrepare" data-testid="prepNote" />
           <div class="row justify-end items-center">
             <span>
               <q-btn unelevated color="primary" icon="done_all" label="Приготувати препарати" data-testid="prepareBtn" :disable="!prepTotal || !canPrepare" @click="prepare" />
@@ -160,28 +160,28 @@
 
       <pathology-ext-panel v-if="extOn" v-show="tab === 'ext'" :c="c" @changed="load" />
 
-      <div v-show="tab === 'blocks'" class="medlink-card q-pa-md" data-testid="blocksTab">
+      <div data-guide-id="pathcase-blocks-tab" v-show="tab === 'blocks'" class="medlink-card q-pa-md" data-testid="blocksTab">
         <div class="row items-center q-gutter-sm q-mb-sm">
-          <q-input v-model="scan" dense outlined placeholder="Скан касети або скельця" style="width: 240px" :disable="!canScan" data-testid="blockScan" @keyup.enter="doScan">
+          <q-input data-guide-id="pathcase-blocks-scan" v-model="scan" dense outlined placeholder="Скан касети або скельця" style="width: 240px" :disable="!canScan" data-testid="blockScan" @keyup.enter="doScan">
             <template v-slot:prepend><q-icon name="qr_code_scanner" /></template>
           </q-input>
-          <q-select v-if="labStage" v-model="performerId" dense outlined emit-value map-options stack-label :options="staffOptions('assistants')" label="Виконавець" :placeholder="performerId ? '' : 'Ви (поточний користувач)'" style="width: 220px" :disable="!canAdvance" />
-          <q-select v-if="labStage && extOn && devices.length" v-model="device" dense outlined clearable emit-value map-options :options="deviceOptions" label="Пристрій" style="width: 220px" :disable="!canAdvance" data-testid="deviceSelect" />
-          <q-input v-if="c.stage === 'SECT'" v-model.number="sectCount" dense outlined type="number" min="1" label="Зрізів" style="width: 90px" :disable="!canAdvance" data-testid="sectCount" />
+          <q-select data-guide-id="pathcase-blocks-performer" v-if="labStage" v-model="performerId" dense outlined emit-value map-options stack-label :options="staffOptions('assistants')" label="Виконавець" :placeholder="performerId ? '' : 'Ви (поточний користувач)'" style="width: 220px" :disable="!canAdvance" />
+          <q-select data-guide-id="pathcase-blocks-device" v-if="labStage && extOn && devices.length" v-model="device" dense outlined clearable emit-value map-options :options="deviceOptions" label="Пристрій" style="width: 220px" :disable="!canAdvance" data-testid="deviceSelect" />
+          <q-input data-guide-id="pathcase-blocks-count" v-if="c.stage === 'SECT'" v-model.number="sectCount" dense outlined type="number" min="1" label="Зрізів" style="width: 90px" :disable="!canAdvance" data-testid="sectCount" />
           <span v-if="labStage">
             <q-btn unelevated color="teal-7" icon="fact_check" :label="advanceLabel" data-testid="advanceAll" :disable="!canAdvance" @click="advance" />
             <q-tooltip v-if="!canAdvance">{{ noRight('Патоморфологія: Етап обробки справи') }}</q-tooltip>
           </span>
           <q-space />
           <span v-if="!isCyto">
-            <q-btn outline color="purple-6" icon="add_circle_outline" label="Додаткові забарвлення / ІГХ" data-testid="additionalBtn" :disable="!canAdditional || !canOrderAdditional" @click="openAdditional()" />
+            <q-btn data-guide-id="pathcase-blocks-additional" outline color="purple-6" icon="add_circle_outline" label="Додаткові забарвлення / ІГХ" data-testid="additionalBtn" :disable="!canAdditional || !canOrderAdditional" @click="openAdditional()" />
             <q-tooltip v-if="!canOrderAdditional">{{ noRight('Патоморфологія: Додаткове фарбування або ІГХ') }}</q-tooltip>
             <q-tooltip v-else-if="!canAdditional">Дозамовлення стає доступним після завершення вирізки</q-tooltip>
           </span>
         </div>
-        <q-markup-table dense flat bordered>
+        <q-markup-table data-guide-id="pathcase-blocks-table" dense flat bordered>
           <thead><tr>
-            <th class="text-left">{{ isCyto ? 'Препарат' : 'Блок' }}</th><th v-if="!isCyto" class="text-left">Шматочків</th><th class="text-left">{{ isCyto ? 'Етап' : 'Етап касети' }}</th><th class="text-left">Скельця</th><th class="text-left">Архів</th>
+            <th class="text-left">{{ isCyto ? 'Препарат' : 'Блок' }}</th><th data-guide-id="pathcase-gross-pieces" v-if="!isCyto" class="text-left">Шматочків</th><th class="text-left">{{ isCyto ? 'Етап' : 'Етап касети' }}</th><th class="text-left">Скельця</th><th class="text-left">Архів</th>
           </tr></thead>
           <tbody>
             <template v-for="o in c.objects">
@@ -191,7 +191,7 @@
                 <td>
                   <template v-if="blockStageInfo(b).label">{{ blockStageInfo(b).label }}</template><template v-else>—</template>
                   <div v-if="blockStageInfo(b).next" class="text-caption text-grey-7">{{ blockStageInfo(b).next }}</div>
-                  <div v-if="b.track === 'DECALC'" class="text-caption text-deep-orange-8">декальцинація</div>
+                  <div data-guide-id="pathcase-gross-decalc" v-if="b.track === 'DECALC'" class="text-caption text-deep-orange-8">декальцинація</div>
                 </td>
                 <td>
                   <div v-for="s in b.slides" :key="s.id" class="row items-center no-wrap q-mb-xs">
@@ -204,7 +204,7 @@
                       <q-tooltip>{{ canReady ? 'Нове скельце: після фарбування позначте його, потім покрийте склом' : noRight('Патоморфологія: Скельце ІГХ готове') }}</q-tooltip>
                     </q-btn>
                     <span v-if="s.status !== 'DISPOSED' && b.stage === 'STAIN' && !s.coveredAt" class="q-ml-sm">
-                      <q-btn flat dense no-caps size="sm" color="teal-7" icon="layers" label="Покрити" :disable="!canScan || !slideStained(s)" :data-testid="`cover-${s.code}`" @click="coverSlide(s)" />
+                      <q-btn data-guide-id="pathcase-slide-cover" flat dense no-caps size="sm" color="teal-7" icon="layers" label="Покрити" :disable="!canScan || !slideStained(s)" :data-testid="`cover-${s.code}`" @click="coverSlide(s)" />
                       <q-tooltip>{{ !canScan ? noRight('Патоморфологія: Етап обробки за штрихкодом') : slideStained(s) ? 'Покрити покривним склом' : s.isIhc ? 'ІГХ ще в роботі: спершу натисніть «Готове», потім покрийте склом' : 'Спершу позначте скельце «Забарвлено», потім покрийте склом' }}</q-tooltip>
                     </span>
                     <q-btn v-if="s.status !== 'DISPOSED' && !s.isExternal" flat dense no-caps size="sm" color="negative" icon="delete_outline" label="Утилізувати" class="q-ml-md" :disable="!canDispose" :data-testid="`dispose-${s.code}`" @click="disposeSlide(s)">
@@ -240,7 +240,7 @@
             {{ c.cyto.screening.assessment === 'SUSPECT' ? 'Підозра' : 'Норма' }} · {{ c.cyto.screening.by }} · {{ c.cyto.screening.at | datetime }}<span v-if="c.cyto.screening.note"> — {{ c.cyto.screening.note }}</span>
           </q-banner>
           <div v-if="c.stage === 'MICRO'" class="row q-gutter-sm items-center q-mt-xs">
-            <q-input v-model="screenNote" dense outlined placeholder="Примітка лаборанта" style="min-width: 260px" :readonly="!canScreen" data-testid="screenNote" />
+            <q-input data-guide-id="pathcase-screen-note" v-model="screenNote" dense outlined placeholder="Примітка лаборанта" style="min-width: 260px" :readonly="!canScreen" data-testid="screenNote" />
             <span v-if="!c.cyto.screening || c.cyto.screening.assessment !== 'NORMAL'">
               <q-btn unelevated color="positive" :label="c.cyto.screening ? 'Змінити на «Норма»' : 'Норма'" data-testid="screenNormal" :disable="!canScreen" @click="screen('NORMAL')" />
               <q-tooltip v-if="!canScreen">{{ noRight('Цитологія: Скринінг') }}</q-tooltip>
@@ -256,10 +256,10 @@
 
         <div class="row q-col-gutter-sm">
           <div class="col-12 col-md-7">
-            <q-select v-model="microTemplate" dense outlined emit-value map-options :options="templateOptions" label="Шаблон мікроопису" :disable="signed || !canReportSave" class="q-mb-sm" @input="applyMicroTemplate" />
+            <q-select data-guide-id="pathcase-micro-template" v-model="microTemplate" dense outlined emit-value map-options :options="templateOptions" label="Шаблон мікроопису" :disable="signed || !canReportSave" class="q-mb-sm" @input="applyMicroTemplate" />
             <q-input v-model="rep.micro" dense outlined type="textarea" autogrow :label="isCyto ? 'Опис препарату *' : 'Мікроскопічний опис (п. 17) *'" :readonly="signed || !canReportSave" input-style="min-height: 9em" class="q-mb-sm" data-testid="microText" />
             <q-input v-model="rep.conclusionText" dense outlined type="textarea" autogrow :label="isCyto ? 'Цитологічний висновок *' : 'Патогістологічний висновок (п. 18) *'" :readonly="signed || !canReportSave" input-style="min-height: 9em" data-testid="conclusionText">
-              <template v-slot:after><q-btn v-if="!signed" flat dense color="primary" icon="merge_type" label="Зібрати текст" :loading="composing" :disable="!canReportSave" data-testid="composeBtn" @click="compose" /></template>
+              <template v-slot:after><q-btn data-guide-id="pathcase-compose" v-if="!signed" flat dense color="primary" icon="merge_type" label="Зібрати текст" :loading="composing" :disable="!canReportSave" data-testid="composeBtn" @click="compose" /></template>
             </q-input>
             <q-banner v-if="reportOpen.length && !signed" dense class="bg-amber-1 text-amber-10 q-mt-sm" data-testid="reportPlaceholders">
               <q-icon name="warning" /> У тексті лишились незаповнені заготовки: {{ reportOpen.join(', ') }}. Заповніть їх — інакше підписати не вийде.
@@ -271,12 +271,12 @@
               <div class="col-12"><q-select v-model="rep.cytoCategory" dense outlined clearable emit-value map-options :options="categoryOptions" label="Категорія висновку *" :readonly="signed || !canReportSave" menu-anchor="bottom left" menu-self="top left" :popup-content-style="{ maxHeight: '260px' }" data-testid="cytoCategory" @focus="revealField">
                 <template v-slot:option="sc"><q-item v-bind="sc.itemProps" v-on="sc.itemEvents"><q-item-section><q-item-label style="white-space: normal">{{ sc.opt.label }}</q-item-label></q-item-section></q-item></template>
               </q-select></div>
-              <div class="col-12"><q-input v-model="rep.recommendation" dense outlined type="textarea" autogrow label="Рекомендації" :readonly="signed || !canReportSave" /></div>
-              <div class="col-12"><q-select v-model="rep.icd10" dense outlined clearable use-input fill-input hide-selected input-debounce="0" emit-value map-options :options="icd10Shown" label="МКХ-10" hint="Оберіть зі списку або введіть код, наприклад N87.0" :rules="icd10Rules" lazy-rules :readonly="signed || !canReportSave"
+              <div class="col-12"><q-input data-guide-id="pathcase-cyto-reco" v-model="rep.recommendation" dense outlined type="textarea" autogrow label="Рекомендації" :readonly="signed || !canReportSave" /></div>
+              <div class="col-12"><q-select data-guide-id="pathcase-icd10" v-model="rep.icd10" dense outlined clearable use-input fill-input hide-selected input-debounce="0" emit-value map-options :options="icd10Shown" label="МКХ-10" hint="Оберіть зі списку або введіть код, наприклад N87.0" :rules="icd10Rules" lazy-rules :readonly="signed || !canReportSave"
                             menu-anchor="bottom left" menu-self="top left" :popup-content-style="{ maxHeight: '220px' }" data-testid="icd10Cyto" @focus="revealField" @filter="icd10Filter" @new-value="icd10New" /></div>
             </div>
             <div v-else class="row q-col-gutter-xs">
-              <div class="col-6"><q-select v-model="rep.icd10" dense outlined clearable use-input fill-input hide-selected input-debounce="0" emit-value map-options :options="icd10Shown" label="МКХ-10" hint="Зі списку або код, наприклад C50.4" :rules="icd10Rules" lazy-rules :readonly="signed || !canReportSave"
+              <div class="col-6"><q-select data-guide-id="pathcase-icd10" v-model="rep.icd10" dense outlined clearable use-input fill-input hide-selected input-debounce="0" emit-value map-options :options="icd10Shown" label="МКХ-10" hint="Зі списку або код, наприклад C50.4" :rules="icd10Rules" lazy-rules :readonly="signed || !canReportSave"
                             menu-anchor="bottom left" menu-self="top left" :popup-content-style="{ maxHeight: '220px' }" data-testid="icd10" @focus="revealField" @filter="icd10Filter" @new-value="icd10New" /></div>
               <div class="col-6"><q-select v-model="rep.grade" dense outlined clearable :options="['G1', 'G2', 'G3', 'GX']" label="Ступінь диференціювання (G)" :readonly="signed || !canReportSave" /></div>
               <div class="col-12">
@@ -291,20 +291,20 @@
                   <template v-slot:no-option><q-item><q-item-section class="text-grey">Нічого не знайдено</q-item-section></q-item></template>
                 </q-select>
               </div>
-              <div class="col-6"><q-input v-model="rep.pt" dense outlined label="pT (первинна пухлина)" :readonly="signed || !canReportSave" /></div>
-              <div class="col-6"><q-input v-model="rep.pn" dense outlined label="pN (регіонарні лімфовузли)" :readonly="signed || !canReportSave" /></div>
-              <div class="col-6"><q-input v-model.number="rep.lnTotal" dense outlined type="number" min="0" label="Лімфовузлів досліджено" :readonly="signed || !canReportSave" /></div>
+              <div class="col-6"><q-input data-guide-id="pathcase-pt" v-model="rep.pt" dense outlined label="pT (первинна пухлина)" :readonly="signed || !canReportSave" /></div>
+              <div class="col-6"><q-input data-guide-id="pathcase-pn" v-model="rep.pn" dense outlined label="pN (регіонарні лімфовузли)" :readonly="signed || !canReportSave" /></div>
+              <div class="col-6"><q-input data-guide-id="pathcase-ln-total" v-model.number="rep.lnTotal" dense outlined type="number" min="0" label="Лімфовузлів досліджено" :readonly="signed || !canReportSave" /></div>
               <div class="col-6"><q-input v-model.number="rep.lnPositive" dense outlined type="number" min="0" label="Лімфовузлів уражено" :readonly="signed || !canReportSave" /></div>
-              <div class="col-6"><q-select v-model="rep.marginClass" dense outlined clearable :options="['R0', 'R1', 'R2', 'RX']" label="Клас R (край резекції)" :readonly="signed || !canReportSave" /></div>
+              <div class="col-6"><q-select data-guide-id="pathcase-margin" v-model="rep.marginClass" dense outlined clearable :options="['R0', 'R1', 'R2', 'RX']" label="Клас R (край резекції)" :readonly="signed || !canReportSave" /></div>
               <div class="col-6"><q-input v-model="rep.marginMm" dense outlined label="Відстань до краю, мм" :readonly="signed || !canReportSave" /></div>
-              <div class="col-6"><q-select v-model="rep.lvi" dense outlined emit-value map-options clearable :options="yesNo" label="Лімфоваскулярна інвазія (LVI)" :readonly="signed || !canReportSave" /></div>
+              <div class="col-6"><q-select data-guide-id="pathcase-lvi" v-model="rep.lvi" dense outlined emit-value map-options clearable :options="yesNo" label="Лімфоваскулярна інвазія (LVI)" :readonly="signed || !canReportSave" /></div>
               <div class="col-6"><q-select v-model="rep.pni" dense outlined emit-value map-options clearable :options="yesNo" label="Периневральна інвазія (PNI)" :readonly="signed || !canReportSave" /></div>
             </div>
           </div>
         </div>
 
         <div v-if="rep.ihc.length" class="q-mt-md">
-          <div class="text-weight-bold q-mb-xs">Таблиця ІГХ</div>
+          <div data-guide-id="pathcase-ihc-table" class="text-weight-bold q-mb-xs">Таблиця ІГХ</div>
           <q-markup-table dense flat bordered data-testid="ihcTable">
             <thead><tr><th class="text-left">Маркер</th><th class="text-left">Скельце</th><th class="text-left">Результат</th><th class="text-left">Оцінка (бал, % клітин)</th></tr></thead>
             <tbody>
@@ -320,16 +320,16 @@
 
         <div class="row q-gutter-sm justify-end items-center q-mt-md">
           <template v-if="!signed">
-            <q-banner v-if="awaitingSecond" dense class="bg-amber-1 text-amber-10 col-12" data-testid="doubleSignBanner">
+            <q-banner data-guide-id="pathcase-double-sign-banner" v-if="awaitingSecond" dense class="bg-amber-1 text-amber-10 col-12" data-testid="doubleSignBanner">
               Подвійний підпис ({{ c.doubleSign.reasonLabel }}): перший підпис КЕП поставив <b>{{ c.doubleSign.firstSignedBy }}</b> {{ c.doubleSign.firstSignedAt | datetime }}.
               {{ awaitingMine ? 'Другий підпис має поставити інший патоморфолог.' : 'Потрібен ваш підпис як другого патоморфолога.' }}
             </q-banner>
             <span v-else-if="doubleSignHint" class="text-caption text-amber-10" data-testid="doubleSignHint">{{ doubleSignHint }}</span>
             <span v-if="!canReportSave" class="text-caption text-grey-7">{{ noRight('Патоморфологія: Зберегти висновок') }}</span>
-            <q-btn flat color="primary" icon="save" label="Зберегти" data-testid="saveReport" :disable="!canReportSave" @click="saveReport()" />
-            <q-btn outline color="amber-9" icon="schedule_send" label="Попередній у МІС" data-testid="prelimBtn" :disable="!canPrelim" @click="prelimOpen = true" />
+            <q-btn data-guide-id="pathcase-gross-save" flat color="primary" icon="save" label="Зберегти" data-testid="saveReport" :disable="!canReportSave" @click="saveReport()" />
+            <q-btn data-guide-id="pathcase-prelim-btn" outline color="amber-9" icon="schedule_send" label="Попередній у МІС" data-testid="prelimBtn" :disable="!canPrelim" @click="prelimOpen = true" />
             <span>
-              <q-btn unelevated color="primary" icon="draw" :label="signLabel" data-testid="signBtn" :disable="!canSign || awaitingMine" @click="sign" />
+              <q-btn data-guide-id="pathcase-sign" unelevated color="primary" icon="draw" :label="signLabel" data-testid="signBtn" :disable="!canSign || awaitingMine" @click="sign" />
               <q-tooltip v-if="!canSign || awaitingMine" max-width="380px" :content-style="{ whiteSpace: 'normal' }">{{ awaitingMine ? 'Ви вже поставили перший підпис — потрібен інший патоморфолог' : !canSignRight ? noRight('Патоморфологія: Підписати висновок') : `Бракує: ${signMissing.join('; ')}` }}</q-tooltip>
             </span>
           </template>
@@ -346,7 +346,7 @@
         </div>
 
         <div v-if="c.versions.length" class="q-mt-md" data-testid="versions">
-          <div class="text-weight-bold q-mb-xs">Версії висновку</div>
+          <div data-guide-id="pathcase-versions" class="text-weight-bold q-mb-xs">Версії висновку</div>
           <q-list bordered separator dense>
             <q-item v-for="v in c.versions" :key="v.id">
               <q-item-section avatar><q-badge :color="v.kind === 'MAIN' ? 'primary' : 'teal-6'" :label="`v${v.version}`" /></q-item-section>
@@ -363,16 +363,16 @@
 
       <div v-show="tab === 'print'" class="medlink-card q-pa-md" data-testid="printTab">
         <div class="row items-center q-mb-sm">
-          <q-toggle v-model="highlight" label="Підсвітити автозаповнення" />
+          <q-toggle data-guide-id="pathcase-print-hl" v-model="highlight" label="Підсвітити автозаповнення" />
           <span v-if="highlight" class="text-caption text-grey-8 q-ml-sm"><span class="legend-hl" /> жовтим підсвічено поля, заповнені автоматично (сторона 1 — з МІС, сторона 2 — з ЛІС)</span>
           <q-space />
-          <q-btn flat color="primary" icon="picture_as_pdf" label="Сторона 1" type="a" :href="$api.pathForm014PdfUrl(c.id, '1')" target="_blank" data-testid="printSide1" />
-          <q-btn flat color="primary" icon="picture_as_pdf" label="Сторона 2" type="a" :href="$api.pathForm014PdfUrl(c.id, '2')" target="_blank" data-testid="printSide2" />
-          <q-btn unelevated color="primary" icon="print" label="Обидві сторони (PDF)" type="a" :href="$api.pathForm014PdfUrl(c.id)" target="_blank" data-testid="printBoth" />
+          <q-btn data-guide-id="pathcase-print-s1" flat color="primary" icon="picture_as_pdf" label="Сторона 1" type="a" :href="$api.pathForm014PdfUrl(c.id, '1')" target="_blank" data-testid="printSide1" />
+          <q-btn data-guide-id="pathcase-print-s2" flat color="primary" icon="picture_as_pdf" label="Сторона 2" type="a" :href="$api.pathForm014PdfUrl(c.id, '2')" target="_blank" data-testid="printSide2" />
+          <q-btn data-guide-id="pathcase-print-both" unelevated color="primary" icon="print" label="Обидві сторони (PDF)" type="a" :href="$api.pathForm014PdfUrl(c.id)" target="_blank" data-testid="printBoth" />
         </div>
         <div v-if="form" class="row q-col-gutter-md">
           <div v-for="side in [{ t: 'Сторона 1 — заклад, що направляє (дані МІС)', f: form.side1, src: 'МІС' }, { t: 'Сторона 2 — патологоанатомічне відділення (ЛІС)', f: form.side2, src: 'ЛІС' }]" :key="side.t" class="col-12 col-md-6">
-            <div class="form-sheet" data-testid="formSheet">
+            <div data-guide-id="pathcase-print-sheet" class="form-sheet" data-testid="formSheet">
               <div class="text-caption text-right">Форма № 014/о · наказ МОЗ № 435 від 29.05.2013</div>
               <div class="text-weight-bold text-center q-mb-sm">{{ side.t }}</div>
               <div v-for="(v, k) in side.f" :key="k" class="form-row">
@@ -388,7 +388,7 @@
       <div v-show="tab === 'events'" class="row q-col-gutter-md" data-testid="eventsTab">
         <div class="col-12 col-md-6">
           <div class="medlink-card q-pa-sm">
-            <div class="text-weight-bold q-mb-xs">Журнал етапів</div>
+            <div data-guide-id="pathcase-ev-stages" class="text-weight-bold q-mb-xs">Журнал етапів</div>
             <q-list dense separator>
               <q-item v-for="(l, i) in stageLogGroups" :key="i">
                 <q-item-section><q-item-label>{{ l.title }}<span v-if="l.comment" class="text-grey-7"> · {{ l.comment }}</span></q-item-label>
@@ -400,7 +400,7 @@
         </div>
         <div class="col-12 col-md-6">
           <div class="medlink-card q-pa-sm">
-            <div class="text-weight-bold q-mb-xs">Події для МІС</div>
+            <div data-guide-id="pathcase-ev-mis" class="text-weight-bold q-mb-xs">Події для МІС</div>
             <q-list dense separator>
               <q-item v-for="(e, i) in misEvents" :key="i">
                 <q-item-section>
@@ -422,41 +422,41 @@
 
     <q-dialog v-model="addOpen">
       <q-card style="min-width: 480px" data-testid="additionalDialog">
-        <q-card-section class="text-h6">Додаткові забарвлення та ІГХ</q-card-section>
+        <q-card-section data-guide-id="pathcase-add-dialog" class="text-h6">Додаткові забарвлення та ІГХ</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="add.blockId" dense outlined emit-value map-options :options="blockOptions" label="Блок *" />
-          <q-select v-model="add.methods" dense outlined multiple use-chips emit-value map-options :options="methodOptions" label="Методики *" />
-          <q-select v-model="add.source" dense outlined emit-value map-options :options="[{ label: 'Лабораторія', value: 'LAB' }, { label: 'МІС', value: 'MIS' }, { label: 'Мультидисциплінарна комісія', value: 'MDK' }]" label="Джерело дозамовлення" />
+          <q-select data-guide-id="pathcase-gross-add-block" v-model="add.blockId" dense outlined emit-value map-options :options="blockOptions" label="Блок *" />
+          <q-select data-guide-id="pathcase-add-methods" v-model="add.methods" dense outlined multiple use-chips emit-value map-options :options="methodOptions" label="Методики *" />
+          <q-select data-guide-id="pathcase-add-source" v-model="add.source" dense outlined emit-value map-options :options="[{ label: 'Лабораторія', value: 'LAB' }, { label: 'МІС', value: 'MIS' }, { label: 'Мультидисциплінарна комісія', value: 'MDK' }]" label="Джерело дозамовлення" />
           <div class="text-caption text-grey-7">ІГХ подовжує строк на {{ prices.ihcExtraDays }} роб. дні; вартість перераховується; лікаря-направника буде повідомлено про додаткове дослідження.</div>
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="purple-6" label="Дозамовити" data-testid="additionalOk" :disable="!add.blockId || !add.methods.length" @click="doAdditional" />
+          <q-btn data-guide-id="pathcase-add-ok" unelevated color="purple-6" label="Дозамовити" data-testid="additionalOk" :disable="!add.blockId || !add.methods.length" @click="doAdditional" />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
     <q-dialog v-model="prelimOpen">
       <q-card style="min-width: 460px">
-        <q-card-section class="text-h6">Попередній висновок</q-card-section>
+        <q-card-section data-guide-id="pathcase-prelim-dialog" class="text-h6">Попередній висновок</q-card-section>
         <q-card-section>
-          <q-input v-model="prelimText" dense outlined type="textarea" autogrow autofocus label="Текст попереднього висновку *" input-style="min-height: 6em" data-testid="prelimText" />
+          <q-input data-guide-id="pathcase-prelim-text" v-model="prelimText" dense outlined type="textarea" autogrow autofocus label="Текст попереднього висновку *" input-style="min-height: 6em" data-testid="prelimText" />
           <div class="text-caption text-grey-7 q-mt-xs">Це не остаточний діагноз. Висновок не потрапляє у виписку й не передається на мультидисциплінарну комісію.</div>
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="amber-9" label="Надіслати в МІС" data-testid="prelimSend" :disable="!prelimText.trim()" @click="doPreliminary" />
+          <q-btn data-guide-id="pathcase-prelim-send" unelevated color="amber-9" label="Надіслати в МІС" data-testid="prelimSend" :disable="!prelimText.trim()" @click="doPreliminary" />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
     <q-dialog v-model="addendumOpen">
       <q-card style="min-width: 520px">
-        <q-card-section class="text-h6">Доповнення до висновку (v{{ c ? c.versions.length + 1 : '' }})</q-card-section>
+        <q-card-section data-guide-id="pathcase-ad-dialog" class="text-h6">Доповнення до висновку (v{{ c ? c.versions.length + 1 : '' }})</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="addendum.type" dense outlined emit-value map-options :options="addendumTypeOptions" label="Тип доповнення *" autofocus data-testid="addendumType" />
-          <q-input v-model="addendum.text" dense outlined type="textarea" autogrow label="Текст доповнення *" data-testid="addendumText" />
-          <q-input v-if="addendum.type === 'CORRECTION'" v-model="addendum.reason" dense outlined label="Обґрунтування виправлення *" data-testid="addendumReason" />
+          <q-select data-guide-id="pathcase-ad-type" v-model="addendum.type" dense outlined emit-value map-options :options="addendumTypeOptions" label="Тип доповнення *" autofocus data-testid="addendumType" />
+          <q-input data-guide-id="pathcase-ad-text" v-model="addendum.text" dense outlined type="textarea" autogrow label="Текст доповнення *" data-testid="addendumText" />
+          <q-input data-guide-id="pathcase-ad-reason" v-if="addendum.type === 'CORRECTION'" v-model="addendum.reason" dense outlined label="Обґрунтування виправлення *" data-testid="addendumReason" />
           <q-input v-if="addendum.type === 'CONSULT'" v-model="addendum.consultantName" dense outlined label="Консультант (ПІБ, заклад) *" data-testid="consultantName" />
           <q-select v-model="addendum.icdoMorph" dense outlined clearable use-input fill-input hide-selected input-debounce="0" emit-value map-options :options="morphShown" label="МКХ-О морфологія (якщо змінюється)" placeholder="Код або назва"
                     menu-anchor="bottom left" menu-self="top left" :popup-content-style="{ maxHeight: '240px' }" @filter="(v, update) => update(() => { morphQuery = v; })">
@@ -466,24 +466,24 @@
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" icon="draw" label="Підписати доповнення КЕП" data-testid="addendumSign" :disable="!addendumValid" @click="doAddendum" />
+          <q-btn data-guide-id="pathcase-ad-sign" unelevated color="primary" icon="draw" label="Підписати доповнення КЕП" data-testid="addendumSign" :disable="!addendumValid" @click="doAddendum" />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
     <q-dialog v-model="citoOpen">
       <q-card style="min-width: 480px">
-        <q-card-section class="text-h6">Повідомлення результату в операційну</q-card-section>
+        <q-card-section data-guide-id="pathcase-cito-dialog" class="text-h6">Повідомлення результату в операційну</q-card-section>
         <q-card-section class="q-gutter-sm">
           <q-banner v-if="cito.repeat" dense class="bg-orange-1 text-orange-10">Це повторне повідомлення: у журналі з'явиться ще один запис.</q-banner>
-          <q-input v-model="cito.text" dense outlined type="textarea" autogrow autofocus label="Інтраопераційний висновок *" data-testid="citoText" />
-          <q-input v-model="cito.notifiedPerson" dense outlined label="Кому повідомлено *" placeholder="ПІБ, посада" data-testid="citoPerson" />
-          <q-select v-model="cito.method" dense outlined emit-value map-options :options="citoMethods" label="Спосіб *" />
+          <q-input data-guide-id="pathcase-cito-text" v-model="cito.text" dense outlined type="textarea" autogrow autofocus label="Інтраопераційний висновок *" data-testid="citoText" />
+          <q-input data-guide-id="pathcase-cito-person" v-model="cito.notifiedPerson" dense outlined label="Кому повідомлено *" placeholder="ПІБ, посада" data-testid="citoPerson" />
+          <q-select data-guide-id="pathcase-cito-method" v-model="cito.method" dense outlined emit-value map-options :options="citoMethods" label="Спосіб *" />
           <q-checkbox v-model="cito.readBack" label="Отримувач повторив висновок вголос *" data-testid="readBack" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="negative" label="Зафіксувати повідомлення" data-testid="citoFix" :disable="!cito.readBack || !cito.text.trim() || !cito.notifiedPerson.trim()" @click="doCito" />
+          <q-btn data-guide-id="pathcase-cito-fix" unelevated color="negative" label="Зафіксувати повідомлення" data-testid="citoFix" :disable="!cito.readBack || !cito.text.trim() || !cito.notifiedPerson.trim()" @click="doCito" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -519,7 +519,7 @@
 
     <q-dialog v-model="dispatchOpen">
       <q-card style="min-width: 440px" data-testid="dispatchDialog">
-        <q-card-section class="text-h6">Надіслати висновок на пошту</q-card-section>
+        <q-card-section data-guide-id="pathcase-dispatch-dialog" class="text-h6">Надіслати висновок на пошту</q-card-section>
         <q-card-section>
           <q-input v-model="dispatch.address" dense outlined autofocus type="email" label="Адреса електронної пошти *" placeholder="name@example.org" :rules="[() => !dispatch.address || emailOk || 'Вкажіть адресу у форматі name@example.org']" lazy-rules data-testid="dispatchAddress" @keyup.enter="doDispatch" />
         </q-card-section>

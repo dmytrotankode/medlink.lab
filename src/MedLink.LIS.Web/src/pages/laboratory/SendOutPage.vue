@@ -1,16 +1,16 @@
 <template>
-  <div data-testid="sendOutPage">
+  <div data-guide-id="sendout-send-out-page" data-testid="sendOutPage">
     <page-header title="Зовнішні лабораторії" icon="fas fa-share-square" subtitle="Тести, які виконують партнерські лабораторії: черга → реєстр → відправка → приймання → результати (ручний ввід, файл, PDF-бланк) → верифікація" :breadcrumbs="[{ label: 'Зовнішні лабораторії' }]">
-      <q-select v-model="performerId" dense outlined clearable emit-value map-options :options="performerOptions" label="Лабораторія" style="min-width: 260px" class="q-mr-sm" />
+      <q-select data-guide-id="sendout-performer" v-model="performerId" dense outlined clearable emit-value map-options :options="performerOptions" label="Лабораторія" style="min-width: 260px" class="q-mr-sm" />
       <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="loadAll" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadAll" />
 
     <div class="medlink-card">
       <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8">
-        <q-tab name="queue" icon="playlist_add" :label="`До відправки (${queue.length})`" />
-        <q-tab name="batches" icon="local_shipping" :label="`Реєстри (${openBatches})`" />
-        <q-tab name="performers" icon="apartment" :label="`Лабораторії (${performers.length})`" />
+        <q-tab data-guide-id="sendout-tab-queue" name="queue" icon="playlist_add" :label="`До відправки (${queue.length})`" />
+        <q-tab data-guide-id="sendout-tab-batches" name="batches" icon="local_shipping" :label="`Реєстри (${openBatches})`" />
+        <q-tab data-guide-id="sendout-tab-performers" name="performers" icon="apartment" :label="`Лабораторії (${performers.length})`" />
       </q-tabs>
       <q-separator />
 
@@ -22,7 +22,7 @@
           <span v-else-if="selected.some(r => !r.sampleReady)" class="text-negative text-caption">Є проби, ще не прийняті в лабораторії</span>
           <span v-else class="text-grey-7 text-caption">Тести потрапляють у чергу за маршрутом довідника або після ручного перенаправлення в картці замовлення</span>
         </div>
-        <q-table :data="queue" :columns="queueColumns" row-key="orderTestId" dense flat selection="multiple" :selected.sync="selected" :pagination="{ rowsPerPage: 30 }" no-data-label="Черга порожня">
+        <q-table data-guide-id="sendout-queue-table" :data="queue" :columns="queueColumns" row-key="orderTestId" dense flat selection="multiple" :selected.sync="selected" :pagination="{ rowsPerPage: 30 }" no-data-label="Черга порожня">
           <template v-slot:body-cell-order="props">
             <q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary">{{ props.row.orderNumber }}</router-link> <q-badge v-if="props.row.isCito" color="deep-orange-6" label="CITO" /></q-td>
           </template>
@@ -35,7 +35,7 @@
       <!-- Реєстри -->
       <div v-show="tab === 'batches'" class="q-pa-sm">
         <q-list separator>
-          <q-expansion-item v-for="b in batches" :key="b.id" group="batches" :data-testid="`batch-${b.number}`" @show="current = b.id">
+          <q-expansion-item data-guide-id="sendout-expansion-batches" v-for="b in batches" :key="b.id" group="batches" :data-testid="`batch-${b.number}`" @show="current = b.id">
             <template v-slot:header>
               <q-item-section avatar><q-icon name="local_shipping" :color="b.itemsOverdue ? 'negative' : 'primary'" /></q-item-section>
               <q-item-section>
@@ -46,11 +46,11 @@
             </template>
             <div class="q-pa-sm bg-grey-1">
               <div class="row q-gutter-sm q-mb-sm">
-                <q-btn v-if="b.status === 'CREATED'" dense unelevated color="primary" icon="send" label="Відправити" @click="dispatch(b)" />
+                <q-btn data-guide-id="sendout-dispatch" v-if="b.status === 'CREATED'" dense unelevated color="primary" icon="send" label="Відправити" @click="dispatch(b)" />
                 <q-btn v-if="b.status === 'CREATED'" dense flat color="negative" icon="cancel" label="Скасувати" @click="cancelBatch(b)" />
-                <q-btn v-if="b.status === 'DISPATCHED'" dense unelevated color="teal-6" icon="how_to_reg" label="Прийнято лабораторією" @click="accept(b)" />
-                <q-btn v-if="['DISPATCHED', 'ACCEPTED', 'PARTIAL'].includes(b.status)" dense outline color="primary" icon="upload_file" label="Імпорт файлу результатів" @click="pickImport(b)" />
-                <q-btn dense flat color="grey-8" icon="print" label="Друк реєстру" @click="printBatch(b)" />
+                <q-btn data-guide-id="sendout-accept" v-if="b.status === 'DISPATCHED'" dense unelevated color="teal-6" icon="how_to_reg" label="Прийнято лабораторією" @click="accept(b)" />
+                <q-btn data-guide-id="sendout-import" v-if="['DISPATCHED', 'ACCEPTED', 'PARTIAL'].includes(b.status)" dense outline color="primary" icon="upload_file" label="Імпорт файлу результатів" @click="pickImport(b)" />
+                <q-btn data-guide-id="sendout-print" dense flat color="grey-8" icon="print" label="Друк реєстру" @click="printBatch(b)" />
               </div>
               <q-markup-table dense flat bordered>
                 <thead><tr><th class="text-left">Замовлення</th><th class="text-left">Пацієнт</th><th class="text-left">Проба</th><th class="text-left">Тест</th><th class="text-left">Код у лабораторії</th><th class="text-left">№ у лабораторії</th><th class="text-left">Термін</th><th class="text-left">Результат</th><th class="text-left">Статус</th><th></th></tr></thead>
@@ -66,9 +66,9 @@
                     <td>{{ resultText(i) }}</td>
                     <td><q-badge :color="itemColor(i.status)" :label="itemLabel(i.status)" /><div v-if="i.rejectReason" class="text-caption text-negative">{{ i.rejectReason }}</div></td>
                     <td class="text-right no-wrap">
-                      <q-btn v-if="['SENT', 'ACCEPTED'].includes(i.status)" flat dense round size="sm" icon="edit_note" color="primary" @click="openResult(b, i)"><q-tooltip>Внести результат</q-tooltip></q-btn>
-                      <q-btn v-if="['SENT', 'ACCEPTED'].includes(i.status)" flat dense round size="sm" icon="report" color="negative" @click="rejectItem(i)"><q-tooltip>Відмова лабораторії</q-tooltip></q-btn>
-                      <q-btn flat dense round size="sm" icon="attach_file" color="grey-8" @click="pickPdf(b, i)"><q-tooltip>Завантажити PDF-бланк</q-tooltip></q-btn>
+                      <q-btn data-guide-id="sendout-item-result" v-if="['SENT', 'ACCEPTED'].includes(i.status)" flat dense round size="sm" icon="edit_note" color="primary" @click="openResult(b, i)"><q-tooltip>Внести результат</q-tooltip></q-btn>
+                      <q-btn data-guide-id="sendout-item-reject" v-if="['SENT', 'ACCEPTED'].includes(i.status)" flat dense round size="sm" icon="report" color="negative" @click="rejectItem(i)"><q-tooltip>Відмова лабораторії</q-tooltip></q-btn>
+                      <q-btn data-guide-id="sendout-item-pdf" flat dense round size="sm" icon="attach_file" color="grey-8" @click="pickPdf(b, i)"><q-tooltip>Завантажити PDF-бланк</q-tooltip></q-btn>
                     </td>
                   </tr>
                 </tbody>
@@ -83,7 +83,7 @@
       <!-- Лабораторії -->
       <div v-show="tab === 'performers'" class="q-pa-sm">
         <q-list separator>
-          <q-expansion-item v-for="p in performers" :key="p.id" group="perf">
+          <q-expansion-item data-guide-id="sendout-performer-item" v-for="p in performers" :key="p.id" group="perf">
             <template v-slot:header>
               <q-item-section avatar><q-icon :name="p.kind === 'INTERNAL' ? 'home' : 'apartment'" :color="p.kind === 'INTERNAL' ? 'positive' : 'primary'" /></q-item-section>
               <q-item-section>
@@ -121,14 +121,14 @@
         <q-card-section class="q-gutter-sm">
           <q-input v-model="resultForm.value" outlined dense label="Значення *" autofocus data-testid="extValue" />
           <q-input v-model="resultForm.unit" outlined dense label="Одиниці (як у бланку)" />
-          <q-input v-model="resultForm.referenceText" outlined dense label="Референс зовнішньої лабораторії" hint="Використовується, якщо в ЛІС немає норм для показника" />
-          <q-input v-model="resultForm.externalReference" outlined dense label="№ бланка / замовлення в лабораторії" />
+          <q-input data-guide-id="sendout-ext-ref" v-model="resultForm.referenceText" outlined dense label="Референс зовнішньої лабораторії" hint="Використовується, якщо в ЛІС немає норм для показника" />
+          <q-input data-guide-id="sendout-ext-num" v-model="resultForm.externalReference" outlined dense label="№ бланка / замовлення в лабораторії" />
           <q-input v-model="resultForm.comment" outlined dense autogrow label="Коментар" />
           <div class="text-caption text-grey-7"><q-icon name="info" /> Результат зовнішньої лабораторії не автоверифікується — його переглядає й верифікує лікар-лаборант.</div>
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Зберегти" :disable="!resultForm.value" @click="saveResult" />
+          <q-btn data-guide-id="sendout-ext-save" unelevated color="primary" label="Зберегти" :disable="!resultForm.value" @click="saveResult" />
         </q-card-actions>
       </q-card>
     </q-dialog>

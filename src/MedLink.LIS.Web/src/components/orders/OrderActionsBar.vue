@@ -1,5 +1,6 @@
 <template>
   <div class="order-actions-bar row items-center q-gutter-xs" data-testid="orderActions">
+    <div v-if="!visibleCodes.length" class="text-caption text-grey-7" data-testid="noActions">На цьому етапі для вашої ролі немає доступних дій.</div>
     <template v-for="code in barCodes">
       <q-btn
         :key="code"
@@ -24,7 +25,7 @@
         </q-tooltip>
       </q-btn>
     </template>
-    <q-btn
+    <q-btn data-guide-id="order-action-done"
       v-if="simplifiedDone && isAllowed('VERIFY')"
       color="green-8" icon="task_alt" label="Виконано" :disable="busy" unelevated no-caps
       data-testid="action-DONE" data-allowed="1"
@@ -32,7 +33,7 @@
     >
       <q-tooltip><b>Виконано</b><br><span>Показники готові: результат одразу бачить лікар</span></q-tooltip>
     </q-btn>
-    <q-btn-dropdown v-if="moreCodes.length" flat dense no-caps color="grey-8" label="Ще" data-testid="orderActionsMore">
+    <q-btn-dropdown data-guide-id="order-actions-more" v-if="moreCodes.length" flat dense no-caps color="grey-8" label="Ще" data-testid="orderActionsMore">
       <q-list dense>
         <q-item v-for="code in moreCodes" :key="code" v-close-popup clickable :disable="busy" :data-testid="`action-${code}`" @click="$emit('action', code)">
           <q-item-section avatar><q-icon :name="meta(code).icon" :color="meta(code).color" /></q-item-section>

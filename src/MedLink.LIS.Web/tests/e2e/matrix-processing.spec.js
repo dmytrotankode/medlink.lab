@@ -23,11 +23,13 @@ test('1. Створення замовлення через матрицю пр�
   await rows.nth(0).click();
   await rows.nth(1).click();
   await expect(page.getByTestId('matrixCount')).toContainText('2');
-  await expect(page.getByTestId('matrixTotal')).not.toContainText('0,00');
+  await expect(page.getByTestId('matrixTotal')).not.toHaveText(/^0,00/);
   await page.getByTestId('matrixSubmit').click();
   await expectNotify(page, /створено/i);
   await page.waitForURL(/\/laboratory\/orders\/[^/]+/);
-  orderUrl = page.url();
+  orderUrl = page.url().split('?')[0];
+  await page.getByTestId('labelsDialog').getByRole('button', { name: /Закрити/ }).click();
+  await expect(page.getByTestId('labelsDialog')).toBeHidden();
   await page.getByTestId('tab-samples').click();
   barcode = (await page.locator('[data-testid="orderCard"] .q-tab-panel .mono.text-weight-bold').first().innerText()).trim();
   expect(barcode).toMatch(/\d{6,}/);
@@ -56,7 +58,7 @@ test('3. Обробка зразка: дерево, розділення на а
   await expect(page.getByTestId('sampleTree')).toBeVisible();
   await page.getByTestId('splitBtn').click();
   const dlg = page.getByTestId('splitDialog');
-  await dlg.getByTestId('splitCount').locator('input').fill('2');
+  await dlg.getByTestId('splitCount').fill('2');
   await dlg.getByTestId('splitConfirm').click();
   await expectNotify(page, /дочірніх зразків/i);
   await waitIdle(page);
@@ -81,7 +83,7 @@ test('4. Результати та прогресивний кабінет па�
   if (await editor.getByTestId('reportEditor').isVisible().catch(() => false)) {
     await editor.getByTestId('reportEditor').locator('textarea').nth(2).fill('E2E: висновок патогістолога');
   } else if (await editor.getByTestId('resultNumeric').isVisible().catch(() => false)) {
-    await editor.getByTestId('resultNumeric').locator('input').fill('5,4');
+    await editor.getByTestId('resultNumeric').fill('12,0');
   } else {
     await editor.getByTestId('resultDropdown').click(); await page.locator('.q-menu .q-item').first().click();
   }

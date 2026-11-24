@@ -15,4 +15,8 @@
     <InternalsVisibleTo Include="MedLink.LIS.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Seed\*.json" LogicalName="MedLink.Guide.Seed.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

@@ -8,13 +8,13 @@
       </q-card-section>
       <q-card-section class="q-gutter-y-sm">
         <q-tabs v-model="tab" dense align="left" active-color="primary" class="text-grey-8">
-          <q-tab name="create" label="Створити" />
+          <q-tab data-guide-id="workstation-tab-create" name="create" label="Створити" />
           <q-tab name="list" :label="`Існуючі (${batches.length})`" />
         </q-tabs>
         <q-tab-panels v-model="tab" animated>
           <q-tab-panel name="create" class="q-px-none">
-            <q-select v-model="analyzerId" outlined dense clearable label="Аналізатор (порожньо — ручна постановка)" :options="analyzerOptions" emit-value map-options />
-            <q-input v-model="batchCode" outlined dense label="Код батча (необов’язково)" class="q-mt-sm" />
+            <q-select data-guide-id="workstation-batch-analyzer" v-model="analyzerId" outlined dense clearable label="Аналізатор (порожньо — ручна постановка)" :options="analyzerOptions" emit-value map-options />
+            <q-input data-guide-id="workstation-batch-code" v-model="batchCode" outlined dense label="Код батча (необов’язково)" class="q-mt-sm" />
             <div class="text-caption q-mt-sm">Обрано рядків: <b>{{ items.length }}</b> — {{ items.map(i => i.testCode).slice(0, 12).join(', ') }}<span v-if="items.length > 12">…</span></div>
             <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
           </q-tab-panel>
@@ -33,7 +33,7 @@
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Закрити" v-close-popup />
-        <q-btn v-if="tab === 'create'" color="primary" icon="save" label="Створити та відкрити для друку" :loading="saving" :disable="!items.length" @click="create" />
+        <q-btn data-guide-id="workstation-batch-create" v-if="tab === 'create'" color="primary" icon="save" label="Створити та відкрити для друку" :loading="saving" :disable="!items.length" @click="create" />
       </q-card-actions>
     </q-card>
   </q-dialog>

@@ -1,13 +1,13 @@
 <template>
-  <div class="finance-page" data-testid="financePage">
+  <div data-guide-id="finance-page" class="finance-page" data-testid="financePage">
     <page-header title="Фінанси і взаєморозрахунки" icon="fas fa-coins" subtitle="Погодження страхової, каса і РРО, фінансові звіти, рахунки зовнішніх лабораторій" :breadcrumbs="[{ label: 'Фінанси' }]" />
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
-      <q-tab v-if="canPreauth" name="preauth" icon="verified" label="Погодження страхової" data-testid="tab-preauth" />
-      <q-tab v-if="canCash" name="cash" icon="point_of_sale" label="Каса і зміни" data-testid="tab-cash" />
-      <q-tab v-if="canReports" name="reports" icon="assessment" label="Фінансові звіти" data-testid="tab-reports" />
-      <q-tab v-if="canSettlements" name="settlements" icon="receipt_long" label="Рахунки лабораторій" data-testid="tab-settlements" />
-      <q-tab v-if="canSettlements" name="quality" icon="rule" label="Якість партнерів" data-testid="tab-quality" />
+      <q-tab data-guide-id="finance-tab-preauth" v-if="canPreauth" name="preauth" icon="verified" label="Погодження страхової" data-testid="tab-preauth" />
+      <q-tab data-guide-id="finance-tab-cash" v-if="canCash" name="cash" icon="point_of_sale" label="Каса і зміни" data-testid="tab-cash" />
+      <q-tab data-guide-id="finance-tab-reports" v-if="canReports" name="reports" icon="assessment" label="Фінансові звіти" data-testid="tab-reports" />
+      <q-tab data-guide-id="finance-tab-settlements" v-if="canSettlements" name="settlements" icon="receipt_long" label="Рахунки лабораторій" data-testid="tab-settlements" />
+      <q-tab data-guide-id="finance-tab-quality" v-if="canSettlements" name="quality" icon="rule" label="Якість партнерів" data-testid="tab-quality" />
     </q-tabs>
 
     <div class="q-mt-sm">

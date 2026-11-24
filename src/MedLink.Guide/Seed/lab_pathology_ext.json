@@ -1,0 +1,1388 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "path-ext",
+      "caption": "Патоморфологія: розширення",
+      "description": "Подвійний підпис, цифрові скельця, send-out блоків, пристрої, контроль ІГХ.",
+      "icon": "extension",
+      "sortOrder": 390
+    },
+    {
+      "code": "path-ext-analytics",
+      "caption": "Аналітика якості ПГД",
+      "description": "Терміни, якість і навантаження за період.",
+      "icon": "insights",
+      "sortOrder": 395
+    },
+    {
+      "code": "path-ext-admin",
+      "caption": "Налаштування розширення патоморфології",
+      "description": "Модуль, подвійний підпис, довідник пристроїв.",
+      "icon": "tune",
+      "sortOrder": 398
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.path.double-sign",
+      "folderCode": "path-ext",
+      "caption": "Подвійний підпис висновку",
+      "description": "Як працює підпис двома патоморфологами для типів справ, визначених у налаштуваннях клініки.",
+      "icon": "draw",
+      "startRoute": "/laboratory/pathology",
+      "requiredRoles": [
+        "LAB_DOCTOR",
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "підпис",
+        "КЕП",
+        "подвійний підпис"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 10,
+      "publish": true,
+      "requiredModule": "pathology_ext",
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте справу",
+          "body": "Відкрийте картку справи, клікнувши її в журналі.",
+          "transcript": "Відкрийте справу. Відкрийте картку справи, клікнувши її в журналі.",
+          "route": "/laboratory/pathology",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "waitRoute": "/laboratory/pathology/cases/:id",
+          "anchor": {
+            "code": "lab.path.journal.row"
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Опис і висновок»",
+          "body": "Відкрийте вкладку з описом, висновком і кнопкою підпису.",
+          "transcript": "Вкладка «Опис і висновок». Відкрийте вкладку з описом, висновком і кнопкою підпису.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.case.tab-report"
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Подвійний підпис",
+          "body": "Для визначених типів справ (перша злоякісна знахідка, консультація) після вашого підпису КЕП справа лишається в роботі й чекає на другого патоморфолога.",
+          "transcript": "Подвійний підпис. Для визначених типів справ (перша злоякісна знахідка, консультація) після вашого підпису КЕП справа лишається в роботі й чекає на другого патоморфолога.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.double-banner",
+            "caption": "Позначка подвійного підпису",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathcase-double-sign-banner\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"doubleSignBanner\"]",
+                "weight": 90
+              },
+              {
+                "type": "text",
+                "value": "Подвійний підпис",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-report\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Другий підпис",
+          "body": "Другий патоморфолог відкриває ту саму справу й натискає «Поставити другий підпис КЕП». Той самий лікар підписати вдруге не може. Якщо текст висновку змінити після першого підпису, перший підпис скасовується.",
+          "transcript": "Другий підпис. Другий патоморфолог відкриває ту саму справу й натискає «Поставити другий підпис КЕП». Той самий лікар підписати вдруге не може. Якщо текст висновку змінити після першого підпису, перший підпис скасовується.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.case.sign"
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.path.wsi",
+      "folderCode": "path-ext",
+      "caption": "Цифрові скельця (WSI)",
+      "description": "Прикріпіть до скельця посилання на цифрове зображення з метаданими сканування.",
+      "icon": "view_in_ar",
+      "startRoute": "/laboratory/pathology",
+      "requiredRoles": [
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "WSI",
+        "цифрова патологія",
+        "скельце"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "requiredModule": "pathology_ext",
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте справу",
+          "body": "Відкрийте картку справи, клікнувши її в журналі.",
+          "transcript": "Відкрийте справу. Відкрийте картку справи, клікнувши її в журналі.",
+          "route": "/laboratory/pathology",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "waitRoute": "/laboratory/pathology/cases/:id",
+          "anchor": {
+            "code": "lab.path.journal.row"
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Цифрові скельця й send-out»",
+          "body": "Відкрийте вкладку з цифровими скельцями.",
+          "transcript": "Вкладка «Цифрові скельця й send-out». Відкрийте вкладку з цифровими скельцями.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.tab",
+            "caption": "Вкладка «Цифрові скельця й send-out»",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"extTab\"]",
+                "weight": 90
+              },
+              {
+                "type": "text",
+                "value": "Цифрові скельця й send-out",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Цифрові скельця",
+          "body": "Для кожного скельця видно посилання на переглядач і метадані: формат, збільшення, сканер, час сканування. Саме зображення зберігається у вашому сховищі — ЛІС зберігає лише посилання.",
+          "transcript": "Цифрові скельця. Для кожного скельця видно посилання на переглядач і метадані: формат, збільшення, сканер, час сканування. Саме зображення зберігається у вашому сховищі — ЛІС зберігає лише посилання.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.wsi",
+            "caption": "Таблиця цифрових скелець",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-wsi\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Цифрові скельця (WSI)",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Прикріпіть посилання",
+          "body": "Натисніть «Прикріпити» навпроти скельця й вкажіть адресу переглядача (http або https).",
+          "transcript": "Прикріпіть посилання. Натисніть «Прикріпити» навпроти скельця й вкажіть адресу переглядача (http або https).",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.wsi-edit",
+            "caption": "Кнопка «Прикріпити» посилання",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-wsi-edit\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Прикріпити",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "button"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Адреса переглядача",
+          "body": "Введіть посилання, за потреби оберіть формат файлу, збільшення та сканер, потім «Зберегти».",
+          "transcript": "Адреса переглядача. Введіть посилання, за потреби оберіть формат файлу, збільшення та сканер, потім «Зберегти».",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.wsi-url",
+            "caption": "Поле «Посилання на переглядач»",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-wsi-url\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Посилання на переглядач",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "input"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Перегляд",
+          "body": "«Відкрити у переглядачі» відкриває зображення в новій вкладці — власного переглядача в ЛІС немає.",
+          "transcript": "Перегляд. «Відкрити у переглядачі» відкриває зображення в новій вкладці — власного переглядача в ЛІС немає.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.wsi-open",
+            "caption": "Посилання «Відкрити у переглядачі»",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-wsi-open\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Відкрити у переглядачі",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "a"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.path.sendout",
+      "folderCode": "path-ext",
+      "caption": "Направлення блока в зовнішню лабораторію",
+      "description": "Відправте блок на молекулярне чи референс-дослідження й поверніть результат у справу доповненням.",
+      "icon": "outbox",
+      "startRoute": "/laboratory/pathology",
+      "requiredRoles": [
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "send-out",
+        "молекулярні",
+        "блок"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 30,
+      "publish": true,
+      "requiredModule": "pathology_ext",
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте справу",
+          "body": "Відкрийте картку справи, клікнувши її в журналі.",
+          "transcript": "Відкрийте справу. Відкрийте картку справи, клікнувши її в журналі.",
+          "route": "/laboratory/pathology",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "waitRoute": "/laboratory/pathology/cases/:id",
+          "anchor": {
+            "code": "lab.path.journal.row"
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Цифрові скельця й send-out»",
+          "body": "Відкрийте вкладку.",
+          "transcript": "Вкладка «Цифрові скельця й send-out». Відкрийте вкладку.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.tab"
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Направлення блоків",
+          "body": "Для кожного блока видно, чи його направляли, куди і в якому стані результат.",
+          "transcript": "Направлення блоків. Для кожного блока видно, чи його направляли, куди і в якому стані результат.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.sendout",
+            "caption": "Направлення блоків у зовнішню лабораторію",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-sendout\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Направлення блоків у зовнішню лабораторію",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Направте блок",
+          "body": "Натисніть «Направити», оберіть зовнішню лабораторію зі списку виконавців і вкажіть мету дослідження.",
+          "transcript": "Направте блок. Натисніть «Направити», оберіть зовнішню лабораторію зі списку виконавців і вкажіть мету дослідження.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.sendout-add",
+            "caption": "Кнопка «Направити»",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-sendout-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Направити",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "button"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Зовнішня лабораторія",
+          "body": "Лабораторія обирається зі списку виконавців типу «зовнішня»; один блок — одне активне направлення.",
+          "transcript": "Зовнішня лабораторія. Лабораторія обирається зі списку виконавців типу «зовнішня»; один блок — одне активне направлення.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.sendout-lab",
+            "caption": "Список зовнішніх лабораторій",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-sendout-lab\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Зовнішня лабораторія",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Результат",
+          "body": "Коли лабораторія повернула результат, натисніть «Повернути результат». Для підписаної справи результат оформлюється доповненням «молекулярне дослідження» з підписом КЕП.",
+          "transcript": "Результат. Коли лабораторія повернула результат, натисніть «Повернути результат». Для підписаної справи результат оформлюється доповненням «молекулярне дослідження» з підписом КЕП.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.sendout-return",
+            "caption": "Кнопка «Повернути результат»",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-sendout-return\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Повернути результат",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "button"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.path.device-scan",
+      "folderCode": "path-ext",
+      "caption": "Пристрій при скануванні касет",
+      "description": "Вкажіть гістопроцесор, мікротом чи автомат фарбування при фіксації етапу й подивіться історію блока.",
+      "icon": "precision_manufacturing",
+      "startRoute": "/laboratory/pathology",
+      "requiredRoles": [
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "пристрій",
+        "сканування",
+        "історія блока"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 40,
+      "publish": true,
+      "requiredModule": "pathology_ext",
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте справу",
+          "body": "Відкрийте картку справи, клікнувши її в журналі.",
+          "transcript": "Відкрийте справу. Відкрийте картку справи, клікнувши її в журналі.",
+          "route": "/laboratory/pathology",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "waitRoute": "/laboratory/pathology/cases/:id",
+          "anchor": {
+            "code": "lab.path.journal.row"
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Блоки і скельця»",
+          "body": "Відкрийте вкладку з касетами та скельцями.",
+          "transcript": "Вкладка «Блоки і скельця». Відкрийте вкладку з касетами та скельцями.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.case.tab-blocks"
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Пристрій",
+          "body": "Перед скануванням оберіть пристрій. У списку лише ті пристрої, що підходять до поточного етапу; виведений з експлуатації пристрій не приймається.",
+          "transcript": "Пристрій. Перед скануванням оберіть пристрій. У списку лише ті пристрої, що підходять до поточного етапу; виведений з експлуатації пристрій не приймається.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.scan-device",
+            "caption": "Список «Пристрій» при скануванні",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathcase-blocks-device\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"deviceSelect\"]",
+                "weight": 90
+              },
+              {
+                "type": "text",
+                "value": "Пристрій",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-blocks\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Цифрові скельця й send-out»",
+          "body": "Історію блока видно тут.",
+          "transcript": "Вкладка «Цифрові скельця й send-out». Історію блока видно тут.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.tab"
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Історія блока",
+          "body": "Для кожного етапу показано виконавця, пристрій і час. Оберіть блок у списку, щоб побачити його історію.",
+          "transcript": "Історія блока. Для кожного етапу показано виконавця, пристрій і час. Оберіть блок у списку, щоб побачити його історію.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.history",
+            "caption": "Історія блока",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-history\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Історія блока",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.path.quality-control",
+      "folderCode": "path-ext",
+      "caption": "Контроль ІГХ і розбіжність термінового висновку",
+      "description": "Позначте контрольні скельця ІГХ та зафіксуйте розбіжність термінового й планового висновків.",
+      "icon": "fact_check",
+      "startRoute": "/laboratory/pathology",
+      "requiredRoles": [
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "контроль якості",
+        "ІГХ",
+        "CITO"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 50,
+      "publish": true,
+      "requiredModule": "pathology_ext",
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте справу",
+          "body": "Відкрийте картку справи, клікнувши її в журналі.",
+          "transcript": "Відкрийте справу. Відкрийте картку справи, клікнувши її в журналі.",
+          "route": "/laboratory/pathology",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "waitRoute": "/laboratory/pathology/cases/:id",
+          "anchor": {
+            "code": "lab.path.journal.row"
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Цифрові скельця й send-out»",
+          "body": "Відкрийте вкладку.",
+          "transcript": "Вкладка «Цифрові скельця й send-out». Відкрийте вкладку.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.tab"
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Контроль ІГХ",
+          "body": "Для скельця ІГХ позначте, чи пройшов контроль: «Пройдено» або «Не пройдено». Частка не пройдених видна в аналітиці якості.",
+          "transcript": "Контроль ІГХ. Для скельця ІГХ позначте, чи пройшов контроль: «Пройдено» або «Не пройдено». Частка не пройдених видна в аналітиці якості.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.control",
+            "caption": "Контроль ІГХ скельця",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-control-pass\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Пройдено",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "button"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Розбіжність",
+          "body": "Для підписаної термінової справи оберіть рівень розбіжності між інтраопераційним і плановим висновками й опишіть її.",
+          "transcript": "Розбіжність. Для підписаної термінової справи оберіть рівень розбіжності між інтраопераційним і плановим висновками й опишіть її.",
+          "route": "/laboratory/pathology/cases/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.ext.discrepancy",
+            "caption": "Розбіжність терміновий / плановий",
+            "routePattern": "/laboratory/pathology/cases/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathext-discrepancy\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Розбіжність терміновий / плановий висновок",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathcase-tab-ext\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.path.analytics",
+      "folderCode": "path-ext-analytics",
+      "caption": "Аналітика якості ПГД",
+      "description": "Терміни виконання за етапами, показники якості й навантаження на лікарів та лаборантів за період.",
+      "icon": "insights",
+      "startRoute": "/laboratory/pathology/analytics",
+      "requiredRoles": [
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "аналітика",
+        "TAT",
+        "якість"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 10,
+      "publish": true,
+      "requiredModule": "pathology_ext",
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Період",
+          "body": "Оберіть початок і кінець періоду та, за потреби, тип матеріалу.",
+          "transcript": "Період. Оберіть початок і кінець періоду та, за потреби, тип матеріалу.",
+          "route": "/laboratory/pathology/analytics",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.analytics.from",
+            "caption": "Початок періоду",
+            "routePattern": "/laboratory/pathology/analytics",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathanalytics-from\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "З",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "input"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Тип матеріалу",
+          "body": "Залиште порожнім — усі типи матеріалу.",
+          "transcript": "Тип матеріалу. Залиште порожнім — усі типи матеріалу.",
+          "route": "/laboratory/pathology/analytics",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.analytics.kind",
+            "caption": "Тип матеріалу",
+            "routePattern": "/laboratory/pathology/analytics",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathanalytics-kind\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Тип матеріалу",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Показати",
+          "body": "Натисніть «Показати» — дані оновляться за обраним періодом.",
+          "transcript": "Показати. Натисніть «Показати» — дані оновляться за обраним періодом.",
+          "route": "/laboratory/pathology/analytics",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.analytics.refresh",
+            "caption": "Кнопка «Показати»",
+            "routePattern": "/laboratory/pathology/analytics",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathanalytics-refresh\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"pathAnalyticsRefresh\"]",
+                "weight": 90
+              },
+              {
+                "type": "text",
+                "value": "Показати",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "button"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Підсумки",
+          "body": "Кількість направлень, прийнятих і підписаних справ, блоків і скелець.",
+          "transcript": "Підсумки. Кількість направлень, прийнятих і підписаних справ, блоків і скелець.",
+          "route": "/laboratory/pathology/analytics",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.analytics.totals",
+            "caption": "Підсумкові лічильники",
+            "routePattern": "/laboratory/pathology/analytics",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathanalytics-totals\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Терміни виконання",
+          "body": "Медіана й 90-й процентиль у годинах для кожного відрізка: надходження → вирізка → скельця → висновок → видача.",
+          "transcript": "Терміни виконання. Медіана й 90-й процентиль у годинах для кожного відрізка: надходження → вирізка → скельця → висновок → видача.",
+          "route": "/laboratory/pathology/analytics",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.analytics.tat",
+            "caption": "Таблиця термінів виконання",
+            "routePattern": "/laboratory/pathology/analytics",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathanalytics-tat\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Терміни виконання",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Показники якості",
+          "body": "Частка відмов у прийомі за причинами, розбіжність терміновий/плановий, доповнення, що змінили діагноз, повторні зрізи, контроль ІГХ.",
+          "transcript": "Показники якості. Частка відмов у прийомі за причинами, розбіжність терміновий/плановий, доповнення, що змінили діагноз, повторні зрізи, контроль ІГХ.",
+          "route": "/laboratory/pathology/analytics",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.analytics.quality",
+            "caption": "Показники якості",
+            "routePattern": "/laboratory/pathology/analytics",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathanalytics-quality\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Відмови в прийомі",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Навантаження",
+          "body": "Справи, блоки й скельця на кожного лікаря та лаборанта за період.",
+          "transcript": "Навантаження. Справи, блоки й скельця на кожного лікаря та лаборанта за період.",
+          "route": "/laboratory/pathology/analytics",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.analytics.workload",
+            "caption": "Навантаження",
+            "routePattern": "/laboratory/pathology/analytics",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathanalytics-workload\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Навантаження: лікарі-патологи",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.path.devices-dictionary",
+      "folderCode": "path-ext-admin",
+      "caption": "Довідник пристроїв обробки",
+      "description": "Додайте гістопроцесор, мікротом чи автомат фарбування, щоб обирати їх при скануванні.",
+      "icon": "precision_manufacturing",
+      "startRoute": "/laboratory/pathology/dictionaries",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "довідник",
+        "пристрої"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 10,
+      "publish": true,
+      "requiredModule": "pathology_ext",
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Пристрої обробки»",
+          "body": "Відкрийте вкладку з довідником пристроїв.",
+          "transcript": "Вкладка «Пристрої обробки». Відкрийте вкладку з довідником пристроїв.",
+          "route": "/laboratory/pathology/dictionaries",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.dict.tab-devices",
+            "caption": "Вкладка «Пристрої обробки»",
+            "routePattern": "/laboratory/pathology/dictionaries",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathdict-tab-devices\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "Пристрої обробки",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Додайте пристрій",
+          "body": "Натисніть «Додати пристрій»: вкажіть код, назву та вид.",
+          "transcript": "Додайте пристрій. Натисніть «Додати пристрій»: вкажіть код, назву та вид.",
+          "route": "/laboratory/pathology/dictionaries",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.dict.device-add",
+            "caption": "Кнопка «Додати пристрій»",
+            "routePattern": "/laboratory/pathology/dictionaries",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathdict-device-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"deviceAdd\"]",
+                "weight": 90
+              },
+              {
+                "type": "text",
+                "value": "Додати пристрій",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"pathdict-tab-devices\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "button"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Перелік пристроїв",
+          "body": "Виведений з експлуатації пристрій лишається в історії, але при скануванні не приймається.",
+          "transcript": "Перелік пристроїв. Виведений з експлуатації пристрій лишається в історії, але при скануванні не приймається.",
+          "route": "/laboratory/pathology/dictionaries",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.dict.device-table",
+            "caption": "Таблиця пристроїв",
+            "routePattern": "/laboratory/pathology/dictionaries",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathdict-device-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.path.settings-ext",
+      "folderCode": "path-ext-admin",
+      "caption": "Розширення патоморфології: модуль і подвійний підпис",
+      "description": "Увімкніть модуль та визначте типи справ, що підписуються двома патоморфологами.",
+      "icon": "rule",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "модуль",
+        "подвійний підпис"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 20,
+      "publish": true,
+      "requiredModule": "pathology_ext",
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Модуль",
+          "body": "Перемикач вмикає цифрові скельця, send-out блоків, пристрої, аналітику й подвійний підпис. У профілі «ХОЦО» модуль вимкнений.",
+          "transcript": "Модуль. Перемикач вмикає цифрові скельця, send-out блоків, пристрої, аналітику й подвійний підпис. У профілі «ХОЦО» модуль вимкнений.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.settings.module",
+            "caption": "Перемикач модуля «Патоморфологія: розширення»",
+            "routePattern": "/laboratory/admin/settings",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-pathology-ext-toggle\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsModulePathologyExt\"]",
+                "weight": 90
+              },
+              {
+                "type": "text",
+                "value": "Патоморфологія: розширення",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Типи справ",
+          "body": "Оберіть типи справ, для яких потрібен другий патоморфолог. Не обрано — справа підписується одним лікарем.",
+          "transcript": "Типи справ. Оберіть типи справ, для яких потрібен другий патоморфолог. Не обрано — справа підписується одним лікарем.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.path.settings.double-sign",
+            "caption": "Типи справ із подвійним підписом",
+            "routePattern": "/laboratory/admin/settings",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-double-sign-select\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsDoubleSign\"]",
+                "weight": 90
+              },
+              {
+                "type": "text",
+                "value": "Подвійний підпис патоморфолога",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

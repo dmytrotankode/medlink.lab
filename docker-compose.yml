@@ -119,7 +119,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    mem_limit: 512m
+    mem_limit: 5120m
     restart: unless-stopped
 
   identity-db:

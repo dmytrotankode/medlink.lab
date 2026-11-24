@@ -1,54 +1,54 @@
 <template>
   <div data-testid="queueDesk">
     <page-header title="Електронна черга" icon="fas fa-people-arrows" :breadcrumbs="[{ label: 'Електронна черга' }]">
-      <q-btn flat dense color="primary" icon="tv" label="Табло" class="q-mr-sm" :disable="!tenantId" data-testid="queueOpenBoard" @click="openPublic('board')" />
-      <q-btn flat dense color="primary" icon="touch_app" label="Кіоск" class="q-mr-sm" :disable="!tenantId" data-testid="queueOpenKiosk" @click="openPublic('kiosk')" />
+      <q-btn data-guide-id="queue-desk-board-open" flat dense color="primary" icon="tv" label="Табло" class="q-mr-sm" :disable="!tenantId" data-testid="queueOpenBoard" @click="openPublic('board')" />
+      <q-btn data-guide-id="queue-desk-kiosk-open" flat dense color="primary" icon="touch_app" label="Кіоск" class="q-mr-sm" :disable="!tenantId" data-testid="queueOpenKiosk" @click="openPublic('kiosk')" />
       <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="loadTickets" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadAll" />
 
     <q-tabs v-model="tab" dense align="left" class="text-primary q-mb-sm" active-color="primary" indicator-color="primary">
-      <q-tab name="desk" label="Робоче місце" />
-      <q-tab v-if="canSetupRead" name="report" label="Звіт" data-testid="queueTabReport" />
-      <q-tab v-if="canSetup" name="setup" label="Налаштування" data-testid="queueTabSetup" />
+      <q-tab data-guide-id="queue-desk-tab-desk" name="desk" label="Робоче місце" />
+      <q-tab data-guide-id="queue-desk-tab-report" v-if="canSetupRead" name="report" label="Звіт" data-testid="queueTabReport" />
+      <q-tab data-guide-id="queue-desk-tab-setup" v-if="canSetup" name="setup" label="Налаштування" data-testid="queueTabSetup" />
     </q-tabs>
 
     <div v-show="tab === 'desk'">
       <div class="medlink-card q-pa-md q-mb-md row q-col-gutter-sm items-center">
         <div class="col-12 col-md-3">
-          <q-select v-model="roomId" :options="rooms.filter(r => r.isActive)" option-value="id" option-label="name" emit-value map-options outlined dense label="Мій кабінет" data-testid="queueRoom" @input="rememberRoom" />
+          <q-select data-guide-id="queue-desk-room-select" v-model="roomId" :options="rooms.filter(r => r.isActive)" option-value="id" option-label="name" emit-value map-options outlined dense label="Мій кабінет" data-testid="queueRoom" @input="rememberRoom" />
         </div>
         <div class="col-12 col-md-3">
-          <q-btn color="positive" icon="campaign" label="Викликати наступного" class="full-width" :disable="!roomId || !canCallNext" :loading="calling" data-testid="queueCallNext" @click="callNext" />
+          <q-btn data-guide-id="queue-desk-call-next" color="positive" icon="campaign" label="Викликати наступного" class="full-width" :disable="!roomId || !canCallNext" :loading="calling" data-testid="queueCallNext" @click="callNext" />
         </div>
         <div class="col-12 col-md-3">
-          <q-input v-model="search" outlined dense clearable label="Пошук за номером талона" data-testid="queueSearch" @keyup.enter="loadTickets" @clear="loadTickets">
+          <q-input data-guide-id="queue-desk-search-input" v-model="search" outlined dense clearable label="Пошук за номером талона" data-testid="queueSearch" @keyup.enter="loadTickets" @clear="loadTickets">
             <template v-slot:append><q-icon name="search" class="cursor-pointer" @click="loadTickets" /></template>
           </q-input>
         </div>
         <div class="col-12 col-md-3">
-          <q-btn outline color="primary" icon="confirmation_number" label="Видати талон" class="full-width" :disable="!canIssue" data-testid="queueIssueOpen" @click="issueDialog = true" />
+          <q-btn data-guide-id="queue-desk-issue-btn" outline color="primary" icon="confirmation_number" label="Видати талон" class="full-width" :disable="!canIssue" data-testid="queueIssueOpen" @click="issueDialog = true" />
         </div>
       </div>
 
-      <div v-if="current" class="medlink-card q-pa-md q-mb-md row items-center q-gutter-md" data-testid="queueCurrent">
+      <div data-guide-id="queue-desk-current-card" v-if="current" class="medlink-card q-pa-md q-mb-md row items-center q-gutter-md" data-testid="queueCurrent">
         <div class="text-h4 text-weight-bold">{{ current.number }}</div>
         <div><div>{{ current.serviceName }} · {{ current.priorityLabel }}</div><div class="text-caption text-grey-7">{{ current.statusLabel }} · {{ current.roomName }}</div></div>
         <q-space />
         <q-btn v-if="current.status === 'CALLED' && can('QueueTicketRecall')" flat color="primary" icon="replay" label="Повторити виклик" @click="act(current, 'recall')" />
-        <q-btn v-if="current.status === 'CALLED' && can('QueueTicketStart')" color="primary" icon="play_arrow" label="Почати" @click="act(current, 'start')" />
-        <q-btn v-if="['CALLED','SERVING'].includes(current.status) && can('QueueTicketDone')" color="positive" icon="done" label="Обслуговано" data-testid="queueCurrentDone" @click="act(current, 'done')" />
-        <q-btn v-if="current.status === 'CALLED' && can('QueueTicketNoShow')" flat color="negative" icon="person_off" label="Не з'явився" @click="act(current, 'no-show')" />
+        <q-btn data-guide-id="queue-desk-start-btn" v-if="current.status === 'CALLED' && can('QueueTicketStart')" color="primary" icon="play_arrow" label="Почати" @click="act(current, 'start')" />
+        <q-btn data-guide-id="queue-desk-done-btn" v-if="['CALLED','SERVING'].includes(current.status) && can('QueueTicketDone')" color="positive" icon="done" label="Обслуговано" data-testid="queueCurrentDone" @click="act(current, 'done')" />
+        <q-btn data-guide-id="queue-desk-noshow-btn" v-if="current.status === 'CALLED' && can('QueueTicketNoShow')" flat color="negative" icon="person_off" label="Не з'явився" @click="act(current, 'no-show')" />
         <q-btn v-if="['CALLED','SERVING'].includes(current.status) && can('QueueTicketLinkOrder')" flat color="primary" icon="link" label="До замовлення" @click="openLink(current)" />
       </div>
 
-      <q-table :data="tickets" :columns="columns" row-key="id" dense flat bordered :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Талонів за сьогодні немає" data-testid="queueTickets">
+      <q-table data-guide-id="queue-desk-tickets-table" :data="tickets" :columns="columns" row-key="id" dense flat bordered :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Талонів за сьогодні немає" data-testid="queueTickets">
         <template v-slot:body-cell-status="p">
           <q-td :props="p"><q-chip dense :color="statusColor(p.row)" text-color="white">{{ p.row.statusLabel }}</q-chip><q-icon v-if="p.row.slaBreached" name="schedule" color="negative"><q-tooltip>Перевищено норматив очікування</q-tooltip></q-icon></q-td>
         </template>
         <template v-slot:body-cell-actions="p">
           <q-td :props="p" class="text-right">
-            <q-btn v-if="['CALLED','NO_SHOW'].includes(p.row.status) && can('QueueTicketReturn')" flat dense size="sm" color="primary" icon="undo" label="Повернути в чергу" @click="act(p.row, 'return')" />
+            <q-btn data-guide-id="queue-desk-return-btn" v-if="['CALLED','NO_SHOW'].includes(p.row.status) && can('QueueTicketReturn')" flat dense size="sm" color="primary" icon="undo" label="Повернути в чергу" @click="act(p.row, 'return')" />
             <q-btn v-if="['CALLED','SERVING'].includes(p.row.status) && can('QueueTicketDone')" flat dense size="sm" color="positive" icon="done" @click="act(p.row, 'done')"><q-tooltip>Обслуговано</q-tooltip></q-btn>
             <q-btn v-if="can('QueueTicketLinkOrder')" flat dense size="sm" color="primary" icon="link" @click="openLink(p.row)"><q-tooltip>Прив'язати до замовлення</q-tooltip></q-btn>
             <q-btn v-if="['BOOKED','WAITING','CALLED'].includes(p.row.status) && can('QueueTicketCancel')" flat dense size="sm" color="negative" icon="close" @click="act(p.row, 'cancel')"><q-tooltip>Скасувати талон</q-tooltip></q-btn>
@@ -61,11 +61,11 @@
       <div class="row q-col-gutter-sm items-center q-mb-md">
         <div class="col-6 col-md-3"><q-input v-model="reportFrom" type="date" outlined dense label="З" /></div>
         <div class="col-6 col-md-3"><q-input v-model="reportTo" type="date" outlined dense label="По" /></div>
-        <div class="col-12 col-md-3"><q-btn color="primary" icon="assessment" label="Сформувати" data-testid="queueReportRun" @click="loadReport" /></div>
+        <div class="col-12 col-md-3"><q-btn data-guide-id="queue-report-run-btn" color="primary" icon="assessment" label="Сформувати" data-testid="queueReportRun" @click="loadReport" /></div>
       </div>
       <template v-if="report">
         <div class="section-title">За послугами (всього талонів: {{ report.total }})</div>
-        <q-table :data="report.byService" :columns="reportColumns" row-key="key" dense flat bordered hide-bottom :pagination="{ rowsPerPage: 0 }" class="q-mb-md" data-testid="queueReport" />
+        <q-table data-guide-id="queue-report-table" :data="report.byService" :columns="reportColumns" row-key="key" dense flat bordered hide-bottom :pagination="{ rowsPerPage: 0 }" class="q-mb-md" data-testid="queueReport" />
         <div class="section-title">За пріоритетами</div>
         <q-table :data="report.byPriority" :columns="reportColumns.filter(c => c.name !== 'sla')" row-key="key" dense flat bordered hide-bottom :pagination="{ rowsPerPage: 0 }" />
       </template>
@@ -74,7 +74,7 @@
     <div v-show="tab === 'setup'" class="row q-col-gutter-md">
       <div class="col-12 col-md-6">
         <div class="medlink-card q-pa-md">
-          <div class="row items-center q-mb-sm"><div class="section-title">Послуги черги</div><q-space /><q-btn v-if="can('QueueServiceEdit')" flat dense color="primary" icon="add" label="Додати" data-testid="queueServiceAdd" @click="editService({ code: '', name: '', kind: 'BLOOD', slaMinutes: 15, isActive: true })" /></div>
+          <div class="row items-center q-mb-sm"><div class="section-title">Послуги черги</div><q-space /><q-btn data-guide-id="queue-setup-service-add" v-if="can('QueueServiceEdit')" flat dense color="primary" icon="add" label="Додати" data-testid="queueServiceAdd" @click="editService({ code: '', name: '', kind: 'BLOOD', slaMinutes: 15, isActive: true })" /></div>
           <q-list bordered separator>
             <q-item v-for="s in services" :key="s.id" clickable @click="editService(s)">
               <q-item-section avatar><q-avatar color="primary" text-color="white">{{ s.code }}</q-avatar></q-item-section>
@@ -85,7 +85,7 @@
       </div>
       <div class="col-12 col-md-6">
         <div class="medlink-card q-pa-md">
-          <div class="row items-center q-mb-sm"><div class="section-title">Кабінети виклику</div><q-space /><q-btn v-if="can('QueueRoomEdit')" flat dense color="primary" icon="add" label="Додати" data-testid="queueRoomAdd" @click="editRoom({ code: '', name: '', serviceCodes: [], isActive: true })" /></div>
+          <div class="row items-center q-mb-sm"><div class="section-title">Кабінети виклику</div><q-space /><q-btn data-guide-id="queue-setup-room-add" v-if="can('QueueRoomEdit')" flat dense color="primary" icon="add" label="Додати" data-testid="queueRoomAdd" @click="editRoom({ code: '', name: '', serviceCodes: [], isActive: true })" /></div>
           <q-list bordered separator>
             <q-item v-for="r in rooms" :key="r.id" clickable @click="editRoom({ ...r, serviceCodes: r.serviceCodes ? r.serviceCodes.split(',') : [] })">
               <q-item-section><q-item-label>{{ r.name }}</q-item-label><q-item-label caption>Послуги: {{ r.serviceCodes || '—' }}{{ r.isActive ? '' : ' · вимкнено' }}</q-item-label></q-item-section>
@@ -100,8 +100,8 @@
       <q-card style="min-width: 380px">
         <q-card-section class="text-h6">Видати талон</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="issue.service" :options="services.filter(s => s.isActive)" option-value="code" option-label="name" emit-value map-options outlined dense label="Послуга" data-testid="queueIssueService" />
-          <q-select v-model="issue.priority" :options="priorityOptions" emit-value map-options outlined dense label="Пріоритет" />
+          <q-select data-guide-id="queue-issue-service-select" v-model="issue.service" :options="services.filter(s => s.isActive)" option-value="code" option-label="name" emit-value map-options outlined dense label="Послуга" data-testid="queueIssueService" />
+          <q-select data-guide-id="queue-issue-priority-select" v-model="issue.priority" :options="priorityOptions" emit-value map-options outlined dense label="Пріоритет" />
           <q-input v-if="issue.priority === 'APPOINTMENT'" v-model="issue.appointmentAt" type="datetime-local" outlined dense label="Час запису" hint="Пацієнт отримає код для підтвердження на кіоску" />
         </q-card-section>
         <q-card-section v-if="issued" class="text-center">
@@ -110,7 +110,7 @@
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Закрити" v-close-popup @click="issued = null" />
-          <q-btn color="primary" label="Видати" :disable="!issue.service" data-testid="queueIssueSave" @click="doIssue" />
+          <q-btn data-guide-id="queue-issue-save-btn" color="primary" label="Видати" :disable="!issue.service" data-testid="queueIssueSave" @click="doIssue" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -118,8 +118,8 @@
     <q-dialog v-model="linkDialog">
       <q-card style="min-width: 360px">
         <q-card-section class="text-h6">Талон {{ linkTicket && linkTicket.number }} → замовлення</q-card-section>
-        <q-card-section><q-input v-model="linkOrder" outlined dense autofocus label="Номер замовлення або штрихкод пробірки" @keyup.enter="doLink" /></q-card-section>
-        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn color="primary" label="Прив'язати" :disable="!linkOrder" @click="doLink" /></q-card-actions>
+        <q-card-section><q-input data-guide-id="queue-link-order-input" v-model="linkOrder" outlined dense autofocus label="Номер замовлення або штрихкод пробірки" @keyup.enter="doLink" /></q-card-section>
+        <q-card-actions align="right"><q-btn flat label="Скасувати" v-close-popup /><q-btn data-guide-id="queue-link-order-save" color="primary" label="Прив'язати" :disable="!linkOrder" @click="doLink" /></q-card-actions>
       </q-card>
     </q-dialog>
 

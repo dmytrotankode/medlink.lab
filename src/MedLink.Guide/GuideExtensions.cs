@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,5 +23,27 @@ public static class GuideExtensions
             return new GuideService(db, options);
         });
         return services;
+    }
+
+    public static IReadOnlyList<(string Name, byte[] Content)> SeedBundles()
+    {
+        var asm = typeof(GuideExtensions).Assembly;
+        var list = new List<(string, byte[])>();
+        foreach (var name in asm.GetManifestResourceNames().Where(x => x.StartsWith("MedLink.Guide.Seed.", StringComparison.Ordinal) && x.EndsWith(".json")).OrderBy(x => x, StringComparer.Ordinal))
+        {
+            using var stream = asm.GetManifestResourceStream(name)!;
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            list.Add((name, copy.ToArray()));
+        }
+        return list;
+    }
+
+    public static async Task<bool> SeedBundleAsync(this GuideService service, byte[] content, GuideUser user)
+    {
+        var bundle = JsonSerializer.Deserialize<GuideBundle>(content, GuideJson.Options);
+        if (bundle?.App?.Code == null) return false;
+        await service.ImportAsync(bundle.App.Code, bundle, user);
+        return true;
     }
 }

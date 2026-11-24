@@ -99,6 +99,15 @@ public class BillingApiTests
         var package = bill["charges"]!.AsArray().First(c => S(c!["code"]) == "INGO-THYROID")!;
         Assert.True(package["isPackage"]!.GetValue<bool>());
         Assert.Equal(HttpStatusCode.Conflict, (await reg.PutAsync($"/api/v1/lab/orders/{id}/charges/{S(package["id"])}/patient-choice?patientPays=true", null)).StatusCode);
+
+        var single = await Json(await reg.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = patient, payerId = "INGO-BASIC", authorizationNumber = "ГЛ-2026-0916", profileIds = new[] { "PROF_URINE" } }));
+        var singleBill = await Json(await reg.GetAsync($"/api/v1/lab/orders/{S(single["id"])}/billing"));
+        var urine = singleBill["charges"]!.AsArray().First(c => S(c!["code"]) == "PROF_URINE")!;
+        Assert.False(urine["isPackage"]!.GetValue<bool>());
+        singleBill = await Json(await reg.PutAsync($"/api/v1/lab/orders/{S(single["id"])}/charges/{S(urine["id"])}/patient-choice?patientPays=true", null));
+        var urine2 = singleBill["charges"]!.AsArray().First(c => S(c!["code"]) == "PROF_URINE")!;
+        Assert.True(urine2["isPatientChoice"]!.GetValue<bool>());
+        Assert.Equal(D(urine2["amount"]), D(urine2["patientAmount"]));
     }
 
     [Fact]

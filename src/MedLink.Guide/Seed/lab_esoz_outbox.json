@@ -1,0 +1,580 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "esoz-outbox",
+      "caption": "Відправка в ЄСОЗ: черга і повтори",
+      "icon": "outbox",
+      "sortOrder": 420
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.esoz.outbox-overview",
+      "folderCode": "esoz-outbox",
+      "caption": "Черга відправки в ЄСОЗ: що де видно",
+      "description": "Кожна відправка звіту, погашення направлення й скасування звіту — окрема задача з видимим станом, кількістю спроб, наступною спробою та останньою помилкою.",
+      "icon": "outbox",
+      "startRoute": "/laboratory/ehealth",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "ЄСОЗ",
+        "черга",
+        "повтори"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Сторінка «Відправка в ЄСОЗ»",
+          "body": "Тут видно всі вихідні задачі: відправка звіту, погашення е-направлення, скасування звіту.",
+          "transcript": "Сторінка «Відправка в ЄСОЗ». Тут видно всі вихідні задачі: відправка звіту, погашення е-направлення, скасування звіту.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.page",
+            "caption": "Сторінка «Відправка в ЄСОЗ»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthSubmissionsPage\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Режим обміну",
+          "body": "Позначка показує, з чим працює система: «Тестовий режим» — звіти не передаються в реальний ЄСОЗ, «Бойовий режим» — передаються.",
+          "transcript": "Режим обміну. Позначка показує, з чим працює система: «Тестовий режим» — звіти не передаються в реальний ЄСОЗ, «Бойовий режим» — передаються.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.eo.mode",
+            "caption": "Режим обміну з ЄСОЗ",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthMode\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Таблиця задач",
+          "body": "У кожному рядку: замовлення, направлення, пацієнт, дія, статус, кількість спроб, наступна спроба, номер завдання й остання помилка.",
+          "transcript": "Таблиця задач. У кожному рядку: замовлення, направлення, пацієнт, дія, статус, кількість спроб, наступна спроба, номер завдання й остання помилка.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.table",
+            "caption": "Таблиця задач відправки",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthTable\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Статус задачі",
+          "body": "У черзі — чекає відправки. Очікує обробки — ЄСОЗ прийняла запит і ще обробляє. Виконано — ЄСОЗ підтвердила. Помилка і Зупинено — потрібна дія людини.",
+          "transcript": "Статус задачі. У черзі — чекає відправки. Очікує обробки — ЄСОЗ прийняла запит і ще обробляє. Виконано — ЄСОЗ підтвердила. Помилка і Зупинено — потрібна дія людини.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.eo.status-badge",
+            "caption": "Стан задачі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ehealth-status-badge\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "[data-testid^=\"ehealthStatus-\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Остання помилка",
+          "body": "Тут текст відповіді ЄСОЗ українською: що саме не так і чи варто повторювати.",
+          "transcript": "Остання помилка. Тут текст відповіді ЄСОЗ українською: що саме не так і чи варто повторювати.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.eo.error",
+            "caption": "Остання помилка задачі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ehealth-error-col\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "[data-testid^=\"ehealthError-\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Обробити зараз",
+          "body": "У тестовому режимі чергу можна прогнати вручну (кнопка доступна лікарю-лаборанту й адміністратору). У бойовому режимі її обробляє фоновий сервіс сам.",
+          "transcript": "Обробити зараз. У тестовому режимі чергу можна прогнати вручну (кнопка доступна лікарю-лаборанту й адміністратору). У бойовому режимі її обробляє фоновий сервіс сам.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.eo.run-now",
+            "caption": "Кнопка «Обробити зараз»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthRunNow\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Оновити",
+          "body": "Список оновлюється кнопкою «Оновити» або зміною фільтра.",
+          "transcript": "Оновити. Список оновлюється кнопкою «Оновити» або зміною фільтра.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.refresh",
+            "caption": "Кнопка «Оновити»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthRefresh\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.esoz.outbox-filter",
+      "folderCode": "esoz-outbox",
+      "caption": "Знайти відправку за статусом, датою або номером направлення",
+      "description": "Фільтри списку задач відправки в ЄСОЗ: статус, період і пошук за номером направлення, замовлення чи пацієнтом.",
+      "icon": "filter_alt",
+      "startRoute": "/laboratory/ehealth",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "ЄСОЗ",
+        "фільтри",
+        "пошук"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Фільтри",
+          "body": "Список можна звузити за станом, періодом і номером.",
+          "transcript": "Фільтри. Список можна звузити за станом, періодом і номером.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.filters",
+            "caption": "Фільтри списку задач",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthFilters\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Статус",
+          "body": "Оберіть стан: наприклад, «Помилка» покаже лише задачі, що зупинились із помилкою.",
+          "transcript": "Статус. Оберіть стан: наприклад, «Помилка» покаже лише задачі, що зупинились із помилкою.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.status-filter",
+            "caption": "Фільтр «Статус»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthStatusFilter\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Дата з",
+          "body": "Вкажіть початок періоду за датою створення задачі.",
+          "transcript": "Дата з. Вкажіть початок періоду за датою створення задачі.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.date-from",
+            "caption": "Дата «З»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthDateFrom\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Дата по",
+          "body": "Вкажіть кінець періоду. Задачі цього дня теж потраплять у список.",
+          "transcript": "Дата по. Вкажіть кінець періоду. Задачі цього дня теж потраплять у список.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.date-to",
+            "caption": "Дата «По»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthDateTo\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Номер направлення",
+          "body": "Введіть номер е-направлення, номер замовлення або прізвище пацієнта — список оновиться сам.",
+          "transcript": "Номер направлення. Введіть номер е-направлення, номер замовлення або прізвище пацієнта — список оновиться сам.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.search",
+            "caption": "Пошук за номером направлення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthSearch\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Результат",
+          "body": "Нижче залишаться лише задачі, що відповідають фільтрам.",
+          "transcript": "Результат. Нижче залишаться лише задачі, що відповідають фільтрам.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.table",
+            "caption": "Таблиця задач відправки",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthTable\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.esoz.outbox-retry-cancel",
+      "folderCode": "esoz-outbox",
+      "caption": "Повторити або скасувати задачу відправки",
+      "description": "Кнопки «Повторити» і «Скасувати» з'являються лише там, де це дозволено станом задачі; скасування зберігає підписаний пакет.",
+      "icon": "replay",
+      "startRoute": "/laboratory/ehealth",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "ЄСОЗ",
+        "повтор",
+        "скасування"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Знайдіть задачу з помилкою",
+          "body": "Відфільтруйте стан «Помилка» або «Зупинено» — саме для них доступні дії.",
+          "transcript": "Знайдіть задачу з помилкою. Відфільтруйте стан «Помилка» або «Зупинено» — саме для них доступні дії.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.status-filter",
+            "caption": "Фільтр «Статус»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthStatusFilter\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Причина зупинки",
+          "body": "Прочитайте останню помилку: тимчасові збої ЄСОЗ повторюються самі, зупинка означає, що потрібна ваша дія.",
+          "transcript": "Причина зупинки. Прочитайте останню помилку: тимчасові збої ЄСОЗ повторюються самі, зупинка означає, що потрібна ваша дія.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.eo.error",
+            "caption": "Остання помилка задачі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ehealth-error-col\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "[data-testid^=\"ehealthError-\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Повторити",
+          "body": "Кнопка повертає задачу в чергу. Для цього потрібен активний вхід в ЄСОЗ (КЕП або код із додатка). Якщо звіт уже зареєстровано, повторно він не надсилається.",
+          "transcript": "Повторити. Кнопка повертає задачу в чергу. Для цього потрібен активний вхід в ЄСОЗ (КЕП або код із додатка). Якщо звіт уже зареєстровано, повторно він не надсилається.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.eo.retry",
+            "caption": "Кнопка «Повторити» у рядку задачі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ehealth-retry\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "[data-testid^=\"ehealthRetry-\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Скасувати",
+          "body": "Скасувати можна задачу, яка ще не передана в ЄСОЗ. Підписаний звіт збережеться, відправити його можна повторно кнопкою «Повторити».",
+          "transcript": "Скасувати. Скасувати можна задачу, яка ще не передана в ЄСОЗ. Підписаний звіт збережеться, відправити його можна повторно кнопкою «Повторити».",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.eo.cancel",
+            "caption": "Кнопка «Скасувати» у рядку задачі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ehealth-cancel\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "[data-testid^=\"ehealthCancel-\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Після відправлення звіту",
+          "body": "Погашення е-направлення — окрема задача. Вона з'являється лише після того, як ЄСОЗ підтвердила реєстрацію звіту.",
+          "transcript": "Після відправлення звіту. Погашення е-направлення — окрема задача. Вона з'являється лише після того, як ЄСОЗ підтвердила реєстрацію звіту.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.table",
+            "caption": "Таблиця задач відправки",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthTable\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

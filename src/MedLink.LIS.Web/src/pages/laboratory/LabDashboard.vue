@@ -1,8 +1,8 @@
 <template>
-  <div class="lab-dashboard">
+  <div data-testid="dashboardPage" class="lab-dashboard">
     <page-header title="Дашборд лабораторії" icon="fas fa-tachometer-alt" :subtitle="subtitle">
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
-      <q-btn unelevated color="primary" icon="add" label="Нове направлення" :to="{ name: 'lab-orders', query: { create: 1 } }" />
+      <q-btn data-guide-id="dashboard-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
+      <q-btn data-testid="dashCreateOrder" unelevated color="primary" icon="add" label="Нове направлення" :to="{ name: 'lab-orders', query: { create: 1 } }" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -11,7 +11,7 @@
     <div class="row q-col-gutter-md q-mb-md">
       <div v-for="tile in tiles" :key="tile.key" class="col-6 col-sm-4 col-md-2">
         <router-link :to="tile.to" style="text-decoration: none">
-          <div class="kpi-tile" :class="tile.cls">
+          <div data-guide-id="dashboard-tiles" class="kpi-tile" :class="tile.cls" :data-testid="`dashTile-${tile.key}`">
             <div class="kpi-tile__label">{{ tile.label }}</div>
             <div class="kpi-tile__value">{{ loaded ? tile.value : '—' }}</div>
             <div class="kpi-tile__hint">{{ loaded ? tile.hint : '' }}</div>
@@ -25,8 +25,8 @@
       <div class="col-12 col-lg-6">
         <div class="medlink-card">
           <div class="medlink-card__title">
-            <span><q-icon name="bolt" color="deep-orange-6" class="q-mr-xs" />Черга CITO</span>
-            <q-btn flat dense size="sm" color="primary" label="Усі замовлення" :to="{ name: 'lab-orders', query: { cito: 'true' } }" />
+            <span data-guide-id="dashboard-cito-title"><q-icon name="bolt" color="deep-orange-6" class="q-mr-xs" />Черга CITO</span>
+            <q-btn data-guide-id="dashboard-cito-all" flat dense size="sm" color="primary" label="Усі замовлення" :to="{ name: 'lab-orders', query: { cito: 'true' } }" />
           </div>
           <q-table
             :data="citoOrders"
@@ -55,8 +55,8 @@
       <div v-if="canReadResults" class="col-12 col-lg-6">
         <div class="medlink-card">
           <div class="medlink-card__title">
-            <span><q-icon name="priority_high" color="negative" class="q-mr-xs" />Панічні значення без дзвінка</span>
-            <q-btn flat dense size="sm" color="negative" label="Журнал дзвінків" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" />
+            <span data-guide-id="dashboard-panic-title"><q-icon name="priority_high" color="negative" class="q-mr-xs" />Панічні значення без дзвінка</span>
+            <q-btn data-guide-id="dashboard-panic-log" flat dense size="sm" color="negative" label="Журнал дзвінків" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" />
           </div>
           <q-table
             :data="panicPending"
@@ -88,7 +88,7 @@
       <div class="col-12 col-md-6 col-lg-4">
         <div class="medlink-card">
           <div class="medlink-card__title">
-            <span><q-icon name="lock" color="purple-6" class="q-mr-xs" />Блокування ВКЯ (Lockout)</span>
+            <span data-guide-id="dashboard-lockout"><q-icon name="lock" color="purple-6" class="q-mr-xs" />Блокування ВКЯ (Lockout)</span>
             <q-btn flat dense size="sm" color="primary" label="ВКЯ" :to="{ name: 'lab-qc', query: { tab: 'lockouts' } }" />
           </div>
           <q-list v-if="lockouts.length" dense separator>
@@ -107,10 +107,10 @@
 
       <!-- Коннектори / аналізатори -->
       <div class="col-12 col-md-6 col-lg-4">
-        <div class="medlink-card">
+        <div data-testid="dashDevicesCard" class="medlink-card">
           <div class="medlink-card__title">
             <span><q-icon name="wifi" color="teal-6" class="q-mr-xs" />Шлюз аналізаторів</span>
-            <q-btn flat dense size="sm" color="primary" label="Коннектори" :to="{ name: 'lab-analyzers' }" />
+            <q-btn data-guide-id="dashboard-conn" flat dense size="sm" color="primary" label="Коннектори" :to="{ name: 'lab-analyzers' }" />
           </div>
           <q-list v-if="connectors.length || analyzers.length" dense separator>
             <q-item v-for="c in connectors" :key="'c' + c.id">
@@ -139,21 +139,21 @@
 
       <!-- TAT сьогодні -->
       <div class="col-12 col-lg-4">
-        <div class="medlink-card">
+        <div data-testid="dashTatCard" class="medlink-card">
           <div class="medlink-card__title">
             <span><q-icon name="timer" color="indigo-5" class="q-mr-xs" />TAT сьогодні</span>
-            <q-btn flat dense size="sm" color="primary" label="Аналітика" :to="{ name: 'lab-analytics-tat' }" />
+            <q-btn data-guide-id="dashboard-tat-btn" flat dense size="sm" color="primary" label="Аналітика" :to="{ name: 'lab-analytics-tat' }" />
           </div>
           <div v-if="tat" class="q-pa-md">
             <div class="row q-col-gutter-sm q-mb-sm">
               <div class="col-6">
-                <div class="kpi-tile kpi-tile--accent">
+                <div data-testid="dashTatMedian" data-guide-id="dashboard-tiles" class="kpi-tile kpi-tile--accent">
                   <div class="kpi-tile__label">Медіана</div>
                   <div class="kpi-tile__value">{{ tat.medianMin | minutes }}</div>
                 </div>
               </div>
               <div class="col-6">
-                <div class="kpi-tile" :class="tat.slaViolations ? 'kpi-tile--negative' : 'kpi-tile--positive'">
+                <div data-guide-id="dashboard-tiles" class="kpi-tile" :class="tat.slaViolations ? 'kpi-tile--negative' : 'kpi-tile--positive'">
                   <div class="kpi-tile__label">P90</div>
                   <div class="kpi-tile__value">{{ tat.p90Min | minutes }}</div>
                   <div class="kpi-tile__hint">порушень SLA: {{ tat.slaViolations || 0 }}</div>

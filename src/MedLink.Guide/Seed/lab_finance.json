@@ -1,0 +1,1070 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "finance",
+      "caption": "Фінанси і взаєморозрахунки",
+      "icon": "paid",
+      "sortOrder": 66
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.finance.enable-module",
+      "folderCode": "finance",
+      "caption": "Фінансовий модуль: увімкнення для клініки",
+      "description": "Фінанси (погодження страхової, каса/РРО, звіти, взаєморозрахунки) типово вимкнені, зокрема в профілі ХОЦО. Адміністратор вмикає модуль у налаштуваннях.",
+      "icon": "toggle_on",
+      "startRoute": "/laboratory/finance",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "фінанси",
+        "налаштування"
+      ],
+      "estMinutes": 1,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Увімкнути модуль «Фінанси»",
+          "body": "Перемикач вмикає розділ «Фінанси» в меню та API каси, погодження страхової, звітів і рахунків виконавців. Профіль ХОЦО його не вмикає; профіль «Повний процес» — вмикає.",
+          "transcript": "Увімкнути модуль «Фінанси». Перемикач вмикає розділ «Фінанси» в меню та API каси, погодження страхової, звітів і рахунків виконавців. Профіль ХОЦО його не вмикає; профіль «Повний процес» — вмикає.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.settings-module-finance-toggle",
+            "caption": "Перемикач модуля «Фінанси»",
+            "routePattern": "/laboratory/admin/settings",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-module-finance-toggle\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.finance.preauth",
+      "folderCode": "finance",
+      "caption": "Погодження страхової: запит гарантійного листа і застосування до замовлення",
+      "description": "Створіть запит на погодження послуг, внесіть відповідь страхової (номер листа і перелік погоджених послуг) та застосуйте лист до замовлення пацієнта.",
+      "icon": "verified",
+      "startRoute": "/laboratory/finance",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "PHLEBOTOMIST",
+        "REGISTRAR"
+      ],
+      "requiredModule": "finance",
+      "tags": [
+        "фінанси",
+        "страхова",
+        "гарантійний лист"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Вкладка погоджень",
+          "body": "Тут усі запити на погодження: очікують відповіді, погоджені, відмовлені.",
+          "transcript": "Вкладка погоджень. Тут усі запити на погодження: очікують відповіді, погоджені, відмовлені.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.tab-preauth",
+            "caption": "Вкладка «Погодження страхової»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-tab-preauth\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Новий запит",
+          "body": "Оберіть страхову програму, пацієнта та послуги, які потрібно погодити. Запит одразу отримує статус «Очікує відповіді».",
+          "transcript": "Новий запит. Оберіть страхову програму, пацієнта та послуги, які потрібно погодити. Запит одразу отримує статус «Очікує відповіді».",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.preauth-add",
+            "caption": "Кнопка «Новий запит»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-preauth-add\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Перелік запитів",
+          "body": "Для кожного запиту видно програму, послуги, суму, номер листа та строк дії.",
+          "transcript": "Перелік запитів. Для кожного запиту видно програму, послуги, суму, номер листа та строк дії.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.preauth-table",
+            "caption": "Таблиця запитів",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-preauth-table\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Відповідь «погоджено»",
+          "body": "Внесіть номер гарантійного листа, строк дії та позначте погоджені послуги — не обов’язково весь перелік. Відмову вносить сусідня кнопка з причиною.",
+          "transcript": "Відповідь «погоджено». Внесіть номер гарантійного листа, строк дії та позначте погоджені послуги — не обов’язково весь перелік. Відмову вносить сусідня кнопка з причиною.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.preauth-approve",
+            "caption": "Кнопка «Погоджено»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-preauth-approve\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Застосувати до замовлення",
+          "body": "Номер листа і платник переходять у замовлення пацієнта. Якщо в замовленні є послуги поза погодженими, ЛІС попередить — їх оплатить пацієнт.",
+          "transcript": "Застосувати до замовлення. Номер листа і платник переходять у замовлення пацієнта. Якщо в замовленні є послуги поза погодженими, ЛІС попередить — їх оплатить пацієнт.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.preauth-apply",
+            "caption": "Кнопка «Застосувати до замовлення»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-preauth-apply\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.finance.cash-shift",
+      "folderCode": "finance",
+      "caption": "Каса: зміна, оплата, фіскальний номер, Z-звіт",
+      "description": "Відкрийте зміну каси, приймайте оплату на цю касу, внесіть фіскальні номери чеків РРО/ПРРО і закрийте зміну із Z-звітом.",
+      "icon": "point_of_sale",
+      "startRoute": "/laboratory/finance",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "REGISTRAR",
+        "PHLEBOTOMIST"
+      ],
+      "requiredModule": "finance",
+      "tags": [
+        "фінанси",
+        "каса",
+        "РРО",
+        "Z-звіт"
+      ],
+      "estMinutes": 5,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Каса і зміни",
+          "body": "Усе, що стосується каси: зміни, чеки та передача у фінмодуль.",
+          "transcript": "Каса і зміни. Усе, що стосується каси: зміни, чеки та передача у фінмодуль.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.tab-cash",
+            "caption": "Вкладка «Каса і зміни»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-tab-cash\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Каси",
+          "body": "Адміністратор додає касу з режимом фіскалізації (без фіскалізації, РРО або ПРРО). Оплата йде на касу з відкритою зміною.",
+          "transcript": "Каси. Адміністратор додає касу з режимом фіскалізації (без фіскалізації, РРО або ПРРО). Оплата йде на касу з відкритою зміною.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.cash-registers",
+            "caption": "Таблиця кас",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-cash-registers\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-cash\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Відкрити зміну",
+          "body": "Вкажіть готівку в касі на початок. На касі може бути лише одна відкрита зміна.",
+          "transcript": "Відкрити зміну. Вкажіть готівку в касі на початок. На касі може бути лише одна відкрита зміна.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.cash-shift-open",
+            "caption": "Кнопка «Відкрити зміну»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-cash-shift-open\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-cash\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Фіскальні чеки",
+          "body": "Чек пробивається на пристрої РРО/ПРРО. Внесіть його фіскальний номер, а якщо виникла помилка — позначте її й повторіть. Живих викликів фіскальних сервісів ЛІС не робить.",
+          "transcript": "Фіскальні чеки. Чек пробивається на пристрої РРО/ПРРО. Внесіть його фіскальний номер, а якщо виникла помилка — позначте її й повторіть. Живих викликів фіскальних сервісів ЛІС не робить.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.cash-receipts",
+            "caption": "Таблиця фіскальних чеків",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-cash-receipts\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-cash\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Закрити зміну",
+          "body": "Вкажіть готівку за підрахунком. ЛІС порівняє її з очікуваною, збереже Z-звіт і не дасть закрити зміну, якщо є чеки без фіскального номера (без підтвердження).",
+          "transcript": "Закрити зміну. Вкажіть готівку за підрахунком. ЛІС порівняє її з очікуваною, збереже Z-звіт і не дасть закрити зміну, якщо є чеки без фіскального номера (без підтвердження).",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.cash-shift-close",
+            "caption": "Кнопка «Закрити зміну»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-cash-shift-close\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-cash\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Зміни та Z-звіти",
+          "body": "Закриті зміни мають номер Z-звіту; кнопка відкриває збережений звіт.",
+          "transcript": "Зміни та Z-звіти. Закриті зміни мають номер Z-звіту; кнопка відкриває збережений звіт.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.cash-shifts",
+            "caption": "Таблиця змін",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-cash-shifts\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-cash\"]",
+                "weight": 50
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.finance.export",
+      "folderCode": "finance",
+      "caption": "Передача нарахувань і оплат у фінмодуль МІС",
+      "description": "Сформуйте пакет нарахувань виданих замовлень і оплат за період; після відправки інтеграцією MedLink позначте його відправленим і підтвердженим.",
+      "icon": "outbox",
+      "startRoute": "/laboratory/finance",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "REGISTRAR",
+        "PHLEBOTOMIST"
+      ],
+      "requiredModule": "finance",
+      "tags": [
+        "фінанси",
+        "передача"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Період пакета",
+          "body": "Оберіть період. До пакета потрапляють нарахування виданих замовлень та оплати, ще не передані раніше.",
+          "transcript": "Період пакета. Оберіть період. До пакета потрапляють нарахування виданих замовлень та оплати, ще не передані раніше.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.export-from",
+            "caption": "Початок періоду",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-export-from\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-cash\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Сформувати пакет",
+          "body": "Пакет — знімок даних. Повторно ті самі записи не беруться.",
+          "transcript": "Сформувати пакет. Пакет — знімок даних. Повторно ті самі записи не беруться.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.export-create",
+            "caption": "Кнопка «Сформувати пакет»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-export-create\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-cash\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Стан пакета",
+          "body": "Готовий → відправлений → підтверджений. Скасування пакета повертає записи в чергу передачі.",
+          "transcript": "Стан пакета. Готовий → відправлений → підтверджений. Скасування пакета повертає записи в чергу передачі.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.export-table",
+            "caption": "Таблиця пакетів",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-export-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-cash\"]",
+                "weight": 50
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.finance.reports",
+      "folderCode": "finance",
+      "caption": "Фінансові звіти: виручка, дебіторка, маржа",
+      "description": "Виручка за платниками, програмами, послугами та пунктами; дебіторка платників за строками; маржа з урахуванням собівартості зовнішніх досліджень.",
+      "icon": "assessment",
+      "startRoute": "/laboratory/finance",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "requiredModule": "finance",
+      "tags": [
+        "фінанси",
+        "звіти",
+        "дебіторка",
+        "маржа"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Фінансові звіти",
+          "body": "Звіти будуються з нарахувань, оплат, рахунків і прайсу лабораторій-виконавців.",
+          "transcript": "Фінансові звіти. Звіти будуються з нарахувань, оплат, рахунків і прайсу лабораторій-виконавців.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.tab-reports",
+            "caption": "Вкладка «Фінансові звіти»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-tab-reports\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Розріз",
+          "body": "Оберіть, за чим групувати виручку: платники, програми, послуги чи пункти.",
+          "transcript": "Розріз. Оберіть, за чим групувати виручку: платники, програми, послуги чи пункти.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.rep-group",
+            "caption": "Розріз виручки",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-rep-group\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-reports\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Сформувати звіт",
+          "body": "Звіт перераховується за вибраний період.",
+          "transcript": "Сформувати звіт. Звіт перераховується за вибраний період.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.rep-run",
+            "caption": "Кнопка «Сформувати»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-rep-run\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-reports\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Дебіторка платників",
+          "body": "Виставлено, сплачено, борг за строками 0–30, 31–60, 61–90 та понад 90 діб і ще не виставлене.",
+          "transcript": "Дебіторка платників. Виставлено, сплачено, борг за строками 0–30, 31–60, 61–90 та понад 90 діб і ще не виставлене.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.rep-receivables",
+            "caption": "Таблиця дебіторки",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-rep-receivables\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-reports\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Маржа",
+          "body": "Маржа враховує собівартість send-out за прайсом виконавців. Вартість реагентів у ЛІС не ведеться й до маржі не входить.",
+          "transcript": "Маржа. Маржа враховує собівартість send-out за прайсом виконавців. Вартість реагентів у ЛІС не ведеться й до маржі не входить.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.rep-margin-note",
+            "caption": "Примітка до маржі",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-rep-margin-note\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-reports\"]",
+                "weight": 50
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.finance.performer-invoices",
+      "folderCode": "finance",
+      "caption": "Рахунок зовнішньої лабораторії: звірка з реєстрами та оплата",
+      "description": "Внесіть рахунок виконавця, звірте його рядки з реєстрами відправки та прайсом, прийміть або узгодьте розбіжності й позначте оплату.",
+      "icon": "receipt_long",
+      "startRoute": "/laboratory/finance",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "requiredModule": "finance",
+      "tags": [
+        "фінанси",
+        "send-out",
+        "взаєморозрахунки"
+      ],
+      "estMinutes": 5,
+      "sortOrder": 60,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Рахунки лабораторій",
+          "body": "Взаєморозрахунки з лабораторіями-виконавцями: за реєстрами, виставлено, сплачено.",
+          "transcript": "Рахунки лабораторій. Взаєморозрахунки з лабораторіями-виконавцями: за реєстрами, виставлено, сплачено.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.tab-settlements",
+            "caption": "Вкладка «Рахунки лабораторій»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-tab-settlements\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Зведення",
+          "body": "Скільки проб відправлено, скільки це коштує за прайсом виконавця та що вже виставлено й сплачено.",
+          "transcript": "Зведення. Скільки проб відправлено, скільки це коштує за прайсом виконавця та що вже виставлено й сплачено.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.settle-table",
+            "caption": "Зведення по виконавцях",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-settle-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-settlements\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Внести рахунок",
+          "body": "Вкажіть номер рахунку та рядки: номер замовлення у виконавця, код його послуги і суму. Сума рахунку дорівнює сумі рядків.",
+          "transcript": "Внести рахунок. Вкажіть номер рахунку та рядки: номер замовлення у виконавця, код його послуги і суму. Сума рахунку дорівнює сумі рядків.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.inv-add",
+            "caption": "Кнопка «Внести рахунок»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-inv-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-settlements\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Звірка з реєстрами",
+          "body": "ЛІС знаходить кожну пробу в реєстрах, порівнює суму з прайсом виконавця і виявляє проби поза реєстром, відхилені проби та дублі.",
+          "transcript": "Звірка з реєстрами. ЛІС знаходить кожну пробу в реєстрах, порівнює суму з прайсом виконавця і виявляє проби поза реєстром, відхилені проби та дублі.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.inv-reconcile",
+            "caption": "Кнопка «Звірити»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-inv-reconcile\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-settlements\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Розбіжності",
+          "body": "Якщо розбіжність узгоджена з виконавцем, вкажіть причину — рахунок стане звіреним.",
+          "transcript": "Розбіжності. Якщо розбіжність узгоджена з виконавцем, вкажіть причину — рахунок стане звіреним.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.inv-resolve",
+            "caption": "Кнопка «Прийняти розбіжність»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-inv-resolve\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-settlements\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Оплата",
+          "body": "Оплата доступна лише для звіреного рахунку. Вкажіть платіжне доручення за потреби.",
+          "transcript": "Оплата. Оплата доступна лише для звіреного рахунку. Вкажіть платіжне доручення за потреби.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.inv-pay",
+            "caption": "Кнопка «Оплатити»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-inv-pay\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-settlements\"]",
+                "weight": 50
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.finance.partner-quality",
+      "folderCode": "finance",
+      "caption": "Якість зовнішніх лабораторій і щорічна оцінка постачальника",
+      "description": "Перегляньте TAT партнера, частку відмов і розбіжності в рахунках та збережіть щорічну оцінку постачальника (ISO 15189, 6.8).",
+      "icon": "rule",
+      "startRoute": "/laboratory/finance",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "requiredModule": "finance",
+      "tags": [
+        "фінанси",
+        "якість",
+        "постачальники",
+        "ISO 15189"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 70,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Якість партнерів",
+          "body": "Показники зовнішніх лабораторій за вибраний період.",
+          "transcript": "Якість партнерів. Показники зовнішніх лабораторій за вибраний період.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.tab-quality",
+            "caption": "Вкладка «Якість партнерів»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-tab-quality\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Показники",
+          "body": "Середній і медіанний TAT, частка вчасних результатів, прострочені проби, частка відмов та розбіжності в рахунках.",
+          "transcript": "Показники. Середній і медіанний TAT, частка вчасних результатів, прострочені проби, частка відмов та розбіжності в рахунках.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.quality-table",
+            "caption": "Таблиця показників",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-quality-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-quality\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Щорічна оцінка",
+          "body": "Поставте бали за терміни, якість, сервіс і ціну та оберіть рішення. Для рішень «умовно» і «не схвалено» потрібне обґрунтування. Показники року зберігаються разом з оцінкою.",
+          "transcript": "Щорічна оцінка. Поставте бали за терміни, якість, сервіс і ціну та оберіть рішення. Для рішень «умовно» і «не схвалено» потрібне обґрунтування. Показники року зберігаються разом з оцінкою.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.finance.quality-evaluate",
+            "caption": "Кнопка «Оцінка»",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-quality-evaluate\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-quality\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Історія оцінок",
+          "body": "Одна оцінка на виконавця і рік; повторне збереження оновлює її.",
+          "transcript": "Історія оцінок. Одна оцінка на виконавця і рік; повторне збереження оновлює її.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.finance.eval-table",
+            "caption": "Таблиця оцінок",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-eval-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-quality\"]",
+                "weight": 50
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

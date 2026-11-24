@@ -32,6 +32,8 @@ public class LabSettings : TenantEntity
     [NotMapped] public string? LicenseNumber { get; set; }
     [NotMapped] public string? LogoBase64 { get; set; }
     [NotMapped] public string ReportLanguage { get; set; } = "uk";
+    [NotMapped] public string? EhealthClientId { get; set; }
+    [NotMapped] public string? EhealthLegalEntityId { get; set; }
     [MaxLength(256)] public string? DirectorName { get; set; }
     [MaxLength(128)] public string? WorkingHours { get; set; }
     [MaxLength(64)] public string OrderNumberMask { get; set; } = "{yyMM}-{000000}";

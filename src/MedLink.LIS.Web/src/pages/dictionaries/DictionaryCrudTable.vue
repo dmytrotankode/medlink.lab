@@ -2,7 +2,7 @@
   <div class="dictionary-crud" :data-testid="`dict-${name}`">
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
       <div class="col-12 col-md-4"><q-input v-model="search" dense outlined clearable placeholder="Пошук…" data-testid="dictSearch"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
-      <div class="col-6 col-md-3"><q-toggle v-model="onlyActive" label="Тільки активні" color="primary" /></div>
+      <div class="col-6 col-md-3"><q-toggle data-guide-id="dicttests-active" v-model="onlyActive" label="Тільки активні" color="primary" /></div>
       <div class="col-6 col-md-5 row justify-end q-gutter-xs">
         <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
         <q-btn-dropdown outline dense color="grey-8" icon="download" label="Експорт" no-caps data-testid="dictExport">
@@ -11,7 +11,7 @@
             <q-item clickable v-close-popup data-testid="dictExportJson" @click="doExport('json')"><q-item-section>Файл JSON</q-item-section></q-item>
           </q-list>
         </q-btn-dropdown>
-        <q-btn v-if="allowImport && canImport" outline dense color="grey-8" icon="upload_file" label="Імпорт" data-testid="dictImport" @click="openImport" />
+        <q-btn data-guide-id="dicttests-import" v-if="allowImport && canImport" outline dense color="grey-8" icon="upload_file" label="Імпорт" data-testid="dictImport" @click="openImport" />
         <q-btn v-if="name !== 'employees' || assignableRoles.length" unelevated dense color="primary" icon="add" label="Створити" data-testid="dictCreate" @click="openForm(null)" />
       </div>
     </div>
@@ -19,7 +19,7 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card">
-      <q-table :data="filtered" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100, 0]" no-data-label="Записів немає" data-testid="dictTable" @row-click="(e, row) => openView(row)" class="cursor-pointer">
+      <q-table data-guide-id="pathdict-table" :data="filtered" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100, 0]" no-data-label="Записів немає" data-testid="dictTable" @row-click="(e, row) => openView(row)" class="cursor-pointer">
         <template v-slot:body-cell="props">
           <q-td :props="props">
             <template v-if="props.col.name === 'colorCode'"><div :style="{ background: props.value || '#ccc', width: '18px', height: '18px', borderRadius: '50%', border: '1px solid #999' }" :title="props.value" /></template>
@@ -39,8 +39,8 @@
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap" @click.stop>
             <q-btn flat dense round size="sm" icon="visibility" color="grey-8" @click="openView(props.row)"><q-tooltip>Картка</q-tooltip></q-btn>
-            <q-btn v-if="canEdit(props.row)" flat dense round size="sm" icon="edit" color="primary" :data-testid="`edit-${props.row.code || props.row.id}`" @click="openForm(props.row)" />
-            <q-btn v-if="canDelete" flat dense round size="sm" icon="delete" color="grey-7" :data-testid="`delete-${props.row.code || props.row.id}`" @click="askDelete(props.row)" />
+            <q-btn data-guide-id="dicttests-edit" v-if="canEdit(props.row)" flat dense round size="sm" icon="edit" color="primary" :data-testid="`edit-${props.row.code || props.row.id}`" @click="openForm(props.row)" />
+            <q-btn data-guide-id="dicttests-delete" v-if="canDelete" flat dense round size="sm" icon="delete" color="grey-7" :data-testid="`delete-${props.row.code || props.row.id}`" @click="askDelete(props.row)" />
           </q-td>
         </template>
       </q-table>
@@ -162,7 +162,7 @@ export default {
       return v;
     },
     async load () {
-      const res = await this.callApi(() => this.$api.dictList(this.name));
+      const res = await this.callApi(() => this.$api.dictList(this.name, { pageSize: 500 }));
       if (res !== undefined) { this.items = this.asList(res); this.$emit('loaded', this.items); }
       const refs = { biomaterialTypeId: 'biomaterials', departmentId: 'departments', methodId: 'method-types', antibioticId: 'antibiotics', testId: 'tests', fromUnitId: 'units', toUnitId: 'units' };
       const needed = new Set();

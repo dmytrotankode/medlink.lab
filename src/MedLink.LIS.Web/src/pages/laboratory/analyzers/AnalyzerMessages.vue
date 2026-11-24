@@ -8,10 +8,10 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-      <div class="col-12 col-md-4"><q-select v-model="analyzerId" dense outlined label="Аналізатор" :options="analyzerOptions" emit-value map-options @input="applyFilter" /></div>
-      <div class="col-6 col-md-2"><q-select v-model="direction" dense outlined clearable label="Напрямок" :options="[{ value: 'IN', label: 'Вхідні (IN)' }, { value: 'OUT', label: 'Вихідні (OUT)' }]" emit-value map-options /></div>
-      <div class="col-6 col-md-2"><q-select v-model="parsed" dense outlined clearable label="Парсинг" :options="[{ value: true, label: 'Успішний' }, { value: false, label: 'З помилкою' }]" emit-value map-options /></div>
-      <div class="col-12 col-md-4"><q-input v-model="search" dense outlined clearable placeholder="Пошук у тексті повідомлення"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
+      <div class="col-12 col-md-4"><q-select data-guide-id="anmessages-analyzer" v-model="analyzerId" dense outlined label="Аналізатор" :options="analyzerOptions" emit-value map-options @input="applyFilter" /></div>
+      <div class="col-6 col-md-2"><q-select data-guide-id="anmessages-direction" v-model="direction" dense outlined clearable label="Напрямок" :options="[{ value: 'IN', label: 'Вхідні (IN)' }, { value: 'OUT', label: 'Вихідні (OUT)' }]" emit-value map-options /></div>
+      <div class="col-6 col-md-2"><q-select data-guide-id="anmessages-parsed" v-model="parsed" dense outlined clearable label="Парсинг" :options="[{ value: true, label: 'Успішний' }, { value: false, label: 'З помилкою' }]" emit-value map-options /></div>
+      <div class="col-12 col-md-4"><q-input data-guide-id="anmessages-search" v-model="search" dense outlined clearable placeholder="Пошук у тексті повідомлення"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
     </div>
 
     <div class="row q-col-gutter-md">
@@ -19,7 +19,7 @@
         <div class="medlink-card">
           <q-table :data="filtered" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" @request="onRequest" no-data-label="Повідомлень немає" data-testid="messagesTable">
             <template v-slot:body="props">
-              <q-tr :props="props" :class="{ 'row-selected': active && active.id === props.row.id, 'bg-red-1': props.row.parsedOk === false }" class="cursor-pointer" @click="active = props.row">
+              <q-tr data-guide-id="anmessages-row" :props="props" :class="{ 'row-selected': active && active.id === props.row.id, 'bg-red-1': props.row.parsedOk === false }" class="cursor-pointer" @click="active = props.row">
                 <q-td key="receivedAt" :props="props">{{ props.row.receivedAt | datetime }}</q-td>
                 <q-td key="analyzer" :props="props">{{ analyzerName(props.row.analyzerId) }}</q-td>
                 <q-td key="direction" :props="props"><q-badge :color="props.row.direction === 'IN' ? 'teal-6' : 'indigo-5'" :label="props.row.direction === 'IN' ? '← IN' : 'OUT →'" /></q-td>
@@ -39,8 +39,8 @@
             <q-banner v-if="active.error" dense rounded class="bg-red-1 text-negative q-mb-sm">{{ active.error }}</q-banner>
             <div class="row q-gutter-xs q-mb-sm">
               <q-btn dense flat size="sm" icon="content_copy" label="Копіювати" @click="copy(active.rawText)" />
-              <q-btn dense flat size="sm" icon="science" label="У симулятор" :to="{ name: 'lab-analyzers' }" />
-              <q-toggle v-model="showControl" dense label="Показати керуючі символи" size="sm" />
+              <q-btn data-guide-id="anmessages-to-sim" dense flat size="sm" icon="science" label="У симулятор" :to="{ name: 'lab-analyzers' }" />
+              <q-toggle data-guide-id="anmessages-control" v-model="showControl" dense label="Показати керуючі символи" size="sm" />
             </div>
             <pre class="mono bg-grey-2 q-pa-sm rounded-borders" style="white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 60vh; overflow: auto">{{ rendered }}</pre>
           </div>

@@ -3,9 +3,9 @@
     <div class="row items-center q-pa-sm">
       <div class="text-weight-bold">Пристрої обробки</div>
       <q-space />
-      <q-btn unelevated color="primary" icon="add" label="Додати пристрій" :disable="!canEdit" data-testid="deviceAdd" @click="open(null)"><q-tooltip v-if="!canEdit">{{ noRight }}</q-tooltip></q-btn>
+      <q-btn data-guide-id="pathdict-device-add" unelevated color="primary" icon="add" label="Додати пристрій" :disable="!canEdit" data-testid="deviceAdd" @click="open(null)"><q-tooltip v-if="!canEdit">{{ noRight }}</q-tooltip></q-btn>
     </div>
-    <q-table :data="rows" :columns="columns" row-key="id" flat dense :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Пристроїв ще немає">
+    <q-table data-guide-id="pathdict-device-table" :data="rows" :columns="columns" row-key="id" flat dense :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Пристроїв ще немає">
       <template v-slot:body-cell-isActive="p"><q-td :props="p"><q-badge :color="p.row.isActive ? 'positive' : 'grey-6'" :label="p.row.isActive ? 'працює' : 'виведено'" /></q-td></template>
       <template v-slot:body-cell-actions="p"><q-td :props="p"><q-btn flat dense no-caps size="sm" color="primary" icon="edit" label="Змінити" :disable="!canEdit" :data-testid="`deviceEdit-${p.row.code}`" @click="open(p.row)" /></q-td></template>
     </q-table>

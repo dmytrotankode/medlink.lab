@@ -313,7 +313,7 @@ public class ApiIntegrationTests
         var con = _f.CreateClient();
         con.DefaultRequestHeaders.Add("X-MedLink-ApiKey", apiKey);
         var config = await Json(await con.GetAsync("/api/v1/lab/connector/config"));
-        Assert.Equal(2, config["analyzers"]!.AsArray().Count);
+        Assert.Equal(new[] { "MINDRAY-BS-1", "MINDRAY_BS240", "SYSMEX-XN-1" }, config["analyzers"]!.AsArray().Select(a => a!["code"]!.GetValue<string>()).OrderBy(c => c, StringComparer.Ordinal).ToArray());
         Assert.Contains(config["analyzers"]!.AsArray(), a => a!["protocol"]!.GetValue<string>() == "HL7");
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/v1/lab/connector/config")).StatusCode);
         var accepted = await Json(await con.PostAsJsonAsync("/api/v1/lab/connector/results", new
@@ -460,7 +460,7 @@ public class ApiIntegrationTests
         var dayPreview = await Json(await admin.PostAsJsonAsync("/api/v1/lab/sections/05ec0000-0000-0000-0000-000000000002/journal/renumber-preview", new { count = 1, at = "2026-03-05T10:00:00Z" }));
         Assert.Matches(@"^260305/\d{3}$", dayPreview["preview"]![0]!["journalNumber"]!.GetValue<string>());
         var matrix = await Json(await admin.GetAsync("/api/v1/lab/dictionaries/order-matrix"));
-        Assert.Equal(8, matrix["sections"]!.AsArray().Count);
+        Assert.Equal(9, matrix["sections"]!.AsArray().Count);
         var col = matrix["allProfiles"]!.AsArray()[0]!;
         foreach (var key in new[] { "code", "name", "biomaterial", "tubeColor", "price", "tatHours", "isProfile", "memberTestCodes" }) Assert.NotNull(col.AsObject()[key] ?? JsonValue.Create(""));
         var fav = await Json(await admin.PutAsJsonAsync("/api/v1/lab/dictionaries/order-matrix/favorites", new[] { new { name = "Мій набір", profileIds = new[] { "PROF_CBC" }, testIds = new[] { "GLU" } } }));

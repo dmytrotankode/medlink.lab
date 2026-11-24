@@ -1,0 +1,181 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "esoz-sign-queue",
+      "caption": "Черга підпису ЄСОЗ і спрощений процес",
+      "icon": "draw",
+      "sortOrder": 425
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.esoz.sign-queue",
+      "folderCode": "esoz-sign-queue",
+      "caption": "Черга підпису ЄСОЗ: підписати пачку",
+      "description": "Виконані замовлення з кодом ЄСОЗ збираються в чергу підпису. Лікар-лаборант підписує їх пачкою замість одного за одним.",
+      "icon": "draw",
+      "startRoute": "/laboratory/ehealth",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "ЄСОЗ",
+        "підпис",
+        "черга"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Черга підпису",
+          "body": "Тут усі виконані замовлення з кодом ЄСОЗ, які ще не відправлені. Число біля назви — скільки їх чекає.",
+          "transcript": "Черга підпису. Тут усі виконані замовлення з кодом ЄСОЗ, які ще не відправлені. Число біля назви — скільки їх чекає.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.sign-queue",
+            "caption": "Черга підпису ЄСОЗ",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ehealth-sign-queue\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthSignQueue\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Вибір замовлень",
+          "body": "Позначте замовлення галочками. У колонці «Очікує, діб» видно, скільки днів результат чекає підпису; «Зауваження» показує, що заважає відправці.",
+          "transcript": "Вибір замовлень. Позначте замовлення галочками. У колонці «Очікує, діб» видно, скільки днів результат чекає підпису; «Зауваження» показує, що заважає відправці.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.eo.sign-queue-table",
+            "caption": "Таблиця черги підпису",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthQueueTable\"]",
+                "weight": 90
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Підписати й відправити",
+          "body": "Кнопка підписує вибрані замовлення і ставить їх у чергу відправки. Підпис особистий: пачку підписує той, хто увійшов. Якщо кнопки немає, підпишіть у картці замовлення.",
+          "transcript": "Підписати й відправити. Кнопка підписує вибрані замовлення і ставить їх у чергу відправки. Підпис особистий: пачку підписує той, хто увійшов. Якщо кнопки немає, підпишіть у картці замовлення.",
+          "route": "/laboratory/ehealth",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.eo.sign-batch",
+            "caption": "Підписати й відправити вибрані",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ehealth-sign-batch\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"ehealthSignBatch\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.settings.simplified-process",
+      "folderCode": "esoz-sign-queue",
+      "caption": "Спрощений процес: без забору та приймання",
+      "description": "Налаштування для лабораторій, де штрихкод уже є на пробі, а забір, тара й приймання окремо не ведуться.",
+      "icon": "tune",
+      "startRoute": "/laboratory/admin/settings",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "налаштування",
+        "процес"
+      ],
+      "estMinutes": 1,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Спрощений процес",
+          "body": "Увімкніть перемикач, і нові замовлення одразу вважатимуться прийнятими в лабораторії: без кроків забору, транспортування та приймання. Штрихкоди зберігаються.",
+          "transcript": "Спрощений процес. Увімкніть перемикач, і нові замовлення одразу вважатимуться прийнятими в лабораторії: без кроків забору, транспортування та приймання. Штрихкоди зберігаються.",
+          "route": "/laboratory/admin/settings",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.settings.simplified",
+            "caption": "Перемикач «Спрощений процес»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"settings-simplified-process\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"settingsSimplifiedProcess\"]",
+                "weight": 90
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

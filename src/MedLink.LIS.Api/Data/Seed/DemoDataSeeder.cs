@@ -23,14 +23,16 @@ public sealed class DemoDataSeeder
     private readonly ReagentService _reagents;
     private readonly MicrobiologyService _micro;
     private readonly WorklistService _worklist;
+    private readonly MisReferralService _mis;
     private readonly ICurrentEmployee _current;
     private readonly ILogger<DemoDataSeeder> _logger;
 
     public const string Admin = "0e000000-0000-0000-0000-000000000001", Doctor = "0e000000-0000-0000-0000-000000000002", Technician = "0e000000-0000-0000-0000-000000000003",
         Nurse = "0e000000-0000-0000-0000-000000000004", Courier = "0e000000-0000-0000-0000-000000000005", Registrar = "0e000000-0000-0000-0000-000000000006";
     public const string DeptCode = "LAB-MAIN", CollectionPointCode = "CP-1";
-    public const string SysmexCode = "SYSMEX-XN-1", MindrayCode = "MINDRAY-BS-1";
+    public const string SysmexCode = "SYSMEX-XN-1", MindrayCode = "MINDRAY_BS240";
     private static string Pat(int n) => $"0b000000-0000-0000-0000-00000000000{n}";
+    private static string DemoId(string key) => DeterministicGuid.For(key);
 
     private async Task<string> DivisionIdAsync(string code) =>
         await _db.Divisions.Where(d => d.Code == code).Select(d => d.Id).SingleOrDefaultAsync()
@@ -41,20 +43,29 @@ public sealed class DemoDataSeeder
         ?? throw new InvalidOperationException($"Аналізатор з кодом {code} не знайдено");
 
     public DemoDataSeeder(LisDbContext db, OrderService orders, SampleService samples, ResultPipelineService pipeline, QcService qc, LogisticsService logistics,
-        BiobankService biobank, ReagentService reagents, MicrobiologyService micro, WorklistService worklist, ICurrentEmployee current, ILogger<DemoDataSeeder> logger)
+        BiobankService biobank, ReagentService reagents, MicrobiologyService micro, WorklistService worklist, MisReferralService mis, ICurrentEmployee current, ILogger<DemoDataSeeder> logger)
     {
-        _db = db; _orders = orders; _samples = samples; _pipeline = pipeline; _qc = qc; _logistics = logistics; _biobank = biobank; _reagents = reagents; _micro = micro; _worklist = worklist; _current = current; _logger = logger;
+        _db = db; _orders = orders; _samples = samples; _pipeline = pipeline; _qc = qc; _logistics = logistics; _biobank = biobank; _reagents = reagents; _micro = micro; _worklist = worklist; _mis = mis; _current = current; _logger = logger;
     }
 
     public async Task SeedAsync()
     {
-        if (await _db.Orders.AnyAsync()) return;
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var hasOrders = await _db.Orders.AnyAsync();
         var admin = await _db.Employees.AsNoTracking().FirstAsync(e => e.Id == Admin);
         _current.Set(admin, Admin, "seed");
         _db.CurrentUserId = Admin;
         var dept = await DivisionIdAsync(DeptCode);
         var collectionPoint = await DivisionIdAsync(CollectionPointCode);
+        if (hasOrders)
+        {
+            await SeedMisDemoAsync(dept);
+            await SeedSendOutDemoAsync(dept);
+            await SeedGuideE2eDemoAsync(dept, collectionPoint);
+            return;
+        }
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var demoSettings = await _db.Settings.FirstOrDefaultAsync();
+        if (demoSettings != null && !demoSettings.ReagentWriteOff) { demoSettings.ReagentWriteOff = true; await _db.SaveChangesAsync(); }
         var sysmex = await AnalyzerIdAsync(SysmexCode);
         var mindray = await AnalyzerIdAsync(MindrayCode);
 
@@ -76,7 +87,7 @@ public sealed class DemoDataSeeder
         await Backdate(o2.Id, hoursAgo: 24 * 5);
 
         // 3. Повторна біохімія сьогодні → delta-check GLU (+55% > 20%) → NEEDS_REVIEW
-        var o3 = await _orders.CreateAsync(new CreateOrderRequest { PatientId = Pat(2), DoctorId = Doctor, DepartmentId = collectionPoint, ClinicalNotes = "Контроль глюкози через 5 днів", ProfileIds = { "PROF_BIOCHEM_BASE" }, EhealthReferralNumber = "MOCK-0002-0002" });
+        var o3 = await _orders.CreateAsync(new CreateOrderRequest { PatientId = Pat(2), DoctorId = Doctor, DepartmentId = collectionPoint, ClinicalNotes = "Контроль глюкози через 5 днів", ProfileIds = { "PROF_BIOCHEM_BASE" }, EhealthReferralNumber = await ReferralNumberAsync(1) });
         await CollectReceive(o3);
         await Enter(o3, new() { ["GLU"] = 7.9, ["CREAT"] = 76, ["UREA"] = 5.2, ["ALT"] = 24, ["AST"] = 21 }, mindray);
         await Backdate(o3.Id, hoursAgo: 3);
@@ -124,8 +135,8 @@ public sealed class DemoDataSeeder
         await _orders.CreateAsync(new CreateOrderRequest { PatientId = Pat(1), DoctorId = Doctor, DepartmentId = dept, ClinicalNotes = "Дисліпідемія, контроль статинотерапії", ProfileIds = { "PROF_LIPID" } });
 
         // QC: Sysmex L2 WBC — 10 нормальних точок + 1_3s (lockout); Mindray L1 GLU — 8 точок
-        var xn2 = await _db.QcMaterials.SingleAsync(m => m.Name == "XN CHECK L2 (mock)");
-        var ccm1 = await _db.QcMaterials.SingleAsync(m => m.Name == "Біохімічний контроль L1 (mock)");
+        var xn2 = await _db.QcMaterials.SingleAsync(m => m.LotNumber == "XN2-24092");
+        var ccm1 = await _db.QcMaterials.SingleAsync(m => m.LotNumber == "CCM1-5581");
         var wbcSeries = new[] { 7.18, 7.22, 7.15, 7.28, 7.20, 7.32, 7.19, 7.25, 7.10, 7.27 };
         for (var i = 0; i < wbcSeries.Length; i++)
             await _qc.AddResultAsync(new QcResultRequest { QcMaterialId = xn2.Id, TestCode = "WBC", MeasuredValue = wbcSeries[i], RunAt = DateTime.UtcNow.AddDays(-(wbcSeries.Length - i)).Date.AddHours(7).AddMinutes(45) });
@@ -152,7 +163,161 @@ public sealed class DemoDataSeeder
         await _reagents.CreateAsync(new ReagentLotRequest { AnalyzerId = sysmex, TestCode = null, ReagentName = "CELLPACK DCL", LotNumber = "CP-24091A", Manufacturer = "Sysmex", TestsInitial = 2000, TestsRemaining = 1420, MinimumTests = 300, ExpiryDate = DateTime.UtcNow.AddDays(10), OpenedAt = DateTime.UtcNow.AddDays(-20) });
         await _reagents.CreateAsync(new ReagentLotRequest { AnalyzerId = sysmex, TestCode = null, ReagentName = "SULFOLYSER", LotNumber = "SL-24110", Manufacturer = "Sysmex", TestsInitial = 1500, TestsRemaining = 1500, MinimumTests = 200, ExpiryDate = DateTime.UtcNow.AddMonths(14) });
 
+        await SeedMisDemoAsync(dept);
+        await SeedSendOutDemoAsync(dept);
+        await SeedGuideE2eDemoAsync(dept, collectionPoint);
         _logger.LogInformation("Демо-дані створено за {Ms} мс", sw.ElapsedMilliseconds);
+    }
+
+    private async Task<string?> ReferralNumberAsync(int index)
+    {
+        var id = SeedService.ReadResource<System.Text.Json.JsonElement>("org.json").GetProperty("referrals")[index].GetProperty("id").GetString();
+        return await _db.Referrals.Where(r => r.Id == id).Select(r => r.RefNumber).FirstOrDefaultAsync();
+    }
+
+    private async Task SeedSendOutDemoAsync(string dept)
+    {
+        if (await _db.OrderTests.AnyAsync(t => t.PerformerId != null)) return;
+        var o = await _orders.CreateAsync(new CreateOrderRequest { PatientId = Pat(3), DoctorId = Doctor, DepartmentId = dept, ClinicalNotes = "Гормональний скринінг, дослідження виконує зовнішня лабораторія", TestIds = { "VITD", "AMH" } });
+        await CollectReceive(o);
+    }
+
+    private async Task SeedGuideE2eDemoAsync(string dept, string collectionPoint)
+    {
+        if (await _db.Interventions.AnyAsync() && !await _db.Orders.AnyAsync(o => o.MisReferralNumber == "НП-2611-0301"))
+        {
+            static MisReferralItemRequest It(string code, params string[] ind) => new() { InterventionCode = code, Indicators = ind.ToList() };
+            await _mis.CreateAsync(new MisReferralRequest
+            {
+                MisReferralId = DemoId("mis-referral:НП-2611-0301"), ReferralNumber = "НП-2611-0301", Context = ReferralContexts.Inpatient, PatientId = Pat(4), DoctorId = Doctor,
+                HospitalizationId = DemoId("mis-hospitalization:НП-2611-0301"), Department = "Терапія", Ward = "3", Bed = "2", DoctorName = "Мельник І. П.",
+                PlannedCollectionAt = DateTime.UtcNow.Date.AddDays(1).AddHours(5),
+                Package = new MisPackageRef { Code = "PKG-POSTOP-1", Name = "Післяопераційний (стандартний)" },
+                Items = { It("DEMO-LAB-CBC", "WBC", "RBC", "HGB", "HCT", "PLT"), It("DEMO-LAB-BIO", "GLU", "CREAT", "UREA", "CRP"), It("DEMO-LAB-ELEC", "K", "NA", "CL") }
+            });
+            await _mis.CreateAsync(new MisReferralRequest
+            {
+                MisReferralId = DemoId("mis-referral:НП-2611-0302"), ReferralNumber = "НП-2611-0302", Context = ReferralContexts.Inpatient, PatientId = Pat(5), DoctorId = Doctor,
+                HospitalizationId = DemoId("mis-hospitalization:НП-2611-0302"), Department = "Хірургія", Ward = "5", Bed = "4", DoctorName = "Бондар Т. С.",
+                PlannedCollectionAt = DateTime.UtcNow.Date.AddDays(1).AddHours(6),
+                Items = { It("DEMO-LAB-CBC", "WBC", "RBC", "HGB", "HCT", "PLT"), It("DEMO-LAB-COAG", "PT", "INR", "APTT") }
+            });
+        }
+
+        if (!await _db.TransportContainers.AnyAsync(c => c.Notes == "DEMO-GUIDE-E2E"))
+        {
+            var o = await _orders.CreateAsync(new CreateOrderRequest { PatientId = Pat(3), DoctorId = Doctor, DepartmentId = collectionPoint, ClinicalNotes = "Демо: проба в контейнері", ProfileIds = { "PROF_BIOCHEM_BASE" } });
+            var barcode = o.Samples.First().Barcode;
+            await _samples.CollectAsync(barcode, new CollectSampleRequest { Checklist = new CollectChecklist(), VolumeMl = 3.0 });
+            var typeId = await _db.ContainerTypes.Where(t => t.Code == "TB-24").Select(t => t.Id).FirstOrDefaultAsync();
+            if (typeId == null) return;
+            var created = await _logistics.CreateContainerAsync(new ContainerCreateRequest { TypeId = typeId, OriginDepartmentId = collectionPoint, DestinationDepartmentId = dept, Notes = "DEMO-GUIDE-E2E" });
+            var cid = (string)created.GetType().GetProperty("Id")!.GetValue(created)!;
+            await _logistics.PackContainerAsync(cid, new ContainerPackRequest { Barcode = barcode });
+            await _logistics.SealContainerAsync(cid, new ContainerSealRequest { TemperatureSeal = 5.0 });
+            await _logistics.DispatchContainerAsync(cid, new ContainerDispatchRequest { CourierName = "Демо Кур'єр", CourierPhone = "+380500000000" });
+        }
+    }
+
+    private static readonly (string Number, int Patient, string Caption)[] EReferrals =
+    {
+        ("0002-2026-K4P9", 3, "Лабораторні дослідження (онкогінеколог)"),
+        ("0003-2026-D2X7", 4, "Лабораторні дослідження (АЗПСМ)")
+    };
+
+    private async Task<bool> NeedsMisDemoAsync() =>
+        !await _db.Orders.AnyAsync(o => o.MisReferralId != null) && await _db.Interventions.AnyAsync();
+
+    public async Task SeedEReferralMirrorAsync()
+    {
+        if (!await NeedsMisDemoAsync()) return;
+        _db.CurrentUserId = Admin;
+        foreach (var r in EReferrals) await EnsureEReferralAsync(r);
+    }
+
+    private async Task<string> EnsureEReferralAsync((string Number, int Patient, string Caption) r)
+    {
+        if (await _db.Referrals.AnyAsync(x => x.RefNumber == r.Number)) return r.Number;
+        _db.Referrals.Add(new EheIncomingMedicalReferral
+        {
+            RefNumber = r.Number, Caption = r.Caption, TenantId = _db.CurrentTenantId, PatientCardId = Pat(r.Patient),
+            ServiceCatalogServiceId = await _db.ServiceCatalog.Where(x => x.Code == "LAB-CBC").Select(x => x.Id).FirstOrDefaultAsync() ?? await _db.ServiceCatalog.Select(x => x.Id).FirstAsync(),
+            MedicalReferralCategoryId = await _db.ReferralCategoryIdAsync(MedLinkDefaults.ReferralCategoryLaboratoryCode),
+            StatusId = await _db.EnumRecordIdAsync("MedicalReferralStatus", "active"),
+            ProcessingStatusInEhealthId = await _db.EnumRecordIdAsync("MedicalReferralProcessingStatusInEhealth", "new"),
+            PriorityId = MedLinkEnums.EmptyGuid, ExpirationDate = DateTime.UtcNow.AddDays(30)
+        });
+        await _db.SaveChangesAsync();
+        return r.Number;
+    }
+
+    private async Task SeedMisDemoAsync(string dept)
+    {
+        if (!await NeedsMisDemoAsync()) return;
+        static MisReferralItemRequest It(string code, params string[] ind) => new() { InterventionCode = code, Indicators = ind.ToList() };
+
+        var bc780 = await AnalyzerIdAsync("MINDRAY_BC780");
+        var bc20s = await AnalyzerIdAsync("MINDRAY_BC20S");
+        var ms380 = await AnalyzerIdAsync("MS380P");
+        foreach (var (days, analyzer, hgb, rbc, wbc) in new[] { (6.0, bc780, 94.0, 3.38, 16.8), (4.0, bc20s, 62.0, 2.11, 12.1), (2.0, bc780, 99.0, 3.26, 25.0) })
+        {
+            var o = await _orders.CreateAsync(new CreateOrderRequest { PatientId = Pat(1), DoctorId = Doctor, DepartmentId = dept, ClinicalNotes = "Післяопераційний контроль ЗАК", ProfileIds = { "PROF_CBC" } });
+            await CollectReceive(o);
+            await Enter(o, new()
+            {
+                ["WBC"] = wbc, ["RBC"] = rbc, ["HGB"] = hgb, ["HCT"] = Math.Round(hgb * 0.3, 1), ["PLT"] = 240,
+                ["NEUT_PCT"] = 82, ["LYMPH_PCT"] = 11, ["ESR"] = 38
+            }, analyzer);
+            await VerifyAll(o, "Критичний гемоглобін — повідомлено лікаря ВРІТ телефоном",
+                new PanicCallRequest { DoctorName = "Шевченко О. А. (анестезіолог)", Phone = "+380501112233", Department = "ВРІТ", ReadbackConfirmed = true, Comments = "Критичне значення передано телефоном" });
+            await _orders.ReleaseAsync(o.Id);
+            await Backdate(o.Id, hoursAgo: 24 * days);
+        }
+
+        await _mis.CreateAsync(new MisReferralRequest
+        {
+            MisReferralId = DemoId("mis-referral:НП-2611-0107"), ReferralNumber = "НП-2611-0107", Context = ReferralContexts.Inpatient, PatientId = Pat(1), DoctorId = Doctor, HospitalizationId = DemoId("mis-hospitalization:НП-2611-0107"),
+            Department = "ВРІТ", Ward = "1", Bed = "3", DoctorName = "Шевченко О. А. (анестезіолог)", Priority = "CITO",
+            Package = new MisPackageRef { Code = "PKG-POSTOP-ICU", Name = "Післяопераційний ВРІТ (CITO)", Cito = true },
+            Items = { It("DEMO-LAB-CBC", "WBC", "RBC", "HGB", "HCT", "PLT"), It("DEMO-LAB-ABG", "PH", "PCO2", "PO2", "HCO3", "BE", "SO2", "LACTATE"), It("DEMO-LAB-ELEC", "K", "NA", "ICA"),
+                      It("DEMO-LAB-COAG", "PT", "INR", "APTT"), It("DEMO-LAB-PCT"), It("DEMO-LAB-BIO", "GLU", "CREAT", "UREA") }
+        });
+        await _mis.CreateAsync(new MisReferralRequest
+        {
+            MisReferralId = DemoId("mis-referral:НП-2611-0108"), ReferralNumber = "НП-2611-0108", Context = ReferralContexts.Inpatient, PatientId = Pat(2), DoctorId = Doctor, HospitalizationId = DemoId("mis-hospitalization:НП-2611-0108"),
+            Department = "Онкохірургія (мамологія)", Ward = "6", Bed = "1", DoctorName = "Ткаченко В. Ю.", PlannedCollectionAt = DateTime.UtcNow.Date.AddDays(1).AddHours(4).AddMinutes(30),
+            Package = new MisPackageRef { Code = "PKG-POSTOP-1", Name = "Післяопераційний (стандартний)" },
+            Items = { It("DEMO-LAB-CBC", "WBC", "NEUT_ABS", "LYMPH_ABS", "RBC", "HGB", "HCT", "PLT"), It("DEMO-LAB-BIO", "PROT_TOT", "ALB", "UREA", "CREAT", "GLU", "BIL_TOT", "CRP"),
+                      It("DEMO-LAB-COAG", "PT", "INR", "APTT", "FIBRINOGEN"), It("DEMO-LAB-ELEC", "K", "NA", "CL") }
+        });
+        await _mis.CreateAsync(new MisReferralRequest
+        {
+            MisReferralId = DemoId("mis-referral:0002-2026-K4P9"), ReferralNumber = "0002-2026-K4P9", Context = ReferralContexts.Ambulatory, Source = ReferralSources.Ehealth, PatientId = Pat(3),
+            EhealthReferralNumber = await EnsureEReferralAsync(EReferrals[0]), Department = "Поліклініка · онкогінеколог", DoctorName = "Іваненко Л. П.",
+            Items = { It("DEMO-LAB-CBC", "WBC", "RBC", "HGB", "HCT", "PLT", "ESR"), It("DEMO-LAB-BIO", "GLU", "CREAT", "ALT", "AST"), It("DEMO-LAB-TM", "CA125") }
+        });
+        await _mis.CreateAsync(new MisReferralRequest
+        {
+            MisReferralId = DemoId("mis-referral:НП-2611-0111"), ReferralNumber = "НП-2611-0111", Context = ReferralContexts.Ambulatory, Source = ReferralSources.Polyclinic, PatientId = Pat(5), DoctorId = Doctor,
+            Department = "Поліклініка · онкоуролог", DoctorName = "Кушнаренко М. В.", Items = { It("DEMO-LAB-URINE"), It("DEMO-LAB-BIO", "CREAT", "UREA") }
+        });
+        await _mis.CreateAsync(new MisReferralRequest
+        {
+            MisReferralId = DemoId("mis-referral:0003-2026-D2X7"), ReferralNumber = "0003-2026-D2X7", Context = ReferralContexts.Ambulatory, Source = ReferralSources.Ehealth, PatientId = Pat(4),
+            EhealthReferralNumber = await EnsureEReferralAsync(EReferrals[1]), Department = "АЗПСМ (інший заклад)", DoctorName = "Мартинюк С. Р.",
+            Items = { It("DEMO-LAB-CBC"), It("DEMO-LAB-COAG") }
+        });
+        await _mis.CreateAsync(new MisReferralRequest
+        {
+            MisReferralId = DemoId("mis-referral:НП-2611-0099"), ReferralNumber = "НП-2611-0099", Context = ReferralContexts.Inpatient, PatientId = Pat(6), DoctorId = Doctor, Department = "Онкохірургія (колопроктологія)",
+            Ward = "2", Bed = "4", DoctorName = "Осокін А. Е.", Items = { It("DEMO-LAB-BIO", "PROT_TOT", "ALB", "CREAT", "UREA", "GLU", "CRP"), It("DEMO-LAB-COAG", "PT", "INR", "APTT", "FIBRINOGEN") }
+        });
+        var confirmedId = await _db.Orders.Where(o => o.MisReferralNumber == "НП-2611-0099").Select(o => o.Id).FirstAsync();
+        await _mis.ConfirmAsync(confirmedId, new DistributionConfirmRequest());
+        var confirmed = await _orders.GetAsync(confirmedId);
+        await CollectReceive(confirmed);
+        await Enter(confirmed, new() { ["PROT_TOT"] = 64, ["ALB"] = 36, ["CREAT"] = 88 }, ms380);
+        _logger.LogInformation("Демо розд. 21–23: направлення МІС створено");
     }
 
     private async Task CollectReceive(OrderDto o)

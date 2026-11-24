@@ -3,8 +3,8 @@
     <page-header :title="culture ? `Посів ${culture.cultureNumber || culture.barcode || shortId(culture.id)}` : 'Картка посіву'" icon="fas fa-bacterium" :subtitle="culture ? `${culture.specimenType || culture.specimen || ''} · ${culture.patientName || ''}` : ''" :breadcrumbs="[{ label: 'Мікробіологія', to: { name: 'lab-microbiology' } }, { label: 'Посів' }]">
       <template v-slot:title-after><status-chip v-if="culture" :value="culture.status" type="culture" icon /></template>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-      <q-btn outline dense color="primary" icon="description" label="Протокол" :disable="!culture" @click="openReport" />
-      <q-btn outline dense color="primary" icon="edit" label="Редагувати" :disable="!culture" @click="editOpen = true" />
+      <q-btn data-guide-id="microbiology-report" outline dense color="primary" icon="description" label="Протокол" :disable="!culture" @click="openReport" />
+      <q-btn data-guide-id="microbiology-edit" outline dense color="primary" icon="edit" label="Редагувати" :disable="!culture" @click="editOpen = true" />
       <q-btn unelevated dense color="purple-6" icon="add" label="Додати ізолят" :disable="!culture" data-testid="isolateAdd" @click="openIsolate(null)" />
     </page-header>
 
@@ -32,14 +32,14 @@
       </div>
 
       <div class="col-12 col-md-8">
-        <div v-for="iso in isolates" :key="iso.id" class="medlink-card q-mb-md" :data-testid="`isolate-${iso.id}`">
+        <div data-guide-id="microbiology-isolate" v-for="iso in isolates" :key="iso.id" class="medlink-card q-mb-md" :data-testid="`isolate-${iso.id}`">
           <div class="medlink-card__title">
             <span><q-icon name="coronavirus" color="purple-6" class="q-mr-xs" /><b>{{ iso.organismName || iso.organism || organismName(iso.organismId) }}</b>
               <span class="text-grey-7 q-ml-sm">{{ iso.cfuPerMl ? `${iso.cfuPerMl} КУО/мл` : '' }} {{ iso.gramStain ? '· ' + iso.gramStain : '' }}</span>
               <q-badge v-for="ph in (iso.phenotypes || iso.resistancePhenotypes || [])" :key="ph" color="negative" :label="ph" class="q-ml-xs" />
             </span>
             <span>
-              <q-btn flat dense round size="sm" icon="add" color="primary" @click="openSusc(iso)"><q-tooltip>Додати антибіотик</q-tooltip></q-btn>
+              <q-btn data-guide-id="microbiology-susc-add" flat dense round size="sm" icon="add" color="primary" @click="openSusc(iso)"><q-tooltip>Додати антибіотик</q-tooltip></q-btn>
               <q-btn flat dense round size="sm" icon="edit" color="primary" @click="openIsolate(iso)" />
               <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteIsolate(iso)" />
             </span>
@@ -49,8 +49,8 @@
             <template v-slot:body-cell-method="props"><q-td :props="props">{{ props.row.method === 'MIC' ? 'МІК' : 'Диск-дифузія' }}</q-td></template>
             <template v-slot:body-cell-value="props"><q-td :props="props" class="text-right">{{ props.row.method === 'MIC' ? (formatNumber(props.row.mic) + ' мг/л') : (formatNumber(props.row.zoneMm) + ' мм') }}</q-td></template>
             <template v-slot:body-cell-breakpoints="props"><q-td :props="props" class="text-caption text-grey-7">{{ breakpointText(props.row) }}</q-td></template>
-            <template v-slot:body-cell-sir="props"><q-td :props="props" class="text-center"><span class="sir-chip" :class="`sir-${props.row.interpretation || props.row.sir}`" :data-testid="`sir-${props.row.antibioticId}`">{{ props.row.interpretation || props.row.sir || '?' }}</span></q-td></template>
-            <template v-slot:body-cell-actions="props"><q-td :props="props" class="text-right"><q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="deleteSusc(props.row)" /></q-td></template>
+            <template v-slot:body-cell-sir="props"><q-td :props="props" class="text-center"><span data-guide-id="microbiology-sir" class="sir-chip" :class="`sir-${props.row.interpretation || props.row.sir}`" :data-testid="`sir-${props.row.antibioticId}`">{{ props.row.interpretation || props.row.sir || '?' }}</span></q-td></template>
+            <template v-slot:body-cell-actions="props"><q-td :props="props" class="text-right"><q-btn data-guide-id="dicttests-del-confirm" flat dense round size="sm" icon="delete" color="grey-7" @click="deleteSusc(props.row)" /></q-td></template>
           </q-table>
         </div>
         <div v-if="!isolates.length" class="medlink-card"><empty-state title="Ізолятів ще немає" icon="coronavirus" hint="Додайте ідентифікований мікроорганізм та внесіть антибіотикограму" /></div>
@@ -81,7 +81,7 @@
         <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="science" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">Антибіотикограма — {{ activeIsolate && (activeIsolate.organismName || organismName(activeIsolate.organismId)) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
           <q-select v-model="suscForm.antibioticId" outlined dense label="Антибіотик *" :options="antibioticOptions" emit-value map-options use-input input-debounce="0" @filter="filterAntibiotics" data-testid="antibioticSelect" />
-          <q-btn-toggle v-model="suscForm.method" spread no-caps toggle-color="primary" :options="[{ value: 'DISK', label: 'Диск-дифузія (зона, мм)' }, { value: 'MIC', label: 'МІК (мг/л)' }]" />
+          <q-btn-toggle data-testid="suscMethodToggle" v-model="suscForm.method" spread no-caps toggle-color="primary" :options="[{ value: 'DISK', label: 'Диск-дифузія (зона, мм)' }, { value: 'MIC', label: 'МІК (мг/л)' }]" />
           <q-input v-if="suscForm.method === 'DISK'" v-model="suscForm.zoneMm" outlined dense label="Зона затримки росту, мм *" inputmode="decimal" autofocus data-testid="zoneInput" @keyup.enter="saveSusc" />
           <q-input v-else v-model="suscForm.mic" outlined dense label="МІК, мг/л *" inputmode="decimal" autofocus data-testid="micInput" @keyup.enter="saveSusc" />
           <div class="text-caption text-grey-6">Інтерпретацію S / I / R визначає сервер за таблицями EUCAST; фенотипи (MRSA, ESBL, CRE, VRE) детектуються автоматично.</div>

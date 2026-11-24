@@ -3,19 +3,19 @@
     <div class="medlink-card q-mb-sm">
       <div class="row items-center q-pa-sm q-col-gutter-sm">
         <div class="section-title col-12 col-md">Показники якості зовнішніх лабораторій</div>
-        <div class="col-6 col-md-2"><q-input v-model="from" dense outlined type="date" label="З" @input="load" /></div>
-        <div class="col-6 col-md-2"><q-input v-model="to" dense outlined type="date" label="По" @input="load" /></div>
+        <div class="col-6 col-md-2"><q-input data-guide-id="finance-quality-from" v-model="from" dense outlined type="date" label="З" @input="load" /></div>
+        <div class="col-6 col-md-2"><q-input data-guide-id="finance-quality-to" v-model="to" dense outlined type="date" label="По" @input="load" /></div>
       </div>
-      <q-table :data="rows" :columns="columns" row-key="performerId" dense flat :loading="loading" hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Зовнішніх лабораторій немає" data-testid="qualityTable">
+      <q-table data-guide-id="finance-quality-table" :data="rows" :columns="columns" row-key="performerId" dense flat :loading="loading" hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Зовнішніх лабораторій немає" data-testid="qualityTable">
         <template v-slot:body-cell-actions="props">
-          <q-td :props="props" class="text-right"><q-btn flat dense color="primary" icon="star_rate" label="Оцінка" @click="openEval(props.row)" /></q-td>
+          <q-td :props="props" class="text-right"><q-btn data-guide-id="finance-quality-evaluate" flat dense color="primary" icon="star_rate" label="Оцінка" @click="openEval(props.row)" /></q-td>
         </template>
       </q-table>
     </div>
 
     <div class="medlink-card">
       <div class="section-title q-pa-sm">Щорічна оцінка постачальників (ISO 15189, 6.8)</div>
-      <q-table :data="evaluations" :columns="evalColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Оцінок ще немає" data-testid="evalTable">
+      <q-table data-guide-id="finance-eval-table" :data="evaluations" :columns="evalColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" no-data-label="Оцінок ще немає" data-testid="evalTable">
         <template v-slot:body-cell-decision="props"><q-td :props="props"><q-chip dense square :color="({ APPROVED: 'green-2', CONDITIONAL: 'amber-2', NOT_APPROVED: 'red-2' })[props.row.decision]">{{ DECISIONS[props.row.decision] }}</q-chip></q-td></template>
       </q-table>
     </div>
@@ -24,18 +24,18 @@
       <q-card style="min-width: 480px">
         <q-card-section class="text-h6">Оцінка постачальника · {{ ev.performerName }}</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-input v-model.number="ev.year" dense outlined type="number" label="Рік оцінки *" />
+          <q-input data-guide-id="finance-eval-dlg-year" v-model.number="ev.year" dense outlined type="number" label="Рік оцінки *" />
           <div v-for="c in criteria" :key="c.key">
             <div class="text-caption text-grey-8">{{ c.label }}: <b>{{ ev[c.key] }}</b></div>
-            <q-slider v-model="ev[c.key]" :min="1" :max="5" :step="1" markers snap color="primary" />
+            <q-slider :data-guide-id="`finance-eval-dlg-${c.key}`" v-model="ev[c.key]" :min="1" :max="5" :step="1" markers snap color="primary" />
           </div>
           <div class="text-caption">Підсумок: <b>{{ total }}</b> — рекомендація: {{ DECISIONS[suggested] }}</div>
-          <q-select v-model="ev.decision" :options="decisionOptions" emit-value map-options dense outlined label="Рішення" />
-          <q-input v-model="ev.note" dense outlined type="textarea" autogrow :label="ev.decision === 'APPROVED' ? 'Коментар' : 'Обґрунтування *'" />
+          <q-select data-guide-id="finance-eval-dlg-decision" v-model="ev.decision" :options="decisionOptions" emit-value map-options dense outlined label="Рішення" />
+          <q-input data-guide-id="finance-eval-dlg-note" v-model="ev.note" dense outlined type="textarea" autogrow :label="ev.decision === 'APPROVED' ? 'Коментар' : 'Обґрунтування *'" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Зберегти оцінку" :disable="ev.decision !== 'APPROVED' && !(ev.note || '').trim()" data-testid="evalSave" @click="save" />
+          <q-btn data-guide-id="finance-eval-dlg-save" unelevated color="primary" label="Зберегти оцінку" :disable="ev.decision !== 'APPROVED' && !(ev.note || '').trim()" data-testid="evalSave" @click="save" />
         </q-card-actions>
       </q-card>
     </q-dialog>

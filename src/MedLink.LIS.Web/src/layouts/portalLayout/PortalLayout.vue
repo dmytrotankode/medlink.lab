@@ -4,7 +4,7 @@
       <div class="brand-gradient-line" />
       <q-toolbar style="min-height: 52px">
         <router-link :to="{ name: 'portal-home' }" class="row items-center no-wrap text-dark" style="text-decoration: none">
-          <div class="brand-logo-box q-mr-sm"><q-icon name="fas fa-user-circle" size="18px" /></div>
+          <div data-guide-id="dashboard-brand" class="brand-logo-box q-mr-sm"><q-icon name="fas fa-user-circle" size="18px" /></div>
           <div class="column">
             <div class="text-weight-bold" style="font-size: 15px; line-height: 1.1">Кабінет пацієнта</div>
             <div class="text-caption text-grey-7" style="font-size: 11px; line-height: 1.1">MedLink LIS · {{ labName }}</div>

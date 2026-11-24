@@ -7,7 +7,7 @@
         <q-btn flat dense round icon="menu" color="grey-8" aria-label="Меню" data-testid="menuToggle" @click="toggleDrawer" />
 
         <router-link :to="{ name: 'lab-dashboard' }" class="row items-center no-wrap q-ml-sm text-dark" style="text-decoration: none">
-          <div class="brand-logo-box q-mr-sm">
+          <div data-guide-id="dashboard-brand" class="brand-logo-box q-mr-sm">
             <q-icon name="fas fa-flask" size="18px" />
           </div>
           <div class="column">
@@ -21,7 +21,9 @@
 
         <!-- Глобальний пошук за штрихкодом -->
         <q-input
+          data-guide-id="dashboard-barcode-input"
           v-model="barcodeQuery"
+          data-testid="headerBarcode"
           dense
           outlined
           class="header-barcode gt-xs q-mr-sm"
@@ -32,26 +34,26 @@
         >
           <template v-slot:prepend><q-icon name="qr_code_scanner" size="18px" /></template>
           <template v-slot:append>
-            <q-btn flat dense round icon="search" size="sm" @click="searchBarcode" />
+            <q-btn data-guide-id="dashboard-barcode-btn" flat dense round icon="search" size="sm" @click="searchBarcode" />
           </template>
         </q-input>
 
         <!-- Індикатор шлюзу аналізаторів -->
-        <router-link :to="{ name: 'lab-analyzers' }" class="header-chip gt-sm q-mr-sm" :class="gatewayClass" style="text-decoration: none">
+        <router-link :to="{ name: 'lab-analyzers' }" class="header-chip gt-sm q-mr-sm" :class="gatewayClass" style="text-decoration: none" data-testid="headerGateway">
           <q-icon :name="gatewayOnline > 0 ? 'wifi' : 'wifi_off'" size="15px" />
           <span>Шлюз: {{ gatewayLabel }}</span>
           <q-tooltip>Коннектори онлайн {{ gatewayOnline }} з {{ gatewayTotal }}; аналізаторів онлайн {{ analyzersOnline }}</q-tooltip>
         </router-link>
 
         <!-- Паніка -->
-        <router-link v-if="canReadResults" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" class="header-chip gt-xs q-mr-sm" :class="panicCount > 0 ? 'header-chip--bad' : 'header-chip--muted'" style="text-decoration: none">
+        <router-link v-if="canReadResults" data-testid="headerPanic" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" class="header-chip gt-xs q-mr-sm" :class="panicCount > 0 ? 'header-chip--bad' : 'header-chip--muted'" style="text-decoration: none">
           <q-icon name="priority_high" size="15px" />
           <span>Паніка: {{ panicCount }}</span>
           <q-tooltip>Критичні результати без зареєстрованого дзвінка</q-tooltip>
         </router-link>
 
         <!-- Lockout ВКЯ -->
-        <router-link v-if="lockoutCount > 0" :to="{ name: 'lab-qc', query: { tab: 'lockouts' } }" class="header-chip header-chip--warn gt-sm q-mr-sm" style="text-decoration: none">
+        <router-link v-if="lockoutCount > 0" data-testid="headerLockout" :to="{ name: 'lab-qc', query: { tab: 'lockouts' } }" class="header-chip header-chip--warn gt-sm q-mr-sm" style="text-decoration: none">
           <q-icon name="lock" size="15px" />
           <span>ВКЯ Lockout: {{ lockoutCount }}</span>
         </router-link>

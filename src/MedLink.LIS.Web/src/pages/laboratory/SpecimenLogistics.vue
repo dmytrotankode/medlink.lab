@@ -18,7 +18,7 @@
 
     <div v-show="tab === 'manifests'" class="medlink-card q-pa-sm q-mb-md row items-center q-col-gutter-sm">
       <div class="col-12 col-md-3">
-        <q-select v-model="statusFilter" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="load" />
+        <q-select data-guide-id="logistics-status" v-model="statusFilter" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="load" />
       </div>
       <div class="col-12 col-md-9 text-caption text-grey-7">
         <q-icon name="ac_unit" color="primary" /> Порушення холодового ланцюга (температура прийому поза температурним режимом перевезення) підсвічуються червоним.
@@ -28,7 +28,7 @@
     <div v-show="tab === 'manifests'" class="medlink-card">
       <q-table :data="manifests" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[15, 50]" no-data-label="Маршрутних листів немає" data-testid="manifestsTable">
         <template v-slot:body="props">
-          <q-tr :props="props" :class="{ 'bg-red-1': isViolated(props.row) }" class="cursor-pointer" @click="openCard(props.row)">
+          <q-tr data-guide-id="logistics-row" :props="props" :class="{ 'bg-red-1': isViolated(props.row) }" class="cursor-pointer" @click="openCard(props.row)">
             <q-td key="code" :props="props"><span class="mono text-weight-bold">{{ props.row.manifestNumber || props.row.code || shortId(props.row.id) }}</span></q-td>
             <q-td key="createdAt" :props="props">{{ props.row.dispatchedAt || props.row.createdOn || props.row.createdAt | datetime }}</q-td>
             <q-td key="route" :props="props">{{ depName(props.row.originDepartmentId) }} → {{ depName(props.row.destinationDepartmentId) }}</q-td>
@@ -45,9 +45,9 @@
               <status-chip v-else :value="props.row.status" type="manifest" icon />
             </q-td>
             <q-td key="actions" :props="props" class="text-right no-wrap" @click.stop>
-              <q-btn v-if="can(props.row, 'RECEIVE')" flat dense round size="sm" icon="inbox" color="cyan-7" data-testid="manifestReceiveBtn" @click="openReceive(props.row)"><q-tooltip>Прийняти в лабораторії</q-tooltip></q-btn>
-              <q-btn v-if="can(props.row, 'EDIT')" flat dense round size="sm" icon="edit" color="primary" data-testid="manifestEditBtn" @click="openEdit(props.row)"><q-tooltip>Редагувати</q-tooltip></q-btn>
-              <q-btn v-if="can(props.row, 'DELETE')" flat dense round size="sm" icon="delete" color="grey-7" data-testid="manifestDeleteBtn" @click="askDelete(props.row)"><q-tooltip>Видалити</q-tooltip></q-btn>
+              <q-btn data-guide-id="logistics-row-receive" v-if="can(props.row, 'RECEIVE')" flat dense round size="sm" icon="inbox" color="cyan-7" data-testid="manifestReceiveBtn" @click="openReceive(props.row)"><q-tooltip>Прийняти в лабораторії</q-tooltip></q-btn>
+              <q-btn data-guide-id="logistics-row-edit" v-if="can(props.row, 'EDIT')" flat dense round size="sm" icon="edit" color="primary" data-testid="manifestEditBtn" @click="openEdit(props.row)"><q-tooltip>Редагувати</q-tooltip></q-btn>
+              <q-btn data-guide-id="logistics-row-delete" v-if="can(props.row, 'DELETE')" flat dense round size="sm" icon="delete" color="grey-7" data-testid="manifestDeleteBtn" @click="askDelete(props.row)"><q-tooltip>Видалити</q-tooltip></q-btn>
             </q-td>
           </q-tr>
         </template>
@@ -109,7 +109,7 @@
           </q-banner>
           <div class="section-title">Отримані проби</div>
           <q-option-group v-model="receive.receivedBarcodes" type="checkbox" dense :options="(activeBarcodes).map(b => ({ value: b, label: b }))" />
-          <q-input v-model="receive.notes" outlined dense autogrow label="Примітки (пошкодження, невідповідності)" data-testid="receiveNotes" :error="tempOutOfRange && !receive.notes" error-message="Для порушення вкажіть причину або дії" />
+          <q-input data-guide-id="logistics-recv-notes" v-model="receive.notes" outlined dense autogrow label="Примітки (пошкодження, невідповідності)" data-testid="receiveNotes" :error="tempOutOfRange && !receive.notes" error-message="Для порушення вкажіть причину або дії" />
           <div v-if="receiveError" class="text-negative">{{ receiveError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1">

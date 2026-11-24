@@ -2,9 +2,10 @@
   <div class="sample-processing" data-testid="sampleProcessing">
     <page-header :title="`Обробка зразка ${barcode}`" icon="biotech" subtitle="Дерево зразка (батьківський → аліквоти / касети / блоки / скло / чашки), етапи робочого процесу, розділення з друком етикеток" :breadcrumbs="[{ label: 'Пункт забору', to: { name: 'lab-phlebotomy' } }, { label: 'Обробка зразка' }]">
       <template v-slot:title-after><status-chip v-if="root" :value="root.status" type="sample" icon /></template>
-      <q-input v-model="scan" dense outlined placeholder="Інший штрихкод" style="width: 200px" @keyup.enter="$router.push({ name: 'lab-sample-processing', params: { barcode: scan } })"><template v-slot:prepend><q-icon name="qr_code_scanner" /></template></q-input>
+      <q-input data-guide-id="sample-other" v-model="scan" dense outlined placeholder="Інший штрихкод" style="width: 200px" @keyup.enter="$router.push({ name: 'lab-sample-processing', params: { barcode: scan } })"><template v-slot:prepend><q-icon name="qr_code_scanner" /></template></q-input>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-      <q-btn outline dense color="primary" icon="print" label="Друк етикетки" @click="printSampleLabel(barcode, { patientName })" />
+      <q-btn data-guide-id="sample-print" outline dense color="primary" icon="print" label="Друк етикетки" @click="printSampleLabel(barcode, { patientName })" />
+      <q-btn v-if="canReceive || awaitingReceive" unelevated dense color="cyan-7" icon="inbox" label="Прийняти пробу" :disable="!canReceive" data-testid="receiveBtn" @click="receiveOpen = true"><q-tooltip v-if="!canReceive">Пробу приймає лаборант або кур’єр. Для вашої ролі прийом недоступний.</q-tooltip></q-btn>
       <q-btn unelevated dense color="teal-7" icon="call_split" label="Розділити" :disable="!root" data-testid="splitBtn" @click="openSplit" />
     </page-header>
 
@@ -41,7 +42,7 @@
       <!-- Етапи -->
       <div class="col-12 col-md-7">
         <div class="medlink-card">
-          <div class="medlink-card__title"><span><q-icon name="route" class="q-mr-xs" />Етапи обробки</span><span class="text-caption text-grey-6">{{ workflowName }}</span></div>
+          <div class="medlink-card__title"><span data-guide-id="sample-stage-title"><q-icon name="route" class="q-mr-xs" />Етапи обробки</span><span class="text-caption text-grey-6">{{ workflowName }}</span></div>
           <div v-if="stages.length" class="q-pa-sm">
             <div class="row no-wrap q-gutter-xs scroll" style="overflow-x: auto">
               <div v-for="(s, i) in stages" :key="s.code || s.name" class="pipeline-step col" style="min-width: 120px" :class="{ 'pipeline-step--done': s.completedAt || s.isCompleted, 'pipeline-step--active': isCurrent(s, i) }">
@@ -51,10 +52,10 @@
             </div>
             <q-separator class="q-my-sm" />
             <div class="row q-col-gutter-sm items-end">
-              <div class="col-12 col-md-4"><q-select v-model="stageForm.stageCode" outlined dense label="Етап" :options="stages.map(s => ({ value: s.code || s.name, label: s.name || s.label || s.code }))" emit-value map-options data-testid="stageSelect" /></div>
-              <div class="col-6 col-md-2" v-if="needs('temperature')"><q-input v-model="stageForm.temperature" outlined dense label="t°, °C" inputmode="decimal" /></div>
+              <div class="col-12 col-md-4"><q-select data-guide-id="pathjournal-stage" v-model="stageForm.stageCode" outlined dense label="Етап" :options="stages.map(s => ({ value: s.code || s.name, label: s.name || s.label || s.code }))" emit-value map-options data-testid="stageSelect" /></div>
+              <div class="col-6 col-md-2" v-if="needs('temperature')"><q-input data-guide-id="sample-stage-temp" v-model="stageForm.temperature" outlined dense label="t°, °C" inputmode="decimal" /></div>
               <div class="col-6 col-md-3" v-if="needs('instrument')"><q-select v-model="stageForm.instrument" outlined dense label="Прилад" :options="instrumentOptions" use-input new-value-mode="add-unique" /></div>
-              <div class="col-12 col-md-3"><q-input v-model="stageForm.note" outlined dense label="Примітка" /></div>
+              <div class="col-12 col-md-3"><q-input data-guide-id="sample-stage-note" v-model="stageForm.note" outlined dense label="Примітка" /></div>
               <div class="col-12 text-right"><q-btn color="primary" icon="check" label="Зафіксувати етап" :loading="saving" :disable="!stageForm.stageCode" data-testid="stageConfirm" @click="setStage" /></div>
             </div>
             <q-list dense separator class="q-mt-sm">
@@ -78,30 +79,34 @@
           <div class="row q-col-gutter-sm">
             <div class="col-6"><q-input v-model.number="split.count" outlined dense type="number" min="1" max="24" label="Кількість *" data-testid="splitCount" /></div>
             <div class="col-6"><q-input v-model="split.volumeEachMl" outlined dense inputmode="decimal" label="Об’єм кожної, мл" /></div>
-            <div class="col-12"><q-select v-model="split.targetSectionIds" outlined dense multiple use-chips label="Цільові підрозділи" :options="sectionOptions" emit-value map-options /></div>
+            <div class="col-12"><q-select data-guide-id="sample-split-sections" v-model="split.targetSectionIds" outlined dense multiple use-chips label="Цільові підрозділи" :options="sectionOptions" emit-value map-options /></div>
           </div>
-          <q-toggle v-model="split.printLabels" label="Надрукувати етикетки дочірніх зразків" color="teal-7" />
+          <q-toggle data-guide-id="sample-split-print" v-model="split.printLabels" label="Надрукувати етикетки дочірніх зразків" color="teal-7" />
           <div v-if="splitError" class="text-negative">{{ splitError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1"><q-btn flat label="Скасувати" v-close-popup /><q-btn color="teal-7" icon="call_split" label="Розділити" :loading="saving" :disable="!split.count" data-testid="splitConfirm" @click="doSplit" /></q-card-actions>
       </q-card>
     </q-dialog>
+    <receive-sample-dialog v-model="receiveOpen" :samples="receiveSamples" @received="load" />
   </div>
 </template>
 
 <script>
 import apiMixin from '../../../mixins/apiMixin';
+import ReceiveSampleDialog from '../../../components/samples/ReceiveSampleDialog.vue';
+import { getOperationAccessLevel } from '../../../services/securityService';
 import labelPrintMixin from '../../../mixins/labelPrintMixin';
 import { DERIVATION_TYPES } from '../../../utils/statuses';
 import { formatDateTime, parseDecimal, patientDisplay } from '../../../utils/format';
 
 export default {
   name: 'SampleProcessing',
+  components: { ReceiveSampleDialog },
   mixins: [apiMixin, labelPrintMixin],
   props: { barcode: { type: String, required: true } },
   data () {
     return {
-      tree: null, stagesData: null, sections: [], scan: '', selectedBarcode: null,
+      receiveOpen: false, tree: null, stagesData: null, sections: [], scan: '', selectedBarcode: null,
       stageForm: { stageCode: null, temperature: '', instrument: null, note: '' },
       splitOpen: false, split: { derivationType: 'ALIQUOT', count: 2, volumeEachMl: '', targetSectionIds: [], printLabels: true }, splitError: '', saving: false,
       derivationTypes: DERIVATION_TYPES,
@@ -109,6 +114,9 @@ export default {
     };
   },
   computed: {
+    awaitingReceive () { return !!this.root && ['COLLECTED', 'IN_TRANSIT'].includes(this.root.status); },
+    canReceive () { return this.awaitingReceive && getOperationAccessLevel(this.$store.state.context.rights, 'OrderReceive') > 0; },
+    receiveSamples () { return this.root ? [{ barcode: this.root.barcode, status: this.root.status, tubeName: this.root.tubeType }] : []; },
     root () { if (!this.tree) return null; return this.tree.root || this.tree.sample || this.tree; },
     orderId () { return this.root && (this.root.orderId || (this.tree && this.tree.orderId)); },
     orderNumber () { return (this.root && this.root.orderNumber) || (this.tree && this.tree.orderNumber) || ''; },

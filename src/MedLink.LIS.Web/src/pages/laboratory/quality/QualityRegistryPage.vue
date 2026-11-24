@@ -6,19 +6,19 @@
     </page-header>
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
-      <q-tab name="competencies" icon="verified_user" label="Допуски персоналу" data-testid="tab-competencies" />
-      <q-tab name="sops" icon="menu_book" label="СОП" data-testid="tab-sops" />
-      <q-tab v-if="canMerge" name="merge" icon="call_merge" label="Об'єднання карток" data-testid="tab-merge" />
+      <q-tab data-guide-id="quality-tab-competencies" name="competencies" icon="verified_user" label="Допуски персоналу" data-testid="tab-competencies" />
+      <q-tab data-guide-id="quality-tab-sops" name="sops" icon="menu_book" label="СОП" data-testid="tab-sops" />
+      <q-tab data-guide-id="quality-tab-merge" v-if="canMerge" name="merge" icon="call_merge" label="Об'єднання карток" data-testid="tab-merge" />
     </q-tabs>
 
     <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
       <q-tab-panel name="competencies" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-12 col-md-4"><q-select v-model="compFilter.employeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable dense outlined label="Співробітник" @input="loadCompetencies" /></div>
+          <div class="col-12 col-md-4"><q-select data-guide-id="quality-comp-f-employee" v-model="compFilter.employeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable dense outlined label="Співробітник" @input="loadCompetencies" /></div>
           <div class="col-12 col-md-5 text-caption text-grey-7">Режим перевірки при верифікації: <b>{{ competencyModeLabel }}</b> (змінює адміністратор у «Налаштування лабораторії»).</div>
           <div class="col-12 col-md-3 text-right">
             <span class="inline-block">
-              <q-btn unelevated dense color="primary" icon="add" label="Надати допуск" :disable="!canManage" data-testid="competencyAdd" @click="openGrant" />
+              <q-btn data-guide-id="quality-comp-add" unelevated dense color="primary" icon="add" label="Надати допуск" :disable="!canManage" data-testid="competencyAdd" @click="openGrant" />
               <q-tooltip v-if="!canManage">{{ noRightHint }}</q-tooltip>
             </span>
           </div>
@@ -28,13 +28,13 @@
             <template v-slot:body-cell-validUntil="props"><q-td :props="props">{{ props.row.validUntil ? formatDate(props.row.validUntil) : 'безстроково' }}</q-td></template>
             <template v-slot:body-cell-state="props">
               <q-td :props="props">
-                <q-chip dense square :color="props.row.isValid ? 'green-1' : 'red-1'" :text-color="props.row.isValid ? 'green-9' : 'red-9'">{{ compState(props.row) }}</q-chip>
+                <q-chip data-guide-id="quality-comp-state" dense square :color="props.row.isValid ? 'green-1' : 'red-1'" :text-color="props.row.isValid ? 'green-9' : 'red-9'">{{ compState(props.row) }}</q-chip>
               </q-td>
             </template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn flat dense round size="sm" icon="update" color="primary" aria-label="Поновити допуск" :disable="!canManage" @click="openGrant(props.row)"><q-tooltip>{{ canManage ? 'Поновити / змінити строк' : noRightHint }}</q-tooltip></q-btn>
-                <q-btn v-if="props.row.isActive" flat dense round size="sm" icon="block" color="negative" aria-label="Скасувати допуск" :disable="!canRevoke" @click="askRevoke(props.row)"><q-tooltip>{{ canRevoke ? 'Скасувати допуск' : noRightHint }}</q-tooltip></q-btn>
+                <q-btn data-guide-id="quality-comp-renew" flat dense round size="sm" icon="update" color="primary" aria-label="Поновити допуск" :disable="!canManage" @click="openGrant(props.row)"><q-tooltip>{{ canManage ? 'Поновити / змінити строк' : noRightHint }}</q-tooltip></q-btn>
+                <q-btn data-guide-id="quality-comp-revoke" v-if="props.row.isActive" flat dense round size="sm" icon="block" color="negative" aria-label="Скасувати допуск" :disable="!canRevoke" @click="askRevoke(props.row)"><q-tooltip>{{ canRevoke ? 'Скасувати допуск' : noRightHint }}</q-tooltip></q-btn>
               </q-td>
             </template>
           </q-table>
@@ -45,7 +45,7 @@
         <div class="medlink-card q-pa-sm q-mb-sm row items-center">
           <div class="col text-caption text-grey-7">Чинна (затверджена) версія СОП з'являється на прив'язаному екрані під кнопкою «СОП»; кожну нову версію співробітник підтверджує окремо.</div>
           <span class="inline-block">
-            <q-btn unelevated dense color="primary" icon="add" label="Нова СОП / версія" :disable="!canSop" data-testid="sopAdd" @click="openSop" />
+            <q-btn data-guide-id="quality-sop-add" unelevated dense color="primary" icon="add" label="Нова СОП / версія" :disable="!canSop" data-testid="sopAdd" @click="openSop" />
             <q-tooltip v-if="!canSop">{{ noRightHint }}</q-tooltip>
           </span>
         </div>
@@ -56,8 +56,8 @@
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
                 <q-btn v-if="props.row.documentUrl" flat dense round size="sm" icon="open_in_new" color="primary" type="a" :href="props.row.documentUrl" target="_blank" rel="noopener" aria-label="Відкрити документ"><q-tooltip>Відкрити документ</q-tooltip></q-btn>
-                <q-btn v-if="props.row.status === 'DRAFT'" flat dense round size="sm" icon="task_alt" color="green-8" aria-label="Затвердити" :disable="!canActivate" :data-testid="`sopActivate-${props.row.version}`" @click="activateSop(props.row)"><q-tooltip>{{ canActivate ? 'Затвердити (попередня версія піде в архів)' : noRightHint }}</q-tooltip></q-btn>
-                <q-btn v-if="props.row.status === 'ACTIVE'" flat dense round size="sm" icon="groups" color="grey-8" aria-label="Хто ознайомився" :disable="!canAcks" @click="showAcks(props.row)"><q-tooltip>{{ canAcks ? 'Хто ознайомився' : noRightHint }}</q-tooltip></q-btn>
+                <q-btn data-guide-id="quality-sop-activate" v-if="props.row.status === 'DRAFT'" flat dense round size="sm" icon="task_alt" color="green-8" aria-label="Затвердити" :disable="!canActivate" :data-testid="`sopActivate-${props.row.version}`" @click="activateSop(props.row)"><q-tooltip>{{ canActivate ? 'Затвердити (попередня версія піде в архів)' : noRightHint }}</q-tooltip></q-btn>
+                <q-btn data-guide-id="quality-sop-acks" v-if="props.row.status === 'ACTIVE'" flat dense round size="sm" icon="groups" color="grey-8" aria-label="Хто ознайомився" :disable="!canAcks" @click="showAcks(props.row)"><q-tooltip>{{ canAcks ? 'Хто ознайомився' : noRightHint }}</q-tooltip></q-btn>
               </q-td>
             </template>
           </q-table>
@@ -68,9 +68,9 @@
         <div class="medlink-card q-pa-md q-mb-sm">
           <div class="text-caption text-grey-8 q-mb-sm">Історія дубліката (замовлення, результати, згоди, сповіщення, направлення) переноситься в основну картку; дублікат прибирається. <b>Скасувати об'єднання неможливо.</b></div>
           <div class="row q-col-gutter-sm items-start">
-            <div class="col-12 col-md-5"><q-select v-model="merge.source" :options="patientOptions" option-label="label" use-input input-debounce="300" clearable dense outlined label="Дублікат (картку буде прибрано)" data-testid="mergeSource" @filter="searchPatients" @input="preview = null" /></div>
-            <div class="col-12 col-md-5"><q-select v-model="merge.target" :options="patientOptions" option-label="label" use-input input-debounce="300" clearable dense outlined label="Основна картка (залишиться)" data-testid="mergeTarget" @filter="searchPatients" @input="preview = null" /></div>
-            <div class="col-12 col-md-2"><q-btn outline color="primary" icon="preview" label="Перевірити" class="full-width" :disable="!merge.source || !merge.target" data-testid="mergePreview" @click="loadPreview" /></div>
+            <div class="col-12 col-md-5"><q-select data-guide-id="quality-merge-source" v-model="merge.source" :options="patientOptions" option-label="label" use-input input-debounce="300" clearable dense outlined label="Дублікат (картку буде прибрано)" data-testid="mergeSource" @filter="searchPatients" @input="preview = null" /></div>
+            <div class="col-12 col-md-5"><q-select data-guide-id="quality-merge-target" v-model="merge.target" :options="patientOptions" option-label="label" use-input input-debounce="300" clearable dense outlined label="Основна картка (залишиться)" data-testid="mergeTarget" @filter="searchPatients" @input="preview = null" /></div>
+            <div class="col-12 col-md-2"><q-btn data-guide-id="quality-merge-preview" outline color="primary" icon="preview" label="Перевірити" class="full-width" :disable="!merge.source || !merge.target" data-testid="mergePreview" @click="loadPreview" /></div>
           </div>
           <div v-if="preview" class="q-mt-md" data-testid="mergePreviewBox">
             <div class="text-subtitle2">Буде перенесено:</div>
@@ -78,15 +78,15 @@
               <q-chip v-for="(n, k) in preview.moves" :key="k" dense square>{{ moveLabels[k] || k }}: <b class="q-ml-xs">{{ n }}</b></q-chip>
             </div>
             <q-banner v-for="w in preview.warnings" :key="w" dense class="bg-orange-1 text-orange-10 q-mt-xs" rounded><template v-slot:avatar><q-icon name="warning" /></template>{{ w }}</q-banner>
-            <q-input v-model="merge.reason" dense outlined class="q-mt-sm" label="Причина об'єднання *" data-testid="mergeReason" />
-            <q-checkbox v-if="preview.ipnDiffers" v-model="merge.confirmDifferentIpn" color="negative" label="Документи перевірено: це та сама особа попри різні ІПН" data-testid="mergeIpnConfirm" />
-            <q-checkbox v-model="merge.confirm" color="negative" label="Розумію: об'єднання незворотне, відкат неможливий" data-testid="mergeConfirm" />
-            <div class="q-mt-sm"><q-btn unelevated color="negative" icon="call_merge" label="Об'єднати картки" :loading="merging" :disable="!merge.confirm || !merge.reason || (preview.ipnDiffers && !merge.confirmDifferentIpn)" data-testid="mergeRun" @click="doMerge" /></div>
+            <q-input data-guide-id="quality-merge-reason" v-model="merge.reason" dense outlined class="q-mt-sm" label="Причина об'єднання *" data-testid="mergeReason" />
+            <q-checkbox data-guide-id="quality-merge-ipn-confirm" v-if="preview.ipnDiffers" v-model="merge.confirmDifferentIpn" color="negative" label="Документи перевірено: це та сама особа попри різні ІПН" data-testid="mergeIpnConfirm" />
+            <q-checkbox data-guide-id="quality-merge-confirm" v-model="merge.confirm" color="negative" label="Розумію: об'єднання незворотне, відкат неможливий" data-testid="mergeConfirm" />
+            <div class="q-mt-sm"><q-btn data-guide-id="quality-merge-run" unelevated color="negative" icon="call_merge" label="Об'єднати картки" :loading="merging" :disable="!merge.confirm || !merge.reason || (preview.ipnDiffers && !merge.confirmDifferentIpn)" data-testid="mergeRun" @click="doMerge" /></div>
           </div>
         </div>
         <div class="medlink-card">
           <div class="section-title q-pa-sm">Журнал об'єднань</div>
-          <q-table :data="merges" :columns="mergeColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 25 }" no-data-label="Картки ще не об'єднувались" data-testid="mergeJournal">
+          <q-table data-guide-id="quality-merge-journal" :data="merges" :columns="mergeColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 25 }" no-data-label="Картки ще не об'єднувались" data-testid="mergeJournal">
             <template v-slot:body-cell-mergedAt="props"><q-td :props="props">{{ formatDateTime(props.row.mergedAt) }}</q-td></template>
           </q-table>
         </div>
@@ -97,16 +97,16 @@
       <q-card style="min-width: 460px">
         <q-card-section class="text-h6">{{ grant.id ? 'Поновити допуск' : 'Надати допуск' }}</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="grant.employeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options dense outlined label="Співробітник *" :disable="!!grant.id" data-testid="competencyEmployee" />
-          <q-select v-model="grant.kind" :options="kindOptions" emit-value map-options dense outlined label="До чого допуск *" :disable="!!grant.id" />
-          <q-input v-model="grant.targetCode" dense outlined :label="targetHint(grant.kind)" :disable="!!grant.id" data-testid="competencyTarget" />
-          <q-input v-model="grant.assessedAt" dense outlined type="date" label="Дата оцінки компетентності" />
-          <q-input v-model="grant.validUntil" dense outlined type="date" label="Діє до (порожньо — безстроково)" data-testid="competencyValidUntil" />
+          <q-select data-guide-id="quality-comp-dlg-employee" v-model="grant.employeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options dense outlined label="Співробітник *" :disable="!!grant.id" data-testid="competencyEmployee" />
+          <q-select data-guide-id="quality-comp-dlg-kind" v-model="grant.kind" :options="kindOptions" emit-value map-options dense outlined label="До чого допуск *" :disable="!!grant.id" />
+          <q-input data-guide-id="quality-comp-dlg-target" v-model="grant.targetCode" dense outlined :label="targetHint(grant.kind)" :disable="!!grant.id" data-testid="competencyTarget" />
+          <q-input data-guide-id="quality-comp-dlg-assessed" v-model="grant.assessedAt" dense outlined type="date" label="Дата оцінки компетентності" />
+          <q-input data-guide-id="quality-comp-dlg-valid" v-model="grant.validUntil" dense outlined type="date" label="Діє до (порожньо — безстроково)" data-testid="competencyValidUntil" />
           <q-input v-model="grant.note" dense outlined label="Примітка" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Зберегти" :disable="!grant.employeeId || !grant.targetCode" data-testid="competencySave" @click="saveGrant" />
+          <q-btn data-guide-id="quality-comp-dlg-save" unelevated color="primary" label="Зберегти" :disable="!grant.employeeId || !grant.targetCode" data-testid="competencySave" @click="saveGrant" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -116,21 +116,21 @@
         <q-card-section class="text-h6">Нова СОП або нова версія</q-card-section>
         <q-card-section class="q-gutter-sm">
           <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-input v-model="sop.code" dense outlined label="Код *" hint="Той самий код — нова версія" data-testid="sopCode" /></div>
-            <div class="col-6"><q-input v-model="sop.version" dense outlined label="Версія" data-testid="sopVersion" /></div>
+            <div class="col-6"><q-input data-guide-id="quality-sop-dlg-code" v-model="sop.code" dense outlined label="Код *" hint="Той самий код — нова версія" data-testid="sopCode" /></div>
+            <div class="col-6"><q-input data-guide-id="quality-sop-dlg-version" v-model="sop.version" dense outlined label="Версія" data-testid="sopVersion" /></div>
           </div>
-          <q-input v-model="sop.title" dense outlined label="Назва *" data-testid="sopTitle" />
+          <q-input data-guide-id="quality-sop-dlg-title" v-model="sop.title" dense outlined label="Назва *" data-testid="sopTitle" />
           <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-select v-model="sop.targetKind" :options="sopTargetOptions" emit-value map-options clearable dense outlined label="Де показувати" /></div>
-            <div class="col-6"><q-select v-if="sop.targetKind === 'SCREEN'" v-model="sop.targetCode" :options="screenOptions" emit-value map-options dense outlined label="Екран" /><q-input v-else v-model="sop.targetCode" dense outlined :disable="!sop.targetKind" :label="targetHint(sop.targetKind)" /></div>
+            <div class="col-6"><q-select data-guide-id="quality-sop-dlg-kind" v-model="sop.targetKind" :options="sopTargetOptions" emit-value map-options clearable dense outlined label="Де показувати" /></div>
+            <div class="col-6"><q-select data-guide-id="quality-sop-dlg-screen" v-if="sop.targetKind === 'SCREEN'" v-model="sop.targetCode" :options="screenOptions" emit-value map-options dense outlined label="Екран" /><q-input v-else v-model="sop.targetCode" dense outlined :disable="!sop.targetKind" :label="targetHint(sop.targetKind)" /></div>
           </div>
-          <q-input v-model="sop.documentUrl" dense outlined label="Посилання на документ СОП" />
+          <q-input data-guide-id="quality-sop-dlg-url" v-model="sop.documentUrl" dense outlined label="Посилання на документ СОП" />
           <q-input v-model="sop.reviewDueAt" dense outlined type="date" label="Переглянути до" />
           <q-input v-model="sop.description" dense outlined autogrow label="Короткий опис" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Зберегти чернетку" :disable="!sop.code || !sop.title" data-testid="sopSave" @click="saveSop" />
+          <q-btn data-guide-id="quality-sop-dlg-save" unelevated color="primary" label="Зберегти чернетку" :disable="!sop.code || !sop.title" data-testid="sopSave" @click="saveSop" />
         </q-card-actions>
       </q-card>
     </q-dialog>

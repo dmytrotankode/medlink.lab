@@ -42,7 +42,7 @@
             </q-item>
           </q-list>
         </q-btn-dropdown>
-        <q-btn outline color="primary" icon="print" label="Друк SVG (браузер)" :disable="!labels.length" @click="printSvg" />
+        <q-btn data-guide-id="orders-lbl-svg" outline color="primary" icon="print" label="Друк SVG (браузер)" :disable="!labels.length" @click="printSvg" />
         <q-btn color="primary" icon="print" label="Друк усіх етикеток" :disable="!labels.length" data-testid="printAllLabels" @click="printLabelsViaAgent(labels)" />
       </q-card-actions>
     </q-card>

@@ -49,9 +49,10 @@ export class Player {
 
   async resume () {
     const saved = store('mlg.run');
-    if (!saved) return;
+    if (!saved || this.run) return;
     try {
       const sc = saved.preview && saved.scenario ? saved.scenario : await this.ctx.api.play(saved.scenarioId);
+      if (this.run) return;
       this.run = { scenarioId: saved.scenarioId, scenario: sc, i: saved.i, mode: saved.mode, vars: saved.vars || resolveVariables(sc.variables), preview: saved.preview, auto: !!saved.auto };
       this.go(this.run.i);
     } catch (e) { store(RUN_KEY, null); }

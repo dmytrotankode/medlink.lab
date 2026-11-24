@@ -3,14 +3,14 @@
     <div class="row items-center q-px-xl q-py-md board-head">
       <div class="text-h4 text-weight-bold">Електронна черга</div>
       <q-space />
-      <q-btn v-if="!soundOn" flat color="white" icon="volume_up" label="Увімкнути голосовий виклик" @click="enableSound" />
+      <q-btn data-guide-id="queue-board-sound-btn" v-if="!soundOn" flat color="white" icon="volume_up" label="Увімкнути голосовий виклик" @click="enableSound" />
       <div class="text-h5">{{ clock }}</div>
     </div>
     <div v-if="error" class="text-h5 text-center q-pa-xl text-orange-3" data-testid="queueBoardError">{{ error }}</div>
     <div class="row q-pa-lg q-col-gutter-lg">
       <div class="col-12 col-md-8">
         <div class="row board-row board-caption text-h5"><div class="col-6">Талон</div><div class="col-6">Кабінет</div></div>
-        <div v-for="(c, i) in board.calls" :key="c.number + c.calledAt" :class="['row board-row text-h3 text-weight-bold', i === 0 ? 'board-latest' : '']" data-testid="queueBoardCall">
+        <div data-guide-id="queue-board-calls-list" v-for="(c, i) in board.calls" :key="c.number + c.calledAt" :class="['row board-row text-h3 text-weight-bold', i === 0 ? 'board-latest' : '']" data-testid="queueBoardCall">
           <div class="col-6">{{ c.number }}</div><div class="col-6">{{ c.room }}</div>
         </div>
         <div v-if="!board.calls.length && !error" class="text-h5 text-grey-5 q-pa-lg">Очікуйте виклику</div>

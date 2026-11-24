@@ -1,0 +1,78 @@
+using System.Security.Cryptography;
+using MedLink.Guide;
+using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace MedLink.LIS.Api.Data.Seed;
+
+public static class TenantSeeder
+{
+    public static async Task SeedAllAsync(IServiceProvider services, IConfiguration configuration, ILogger logger)
+    {
+        List<string> tenantIds;
+        using (var scope = services.CreateScope())
+            tenantIds = await scope.ServiceProvider.GetRequiredService<LisDbContext>().Tenants.AsNoTracking().Select(t => t.Id).ToListAsync();
+        if (tenantIds.Count == 0) tenantIds.Add(UuidV7.New());
+        foreach (var tenantId in tenantIds) await SeedTenantAsync(services, tenantId, configuration, logger);
+    }
+
+    public static async Task SeedTenantAsync(IServiceProvider services, string tenantId, IConfiguration configuration, ILogger logger)
+    {
+        bool demoTenant;
+        using (var scope = services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            var db = sp.GetRequiredService<LisDbContext>();
+            var seed = sp.GetRequiredService<SeedService>();
+            await db.RunAsTenantAsync(tenantId, async () =>
+            {
+                await seed.SeedAsync();
+                await sp.GetRequiredService<MisCatalogSeeder>().SeedAsync();
+                await sp.GetRequiredService<BiochemCatalogSeeder>().SeedAsync();
+                await sp.GetRequiredService<MisCatalogService>().RecomputeReadinessAsync();
+                await UnitCatalog.LinkAllAsync(db);
+            });
+            demoTenant = seed.DemoTenant;
+        }
+        if (demoTenant && (configuration.GetValue<bool?>("Lab:SeedDemoData") ?? true))
+        {
+            using (var scope = services.CreateScope())
+            {
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedEReferralMirrorAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних"); }
+            }
+            using (var scope = services.CreateScope())
+            {
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних"); }
+            }
+            using (var scope = services.CreateScope())
+            {
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<PathologyDemoSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних патоморфології"); }
+            }
+        }
+        await SeedGuideAsync(services, tenantId);
+    }
+
+    private static async Task SeedGuideAsync(IServiceProvider services, string tenantId)
+    {
+        using var scope = services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var db = sp.GetRequiredService<LisDbContext>();
+        await db.RunAsTenantAsync(tenantId, async () =>
+        {
+            var guide = sp.GetRequiredService<GuideService>();
+            var applied = (await db.SeedMarkers.AsNoTracking().Select(m => m.Code).ToListAsync()).ToHashSet();
+            foreach (var (name, content) in GuideExtensions.SeedBundles())
+            {
+                var code = SeedService.MarkerCode("guide-bundle:" + name + ":" + Convert.ToHexString(SHA256.HashData(content)));
+                if (applied.Contains(code)) continue;
+                if (!await guide.SeedBundleAsync(content, new GuideUser { TenantId = tenantId })) continue;
+                db.SeedMarkers.Add(new LabSeedMarker { Code = code, Note = "Інструкції: " + name, AppliedOn = DateTime.UtcNow });
+                await db.SaveChangesAsync();
+            }
+        });
+    }
+}

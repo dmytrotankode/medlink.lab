@@ -164,6 +164,9 @@ builder.Services.AddScoped<PathologyExtService>();
 MedLink.LIS.Api.Services.Notifications.NotificationsServiceCollectionExtensions.AddNotificationsAndMisDelivery(builder.Services);
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
+builder.Services.AddScoped<MisCatalogSeeder>();
+builder.Services.AddScoped<BiochemCatalogSeeder>();
+builder.Services.AddScoped<PathologyDemoSeeder>();
 builder.Services.AddSingleton<AnalyzerMessageParserFallback>();
 builder.Services.AddSingleton<IAnalyzerMessageParser, CoreAnalyzerMessageParser>();
 builder.Services.AddSingleton<RetentionCleanupService>();
@@ -192,21 +195,8 @@ using (var scope = app.Services.CreateScope())
         var have = await seedDb.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_collation WHERE collname = {0}", pgQuery.Collation).ToListAsync();
         if (have.FirstOrDefault() == 0) { app.Logger.LogWarning("Колація {Collation} відсутня в кластері PostgreSQL — сортування за колацією БД", pgQuery.Collation); pgQuery.Collation = null; }
     }
-    var tenantIds = await seedDb.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync();
-    var seedTenantId = tenantIds.Count switch
-    {
-        1 => tenantIds[0],
-        0 => MedLink.LIS.Api.Data.Entities.UuidV7.New(),
-        _ => throw new InvalidOperationException($"tn_tenant: очікувався один рядок, знайдено {tenantIds.Count}")
-    };
-    await seedDb.RunAsTenantAsync(seedTenantId, () => scope.ServiceProvider.GetRequiredService<SeedService>().SeedAsync());
-    await seedDb.RunAsTenantAsync(seedTenantId, () => UnitCatalog.LinkAllAsync(seedDb));
-    if (app.Configuration.GetValue<bool?>("Lab:SeedDemoData") ?? true)
-    {
-        try { await seedDb.RunAsTenantAsync(seedTenantId, () => scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync()); }
-        catch (Exception ex) { app.Logger.LogError(ex, "Помилка створення демо-даних"); }
-    }
 }
+await TenantSeeder.SeedAllAsync(app.Services, app.Configuration, app.Logger);
 
 var configWarnings = StartupConfigCheck.Evaluate(app.Configuration, app.Environment);
 StartupConfigCheck.LogWarnings(app.Logger, configWarnings);

@@ -1,7 +1,7 @@
 <template>
   <div data-testid="pathologyArchivePage">
     <page-header title="Архів блоків і скелець" icon="fas fa-archive" :breadcrumbs="[{ label: 'Патоморфологія' }, { label: 'Архів' }]">
-      <q-input v-model="q" dense outlined clearable debounce="300" placeholder="№ справи, ПІБ, штрихкод" style="min-width: 220px" class="q-mr-sm" data-testid="archiveSearch" />
+      <q-input data-guide-id="patharchive-search" v-model="q" dense outlined clearable debounce="300" placeholder="№ справи, ПІБ, штрихкод" style="min-width: 220px" class="q-mr-sm" data-testid="archiveSearch" />
       <q-btn-toggle v-model="status" dense unelevated no-caps toggle-color="primary" color="white" text-color="grey-9" class="q-mr-sm status-toggle" data-testid="archiveStatus"
         :options="[{ label: 'Усі', value: 'all' }, { label: 'В архіві', value: 'ARCHIVED' }, { label: 'Видано', value: 'ISSUED' }, { label: 'Прострочено', value: 'overdue' }]" />
       <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
@@ -9,7 +9,7 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
 
     <div class="medlink-card">
-      <q-table :data="rows" :columns="columns" row-key="id" flat dense class="archive-table" :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Блоків в архіві немає" data-testid="archiveTable"
+      <q-table data-guide-id="patharchive-table" :data="rows" :columns="columns" row-key="id" flat dense class="archive-table" :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Блоків в архіві немає" data-testid="archiveTable"
         :row-class="r => r.issue && r.issue.overdue ? 'bg-red-1' : ''">
         <template v-slot:body-cell-caseNo="p">
           <q-td :props="p"><router-link :to="{ name: 'lab-path-case', params: { id: p.row.caseId } }" class="text-primary text-weight-bold">{{ p.row.caseNo }}</router-link></q-td>
@@ -27,10 +27,10 @@
         </template>
         <template v-slot:body-cell-actions="p">
           <q-td :props="p">
-            <q-btn v-if="p.row.status === 'ARCHIVED'" flat dense no-caps size="sm" color="grey-8" icon="place" label="Місце" :disable="!canPlace" :data-testid="`place-${p.row.code}`" @click="openPlace(p.row)"><q-tooltip>{{ canPlace ? 'Місце зберігання' : noRight('Патоморфологія: Місце зберігання блока') }}</q-tooltip></q-btn>
-            <q-btn v-if="p.row.status === 'ARCHIVED'" flat dense no-caps size="sm" color="primary" icon="outbox" label="Видати" :disable="!canIssue" :data-testid="`issue-${p.row.code}`" @click="openIssue(p.row)"><q-tooltip v-if="!canIssue">{{ noRight('Патоморфологія: Видати блоки або скельця') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="patharchive-place" v-if="p.row.status === 'ARCHIVED'" flat dense no-caps size="sm" color="grey-8" icon="place" label="Місце" :disable="!canPlace" :data-testid="`place-${p.row.code}`" @click="openPlace(p.row)"><q-tooltip>{{ canPlace ? 'Місце зберігання' : noRight('Патоморфологія: Місце зберігання блока') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="patharchive-issue" v-if="p.row.status === 'ARCHIVED'" flat dense no-caps size="sm" color="primary" icon="outbox" label="Видати" :disable="!canIssue" :data-testid="`issue-${p.row.code}`" @click="openIssue(p.row)"><q-tooltip v-if="!canIssue">{{ noRight('Патоморфологія: Видати блоки або скельця') }}</q-tooltip></q-btn>
             <q-btn v-if="p.row.status === 'ISSUED' && p.row.issue" flat dense no-caps size="sm" color="grey-8" icon="print" label="Акт" type="a" :href="$api.pathIssueActUrl(p.row.issue.id)" target="_blank" :data-testid="`act-${p.row.code}`"><q-tooltip>Друкувати акт видачі</q-tooltip></q-btn>
-            <q-btn v-if="p.row.status !== 'ARCHIVED'" flat dense no-caps size="sm" color="positive" icon="move_to_inbox" label="Прийняти назад" :disable="!canReturn" :data-testid="`return-${p.row.code}`" @click="ret(p.row)"><q-tooltip>{{ canReturn ? 'Повернути блок в архів' : noRight('Патоморфологія: Повернення блоків або скелець') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="patharchive-return" v-if="p.row.status !== 'ARCHIVED'" flat dense no-caps size="sm" color="positive" icon="move_to_inbox" label="Прийняти назад" :disable="!canReturn" :data-testid="`return-${p.row.code}`" @click="ret(p.row)"><q-tooltip>{{ canReturn ? 'Повернути блок в архів' : noRight('Патоморфологія: Повернення блоків або скелець') }}</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
@@ -42,14 +42,14 @@
         <q-card-section class="q-gutter-sm">
           <q-btn-toggle v-model="issue.scope" data-testid="archiveIssueScope" dense unelevated toggle-color="primary" color="grey-2" text-color="grey-9" :options="[{ label: 'Зовнішня', value: 'EXTERNAL' }, { label: 'Внутрішня (підрозділ)', value: 'INTERNAL' }]" />
           <q-input v-if="issue.scope === 'INTERNAL'" v-model="issue.recipientUnit" dense outlined autofocus label="Підрозділ закладу *" data-testid="issueUnit" />
-          <q-input v-model="issue.recipient" dense outlined :autofocus="issue.scope !== 'INTERNAL'" label="Отримувач (ПІБ / заклад) *" data-testid="issueRecipient" @keyup.enter="issueValid && doIssue()" />
-          <q-input v-model="issue.document" dense outlined label="Документ (акт, довіреність)" data-testid="issueDocument" />
-          <q-select v-model="issue.purpose" dense outlined :options="purposes" label="Мета *" data-testid="issuePurpose" />
-          <q-input v-model="issue.dueBack" dense outlined type="date" label="Плановий строк повернення" stack-label data-testid="issueDue" />
+          <q-input data-guide-id="patharchive-recipient" v-model="issue.recipient" dense outlined :autofocus="issue.scope !== 'INTERNAL'" label="Отримувач (ПІБ / заклад) *" data-testid="issueRecipient" @keyup.enter="issueValid && doIssue()" />
+          <q-input data-guide-id="patharchive-document" v-model="issue.document" dense outlined label="Документ (акт, довіреність)" data-testid="issueDocument" />
+          <q-select data-guide-id="patharchive-purpose" v-model="issue.purpose" dense outlined :options="purposes" label="Мета *" data-testid="issuePurpose" />
+          <q-input data-guide-id="patharchive-due" v-model="issue.dueBack" dense outlined type="date" label="Плановий строк повернення" stack-label data-testid="issueDue" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Видати" :disable="!issueValid" data-testid="issueOk" @click="doIssue" />
+          <q-btn data-guide-id="patharchive-issue" unelevated color="primary" label="Видати" :disable="!issueValid" data-testid="issueOk" @click="doIssue" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -58,12 +58,12 @@
       <q-card style="min-width: 400px" data-testid="archivePlaceDialog">
         <q-card-section class="text-h6">Місце зберігання {{ placeRow && placeRow.kind === 'CYTO' ? 'препарата' : 'блока' }} {{ placeRow && placeRow.code }} ({{ placeRow && placeRow.caseNo }})</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="place.roomId" dense outlined clearable emit-value map-options :options="roomOptions" label="Приміщення" data-testid="placeRoom" />
-          <q-input v-model="place.location" dense outlined autofocus label="Шафа / полиця / комірка" hint="Наприклад, шафа 2, полиця 2, комірка 0001" data-testid="placeLocation" @keyup.enter="doPlace" />
+          <q-select data-guide-id="patharchive-room" v-model="place.roomId" dense outlined clearable emit-value map-options :options="roomOptions" label="Приміщення" data-testid="placeRoom" />
+          <q-input data-guide-id="patharchive-location" v-model="place.location" dense outlined autofocus label="Шафа / полиця / комірка" hint="Наприклад, шафа 2, полиця 2, комірка 0001" data-testid="placeLocation" @keyup.enter="doPlace" />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn unelevated color="primary" label="Зберегти" data-testid="placeOk" @click="doPlace" />
+          <q-btn data-guide-id="patharchive-place-ok" unelevated color="primary" label="Зберегти" data-testid="placeOk" @click="doPlace" />
         </q-card-actions>
       </q-card>
     </q-dialog>

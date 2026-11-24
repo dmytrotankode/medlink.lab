@@ -2,7 +2,7 @@
   <div class="journal-page" data-testid="journalPage">
     <page-header title="Журнал відділення" icon="fas fa-book" subtitle="Журнальні номери по підрозділу за дату: номер, денний №, замовлення, пацієнт, проба, тести, статус" :breadcrumbs="[{ label: 'Підрозділи лабораторії', to: { name: 'lab-sections' } }, { label: 'Журнал' }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-      <q-btn outline dense color="primary" icon="print" label="Друк журналу" :disable="!rows.length" @click="print" />
+      <q-btn data-guide-id="sectionjournal-dj-print" outline dense color="primary" icon="print" label="Друк журналу" :disable="!rows.length" @click="print" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -10,8 +10,8 @@
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
       <div class="col-12 col-md-4"><q-select v-model="sectionId" dense outlined label="Підрозділ" :options="sectionOptions" emit-value map-options data-testid="journalSection" @input="load" /></div>
       <div class="col-6 col-md-2"><q-input v-model="date" dense outlined type="date" stack-label label="Дата" data-testid="journalDate" @input="load" /></div>
-      <div class="col-6 col-md-2 row q-gutter-xs"><q-btn dense flat icon="chevron_left" @click="shift(-1)" /><q-btn dense flat label="Сьогодні" @click="date = today(); load()" /><q-btn dense flat icon="chevron_right" @click="shift(1)" /></div>
-      <div class="col-12 col-md-4"><q-input v-model="search" dense outlined clearable placeholder="Пошук: номер, пацієнт, штрихкод"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
+      <div class="col-6 col-md-2 row q-gutter-xs"><q-btn dense flat icon="chevron_left" @click="shift(-1)" /><q-btn data-guide-id="sectionjournal-dj-today" dense flat label="Сьогодні" @click="date = today(); load()" /><q-btn dense flat icon="chevron_right" @click="shift(1)" /></div>
+      <div class="col-12 col-md-4"><q-input data-guide-id="sectionjournal-dj-search" v-model="search" dense outlined clearable placeholder="Пошук: номер, пацієнт, штрихкод"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
     </div>
 
     <div class="medlink-card" id="journalPrintArea">

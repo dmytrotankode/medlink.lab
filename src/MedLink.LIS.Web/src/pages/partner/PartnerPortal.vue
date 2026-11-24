@@ -7,31 +7,31 @@
         <div class="text-caption text-grey-7">MedLink LIS · результати лабораторії</div>
       </div>
       <q-space />
-      <q-btn v-if="me" flat no-caps icon="logout" label="Вийти" @click="logout" />
+      <q-btn data-guide-id="partner-logout-btn" v-if="me" flat no-caps icon="logout" label="Вийти" @click="logout" />
     </div>
 
     <div v-if="!me" class="medlink-card q-pa-lg q-mx-auto" style="max-width: 480px">
       <div class="text-subtitle1 q-mb-sm">Введіть ключ доступу, який видала лабораторія</div>
-      <q-input v-model="key" outlined type="password" label="Ключ доступу" data-testid="partnerKey" @keyup.enter="login" />
+      <q-input data-guide-id="partner-login-key-input" v-model="key" outlined type="password" label="Ключ доступу" data-testid="partnerKey" @keyup.enter="login" />
       <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
-      <q-btn color="primary" class="full-width q-mt-md" icon="login" label="Увійти" :disable="!key" :loading="busy" data-testid="partnerLogin" @click="login" />
+      <q-btn data-guide-id="partner-login-btn" color="primary" class="full-width q-mt-md" icon="login" label="Увійти" :disable="!key" :loading="busy" data-testid="partnerLogin" @click="login" />
     </div>
 
     <template v-else>
       <q-tabs v-model="tab" dense align="left" class="text-primary q-mb-sm" active-color="primary" indicator-color="primary">
-        <q-tab name="orders" label="Замовлення" />
-        <q-tab name="critical" :label="'Критичні значення' + (critical.length ? ' (' + critical.length + ')' : '')" />
-        <q-tab v-if="me.canCreateOrders" name="new" label="Нове замовлення" data-testid="partnerTabNew" />
-        <q-tab v-if="me.canSeeInvoices" name="invoices" label="Акти й рахунки" />
+        <q-tab data-guide-id="partner-tab-orders" name="orders" label="Замовлення" />
+        <q-tab data-guide-id="partner-tab-critical" name="critical" :label="'Критичні значення' + (critical.length ? ' (' + critical.length + ')' : '')" />
+        <q-tab data-guide-id="partner-tab-new" v-if="me.canCreateOrders" name="new" label="Нове замовлення" data-testid="partnerTabNew" />
+        <q-tab data-guide-id="partner-tab-invoices" v-if="me.canSeeInvoices" name="invoices" label="Акти й рахунки" />
       </q-tabs>
       <div v-if="error" class="text-negative q-mb-sm">{{ error }}</div>
 
       <div v-show="tab === 'orders'">
         <div class="row q-col-gutter-sm q-mb-sm">
-          <div class="col-12 col-md-4"><q-input v-model="search" outlined dense clearable label="ПІБ, номер замовлення або направлення" @keyup.enter="loadOrders" @clear="loadOrders" /></div>
+          <div class="col-12 col-md-4"><q-input data-guide-id="partner-orders-search" v-model="search" outlined dense clearable label="ПІБ, номер замовлення або направлення" @keyup.enter="loadOrders" @clear="loadOrders" /></div>
           <div class="col-auto"><q-btn color="primary" icon="search" label="Знайти" @click="loadOrders" /></div>
         </div>
-        <q-table data-testid="partnerOrders" :data="orders" :columns="columns" row-key="id" dense flat bordered :loading="busy" :pagination="{ rowsPerPage: 25 }" no-data-label="Замовлень немає" @row-click="(e, row) => openOrder(row)">
+        <q-table data-guide-id="partner-orders-table" data-testid="partnerOrders" :data="orders" :columns="columns" row-key="id" dense flat bordered :loading="busy" :pagination="{ rowsPerPage: 25 }" no-data-label="Замовлень немає" @row-click="(e, row) => openOrder(row)">
           <template v-slot:body-cell-flags="p">
             <q-td :props="p"><q-icon v-if="p.row.hasCritical" name="warning" color="negative"><q-tooltip>Є критичне значення</q-tooltip></q-icon><q-badge v-if="p.row.isUrgentCito" color="red" label="CITO" class="q-ml-xs" /></q-td>
           </template>
@@ -51,7 +51,7 @@
 
       <div v-show="tab === 'new'" v-if="me.canCreateOrders" class="medlink-card q-pa-md" style="max-width: 760px">
         <div class="row q-col-gutter-sm">
-          <div class="col-12 col-md-4"><q-input v-model="form.lastName" outlined dense label="Прізвище *" data-testid="partnerLastName" /></div>
+          <div class="col-12 col-md-4"><q-input data-guide-id="partner-new-lastname" v-model="form.lastName" outlined dense label="Прізвище *" data-testid="partnerLastName" /></div>
           <div class="col-12 col-md-4"><q-input v-model="form.firstName" outlined dense label="Ім'я *" data-testid="partnerFirstName" /></div>
           <div class="col-12 col-md-4"><q-input v-model="form.middleName" outlined dense label="По батькові" /></div>
           <div class="col-6 col-md-4"><q-input v-model="form.birthDate" type="date" outlined dense label="Дата народження *" stack-label data-testid="partnerBirthDate" /></div>
@@ -59,14 +59,14 @@
           <div class="col-12 col-md-4"><q-input v-model="form.phone" outlined dense label="Телефон" /></div>
           <div class="col-6"><q-input v-model="form.clinicNumber" outlined dense label="Номер направлення в клініці" /></div>
           <div class="col-6"><q-input v-model="form.doctorName" outlined dense label="Лікар клініки" /></div>
-          <div class="col-12"><q-select v-model="form.codes" :options="catalogOptions" emit-value map-options multiple use-chips use-input outlined dense label="Дослідження *" data-testid="partnerCodes" @filter="filterCatalog" /></div>
+          <div class="col-12"><q-select data-guide-id="partner-new-codes-select" v-model="form.codes" :options="catalogOptions" emit-value map-options multiple use-chips use-input outlined dense label="Дослідження *" data-testid="partnerCodes" @filter="filterCatalog" /></div>
           <div class="col-12"><q-toggle v-model="form.isCito" label="CITO (терміново)" /></div>
         </div>
-        <q-btn color="primary" icon="send" label="Створити замовлення" class="q-mt-md" :loading="busy" data-testid="partnerCreate" @click="createOrder" />
+        <q-btn data-guide-id="partner-new-save-btn" color="primary" icon="send" label="Створити замовлення" class="q-mt-md" :loading="busy" data-testid="partnerCreate" @click="createOrder" />
       </div>
 
       <div v-show="tab === 'invoices'" v-if="me.canSeeInvoices">
-        <q-list bordered separator>
+        <q-list data-guide-id="partner-critical-list" bordered separator>
           <q-item v-for="i in invoices" :key="i.id" clickable @click="openInvoice(i)">
             <q-item-section><q-item-label>{{ i.number }} · {{ i.amount }} грн</q-item-label><q-item-label caption>{{ fmt(i.issuedAt) }} · {{ i.status }}</q-item-label></q-item-section>
             <q-item-section side><q-icon name="print" /></q-item-section>
@@ -81,8 +81,8 @@
         <q-card-section class="row items-center">
           <div><div class="text-h6">Замовлення {{ order.orderNumber }}</div><div class="text-caption">{{ order.patientName }} <span v-if="order.clinicNumber">· направлення {{ order.clinicNumber }}</span></div></div>
           <q-space />
-          <q-btn v-if="me && me.canPrintLabels" flat color="primary" icon="qr_code" label="Етикетки" @click="loadLabels" />
-          <q-btn flat color="primary" icon="picture_as_pdf" label="Бланк" @click="openReport" />
+          <q-btn data-guide-id="partner-order-labels-btn" v-if="me && me.canPrintLabels" flat color="primary" icon="qr_code" label="Етикетки" @click="loadLabels" />
+          <q-btn data-guide-id="partner-order-report-btn" flat color="primary" icon="picture_as_pdf" label="Бланк" @click="openReport" />
         </q-card-section>
         <q-card-section>
           <q-markup-table dense flat bordered>

@@ -25,7 +25,6 @@ public sealed class EhealthOperationFlags
 public sealed class EhealthProxyOptions
 {
     public string? BaseUrl { get; set; }
-    public string? ClientId { get; set; }
     public string Role { get; set; } = "DOCTOR";
     public string? AuthPortalUrl { get; set; }
     public string? RedirectUri { get; set; }
@@ -37,7 +36,6 @@ public sealed class EhealthProxyOptions
 public sealed class EhealthMedLinkSdkOptions
 {
     public string? BaseUrl { get; set; }
-    public string? ClientId { get; set; }
     public string? UserId { get; set; }
     public EhealthOperationFlags Operations { get; set; } = new();
 }
@@ -102,7 +100,6 @@ public sealed class EhealthOptions
     public EhealthProxyOptions Proxy { get; set; } = new();
     public int PageSize { get; set; } = 50;
 
-    public string? LegalEntityId { get; set; }
     public string? DivisionId { get; set; }
     public string? DefaultEmployeeId { get; set; }
     public string DiagnosticReportCategoryCode { get; set; } = "laboratory_procedure";
@@ -136,15 +133,6 @@ public sealed class EhealthOptions
     public string ModeName => IsLive ? "LIVE" : IsProxy ? "PROXY" : IsSdk ? "MEDLINK" : IsReplay ? "REPLAY" : "MOCK";
 
     public EhealthOperationFlags Operations => IsSdk ? MedLink.Operations : IsProxy ? Proxy.Operations : Live.Operations;
-
-    public string? ClientIdValue
-    {
-        get
-        {
-            var own = IsSdk ? MedLink.ClientId : Proxy.ClientId;
-            return !string.IsNullOrWhiteSpace(own) ? own : !string.IsNullOrWhiteSpace(LegalEntityId) ? LegalEntityId : null;
-        }
-    }
 
     public string? ServiceUserIdValue => IsSdk ? MedLink.UserId : Proxy.ServiceUserId;
 

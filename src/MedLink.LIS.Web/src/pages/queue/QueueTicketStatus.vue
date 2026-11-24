@@ -3,7 +3,7 @@
     <div class="text-h6 text-grey-8">Мій талон</div>
     <api-error-banner v-if="apiError" :message="apiError" @retry="load" />
     <template v-if="t">
-      <div class="text-h2 text-weight-bold q-my-md" data-testid="queueTicketNumber">{{ t.number }}</div>
+      <div data-guide-id="queue-ticket-number-view" class="text-h2 text-weight-bold q-my-md" data-testid="queueTicketNumber">{{ t.number }}</div>
       <div class="text-subtitle1">{{ t.serviceName }}</div>
       <q-chip :color="t.status === 'CALLED' ? 'positive' : 'blue-1'" :text-color="t.status === 'CALLED' ? 'white' : 'primary'" class="text-subtitle1 q-mt-md">{{ t.statusLabel }}</q-chip>
       <div v-if="t.status === 'CALLED'" class="text-h5 q-mt-md">Проходьте: <b>{{ t.roomName }}</b></div>

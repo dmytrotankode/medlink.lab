@@ -29,6 +29,7 @@ public static class EhealthServiceCollectionExtensions
         s.AddSingleton<IEhealthTokenProvider, StaticEhealthTokenProvider>();
         s.AddSingleton<IEhealthExchangeLog, DbEhealthExchangeLog>();
         s.AddSingleton<EhealthIdentity>();
+        s.AddScoped<IEhealthTenantIdentity, EhealthTenantIdentity>();
         s.AddScoped<EhealthClient>();
         s.AddScoped<MedLinkEhealthGateway>();
         s.AddScoped<IEhealthGateway>(sp => sp.GetRequiredService<EhealthOptions>().IsSdk ? sp.GetRequiredService<MedLinkEhealthGateway>() : sp.GetRequiredService<EhealthClient>());

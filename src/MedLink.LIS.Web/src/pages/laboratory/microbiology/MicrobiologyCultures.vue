@@ -8,12 +8,12 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-      <div class="col-12 col-md-4"><q-input v-model="search" dense outlined clearable placeholder="Пацієнт, штрихкод, локус, мікроорганізм" @keyup.enter="load" @clear="load"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
-      <div class="col-6 col-md-3"><q-select v-model="status" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="load" /></div>
+      <div class="col-12 col-md-4"><q-input data-guide-id="microbiology-search" v-model="search" dense outlined clearable placeholder="Пацієнт, штрихкод, локус, мікроорганізм" @keyup.enter="load" @clear="load"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
+      <div class="col-6 col-md-3"><q-select data-guide-id="microbiology-status-title" v-model="status" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="load" /></div>
     </div>
 
     <div class="medlink-card">
-      <q-table :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Посівів немає" data-testid="culturesTable" @row-click="(e, row) => open(row)" class="cursor-pointer">
+      <q-table data-guide-id="microbiology-cultures-table" :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Посівів немає" data-testid="culturesTable" @row-click="(e, row) => open(row)" class="cursor-pointer">
         <template v-slot:body-cell-status="props"><q-td :props="props"><status-chip :value="props.row.status" type="culture" /></q-td></template>
         <template v-slot:body-cell-growth="props"><q-td :props="props"><q-badge v-if="props.row.hasGrowth" color="deep-orange-6" label="ріст" /><q-badge v-else-if="props.row.status === 'NO_GROWTH'" color="positive" label="немає" /><span v-else class="text-grey-5">—</span></q-td></template>
         <template v-slot:body-cell-isolates="props"><q-td :props="props"><q-chip v-for="iso in (props.row.isolates || [])" :key="iso.id" dense size="sm" color="purple-1" text-color="purple-9">{{ iso.organismName || iso.organism }}<q-badge v-for="ph in (iso.phenotypes || [])" :key="ph" color="negative" :label="ph" class="q-ml-xs" /></q-chip><span v-if="!(props.row.isolates || []).length" class="text-grey-5">—</span></q-td></template>

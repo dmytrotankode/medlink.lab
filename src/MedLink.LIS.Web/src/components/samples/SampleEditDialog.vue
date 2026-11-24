@@ -9,16 +9,16 @@
       </q-card-section>
       <q-card-section class="q-gutter-y-sm">
         <div class="row q-col-gutter-sm">
-          <div class="col-6"><q-select v-model="form.tubeTypeId" outlined dense label="Тип пробірки" :options="tubeOptions" emit-value map-options /></div>
+          <div class="col-6"><q-select data-guide-id="phlebotomy-smp-tube" v-model="form.tubeTypeId" outlined dense label="Тип пробірки" :options="tubeOptions" emit-value map-options /></div>
           <div class="col-6"><q-select v-model="form.biomaterialTypeId" outlined dense label="Біоматеріал" :options="bioOptions" emit-value map-options /></div>
         </div>
         <div class="row q-col-gutter-sm text-caption text-grey-8">
           <div class="col-6">Статус: <status-chip :value="sample.status" type="sample" /></div>
           <div class="col-6">Забрано: {{ sample.collectedAt | datetime }} · Прийнято: {{ sample.receivedAt | datetime }}</div>
         </div>
-        <div class="section-title">Якість матеріалу</div>
+        <div data-guide-id="phlebotomy-smp-quality" class="section-title">Якість матеріалу</div>
         <div class="row q-gutter-sm">
-          <q-checkbox v-model="form.isHemolyzed" label="Гемоліз" />
+          <q-checkbox data-guide-id="order-rcv-hemolysis" v-model="form.isHemolyzed" label="Гемоліз" />
           <q-checkbox v-model="form.isLipemic" label="Ліпемія" />
           <q-checkbox v-model="form.isIcteric" label="Іктеричність" />
           <q-checkbox v-model="form.isClotted" label="Згусток" />
@@ -31,7 +31,7 @@
         <q-btn flat color="primary" icon="print" label="Друк етикетки" :disable="!sample.barcode" @click="printSampleLabel(sample.barcode)" />
         <q-space />
         <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="primary" icon="save" label="Зберегти" :loading="saving" @click="save" />
+        <q-btn data-guide-id="phlebotomy-smp-save" color="primary" icon="save" label="Зберегти" :loading="saving" @click="save" />
       </q-card-actions>
     </q-card>
   </q-dialog>

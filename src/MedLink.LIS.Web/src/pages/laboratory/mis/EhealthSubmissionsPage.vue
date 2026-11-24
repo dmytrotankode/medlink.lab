@@ -11,14 +11,14 @@
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
-    <div v-if="canQueue && queue" class="medlink-card q-pa-sm q-mb-sm" data-testid="ehealthSignQueue">
+    <div data-guide-id="ehealth-sign-queue" v-if="canQueue && queue" class="medlink-card q-pa-sm q-mb-sm" data-testid="ehealthSignQueue">
       <div class="row items-center q-mb-xs">
         <div class="col text-subtitle2">
           Черга підпису
           <q-badge color="primary" :label="queue.total" class="q-ml-xs" data-testid="ehealthQueueTotal" />
           <span class="text-caption text-grey-7 q-ml-sm">виконані замовлення з кодом ЄСОЗ, ще не відправлені</span>
         </div>
-        <q-btn v-if="queue.serverSideSigning && canSignBatch" color="primary" unelevated dense icon="draw" label="Підписати й відправити вибрані" :disable="!queueSelected.length" :loading="signing" data-testid="ehealthSignBatch" @click="signBatch">
+        <q-btn data-guide-id="ehealth-sign-batch" v-if="queue.serverSideSigning && canSignBatch" color="primary" unelevated dense icon="draw" label="Підписати й відправити вибрані" :disable="!queueSelected.length" :loading="signing" data-testid="ehealthSignBatch" @click="signBatch">
           <q-tooltip>Підписує вибрані замовлення і ставить їх у чергу відправки (до {{ queue.batchLimit }} за раз)</q-tooltip>
         </q-btn>
       </div>
@@ -36,7 +36,7 @@
 
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center" data-testid="ehealthFilters">
       <div class="col-12 col-md-3">
-        <q-select v-model="filters.status" dense outlined clearable emit-value map-options :options="statusOptions" label="Статус" data-testid="ehealthStatusFilter" />
+        <q-select data-guide-id="ehealth-status" v-model="filters.status" dense outlined clearable emit-value map-options :options="statusOptions" label="Статус" data-testid="ehealthStatusFilter" />
       </div>
       <div class="col-6 col-md-2"><q-input v-model="filters.from" dense outlined type="date" stack-label label="Дата з" data-testid="ehealthDateFrom" /></div>
       <div class="col-6 col-md-2"><q-input v-model="filters.to" dense outlined type="date" stack-label label="Дата по" data-testid="ehealthDateTo" /></div>
@@ -48,7 +48,7 @@
     </div>
 
     <div class="medlink-card">
-      <q-table :data="rows" :columns="columns" row-key="key" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" no-data-label="Задач немає" data-testid="ehealthTable">
+      <q-table data-guide-id="ehealth-table" :data="rows" :columns="columns" row-key="key" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" no-data-label="Задач немає" data-testid="ehealthTable">
         <template v-slot:body-cell-order="props">
           <q-td :props="props">
             <router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary" :data-testid="`ehealthOrderLink-${props.row.key}`">{{ props.row.orderNumber }}</router-link>
@@ -56,17 +56,17 @@
         </template>
         <template v-slot:body-cell-status="props">
           <q-td :props="props">
-            <q-badge :color="color(props.row.status)" :label="props.row.statusLabel" :data-testid="`ehealthStatus-${props.row.key}`" />
+            <q-badge data-guide-id="ehealth-status-badge" :color="color(props.row.status)" :label="props.row.statusLabel" :data-testid="`ehealthStatus-${props.row.key}`" />
           </q-td>
         </template>
         <template v-slot:body-cell-error="props">
-          <q-td :props="props" class="text-negative text-caption" style="max-width: 360px; white-space: normal" :data-testid="`ehealthError-${props.row.key}`">{{ props.row.lastError }}</q-td>
+          <q-td data-guide-id="ehealth-error-col" :props="props" class="text-negative text-caption" style="max-width: 360px; white-space: normal" :data-testid="`ehealthError-${props.row.key}`">{{ props.row.lastError }}</q-td>
         </template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right">
-            <q-btn v-if="props.row.canRetry && canRetryTask" flat dense size="sm" color="primary" icon="replay" label="Повторити" :data-testid="`ehealthRetry-${props.row.key}`" @click="retry(props.row)" />
-            <q-btn v-if="props.row.canCancel && canCancelTask" flat dense size="sm" color="negative" icon="close" label="Скасувати" :data-testid="`ehealthCancel-${props.row.key}`" @click="cancel(props.row)" />
-            <q-btn v-if="props.row.notSent && canSubmit" flat dense size="sm" color="primary" icon="draw" label="Підписати в картці" :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" :data-testid="`ehealthOpen-${props.row.key}`">
+            <q-btn data-guide-id="ehealth-retry" v-if="props.row.canRetry && canRetryTask" flat dense size="sm" color="primary" icon="replay" label="Повторити" :data-testid="`ehealthRetry-${props.row.key}`" @click="retry(props.row)" />
+            <q-btn data-guide-id="ehealth-cancel" v-if="props.row.canCancel && canCancelTask" flat dense size="sm" color="negative" icon="close" label="Скасувати" :data-testid="`ehealthCancel-${props.row.key}`" @click="cancel(props.row)" />
+            <q-btn data-guide-id="ehealth-sign" v-if="props.row.notSent && canSubmit" flat dense size="sm" color="primary" icon="draw" label="Підписати в картці" :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" :data-testid="`ehealthOpen-${props.row.key}`">
               <q-tooltip>Відкрити направлення {{ props.row.orderNumber }} для підпису й відправки</q-tooltip>
             </q-btn>
             <span v-else-if="props.row.notSent" class="text-caption text-grey-6">Підпис — лікар-лаборант</span>

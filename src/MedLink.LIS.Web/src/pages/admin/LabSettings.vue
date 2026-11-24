@@ -2,7 +2,7 @@
   <div class="settings-page" data-testid="settingsPage">
     <page-header title="Налаштування лабораторії" icon="fas fa-cog" subtitle="Реквізити, логотип, нумератори, принтер етикеток, бланки, телефон паніки, retention" :breadcrumbs="[{ label: 'Адміністрування' }, { label: 'Налаштування' }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-      <q-btn unelevated dense color="primary" icon="save" label="Зберегти" :loading="saving" data-testid="settingsSave" @click="save" />
+      <q-btn data-guide-id="settings-save" unelevated dense color="primary" icon="save" label="Зберегти" :loading="saving" data-testid="settingsSave" @click="save" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -20,7 +20,7 @@
             <div class="col-6"><q-input v-model="form.email" outlined dense label="E-mail" /></div>
             <div class="col-6"><q-input v-model="form.directorName" outlined dense label="Керівник / завідувач" /></div>
             <div class="col-6"><q-input v-model="form.workingHours" outlined dense label="Графік роботи" /></div>
-            <div class="col-12"><q-input v-model="form.panicPhone" outlined dense label="Телефон для панічних сповіщень (черговий лікар)" data-testid="panicPhone"><template v-slot:prepend><q-icon name="call" color="negative" /></template></q-input></div>
+            <div data-testid="settingsPanicPhone" class="col-12"><q-input v-model="form.panicPhone" outlined dense label="Телефон для панічних сповіщень (черговий лікар)" data-testid="panicPhone"><template v-slot:prepend><q-icon name="call" color="negative" /></template></q-input></div>
             <div class="col-12 col-md-8"><q-toggle v-model="form.blockOnExpiredCalibration" color="warning" label="Забороняти введення та верифікацію результатів при простроченому калібруванні приладу" data-testid="settingsBlockCalibration" /><div class="text-caption text-grey-7">Якщо вимкнено — лише попередження біля результату, автоверифікація вимикається.</div></div>
             <div class="col-12 col-md-4"><q-input v-model.number="form.calibrationWarnDays" outlined dense type="number" min="0" max="90" label="Нагадувати про калібрування за, діб" data-testid="settingsCalibWarnDays" /></div>
           </div>
@@ -36,7 +36,7 @@
               </div>
             </div>
             <div class="col">
-              <q-file v-model="logoFile" outlined dense label="PNG / SVG / JPG до 300 КБ" accept="image/*" @input="readLogo" />
+              <q-file data-testid="settingsLogoFile" v-model="logoFile" outlined dense label="PNG / SVG / JPG до 300 КБ" accept="image/*" @input="readLogo" />
               <q-btn v-if="form.logoBase64" flat dense color="negative" label="Прибрати" class="q-mt-xs" @click="form.logoBase64 = null" />
             </div>
           </div>
@@ -45,8 +45,8 @@
         <div class="medlink-card q-pa-md q-mb-md">
           <div class="section-title">Нумерація та штрихкоди</div>
           <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-input v-model="form.orderNumberMask" outlined dense label="Маска номера замовлення" hint="{yyMM}-{000000}" /></div>
-            <div class="col-6"><q-input v-model="form.barcodePrefix" outlined dense label="Префікс штрихкоду" /></div>
+            <div class="col-6"><q-input data-guide-id="settings-mask" v-model="form.orderNumberMask" outlined dense label="Маска номера замовлення" hint="{yyMM}-{000000}" /></div>
+            <div class="col-6"><q-input data-guide-id="settings-prefix" v-model="form.barcodePrefix" outlined dense label="Префікс штрихкоду" /></div>
             <div class="col-6">
               <q-select v-model="form.barcodeSymbology" :options="symbologyOptions" emit-value map-options outlined dense label="Символіка штрихкоду проб" hint="Code128 (10 знаків mod-10) — стандарт" />
             </div>
@@ -62,7 +62,7 @@
                 <tr v-for="(v, k) in numeratorRows" :key="k"><td>{{ k }}</td><td class="text-center"><q-input v-model.number="numeratorRows[k]" dense borderless type="number" input-class="text-center" /></td></tr>
               </tbody>
             </q-markup-table>
-            <q-btn flat dense color="primary" label="Зберегти нумератори" class="q-mt-xs" @click="saveNumerators" />
+            <q-btn data-guide-id="settings-numsave" flat dense color="primary" label="Зберегти нумератори" class="q-mt-xs" @click="saveNumerators" />
           </div>
         </div>
 
@@ -70,48 +70,48 @@
           <div class="section-title">Модулі</div>
           <div class="row q-col-gutter-sm">
             <div class="col-12 col-md-8">
-              <q-select v-model="clinicProfileCode" :options="clinicProfiles" option-value="code" option-label="caption" emit-value map-options outlined dense label="Профіль налаштувань (набір правил однією дією)" data-testid="settingsProfile">
+              <q-select data-guide-id="settings-clinic-profile-select" v-model="clinicProfileCode" :options="clinicProfiles" option-value="code" option-label="caption" emit-value map-options outlined dense label="Профіль налаштувань (набір правил однією дією)" data-testid="settingsProfile">
                 <template v-slot:option="scope">
                   <q-item v-bind="scope.itemProps" v-on="scope.itemEvents"><q-item-section><q-item-label>{{ scope.opt.caption }}</q-item-label><q-item-label caption>{{ scope.opt.description }}</q-item-label></q-item-section></q-item>
                 </template>
               </q-select>
             </div>
-            <div class="col-12 col-md-4"><q-btn outline color="primary" icon="playlist_add_check" label="Застосувати профіль" class="full-width" :disable="!clinicProfileCode" :loading="applying" data-testid="settingsProfileApply" @click="applyProfile" /></div>
+            <div class="col-12 col-md-4"><q-btn data-guide-id="settings-clinic-profile-apply" outline color="primary" icon="playlist_add_check" label="Застосувати профіль" class="full-width" :disable="!clinicProfileCode" :loading="applying" data-testid="settingsProfileApply" @click="applyProfile" /></div>
             <div v-if="form.clinicProfile" class="col-12 text-caption text-grey-7">Останній застосований профіль: <b>{{ clinicProfileCaption(form.clinicProfile) }}</b>. Окремі правила нижче можна змінити й зберегти.</div>
-            <div class="col-12"><q-toggle v-model="form.simplifiedProcess" color="primary" label="Спрощений процес: без забору, тари та приймання" data-testid="settingsSimplifiedProcess" /><div class="text-caption text-grey-7">Нові замовлення одразу вважаються прийнятими в лабораторії (штрихкод уже є на пробі). Для клінік, де забір окремо не ведеться.</div></div>
-            <div class="col-12"><q-select v-model="form.resultPublishOn" outlined dense emit-value map-options :options="publishOptions" label="Коли відкривати результат пацієнту (кабінет і сповіщення)" data-testid="settingsResultPublishOn" /><div class="text-caption text-grey-7">«Виконано» — одразу після видачі замовлення. «Підписано» — лише після підпису звіту КЕП (замовлення без коду ЄСОЗ відкриваються при видачі).</div></div>
-            <div class="col-12"><q-toggle v-model="form.acceptLongBarcodes" color="primary" label="Приймати довгий штрихкод (12 цифр)" data-testid="settingsLongBarcode" /><div class="text-caption text-grey-7">Увімкнено — 12-значний штрихкод із приладу (напр. що починається з 200) береться повністю, без обрізання до 8 знаків. Налаштування передається коннектору разом із конфігурацією.</div></div>
-            <div class="col-12 col-md-6"><q-input v-model.number="form.resultAcceptWindowDays" outlined dense type="number" min="0" max="365" label="Вікно прийому результатів приладу, діб" hint="0 — без обмеження. Результат до старішого замовлення потрапляє в «Незіставлені»" data-testid="settingsResultWindow" /></div>
-            <div class="col-12 col-md-6"><q-toggle v-model="form.lockClosedOrders" color="primary" label="Заборона запису в закриті замовлення" data-testid="settingsLockClosed" /><div class="text-caption text-grey-7">Видане замовлення не повертається в роботу, результати приладу в нього не пишуться.</div></div>
-            <div class="col-12"><q-toggle v-model="form.requireDoctorVerification" color="primary" label="Підтвердження лікарем — окремий крок" data-testid="settingsDoctorStep" /><div class="text-caption text-grey-7">Вимкнено — результат підтверджує й лаборант, окремого кроку лікаря-лаборанта немає (затвердження — підписом КЕП).</div></div>
-            <div class="col-12"><q-toggle v-model="form.reagentWriteOff" color="primary" :disable="!form.moduleReagents" label="Автосписання реагентів за результатами приладу" data-testid="settingsReagentWriteOff" /><div class="text-caption text-grey-7">Типово вимкнено. Діє лише з увімкненим модулем «Реагенти».</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-simplified-process" v-model="form.simplifiedProcess" color="primary" label="Спрощений процес: без забору, тари та приймання" data-testid="settingsSimplifiedProcess" /><div class="text-caption text-grey-7">Нові замовлення одразу вважаються прийнятими в лабораторії (штрихкод уже є на пробі). Для клінік, де забір окремо не ведеться.</div></div>
+            <div class="col-12"><q-select data-guide-id="settings-result-publish-select" v-model="form.resultPublishOn" outlined dense emit-value map-options :options="publishOptions" label="Коли відкривати результат пацієнту (кабінет і сповіщення)" data-testid="settingsResultPublishOn" /><div class="text-caption text-grey-7">«Виконано» — одразу після видачі замовлення. «Підписано» — лише після підпису звіту КЕП (замовлення без коду ЄСОЗ відкриваються при видачі).</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-long-barcode-toggle" v-model="form.acceptLongBarcodes" color="primary" label="Приймати довгий штрихкод (12 цифр)" data-testid="settingsLongBarcode" /><div class="text-caption text-grey-7">Увімкнено — 12-значний штрихкод із приладу (напр. що починається з 200) береться повністю, без обрізання до 8 знаків. Налаштування передається коннектору разом із конфігурацією.</div></div>
+            <div class="col-12 col-md-6"><q-input data-guide-id="settings-result-window-input" v-model.number="form.resultAcceptWindowDays" outlined dense type="number" min="0" max="365" label="Вікно прийому результатів приладу, діб" hint="0 — без обмеження. Результат до старішого замовлення потрапляє в «Незіставлені»" data-testid="settingsResultWindow" /></div>
+            <div class="col-12 col-md-6"><q-toggle data-guide-id="settings-closed-lock-toggle" v-model="form.lockClosedOrders" color="primary" label="Заборона запису в закриті замовлення" data-testid="settingsLockClosed" /><div class="text-caption text-grey-7">Видане замовлення не повертається в роботу, результати приладу в нього не пишуться.</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-doctor-step-toggle" v-model="form.requireDoctorVerification" color="primary" label="Підтвердження лікарем — окремий крок" data-testid="settingsDoctorStep" /><div class="text-caption text-grey-7">Вимкнено — результат підтверджує й лаборант, окремого кроку лікаря-лаборанта немає (затвердження — підписом КЕП).</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-reagent-writeoff-toggle" v-model="form.reagentWriteOff" color="primary" :disable="!form.moduleReagents" label="Автосписання реагентів за результатами приладу" data-testid="settingsReagentWriteOff" /><div class="text-caption text-grey-7">Типово вимкнено. Діє лише з увімкненим модулем «Реагенти».</div></div>
             <div class="col-12 text-caption text-grey-8 q-mt-xs">Критичні результати й допуски персоналу:</div>
-            <div class="col-12"><q-toggle v-model="form.criticalNotifyEnabled" color="negative" label="Сповіщати лікаря-направника про критичний результат (e-mail / SMS) і ескалювати завідувачу" data-testid="settingsCriticalNotify" /><div class="text-caption text-grey-7">Повідомлення йде через чергу «Сповіщення» без значень і назв показників. Якщо дзвінок лікарю не зафіксовано вчасно — повідомлення завідувачу КДЛ.</div></div>
-            <div class="col-12 col-md-4"><q-input v-model.number="form.criticalEscalationMinutes" outlined dense type="number" min="1" max="1440" :disable="!form.criticalNotifyEnabled" label="Ескалація через, хв" hint="Без зафіксованого дзвінка лікарю" data-testid="settingsCriticalMinutes" /></div>
-            <div class="col-12 col-md-8"><q-select v-model="form.criticalEscalationEmployeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="!form.criticalNotifyEnabled" label="Завідувач КДЛ (кому ескалація)" hint="Не обрано — усім адміністраторам лабораторії" data-testid="settingsCriticalHead" /></div>
-            <div class="col-12"><q-select v-model="form.competencyCheckMode" :options="competencyModes" emit-value map-options outlined dense label="Перевірка допусків при верифікації" hint="Допуски ведуться на екрані «Якість і персонал» → «Допуски персоналу»" data-testid="settingsCompetencyMode" /></div>
-            <div class="col-12"><q-toggle v-model="form.requireCollectChecklist" color="primary" label="Чек-лист забору — обов'язковий" data-testid="settingsCollectChecklist" /><div class="text-caption text-grey-7">Вимкнено — забір без чек-листа (як у ХОЦО). Увімкніть для повного процесу.</div></div>
-            <div class="col-12"><q-toggle v-model="form.progressiveRelease" color="primary" label="Поступова видача тестів пацієнту" data-testid="settingsProgressiveRelease" /><div class="text-caption text-grey-7">Вимкнено — пацієнт бачить результат лише при «Виконано» (як у ХОЦО).</div></div>
-            <div class="col-12"><q-toggle v-model="form.conclusionTemplatesEnabled" color="primary" label="Висновок діагностичного звіту: текст, шаблон, вибір показників" data-testid="settingsConclusionTemplates" /><div class="text-caption text-grey-7">Вимкнено — висновок у звіті ЄСОЗ формується лише автоматично з результатів.</div></div>
-            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleQc" color="primary" label="ВКЯ" data-testid="settingsModuleQc" /></div>
-            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleReagents" color="primary" label="Реагенти" data-testid="settingsModuleReagents" /></div>
-            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleBiobank" color="primary" label="Біобанк" data-testid="settingsModuleBiobank" /></div>
-            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleMicrobiology" color="primary" label="Мікробіологія" data-testid="settingsModuleMicrobiology" /></div>
-            <div class="col-12"><q-toggle v-model="form.modulePreanalytics" color="primary" label="Рулонні штрихкоди, схема ідентифікації, маршрути кур'єра" data-testid="settingsModulePreanalytics" /></div>
-            <div class="col-12 col-md-6"><q-select v-model="form.identificationScheme" :options="identificationSchemes" emit-value map-options outlined dense :disable="!form.modulePreanalytics" label="Схема ідентифікації проб" hint="Для схеми із суфіксом потрібен «довгий штрихкод» вище" data-testid="settingsIdScheme" /></div>
-            <div class="col-12 col-md-6"><q-input v-model.number="form.courierMaxTransitMinutes" outlined dense type="number" min="10" max="2880" :disable="!form.modulePreanalytics" label="Допустимий час у дорозі, хв" hint="Для маніфестів без власного маршруту" data-testid="settingsCourierTransit" /></div>
-            <div class="col-12"><q-toggle v-model="form.preprintedBarcodes" color="primary" :disable="!form.modulePreanalytics" label="Режим попередньо надрукованих штрихкодів: забір лише з прив'язаним рулонним кодом" data-testid="settingsPreprinted" /></div>
-            <div class="col-6 col-md-3"><q-toggle v-model="form.modulePathologyExt" color="primary" label="Патоморфологія: розширення" data-testid="settingsModulePathologyExt" /></div>
-            <div class="col-12 col-md-8"><q-select v-model="doubleSignModel" multiple emit-value map-options :options="doubleSignOptions" outlined dense :disable="!form.modulePathologyExt" label="Подвійний підпис патоморфолога для типів справ" hint="Не обрано — справа підписується одним лікарем. Другий підпис ставить інший патоморфолог" data-testid="settingsDoubleSign" /></div>
-            <div class="col-12 col-md-4"><q-toggle v-model="form.moduleQueue" color="primary" label="Електронна черга" data-testid="settingsModuleQueue" /></div>
-            <div class="col-12 col-md-4"><q-toggle v-model="form.moduleDoctorPortal" color="primary" label="Портал лікаря-замовника" data-testid="settingsModuleDoctorPortal" /></div>
-            <div class="col-12 col-md-4"><q-toggle v-model="form.moduleClinicPortal" color="primary" label="Портал клініки-клієнта" data-testid="settingsModuleClinicPortal" /></div>
-            <div class="col-6 col-md-3"><q-toggle v-model="form.moduleFinance" color="primary" label="Фінанси" data-testid="settingsModuleFinance" /></div>
-            <div class="col-12 col-md-4"><q-toggle v-model="form.moduleBloodGroupJournal" color="primary" label="Журнал групи крові і резус" data-testid="settingsModuleBloodGroup" /></div>
-            <div class="col-12 col-md-4"><q-input v-model="form.bloodGroupTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" label="Коди показників групи крові" hint="Через кому; типово BLOOD_ABO" maxlength="256" data-testid="settingsBloodGroupCodes" /></div>
-            <div class="col-12 col-md-4"><q-input v-model="form.rhTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" label="Коди показників резусу" hint="Через кому; типово RH_FACTOR" maxlength="256" data-testid="settingsRhCodes" /></div>
-            <div class="col-12"><q-toggle v-model="form.bloodGroupJournalOnlyVerified" color="primary" :disable="!form.moduleBloodGroupJournal" label="У журнал — лише результати, підтверджені лікарем" data-testid="settingsBloodGroupOnlyVerified" /><div class="text-caption text-grey-7">Вимкнено (типово) — як у ХОЦО: результат потрапляє в журнал одразу при введенні/«Виконано».</div></div>
-            <div class="col-12"><q-input v-model="form.misOpenUrlTemplate" outlined dense clearable label="Посилання «Відкрити в МІС» (шаблон)" hint="https://… з підстановками {patientId}, {orderId}, {visitId}. Порожньо — кнопка в картці замовлення схована; відкривається в новій вкладці" maxlength="512" data-testid="settingsMisOpenUrl" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-critical-notify-toggle" v-model="form.criticalNotifyEnabled" color="negative" label="Сповіщати лікаря-направника про критичний результат (e-mail / SMS) і ескалювати завідувачу" data-testid="settingsCriticalNotify" /><div class="text-caption text-grey-7">Повідомлення йде через чергу «Сповіщення» без значень і назв показників. Якщо дзвінок лікарю не зафіксовано вчасно — повідомлення завідувачу КДЛ.</div></div>
+            <div class="col-12 col-md-4"><q-input data-guide-id="settings-critical-minutes-input" v-model.number="form.criticalEscalationMinutes" outlined dense type="number" min="1" max="1440" :disable="!form.criticalNotifyEnabled" label="Ескалація через, хв" hint="Без зафіксованого дзвінка лікарю" data-testid="settingsCriticalMinutes" /></div>
+            <div class="col-12 col-md-8"><q-select data-guide-id="settings-critical-head-select" v-model="form.criticalEscalationEmployeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="!form.criticalNotifyEnabled" label="Завідувач КДЛ (кому ескалація)" hint="Не обрано — усім адміністраторам лабораторії" data-testid="settingsCriticalHead" /></div>
+            <div class="col-12"><q-select data-guide-id="settings-competency-mode-select" v-model="form.competencyCheckMode" :options="competencyModes" emit-value map-options outlined dense label="Перевірка допусків при верифікації" hint="Допуски ведуться на екрані «Якість і персонал» → «Допуски персоналу»" data-testid="settingsCompetencyMode" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-collect-checklist-toggle" v-model="form.requireCollectChecklist" color="primary" label="Чек-лист забору — обов'язковий" data-testid="settingsCollectChecklist" /><div class="text-caption text-grey-7">Вимкнено — забір без чек-листа (як у ХОЦО). Увімкніть для повного процесу.</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-progressive-release-toggle" v-model="form.progressiveRelease" color="primary" label="Поступова видача тестів пацієнту" data-testid="settingsProgressiveRelease" /><div class="text-caption text-grey-7">Вимкнено — пацієнт бачить результат лише при «Виконано» (як у ХОЦО).</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-conclusion-templates-toggle" v-model="form.conclusionTemplatesEnabled" color="primary" label="Висновок діагностичного звіту: текст, шаблон, вибір показників" data-testid="settingsConclusionTemplates" /><div class="text-caption text-grey-7">Вимкнено — висновок у звіті ЄСОЗ формується лише автоматично з результатів.</div></div>
+            <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-qc-toggle" v-model="form.moduleQc" color="primary" label="ВКЯ" data-testid="settingsModuleQc" /></div>
+            <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-reagents-toggle" v-model="form.moduleReagents" color="primary" label="Реагенти" data-testid="settingsModuleReagents" /></div>
+            <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-biobank-toggle" v-model="form.moduleBiobank" color="primary" label="Біобанк" data-testid="settingsModuleBiobank" /></div>
+            <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-microbiology-toggle" v-model="form.moduleMicrobiology" color="primary" label="Мікробіологія" data-testid="settingsModuleMicrobiology" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-module-preanalytics-toggle" v-model="form.modulePreanalytics" color="primary" label="Рулонні штрихкоди, схема ідентифікації, маршрути кур'єра" data-testid="settingsModulePreanalytics" /></div>
+            <div class="col-12 col-md-6"><q-select data-guide-id="settings-id-scheme-select" v-model="form.identificationScheme" :options="identificationSchemes" emit-value map-options outlined dense :disable="!form.modulePreanalytics" label="Схема ідентифікації проб" hint="Для схеми із суфіксом потрібен «довгий штрихкод» вище" data-testid="settingsIdScheme" /></div>
+            <div class="col-12 col-md-6"><q-input data-guide-id="settings-courier-transit-input" v-model.number="form.courierMaxTransitMinutes" outlined dense type="number" min="10" max="2880" :disable="!form.modulePreanalytics" label="Допустимий час у дорозі, хв" hint="Для маніфестів без власного маршруту" data-testid="settingsCourierTransit" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-preprinted-toggle" v-model="form.preprintedBarcodes" color="primary" :disable="!form.modulePreanalytics" label="Режим попередньо надрукованих штрихкодів: забір лише з прив'язаним рулонним кодом" data-testid="settingsPreprinted" /></div>
+            <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-pathology-ext-toggle" v-model="form.modulePathologyExt" color="primary" label="Патоморфологія: розширення" data-testid="settingsModulePathologyExt" /></div>
+            <div class="col-12 col-md-8"><q-select data-guide-id="settings-double-sign-select" v-model="doubleSignModel" multiple emit-value map-options :options="doubleSignOptions" outlined dense :disable="!form.modulePathologyExt" label="Подвійний підпис патоморфолога для типів справ" hint="Не обрано — справа підписується одним лікарем. Другий підпис ставить інший патоморфолог" data-testid="settingsDoubleSign" /></div>
+            <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-queue-toggle" v-model="form.moduleQueue" color="primary" label="Електронна черга" data-testid="settingsModuleQueue" /></div>
+            <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-doctor-portal-toggle" v-model="form.moduleDoctorPortal" color="primary" label="Портал лікаря-замовника" data-testid="settingsModuleDoctorPortal" /></div>
+            <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-clinic-portal-toggle" v-model="form.moduleClinicPortal" color="primary" label="Портал клініки-клієнта" data-testid="settingsModuleClinicPortal" /></div>
+            <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-finance-toggle" v-model="form.moduleFinance" color="primary" label="Фінанси" data-testid="settingsModuleFinance" /></div>
+            <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-blood-group-toggle" v-model="form.moduleBloodGroupJournal" color="primary" label="Журнал групи крові і резус" data-testid="settingsModuleBloodGroup" /></div>
+            <div class="col-12 col-md-4"><q-input data-guide-id="settings-blood-group-codes" v-model="form.bloodGroupTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" label="Коди показників групи крові" hint="Через кому; типово BLOOD_ABO" maxlength="256" data-testid="settingsBloodGroupCodes" /></div>
+            <div class="col-12 col-md-4"><q-input data-guide-id="settings-rh-codes" v-model="form.rhTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" label="Коди показників резусу" hint="Через кому; типово RH_FACTOR" maxlength="256" data-testid="settingsRhCodes" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-blood-group-verified" v-model="form.bloodGroupJournalOnlyVerified" color="primary" :disable="!form.moduleBloodGroupJournal" label="У журнал — лише результати, підтверджені лікарем" data-testid="settingsBloodGroupOnlyVerified" /><div class="text-caption text-grey-7">Вимкнено (типово) — як у ХОЦО: результат потрапляє в журнал одразу при введенні/«Виконано».</div></div>
+            <div class="col-12"><q-input data-guide-id="settings-mis-open-url" v-model="form.misOpenUrlTemplate" outlined dense clearable label="Посилання «Відкрити в МІС» (шаблон)" hint="https://… з підстановками {patientId}, {orderId}, {visitId}. Порожньо — кнопка в картці замовлення схована; відкривається в новій вкладці" maxlength="512" data-testid="settingsMisOpenUrl" /></div>
           </div>
         </div>
       </div>
@@ -123,7 +123,7 @@
             <q-badge :color="agentOnline === null ? 'grey-5' : (agentOnline ? 'positive' : 'negative')" :label="agentOnline === null ? 'агент: перевірка…' : (agentOnline ? 'агент онлайн' : 'агент не запущено')" />
           </div>
           <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-input v-model="form.labelPrinterHost" outlined dense label="Хост / IP принтера (ZPL raw)" placeholder="192.168.1.50" /></div>
+            <div class="col-6"><q-input data-guide-id="settings-host" v-model="form.labelPrinterHost" outlined dense label="Хост / IP принтера (ZPL raw)" placeholder="192.168.1.50" /></div>
             <div class="col-3"><q-input v-model.number="form.labelPrinterPort" outlined dense type="number" label="Порт" placeholder="9100" /></div>
             <div class="col-3 row items-center"><q-btn outline color="primary" icon="print" label="Тестовий друк" class="full-width" :loading="testing" data-testid="printTest" @click="testPrint" /></div>
             <div class="col-12"><q-input v-model="form.labelPrinterName" outlined dense label="або ім’я системного принтера (Windows), якщо хост не задано" placeholder="Zebra ZD220" /></div>
@@ -159,13 +159,13 @@
         </div>
 
         <div class="medlink-card q-pa-md">
-          <div class="section-title">Поточний контекст</div>
+          <div data-guide-id="settings-ctx" class="section-title">Поточний контекст</div>
           <div class="text-caption">Співробітник профілю: <b>{{ me ? (me.fullName || me.name) : '—' }}</b> · роль {{ roleLabel }} · профіль <b>{{ profileCaption || '—' }}</b> (вхід через сервер ідентифікації, <code>Authorization: Bearer</code>)</div>
           <div class="text-caption q-mt-xs">API: <code>{{ apiBase }}</code> · <a :href="apiBase.replace(/\/api\/v1\/lab$/, '') + '/swagger'" target="_blank" class="text-primary">Swagger</a> · <a :href="apiBase.replace(/\/api\/v1\/lab$/, '') + '/health'" target="_blank" class="text-primary">/health</a></div>
         </div>
 
         <div v-if="canSendMisReferral" class="medlink-card q-pa-md q-mt-md" data-testid="demoTools">
-          <q-toggle v-model="demoTools" color="primary" label="Показувати інструменти демонстрації" @input="saveDemoFlag" />
+          <q-toggle data-guide-id="settings-demo-toggle" v-model="demoTools" color="primary" label="Показувати інструменти демонстрації" @input="saveDemoFlag" />
           <div class="text-caption text-grey-7">Імітація передачі направлення з МІС. У робочих екранах не показується.</div>
           <mis-emulator-panel v-if="demoTools" class="q-mt-md" />
         </div>

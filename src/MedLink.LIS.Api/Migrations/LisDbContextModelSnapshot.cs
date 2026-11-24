@@ -17407,6 +17407,16 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(1)")
                         .HasColumnName("decimal_separator");
 
+                    b.Property<string>("EhealthClientId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_client_id");
+
+                    b.Property<string>("EhealthLegalEntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_legal_entity_id");
+
                     b.Property<string>("ReportDateFormat")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
