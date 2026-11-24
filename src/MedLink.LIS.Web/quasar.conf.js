@@ -17,7 +17,8 @@ module.exports = function (ctx) {
       'fonts',
       'axios',
       'oidc',
-      'components'
+      'components',
+      'guide'
     ],
 
     css: [
@@ -55,7 +56,8 @@ module.exports = function (ctx) {
       extendWebpack (cfg) {
         cfg.resolve.alias = {
           ...cfg.resolve.alias,
-          '@': path.resolve(__dirname, './src')
+          '@': path.resolve(__dirname, './src'),
+          '@guide': path.resolve(__dirname, '../MedLink.Guide.Web/src')
         };
         const CopyWebpackPlugin = require('copy-webpack-plugin');
         cfg.plugins.push(new CopyWebpackPlugin([

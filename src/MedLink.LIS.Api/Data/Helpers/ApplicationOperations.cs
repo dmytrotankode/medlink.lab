@@ -1060,6 +1060,81 @@ public static class ApplicationOperations
     [Display(Name = "Патоморфологія: Зберегти пристрій обробки", Description = "Патоморфологія: Зберегти пристрій обробки")]
     public static readonly string PathologyDeviceEdit = "Патоморфологія: Зберегти пристрій обробки";
 
+    [Display(Name = "Перегляд і відтворення інструкцій", Description = "Перегляд і відтворення інструкцій")]
+    public static readonly string GuideRead = "Перегляд і відтворення інструкцій";
+
+    [Display(Name = "Інструкції: Зберегти прогрес", Description = "Інструкції: Зберегти прогрес")]
+    public static readonly string GuideProgressSave = "Інструкції: Зберегти прогрес";
+
+    [Display(Name = "Інструкції: Повідомити про якір", Description = "Інструкції: Повідомити про якір")]
+    public static readonly string GuideAnchorReport = "Інструкції: Повідомити про якір";
+
+    [Display(Name = "Перегляд конструктора інструкцій", Description = "Перегляд конструктора інструкцій")]
+    public static readonly string GuideEditorRead = "Перегляд конструктора інструкцій";
+
+    [Display(Name = "Конструктор інструкцій: Зберегти застосунок", Description = "Конструктор інструкцій: Зберегти застосунок")]
+    public static readonly string GuideAppSave = "Конструктор інструкцій: Зберегти застосунок";
+
+    [Display(Name = "Конструктор інструкцій: Створити папку", Description = "Конструктор інструкцій: Створити папку")]
+    public static readonly string GuideFolderCreate = "Конструктор інструкцій: Створити папку";
+
+    [Display(Name = "Конструктор інструкцій: Редагувати папку", Description = "Конструктор інструкцій: Редагувати папку")]
+    public static readonly string GuideFolderUpdate = "Конструктор інструкцій: Редагувати папку";
+
+    [Display(Name = "Конструктор інструкцій: Видалити папку", Description = "Конструктор інструкцій: Видалити папку")]
+    public static readonly string GuideFolderDelete = "Конструктор інструкцій: Видалити папку";
+
+    [Display(Name = "Конструктор інструкцій: Перемістити папку", Description = "Конструктор інструкцій: Перемістити папку")]
+    public static readonly string GuideFolderMove = "Конструктор інструкцій: Перемістити папку";
+
+    [Display(Name = "Конструктор інструкцій: Створити інструкцію", Description = "Конструктор інструкцій: Створити інструкцію")]
+    public static readonly string GuideScenarioCreate = "Конструктор інструкцій: Створити інструкцію";
+
+    [Display(Name = "Конструктор інструкцій: Редагувати інструкцію", Description = "Конструктор інструкцій: Редагувати інструкцію")]
+    public static readonly string GuideScenarioUpdate = "Конструктор інструкцій: Редагувати інструкцію";
+
+    [Display(Name = "Конструктор інструкцій: Видалити інструкцію", Description = "Конструктор інструкцій: Видалити інструкцію")]
+    public static readonly string GuideScenarioDelete = "Конструктор інструкцій: Видалити інструкцію";
+
+    [Display(Name = "Конструктор інструкцій: Копіювати інструкцію", Description = "Конструктор інструкцій: Копіювати інструкцію")]
+    public static readonly string GuideScenarioDuplicate = "Конструктор інструкцій: Копіювати інструкцію";
+
+    [Display(Name = "Конструктор інструкцій: Зберегти кроки", Description = "Конструктор інструкцій: Зберегти кроки")]
+    public static readonly string GuideStepsReplace = "Конструктор інструкцій: Зберегти кроки";
+
+    [Display(Name = "Конструктор інструкцій: Зберегти змінні", Description = "Конструктор інструкцій: Зберегти змінні")]
+    public static readonly string GuideVariablesReplace = "Конструктор інструкцій: Зберегти змінні";
+
+    [Display(Name = "Конструктор інструкцій: Опублікувати інструкцію", Description = "Конструктор інструкцій: Опублікувати інструкцію")]
+    public static readonly string GuideScenarioPublish = "Конструктор інструкцій: Опублікувати інструкцію";
+
+    [Display(Name = "Конструктор інструкцій: Зняти інструкцію з публікації", Description = "Конструктор інструкцій: Зняти інструкцію з публікації")]
+    public static readonly string GuideScenarioUnpublish = "Конструктор інструкцій: Зняти інструкцію з публікації";
+
+    [Display(Name = "Конструктор інструкцій: Імпорт", Description = "Конструктор інструкцій: Імпорт")]
+    public static readonly string GuideImport = "Конструктор інструкцій: Імпорт";
+
+    [Display(Name = "Конструктор інструкцій: Створити набір", Description = "Конструктор інструкцій: Створити набір")]
+    public static readonly string GuideSetCreate = "Конструктор інструкцій: Створити набір";
+
+    [Display(Name = "Конструктор інструкцій: Редагувати набір", Description = "Конструктор інструкцій: Редагувати набір")]
+    public static readonly string GuideSetUpdate = "Конструктор інструкцій: Редагувати набір";
+
+    [Display(Name = "Конструктор інструкцій: Видалити набір", Description = "Конструктор інструкцій: Видалити набір")]
+    public static readonly string GuideSetDelete = "Конструктор інструкцій: Видалити набір";
+
+    [Display(Name = "Конструктор інструкцій: Зберегти склад набору", Description = "Конструктор інструкцій: Зберегти склад набору")]
+    public static readonly string GuideSetItemsReplace = "Конструктор інструкцій: Зберегти склад набору";
+
+    [Display(Name = "Конструктор інструкцій: Редагувати якір", Description = "Конструктор інструкцій: Редагувати якір")]
+    public static readonly string GuideAnchorUpdate = "Конструктор інструкцій: Редагувати якір";
+
+    [Display(Name = "Конструктор інструкцій: Прийняти звіт про якір", Description = "Конструктор інструкцій: Прийняти звіт про якір")]
+    public static readonly string GuideAnchorReportAccept = "Конструктор інструкцій: Прийняти звіт про якір";
+
+    [Display(Name = "Конструктор інструкцій: Завантажити медіа", Description = "Конструктор інструкцій: Завантажити медіа")]
+    public static readonly string GuideMediaUpload = "Конструктор інструкцій: Завантажити медіа";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

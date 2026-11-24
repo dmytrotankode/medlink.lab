@@ -4,7 +4,7 @@
       <medlink-shell @logout="logOut" />
       <div class="brand-gradient-line" />
       <q-toolbar class="q-px-sm" style="min-height: 52px">
-        <q-btn flat dense round icon="menu" color="grey-8" aria-label="Меню" @click="toggleDrawer" />
+        <q-btn flat dense round icon="menu" color="grey-8" aria-label="Меню" data-testid="menuToggle" @click="toggleDrawer" />
 
         <router-link :to="{ name: 'lab-dashboard' }" class="row items-center no-wrap q-ml-sm text-dark" style="text-decoration: none">
           <div class="brand-logo-box q-mr-sm">
@@ -57,6 +57,8 @@
         </router-link>
 
         <ehealth-session-chip v-if="canSeeEhealthSession" class="q-mr-sm" />
+
+        <span data-guide-id="dashboard-help" id="guide-help-slot" class="q-mr-sm row items-center" />
 
         <div v-if="hasActiveUser && organizationName" class="header-chip header-chip--muted gt-xs q-mr-sm" data-testid="headerOrganization">
           <q-icon name="business" size="15px" />

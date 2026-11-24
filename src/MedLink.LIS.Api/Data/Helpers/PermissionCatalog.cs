@@ -354,7 +354,32 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.PathologyBlockSendOut)] = "pathology.block_send_out",
         [nameof(ApplicationOperations.PathologySendOutReturn)] = "pathology.send_out_return",
         [nameof(ApplicationOperations.PathologySendOutCancel)] = "pathology.send_out_cancel",
-        [nameof(ApplicationOperations.PathologyDeviceEdit)] = "pathology.device_edit"
+        [nameof(ApplicationOperations.PathologyDeviceEdit)] = "pathology.device_edit",
+        [nameof(ApplicationOperations.GuideRead)] = "guide.read",
+        [nameof(ApplicationOperations.GuideProgressSave)] = "guide.progress_save",
+        [nameof(ApplicationOperations.GuideAnchorReport)] = "guide.anchor_report",
+        [nameof(ApplicationOperations.GuideEditorRead)] = "guide.editor_read",
+        [nameof(ApplicationOperations.GuideAppSave)] = "guide.app_save",
+        [nameof(ApplicationOperations.GuideFolderCreate)] = "guide.folder_create",
+        [nameof(ApplicationOperations.GuideFolderUpdate)] = "guide.folder_update",
+        [nameof(ApplicationOperations.GuideFolderDelete)] = "guide.folder_delete",
+        [nameof(ApplicationOperations.GuideFolderMove)] = "guide.folder_move",
+        [nameof(ApplicationOperations.GuideScenarioCreate)] = "guide.scenario_create",
+        [nameof(ApplicationOperations.GuideScenarioUpdate)] = "guide.scenario_update",
+        [nameof(ApplicationOperations.GuideScenarioDelete)] = "guide.scenario_delete",
+        [nameof(ApplicationOperations.GuideScenarioDuplicate)] = "guide.scenario_duplicate",
+        [nameof(ApplicationOperations.GuideStepsReplace)] = "guide.steps_replace",
+        [nameof(ApplicationOperations.GuideVariablesReplace)] = "guide.variables_replace",
+        [nameof(ApplicationOperations.GuideScenarioPublish)] = "guide.scenario_publish",
+        [nameof(ApplicationOperations.GuideScenarioUnpublish)] = "guide.scenario_unpublish",
+        [nameof(ApplicationOperations.GuideImport)] = "guide.import",
+        [nameof(ApplicationOperations.GuideSetCreate)] = "guide.set_create",
+        [nameof(ApplicationOperations.GuideSetUpdate)] = "guide.set_update",
+        [nameof(ApplicationOperations.GuideSetDelete)] = "guide.set_delete",
+        [nameof(ApplicationOperations.GuideSetItemsReplace)] = "guide.set_items_replace",
+        [nameof(ApplicationOperations.GuideAnchorUpdate)] = "guide.anchor_update",
+        [nameof(ApplicationOperations.GuideAnchorReportAccept)] = "guide.anchor_report_accept",
+        [nameof(ApplicationOperations.GuideMediaUpload)] = "guide.media_upload"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

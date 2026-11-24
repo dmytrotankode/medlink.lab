@@ -122,7 +122,15 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "PUT api/v1/lab/pathology/slides/{id}/wsi", "DELETE api/v1/lab/pathology/slides/{id}/wsi", "GET api/v1/lab/pathology/cases/{id}/wsi", "POST api/v1/lab/pathology/slides/{id}/control",
         "POST api/v1/lab/pathology/cases/{id}/cito-discrepancy", "POST api/v1/lab/pathology/blocks/{id}/send-out", "GET api/v1/lab/pathology/send-outs", "POST api/v1/lab/pathology/send-outs/{id}/return",
         "POST api/v1/lab/pathology/send-outs/{id}/cancel", "GET api/v1/lab/pathology/devices", "POST api/v1/lab/pathology/devices", "PUT api/v1/lab/pathology/devices/{id}",
-        "GET api/v1/lab/pathology/blocks/{id}/history", "GET api/v1/lab/pathology/analytics"
+        "GET api/v1/lab/pathology/blocks/{id}/history", "GET api/v1/lab/pathology/analytics",
+        "GET api/v1/guide/apps/{appCode}/catalog", "GET api/v1/guide/scenarios/{id}/play", "GET api/v1/guide/media/{id}", "GET api/v1/guide/presentations", "GET api/v1/guide/presentations/{code}/{kind}",
+        "POST api/v1/guide/progress", "GET api/v1/guide/progress/me", "POST api/v1/guide/anchor-reports", "POST api/v1/guide/apps", "GET api/v1/guide/apps/{appCode}/tree",
+        "POST api/v1/guide/folders", "PUT api/v1/guide/folders/{id}", "DELETE api/v1/guide/folders/{id}", "POST api/v1/guide/folders/{id}/move",
+        "POST api/v1/guide/scenarios", "GET api/v1/guide/scenarios/{id}", "PUT api/v1/guide/scenarios/{id}", "DELETE api/v1/guide/scenarios/{id}", "POST api/v1/guide/scenarios/{id}/duplicate",
+        "PUT api/v1/guide/scenarios/{id}/steps", "PUT api/v1/guide/scenarios/{id}/variables", "POST api/v1/guide/scenarios/{id}/publish", "POST api/v1/guide/scenarios/{id}/unpublish",
+        "GET api/v1/guide/scenarios/{id}/export", "POST api/v1/guide/apps/{appCode}/import", "GET api/v1/guide/apps/{appCode}/sets", "POST api/v1/guide/sets", "PUT api/v1/guide/sets/{id}",
+        "DELETE api/v1/guide/sets/{id}", "PUT api/v1/guide/sets/{id}/items", "GET api/v1/guide/apps/{appCode}/anchors", "PUT api/v1/guide/anchors/{id}", "GET api/v1/guide/apps/{appCode}/anchors/health",
+        "POST api/v1/guide/anchor-reports/{id}/accept", "POST api/v1/guide/media"
     };
 
     private static readonly HashSet<string> PublicTokenEndpoints = new()
@@ -233,10 +241,16 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["pathology/methods/{code}"] = "SELECT code FROM lab_stain_method WHERE tenant_id = @a AND code = 'ISO-PATH-M1'",
         ["pathology/send-outs/{id}"] = "SELECT id FROM lab_path_sendout WHERE tenant_id = @a",
         ["pathology/devices/{id}"] = "SELECT id FROM lab_path_device WHERE tenant_id = @a AND code = 'ISO-DEV'",
+        ["guide/scenarios/{id}"] = "SELECT id::text FROM guide.gd_scenario WHERE tenant_id = @a AND code = 'iso-guide.scenario'",
+        ["guide/media/{id}"] = "SELECT id::text FROM guide.gd_media WHERE tenant_id = @a",
+        ["guide/folders/{id}"] = "SELECT id::text FROM guide.gd_folder WHERE tenant_id = @a AND code = 'iso-guide.folder'",
+        ["guide/sets/{id}"] = "SELECT id::text FROM guide.gd_set WHERE tenant_id = @a AND code = 'iso-guide.set'",
+        ["guide/anchors/{id}"] = "SELECT id::text FROM guide.gd_anchor WHERE tenant_id = @a AND code = 'iso-guide.anchor'",
+        ["guide/anchor-reports/{id}"] = "SELECT id::text FROM guide.gd_anchor_report WHERE tenant_id = @a",
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -585,10 +599,27 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         });
     }
 
+    private async Task EnsureTenantAGuideObjectsAsync()
+    {
+        await using (var connection = await OwnerAsync())
+            if (await ScalarAsync(connection, "SELECT code FROM guide.gd_app WHERE tenant_id = @a AND code = 'iso-guide'") != null) return;
+        var admin = _f.As(DemoDataSeeder.Admin);
+        await GuideApiTests.CreateApp(admin, "iso-guide");
+        var folder = (await GuideApiTests.Json(await GuideApiTests.Post(admin, "/folders", new { appCode = "iso-guide", caption = "Ізоляція, розділ", code = "iso-guide.folder" }), HttpStatusCode.Created))["id"]!.GetValue<string>();
+        var scenario = await GuideApiTests.CreateScenario(admin, "iso-guide", "Ізоляція, інструкція", folder, code: "iso-guide.scenario");
+        var steps = await GuideApiTests.Json(await GuideApiTests.Put(admin, $"/scenarios/{scenario}/steps", new[] { GuideApiTests.Step("Ізоляція, крок", "Ізоляція, якір", "iso-guide.anchor") }));
+        await GuideApiTests.Json(await GuideApiTests.Post(admin, $"/scenarios/{scenario}/publish"));
+        await GuideApiTests.Json(await GuideApiTests.Post(admin, "/sets", new { appCode = "iso-guide", caption = "Ізоляція, набір", code = "iso-guide.set", items = new object[] { new { scenarioId = scenario } } }), HttpStatusCode.Created);
+        await GuideApiTests.Json(await GuideApiTests.Post(admin, "/media", new { kind = "image", mime = "image/png", fileName = "iso.png", base64 = "AQID" }), HttpStatusCode.Created);
+        await GuideApiTests.Json(await GuideApiTests.Post(admin, "/anchor-reports", new { anchorId = steps["steps"]![0]!["anchorId"]!.GetValue<string>(), scenarioId = scenario, outcome = "healed", how = "fuzzy", newStrategies = new[] { new { type = "css", value = "#iso", weight = 100 } } }));
+        await GuideApiTests.Json(await GuideApiTests.Post(admin, "/progress", new { scenarioId = scenario, status = "started", lastStep = 0 }));
+    }
+
     [Fact]
     public async Task Tenant_B_gets_404_or_nothing_for_tenant_A_objects_on_every_endpoint_and_cannot_change_them()
     {
         await EnsureTenantAObjectsAsync();
+        await EnsureTenantAGuideObjectsAsync();
         var tenantB = await _f.CreateTenantAsync();
         var adminB = await _f.AsAsync(tenantB);
         var connectorB = await ConnectorOfAsync(adminB);

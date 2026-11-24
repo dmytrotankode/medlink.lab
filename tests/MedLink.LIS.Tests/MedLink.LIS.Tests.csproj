@@ -37,6 +37,7 @@
   <ItemGroup>
     <None Include="..\protocol_samples\**\*" Link="tests\protocol_samples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\MedLink.LIS.sln" Link="MedLink.LIS.sln" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\presentations\*" Link="presentations\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\db\postgres\medlink_lis_schema.sql" Link="db\postgres\medlink_lis_schema.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

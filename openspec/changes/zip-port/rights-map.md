@@ -752,3 +752,28 @@ The user's words (prompt-logs/2026-11-22-zip-port-phase2.md entry 6): "r62: agai
 | `PathologySendOutReturn` | `pathology.send_out_return` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 10: LAB_DOCTOR (SPEC «Pathology rights»; Z `Services/PathologyExtService.cs:247`); put on POST pathology/send-outs/{id}/return in task 29.6 |
 | `PathologySendOutCancel` | `pathology.send_out_cancel` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN | Roles (task 15.2), section 10: LAB_DOCTOR, LAB_TECHNICIAN (SPEC «Pathology rights»; Z `Services/PathologyExtService.cs:274`); put on POST pathology/send-outs/{id}/cancel in task 29.6 |
 | `PathologyDeviceEdit` | `pathology.device_edit` | LAB_ADMIN, LAB_DOCTOR | Roles (task 15.2), section 10: LAB_DOCTOR (SPEC «Pathology rights»; ТЗ §27.6; Z `Services/PathologyExtService.cs:166`); put on POST pathology/devices and PUT pathology/devices/{id} in task 29.6 |
+| `GuideRead` | `guide.read` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, LOGISTICS_COURIER, REGISTRAR | Roles (task 15.2), section 11: «All roles» (Z `tests/MedLink.LIS.Tests/Api/GuideRolesApiTests.cs:68-69`); put on GET guide/apps/{appCode}/catalog, scenarios/{id}/play, media/{id}, presentations, presentations/{code}/{kind}, progress/me in task 30.2 |
+| `GuideProgressSave` | `guide.progress_save` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, LOGISTICS_COURIER, REGISTRAR | Roles (task 15.2), section 11: «All roles»; put on POST guide/progress in task 30.2 |
+| `GuideAnchorReport` | `guide.anchor_report` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, LOGISTICS_COURIER, REGISTRAR | Roles (task 15.2), section 11: «All roles»; put on POST guide/anchor-reports in task 30.2 |
+| `GuideEditorRead` | `guide.editor_read` | LAB_ADMIN | Roles (task 15.2), section 11: «—» (RP §8 «Конструктор інструкцій — лише адміністратор»); put on GET guide/apps/{appCode}/tree, scenarios/{id}, scenarios/{id}/export, apps/{appCode}/sets, apps/{appCode}/anchors, apps/{appCode}/anchors/health in task 30.2 |
+| `GuideAppSave` | `guide.app_save` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/apps in task 30.2 |
+| `GuideFolderCreate` | `guide.folder_create` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/folders in task 30.2 |
+| `GuideFolderUpdate` | `guide.folder_update` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on PUT guide/folders/{id} in task 30.2 |
+| `GuideFolderDelete` | `guide.folder_delete` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on DELETE guide/folders/{id} in task 30.2 |
+| `GuideFolderMove` | `guide.folder_move` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/folders/{id}/move in task 30.2 |
+| `GuideScenarioCreate` | `guide.scenario_create` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/scenarios in task 30.2 |
+| `GuideScenarioUpdate` | `guide.scenario_update` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on PUT guide/scenarios/{id} in task 30.2 |
+| `GuideScenarioDelete` | `guide.scenario_delete` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on DELETE guide/scenarios/{id} in task 30.2 |
+| `GuideScenarioDuplicate` | `guide.scenario_duplicate` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/scenarios/{id}/duplicate in task 30.2 |
+| `GuideStepsReplace` | `guide.steps_replace` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on PUT guide/scenarios/{id}/steps in task 30.2 |
+| `GuideVariablesReplace` | `guide.variables_replace` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on PUT guide/scenarios/{id}/variables in task 30.2 |
+| `GuideScenarioPublish` | `guide.scenario_publish` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/scenarios/{id}/publish in task 30.2 |
+| `GuideScenarioUnpublish` | `guide.scenario_unpublish` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/scenarios/{id}/unpublish in task 30.2 |
+| `GuideImport` | `guide.import` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/apps/{appCode}/import in task 30.2 |
+| `GuideSetCreate` | `guide.set_create` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/sets in task 30.2 |
+| `GuideSetUpdate` | `guide.set_update` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on PUT guide/sets/{id} in task 30.2 |
+| `GuideSetDelete` | `guide.set_delete` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on DELETE guide/sets/{id} in task 30.2 |
+| `GuideSetItemsReplace` | `guide.set_items_replace` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on PUT guide/sets/{id}/items in task 30.2 |
+| `GuideAnchorUpdate` | `guide.anchor_update` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on PUT guide/anchors/{id} in task 30.2 |
+| `GuideAnchorReportAccept` | `guide.anchor_report_accept` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/anchor-reports/{id}/accept in task 30.2 |
+| `GuideMediaUpload` | `guide.media_upload` | LAB_ADMIN | Roles (task 15.2), section 11: «—»; put on POST guide/media in task 30.2 |

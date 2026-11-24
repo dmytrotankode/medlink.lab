@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Core.Security.Models;
 using Core.Services;
 using Core.Services.DistributedCacheService;
+using MedLink.Guide;
 using Core.ThirdParty.Redis;
 using MedLink.LIS.Api.Configuration;
 using MedLink.LIS.Api.Data;
@@ -20,6 +21,7 @@ using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +34,17 @@ var pgQuery = new PgQuerySettings { Collation = builder.Configuration["Database:
 if (string.IsNullOrWhiteSpace(pgQuery.Collation)) pgQuery.Collation = null;
 builder.Services.AddSingleton(pgQuery);
 builder.Services.AddDbContext<LisDbContext>((sp, o) => o.UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>())).AddInterceptors(new PgQueryInterceptor(pgQuery)));
+builder.Services.AddScoped<MedLink.Guide.IGuideUserResolver, LisGuideUserResolver>();
+builder.Services.AddGuide(builder.Configuration, o =>
+{
+    o.ConfigureDb = (sp, db) => db.UseNpgsql(sp.GetRequiredService<LisDbContext>().Database.GetDbConnection()).AddInterceptors(new PgQueryInterceptor(pgQuery));
+    o.PrepareDb = (sp, db) =>
+    {
+        var transaction = sp.GetRequiredService<LisDbContext>().Database.CurrentTransaction;
+        if (transaction != null) db.Database.UseTransaction(transaction.GetDbTransaction());
+    };
+    if (!o.SuperRoles.Contains(LabRoles.Admin)) o.SuperRoles.Add(LabRoles.Admin);
+});
 
 builder.Services.AddMemoryCache();
 builder.Services.AddStackExchangeRedisCache(o => o.Configuration = builder.Configuration.GetConnectionString("Redis"));
