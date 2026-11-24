@@ -75,9 +75,11 @@ tests/e2e/         Playwright: ui-smoke, dictionaries (CRUD), process (ролі 
 ## E2E (Playwright)
 ```bash
 npm run e2e:mock      # ui-smoke на mock API (піднімає tools/mock-api.js + serve-dist автоматично)
-npm run e2e           # усі спеки проти API на http://localhost:5055 (API віддає wwwroot) — потрібен бекенд із сідом
-E2E_BASE=http://localhost:8085 npm run e2e   # проти quasar dev
+OIDC_AUTHORITY=<адреса зі збірки> E2E_BASE=http://127.0.0.1:<порт> npx playwright test <спеки>   # стабовані спеки проти зібраного SPA (node tools/serve-dist.js <порт>)
+npm run e2e:real      # наскрізні process, matrix-processing, dictionaries, guide-anchors: tools/run-e2e-real.js збирає SPA, запускає tests/MedLink.LIS.E2eHost (тестовий вхід X-Test-User, тимчасова база) і serve-dist, потім усе зупиняє
 ```
+`npm run e2e` проти API на http://localhost:5055 не проходить: той API вимагає входу через сервер ідентифікації. Три групи спек і їх
+запуск описані в кореневому `README.md`, розділ «Браузерні тести».
 Браузери: `PLAYWRIGHT_BROWSERS_PATH`/`CHROME` (executablePath) — див. `playwright.config.js`.
 
 ## Перенесення в evomis (`evomis/src/App.View`)
