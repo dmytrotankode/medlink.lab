@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS id_membership (
     is_active boolean NOT NULL,
     role_id uuid NOT NULL,
     tenant_id uuid NOT NULL,
-    user_id varchar(64) NOT NULL,
+    user_id uuid NOT NULL,
     CONSTRAINT pk_id_membership PRIMARY KEY (id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_id_membership_tenant_id_user_id ON id_membership (tenant_id, user_id);

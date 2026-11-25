@@ -276,6 +276,7 @@ Work stays in branch `feedback` of `laboratory/`; no merge, no new branch. Zip f
 - [X] 15.1 List in `rights-map.md` every operation of the in-scope findings rows (from the zip controllers behind PAT, EM, FQL and RDQ rows), with the area and the right name it gets (design.md, Phase 2 Rights and guards decision 1); verify every in-scope row with an operation has a right
 - [X] 15.2 Assign roles to each right from the operation-rights spec, the ТЗ and `db/seed/security.json`, citing document and page; verify every right has roles or is listed under "not settled by the documents"
 - [ ] 15.3 Put the "not settled" rights to the user and record the answers in `rights-map.md`; verify the list is empty
+- [ ] 15.4 After the data correction (plan p3c: R31 seed values restored, R32 eHealth per tenant, R34 `lis` values), implement the rights feedback the user received on the fillable rights workbook (`Права_ЛІС_для_заповнення.xlsx`, 223 rights, the information holder's «Рішення» columns and comments; user, 2026-11-24, phase3 log entry 74): apply every decision to `ApplicationOperations`/`PermissionCatalog`/`db/seed/security.json` and `rights-map.md` (one right at a time, the decided roles replacing the proposal, comments recorded as conditions where they state one), correct `DataIndependenceTests.cs` counts, run the full suites; verify every right in the workbook has roles in `security.json` equal to its «Рішення» columns and the "not settled" list of `rights-map.md` is empty (closes 15.3)
 
 ## 37. Question to the CTO
 

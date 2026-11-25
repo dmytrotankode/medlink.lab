@@ -716,7 +716,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             property.SetMaxLength(null);
         }
         var strictConverter = new ValueConverter<string, Guid>(v => Guid.Parse(v), v => v.ToString());
-        foreach (var property in new[] { mb.Entity<IdMembership>().Property(m => m.RoleId).Metadata })
+        foreach (var property in new[] { mb.Entity<IdMembership>().Property(m => m.RoleId).Metadata, mb.Entity<IdMembership>().Property(m => m.UserId).Metadata })
         {
             property.SetValueConverter(strictConverter);
             property.SetColumnType("uuid");
