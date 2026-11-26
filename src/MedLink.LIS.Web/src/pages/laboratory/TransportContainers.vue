@@ -165,7 +165,7 @@
           <q-space /><q-btn flat round dense icon="close" v-close-popup />
         </q-card-section>
         <q-card-section class="q-gutter-y-sm">
-          <q-input v-model="courier.name" outlined dense autofocus label="Кур’єр *" data-testid="containerCourierName" />
+          <courier-select v-model="courier.name" autofocus data-testid="containerCourierName" @phone="courier.phone = $event" />
           <q-input v-model="courier.phone" outlined dense label="Телефон" data-testid="containerCourierPhone" @keyup.enter="doDispatch" />
           <div v-if="dispatchError" class="text-negative">{{ dispatchError }}</div>
         </q-card-section>
@@ -299,6 +299,7 @@
 import apiMixin from '../../mixins/apiMixin';
 import { CONTAINER_STATUS, toOptions } from '../../utils/statuses';
 import { formatNumber, parseDecimal } from '../../utils/format';
+import CourierSelect from '../../components/common/CourierSelect.vue';
 
 const EVENT_LABELS = {
   CREATED: 'Контейнер створено', PACKED: 'Пробірку покладено', UNPACKED: 'Пробірку знято', SEALED: 'Запечатано', DISPATCHED: 'Відправлено',
@@ -308,6 +309,7 @@ const emptyType = () => ({ id: null, code: '', name: '', capacity: '', tempMinC:
 
 export default {
   name: 'TransportContainers',
+  components: { CourierSelect },
   mixins: [apiMixin],
   data () {
     return {
@@ -487,7 +489,7 @@ export default {
     openDispatch () {
       this.courier = { name: '', phone: '' };
       const me = this.$store.getters['context/currentEmployee'];
-      if (me && this.$store.getters['context/currentRole'] === 'LOGISTICS_COURIER') this.courier = { name: me.fullName || me.name || '', phone: me.phone || '' }; this.dispatchError = ''; this.dispatchOpen = true;
+      if (me && this.$store.getters['context/currentRoles'].includes('COURIER')) this.courier = { name: me.fullName || me.name || '', phone: me.phone || '' }; this.dispatchError = ''; this.dispatchOpen = true;
     },
     async doDispatch () {
       this.saving = true; this.dispatchError = '';

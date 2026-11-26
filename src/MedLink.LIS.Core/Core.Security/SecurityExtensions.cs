@@ -26,7 +26,7 @@ namespace Core.Security
             {
                 EntityRights = GetEntityRightsModel(context, profileId),
                 RowLevelRights = GetRowLevelRightsModel(context, profileId, userId),
-                OperationRights = GetOperationRightsModel(context, profileId)
+                OperationRights = GetOperationRightsModel(context, profileId, userId)
             };
 
             return rights;
@@ -47,18 +47,34 @@ namespace Core.Security
             {
                 EntityRights = await Task.Factory.StartNew(() => GetEntityRightsModel(context, profileId)),
                 RowLevelRights = await Task.Factory.StartNew(() => GetRowLevelRightsModel(context, profileId, userId)),
-                OperationRights = await Task.Factory.StartNew(() => GetOperationRightsModel(context, profileId))
+                OperationRights = await Task.Factory.StartNew(() => GetOperationRightsModel(context, profileId, userId))
             };
 
             return rights;
         }
 
+        private static List<Guid> ProfilesOf(ISecurityDbContext context, Guid profileId, Guid? userId)
+        {
+            var profileIds = new List<Guid> { profileId };
+            if (userId.HasValue && userId.Value != Guid.Empty)
+            {
+                profileIds.AddRange(context.UserProfiles
+                    .Where(u => u.UserId == userId.Value && u.RecordState != RecordState.Deleted)
+                    .Select(u => u.ProfileId)
+                    .ToList());
+            }
+
+            return profileIds.Distinct().ToList();
+        }
+
         private static Dictionary<string, AccessLevel> GetOperationRightsModel(
             ISecurityDbContext context,
-            Guid profileId)
+            Guid profileId,
+            Guid? userId)
         {
+            var profileIds = ProfilesOf(context, profileId, userId);
             var resultList = (from prole in context.ProfileRoles
-                         .Where(pr => pr.ProfileId == profileId && pr.RecordState != RecordState.Deleted)
+                         .Where(pr => profileIds.Contains(pr.ProfileId) && pr.RecordState != RecordState.Deleted)
                               join role in context.Roles.Where(r => r.IsActive && r.RecordState != RecordState.Deleted)
                               on prole.RoleId equals role.Id
                               join rright in context.RoleOperationRights.Where(rr => rr.RecordState != RecordState.Deleted)
@@ -74,7 +90,7 @@ namespace Core.Security
                          .ToList();
 
             var profileOperationRights = (from pright in context.ProfileOperationRights
-                                .Where(pr => pr.ProfileId == profileId && pr.RecordState != RecordState.Deleted)
+                                .Where(pr => profileIds.Contains(pr.ProfileId) && pr.RecordState != RecordState.Deleted)
                           join right in context.OperationRights.Where(r => r.IsActive && r.RecordState != RecordState.Deleted)
                           on pright.OperationRightId equals right.Id
                           select new

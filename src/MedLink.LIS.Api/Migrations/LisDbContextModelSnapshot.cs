@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using MedLink.LIS.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -1596,8 +1597,9 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid")
+                    b.Property<List<Guid>>("RoleIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
                         .HasColumnName("role_id");
 
                     b.Property<Guid>("TenantId")
@@ -4803,10 +4805,9 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
-                    b.Property<string>("LabRole")
+                    b.Property<List<string>>("LabRoles")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("character varying(32)[]")
                         .HasColumnName("lab_role");
 
                     b.Property<string>("ModifiedBy")
@@ -17151,10 +17152,9 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("person_id");
 
-                    b.Property<string>("PositionTypeId")
+                    b.Property<List<string>>("PositionTypeIds")
                         .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
+                        .HasColumnType("character varying(64)[]")
                         .HasColumnName("position_type_id");
 
                     b.Property<int>("RecordState")
@@ -17182,8 +17182,8 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasIndex("PersonId")
                         .HasDatabaseName("ix_org_employee_person_id");
 
-                    b.HasIndex("PositionTypeId")
-                        .HasDatabaseName("ix_org_employee_position_type_id");
+                    b.HasIndex("PositionTypeIds")
+                        .HasDatabaseName("ix_org_employee_position_type_ids");
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_org_employee_tenant_id");
@@ -19283,20 +19283,11 @@ namespace MedLink.LIS.Api.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_org_employee_person_id");
 
-                    b.HasOne("MedLink.LIS.Api.Data.Entities.CmnEnumRecord", "PositionType")
-                        .WithMany()
-                        .HasForeignKey("PositionTypeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_org_employee_position_type_id");
-
                     b.Navigation("Department");
 
                     b.Navigation("Membership");
 
                     b.Navigation("Person");
-
-                    b.Navigation("PositionType");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.TnDivision", b =>

@@ -265,7 +265,7 @@ public sealed class QcService
                          $"Блокування: {l.StartedAt:dd.MM.yyyy HH:mm} UTC — {l.Reason}\n" +
                          $"Правила Вестгарда: {string.Join("; ", qc.SelectMany(r => r.ViolatedRules).Distinct().Select(WestgardEvaluator.Describe))}\n" +
                          $"Причина (root cause): {req.Cause}\nКоригувальна дія: {req.Action}\nКоментар: {req.Comment}\n" +
-                         $"Розблоковано: {now:dd.MM.yyyy HH:mm} UTC, {_current.FullName ?? _current.EmployeeId} ({_current.LabRole})";
+                         $"Розблоковано: {now:dd.MM.yyyy HH:mm} UTC, {_current.FullName ?? _current.EmployeeId} ({string.Join(", ", _current.LabRoles)})";
         _audit.Log("LOCKOUT_RESOLVE", "lab_analyzer_lockout", l.Id, new { l.Reason }, new { req.Cause, req.Action, req.Comment });
         await _db.SaveChangesAsync();
         return l;

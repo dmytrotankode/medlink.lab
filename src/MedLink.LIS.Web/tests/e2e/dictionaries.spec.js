@@ -14,7 +14,7 @@ const DICTS = [
   { name: 'organisms', fill: { code: `E2EO${stamp}`, name: `E2E organism ${stamp}` } },
   { name: 'antibiotics', fill: { code: `E2EAB${stamp}`, name: `E2E антибіотик ${stamp}` } },
   { name: 'departments', fill: { code: `E2ED${stamp}`, name: `E2E відділення ${stamp}` } },
-  { name: 'employees', fill: { fullName: `E2E Співробітник ${stamp}` }, select: { labRole: /Лаборант/ } }
+  { name: 'employees', fill: { fullName: `E2E Співробітник ${stamp}` }, select: { labRoles: /Лаборант/ } }
 ];
 
 for (const d of DICTS) {

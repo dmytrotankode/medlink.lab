@@ -361,7 +361,7 @@ public class TenancyTests
 
             Assert.Equal(new[] { $"{t}|Лабораторія переносу|laboratory" }, await ReadStringsAsync(connection, "SELECT id || '|' || name || '|' || type FROM tn_tenant"));
             Assert.Equal(new[] { $"CP-01|collection_point||false|{t}", $"MAIN|laboratory|+380441|true|{t}" }, await ReadStringsAsync(connection, "SELECT code || '|' || type || '|' || coalesce(phone, '') || '|' || is_active || '|' || tenant_id FROM tn_division ORDER BY code"));
-            Assert.Equal(new[] { $"{employee}|{t}|{employeePerson}|true|{role}" }, await ReadStringsAsync(connection, "SELECT id || '|' || tenant_id || '|' || user_id || '|' || is_active || '|' || role_id FROM id_membership"));
+            Assert.Equal(new[] { $"{employee}|{t}|{employeePerson}|true|{role}" }, await ReadStringsAsync(connection, "SELECT id || '|' || tenant_id || '|' || user_id || '|' || is_active || '|' || array_to_string(role_id, ',') FROM id_membership"));
             Assert.Equal(new[] { $"{employee}|{t}|{d1}" }, await ReadStringsAsync(connection, "SELECT membership_id || '|' || tenant_id || '|' || department_id FROM org_employee"));
             Assert.Equal(new[] { $"{employee}|{d1}|{t}" }, await ReadStringsAsync(connection, "SELECT membership_id || '|' || division_id || '|' || tenant_id FROM id_membership_division"));
             Assert.Equal(new[] { $"{card}|Пацієнт|Перенос|Тестович|3300112233|+380501112233|Львів|Patsiient|{t}" }, await ReadStringsAsync(connection, "SELECT id || '|' || last_name || '|' || name || '|' || middle_name || '|' || ipn || '|' || phone || '|' || location || '|' || last_name_latin || '|' || tenant_id FROM ord_patient"));
@@ -528,8 +528,8 @@ public class TenancyTests
                 db.Employees.Add(new OrgEmployee
                 {
                     Id = restricted.EmployeeId, PersonId = person.Id, Caption = "Обмежена Підрозділом", DepartmentId = _f.DivisionId(DemoDataSeeder.DeptCode),
-                    PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"), LabSettings = new LabEmployeeSettings { EmployeeId = restricted.EmployeeId, LabRole = "LAB_ADMIN" },
-                    Membership = new IdMembership { Id = restricted.EmployeeId, TenantId = TenantA, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
+                    PositionTypeIds = new List<string> { await db.EnumRecordIdAsync("OrgPositionType", "0002") }, LabSettings = new LabEmployeeSettings { EmployeeId = restricted.EmployeeId, LabRoles = new List<string> { "LAB_ADMIN" } },
+                    Membership = new IdMembership { Id = restricted.EmployeeId, TenantId = TenantA, UserId = person.Id, RoleIds = new List<Guid> { Guid.Parse("00000000-0000-4000-8000-00000000d001") } }
                 });
                 db.MembershipDivisions.Add(new IdMembershipDivision { MembershipId = restricted.EmployeeId, DivisionId = _f.DivisionId(DemoDataSeeder.DeptCode) });
                 db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(restricted.EmployeeId), ProfileId = restricted.ProfileId });

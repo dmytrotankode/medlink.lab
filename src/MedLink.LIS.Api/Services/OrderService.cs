@@ -126,7 +126,7 @@ public sealed class OrderService
         var order = await LoadAsync(id);
         return new
         {
-            orderId = order.Id, status = order.Status, role = _current.LabRole,
+            orderId = order.Id, status = order.Status, roles = _current.LabRoles,
             allowedActions = _policy.AllowedActions(LisEntities.Order, order.Status),
             samples = order.Samples.Select(s => new { s.Id, s.Barcode, s.Status, allowedActions = _policy.AllowedActions(LisEntities.Sample, s.Status) }),
             tests = order.Tests.Select(t => new { t.Id, t.TestCode, t.Status, allowedActions = _policy.AllowedActions(LisEntities.OrderTest, t.Status) }),

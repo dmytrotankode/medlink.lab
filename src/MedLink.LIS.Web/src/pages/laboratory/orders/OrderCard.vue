@@ -335,7 +335,7 @@ import labelPrintMixin from '../../../mixins/labelPrintMixin';
 import reasonsMixin from '../../../mixins/reasonsMixin';
 import { resolveActions } from '../../../utils/orderActions';
 import { getOperationAccessLevel } from '../../../services/securityService';
-import { isCritical, flagMeta, ROLE } from '../../../utils/statuses';
+import { isCritical, flagMeta } from '../../../utils/statuses';
 import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirthDate, referenceDisplay } from '../../../utils/format';
 
 export default {
@@ -435,7 +435,7 @@ export default {
     actionsResolved () { return resolveActions(this.order, this.transitions); },
     actions () { return this.actionsResolved.actions; },
     actionsSource () { return this.actionsResolved.source; },
-    roleLabel () { return ROLE[this.$store.getters['context/currentRole']] || 'не визначено'; },
+    roleLabel () { return this.$store.getters['context/currentRoleLabel'] || 'не визначено'; },
     resultedIds () { return this.tests.filter(t => ['RESULTED', 'NEEDS_REVIEW'].includes(t.status)).map(t => t.id); },
     currentEmployeeId () { return this.$store.state.context.employeeId; },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },

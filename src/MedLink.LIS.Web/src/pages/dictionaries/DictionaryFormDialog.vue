@@ -27,6 +27,7 @@
               <!-- select -->
               <q-select v-else-if="f.type === 'select'" v-model="form[f.name]" outlined dense :label="f.label + (f.required ? ' *' : '')" :options="fieldOptions(f)" emit-value map-options clearable :use-input="!!f.allowCustom" :new-value-mode="f.allowCustom ? 'add-unique' : undefined" :data-testid="`f-${f.name}`" />
               <!-- dict -->
+              <q-select v-else-if="f.type === 'multiSelect'" v-model="form[f.name]" outlined dense multiple use-chips :label="f.label" :options="fieldOptions(f)" emit-value map-options :readonly="isReadonly(f)" :data-testid="`f-${f.name}`" />
               <q-select v-else-if="f.type === 'dict'" v-model="form[f.name]" outlined dense :label="f.label + (f.required ? ' *' : '')" :options="dictOptions(f)" emit-value map-options clearable use-input input-debounce="0" @filter="(val, update) => filterDict(f, val, update)" :data-testid="`f-${f.name}`" />
               <q-select v-else-if="f.type === 'dictMulti'" v-model="form[f.name]" outlined dense multiple use-chips :label="f.label" :options="dictOptions(f)" emit-value map-options use-input input-debounce="0" @filter="(val, update) => filterDict(f, val, update)" :data-testid="`f-${f.name}`" />
               <!-- chips -->
@@ -94,7 +95,7 @@ export default {
       if (v) {
         this.error = '';
         const base = {};
-        this.schema.fields.forEach(f => { base[f.name] = f.default !== undefined ? f.default : (f.type === 'toggle' ? false : (f.type === 'chips' || f.type === 'dictMulti' ? [] : (f.type === 'profileItems' ? [] : null))); });
+        this.schema.fields.forEach(f => { base[f.name] = f.default !== undefined ? f.default : (f.type === 'toggle' ? false : (f.type === 'chips' || f.type === 'dictMulti' || f.type === 'multiSelect' ? [] : (f.type === 'profileItems' ? [] : null))); });
         const src = this.item ? JSON.parse(JSON.stringify(this.item)) : {};
         this.form = { ...base, ...src };
         this.schema.fields.filter(f => f.type === 'decimal').forEach(f => { if (this.form[f.name] !== null && this.form[f.name] !== undefined) this.form[f.name] = String(this.form[f.name]).replace('.', ','); });
@@ -105,11 +106,11 @@ export default {
     }
   },
   methods: {
-    isReadonly (f) { return !!(f.readonly || (f.readonlyIf && f.readonlyIf(this.form))); },
+    isReadonly (f) { return !!(f.readonly || (f.readonlyIf && f.readonlyIf(this.form)) || (this.name === 'employees' && f.name === 'labRoles' && !this.$store.state.context.assignableRoles.length)); },
     normalizeOptions (opts) { return (opts || []).map(o => typeof o === 'string' ? { value: o, label: o } : o); },
     fieldOptions (f) {
       const options = this.normalizeOptions(f.options);
-      return this.name === 'employees' && f.name === 'labRole' ? options.filter(o => this.$store.state.context.assignableRoles.includes(o.value)) : options;
+      return options;
     },
     dictOptions (f) {
       const items = this.$store.getters['dictionaries/items'](f.dict);

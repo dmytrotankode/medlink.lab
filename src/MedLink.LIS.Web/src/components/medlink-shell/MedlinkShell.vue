@@ -42,7 +42,6 @@
 
 <script>
 import { mapGetters, mapState } from 'vuex';
-import { ROLE } from '../../utils/statuses';
 
 export default {
   name: 'MedlinkShell',
@@ -50,7 +49,7 @@ export default {
     return { stubItems: ['Пацієнти', 'Декларації', 'Прийоми', 'Направлення', 'Рецепти', 'Звіти'] };
   },
   computed: {
-    ...mapGetters('context', ['currentEmployee', 'currentRole', 'labName']),
+    ...mapGetters('context', ['currentEmployee', 'currentRoleLabel', 'labName']),
     ...mapGetters('context', { enabled: 'shellEnabled' }),
     ...mapState('context', ['hintsUser', 'userName', 'user']),
     labUrl () { return process.env.VUE_ROUTER_BASE || '/'; },
@@ -59,7 +58,7 @@ export default {
       return (e && (e.fullName || e.name)) || (this.user && this.user.employeeCaption) || this.userName || '—';
     },
     profileLine () {
-      const role = ROLE[this.currentRole] || '';
+      const role = this.currentRoleLabel;
       return [role, this.labName].filter(Boolean).join(' · ');
     }
   },

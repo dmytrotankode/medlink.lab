@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-11-24. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-11-25. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS id_membership (
     id uuid NOT NULL,
     created_at timestamp without time zone NOT NULL,
     is_active boolean NOT NULL,
-    role_id uuid NOT NULL,
+    role_id uuid[] NOT NULL,
     tenant_id uuid NOT NULL,
     user_id uuid NOT NULL,
     CONSTRAINT pk_id_membership PRIMARY KEY (id)
@@ -869,7 +869,7 @@ CREATE TABLE IF NOT EXISTS lab_employee_settings (
     created_on timestamp without time zone NOT NULL,
     digital_signature_cert_id varchar(128),
     is_active boolean NOT NULL,
-    lab_role varchar(32) NOT NULL,
+    lab_role varchar(32)[] NOT NULL,
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     position_name varchar(256),

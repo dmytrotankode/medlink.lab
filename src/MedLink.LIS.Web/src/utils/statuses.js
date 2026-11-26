@@ -109,11 +109,21 @@ export const CULTURE_STATUS = {
 export const ROLE = {
   LAB_ADMIN: 'Адміністратор лабораторії',
   LAB_DOCTOR: 'Лікар-лаборант',
+  PATHOLOGIST: 'Лікар-патологоанатом',
   LAB_TECHNICIAN: 'Лаборант',
+  HISTOTECHNICIAN: 'Лаборант-гістолог',
   PHLEBOTOMIST: 'Медсестра пункту забору',
-  LOGISTICS_COURIER: "Кур'єр",
-  REGISTRAR: 'Реєстратор'
+  SENIOR_NURSE: 'Старша медсестра',
+  COURIER: "Кур'єр",
+  LOGISTICS_MAN: 'Логіст',
+  REGISTRAR: 'Реєстратор',
+  PATHOLOGY_REGISTRAR: 'Реєстратор прийому патоморфології',
+  FINANCIER: 'Фінансист'
 };
+
+export function roleLabels (roles) {
+  return (roles || []).map(r => ROLE[r] || r).join(', ');
+}
 
 export const LAYER_TYPE = {
   BASELINE: { label: 'Базова', color: 'grey-7', priority: 10 },

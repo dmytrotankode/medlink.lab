@@ -152,10 +152,8 @@ public class SeedCatalogApiTests
         Assert.DoesNotContain("lab.ws.enter-result", nurse);
         Assert.DoesNotContain("lab.set.numerators", nurse);
 
-        var courier = ScenarioCodes(await Json(await _f.As(DemoDataSeeder.Courier).GetAsync(Catalog)));
-        Assert.Contains("lab.containers.pack", courier);
-        Assert.DoesNotContain("lab.phlebotomy.collect-full", courier);
-        Assert.DoesNotContain("lab.bill.pay-order", courier);
+        var logisticsMan = ScenarioCodes(await Json(await _f.As(DemoDataSeeder.Courier).GetAsync(Catalog)));
+        Assert.Empty(logisticsMan);
 
         var tech = ScenarioCodes(await Json(await _f.As(DemoDataSeeder.Technician).GetAsync(Catalog)));
         Assert.Contains("lab.ws.enter-result", tech);

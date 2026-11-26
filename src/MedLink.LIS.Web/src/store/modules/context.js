@@ -1,5 +1,6 @@
 import labApi from '../../services/labApiService';
 import { getUserInfo } from '../../services/accountApiService';
+import { roleLabels } from '../../utils/statuses';
 
 const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
 const HINTS_KEY = 'medlink.lis.shellHints';
@@ -37,7 +38,9 @@ const state = {
 
 const getters = {
   currentEmployee: s => s.employee || s.employees.find(e => e.id === s.employeeId) || null,
-  currentRole: (s, g) => (g.currentEmployee && (g.currentEmployee.labRole || g.currentEmployee.role)) || null,
+  currentRoles: (s, g) => (g.currentEmployee && g.currentEmployee.labRoles) || [],
+  currentRole: (s, g) => g.currentRoles[0] || null,
+  currentRoleLabel: (s, g) => roleLabels(g.currentRoles),
   labName: s => (s.lab && s.lab.name) || 'Клініко-діагностична лабораторія',
   organizationName: s => (s.user && s.user.organizationCaption) || (s.organization && s.organization.name) || '',
   modules: s => (s.clinic && s.clinic.modules) || null,
@@ -47,8 +50,8 @@ const getters = {
   employeeOptions: s => s.employees.map(e => ({
     value: e.id,
     label: e.fullName || e.name || e.id,
-    caption: e.position || e.labRole || '',
-    labRole: e.labRole
+    caption: e.position || roleLabels(e.labRoles),
+    labRoles: e.labRoles || []
   }))
 };
 

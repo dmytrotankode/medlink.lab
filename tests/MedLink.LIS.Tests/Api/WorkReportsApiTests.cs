@@ -148,7 +148,8 @@ public class WorkReportsApiTests
         var r1 = await Json(await admin.PostAsync($"{Lab}/reports/stat-daily/rebuild?from={Today}&to={Today}", null));
         var rows = r1["rows"]!.GetValue<int>();
         Assert.True(rows > 0);
-        var r2 = await Json(await _f.As(DemoDataSeeder.Registrar).PostAsync($"{Lab}/reports/stat-daily/rebuild?from={Today}&to={Today}", null));
+        Assert.Equal(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Registrar).PostAsync($"{Lab}/reports/stat-daily/rebuild?from={Today}&to={Today}", null)).StatusCode);
+        var r2 = await Json(await _f.As(DemoDataSeeder.Doctor).PostAsync($"{Lab}/reports/stat-daily/rebuild?from={Today}&to={Today}", null));
         Assert.Equal(rows, r2["rows"]!.GetValue<int>());
         var day = DateTime.UtcNow.Date;
         Assert.Equal(rows, await _f.Db(db => db.StatDaily.CountAsync(s => s.Day == day)));

@@ -12,6 +12,7 @@
           </q-list>
         </q-btn-dropdown>
         <q-btn data-guide-id="dicttests-import" v-if="allowImport && canImport" outline dense color="grey-8" icon="upload_file" label="Імпорт" data-testid="dictImport" @click="openImport" />
+        <q-toggle v-if="name === 'employees' && assignableRoles.length" v-model="onlyNoRole" :label="`Без ролі (${noRoleCount})`" color="negative" data-testid="dictNoRole" />
         <q-btn v-if="name !== 'employees' || assignableRoles.length" unelevated dense color="primary" icon="add" label="Створити" data-testid="dictCreate" @click="openForm(null)" />
       </div>
     </div>
@@ -24,7 +25,7 @@
           <q-td :props="props">
             <template v-if="props.col.name === 'colorCode'"><div :style="{ background: props.value || '#ccc', width: '18px', height: '18px', borderRadius: '50%', border: '1px solid #999' }" :title="props.value" /></template>
             <template v-else-if="props.col.name === 'exchType'"><q-badge color="teal-7" :label="props.value" /></template>
-            <template v-else-if="props.col.name === 'labRole'">{{ roleLabel(props.value) }}</template>
+            <template v-else-if="props.col.name === 'labRoles'">{{ roleLabels(props.value) || '—' }}</template>
             <template v-else-if="props.col.name === 'category' && name === 'analyzer-types'">{{ categoryLabel(props.value) }}</template>
             <template v-else-if="typeof props.value === 'boolean'"><q-icon :name="props.value ? 'check_circle' : 'radio_button_unchecked'" :color="props.value ? 'positive' : 'grey-5'" /></template>
             <template v-else-if="props.col.name === 'testCode' && name === 'unit-conversions'">{{ testWithName(props.value) }}</template>
@@ -108,7 +109,7 @@
 import apiMixin from '../../mixins/apiMixin';
 import DictionaryFormDialog from './DictionaryFormDialog.vue';
 import { DICTIONARIES, columnLabel } from './dictionarySchemas';
-import { ROLE, ANALYZER_CATEGORIES } from '../../utils/statuses';
+import { ANALYZER_CATEGORIES, roleLabels } from '../../utils/statuses';
 import { getOperationAccessLevel } from '../../services/securityService';
 
 export default {
@@ -117,7 +118,7 @@ export default {
   components: { DictionaryFormDialog },
   props: { name: { type: String, required: true }, allowImport: { type: Boolean, default: true } },
   data () {
-    return { items: [], search: '', onlyActive: true, formOpen: false, viewOpen: false, deleteOpen: false, importOpen: false, active: null, usedIn: [], importFile: null, importPreview: null, importing: false, importShowAll: false, importLimit: 5000, pagination: { rowsPerPage: 25, sortBy: 'code' } };
+    return { items: [], search: '', onlyActive: true, onlyNoRole: false, formOpen: false, viewOpen: false, deleteOpen: false, importOpen: false, active: null, usedIn: [], importFile: null, importPreview: null, importing: false, importShowAll: false, importLimit: 5000, pagination: { rowsPerPage: 25, sortBy: 'code' } };
   },
   computed: {
     schema () { return DICTIONARIES[this.name] || { title: this.name, fields: [], columns: ['code', 'name'], icon: 'list' }; },
@@ -129,14 +130,17 @@ export default {
     },
     filtered () {
       const s = (this.search || '').toLowerCase();
-      return this.items.filter(i => (!this.onlyActive || i.isActive !== false) && (!s || JSON.stringify(i).toLowerCase().includes(s)));
+      return this.items.filter(i => (!this.onlyActive || i.isActive !== false) && (!this.onlyNoRole || !(i.labRoles || []).length) && (!s || JSON.stringify(i).toLowerCase().includes(s)));
+    },
+    noRoleCount () {
+      return this.name === 'employees' ? this.items.filter(i => !(i.labRoles || []).length).length : 0;
     }
   },
   watch: { name () { this.load(); } },
   created () { this.load(); },
   methods: {
-    roleLabel (r) { return ROLE[r] || r || '—'; },
-    canEdit (row) { return this.name !== 'employees' || this.assignableRoles.includes(row.labRole); },
+    roleLabels (r) { return roleLabels(r); },
+    canEdit () { return true; },
     testWithName (code) {
       if (!code) return '—';
       const t = this.$store.getters['dictionaries/items']('tests').find(x => x.code === code);
@@ -156,7 +160,7 @@ export default {
       if (v === null || v === undefined || v === '') return '—';
       if (f.type === 'toggle') return v ? 'так' : 'ні';
       if (f.type === 'dict') return this.refLabel(f.name, v) || v;
-      if (f.type === 'select' && f.name === 'labRole') return this.roleLabel(v);
+      if (f.type === 'multiSelect' && f.name === 'labRoles') return roleLabels(v) || '—';
       if (f.type === 'select' && Array.isArray(f.options)) { const o = f.options.find(x => x && x.value === v); if (o) return o.label; }
       if (Array.isArray(v)) return v.join(', ');
       return v;

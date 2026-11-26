@@ -22,7 +22,8 @@ function api () {
     '/api/v1/lab/logistics/container-types': [TYPE],
     '/api/v1/lab/logistics/containers': [TRANSIT],
     '/api/v1/lab/logistics/containers/by-barcode/TC00000002': TRANSIT,
-    '/api/v1/lab/logistics/manifests': []
+    '/api/v1/lab/logistics/manifests': [],
+    '/api/v1/lab/logistics/couriers': [{ id: 'emp-c', fullName: 'Ткаченко', phone: '+380670000005' }]
   };
 }
 
@@ -36,7 +37,7 @@ async function pick (page, testId, text) {
 test('вкладка «Контейнери»: новий контейнер, укладка в місце і запечатування з маршрутним листом', async ({ page }) => {
   await signedIn(page, { ...FULL, api: api() });
   const bodies = {};
-  for (const [path, reply] of [['/containers', FREE], ['/containers/c-1/pack', PACKED], ['/containers/c-1/seal', SEALED]]) {
+  for (const [path, reply] of [['/containers', FREE], ['/containers/c-1/pack', PACKED], ['/containers/c-1/seal', SEALED], ['/containers/c-1/dispatch', { ...SEALED, status: 'IN_TRANSIT', allowedActions: [] }]]) {
     await page.route(`**/api/v1/lab/logistics${path}`, route => {
       if (route.request().method() !== 'POST') return route.fallback();
       bodies[path] = route.request().postDataJSON();
@@ -74,6 +75,12 @@ test('вкладка «Контейнери»: новий контейнер, у
   await expect.poll(() => bodies['/containers/c-1/seal']).toEqual({ temperatureSeal: 4.5 });
   await expect(card).toContainText('MF-2611-0009');
   await expect(card.getByTestId('containerDispatchBtn')).toBeVisible();
+
+  await card.getByTestId('containerDispatchBtn').click();
+  await pick(page, 'containerCourierName', 'Ткаченко');
+  await expect(page.getByTestId('containerCourierPhone')).toHaveValue('+380670000005');
+  await page.getByTestId('dispatchConfirm').click();
+  await expect.poll(() => bodies['/containers/c-1/dispatch']).toEqual({ courierName: 'Ткаченко', courierPhone: '+380670000005' });
 });
 
 test('прийом контейнера цілком: відсутня, пошкоджена й зайва пробірки', async ({ page }) => {

@@ -24,7 +24,7 @@ public class ApiAuthorizationFilter : IAsyncAuthorizationFilter
     public const string NoProfileDetail = "Авторизований користувач не має профілю безпеки або строк дії сесії минув. Увійдіть повторно";
     public const string OperationDeniedTitle = "Операція відхилена";
 
-    private static readonly ConcurrentDictionary<string, string?> _controllerOperations = new();
+    private static readonly ConcurrentDictionary<string, string[]> _controllerOperations = new();
     private readonly ILogger<ApiAuthorizationFilter> _logger;
 
     public ApiAuthorizationFilter(ILogger<ApiAuthorizationFilter> logger)
@@ -103,26 +103,31 @@ public class ApiAuthorizationFilter : IAsyncAuthorizationFilter
             var controllerName = actDescriptor.ControllerName;
             var actionName = actDescriptor.ActionName;
             var operationKey = controllerName + "." + actionName;
-            if (!_controllerOperations.TryGetValue(operationKey, out var operationName))
+            if (!_controllerOperations.TryGetValue(operationKey, out var operationNames))
             {
-                var operationAttribute = actDescriptor.MethodInfo.GetCustomAttributes(typeof(OperationRightAttribute), true).FirstOrDefault() as OperationRightAttribute;
-                operationName = operationAttribute?.OperationName;
-                _controllerOperations.TryAdd(operationKey, operationName);
+                operationNames = actDescriptor.MethodInfo.GetCustomAttributes(typeof(OperationRightAttribute), true).OfType<OperationRightAttribute>().Select(a => a.OperationName).ToArray();
+                _controllerOperations.TryAdd(operationKey, operationNames);
             }
 
-            if (!string.IsNullOrEmpty(operationName))
+            if (operationNames.Length > 0)
             {
-                try
+                NoRightsException? denied = null;
+                foreach (var operationName in operationNames)
                 {
-                    userInfo.AssertCanExecuteOperation(operationName);
+                    try
+                    {
+                        userInfo.AssertCanExecuteOperation(operationName);
+                        return string.Empty;
+                    }
+                    catch (NoRightsException ex)
+                    {
+                        denied ??= ex;
+                    }
                 }
-                catch (NoRightsException ex)
-                {
-                    _logger.LogError(ex, "User with id={UserId}, profileId={ProfileId}) has no rights to perform controller action {ControllerAction}", userInfo?.Id, userInfo?.ProfileId, context.ActionDescriptor.DisplayName);
-                    var db = context.HttpContext.RequestServices.GetRequiredService<LisDbContext>();
-                    var profileCaption = await db.SecurityProfiles!.AsNoTracking().Where(p => p.Id == userInfo!.ProfileId).Select(p => p.Caption).FirstOrDefaultAsync();
-                    return OperationDeniedDetail(operationName, profileCaption);
-                }
+                _logger.LogError(denied, "User with id={UserId}, profileId={ProfileId}) has no rights to perform controller action {ControllerAction}", userInfo?.Id, userInfo?.ProfileId, context.ActionDescriptor.DisplayName);
+                var db = context.HttpContext.RequestServices.GetRequiredService<LisDbContext>();
+                var profileCaption = await db.SecurityProfiles!.AsNoTracking().Where(p => p.Id == userInfo!.ProfileId).Select(p => p.Caption).FirstOrDefaultAsync();
+                return OperationDeniedDetail(operationNames[0], profileCaption);
             }
         }
 

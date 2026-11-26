@@ -63,16 +63,19 @@ test('2. Медсестра забирає матеріал за чек-лист
   await expect(page.getByTestId('labelPreview')).toBeVisible();
 });
 
-test('3. Кур’єр створює маніфест і приймає його з температурою', async ({ page }) => {
+test('3. Логіст створює маніфест, обравши кур’єра, і приймає його з температурою', async ({ page }) => {
+  const users = JSON.parse(process.env.E2E_TEST_USERS || '{}');
+  const courier = await page.request.post('/api/v1/lab/dictionaries/employees', { headers: { 'X-Test-User': users.LAB_ADMIN }, data: { fullName: 'E2E Кур’єр', labRoles: ['COURIER'], phone: '+380671234567' } });
+  expect(courier.ok()).toBeTruthy();
   await page.goto('/laboratory/logistics');
   await waitIdle(page);
-  await switchRole(page, 'LOGISTICS_COURIER');
+  await switchRole(page, 'LOGISTICS_MAN');
   await page.getByTestId('createManifestBtn').click();
   const dlg = page.getByTestId('manifestDialog');
   await pickOption(page, dlg.getByTestId('lgOrigin'), 'Пункт забору №1');
   await expect(page.locator('.q-menu')).toHaveCount(0);
   await pickOption(page, dlg.getByTestId('lgDestination'), /./);
-  await dlg.getByTestId('courierName').fill('E2E Кур’єр');
+  await pickOption(page, dlg.getByTestId('courierName'), 'E2E Кур’єр');
   await dlg.getByTestId('tempDispatch').fill('4');
   const bcSelect = dlg.getByTestId('manifestBarcodes');
   for (const bc of barcodes) { await bcSelect.locator('input').fill(bc); await page.keyboard.press('Enter'); }

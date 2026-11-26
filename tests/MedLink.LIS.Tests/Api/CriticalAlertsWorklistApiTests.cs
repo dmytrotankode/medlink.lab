@@ -180,7 +180,7 @@ public class CriticalAlertsWorklistApiTests
     }
 
     [Fact]
-    public async Task Critical_alert_journal_is_for_lab_staff_and_running_now_is_for_the_admin()
+    public async Task Critical_alert_journal_is_for_lab_staff_and_running_now_is_for_the_admin_and_the_doctor()
     {
         foreach (var denied in new[] { DemoDataSeeder.Registrar, DemoDataSeeder.Courier, DemoDataSeeder.Nurse })
         {
@@ -188,10 +188,9 @@ public class CriticalAlertsWorklistApiTests
             await Problem(await _f.As(denied).PostAsJsonAsync($"{Base}/critical-alerts/run", new { }), HttpStatusCode.Forbidden);
         }
         foreach (var staff in new[] { DemoDataSeeder.Doctor, DemoDataSeeder.Technician })
-        {
             await Json(await _f.As(staff).GetAsync($"{Base}/critical-alerts"));
-            await Problem(await _f.As(staff).PostAsJsonAsync($"{Base}/critical-alerts/run", new { }), HttpStatusCode.Forbidden);
-        }
+        await Problem(await _f.As(DemoDataSeeder.Technician).PostAsJsonAsync($"{Base}/critical-alerts/run", new { }), HttpStatusCode.Forbidden);
+        Assert.False((await Run(_f.As(DemoDataSeeder.Doctor)))["enabled"]!.GetValue<bool>());
         var run = await Run(_f.As(DemoDataSeeder.Admin));
         Assert.False(run["enabled"]!.GetValue<bool>());
         await Problem(await _f.As(DemoDataSeeder.Technician).PutAsJsonAsync($"{Base}/settings/lab", new { criticalNotifyEnabled = true }), HttpStatusCode.Forbidden);

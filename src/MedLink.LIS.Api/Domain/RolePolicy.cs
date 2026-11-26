@@ -81,7 +81,7 @@ public sealed class RolePolicy : IRolePolicy
     private LabSettings Clinic => _clinic ??= _db.Settings.AsNoTracking().FirstOrDefault() ?? new LabSettings();
 
     private bool TechnicianVerifies(string entity, string action) =>
-        _current.LabRole == LabRoles.Technician && action == TestActions.Verify && (entity == LisEntities.OrderTest || entity == LisEntities.Order) && !Clinic.RequireDoctorVerification;
+        _current.LabRoles.Contains(LabRoles.Technician) && action == TestActions.Verify && (entity == LisEntities.OrderTest || entity == LisEntities.Order) && !Clinic.RequireDoctorVerification;
 
     private bool ClosedLocked(string entity, string action, string status) =>
         entity == LisEntities.Order && action == OrderActions.Reopen && status == OrderStatuses.Released && Clinic.LockClosedOrders;

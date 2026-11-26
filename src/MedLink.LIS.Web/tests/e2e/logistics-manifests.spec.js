@@ -12,7 +12,8 @@ function api () {
   return {
     '/api/v1/lab/dictionaries/departments': DEPARTMENTS,
     '/api/v1/lab/samples': COLLECTED,
-    '/api/v1/lab/logistics/manifests': [DISPATCHED, VIOLATED, LOCKED]
+    '/api/v1/lab/logistics/manifests': [DISPATCHED, VIOLATED, LOCKED],
+    '/api/v1/lab/logistics/couriers': [{ id: 'emp-c', fullName: 'Ткаченко', phone: '+380670000005' }]
   };
 }
 
@@ -44,7 +45,7 @@ test('маршрутний лист: однакові відправник і о
 
   await pick(page, 'lgOrigin', 'Пункт забору №1');
   await expect(dialog).not.toContainText('Відправник і отримувач мають бути різними');
-  await page.getByTestId('courierName').fill('Ткаченко');
+  await pick(page, 'courierName', 'Ткаченко');
   await page.getByTestId('manifestBarcodes').first().click();
   await page.locator('.q-menu .q-item').filter({ hasText: 'Коваль О. П.' }).click();
   await page.keyboard.press('Escape');
@@ -54,17 +55,17 @@ test('маршрутний лист: однакові відправник і о
   await expect(page.getByTestId('manifestHint')).toHaveCount(0);
   await page.getByTestId('manifestSave').click();
   await expect.poll(() => posts.length).toBe(1);
-  expect([posts[0].originDepartmentId, posts[0].destinationDepartmentId, posts[0].courierName, posts[0].temperatureDispatch, posts[0].barcodes]).toEqual(['dep-cp', 'dep-lab', 'Ткаченко', 4.5, ['1000000021']]);
+  expect([posts[0].originDepartmentId, posts[0].destinationDepartmentId, posts[0].courierName, posts[0].courierPhone, posts[0].temperatureDispatch, posts[0].barcodes]).toEqual(['dep-cp', 'dep-lab', 'Ткаченко', '+380670000005', 4.5, ['1000000021']]);
 });
 
 test('кур’єр підставляється сам, а список проб кур’єр не запитує', async ({ page }) => {
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { ManifestCreate: 2, ManifestEdit: 2, ManifestDispatch: 2, ManifestReceive: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: {} }, api: api() });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { ManifestCreate: 2, ManifestEdit: 2, ManifestDispatch: 2, ManifestReceive: 2 } }, labRole: 'COURIER', clinic: { modules: {} }, api: api() });
   const sampleCalls = [];
   page.on('request', r => { if (new URL(r.url()).pathname === '/api/v1/lab/samples') sampleCalls.push(r.url()); });
   await page.goto('/laboratory/logistics');
   await expect(page.getByTestId('manifestsTable')).toContainText('MF-2611-0001');
   await page.getByTestId('createManifestBtn').click();
-  await expect(page.getByTestId('courierName')).toHaveValue('Тестовий співробітник');
+  await expect(page.getByTestId('courierName')).toContainText('Тестовий співробітник');
   await expect(page.getByTestId('manifestDialog')).toContainText('Забраних проб, що очікують відправки: 0');
   expect(sampleCalls).toEqual([]);
 });

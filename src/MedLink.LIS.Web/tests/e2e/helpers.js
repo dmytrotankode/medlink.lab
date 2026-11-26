@@ -10,7 +10,7 @@ async function switchRole (page, role) {
   const me = page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/lab/context/me');
   await page.reload();
   const body = await (await me).json();
-  expect(body.employee && body.employee.labRole).toBe(role);
+  expect(body.employee && body.employee.labRoles).toContain(role);
   await waitIdle(page);
 }
 

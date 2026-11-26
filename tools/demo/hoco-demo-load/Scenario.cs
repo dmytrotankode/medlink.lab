@@ -131,7 +131,7 @@ public sealed class ScenarioSeed
     }
 
     private async Task<string?> EmployeeOfRoleAsync(string role) =>
-        await _db.EmployeeSettings.AsNoTracking().Where(s => s.LabRole == role).OrderBy(s => s.EmployeeId).Select(s => s.EmployeeId).FirstOrDefaultAsync();
+        await _db.EmployeeSettings.AsNoTracking().Where(s => s.LabRoles.Contains(role)).OrderBy(s => s.EmployeeId).Select(s => s.EmployeeId).FirstOrDefaultAsync();
 
     private async Task<bool> PrerequisitesAsync()
     {

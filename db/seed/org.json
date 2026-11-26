@@ -73,7 +73,7 @@
       "fullName": "Ткаченко Андрій Миколайович",
       "phone": "+380671000005",
       "email": "tkachenko@medlink.ua",
-      "labRole": "LOGISTICS_COURIER",
+      "labRole": "LOGISTICS_MAN",
       "departmentCode": "CP-1",
       "positionName": "Кур'єр медичної логістики",
       "specialityName": "Логістика"
@@ -87,6 +87,26 @@
       "departmentCode": "BR-PECH",
       "positionName": "Реєстратор",
       "specialityName": "Реєстратура"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-00000000000d",
+      "fullName": "Гончаренко Олена Віталіївна",
+      "phone": "+380671000007",
+      "email": "honcharenko@medlink.ua",
+      "labRole": "PATHOLOGIST",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Лікар-патологоанатом",
+      "specialityName": "Патологічна анатомія"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-00000000000e",
+      "fullName": "Савчук Тарас Ігорович",
+      "phone": "+380671000008",
+      "email": "savchuk@medlink.ua",
+      "labRole": "HISTOTECHNICIAN",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Лаборант-гістолог",
+      "specialityName": "Гістологія"
     }
   ],
   "patients": [

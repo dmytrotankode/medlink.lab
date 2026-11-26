@@ -56,8 +56,8 @@ public class OperationRightsTests
             db.Persons.Add(person);
             db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee
             {
-                Id = employeeId, PersonId = person.Id, Caption = "Права Тест", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId,
-                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
+                Id = employeeId, PersonId = person.Id, Caption = "Права Тест", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeIds = template.PositionTypeIds.ToList(),
+                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleIds = new List<Guid> { Guid.Parse("00000000-0000-4000-8000-00000000d001") } }
             });
             db.SecurityProfiles!.Add(new SecurityProfile { Id = profileId, Caption = caption, IsActive = true });
             db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = profileId });
@@ -79,7 +79,7 @@ public class OperationRightsTests
         Assert.Equal(operations.Count, operations.Select(o => o.OperationName).Distinct().Count());
         Assert.Equal(operations.Count, operations.Select(o => o.OperationCaption).Distinct().Count());
         Assert.Equal(declared, seed.OperationRoles.Keys.OrderBy(x => x));
-        Assert.Equal(declared, seed.OperationsOf(LabRoles.Admin).OrderBy(x => x));
+        Assert.Equal(declared.Except(new[] { nameof(ApplicationOperations.EhealthReportSubmit), nameof(ApplicationOperations.EhealthReportAnnul), nameof(ApplicationOperations.EhealthSignSessionStart), nameof(ApplicationOperations.PathologyReportSign), nameof(ApplicationOperations.PathologyAddendum) }), seed.OperationsOf(LabRoles.Admin).OrderBy(x => x));
         Assert.All(seed.OperationRoles.Values, roles => Assert.Equal(roles.Length, roles.Distinct().Count()));
         Assert.All(seed.OperationRoles.Values.SelectMany(r => r), r => Assert.Contains(r, LabRoles.All));
         Assert.Equal(LabRoles.All, seed.LabRoles.Select(r => r.Code));
@@ -239,7 +239,7 @@ public class OperationRightsTests
             attachmentId = (await Json(await admin.PostAsync($"/api/v1/lab/orders/{orderId}/attachments", form)))["id"]!.GetValue<string>();
 
         var courier = _f.As(DemoDataSeeder.Courier);
-        var caption = CaptionOf(LabRoles.Courier);
+        var caption = CaptionOf(LabRoles.LogisticsMan);
         const string results = nameof(ApplicationOperations.ResultsRead);
         await Denied(await courier.GetAsync($"/api/v1/lab/orders/{orderId}/report"), caption, results);
         await Denied(await courier.GetAsync($"/api/v1/lab/orders/{orderId}/report.pdf"), caption, results);
@@ -259,42 +259,39 @@ public class OperationRightsTests
     }
 
     [Fact]
-    public async Task Doctor_saves_only_employees_of_lower_rank_than_his_own_role()
+    public async Task Only_the_admin_gives_or_changes_employee_roles()
     {
         var doctor = _f.As(DemoDataSeeder.Doctor);
-        var rankDenied = OrgDictionaryService.RankDeniedDetail(LabRoles.Doctor);
-        async Task AssertRankDenied(HttpResponseMessage r)
+        async Task AssertRolesDenied(HttpResponseMessage r)
         {
             var text = await r.Content.ReadAsStringAsync();
             Assert.True(r.StatusCode == HttpStatusCode.Forbidden, $"Очікувано 403, отримано {(int)r.StatusCode}: {text}");
             var node = JsonNode.Parse(text)!;
             Assert.Equal(ApiAuthorizationFilter.OperationDeniedTitle, node["title"]!.GetValue<string>());
-            Assert.Equal(rankDenied, node["detail"]!.GetValue<string>());
+            Assert.Equal(OrgDictionaryService.RoleAssignmentDeniedDetail, node["detail"]!.GetValue<string>());
         }
 
-        var created = await Json(await doctor.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Нижчий Лаборант Тест", labRole = LabRoles.Technician, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
-        var technicianId = created["id"]!.GetValue<string>();
-        await Json(await doctor.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{technicianId}", new { labRole = LabRoles.Registrar }));
+        var created = await Json(await doctor.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Без Ролі Тест", departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
+        var employeeId = created["id"]!.GetValue<string>();
+        Assert.Empty(created["labRoles"]!.AsArray());
+        await Json(await doctor.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{employeeId}", new { phone = "+380000000000" }));
+        await Json(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Doctor}", new { phone = "+380000000003" }));
+        await Json(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Admin}", new { phone = "+380000000004" }));
 
-        await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Doctor}", new { labRole = LabRoles.Admin }));
-        await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Doctor}", new { phone = "+380000000000" }));
-        await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Admin}", new { labRole = LabRoles.Technician }));
-        await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{DemoDataSeeder.Admin}", new { phone = "+380000000000" }));
-        await AssertRankDenied(await doctor.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Рівний Лікар Тест", labRole = LabRoles.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
-        await AssertRankDenied(await doctor.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Новий Адмін Тест", labRole = LabRoles.Admin, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
-        await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{technicianId}", new { labRole = LabRoles.Doctor }));
+        await AssertRolesDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { labRoles = new[] { LabRoles.Technician } }));
+        await AssertRolesDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Doctor}", new { labRoles = new[] { LabRoles.Doctor, LabRoles.Admin } }));
+        await AssertRolesDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{DemoDataSeeder.Admin}", new { labRoles = Array.Empty<string>() }));
+        await AssertRolesDenied(await doctor.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Новий Лаборант Тест", labRoles = new[] { LabRoles.Technician }, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
 
         var admin = _f.As(DemoDataSeeder.Admin);
-        var otherDoctor = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Інший Лікар Тест", labRole = LabRoles.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
-        var otherDoctorId = otherDoctor["id"]!.GetValue<string>();
-        await AssertRankDenied(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherDoctorId}", new { labRole = LabRoles.Technician }));
-
+        var saved = await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { labRoles = new[] { LabRoles.Registrar, LabRoles.Technician } }));
+        Assert.Equal(new[] { LabRoles.Technician, LabRoles.Registrar }, saved["labRoles"]!.AsArray().Select(r => r!.GetValue<string>()));
+        await Json(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { phone = "+380000000005" }));
         foreach (var role in LabRoles.All)
-            await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherDoctorId}", new { labRole = role }));
-        await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Другий Адмін Тест", labRole = LabRoles.Admin, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
+            await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { labRoles = new[] { role } }));
+        await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Другий Адмін Тест", labRoles = new[] { LabRoles.Admin }, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
 
-        var me = await Json(await doctor.GetAsync("/api/v1/lab/context/me"));
-        Assert.Equal(new[] { LabRoles.Technician, LabRoles.Phlebotomist, LabRoles.Courier, LabRoles.Registrar }, me["assignableRoles"]!.AsArray().Select(r => r!.GetValue<string>()));
+        Assert.Empty((await Json(await doctor.GetAsync("/api/v1/lab/context/me")))["assignableRoles"]!.AsArray());
         Assert.Equal(LabRoles.All, (await Json(await admin.GetAsync("/api/v1/lab/context/me")))["assignableRoles"]!.AsArray().Select(r => r!.GetValue<string>()));
         Assert.Empty((await Json(await _f.As(DemoDataSeeder.Technician).GetAsync("/api/v1/lab/context/me")))["assignableRoles"]!.AsArray());
     }
@@ -419,9 +416,9 @@ public class OperationRightsTests
             db.Persons.Add(person);
             db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee
             {
-                Id = employeeId, PersonId = person.Id, Caption = "Ранг Тест", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId,
-                LabSettings = withLabSettings ? new MedLink.LIS.Api.Data.Entities.LabEmployeeSettings { EmployeeId = employeeId, LabRole = labRole ?? "" } : null,
-                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
+                Id = employeeId, PersonId = person.Id, Caption = "Ранг Тест", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeIds = template.PositionTypeIds.ToList(),
+                LabSettings = withLabSettings ? new MedLink.LIS.Api.Data.Entities.LabEmployeeSettings { EmployeeId = employeeId, LabRoles = labRole == null ? new List<string>() : new List<string> { labRole } } : null,
+                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleIds = new List<Guid> { Guid.Parse("00000000-0000-4000-8000-00000000d001") } }
             });
             foreach (var role in profileRoles)
                 db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = _f.ProfileId(role) });
@@ -441,57 +438,36 @@ public class OperationRightsTests
         var template = await db.Employees.AsNoTracking().FirstAsync(e => e.Id == DemoDataSeeder.Registrar);
         var person = new MedLink.LIS.Api.Data.Entities.CmnPerson { Id = Guid.NewGuid().ToString(), LastName = "Без", Name = "Налаштувань" };
         db.Persons.Add(person);
-        db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee { Id = employeeId, PersonId = person.Id, Caption = "Без Налаштувань", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId, Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" } });
+        db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee { Id = employeeId, PersonId = person.Id, Caption = "Без Налаштувань", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeIds = template.PositionTypeIds.ToList(), Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleIds = new List<Guid> { Guid.Parse("00000000-0000-4000-8000-00000000d001") } } });
         foreach (var role in profileRoles)
             db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = _f.ProfileId(role) });
         await db.SaveChangesAsync();
         return employeeId;
     }
 
-    private static async Task AssertRankDeniedFor(HttpResponseMessage r, string? ownRole)
-    {
-        var text = await r.Content.ReadAsStringAsync();
-        Assert.True(r.StatusCode == HttpStatusCode.Forbidden, $"Очікувано 403, отримано {(int)r.StatusCode}: {text}");
-        Assert.Equal(OrgDictionaryService.RankDeniedDetail(ownRole), JsonNode.Parse(text)!["detail"]!.GetValue<string>());
-    }
-
     private static async Task<List<string>> AssignableRoles(HttpClient c) =>
         (await Json(await c.GetAsync("/api/v1/lab/context/me")))["assignableRoles"]!.AsArray().Select(r => r!.GetValue<string>()).ToList();
 
     [Fact]
-    public async Task Target_rank_counts_lab_profiles_of_an_employee_without_lab_settings()
+    public async Task The_admin_gives_roles_to_an_employee_without_lab_settings()
     {
-        var doctor = _f.As(DemoDataSeeder.Doctor);
-        var misAdmin = await EmployeeWithoutLabSettingsAsync(LabRoles.Admin);
-        await AssertRankDeniedFor(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{misAdmin}", new { phone = "+380000000001" }), LabRoles.Doctor);
-        await AssertRankDeniedFor(await doctor.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{misAdmin}", new { labRole = LabRoles.Courier }), LabRoles.Doctor);
-
-        var misDoctor = await EmployeeWithoutLabSettingsAsync(LabRoles.Doctor);
-        await AssertRankDeniedFor(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{misDoctor}", new { labRole = LabRoles.Technician }), LabRoles.Doctor);
-
         var plain = await EmployeeWithoutLabSettingsAsync();
-        var saved = await Json(await doctor.PutAsJsonAsync($"/api/v1/lab/settings/users/{plain}", new { labRole = LabRoles.Courier }));
-        Assert.Equal(LabRoles.Courier, saved["labRole"]!.GetValue<string>());
-
-        await Json(await _f.As(DemoDataSeeder.Admin).PutAsJsonAsync($"/api/v1/lab/settings/users/{misAdmin}", new { phone = "+380000000001" }));
+        var saved = await Json(await _f.As(DemoDataSeeder.Admin).PutAsJsonAsync($"/api/v1/lab/settings/users/{plain}", new { labRoles = new[] { LabRoles.Courier } }));
+        Assert.Equal(new[] { LabRoles.Courier }, saved["labRoles"]!.AsArray().Select(r => r!.GetValue<string>()));
     }
 
     [Fact]
-    public async Task Actor_rank_comes_from_the_selected_lab_profile()
+    public async Task The_actor_is_the_admin_by_the_employee_roles_not_by_the_selected_profile()
     {
-        foreach (var withSettings in new[] { false, true })
-        {
-            var admin = await LabStaffAsync(null, withSettings, new[] { LabRoles.Admin }, LabRoles.Admin);
-            Assert.Equal(LabRoles.All, await AssignableRoles(admin));
-            var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Адмін Без Ролі Тест", labRole = LabRoles.Admin, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
-            await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{created["id"]}", new { labRole = LabRoles.Doctor }));
-        }
+        var adminByRoles = await LabStaffAsync(LabRoles.Admin, true, new[] { LabRoles.Doctor }, LabRoles.Doctor);
+        Assert.Equal(LabRoles.All, await AssignableRoles(adminByRoles));
+        var created = await Json(await adminByRoles.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Лаборант Від Адміна Тест", labRoles = new[] { LabRoles.Technician }, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
+        Assert.Equal(new[] { LabRoles.Technician }, created["labRoles"]!.AsArray().Select(r => r!.GetValue<string>()));
 
-        var doctorByProfile = await LabStaffAsync(LabRoles.Admin, true, new[] { LabRoles.Doctor }, LabRoles.Doctor);
-        Assert.Equal(new[] { LabRoles.Technician, LabRoles.Phlebotomist, LabRoles.Courier, LabRoles.Registrar }, await AssignableRoles(doctorByProfile));
-        await AssertRankDeniedFor(await doctorByProfile.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Рівний Лікар Тест", labRole = LabRoles.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }), LabRoles.Doctor);
-        await AssertRankDeniedFor(await doctorByProfile.PutAsJsonAsync($"/api/v1/lab/settings/users/{DemoDataSeeder.Doctor}", new { phone = "+380000000002" }), LabRoles.Doctor);
-        await Json(await doctorByProfile.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Нижчий Кур'єр Тест", labRole = LabRoles.Courier, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
+        var doctorByRoles = await LabStaffAsync(LabRoles.Doctor, true, new[] { LabRoles.Doctor }, LabRoles.Doctor);
+        Assert.Empty(await AssignableRoles(doctorByRoles));
+        var denied = await doctorByRoles.PutAsJsonAsync($"/api/v1/lab/settings/users/{created["id"]}", new { labRoles = new[] { LabRoles.Doctor } });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
     }
 
     [Fact]

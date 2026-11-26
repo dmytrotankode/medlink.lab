@@ -13,7 +13,7 @@ public interface ICurrentEmployee
 {
     string EmployeeId { get; }
     string? FullName { get; }
-    string? LabRole { get; }
+    IReadOnlyList<string> LabRoles { get; }
     Guid ProfileId { get; }
     string? DepartmentId { get; }
     string? Ip { get; }
@@ -25,7 +25,7 @@ public sealed class CurrentEmployee : ICurrentEmployee
 {
     public string EmployeeId { get; private set; } = "";
     public string? FullName { get; private set; }
-    public string? LabRole { get; private set; }
+    public IReadOnlyList<string> LabRoles { get; private set; } = Array.Empty<string>();
     public Guid ProfileId { get; private set; }
     public string? DepartmentId { get; private set; }
     public string? Ip { get; private set; }
@@ -35,7 +35,7 @@ public sealed class CurrentEmployee : ICurrentEmployee
     {
         EmployeeId = employee?.Id ?? requestedId;
         FullName = employee?.Caption;
-        LabRole = employee?.LabRole;
+        LabRoles = MedLink.LIS.Api.Domain.LabRoles.Ordered(employee?.LabRoles);
         ProfileId = profileId;
         DepartmentId = employee?.DepartmentId;
         Ip = ip;
@@ -67,7 +67,7 @@ public sealed class CurrentEmployeeMiddleware
         }
         current.Set(employee, employeeId, ip, profileId);
         db.CurrentUserId = string.IsNullOrEmpty(employeeId) ? null : employeeId;
-        PersonalDataAccess.Use(current.IsResolved, current.LabRole);
+        PersonalDataAccess.Use(current.IsResolved, current.LabRoles);
         await _next(context);
     }
 }

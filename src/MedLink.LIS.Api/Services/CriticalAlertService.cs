@@ -153,7 +153,7 @@ public sealed class CriticalAlertEngine
             if (head != null) return new List<OrgEmployee> { head };
         }
         return await db.Employees.AsNoTracking().Include(e => e.Person).Include(e => e.LabSettings)
-            .Where(e => e.RecordState != RecordStates.Deleted && e.LabSettings != null && e.LabSettings.LabRole == LabRoles.Admin && e.LabSettings.IsActive)
+            .Where(e => e.RecordState != RecordStates.Deleted && e.LabSettings != null && e.LabSettings.LabRoles.Contains(LabRoles.Admin) && e.LabSettings.IsActive)
             .OrderBy(e => e.Caption).ToListAsync(ct);
     }
 

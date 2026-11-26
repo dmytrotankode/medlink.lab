@@ -90,7 +90,8 @@ public class QualityRegistryApiTests
         await Problem(await reg.GetAsync($"{Base}/patients/duplicates?firstName={Uri.EscapeDataString("Ірина")}"), HttpStatusCode.BadRequest);
         Assert.Equal(0, (await Json(await reg.GetAsync($"{Base}/patients/duplicates?lastName={Uri.EscapeDataString("Неіснуючий" + tag)}&firstName=Ніхто&birthday=1900-01-01")))["total"]!.GetValue<int>());
         await Problem(await _f.As(DemoDataSeeder.Courier).GetAsync($"{Base}/patients/duplicates?ipn={ipn}"), HttpStatusCode.Forbidden);
-        await Problem(await _f.As(DemoDataSeeder.Nurse).GetAsync($"{Base}/patients/{p1}/duplicates"), HttpStatusCode.Forbidden);
+        await Problem(await _f.As(DemoDataSeeder.Courier).GetAsync($"{Base}/patients/{p1}/duplicates"), HttpStatusCode.Forbidden);
+        Assert.True((await _f.As(DemoDataSeeder.Nurse).GetAsync($"{Base}/patients/{p1}/duplicates")).IsSuccessStatusCode);
         Assert.True((await _f.As(DemoDataSeeder.Doctor).GetAsync($"{Base}/patients/{p1}/duplicates")).IsSuccessStatusCode);
 
         var tenantB = await _f.CreateTenantAsync();

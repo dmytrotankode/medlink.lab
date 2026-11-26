@@ -66,7 +66,7 @@
           <div class="row q-col-gutter-sm">
             <div class="col-6"><q-select v-model="form.originDepartmentId" data-testid="lgOrigin" outlined dense label="Звідки (відділення / пункт забору) *" :options="depOptions" emit-value map-options /></div>
             <div class="col-6"><q-select v-model="form.destinationDepartmentId" data-testid="lgDestination" outlined dense label="Куди (лабораторія) *" :options="destinationOptions" emit-value map-options :error="sameRoute" error-message="Відправник і отримувач мають бути різними" /></div>
-            <div class="col-6"><q-input v-model="form.courierName" outlined dense label="Кур’єр *" data-testid="courierName" /></div>
+            <div class="col-6"><courier-select v-model="form.courierName" data-testid="courierName" @phone="form.courierPhone = $event" /></div>
             <div class="col-3"><q-input v-model="form.courierPhone" outlined dense label="Телефон" /></div>
             <div class="col-3"><q-input v-model="form.temperatureDispatch" outlined dense label="t° відправки, °C *" inputmode="decimal" hint="Виміряйте й уведіть" data-testid="tempDispatch" /></div>
           </div>
@@ -152,12 +152,13 @@ import apiMixin from '../../mixins/apiMixin';
 import { MANIFEST_STATUS, toOptions } from '../../utils/statuses';
 import { formatNumber, parseDecimal } from '../../utils/format';
 import TransportContainers from './TransportContainers.vue';
+import CourierSelect from '../../components/common/CourierSelect.vue';
 
 const emptyForm = () => ({ id: null, originDepartmentId: null, destinationDepartmentId: null, courierName: '', courierPhone: '', temperatureDispatch: '', barcodes: [] });
 
 export default {
   name: 'SpecimenLogistics',
-  components: { TransportContainers },
+  components: { TransportContainers, CourierSelect },
   mixins: [apiMixin],
   data () {
     return {
@@ -241,14 +242,14 @@ export default {
       if (res !== undefined) this.manifests = this.asList(res);
     },
     async loadCollected () {
-      if (this.$store.getters['context/currentRole'] === 'LOGISTICS_COURIER') { this.collected = []; return; }
+      if (this.$store.getters['context/currentRoles'].includes('COURIER')) { this.collected = []; return; }
       try { this.collected = this.asList(await this.$api.getSamples({ status: 'COLLECTED' })); } catch (e) { this.collected = []; }
     },
     filterCollected (val, update) { update(() => { this.collectedFilter = val || ''; }); },
     openCreate () {
       this.form = emptyForm();
       const me = this.$store.getters['context/currentEmployee'];
-      if (me && this.$store.getters['context/currentRole'] === 'LOGISTICS_COURIER') { this.form.courierName = me.fullName || me.name || ''; this.form.courierPhone = me.phone || ''; }
+      if (me && this.$store.getters['context/currentRoles'].includes('COURIER')) { this.form.courierName = me.fullName || me.name || ''; this.form.courierPhone = me.phone || ''; }
       this.formError = ''; this.formOpen = true;
       this.loadCollected();
     },

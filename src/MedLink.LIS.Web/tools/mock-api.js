@@ -13,12 +13,12 @@ const iso = (minsAgo = 0) => new Date(now.getTime() - minsAgo * 60000).toISOStri
 const ids = n => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
 
 const employees = [
-  { id: 'emp-admin', fullName: 'Шевченко Ірина Петрівна', position: 'Адміністратор лабораторії', labRole: 'LAB_ADMIN' },
-  { id: 'emp-doctor', fullName: 'Мельник Володимир Сергійович', position: 'Лікар-лаборант, зав. КДЛ', labRole: 'LAB_DOCTOR' },
-  { id: 'emp-tech', fullName: 'Коваль Оксана Іванівна', position: 'Фельдшер-лаборант', labRole: 'LAB_TECHNICIAN' },
-  { id: 'emp-nurse', fullName: 'Бондар Тетяна Олегівна', position: 'Медсестра пункту забору', labRole: 'PHLEBOTOMIST' },
-  { id: 'emp-courier', fullName: 'Петренко Андрій Миколайович', position: 'Кур’єр', labRole: 'LOGISTICS_COURIER' },
-  { id: 'emp-reg', fullName: 'Савченко Марія Василівна', position: 'Реєстратор', labRole: 'REGISTRAR' }
+  { id: 'emp-admin', fullName: 'Шевченко Ірина Петрівна', position: 'Адміністратор лабораторії', labRoles: ['LAB_ADMIN'] },
+  { id: 'emp-doctor', fullName: 'Мельник Володимир Сергійович', position: 'Лікар-лаборант, зав. КДЛ', labRoles: ['LAB_DOCTOR'] },
+  { id: 'emp-tech', fullName: 'Коваль Оксана Іванівна', position: 'Фельдшер-лаборант', labRoles: ['LAB_TECHNICIAN'] },
+  { id: 'emp-nurse', fullName: 'Бондар Тетяна Олегівна', position: 'Медсестра пункту забору', labRoles: ['PHLEBOTOMIST'] },
+  { id: 'emp-courier', fullName: 'Петренко Андрій Миколайович', position: 'Кур’єр', labRoles: ['COURIER'] },
+  { id: 'emp-reg', fullName: 'Савченко Марія Василівна', position: 'Реєстратор', labRoles: ['REGISTRAR'] }
 ];
 const lab = { name: 'Клініко-діагностична лабораторія «МедЛінк»', edrpou: '12345678', address: 'м. Київ, вул. Лабораторна, 1', phone: '+380 44 123 45 67', email: 'lab@medlink.ua', panicPhone: '+380 50 000 00 00', labelPrinterHost: '', labelPrinterPort: 9100, reportFinalEnabled: true, reportPreliminaryEnabled: true, reportCitoEnabled: true, messageRetentionDays: 90, connectorLogRetentionDays: 30 };
 const analyzers = [

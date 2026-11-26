@@ -111,8 +111,8 @@ public class ReferenceDictionariesApiTests
             db.Persons.Add(person);
             db.Employees.Add(new MedLink.LIS.Api.Data.Entities.OrgEmployee
             {
-                Id = employeeId, PersonId = person.Id, Caption = "Безправний Тест", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeId = template.PositionTypeId,
-                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
+                Id = employeeId, PersonId = person.Id, Caption = "Безправний Тест", TenantId = template.TenantId, DepartmentId = template.DepartmentId, PositionTypeIds = template.PositionTypeIds.ToList(),
+                Membership = new MedLink.LIS.Api.Data.Entities.IdMembership { Id = employeeId, TenantId = template.TenantId, UserId = person.Id, RoleIds = new List<Guid> { Guid.Parse("00000000-0000-4000-8000-00000000d001") } }
             });
             db.SecurityProfiles!.Add(new SecurityProfile { Id = profileId, Caption = caption, IsActive = true });
             db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(employeeId), ProfileId = profileId });
@@ -525,11 +525,12 @@ public class ReferenceDictionariesApiTests
         Assert.Equal("Імпорт оновлений", S(rule["description"]));
 
         var department = await InTenantAsync(tenant.TenantId, db => db.Divisions.AsNoTracking().Select(d => d.Id).FirstAsync());
-        var employees = $"fullName;labRole;email;position;departmentId\r\nІмпортов Іван Петрович;LAB_TECHNICIAN;import.ivan21@example.test;Лаборант;{department}\r\n";
+        var employees = $"fullName;labRoles;email;position;departmentId\r\nІмпортов Іван Петрович;LAB_TECHNICIAN;import.ivan21@example.test;Лаборант;{department}\r\n";
         Assert.Equal(1, N(await Import(admin, "employees", employees, false), "created"));
         var twice = await Import(admin, "employees", employees.Replace(";Лаборант;", ";Старший лаборант;"), false);
         Assert.Equal((0, 1), (N(twice, "create"), N(twice, "update")));
-        Assert.Single(Items(await Json(await admin.GetAsync($"{Dict}/employees?search=import.ivan21&pageSize=500"))));
+        var imported = Assert.Single(Items(await Json(await admin.GetAsync($"{Dict}/employees?search=import.ivan21&pageSize=500"))));
+        Assert.Equal(new[] { "LAB_TECHNICIAN" }, imported["labRoles"]!.AsArray().Select(r => r!.GetValue<string>()));
         Assert.Empty(Items(await Json(await Admin.GetAsync($"{Dict}/employees?search=import.ivan21&pageSize=500"))));
     }
 

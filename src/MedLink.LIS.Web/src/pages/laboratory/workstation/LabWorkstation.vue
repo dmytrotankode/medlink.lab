@@ -138,7 +138,7 @@ export default {
     rules () { return resultRulesContext(this.$store); },
     canAutoverify () { return allows(this.rules.rights, AUTOVERIFY_OPERATION); },
     rightHint () { return RIGHT_HINT; },
-    verifyReason () { return verifyBlockReason(this.rules.rights, this.rules.role, this.rules.clinic); },
+    verifyReason () { return verifyBlockReason(this.rules.rights, this.rules.roles, this.rules.clinic); },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
     sectionOptions () { return this.sections.map(s => ({ value: s.id, label: s.name })); }
   },

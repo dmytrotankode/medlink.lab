@@ -106,10 +106,10 @@ public static class EhealthKit
         return orderId;
     }
 
-    public static async Task<JsonNode> SignAndSubmitAsync(HttpClient doc, string orderId, JsonNode cert)
+    public static async Task<JsonNode> SignAndSubmitAsync(this LisApiFactory f, HttpClient doc, string orderId, JsonNode cert)
     {
         await Json(await doc.PostAsync($"/api/v1/lab/orders/{orderId}/ehealth/prepare", null));
-        var signed = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "submit" }));
+        var signed = await Json(await f.As(DemoDataSeeder.Admin).PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "submit" }));
         return await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/submit", new { signedData = S(signed["signedData"]), signer = cert }));
     }
 }

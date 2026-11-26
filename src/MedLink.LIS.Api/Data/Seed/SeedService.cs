@@ -49,6 +49,8 @@ public sealed class SeedService
         var created = await SeedTenantAsync();
         _demoTenant = created || await HasSeedEmployeesAsync();
         await SeedSettingsAsync();
+        RightsSeedHelper.RenameFormerCaptions(_db);
+        await _db.SaveChangesAsync();
         await SeedOrgAsync();
         await SeedSecurityAsync();
         await SeedPermissionsAsync();
@@ -175,10 +177,10 @@ public sealed class SeedService
                 var e = new OrgEmployee
                 {
                     Id = id, Person = person, PersonId = person.Id, Caption = person.Caption, TenantId = _db.CurrentTenantId,
-                    Membership = new IdMembership { Id = id, TenantId = _db.CurrentTenantId, UserId = person.Id, RoleId = roleId },
-                    DepartmentId = departmentId, PositionTypeId = await _db.EnumRecordIdAsync("OrgPositionType", OrgDictionaryService.PositionTypeCodeFor(role)), WorkingStartDate = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                    Membership = new IdMembership { Id = id, TenantId = _db.CurrentTenantId, UserId = person.Id, RoleIds = new List<Guid> { roleId } },
+                    DepartmentId = departmentId, PositionTypeIds = new List<string> { await _db.EnumRecordIdAsync("OrgPositionType", OrgDictionaryService.PositionTypeCodeFor(role)) }, WorkingStartDate = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)
                 };
-                e.LabSettings = new LabEmployeeSettings { EmployeeId = id, LabRole = role, PositionName = Str(el, "positionName"), DigitalSignatureCertId = Str(el, "digitalSignatureCertId") };
+                e.LabSettings = new LabEmployeeSettings { EmployeeId = id, LabRoles = new List<string> { role }, PositionName = Str(el, "positionName"), DigitalSignatureCertId = Str(el, "digitalSignatureCertId") };
                 _db.Employees.Add(e);
             }
             var patientIds = (await _db.Patients.Select(p => p.Id).ToListAsync()).ToHashSet();
@@ -363,7 +365,20 @@ public sealed class SeedService
         {
             var employee = await _db.Employees.Include(e => e.LabSettings).FirstOrDefaultAsync(e => e.Id == userProfile.EmployeeId);
             if (employee?.LabSettings == null) continue;
-            await RightsSeedHelper.SetLabSecurityProfileAsync(_db, employee.Id, employee.LabSettings.LabRole);
+            await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, employee.Id, employee.LabSettings.LabRoles);
+        }
+        var retiredCaptions = sec.LabRoles.SelectMany(r => r.FormerCaptions).Distinct().Where(c => sec.RenamedCaption(c) == null).ToList();
+        var retiredProfileIds = await _db.SecurityProfiles!.AsNoTracking().Where(p => retiredCaptions.Contains(p.Caption)).Select(p => p.Id).ToListAsync();
+        var retiredUserIds = await _db.UserProfiles!.AsNoTracking().Where(u => retiredProfileIds.Contains(u.ProfileId)).Select(u => u.UserId.ToString()).Distinct().ToListAsync();
+        if (retiredUserIds.Count > 0)
+        {
+            await _db.Database.ExecuteSqlRawAsync("SELECT set_config({0}, '', true)", DbContextExtensions.UserSetting);
+            foreach (var employee in await _db.Employees.Include(e => e.LabSettings).Include(e => e.Membership).Where(e => retiredUserIds.Contains(e.Id)).ToListAsync())
+            {
+                if (employee.LabSettings == null) continue;
+                await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, employee.Id, employee.LabSettings.LabRoles);
+                if (employee.Membership != null) employee.Membership.RoleIds = await RightsSeedHelper.RoleIdsAsync(_db, employee.LabSettings.LabRoles);
+            }
         }
         foreach (var identityUser in sec.IdentityUsers)
         {
@@ -376,7 +391,7 @@ public sealed class SeedService
 
     private static string? Str(JsonElement el, string name) => el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    private async Task<string> SeedEmployeeSecurityAsync(string employeeId, string labRole)
+    private async Task<Guid> SeedEmployeeSecurityAsync(string employeeId, string labRole)
     {
         var sec = RightsSeedHelper.Security;
         var labRoleSeed = sec.ForRole(labRole);
@@ -386,13 +401,13 @@ public sealed class SeedService
             var role = RightsSeedHelper.CreateRoleIfAbsent(_db, labRoleSeed.Caption);
             RightsSeedHelper.CreateProfileRoleIfAbsent(_db, profile, role);
             await _db.SaveChangesAsync();
-            await RightsSeedHelper.SetLabSecurityProfileAsync(_db, employeeId, labRole);
+            await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, employeeId, new[] { labRole });
             await _db.SaveChangesAsync();
         }
         var userId = Guid.Parse(employeeId);
         var roleIds = await _db.UserProfiles!.AsNoTracking().Where(u => u.UserId == userId && u.RecordState == CoreRecordState.Active)
             .Join(_db.ProfileRoles!.AsNoTracking().Where(pr => pr.RecordState == CoreRecordState.Active), u => u.ProfileId, pr => pr.ProfileId, (u, pr) => pr.RoleId).Distinct().ToListAsync();
-        return roleIds.Count == 1 ? roleIds[0].ToString()
+        return roleIds.Count == 1 ? roleIds[0]
             : throw new InvalidOperationException($"Співробітник {employeeId}: sys_user_profile → sys_profile_role дає {roleIds.Count} ролей, очікувалась одна");
     }
 

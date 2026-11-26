@@ -151,11 +151,11 @@ export const DICTIONARIES = {
   },
   employees: {
     title: 'Співробітники', icon: 'fas fa-users', description: 'Співробітники MedLink (org_employee + cmn_person) + роль у ЛІС (lab_employee_settings)',
-    columns: ['fullName', 'position', 'labRole', 'departmentId', 'phone', 'isActive'],
+    columns: ['fullName', 'position', 'labRoles', 'departmentId', 'phone', 'isActive'],
     fields: [
       { name: 'fullName', label: 'ПІБ', type: 'text', required: true, col: 6 },
       { name: 'position', label: 'Посада', type: 'text', col: 6 },
-      { name: 'labRole', label: 'Лабораторна роль', type: 'select', options: Object.keys(ROLE).map(k => ({ value: k, label: ROLE[k] })), required: true, col: 6 },
+      { name: 'labRoles', label: 'Лабораторні ролі', type: 'multiSelect', options: Object.keys(ROLE).map(k => ({ value: k, label: ROLE[k] })), col: 6 },
       { name: 'departmentId', label: 'Відділення', type: 'dict', dict: 'departments', col: 6 },
       { name: 'phone', label: 'Телефон', type: 'text', col: 6 },
       { name: 'email', label: 'E-mail', type: 'text', col: 6 },

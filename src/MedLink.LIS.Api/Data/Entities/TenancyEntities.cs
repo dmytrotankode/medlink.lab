@@ -93,7 +93,7 @@ public class IdMembership : ITenantScoped
     [Key] public string Id { get; set; } = UuidV7.New();
     public string TenantId { get; set; } = "";
     [MaxLength(64)] public string UserId { get; set; } = "";
-    [MaxLength(64)] public string RoleId { get; set; } = "";
+    [Column("role_id")] public List<Guid> RoleIds { get; set; } = new();
     public bool IsActive { get; set; } = true;
     [Column("created_at", TypeName = "timestamp with time zone")] public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

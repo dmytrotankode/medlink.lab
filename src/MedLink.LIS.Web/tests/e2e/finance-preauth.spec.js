@@ -75,7 +75,7 @@ test('вимкнений модуль фінансів показує «Моду
 });
 
 test('профіль без права перегляду погоджень бачить «Недостатньо прав»', async ({ page }) => {
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: { finance: true } } });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: { finance: true } } });
   await page.goto('/laboratory/finance');
   await expect(page.getByTestId('accessDenied')).toBeVisible();
   await expect(page.getByTestId('labMenuDrawer')).not.toContainText('Фінанси');

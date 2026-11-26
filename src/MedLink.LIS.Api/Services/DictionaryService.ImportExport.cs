@@ -50,7 +50,7 @@ public sealed partial class DictionaryService
     {
         var v = raw.Trim();
         if (v.Length == 0) return null;
-        if (header.Equals("dropdownOptions", StringComparison.OrdinalIgnoreCase)) return new JsonArray(v.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+        if (header.Equals("dropdownOptions", StringComparison.OrdinalIgnoreCase) || header.Equals("labRoles", StringComparison.OrdinalIgnoreCase) || header.Equals("positionTypeIds", StringComparison.OrdinalIgnoreCase)) return new JsonArray(v.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
         if (header.Equals("items", StringComparison.OrdinalIgnoreCase)) return new JsonArray(v.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => (JsonNode?)new JsonObject { ["testCode"] = x }).ToArray());
         if (bool.TryParse(v, out var b)) return JsonValue.Create(b);
         if (v.Equals("так", StringComparison.OrdinalIgnoreCase)) return JsonValue.Create(true);
@@ -96,7 +96,7 @@ public sealed partial class DictionaryService
     private async Task NormalizeRowAsync(string name, JsonObject row)
     {
         foreach (var k in AuditKeys) row.Remove(k);
-        foreach (var k in new[] { "dropdownOptions", "items" })
+        foreach (var k in new[] { "dropdownOptions", "items", "labRoles", "positionTypeIds" })
             if (row[k] is JsonValue jv && jv.TryGetValue<string>(out var str)) row[k] = CellValue(k, str);
         if (name == "eucast-breakpoints")
         {

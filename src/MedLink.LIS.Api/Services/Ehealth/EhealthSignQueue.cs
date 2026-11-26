@@ -147,31 +147,4 @@ public sealed partial class EhealthSignService
         }
         return new { results, ok = okCount, failed = results.Count - okCount };
     }
-
-    public async Task<object> SignQueueSignAsync(SignQueuePrepareRequest req)
-    {
-        if (!_signer.SupportsServerSide)
-            throw Problem(409, "server-signing-disabled", "Серверний підпис недоступний", "Підпишіть пачку у браузері віджетом КЕП (кнопка «Підписати КЕП»), потім відправте підписані пакети");
-        var cert = await TestCertificateAsync();
-        var results = new List<object>();
-        int okCount = 0;
-        foreach (var id in CheckBatch(req.OrderIds))
-        {
-            try
-            {
-                await PrepareAsync(id);
-                var sub = await LatestSubmitAsync(id) ?? throw new ConflictException("Пакет не підготовлено");
-                var signed = await _signer.SignAsync(new UTF8Encoding(false).GetBytes(sub.PackageJson!), new EhealthSignerContext(_current.EmployeeId, cert.Drfo, cert.Name));
-                await SubmitAsync(id, new EhealthSubmitRequest { SignedData = signed.SignedData, Signer = cert });
-                okCount++;
-                results.Add(new { orderId = id, ok = true, error = (string?)null });
-            }
-            catch (Exception ex) when (ex is LisException or EhealthException)
-            {
-                _db.ChangeTracker.Clear();
-                results.Add(new { orderId = id, ok = false, error = Reason(ex) });
-            }
-        }
-        return new { results, ok = okCount, failed = results.Count - okCount, simulated = _signer.IsSimulated };
-    }
 }

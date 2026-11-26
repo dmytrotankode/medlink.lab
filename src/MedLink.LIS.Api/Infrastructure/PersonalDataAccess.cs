@@ -18,12 +18,18 @@ public static class PersonalDataAccess
     public static PersonalDataLevel LevelOf(string? role) => role switch
     {
         null => PersonalDataLevel.Minimal,
-        LabRoles.Admin or LabRoles.Registrar or LabRoles.Doctor => PersonalDataLevel.Full,
-        LabRoles.Phlebotomist or LabRoles.Technician => PersonalDataLevel.MaskedTaxId,
+        LabRoles.Admin or LabRoles.Registrar or LabRoles.Doctor or LabRoles.Pathologist or LabRoles.PathologyRegistrar or LabRoles.Financier => PersonalDataLevel.Full,
+        LabRoles.Phlebotomist or LabRoles.Technician or LabRoles.Histotechnician or LabRoles.SeniorNurse => PersonalDataLevel.MaskedTaxId,
         _ => PersonalDataLevel.Minimal
     };
 
-    public static void Use(bool employeeResolved, string? role) => Current.Value = employeeResolved ? LevelOf(role) : PersonalDataLevel.Full;
+    public static PersonalDataLevel LevelOf(IEnumerable<string>? roles)
+    {
+        var levels = (roles ?? Enumerable.Empty<string>()).Select(r => LevelOf(r)).ToList();
+        return levels.Count == 0 ? PersonalDataLevel.Minimal : levels.Min();
+    }
+
+    public static void Use(bool employeeResolved, IEnumerable<string>? roles) => Current.Value = employeeResolved ? LevelOf(roles) : PersonalDataLevel.Full;
 
     public static PersonalDataLevel Level => Current.Value ?? PersonalDataLevel.Full;
 

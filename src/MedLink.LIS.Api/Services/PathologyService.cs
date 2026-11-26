@@ -251,8 +251,8 @@ public static class PathLimits
 
 public sealed class PathologyService
 {
-    public static readonly string[] PathologistRoles = { LabRoles.Admin, LabRoles.Doctor };
-    public static readonly string[] HistotechRoles = { LabRoles.Admin, LabRoles.Technician };
+    public static readonly string[] PathologistRoles = { LabRoles.Pathologist };
+    public static readonly string[] HistotechRoles = { LabRoles.Admin, LabRoles.Histotechnician };
     private static readonly CultureInfo Uk = CultureInfo.GetCultureInfo("uk-UA");
 
     private readonly LisDbContext _db;
@@ -316,7 +316,7 @@ public sealed class PathologyService
     private async Task<OrgEmployee> StaffAsync(string id, string[] roles, string field, string what)
     {
         var e = await _db.Employees.AsNoTracking().Include(x => x.LabSettings).FirstOrDefaultAsync(x => x.Id == id) ?? throw ValidationException.Field(field, $"Співробітника не знайдено ({what})");
-        if (!e.IsLabActive || e.LabRole == null || !roles.Contains(e.LabRole)) throw ValidationException.Field(field, $"{e.Caption}: немає ролі для вибору як {what}");
+        if (!e.IsLabActive || !e.LabRoles.Any(roles.Contains)) throw ValidationException.Field(field, $"{e.Caption}: немає ролі для вибору як {what}");
         return e;
     }
 
@@ -326,7 +326,7 @@ public sealed class PathologyService
     public async Task<object> StaffAsync()
     {
         var list = await _db.Employees.AsNoTracking().Include(x => x.LabSettings).Where(x => x.LabSettings != null && x.LabSettings.IsActive).ToListAsync();
-        object Pick(string[] roles) => list.Where(e => e.LabRole != null && roles.Contains(e.LabRole)).OrderBy(e => e.Caption).Select(e => new { e.Id, name = e.Caption, role = e.LabRole }).ToList();
+        object Pick(string[] roles) => list.Where(e => e.LabRoles.Any(roles.Contains)).OrderBy(e => e.Caption).Select(e => new { e.Id, name = e.Caption, role = e.LabRoles.First(roles.Contains) }).ToList();
         return new { pathologists = Pick(PathologistRoles), assistants = Pick(HistotechRoles), current = _current.EmployeeId };
     }
 

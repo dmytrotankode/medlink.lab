@@ -178,7 +178,6 @@
 import apiMixin from '../../mixins/apiMixin';
 import MisEmulatorPanel from '../../components/mis/MisEmulatorPanel.vue';
 import { getOperationAccessLevel } from '../../services/securityService';
-import { ROLE } from '../../utils/statuses';
 import { API_BASE } from '../../services/http';
 import { printTest, printerFromSettings, agentStatus, AGENT_UNREACHABLE_MESSAGE } from '../../services/printAgentService';
 
@@ -231,7 +230,7 @@ export default {
     me () { return this.$store.getters['context/currentEmployee']; },
     employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
     canSendMisReferral () { return getOperationAccessLevel(this.$store.state.context.rights, 'MisReferralCreate') > 0; },
-    roleLabel () { return ROLE[this.$store.getters['context/currentRole']] || '—'; },
+    roleLabel () { return this.$store.getters['context/currentRoleLabel'] || '—'; },
     profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
     apiBase () { return API_BASE.startsWith('http') ? API_BASE : window.location.origin + API_BASE; },
     logoSrc () { const b = this.form.logoBase64 || ''; return b.startsWith('data:') ? b : `data:image/png;base64,${b}`; }

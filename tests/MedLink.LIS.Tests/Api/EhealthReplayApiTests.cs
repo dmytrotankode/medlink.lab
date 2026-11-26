@@ -26,7 +26,7 @@ public class EhealthReplayApiTests : IClassFixture<EhealthReplayApiFactory>
 
         var cert = await LoginAsync(doc);
         var order1 = await _f.ReleasedOrderAsync(new { ehealthReferralNumber = "AX654654T" });
-        await SignAndSubmitAsync(doc, order1, cert);
+        await _f.SignAndSubmitAsync(doc, order1, cert);
         await _f.Pump();
         Assert.Equal("COMPLETED", S((await Json(await doc.GetAsync($"/api/v1/lab/orders/{order1}/ehealth/status")))["status"]));
         var calls = Calls();
@@ -38,7 +38,7 @@ public class EhealthReplayApiTests : IClassFixture<EhealthReplayApiFactory>
         Assert.Equal(2, calls.Count(x => x == "GET /jobs/NBXk9EyErUZv1RhXgyvgg"));
 
         var order2 = await _f.ReleasedOrderAsync(new { ehealthReferralNumber = "AX654655T" });
-        await SignAndSubmitAsync(doc, order2, cert);
+        await _f.SignAndSubmitAsync(doc, order2, cert);
         await _f.Pump();
         var st = await Json(await doc.GetAsync($"/api/v1/lab/orders/{order2}/ehealth/status"));
         Assert.Equal("REJECTED", S(st["status"]));
@@ -47,7 +47,7 @@ public class EhealthReplayApiTests : IClassFixture<EhealthReplayApiFactory>
         Assert.Contains("Issued date must be in the past", S(task["lastError"]));
         Assert.DoesNotContain(Calls(), x => x.EndsWith("/service_requests/5b3f1c7e-0d84-4f0e-9a52-1c2d9d6f7a10/actions/complete"));
 
-        await SignAndSubmitAsync(doc, order2, cert);
+        await _f.SignAndSubmitAsync(doc, order2, cert);
         await _f.Pump();
         Assert.Equal("COMPLETED", S((await Json(await doc.GetAsync($"/api/v1/lab/orders/{order2}/ehealth/status")))["status"]));
         Assert.Contains("GET /jobs/Fq3rYt8LmZp2VxA6Hc1Wd", Calls());

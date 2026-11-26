@@ -20,7 +20,7 @@ public sealed class LisGuideUserResolver : IGuideUserResolver
     public async Task<GuideUser> ResolveAsync(HttpContext context)
     {
         var roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (_current.IsResolved && !string.IsNullOrWhiteSpace(_current.LabRole)) roles.Add(_current.LabRole!);
+        if (_current.IsResolved) roles.UnionWith(_current.LabRoles);
         var settings = await _clinic.CurrentAsync();
         return new GuideUser
         {

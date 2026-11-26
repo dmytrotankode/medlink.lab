@@ -41,7 +41,7 @@ test('журнал групи крові: модуль вимкнено', async 
 });
 
 test('журнал групи крові: кур\'єр бачить «Недостатньо прав»', async ({ page }) => {
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: { blood_group_journal: true } } });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: { blood_group_journal: true } } });
   await page.goto('/laboratory/reports/blood-group-journal');
   await expect(page.getByTestId('accessDenied')).toBeVisible();
 });

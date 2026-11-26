@@ -20,7 +20,7 @@ async function signedIn (page, { rights, labRole, clinic, api = {}, passThrough 
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/account/info') return route.fulfill({ json: userInfo(rights) });
     if (path === '/api/v1/lab/context/me') {
-      return route.fulfill({ json: { employee: { id: USER_ID, fullName: 'Тестовий співробітник', labRole }, organization, clinic, shellHints: true, roles: [], assignableRoles: [] } });
+      return route.fulfill({ json: { employee: { id: USER_ID, fullName: 'Тестовий співробітник', labRoles: labRole ? [labRole] : [] }, organization, clinic, shellHints: true, roles: [], assignableRoles: [] } });
     }
     if (Object.prototype.hasOwnProperty.call(api, path)) return route.fulfill({ json: api[path] });
     if (passThrough) return route.continue();

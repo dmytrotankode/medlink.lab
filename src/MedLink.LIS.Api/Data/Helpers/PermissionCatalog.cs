@@ -201,7 +201,6 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.EhealthSubmissionsRead)] = "ehealth.submissions_read",
         [nameof(ApplicationOperations.EhealthSignQueuePrepare)] = "ehealth.sign_queue_prepare",
         [nameof(ApplicationOperations.EhealthSignQueueSubmit)] = "ehealth.sign_queue_submit",
-        [nameof(ApplicationOperations.EhealthSignQueueSign)] = "ehealth.sign_queue_sign",
         [nameof(ApplicationOperations.EhealthSignSessionStart)] = "ehealth.sign_session_start",
         [nameof(ApplicationOperations.EhealthSpecimensPrepare)] = "ehealth.specimens_prepare",
         [nameof(ApplicationOperations.EhealthSpecimensSubmit)] = "ehealth.specimens_submit",

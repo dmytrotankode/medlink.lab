@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Tests.Api;
@@ -185,8 +186,8 @@ public class PreanalyticsApiTests
 
             await Code(await Bind(b, roll, DemoDataSeeder.Courier), HttpStatusCode.Forbidden);
             await Code(await _f.As(DemoDataSeeder.Courier).DeleteAsync($"{Base}/samples/{b}/external-barcode"), HttpStatusCode.Forbidden);
-            await Code(await _f.As(DemoDataSeeder.Courier).GetAsync($"{Base}/preanalytics/scan?code={b}"), HttpStatusCode.Forbidden);
-            await Code(await _f.As(DemoDataSeeder.Technician).GetAsync($"{Base}/preanalytics/scan?code={b}"), HttpStatusCode.Forbidden);
+            await Code(await _f.As(DemoDataSeeder.Registrar).GetAsync($"{Base}/preanalytics/scan?code={b}"), HttpStatusCode.Forbidden);
+            await Json(await _f.As(DemoDataSeeder.Technician).GetAsync($"{Base}/preanalytics/scan?code={b}"));
             await Json(await Bind(b, roll, DemoDataSeeder.Registrar));
             Assert.Equal("EXTERNAL", S((await Json(await _f.As(DemoDataSeeder.Doctor).GetAsync($"{Base}/preanalytics/scan?code={roll}")))["matchedBy"]));
 
@@ -265,14 +266,15 @@ public class PreanalyticsApiTests
             Assert.Equal(2, route["points"]!.AsArray().Count);
             Assert.Equal(1, route["points"]![0]!["seq"]!.GetValue<int>());
 
-            foreach (var denied in new[] { DemoDataSeeder.Doctor, DemoDataSeeder.Courier, DemoDataSeeder.Nurse })
+            foreach (var denied in new[] { _f.As(DemoDataSeeder.Doctor), await _f.AsNewEmployeeAsync(LabRoles.Courier), _f.As(DemoDataSeeder.Nurse) })
             {
-                await Code(await _f.As(denied).PostAsJsonAsync($"{Base}/logistics/routes", new { code = "X1", name = "Х" }), HttpStatusCode.Forbidden);
-                await Code(await _f.As(denied).PutAsJsonAsync($"{Base}/logistics/routes/{id}", new { name = "Х" }), HttpStatusCode.Forbidden);
-                await Code(await _f.As(denied).DeleteAsync($"{Base}/logistics/routes/{id}"), HttpStatusCode.Forbidden);
+                await Code(await denied.PostAsJsonAsync($"{Base}/logistics/routes", new { code = "X1", name = "Х" }), HttpStatusCode.Forbidden);
+                await Code(await denied.PutAsJsonAsync($"{Base}/logistics/routes/{id}", new { name = "Х" }), HttpStatusCode.Forbidden);
+                await Code(await denied.DeleteAsync($"{Base}/logistics/routes/{id}"), HttpStatusCode.Forbidden);
             }
-            foreach (var denied in new[] { DemoDataSeeder.Courier, DemoDataSeeder.Technician, DemoDataSeeder.Registrar })
-                await Code(await _f.As(denied).GetAsync($"{Base}/logistics/routes"), HttpStatusCode.Forbidden);
+            await Code(await _f.As(DemoDataSeeder.Registrar).GetAsync($"{Base}/logistics/routes"), HttpStatusCode.Forbidden);
+            foreach (var allowed in new[] { DemoDataSeeder.Courier, DemoDataSeeder.Technician })
+                Assert.Contains((await Json(await _f.As(allowed).GetAsync($"{Base}/logistics/routes"))).AsArray(), r => S(r!["id"]) == id);
             Assert.Contains((await Json(await _f.As(DemoDataSeeder.Doctor).GetAsync($"{Base}/logistics/routes"))).AsArray(), r => S(r!["id"]) == id);
 
             await Code(await Admin.PostAsJsonAsync($"{Base}/logistics/routes", new { code = S(route["code"]), name = "Дубль" }), HttpStatusCode.Conflict);
@@ -321,10 +323,11 @@ public class PreanalyticsApiTests
         {
             var route = await NewRouteAsync(240, (CollectionPoint, 0), (Dept, 120));
             var manifest = await DispatchedManifestAsync();
-            var courier = _f.As(DemoDataSeeder.Courier);
+            var logist = _f.As(DemoDataSeeder.Courier);
+            var courier = await _f.AsNewEmployeeAsync(LabRoles.Courier);
 
             await Code(await _f.As(DemoDataSeeder.Registrar).PutAsJsonAsync($"{Base}/logistics/manifests/{manifest}/route", new { routeId = S(route["id"]) }), HttpStatusCode.Forbidden);
-            var assigned = await Json(await courier.PutAsJsonAsync($"{Base}/logistics/manifests/{manifest}/route", new { routeId = S(route["id"]) }));
+            var assigned = await Json(await logist.PutAsJsonAsync($"{Base}/logistics/manifests/{manifest}/route", new { routeId = S(route["id"]) }));
             Assert.Equal(S(route["id"]), S(assigned["routeId"]));
             await Code(await adminB.PutAsJsonAsync($"{Base}/logistics/manifests/{manifest}/route", new { routeId = (string?)null }), HttpStatusCode.NotFound);
 
@@ -346,12 +349,13 @@ public class PreanalyticsApiTests
             Assert.NotNull(track["transitMinutes"]);
             Assert.Equal(240, track["maxTransitMinutes"]!.GetValue<int>());
 
-            await Code(await courier.GetAsync($"{Base}/logistics/manifests/{manifest}/track"), HttpStatusCode.Forbidden);
+            Assert.Equal(2, (await Json(await courier.GetAsync($"{Base}/logistics/manifests/{manifest}/track")))["checkpoints"]!.AsArray().Count);
+            await Code(await _f.As(DemoDataSeeder.Registrar).GetAsync($"{Base}/logistics/manifests/{manifest}/track"), HttpStatusCode.Forbidden);
             await Code(await adminB.GetAsync($"{Base}/logistics/manifests/{manifest}/track"), HttpStatusCode.NotFound);
 
             await Json(await _f.As(DemoDataSeeder.Technician).PostAsJsonAsync($"{Base}/logistics/manifests/{manifest}/receive", new { temperatureReceipt = 5.0 }));
             await Code(await courier.PostAsJsonAsync($"{Base}/logistics/manifests/{manifest}/checkpoints", new { departmentId = Dept }), HttpStatusCode.Conflict, "MANIFEST_STATE");
-            await Code(await courier.PutAsJsonAsync($"{Base}/logistics/manifests/{manifest}/route", new { routeId = (string?)null }), HttpStatusCode.Conflict);
+            await Code(await logist.PutAsJsonAsync($"{Base}/logistics/manifests/{manifest}/route", new { routeId = (string?)null }), HttpStatusCode.Conflict);
             var after = await Json(await _f.As(DemoDataSeeder.Doctor).GetAsync($"{Base}/logistics/manifests/{manifest}/track"));
             Assert.False(after["inProgress"]!.GetValue<bool>());
             Assert.Empty(after["violations"]!.AsArray());
@@ -374,7 +378,7 @@ public class PreanalyticsApiTests
         {
             var route = await NewRouteAsync(60, (CollectionPoint, 10), (Dept, 30));
             var rid = S(route["id"]);
-            var courier = _f.As(DemoDataSeeder.Courier);
+            var courier = await _f.AsNewEmployeeAsync(LabRoles.Courier);
 
             var missed = await DispatchedManifestAsync(rid);
             await Json(await _f.As(DemoDataSeeder.Technician).PostAsJsonAsync($"{Base}/logistics/manifests/{missed}/receive", new { temperatureReceipt = 5.0 }));
@@ -417,8 +421,9 @@ public class PreanalyticsApiTests
 
             var narrowOnly = await Json(await Admin.GetAsync($"{Base}/logistics/route-report?routeId={S(narrow["id"])}&from={DateTime.UtcNow.AddDays(-1):yyyy-MM-dd}"));
             Assert.Equal(1, narrowOnly["manifests"]!.GetValue<int>());
-            await Code(await courier.GetAsync($"{Base}/logistics/route-report"), HttpStatusCode.Forbidden);
-            await Code(await _f.As(DemoDataSeeder.Technician).GetAsync($"{Base}/logistics/route-report"), HttpStatusCode.Forbidden);
+            await Code(await _f.As(DemoDataSeeder.Registrar).GetAsync($"{Base}/logistics/route-report"), HttpStatusCode.Forbidden);
+            await Json(await courier.GetAsync($"{Base}/logistics/route-report"));
+            await Json(await _f.As(DemoDataSeeder.Technician).GetAsync($"{Base}/logistics/route-report"));
 
             var reportB = await Json(await adminB.GetAsync($"{Base}/logistics/route-report?onlyViolations=false"));
             Assert.Equal(0, reportB["manifests"]!.GetValue<int>());
@@ -454,8 +459,8 @@ public class PreanalyticsApiTests
             Assert.True(nurse["rate"]!.GetValue<double>() > 0);
             Assert.False(string.IsNullOrWhiteSpace(S(nurse["name"])));
 
-            await Code(await _f.As(DemoDataSeeder.Courier).GetAsync($"{Base}/logistics/rejection-stats"), HttpStatusCode.Forbidden);
-            await Code(await _f.As(DemoDataSeeder.Technician).GetAsync($"{Base}/logistics/rejection-stats"), HttpStatusCode.Forbidden);
+            await Code(await _f.As(DemoDataSeeder.Registrar).GetAsync($"{Base}/logistics/rejection-stats"), HttpStatusCode.Forbidden);
+            await Json(await _f.As(DemoDataSeeder.Technician).GetAsync($"{Base}/logistics/rejection-stats"));
             var statsB = await Json(await adminB.GetAsync($"{Base}/logistics/rejection-stats"));
             Assert.Equal(0, statsB["samples"]!.GetValue<int>());
             Assert.Equal(0, statsB["rejected"]!.GetValue<int>());

@@ -18,10 +18,11 @@
           <q-badge color="primary" :label="queue.total" class="q-ml-xs" data-testid="ehealthQueueTotal" />
           <span class="text-caption text-grey-7 q-ml-sm">виконані замовлення з кодом ЄСОЗ, ще не відправлені</span>
         </div>
-        <q-btn data-guide-id="ehealth-sign-batch" v-if="queue.serverSideSigning && canSignBatch" color="primary" unelevated dense icon="draw" label="Підписати й відправити вибрані" :disable="!queueSelected.length" :loading="signing" data-testid="ehealthSignBatch" @click="signBatch">
+        <q-btn data-guide-id="ehealth-sign-batch" v-if="canSignBatch" color="primary" unelevated dense icon="draw" label="Підписати й відправити вибрані" :disable="!queueSelected.length" data-testid="ehealthSignBatch" @click="batchDialog = true">
           <q-tooltip>Підписує вибрані замовлення і ставить їх у чергу відправки (до {{ queue.batchLimit }} за раз)</q-tooltip>
         </q-btn>
       </div>
+      <ehealth-batch-sign-dialog v-if="batchDialog" :visible-dialog="batchDialog" :selected-items="queueSelected" :simulated="!!queue.simulated" @batchDialogClose="onBatchDialogClose" />
       <q-banner v-if="!queue.serverSideSigning" dense class="bg-grey-2 text-grey-8 q-mb-xs" data-testid="ehealthQueueHint">
         Підпис КЕП виконується у браузері: відкрийте направлення з черги й підпишіть у картці. Пачковий підпис буде доступний після підключення бібліотеки КЕП.
       </q-banner>
@@ -80,15 +81,17 @@
 <script>
 import apiMixin from '../../../mixins/apiMixin';
 import { getOperationAccessLevel } from '../../../services/securityService';
+import EhealthBatchSignDialog from '../../../components/signing/EhealthBatchSignDialog.vue';
 
 const COLORS = { NEW: 'primary', SENDING: 'primary', WAITING_JOB: 'primary', DONE: 'positive', FAILED: 'negative', DEAD: 'grey-8', NOT_SENT: 'grey-6' };
 
 export default {
   name: 'EhealthSubmissionsPage',
+  components: { EhealthBatchSignDialog },
   mixins: [apiMixin],
   data () {
     return {
-      rows: [], mode: '', running: false, queue: null, queueSelected: [], signing: false,
+      rows: [], mode: '', running: false, queue: null, queueSelected: [], batchDialog: false,
       queueColumns: [
         { name: 'order', label: 'Направлення в лабораторії', field: 'orderNumber', align: 'left', sortable: true },
         { name: 'patient', label: 'Пацієнт', field: 'patientName', align: 'left' },
@@ -120,7 +123,7 @@ export default {
     rights () { return this.$store.state.context.rights; },
     canSubmit () { return getOperationAccessLevel(this.rights, 'EhealthReportSubmit') > 0; },
     canQueue () { return getOperationAccessLevel(this.rights, 'EhealthRead') > 0 && this.canSubmit; },
-    canSignBatch () { return getOperationAccessLevel(this.rights, 'EhealthSignQueueSign') > 0; },
+    canSignBatch () { return getOperationAccessLevel(this.rights, 'EhealthSignQueuePrepare') > 0 && getOperationAccessLevel(this.rights, 'EhealthSignQueueSubmit') > 0; },
     canRetryTask () { return getOperationAccessLevel(this.rights, 'EhealthOutboxTaskRetry') > 0; },
     canCancelTask () { return getOperationAccessLevel(this.rights, 'EhealthOutboxTaskCancel') > 0; },
     canRunNow () { return getOperationAccessLevel(this.rights, 'EhealthOutboxRun') > 0; }
@@ -150,22 +153,10 @@ export default {
         this.queue = null;
       }
     },
-    async signBatch () {
-      this.signing = true;
-      try {
-        const r = await this.$api.ehealthSignQueueSign(this.queueSelected.map(s => s.orderId));
-        if (r.failed) {
-          const errors = (r.results || []).filter(x => !x.ok).map(x => x.error).slice(0, 5).join('; ');
-          this.$q.notify({ type: 'warning', message: `Поставлено в чергу: ${r.ok}, не вдалося: ${r.failed}. ${errors}`, timeout: 10000, multiLine: true });
-        } else {
-          this.notifyOk(`Підписано й поставлено в чергу відправки: ${r.ok}`);
-        }
+    onBatchDialogClose (started) {
+      this.batchDialog = false;
+      if (started) {
         this.queueSelected = [];
-      } catch (e) {
-        this.notifyError(e);
-        if (e.apiStatus === 401) this.$root.$emit('ehealth-login');
-      } finally {
-        this.signing = false;
         this.load();
       }
     },

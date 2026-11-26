@@ -52,7 +52,7 @@ public class EhealthOutboxApiTests
         Assert.Equal(EhealthClient.SimulatedLegalEntityId(_f.TenantId), S(package["diagnostic_report"]!["managing_organization"]!["identifier"]!["value"]));
         Assert.True(Uuid1.IsV1(S(package["diagnostic_report"]!["id"])));
         Assert.Single(package["observations"]!.AsArray());
-        var signed = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "submit" }));
+        var signed = await Json(await _f.As(DemoDataSeeder.Admin).PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "submit" }));
         var queued = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/submit", new { signedData = S(signed["signedData"]), signer = cert }));
         Assert.Equal("PROCESSING", S(queued["ehealthStatus"]));
         Assert.Contains(await _f.Db(db => db.Attachments.AsNoTracking().Where(a => a.OrderId == orderId).Select(a => new { a.FileName, a.Kind, a.VisibleToPatient }).ToListAsync()), x => x.FileName.EndsWith(".p7s") && x.Kind == SignedPackageKinds.Report && !x.VisibleToPatient);
@@ -85,7 +85,7 @@ public class EhealthOutboxApiTests
         var cert = await LoginAsync(doc);
         var (orderId, _) = await ReleasedEhealthOrderAsync();
         await Json(await doc.PostAsync($"/api/v1/lab/orders/{orderId}/ehealth/prepare", null));
-        var signed = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "submit" }));
+        var signed = await Json(await _f.As(DemoDataSeeder.Admin).PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "submit" }));
         var other = JsonNode.Parse(cert.ToJsonString())!; other["drfo"] = "1111111111";
         Assert.Equal("signer-mismatch", S((await Problem(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/submit", new { signedData = S(signed["signedData"]), signer = other }), 422))["code"]));
         var foreign = EhealthMockSigner.Sign(new UTF8Encoding(false).GetBytes("{\"other\":true}"));
@@ -121,7 +121,7 @@ public class EhealthOutboxApiTests
         var cert = await LoginAsync(doc);
         var (orderId, _) = await ReleasedEhealthOrderAsync();
         _f.Mock().QueueJobFailure("submit", 422, "Issued date must be in the past", new[] { "$.diagnostic_report.issued" });
-        await SignAndSubmitAsync(doc, orderId, cert);
+        await _f.SignAndSubmitAsync(doc, orderId, cert);
         await _f.Pump();
         var st = await StatusAsync(orderId);
         Assert.Equal("REJECTED", S(st["status"]));
@@ -139,7 +139,7 @@ public class EhealthOutboxApiTests
 
         var (second, _) = await ReleasedEhealthOrderAsync();
         _f.Mock().QueueFailure("POST", "diagnostic_report_package", 503, "ЕСОЗ не відповідає", times: 2);
-        await SignAndSubmitAsync(doc, second, cert);
+        await _f.SignAndSubmitAsync(doc, second, cert);
         await _f.Pump();
         var s2 = await StatusAsync(second);
         Assert.Equal("COMPLETED", S(s2["status"]));
@@ -151,7 +151,7 @@ public class EhealthOutboxApiTests
 
         var (third, _) = await ReleasedEhealthOrderAsync();
         _f.Mock().QueueFailure("POST", "diagnostic_report_package", 503, "ЕСОЗ не відповідає");
-        await SignAndSubmitAsync(doc, third, cert);
+        await _f.SignAndSubmitAsync(doc, third, cert);
         var taskId = await _f.Db(db => db.EhealthOutbox.Where(x => x.OrderId == third).Select(x => x.Id).FirstAsync());
         var cancelled = await Json(await doc.PostAsync($"/api/v1/lab/ehealth/outbox/{taskId}/cancel", null));
         Assert.Equal(("DEAD", "CANCELLED_BY_USER"), (S(cancelled["status"]), S(cancelled["errorCode"])));
@@ -168,13 +168,13 @@ public class EhealthOutboxApiTests
         var doc = Doctor;
         var cert = await LoginAsync(doc);
         var (orderId, _) = await ReleasedEhealthOrderAsync();
-        await SignAndSubmitAsync(doc, orderId, cert);
+        await _f.SignAndSubmitAsync(doc, orderId, cert);
         await _f.Pump();
         var oldReport = await _f.Db(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.DiagnosticReportId).FirstAsync());
         await Problem(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/annul/prepare", new { }), 400);
         var cancel = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/annul/prepare", new { reason = "Помилка в результаті" }));
         Assert.Equal("entered_in_error", S(cancel["package"]!["diagnostic_report"]!["status"]));
-        var signed = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "annul", reason = "Помилка в результаті" }));
+        var signed = await Json(await _f.As(DemoDataSeeder.Admin).PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "annul", reason = "Помилка в результаті" }));
         var annul = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/annul", new { signedData = S(signed["signedData"]), signer = cert, reason = "Помилка в результаті" }));
         Assert.Equal("ANNUL", S(annul["submission"]!["kind"]));
         await _f.Pump();
@@ -193,17 +193,16 @@ public class EhealthOutboxApiTests
     public async Task Sign_queue_batches_and_sign_sessions_queue_the_signed_packages()
     {
         var doc = Doctor;
-        await LoginAsync(doc);
+        var cert = await LoginAsync(doc);
         var (a, _) = await ReleasedEhealthOrderAsync();
         var (b, _) = await ReleasedEhealthOrderAsync();
         var queue = await Json(await doc.GetAsync("/api/v1/lab/ehealth/sign-queue"));
         Assert.True(queue["serverSideSigning"]!.GetValue<bool>());
         Assert.Contains(queue["items"]!.AsArray(), i => S(i!["orderId"]) == a);
-        var signed = await Json(await doc.PostAsJsonAsync("/api/v1/lab/ehealth/sign-queue/sign", new { orderIds = new[] { a, "no-such-order" } }));
-        Assert.Equal((1, 1), (signed["ok"]!.GetValue<int>(), signed["failed"]!.GetValue<int>()));
-        Assert.Equal("PROCESSING", S((await StatusAsync(a))["status"]));
-        await Problem(await doc.PostAsJsonAsync("/api/v1/lab/ehealth/sign-queue/sign", new { orderIds = Array.Empty<string>() }), 400);
-        await Problem(await doc.PostAsJsonAsync("/api/v1/lab/ehealth/sign-queue/sign", new { orderIds = Enumerable.Range(0, 101).Select(i => "o" + i).ToArray() }), 413);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await doc.PostAsJsonAsync("/api/v1/lab/ehealth/sign-queue/sign", new { orderIds = new[] { a } })).StatusCode);
+        Assert.Equal(1, (await Json(await doc.PostAsJsonAsync("/api/v1/lab/ehealth/sign-queue/prepare", new { orderIds = new[] { a } })))["ok"]!.GetValue<int>());
+        var signedA = await Json(await _f.As(DemoDataSeeder.Admin).PostAsJsonAsync($"/api/v1/lab/orders/{a}/ehealth/mock-sign", new { kind = "submit" }));
+        Assert.Equal(1, (await Json(await doc.PostAsJsonAsync("/api/v1/lab/ehealth/sign-queue/submit", new { items = new[] { new { orderId = a, signedData = S(signedA["signedData"]), signer = cert } } })))["ok"]!.GetValue<int>());
 
         var signers = await Json(await doc.GetAsync("/api/v1/lab/ehealth/signers"));
         Assert.Equal(new[] { "WORKSTATION", "CLOUD", "DIIA" }, signers["items"]!.AsArray().Select(i => S(i!["keySource"])).ToArray());
@@ -240,7 +239,7 @@ public class EhealthOutboxApiTests
         Assert.Equal("READY_TO_SIGN", S(item["status"]));
         var sampleId = S(item["sampleId"]);
         var specimenId = S(item["specimenId"]);
-        var signed = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "specimen", sampleId }));
+        var signed = await Json(await _f.As(DemoDataSeeder.Admin).PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/mock-sign", new { kind = "specimen", sampleId }));
         var submitted = await Json(await doc.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/specimens/submit", new { items = new[] { new { sampleId, signedData = S(signed["signedData"]), signer = cert } } }));
         Assert.True(submitted["results"]![0]!["ok"]!.GetValue<bool>());
         await _f.Pump();
@@ -259,7 +258,7 @@ public class EhealthOutboxApiTests
         var doc = Doctor;
         var cert = await LoginAsync(doc);
         var (orderId, _) = await ReleasedEhealthOrderAsync();
-        await SignAndSubmitAsync(doc, orderId, cert);
+        await _f.SignAndSubmitAsync(doc, orderId, cert);
         foreach (var who in new[] { DemoDataSeeder.Technician, DemoDataSeeder.Registrar })
         {
             var c = _f.As(who);
@@ -267,8 +266,9 @@ public class EhealthOutboxApiTests
             await Problem(await c.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/ehealth/submit", new { }), 403);
             await Problem(await c.GetAsync("/api/v1/lab/ehealth/submissions"), 403);
             await Problem(await c.PostAsync("/api/v1/lab/ehealth/outbox/run", null), 403);
-            await Problem(await c.GetAsync($"/api/v1/lab/orders/{orderId}/ehealth/status"), 403);
         }
+        await Problem(await _f.As(DemoDataSeeder.Technician).GetAsync($"/api/v1/lab/orders/{orderId}/ehealth/status"), 403);
+        Assert.Equal(orderId, S((await Json(await _f.As(DemoDataSeeder.Registrar).GetAsync($"/api/v1/lab/orders/{orderId}/ehealth/status")))["orderId"]));
 
         var tenantB = await _f.CreateTenantAsync();
         var b = await _f.AsAsync(tenantB);

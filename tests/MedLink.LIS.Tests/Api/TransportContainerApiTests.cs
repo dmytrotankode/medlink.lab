@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Tests.Api;
@@ -58,15 +59,18 @@ public class TransportContainerApiTests
         return S(t["id"]);
     }
 
+    private HttpClient? _courier;
+    private async Task<HttpClient> CourierAsync() => _courier ??= await _f.AsNewEmployeeAsync(LabRoles.Courier);
+
     private async Task<JsonNode> NewContainerAsync(string? typeId = null) =>
-        await Json(await _f.As(DemoDataSeeder.Courier).PostAsJsonAsync($"{Base}/containers", new { typeId = typeId ?? await TypeAsync(), originDepartmentId = CollectionPoint, destinationDepartmentId = Dept }));
+        await Json(await (await CourierAsync()).PostAsJsonAsync($"{Base}/containers", new { typeId = typeId ?? await TypeAsync(), originDepartmentId = CollectionPoint, destinationDepartmentId = Dept }));
 
     private async Task<string> SampleStatusAsync(string barcode) => S((await Json(await _f.As(DemoDataSeeder.Admin).GetAsync($"{Lab}/samples/{barcode}")))["status"]);
 
     [Fact]
     public async Task Full_cycle_pack_seal_creates_a_manifest_dispatch_whole_receipt_with_missing_extra_and_damaged_then_return()
     {
-        var courier = _f.As(DemoDataSeeder.Courier);
+        var courier = await CourierAsync();
         var nurse = _f.As(DemoDataSeeder.Nurse);
         var tech = _f.As(DemoDataSeeder.Technician);
         var admin = _f.As(DemoDataSeeder.Admin);
@@ -280,8 +284,8 @@ public class TransportContainerApiTests
         var admin = _f.As(DemoDataSeeder.Admin);
         var code = "ROLE-" + Tag();
         var typeBody = new { code, name = "Тест ролей", capacity = 4, isReusable = true };
-        foreach (var denied in new[] { DemoDataSeeder.Technician, DemoDataSeeder.Courier, DemoDataSeeder.Doctor, DemoDataSeeder.Nurse, DemoDataSeeder.Registrar })
-            await AssertProblem(await _f.As(denied).PostAsJsonAsync($"{Base}/container-types", typeBody), HttpStatusCode.Forbidden);
+        foreach (var denied in new[] { _f.As(DemoDataSeeder.Technician), await CourierAsync(), _f.As(DemoDataSeeder.Doctor), _f.As(DemoDataSeeder.Nurse), _f.As(DemoDataSeeder.Registrar) })
+            await AssertProblem(await denied.PostAsJsonAsync($"{Base}/container-types", typeBody), HttpStatusCode.Forbidden);
         var createdType = await Json(await admin.PostAsJsonAsync($"{Base}/container-types", typeBody));
         var typeId = S(createdType["id"]);
         Assert.Equal(code, S(createdType["code"]));
@@ -307,7 +311,7 @@ public class TransportContainerApiTests
         string[] TypeCodes(JsonNode list) => list.AsArray().Select(t => S(t!["code"])).ToArray();
         Assert.DoesNotContain(code, TypeCodes(await Json(await _f.As(DemoDataSeeder.Courier).GetAsync($"{Base}/container-types"))));
         Assert.Contains(code, TypeCodes(await Json(await _f.As(DemoDataSeeder.Courier).GetAsync($"{Base}/container-types?includeInactive=true"))));
-        await AssertProblem(await _f.As(DemoDataSeeder.Courier).PostAsJsonAsync($"{Base}/containers", new { typeId, originDepartmentId = CollectionPoint, destinationDepartmentId = Dept }), HttpStatusCode.BadRequest);
+        await AssertProblem(await (await CourierAsync()).PostAsJsonAsync($"{Base}/containers", new { typeId, originDepartmentId = CollectionPoint, destinationDepartmentId = Dept }), HttpStatusCode.BadRequest);
         Assert.Equal("PACKING", S((await Json(await admin.GetAsync($"{Base}/containers/{used}")))["status"]));
 
         var spare = await TypeAsync(3);
@@ -319,17 +323,18 @@ public class TransportContainerApiTests
     }
 
     [Fact]
-    public async Task Container_rights_follow_the_roles_and_the_lab_doctor_has_none()
+    public async Task Container_rights_follow_the_roles_and_the_lab_doctor_only_views()
     {
         var doctor = _f.As(DemoDataSeeder.Doctor);
         var nurse = _f.As(DemoDataSeeder.Nurse);
         var registrar = _f.As(DemoDataSeeder.Registrar);
-        var courier = _f.As(DemoDataSeeder.Courier);
+        var courier = await CourierAsync();
+        var tech = _f.As(DemoDataSeeder.Technician);
         var typeId = await TypeAsync();
         var body = new { typeId, originDepartmentId = CollectionPoint, destinationDepartmentId = Dept };
 
-        await AssertProblem(await doctor.GetAsync($"{Base}/containers"), HttpStatusCode.Forbidden);
-        await AssertProblem(await doctor.GetAsync($"{Base}/container-types"), HttpStatusCode.Forbidden);
+        await Json(await doctor.GetAsync($"{Base}/containers"));
+        await Json(await doctor.GetAsync($"{Base}/container-types"));
         await AssertProblem(await doctor.PostAsJsonAsync($"{Base}/containers", body), HttpStatusCode.Forbidden);
         await AssertProblem(await courier.PostAsJsonAsync($"{Base}/containers", new { typeId, originDepartmentId = Dept, destinationDepartmentId = Dept }), HttpStatusCode.BadRequest);
         var container = await Json(await registrar.PostAsJsonAsync($"{Base}/containers", body));
@@ -345,9 +350,10 @@ public class TransportContainerApiTests
 
         await AssertProblem(await nurse.PostAsJsonAsync($"{Base}/containers/{id}/receive", new { temperatureReceipt = 6.0, scannedBarcodes = new[] { x } }), HttpStatusCode.Forbidden);
         await AssertProblem(await doctor.PostAsJsonAsync($"{Base}/containers/{id}/receive", new { temperatureReceipt = 6.0, scannedBarcodes = new[] { x } }), HttpStatusCode.Forbidden);
-        await AssertProblem(await doctor.PostAsJsonAsync($"{Base}/containers/{id}/lost", new { reason = "Не знайдено" }), HttpStatusCode.Forbidden);
+        await AssertProblem(await courier.PostAsJsonAsync($"{Base}/containers/{id}/lost", new { reason = "Не знайдено" }), HttpStatusCode.Forbidden);
         await AssertProblem(await nurse.PostAsJsonAsync($"{Base}/containers/{id}/lost", new { reason = "Не знайдено" }), HttpStatusCode.Forbidden);
-        var done = await Json(await registrar.PostAsJsonAsync($"{Base}/containers/{id}/receive", new { temperatureReceipt = 6.0, scannedBarcodes = new[] { x } }));
+        await AssertProblem(await registrar.PostAsJsonAsync($"{Base}/containers/{id}/receive", new { temperatureReceipt = 6.0, scannedBarcodes = new[] { x } }), HttpStatusCode.Forbidden);
+        var done = await Json(await tech.PostAsJsonAsync($"{Base}/containers/{id}/receive", new { temperatureReceipt = 6.0, scannedBarcodes = new[] { x } }));
         Assert.Equal("RECEIVED", S(done["status"]));
         Assert.Contains(done["allowedActions"]!.AsArray(), a => S(a!["action"]) == "RETURN");
         await AssertProblem(await nurse.PostAsJsonAsync($"{Base}/containers/{id}/return", new { }), HttpStatusCode.Forbidden);

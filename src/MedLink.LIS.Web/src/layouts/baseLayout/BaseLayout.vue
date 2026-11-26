@@ -142,12 +142,12 @@ export default {
   computed: {
     ...mapState('laboratory', ['apiOffline']),
     ...mapGetters('laboratory', ['panicCount', 'gatewayOnline', 'gatewayTotal', 'analyzersOnline', 'lockoutCount']),
-    ...mapGetters('context', ['labName', 'currentRole', 'organizationName']),
+    ...mapGetters('context', ['labName', 'currentRoleLabel', 'organizationName']),
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     canSeeEhealthSession () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
     routeIsAllowed () { return routeAllowed(this.$route && this.$route.name, this.$store.state.context.rights, this.$store.getters['context/modules']); },
     profileLabel () {
-      const role = ROLE[this.currentRole];
+      const role = this.currentRoleLabel;
       return [this.user && this.user.profileCaption, role].filter(Boolean).join(' · ');
     },
     gatewayLabel () {

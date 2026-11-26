@@ -35,7 +35,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         (typeof(LabConnectorInstallation), nameof(LabConnectorInstallation.InstallKey)),
         (typeof(LabOrder), nameof(LabOrder.VerifyToken)),
         (typeof(LabQueueTicket), nameof(LabQueueTicket.AccessCode)),
-        (typeof(LabPartnerAccess), nameof(LabPartnerAccess.KeyHash))
+        (typeof(LabPartnerAccess), nameof(LabPartnerAccess.KeyHash)),
+        (typeof(OrgEmployee), nameof(OrgEmployee.PositionTypeIds))
     };
 
     public LisDbContext(DbContextOptions<LisDbContext> options) : this(options, new TenantContext(), new DivisionContext()) { }
@@ -473,6 +474,10 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<OrgEmployee>().HasOne(e => e.LabSettings).WithOne(s => s.Employee).HasForeignKey<LabEmployeeSettings>(s => s.EmployeeId);
         mb.Entity<OrgEmployee>().Navigation(e => e.Person).AutoInclude();
         mb.Entity<OrgEmployee>().Navigation(e => e.LabSettings).AutoInclude();
+        mb.Entity<OrgEmployee>().Property(e => e.PositionTypeIds).HasColumnType("character varying(64)[]");
+        mb.Entity<OrgEmployee>().HasIndex(e => e.PositionTypeIds);
+        mb.Entity<LabEmployeeSettings>().Property(s => s.LabRoles).HasColumnType("character varying(32)[]");
+        mb.Entity<IdMembership>().Property(m => m.RoleIds).HasColumnType("uuid[]");
         mb.Entity<CmnPerson>().HasIndex(p => new { p.LastName, p.Name });
         mb.Entity<OrdPatient>().HasIndex(p => p.Caption);
         mb.Entity<OrdPatient>().HasIndex(p => new { p.LastName, p.Name });
@@ -716,7 +721,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             property.SetMaxLength(null);
         }
         var strictConverter = new ValueConverter<string, Guid>(v => Guid.Parse(v), v => v.ToString());
-        foreach (var property in new[] { mb.Entity<IdMembership>().Property(m => m.RoleId).Metadata, mb.Entity<IdMembership>().Property(m => m.UserId).Metadata })
+        foreach (var property in new[] { mb.Entity<IdMembership>().Property(m => m.UserId).Metadata })
         {
             property.SetValueConverter(strictConverter);
             property.SetColumnType("uuid");

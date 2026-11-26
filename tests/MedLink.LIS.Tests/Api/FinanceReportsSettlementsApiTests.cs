@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Tests.Api;
@@ -302,8 +303,10 @@ public class FinanceReportsSettlementsApiTests
                 await Problem(await client.PostAsJsonAsync($"{Base}/performer-evaluations", new { performerId = "x", year = 2025, tatScore = 4, qualityScore = 4, serviceScore = 4, priceScore = 4 }), HttpStatusCode.Forbidden);
             }
             var doctor = _f.As(DemoDataSeeder.Doctor);
-            await Problem(await doctor.PostAsJsonAsync($"{Base}/performer-invoices", new { performerId = "no-such", number = "X", amount = 1 }), HttpStatusCode.BadRequest);
-            await Problem(await doctor.PostAsync($"{Base}/performer-invoices/no-such/reconcile", null), HttpStatusCode.NotFound);
+            var fin = await _f.AsNewEmployeeAsync(LabRoles.Financier);
+            await Problem(await doctor.PostAsJsonAsync($"{Base}/performer-invoices", new { performerId = "no-such", number = "X", amount = 1 }), HttpStatusCode.Forbidden);
+            await Problem(await fin.PostAsJsonAsync($"{Base}/performer-invoices", new { performerId = "no-such", number = "X", amount = 1 }), HttpStatusCode.BadRequest);
+            await Problem(await fin.PostAsync($"{Base}/performer-invoices/no-such/reconcile", null), HttpStatusCode.NotFound);
             await Problem(await doctor.PostAsJsonAsync($"{Base}/performer-evaluations", new { performerId = "no-such", year = 2025, tatScore = 4, qualityScore = 4, serviceScore = 4, priceScore = 4 }), HttpStatusCode.BadRequest);
         }
         finally

@@ -209,7 +209,7 @@ public class ReferralApiTests
         Assert.Equal(("active", (DateTime?)null), (released.Status!.Code, released.CompleteDateInEhealth));
         Assert.DoesNotContain(Mock.Calls, c => c.Contains($"{refId}/actions/complete"));
         var cert = await EhealthKit.LoginAsync(doctor);
-        await EhealthKit.SignAndSubmitAsync(doctor, orderId, cert);
+        await _f.SignAndSubmitAsync(doctor, orderId, cert);
         await _f.Pump();
         var (r, reportId) = await Db(async db => (await db.Referrals.AsNoTracking().Include(x => x.Status).Include(x => x.ProcessingStatus).FirstAsync(x => x.Id == refId), await db.Orders.Where(o => o.Id == orderId).Select(o => o.DiagnosticReportId).FirstAsync()));
         Assert.Equal(("completed", "completed"), (r.Status!.Code, r.ProcessingStatus!.Code));

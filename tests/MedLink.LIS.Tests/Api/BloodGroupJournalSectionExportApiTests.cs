@@ -112,7 +112,7 @@ public class BloodGroupJournalSectionExportApiTests
                 using var scope = _f.Services.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
                 ((CurrentEmployee)scope.ServiceProvider.GetRequiredService<ICurrentEmployee>()).Set(null, DemoDataSeeder.Admin, null);
-                PersonalDataAccess.Use(true, LabRoles.Courier);
+                PersonalDataAccess.Use(true, new[] { LabRoles.Courier });
                 try
                 {
                     return await db.RunAsTenantAsync(_f.TenantId, async () =>

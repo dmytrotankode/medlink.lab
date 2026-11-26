@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Tests.Api;
@@ -199,7 +200,9 @@ public class FinanceCashApiTests
             Assert.Equal(S(shift3["number"]), S(secondPayload["payments"]![0]!["shiftNumber"]));
             Assert.DoesNotContain("1234567890", secondPayload.ToJsonString());
 
-            await Problem(await reg.PostAsync($"{Base}/finance/exports/{S(exp["id"])}/confirm", null), HttpStatusCode.Conflict);
+            var fin = await _f.AsNewEmployeeAsync(LabRoles.Financier);
+            await Problem(await reg.PostAsync($"{Base}/finance/exports/{S(exp["id"])}/confirm", null), HttpStatusCode.Forbidden);
+            await Problem(await fin.PostAsync($"{Base}/finance/exports/{S(exp["id"])}/confirm", null), HttpStatusCode.Conflict);
             var sent = await Json(await reg.PostAsJsonAsync($"{Base}/finance/exports/{S(exp["id"])}/sent", new { externalRef = "MIS-778" }));
             Assert.Equal("SENT", S(sent["status"]));
             Assert.Equal("MIS-778", S(sent["externalRef"]));
@@ -210,7 +213,7 @@ public class FinanceCashApiTests
             var again = await Json(await reg.PostAsJsonAsync($"{Base}/finance/exports", Today));
             Assert.Equal(exp["paymentsCount"]!.GetValue<int>(), again["paymentsCount"]!.GetValue<int>());
             await Json(await reg.PostAsJsonAsync($"{Base}/finance/exports/{S(again["id"])}/sent", new { externalRef = "MIS-1" }));
-            Assert.Equal("CONFIRMED", S((await Json(await reg.PostAsync($"{Base}/finance/exports/{S(again["id"])}/confirm", null)))["status"]));
+            Assert.Equal("CONFIRMED", S((await Json(await fin.PostAsync($"{Base}/finance/exports/{S(again["id"])}/confirm", null)))["status"]));
             await Problem(await admin.PostAsync($"{Base}/finance/exports/{S(again["id"])}/cancel", null), HttpStatusCode.Conflict);
             Assert.Contains((await Json(await reg.GetAsync($"{Base}/finance/exports?status=CONFIRMED"))).AsArray(), e => S(e!["id"]) == S(again["id"]));
             Assert.True(await _f.Db(db => db.Payments.AsNoTracking().AnyAsync(p => p.OrderId == orderId && p.ExportBatchId == S(again["id"]))));

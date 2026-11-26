@@ -39,7 +39,7 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
     private async Task<(HttpClient Client, string EmployeeId)> RestrictedAsync(string[] departments, string? homeDepartment = DemoDataSeeder.DeptCode)
     {
         var admin = _f.As(DemoDataSeeder.Admin);
-        var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Обмежений Підрозділом " + Guid.NewGuid().ToString("N")[..6], labRole = LabRoles.Admin, departmentId = homeDepartment == null ? null : _f.DivisionId(homeDepartment), allowedDepartmentIds = departments }));
+        var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Обмежений Підрозділом " + Guid.NewGuid().ToString("N")[..6], labRoles = new[] { LabRoles.Admin }, departmentId = homeDepartment == null ? null : _f.DivisionId(homeDepartment), allowedDepartmentIds = departments }));
         var employeeId = created["id"]!.GetValue<string>();
         Assert.Equal(departments.OrderBy(d => d), created["allowedDepartmentIds"]!.AsArray().Select(d => d!.GetValue<string>()));
         var identity = "test-user-" + Guid.NewGuid().ToString("N");
@@ -85,7 +85,7 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
 
         Assert.Equal(HttpStatusCode.BadRequest, (await restricted.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherId}", new { allowedDepartmentIds = Array.Empty<string>() })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await restricted.PutAsJsonAsync($"/api/v1/lab/settings/users/{otherId}", new { allowedDepartmentIds = new[] { _f.DivisionId(DemoDataSeeder.CollectionPointCode) } })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await restricted.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Без Обмеження", labRole = LabRoles.Technician })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await restricted.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Без Обмеження", labRoles = new[] { LabRoles.Technician } })).StatusCode);
         Assert.Equal(new[] { _f.DivisionId(DemoDataSeeder.DeptCode) }, (await Json(await admin.GetAsync($"/api/v1/lab/settings/users/{otherId}")))["allowedDepartmentIds"]!.AsArray().Select(d => d!.GetValue<string>()));
     }
 

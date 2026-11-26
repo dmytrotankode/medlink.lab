@@ -45,7 +45,7 @@ test('шаблони висновку: лаборант лише перегля�
 });
 
 test('шаблони висновку: профіль без права перегляду бачить «Недостатньо прав»', async ({ page }) => {
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: {} } });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: {} } });
   await page.goto('/laboratory/conclusion-templates');
   await expect(page.getByTestId('accessDenied')).toBeVisible();
 });

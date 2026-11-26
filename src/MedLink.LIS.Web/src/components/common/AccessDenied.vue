@@ -10,16 +10,15 @@
 
 <script>
 import { mapGetters } from 'vuex';
-import { ROLE } from '../../utils/statuses';
 import { ACCESS_DENIED_TEXT, MODULE_DISABLED_TEXT, routeModuleEnabled } from '../../utils/menuAccess';
 
 export default {
   name: 'AccessDenied',
   computed: {
-    ...mapGetters('context', ['currentRole']),
+    ...mapGetters('context', ['currentRoleLabel']),
     moduleOff () { return !routeModuleEnabled(this.$route && this.$route.name, this.$store.getters['context/modules']); },
     text () { return this.moduleOff ? { ...MODULE_DISABLED_TEXT, button: ACCESS_DENIED_TEXT.button } : ACCESS_DENIED_TEXT; },
-    roleName () { return this.currentRole ? (ROLE[this.currentRole] || '') : ''; }
+    roleName () { return this.currentRoleLabel; }
   }
 };
 </script>

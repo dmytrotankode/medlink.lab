@@ -25,13 +25,13 @@ export function rightBlockReason (rights, operation) {
   return allows(rights, operation) ? '' : RIGHT_HINT;
 }
 
-export function canVerify (rights, role, clinic) {
+export function canVerify (rights, roles, clinic) {
   if (allows(rights, VERIFY_OPERATION)) return true;
-  return role === 'LAB_TECHNICIAN' && !!clinic && clinic.requireDoctorVerification === false;
+  return (roles || []).includes('LAB_TECHNICIAN') && !!clinic && clinic.requireDoctorVerification === false;
 }
 
-export function verifyBlockReason (rights, role, clinic) {
-  return canVerify(rights, role, clinic) ? '' : VERIFY_HINT;
+export function verifyBlockReason (rights, roles, clinic) {
+  return canVerify(rights, roles, clinic) ? '' : VERIFY_HINT;
 }
 
 export function enterOperation (row) {
@@ -52,7 +52,7 @@ export function enterBlockReason (row, rights) {
 export function resultRulesContext (store) {
   return {
     rights: store.state.context.rights,
-    role: store.getters['context/currentRole'],
+    roles: store.getters['context/currentRoles'],
     clinic: store.state.context.clinic
   };
 }

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Tests.Api;
@@ -222,9 +223,8 @@ public class BillingDictionaryApiTests
     [Fact]
     public async Task Billing_dictionary_rights_follow_the_roles_and_objects_stay_in_their_tenant()
     {
-        foreach (var role in new[] { DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Registrar, DemoDataSeeder.Courier })
+        foreach (var client in new[] { _f.As(DemoDataSeeder.Doctor), _f.As(DemoDataSeeder.Technician), _f.As(DemoDataSeeder.Nurse), _f.As(DemoDataSeeder.Registrar), await _f.AsNewEmployeeAsync(LabRoles.Courier) })
         {
-            var client = _f.As(role);
             await Problem(await client.DeleteAsync($"{Base}/payers/UNIQA-GOLD"), HttpStatusCode.Forbidden);
             await Problem(await client.DeleteAsync($"{Base}/price-lists/RETAIL"), HttpStatusCode.Forbidden);
             await Problem(await client.PostAsJsonAsync($"{Base}/price-lists/RETAIL/packages", new { code = "X", name = "X", price = 1m, members = new[] { "GLU", "CHOL" } }), HttpStatusCode.Forbidden);

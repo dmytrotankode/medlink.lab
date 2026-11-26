@@ -54,7 +54,7 @@ public sealed class AccountController : ControllerBase
                 _service.CurrentUser?.Id ?? "n/a", organizationId, roleName);
 
             var userData = string.IsNullOrEmpty(roleName)
-                ? await _service.GetUserDataAsync()
+                ? await _service.GetUserDataAsync(onePerEmployee: true)
                 : await _service.GetUserDataAsync(organizationId, roleName);
 
             if (userData.Count == 1)

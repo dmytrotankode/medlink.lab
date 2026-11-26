@@ -40,7 +40,7 @@ public sealed class PathologyDemoSeeder
     {
         if (await _db.PathReferrals.AnyAsync() || !await _db.PathMaterialTypes.AnyAsync()) return;
         var admin = await _db.Employees.AsNoTracking().FirstAsync(e => e.Id == DemoDataSeeder.Admin);
-        var doctor = await _db.Employees.AsNoTracking().FirstAsync(e => e.Id == DemoDataSeeder.Doctor);
+        var pathologist = await _db.Employees.AsNoTracking().FirstAsync(e => e.Id == DemoDataSeeder.Pathologist);
         void As(OrgEmployee e) { _current.Set(e, e.Id, "seed"); _db.CurrentUserId = e.Id; }
         As(admin);
 
@@ -57,11 +57,11 @@ public sealed class PathologyDemoSeeder
         }
         async Task Gross(string id, string macro, string template, params int[][] blocksPerObject)
         {
-            As(doctor);
+            As(pathologist);
             var objects = await _db.PathObjects.Where(o => o.OrderId == id).OrderBy(o => o.DisplayOrder).Select(o => o.Id).ToListAsync();
             await _path.SaveGrossAsync(id, new PathGrossRequest
             {
-                Macro = macro, TemplateName = template, Finish = true, PathologistId = DemoDataSeeder.Doctor, AssistantId = DemoDataSeeder.Technician,
+                Macro = macro, TemplateName = template, Finish = true, PathologistId = DemoDataSeeder.Pathologist, AssistantId = DemoDataSeeder.Histotechnician,
                 Objects = objects.Select((oid, i) => new PathGrossObject { ObjectId = oid, Blocks = blocksPerObject[i].Select(p => new PathGrossBlock { Pieces = p }).ToList() }).ToList()
             });
             As(admin);
@@ -69,7 +69,7 @@ public sealed class PathologyDemoSeeder
         async Task Advance(string id, params string[] stages) { foreach (var s in stages) await _path.AdvanceAsync(id, new PathScanRequest { Stage = s, Device = "Гістопроцесор Leica TP1020" }); }
         async Task Sign(string id, PathReportRequest report)
         {
-            As(doctor);
+            As(pathologist);
             await _path.SaveReportAsync(id, report);
             await _path.SignAsync(id, new PathSignRequest { Signer = await _sign.TestCertificateAsync() });
             As(admin);
@@ -89,7 +89,7 @@ public sealed class PathologyDemoSeeder
         await Gross(c418, "Сектор молочної залози розмірами 7,5×5,0×3,2 см, маркований ниткою (верхній край). На розрізі — вузол сірувато-білого кольору щільної консистенції, з нечіткими контурами, розмірами 2,1×1,8 см; відстань до найближчого (латерального) краю резекції 0,6 см.\nЛімфатичний вузол розмірами 1,2×0,8×0,6 см, на розрізі сірувато-рожевий, однорідний. Вузол розрізано повністю.",
             "Молочна залоза · секторальна резекція", new[] { 2, 2, 1, 2 }, new[] { 2 });
         await Advance(c418, all);
-        As(doctor);
+        As(pathologist);
         await _path.SaveReportAsync(c418, new PathReportRequest
         {
             Micro = "Інвазивна карцинома неспецифічного типу (протокова), ступінь злоякісності за Ноттінгемською системою: тубулярні структури 3, ядерний поліморфізм 2, мітози 1 — сума 6. Лімфоваскулярна інвазія не виявлена. Краї резекції без пухлини. У лімфатичному вузлі метастазів не виявлено",

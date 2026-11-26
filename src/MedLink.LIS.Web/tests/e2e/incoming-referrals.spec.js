@@ -59,7 +59,7 @@ test('вхідні направлення: пропозиція розподіл
 });
 
 test('профіль без права на розподіл бачить «Недостатньо прав» і не бачить пункт «Вхідні направлення»', async ({ page }) => {
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: {} } });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: {} } });
   await page.goto('/laboratory/refs');
   await expect(page.getByTestId('accessDenied')).toBeVisible();
   await expect(page.getByTestId('labMenuDrawer')).not.toContainText('Вхідні направлення');

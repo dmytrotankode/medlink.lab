@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Tests.Api;
@@ -64,7 +65,7 @@ public class FinancePreauthApiTests
         {
             var admin = _f.As(DemoDataSeeder.Admin);
             var reg = _f.As(DemoDataSeeder.Registrar);
-            var doctor = _f.As(DemoDataSeeder.Doctor);
+            var fin = await _f.AsNewEmployeeAsync(LabRoles.Financier);
             var tag = Tag();
             var payerId = await InsurerAsync(admin, tag, new() { ["GLU"] = 100m, ["CREAT"] = 80m });
 
@@ -83,26 +84,26 @@ public class FinancePreauthApiTests
             Assert.Equal(100m, D(pa["items"]!.AsArray().First(i => S(i!["code"]) == "GLU")!["amount"]));
             var id = S(pa["id"]);
 
-            await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { }), HttpStatusCode.BadRequest);
-            await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = "ГЛ-0", validTo = DateTime.UtcNow.AddDays(-2) }), HttpStatusCode.BadRequest);
-            await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = "ГЛ-0", approvedTestIds = new[] { "ALT" } }), HttpStatusCode.BadRequest);
-            await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{id}/reject", new { }), HttpStatusCode.BadRequest);
+            await Problem(await fin.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { }), HttpStatusCode.BadRequest);
+            await Problem(await fin.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = "ГЛ-0", validTo = DateTime.UtcNow.AddDays(-2) }), HttpStatusCode.BadRequest);
+            await Problem(await fin.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = "ГЛ-0", approvedTestIds = new[] { "ALT" } }), HttpStatusCode.BadRequest);
+            await Problem(await fin.PostAsJsonAsync($"{Base}/preauths/{id}/reject", new { }), HttpStatusCode.BadRequest);
 
             var rejected = await Json(await reg.PostAsJsonAsync($"{Base}/preauths", body));
-            var rj = await Json(await reg.PostAsJsonAsync($"{Base}/preauths/{S(rejected["id"])}/reject", new { reason = "Послуга не входить до програми" }));
+            var rj = await Json(await fin.PostAsJsonAsync($"{Base}/preauths/{S(rejected["id"])}/reject", new { reason = "Послуга не входить до програми" }));
             Assert.Equal("REJECTED", S(rj["status"]));
             Assert.Equal("Послуга не входить до програми", S(rj["rejectReason"]));
-            await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{S(rejected["id"])}/approve", new { authorizationNumber = "ГЛ-1" }), HttpStatusCode.Conflict);
+            await Problem(await fin.PostAsJsonAsync($"{Base}/preauths/{S(rejected["id"])}/approve", new { authorizationNumber = "ГЛ-1" }), HttpStatusCode.Conflict);
             await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{S(rejected["id"])}/apply", new { orderId = "x" }), HttpStatusCode.Conflict);
 
             var letter = "ГЛ-" + tag;
-            var ap = await Json(await doctor.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = " " + letter + " ", validTo = DateTime.UtcNow.AddDays(30), approvedTestIds = new[] { "GLU", "CREAT" } }));
+            var ap = await Json(await fin.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = " " + letter + " ", validTo = DateTime.UtcNow.AddDays(30), approvedTestIds = new[] { "GLU", "CREAT" } }));
             Assert.Equal("APPROVED", S(ap["status"]));
             Assert.Equal(letter, S(ap["authorizationNumber"]));
             Assert.Equal(180m, D(ap["approvedAmount"]));
             Assert.False(ap["isExpired"]!.GetValue<bool>());
             Assert.Equal(new[] { "CREAT", "GLU" }, ap["items"]!.AsArray().Where(i => i!["isApproved"]!.GetValue<bool>()).Select(i => S(i!["code"])).ToArray());
-            await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{id}/reject", new { reason = "пізно" }), HttpStatusCode.Conflict);
+            await Problem(await fin.PostAsJsonAsync($"{Base}/preauths/{id}/reject", new { reason = "пізно" }), HttpStatusCode.Conflict);
 
             var order = await Json(await reg.PostAsJsonAsync($"{Base}/orders", new { patientId = DemoPatient, testIds = new[] { "GLU", "CREAT", "UREA" } }));
             var orderId = S(order["id"]);
@@ -138,11 +139,11 @@ public class FinancePreauthApiTests
             Assert.NotEqual(D(before["patientAmount"]), D(bill["patientAmount"]));
 
             await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{id}/cancel", new { reason = "помилка" }), HttpStatusCode.Conflict);
-            var byOrder = (await Json(await doctor.GetAsync($"{Base}/preauths?orderId={orderId}"))).AsArray();
+            var byOrder = (await Json(await fin.GetAsync($"{Base}/preauths?orderId={orderId}"))).AsArray();
             Assert.Equal(id, S(Assert.Single(byOrder)!["id"]));
-            Assert.Equal(id, S((await Json(await doctor.GetAsync($"{Base}/preauths/{S(pa["number"])}")))["id"]));
-            Assert.Contains((await Json(await doctor.GetAsync($"{Base}/preauths?status=REJECTED&payerId={payerId}"))).AsArray(), p => S(p!["id"]) == S(rejected["id"]));
-            Assert.All((await Json(await doctor.GetAsync($"{Base}/preauths?patientId={DemoPatient}"))).AsArray(), p => Assert.Equal(DemoPatient, S(p!["patientId"])));
+            Assert.Equal(id, S((await Json(await fin.GetAsync($"{Base}/preauths/{S(pa["number"])}")))["id"]));
+            Assert.Contains((await Json(await fin.GetAsync($"{Base}/preauths?status=REJECTED&payerId={payerId}"))).AsArray(), p => S(p!["id"]) == S(rejected["id"]));
+            Assert.All((await Json(await fin.GetAsync($"{Base}/preauths?patientId={DemoPatient}"))).AsArray(), p => Assert.Equal(DemoPatient, S(p!["patientId"])));
 
             var pending = await Json(await reg.PostAsJsonAsync($"{Base}/preauths", body));
             await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{S(pending["id"])}/cancel", new { }), HttpStatusCode.BadRequest);
@@ -151,7 +152,7 @@ public class FinancePreauthApiTests
             await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{S(pending["id"])}/cancel", new { reason = "ще раз" }), HttpStatusCode.Conflict);
 
             var expiring = await Json(await reg.PostAsJsonAsync($"{Base}/preauths", body));
-            await Json(await reg.PostAsJsonAsync($"{Base}/preauths/{S(expiring["id"])}/approve", new { authorizationNumber = letter + "-2", validTo = DateTime.UtcNow.AddDays(1) }));
+            await Json(await fin.PostAsJsonAsync($"{Base}/preauths/{S(expiring["id"])}/approve", new { authorizationNumber = letter + "-2", validTo = DateTime.UtcNow.AddDays(1) }));
             await _f.Db(async db =>
             {
                 var row = await db.Preauths.SingleAsync(p => p.Id == S(expiring["id"]));
@@ -159,7 +160,7 @@ public class FinancePreauthApiTests
                 await db.SaveChangesAsync();
                 return 0;
             });
-            Assert.True((await Json(await doctor.GetAsync($"{Base}/preauths/{S(expiring["id"])}")))["isExpired"]!.GetValue<bool>());
+            Assert.True((await Json(await fin.GetAsync($"{Base}/preauths/{S(expiring["id"])}")))["isExpired"]!.GetValue<bool>());
             await Problem(await reg.PostAsJsonAsync($"{Base}/preauths/{S(expiring["id"])}/apply", new { orderId, allowPartial = true }), HttpStatusCode.Conflict);
 
             Assert.True(await _f.Db(db => db.AuditLog.AsNoTracking().AnyAsync(a => a.Action == "PREAUTH_APPLY" && a.EntityId == id)));
@@ -177,9 +178,11 @@ public class FinancePreauthApiTests
             var payerId = await InsurerAsync(admin, tag, new() { ["GLU"] = 90m });
             var body = new { payerId, patientId = DemoPatient, testIds = new[] { "GLU" } };
 
-            foreach (var reader in new[] { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Registrar })
-                await Json(await _f.As(reader).GetAsync($"{Base}/preauths?payerId={payerId}"));
-            await Problem(await _f.As(DemoDataSeeder.Courier).GetAsync($"{Base}/preauths"), HttpStatusCode.Forbidden);
+            var fin = await _f.AsNewEmployeeAsync(LabRoles.Financier);
+            foreach (var reader in new[] { _f.As(DemoDataSeeder.Admin), _f.As(DemoDataSeeder.Nurse), _f.As(DemoDataSeeder.Registrar), fin })
+                await Json(await reader.GetAsync($"{Base}/preauths?payerId={payerId}"));
+            foreach (var denied in new[] { DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Courier })
+                await Problem(await _f.As(denied).GetAsync($"{Base}/preauths"), HttpStatusCode.Forbidden);
 
             var tech = _f.As(DemoDataSeeder.Technician);
             await Problem(await tech.PostAsJsonAsync($"{Base}/preauths", body), HttpStatusCode.Forbidden);
@@ -191,14 +194,16 @@ public class FinancePreauthApiTests
             await Problem(await tech.PostAsJsonAsync($"{Base}/preauths/{id}/reject", new { reason = "ні" }), HttpStatusCode.Forbidden);
             await Problem(await tech.PostAsJsonAsync($"{Base}/preauths/{id}/cancel", new { reason = "ні" }), HttpStatusCode.Forbidden);
             await Problem(await tech.PostAsJsonAsync($"{Base}/preauths/{id}/apply", new { orderId = "x" }), HttpStatusCode.Forbidden);
-            Assert.Equal("REQUESTED", S((await Json(await tech.GetAsync($"{Base}/preauths/{id}")))["status"]));
+            Assert.Equal("REQUESTED", S((await Json(await fin.GetAsync($"{Base}/preauths/{id}")))["status"]));
 
-            await Json(await admin.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = "ГЛ-" + tag }));
+            await Problem(await _f.As(DemoDataSeeder.Registrar).PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = "ГЛ-" + tag }), HttpStatusCode.Forbidden);
+            await Json(await fin.PostAsJsonAsync($"{Base}/preauths/{id}/approve", new { authorizationNumber = "ГЛ-" + tag }));
             var order = await Json(await _f.As(DemoDataSeeder.Registrar).PostAsJsonAsync($"{Base}/orders", new { patientId = DemoPatient, testIds = new[] { "GLU" } }));
             var applied = await Json(await _f.As(DemoDataSeeder.Nurse).PostAsJsonAsync($"{Base}/preauths/{id}/apply", new { orderId = S(order["id"]) }));
             Assert.Empty(applied["uncovered"]!.AsArray());
 
-            var other = await Json(await _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync($"{Base}/preauths", body));
+            await Problem(await _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync($"{Base}/preauths", body), HttpStatusCode.Forbidden);
+            var other = await Json(await _f.As(DemoDataSeeder.Nurse).PostAsJsonAsync($"{Base}/preauths", body));
             Assert.Equal("CANCELLED", S((await Json(await _f.As(DemoDataSeeder.Registrar).PostAsJsonAsync($"{Base}/preauths/{S(other["id"])}/cancel", new { reason = "дубль" })))["status"]));
         });
     }

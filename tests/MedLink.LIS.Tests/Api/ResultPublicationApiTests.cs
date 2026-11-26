@@ -73,7 +73,7 @@ public class ResultPublicationApiTests
             Assert.True(await _f.Db(db => db.AuditLog.AsNoTracking().AnyAsync(a => a.Action == "RESULT_PUBLISH_DEFERRED" && a.EntityId == orderId)));
 
             var doc = _f.As(DemoDataSeeder.Doctor);
-            await SignAndSubmitAsync(doc, orderId, await LoginAsync(doc));
+            await _f.SignAndSubmitAsync(doc, orderId, await LoginAsync(doc));
             var after = await PortalOrder(orderId);
             Assert.Equal("RELEASED", S(after["status"]));
             Assert.NotEmpty(after["tests"]!.AsArray());

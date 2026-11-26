@@ -9,6 +9,7 @@ using Core.Services;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Dto.Administration;
+using MedLink.LIS.Api.Services;
 using MedLink.LIS.Api.Dto.Ehealth.ehd.NotMappedDto;
 using Microsoft.EntityFrameworkCore;
 using CoreRecordState = Core.Base.Data.RecordState;
@@ -68,7 +69,7 @@ public sealed class AccountService
         return new { userProfileData, ehealthInfo = new EhealthInfoDto(), isAuthInEhealth = false };
     }
 
-    public async Task<List<UserProfileSelectLoginDto>> GetUserDataAsync()
+    public async Task<List<UserProfileSelectLoginDto>> GetUserDataAsync(bool onePerEmployee = false)
     {
         var user = CurrentUser;
         if (string.IsNullOrEmpty(user?.Id))
@@ -76,7 +77,7 @@ public sealed class AccountService
             throw new AppException(NotAuthenticatedMessage, UnauthorizedTitle);
         }
 
-        var profileData = await GetUserProfileSelectDataAsync(user.Id);
+        var profileData = await GetUserProfileSelectDataAsync(user.Id, onePerEmployee);
 
         if (!profileData.Any(x => x.HasOrganization))
         {
@@ -205,7 +206,7 @@ public sealed class AccountService
         var employees = await _db.Employees.AsNoTracking().IgnoreAutoIncludes().Where(e => e.RecordState == RecordStates.Active).ToListAsync();
         var organizations = await _db.Tenants.AsNoTracking().ToDictionaryAsync(o => o.Id, o => o.Name);
         var departments = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.Name);
-        var positionTypeIds = employees.Select(e => e.PositionTypeId).Distinct().ToList();
+        var positionTypeIds = employees.SelectMany(e => e.PositionTypeIds).Distinct().ToList();
         var positionTypes = await _db.EnumRecords.AsNoTracking().Where(r => positionTypeIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Caption);
 
         return employees.Select(e => new UsersListDto
@@ -216,8 +217,8 @@ public sealed class AccountService
             DepartmentCaption = (e.DepartmentId != null && departments.TryGetValue(e.DepartmentId, out var dep) ? dep : null) ?? "",
             OrganizationId = ParseGuid(e.TenantId) ?? Guid.Empty,
             OrganizationCaption = (organizations.TryGetValue(e.TenantId, out var org) ? org : null) ?? "",
-            PositionTypeId = ParseGuid(e.PositionTypeId) ?? Guid.Empty,
-            PositionTypeCaption = (positionTypes.TryGetValue(e.PositionTypeId, out var pos) ? pos : null) ?? ""
+            PositionTypeId = ParseGuid(e.PositionTypeIds.FirstOrDefault()) ?? Guid.Empty,
+            PositionTypeCaption = OrgDictionaryService.JoinCaptions(e.PositionTypeIds, positionTypes) ?? ""
         }).ToList();
     }
 
@@ -285,7 +286,7 @@ public sealed class AccountService
         public bool IsActive => Dto.IsActive;
     }
 
-    private async Task<List<SelectRow>> GetUserProfileSelectDataAsync(string identityUserId)
+    private async Task<List<SelectRow>> GetUserProfileSelectDataAsync(string identityUserId, bool onePerEmployee)
     {
         var persons = await _db.Persons.AsNoTracking().Where(p => p.UserId == identityUserId && p.RecordState == RecordStates.Active).ToListAsync();
         var personIds = persons.Select(p => p.Id).ToList();
@@ -321,7 +322,9 @@ public sealed class AccountService
                     rows.Add(new SelectRow(NewSelectDto(person, employee, organization, null, null, null), organization != null));
                     continue;
                 }
-                foreach (var userProfile in employeeProfiles)
+                var captionOrder = MedLink.LIS.Api.Data.Seed.RightsSeedHelper.Security.LabRoles.Select(r => r.Caption).ToList();
+                int Order(SecurityUserProfile u) => profiles.TryGetValue(u.ProfileId, out var p) && captionOrder.IndexOf(p.Caption ?? "") is var i and >= 0 ? i : int.MaxValue;
+                foreach (var userProfile in employeeProfiles.OrderBy(Order).ThenBy(u => u.ProfileId).Take(onePerEmployee ? 1 : employeeProfiles.Count))
                 {
                     profiles.TryGetValue(userProfile.ProfileId, out var profile);
                     var roleName = profile?.TypeId is { } typeId && roleNames.TryGetValue(typeId.ToString(), out var code) ? code : null;
@@ -349,7 +352,7 @@ public sealed class AccountService
 
     private async Task<List<UserProfileLoginDto>> GetUserProfileLoginDataAsync(string identityUserId)
     {
-        var rows = await GetUserProfileSelectDataAsync(identityUserId);
+        var rows = await GetUserProfileSelectDataAsync(identityUserId, false);
         var persons = await _db.Persons.AsNoTracking().Where(p => p.UserId == identityUserId && p.RecordState == RecordStates.Active).ToListAsync();
         var employeeIds = rows.Where(r => r.UserId != Guid.Empty).Select(r => r.UserId.ToString()).Distinct().ToList();
         var employees = await _db.RunAsUserAsync(identityUserId, () => _db.Employees.IgnoreQueryFilters().AsNoTracking().IgnoreAutoIncludes().Where(e => employeeIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id));

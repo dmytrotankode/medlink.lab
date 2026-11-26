@@ -110,7 +110,7 @@ public class MedLinkAlignmentTests
         var dep = await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/departments", new { code = "CP-77", name = "Пункт забору №77", labKind = "COLLECTION_POINT", address = "м. Київ, вул. Тестова, 7", phone = "+380440000077" }));
         var depId = dep["id"]!.GetValue<string>();
         Assert.Equal("COLLECTION_POINT", dep["labKind"]!.GetValue<string>());
-        var emp = await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Тестенко Тарас Петрович", labRole = "PHLEBOTOMIST", position = "Медсестра", departmentId = depId, phone = "+380500000077" }));
+        var emp = await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/employees", new { fullName = "Тестенко Тарас Петрович", labRoles = new[] { "PHLEBOTOMIST" }, position = "Медсестра", departmentId = depId, phone = "+380500000077" }));
         var empId = emp["id"]!.GetValue<string>();
 
         var (d, e) = await Db(async db => (await db.Divisions.AsNoTracking().FirstAsync(x => x.Id == depId), await db.Employees.AsNoTracking().FirstAsync(x => x.Id == empId)));
@@ -120,8 +120,8 @@ public class MedLinkAlignmentTests
         Assert.Equal("Тестенко Тарас Петрович", e.Caption);
         Assert.Equal("Тестенко", e.Person!.LastName);
         Assert.Equal("Тарас", e.Person.Name);
-        Assert.Equal(await Db(db => db.EnumRecordIdAsync("OrgPositionType", "0005")), e.PositionTypeId);
-        Assert.Equal("PHLEBOTOMIST", e.LabSettings!.LabRole);
+        Assert.Equal(new List<string> { await Db(db => db.EnumRecordIdAsync("OrgPositionType", "0005")) }, e.PositionTypeIds);
+        Assert.Equal(new List<string> { "PHLEBOTOMIST" }, e.LabSettings!.LabRoles);
 
         // Видалення без залежностей співробітника — м'яке, record_state = 4 (як в evomis)
         var del = await Json(await admin.DeleteAsync($"/api/v1/lab/dictionaries/employees/{empId}"));

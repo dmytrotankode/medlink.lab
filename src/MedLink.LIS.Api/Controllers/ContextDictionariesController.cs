@@ -28,13 +28,14 @@ public sealed class ContextController : LisControllerBase
     [HttpGet("context/me")]
     public async Task<IActionResult> Me()
     {
-        var emp = await _db.Employees.AsNoTracking().Include(e => e.Department).Include(e => e.PositionType).FirstOrDefaultAsync(e => e.Id == _current.EmployeeId);
+        var emp = await _db.Employees.AsNoTracking().Include(e => e.Department).FirstOrDefaultAsync(e => e.Id == _current.EmployeeId);
+        var positionCaptions = await _org.PositionTypeCaptionsByIdAsync();
         var lab = await _db.LabSettingsAsync();
         var rules = lab ?? new LabSettings();
         var organization = await _db.Tenants.AsNoTracking().Where(o => o.Id == _db.CurrentTenantId).Select(o => new { o.Id, name = o.Name }).FirstOrDefaultAsync();
         return Ok(new
         {
-            employee = emp == null ? null : new { emp.Id, fullName = emp.Caption, position = emp.LabSettings?.PositionName ?? emp.PositionType?.Caption, emp.LabRole, emp.DepartmentId, departmentName = emp.Department?.Name, emp.Person?.Email, emp.Person?.Phone },
+            employee = emp == null ? null : new { emp.Id, fullName = emp.Caption, position = emp.LabSettings?.PositionName ?? OrgDictionaryService.JoinCaptions(emp.PositionTypeIds, positionCaptions), labRoles = LabRoles.Ordered(emp.LabRoles), emp.DepartmentId, departmentName = emp.Department?.Name, emp.Person?.Email, emp.Person?.Phone },
             organization,
             requestedEmployeeId = _current.EmployeeId, isResolved = _current.IsResolved,
             lab = lab == null ? null : new { lab.Name, lab.Edrpou, lab.Address, lab.Phone, lab.Email, lab.LicenseNumber, lab.DirectorName, lab.WorkingHours, lab.PanicPhone },
@@ -57,9 +58,13 @@ public sealed class ContextController : LisControllerBase
     [HttpGet("context/employees")]
     public async Task<IActionResult> Employees()
     {
-        var list = await _db.Employees.AsNoTracking().Where(e => (e.LabSettings == null || e.LabSettings.IsActive) && e.RecordState != RecordStates.Deleted).OrderBy(e => e.Caption)
-            .Select(e => new { e.Id, fullName = e.Caption, position = e.LabSettings!.PositionName ?? e.PositionType!.Caption, labRole = e.LabSettings!.LabRole, e.DepartmentId, departmentName = e.Department!.Name }).ToListAsync();
-        return Ok(list);
+        var rows = await _db.Employees.AsNoTracking().Where(e => (e.LabSettings == null || e.LabSettings.IsActive) && e.RecordState != RecordStates.Deleted).OrderBy(e => e.Caption)
+            .Select(e => new { e.Id, fullName = e.Caption, positionName = e.LabSettings!.PositionName, e.PositionTypeIds, labRoles = e.LabSettings!.LabRoles, e.DepartmentId, departmentName = e.Department!.Name }).ToListAsync();
+        var captions = await _org.PositionTypeCaptionsByIdAsync();
+        return Ok(rows.Select(e => new
+        {
+            e.Id, e.fullName, position = e.positionName ?? OrgDictionaryService.JoinCaptions(e.PositionTypeIds, captions), labRoles = LabRoles.Ordered(e.labRoles), e.DepartmentId, e.departmentName
+        }));
     }
 }
 

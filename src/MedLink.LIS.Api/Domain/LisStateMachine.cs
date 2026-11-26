@@ -15,15 +15,18 @@ public static class LabRoles
 {
     public const string Admin = "LAB_ADMIN";
     public const string Doctor = "LAB_DOCTOR";
+    public const string Pathologist = "PATHOLOGIST";
     public const string Technician = "LAB_TECHNICIAN";
+    public const string Histotechnician = "HISTOTECHNICIAN";
     public const string Phlebotomist = "PHLEBOTOMIST";
-    public const string Courier = "LOGISTICS_COURIER";
+    public const string SeniorNurse = "SENIOR_NURSE";
+    public const string Courier = "COURIER";
+    public const string LogisticsMan = "LOGISTICS_MAN";
     public const string Registrar = "REGISTRAR";
-    public static readonly string[] All = { Admin, Doctor, Technician, Phlebotomist, Courier, Registrar };
-    private static readonly Dictionary<string, int> Ranks = new() { [Admin] = 3, [Doctor] = 2, [Technician] = 1, [Phlebotomist] = 1, [Courier] = 1, [Registrar] = 1 };
-    public static int Rank(string? role) => role != null && Ranks.TryGetValue(role, out var rank) ? rank : 0;
-    public static bool CanManage(string? ownRole, string? targetRole) => ownRole == Admin || Rank(targetRole) < Rank(ownRole);
-    public static string[] AssignableBy(string? ownRole) => All.Where(r => CanManage(ownRole, r)).ToArray();
+    public const string PathologyRegistrar = "PATHOLOGY_REGISTRAR";
+    public const string Financier = "FINANCIER";
+    public static readonly string[] All = { Admin, Doctor, Pathologist, Technician, Histotechnician, Phlebotomist, SeniorNurse, Courier, LogisticsMan, Registrar, PathologyRegistrar, Financier };
+    public static List<string> Ordered(IEnumerable<string>? roles) => roles == null ? new() : All.Where(roles.Contains).ToList();
     /// <summary>Технічний актор (коннектор/система) — не підлягає рольовим обмеженням.</summary>
     public const string System = "SYSTEM";
 }

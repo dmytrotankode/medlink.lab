@@ -598,9 +598,6 @@ public static class ApplicationOperations
     [Display(Name = "ЕСОЗ: Поставити пачку в чергу відправки", Description = "ЕСОЗ: Поставити пачку в чергу відправки")]
     public static readonly string EhealthSignQueueSubmit = "ЕСОЗ: Поставити пачку в чергу відправки";
 
-    [Display(Name = "ЕСОЗ: Підписати пачку серверним підписувачем", Description = "ЕСОЗ: Підписати пачку серверним підписувачем")]
-    public static readonly string EhealthSignQueueSign = "ЕСОЗ: Підписати пачку серверним підписувачем";
-
     [Display(Name = "ЕСОЗ: Почати пакетний підпис", Description = "ЕСОЗ: Почати пакетний підпис")]
     public static readonly string EhealthSignSessionStart = "ЕСОЗ: Почати пакетний підпис";
 

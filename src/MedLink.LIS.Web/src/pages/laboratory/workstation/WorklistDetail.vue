@@ -90,7 +90,7 @@ export default {
     enterReason () { return this.row ? enterBlockReason(this.row, this.rules.rights) : ''; },
     verifyReason () {
       if (!this.row) return '';
-      const byRight = verifyBlockReason(this.rules.rights, this.rules.role, this.rules.clinic);
+      const byRight = verifyBlockReason(this.rules.rights, this.rules.roles, this.rules.clinic);
       if (byRight) return byRight;
       return ['RESULTED', 'NEEDS_REVIEW'].includes(this.row.status) ? '' : 'Верифікувати можна показник зі статусом «Є результат» або «Очікує лікаря»';
     },

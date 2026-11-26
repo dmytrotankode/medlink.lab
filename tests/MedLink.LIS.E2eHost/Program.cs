@@ -22,14 +22,14 @@ try
     var roles = new Dictionary<string, string>
     {
         [LabRoles.Admin] = DemoDataSeeder.Admin, [LabRoles.Doctor] = DemoDataSeeder.Doctor, [LabRoles.Technician] = DemoDataSeeder.Technician,
-        [LabRoles.Phlebotomist] = DemoDataSeeder.Nurse, [LabRoles.Courier] = DemoDataSeeder.Courier, [LabRoles.Registrar] = DemoDataSeeder.Registrar
+        [LabRoles.Phlebotomist] = DemoDataSeeder.Nurse, [LabRoles.LogisticsMan] = DemoDataSeeder.Courier, [LabRoles.Registrar] = DemoDataSeeder.Registrar
     };
     var users = new Dictionary<string, string>();
     foreach (var (role, employeeId) in roles)
     {
         var me = JsonNode.Parse(await factory.As(employeeId).GetStringAsync("/api/v1/lab/context/me"));
-        var labRole = me?["employee"]?["labRole"]?.GetValue<string>();
-        if (labRole != role) throw new InvalidOperationException($"Тестовий користувач {employeeId}: роль {labRole}, очікувалась {role}");
+        var labRoles = me?["employee"]?["labRoles"]?.AsArray().Select(r => r!.GetValue<string>()).ToList() ?? new List<string>();
+        if (!labRoles.Contains(role)) throw new InvalidOperationException($"Тестовий користувач {employeeId}: ролі {string.Join(", ", labRoles)}, очікувалась {role}");
         users[role] = LisApiFactory.IdentityFor(employeeId);
     }
     File.WriteAllText(usersFile, JsonSerializer.Serialize(new { database, tenantId = factory.TenantId, users }, new JsonSerializerOptions { WriteIndented = true }));

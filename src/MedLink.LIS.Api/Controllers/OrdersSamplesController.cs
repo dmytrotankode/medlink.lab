@@ -272,7 +272,16 @@ public sealed class WorkflowTemplateRequest
 public sealed class LogisticsController : LisControllerBase
 {
     private readonly LogisticsService _logistics;
-    public LogisticsController(LogisticsService logistics) => _logistics = logistics;
+    private readonly OrgDictionaryService _org;
+    public LogisticsController(LogisticsService logistics, OrgDictionaryService org) { _logistics = logistics; _org = org; }
+
+    [HttpGet("logistics/couriers")]
+    [OperationRight(nameof(ApplicationOperations.ManifestCreate))]
+    [OperationRight(nameof(ApplicationOperations.ManifestEdit))]
+    [OperationRight(nameof(ApplicationOperations.ContainerDispatch))]
+    [OperationRight(nameof(ApplicationOperations.CourierRouteCreate))]
+    [OperationRight(nameof(ApplicationOperations.CourierRouteUpdate))]
+    public async Task<IActionResult> Couriers() => Ok(await _org.CouriersAsync());
 
     [HttpGet("logistics/manifests")]
     public async Task<IActionResult> List([FromQuery] string? status) => Ok(await _logistics.ListAsync(status));

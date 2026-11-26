@@ -146,7 +146,7 @@ test('журнал ПГД: термінові справи відкривают�
 });
 
 test('кур\'єр відкриває журнал патоморфології за адресою і бачить «Недостатньо прав»', async ({ page }) => {
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: {} } });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: {} } });
   await page.goto('/laboratory/pathology');
   const denied = page.getByTestId('accessDenied');
   await expect(denied).toBeVisible();
@@ -338,7 +338,7 @@ test('архів ПГД: без прав на видачу кнопки недо
   await expect(page.getByTestId('issue-A1')).toBeDisabled();
   await expect(page.getByTestId('place-A1')).toBeDisabled();
   await expect(page.getByTestId('return-B1')).toBeDisabled();
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: {} } });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: {} } });
   await page.goto('/laboratory/pathology/archive');
   await expect(page.getByTestId('accessDenied')).toContainText('Недостатньо прав');
 });
@@ -639,7 +639,7 @@ test('меню: розділи патоморфології й цитологі�
   await expect(page.locator('.q-tooltip').filter({ hasText: 'Термінові направлення' })).toBeVisible();
   await drawer.locator('.q-item').filter({ hasText: 'Прийом цитології' }).click();
   await expect(page).toHaveURL(/\/laboratory\/pathology\/intake\?kind=cyto$/);
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: {} } });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: {} } });
   await page.goto('/laboratory/dashboard');
   await expect(page.locator('.q-drawer').first()).not.toContainText('Патоморфологія');
   await expect(page.locator('.q-drawer').first()).not.toContainText('Цитологія');

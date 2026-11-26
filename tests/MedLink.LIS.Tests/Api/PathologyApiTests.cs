@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,8 +20,9 @@ public class PathologyApiTests
 
     private HttpClient Admin => _f.As(DemoDataSeeder.Admin);
     private HttpClient Registrar => _f.As(DemoDataSeeder.Registrar);
-    private HttpClient Pathologist => _f.As(DemoDataSeeder.Doctor);
-    private HttpClient Histotech => _f.As(DemoDataSeeder.Technician);
+    private HttpClient Doctor => _f.As(DemoDataSeeder.Doctor);
+    private HttpClient Pathologist => _f.As(DemoDataSeeder.Pathologist);
+    private HttpClient Histotech => _f.As(DemoDataSeeder.Histotechnician);
     private HttpClient Nurse => _f.As(DemoDataSeeder.Nurse);
     private HttpClient Courier => _f.As(DemoDataSeeder.Courier);
 
@@ -70,7 +72,7 @@ public class PathologyApiTests
 
     private async Task<JsonNode> Refer(string patientId, string kind, object[] containers, object? external = null, HttpClient? client = null, string? misReferralId = null)
     {
-        var r = await (client ?? Pathologist).PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patientId, kind, containers, external, misReferralId));
+        var r = await (client ?? Doctor).PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patientId, kind, containers, external, misReferralId));
         Assert.True(r.StatusCode == HttpStatusCode.Created, await r.Content.ReadAsStringAsync());
         return await Json(r);
     }
@@ -89,7 +91,7 @@ public class PathologyApiTests
         var id = S(created["id"]);
         Assert.Equal(PathIntake.Incoming, S(created["intakeStatus"]));
 
-        var item = await Incoming(Registrar, id);
+        var item = await Incoming(Histotech, id);
         Assert.Equal(2, item["containers"]!.GetValue<int>());
         Assert.Equal(2, item["objects"]!.AsArray().Count);
         Assert.Equal(0, item["unlabeled"]!.GetValue<int>());
@@ -97,16 +99,16 @@ public class PathologyApiTests
         Assert.Equal("КНП «Обласний онкологічний центр»", S(item["referral"]!["form014"]!["facility"]));
         Assert.Equal("INPATIENT", S(item["source"]));
 
-        var accepted = await Accept(Registrar, item);
+        var accepted = await Accept(Histotech, item);
         Assert.Matches(@"^ПГД-\d{2}-\d{4}$", S(accepted["caseNo"]));
         Assert.Equal(PathIntake.Accepted, S(accepted["intakeStatus"]));
         Assert.Equal(OrderStatuses.Received, S(accepted["status"]));
         Assert.True(accepted["slaDueAt"]!.GetValue<DateTime>() > DateTime.UtcNow.AddDays(4));
         Assert.Contains(MisEvents.Received, await Events(id));
-        Assert.DoesNotContain((await Json(await Registrar.GetAsync($"{B}/incoming"))).AsArray(), x => S(x!["id"]) == id);
+        Assert.DoesNotContain((await Json(await Histotech.GetAsync($"{B}/incoming"))).AsArray(), x => S(x!["id"]) == id);
         var log = await Db(_f.TenantId, db => db.PathStageLog.AsNoTracking().Where(l => l.OrderId == id).Select(l => l.Stage).ToListAsync());
         Assert.Equal(new[] { PathStages.Received }, log);
-        await Problem(await Registrar.PostAsJsonAsync($"{B}/incoming/{id}/accept", new { scannedBarcodes = new string[0] }), HttpStatusCode.Conflict);
+        await Problem(await Histotech.PostAsJsonAsync($"{B}/incoming/{id}/accept", new { scannedBarcodes = new string[0] }), HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -127,22 +129,22 @@ public class PathologyApiTests
         var patient = await NewPatient(Admin);
         var created = await Refer(patient, PathKinds.Biopsy, new[] { Container("1", "Шийка матки"), Container("?", "Без маркування", labeled: false) });
         var id = S(created["id"]);
-        var item = await Incoming(Registrar, id);
+        var item = await Incoming(Histotech, id);
         Assert.Equal(1, item["unlabeled"]!.GetValue<int>());
         Assert.Equal("Маркування на контейнері відсутнє", S(item["objects"]!.AsArray().Single(o => !o!["labeled"]!.GetValue<bool>())!["problem"]));
 
-        var refused = await Problem(await Registrar.PostAsJsonAsync($"{B}/incoming/{id}/accept", new { scannedBarcodes = item["objects"]!.AsArray().Select(o => S(o!["barcode"])).ToList() }), HttpStatusCode.UnprocessableEntity);
+        var refused = await Problem(await Histotech.PostAsJsonAsync($"{B}/incoming/{id}/accept", new { scannedBarcodes = item["objects"]!.AsArray().Select(o => S(o!["barcode"])).ToList() }), HttpStatusCode.UnprocessableEntity);
         Assert.Equal("container-unlabeled", S(refused["code"]));
 
-        await Problem(await Registrar.PostAsJsonAsync($"{B}/incoming/{id}/reject", new { reason = " " }), HttpStatusCode.BadRequest);
-        var rejected = await Json(await Registrar.PostAsJsonAsync($"{B}/incoming/{id}/reject", new { reason = "Контейнер без маркування", comment = "Контейнер №2 без підпису" }));
+        await Problem(await Histotech.PostAsJsonAsync($"{B}/incoming/{id}/reject", new { reason = " " }), HttpStatusCode.BadRequest);
+        var rejected = await Json(await Histotech.PostAsJsonAsync($"{B}/incoming/{id}/reject", new { reason = "Контейнер без маркування", comment = "Контейнер №2 без підпису" }));
         Assert.Equal(PathIntake.Rejected, S(rejected["intakeStatus"]));
         Assert.Contains(MisEvents.Rejected, await Events(id));
         var payload = await Db(_f.TenantId, db => db.MisEvents.AsNoTracking().Where(e => e.OrderId == id && e.Event == MisEvents.Rejected).Select(e => e.Payload).SingleAsync());
         Assert.Equal("Контейнер без маркування", S(JsonNode.Parse(payload!)!["reason"]));
         Assert.Equal("Контейнер №2 без підпису", S(JsonNode.Parse(payload!)!["comment"]));
         Assert.Equal(OrderStatuses.Rejected, await Db(_f.TenantId, db => db.Orders.AsNoTracking().Where(o => o.Id == id).Select(o => o.Status).SingleAsync()));
-        await Problem(await Registrar.PostAsJsonAsync($"{B}/incoming/{id}/reject", new { reason = "Повторно" }), HttpStatusCode.Conflict);
+        await Problem(await Histotech.PostAsJsonAsync($"{B}/incoming/{id}/reject", new { reason = "Повторно" }), HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -150,9 +152,9 @@ public class PathologyApiTests
     {
         var patient = await NewPatient(Admin);
         var created = await Refer(patient, PathKinds.Biopsy, new[] { Container("1", "Шлунок"), Container("2", "Дванадцятипала кишка") });
-        var item = await Incoming(Registrar, S(created["id"]));
+        var item = await Incoming(Histotech, S(created["id"]));
         var first = S(item["objects"]!.AsArray()[0]!["barcode"]);
-        var notScanned = await Problem(await Registrar.PostAsJsonAsync($"{B}/incoming/{S(created["id"])}/accept", new { scannedBarcodes = new[] { first } }), HttpStatusCode.UnprocessableEntity);
+        var notScanned = await Problem(await Histotech.PostAsJsonAsync($"{B}/incoming/{S(created["id"])}/accept", new { scannedBarcodes = new[] { first } }), HttpStatusCode.UnprocessableEntity);
         Assert.Equal("containers-not-scanned", S(notScanned["code"]));
         Assert.Contains("№2", S(notScanned["detail"]));
 
@@ -167,8 +169,8 @@ public class PathologyApiTests
         var createdB = await Refer(patientB, PathKinds.Operative, new[] { Container("1", "Жовчний міхур") }, client: adminB);
         var switchedOff = await Problem(await adminB.PostAsJsonAsync($"{B}/incoming/{S(createdB["id"])}/accept", new { scannedBarcodes = (await Incoming(adminB, S(createdB["id"])))["objects"]!.AsArray().Select(o => S(o!["barcode"])).ToList() }), HttpStatusCode.Conflict);
         Assert.Contains("Операційний матеріал", S(switchedOff["detail"]));
-        var item2 = await Incoming(Registrar, S(created["id"]));
-        var accepted = await Accept(Registrar, item2);
+        var item2 = await Incoming(Histotech, S(created["id"]));
+        var accepted = await Accept(Histotech, item2);
         var due = accepted["slaDueAt"]!.GetValue<DateTime>();
         Assert.True(due > DateTime.UtcNow.AddDays(4) && due < DateTime.UtcNow.AddDays(10));
     }
@@ -182,10 +184,10 @@ public class PathologyApiTests
         var cito = await Refer(patient, PathKinds.Cito, new[] { Container("1", "Інтраопераційний фрагмент", 0.2) }, misReferralId: misId);
         Assert.True(cito["cito"]!.GetValue<bool>());
         Assert.Equal(PathKinds.Cito, S(cito["kind"]));
-        var queue = (await Json(await Registrar.GetAsync($"{B}/incoming"))).AsArray();
+        var queue = (await Json(await Histotech.GetAsync($"{B}/incoming"))).AsArray();
         Assert.True(queue.ToList().FindIndex(x => S(x!["id"]) == S(cito["id"])) < queue.ToList().FindIndex(x => S(x!["id"]) == S(routine["id"])));
 
-        var duplicate = await Problem(await Pathologist.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Biopsy, new[] { Container("1", "Шкіра") }, misReferralId: misId)), HttpStatusCode.Conflict);
+        var duplicate = await Problem(await Doctor.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Biopsy, new[] { Container("1", "Шкіра") }, misReferralId: misId)), HttpStatusCode.Conflict);
         Assert.Equal("duplicate-referral", S(duplicate["code"]));
 
         await Problem(await Pathologist.PostAsJsonAsync($"{B}/incoming/{S(cito["id"])}/query", new { text = "" }), HttpStatusCode.BadRequest);
@@ -193,7 +195,7 @@ public class PathologyApiTests
         Assert.Contains(MisEvents.Query, await Events(S(cito["id"])));
 
         var before = DateTime.UtcNow;
-        var accepted = await Accept(Registrar, await Incoming(Registrar, S(cito["id"])));
+        var accepted = await Accept(Histotech, await Incoming(Histotech, S(cito["id"])));
         var due = accepted["slaDueAt"]!.GetValue<DateTime>();
         Assert.InRange(due, before.AddMinutes(19), DateTime.UtcNow.AddMinutes(21));
         Assert.Equal(900m, accepted["price"]!.GetValue<decimal>());
@@ -209,11 +211,11 @@ public class PathologyApiTests
             external = new { institution = "ПАВ м. Житомир", number = "1234/26", slides = 6, blocks = 2 }
         }));
         Assert.Equal(HttpStatusCode.Created, (await Pathologist.PostAsJsonAsync($"{B}/referrals", new { patientId = patient, kind = PathKinds.Consult, external = new { slides = 1 } })).StatusCode);
-        var item = await Incoming(Registrar, S(created["id"]));
+        var item = await Incoming(Histotech, S(created["id"]));
         Assert.Equal("PARTNER", S(item["source"]));
         Assert.True(item["objects"]!.AsArray().Single()!["isExternal"]!.GetValue<bool>());
         Assert.Equal(6, item["referral"]!["external"]!["slides"]!.GetValue<int>());
-        var accepted = await Json(await Registrar.PostAsJsonAsync($"{B}/incoming/{S(created["id"])}/accept", new { scannedBarcodes = new string[0] }));
+        var accepted = await Json(await Histotech.PostAsJsonAsync($"{B}/incoming/{S(created["id"])}/accept", new { scannedBarcodes = new string[0] }));
         Assert.Equal(1260m, accepted["price"]!.GetValue<decimal>());
         Assert.Equal(PathStages.Microscopy, S(accepted["stage"]));
         var counts = await Db(_f.TenantId, async db => (await db.PathBlocks.CountAsync(b => b.OrderId == S(created["id"]) && b.IsExternal), await db.PathSlides.CountAsync(s => s.OrderId == S(created["id"]) && s.IsExternal && s.Status == "READY")));
@@ -226,22 +228,22 @@ public class PathologyApiTests
     public async Task Cytology_referral_needs_a_known_material_and_cycle_data_and_intake_shows_prior_cases()
     {
         var patient = await NewPatient(Admin);
-        var gynWithoutCycle = await Problem(await Pathologist.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок з шийки матки") }, cytoMaterial: "GYN")), HttpStatusCode.BadRequest);
+        var gynWithoutCycle = await Problem(await Doctor.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок з шийки матки") }, cytoMaterial: "GYN")), HttpStatusCode.BadRequest);
         Assert.Contains("cycleDay", gynWithoutCycle["errors"]!.ToJsonString());
-        await Problem(await Pathologist.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок") }, cytoMaterial: "BLOOD", cycleDay: 12)), HttpStatusCode.BadRequest);
+        await Problem(await Doctor.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок") }, cytoMaterial: "BLOOD", cycleDay: 12)), HttpStatusCode.BadRequest);
 
         var first = await Refer(patient, PathKinds.Biopsy, new[] { Container("1", "Шийка матки") });
-        var firstCase = await Accept(Registrar, await Incoming(Registrar, S(first["id"])));
-        var r = await Pathologist.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок з шийки матки") }, cytoMaterial: "GYN", cycleDay: 12));
+        var firstCase = await Accept(Histotech, await Incoming(Histotech, S(first["id"])));
+        var r = await Doctor.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок з шийки матки") }, cytoMaterial: "GYN", cycleDay: 12));
         var cyto = await Json(r);
-        var item = await Incoming(Registrar, S(cyto["id"]));
+        var item = await Incoming(Histotech, S(cyto["id"]));
         Assert.Equal("GYN", S(item["material"]));
         Assert.Equal("Гінекологічний мазок", S(item["materialLabel"]));
         Assert.Equal(12, item["referral"]!["gyn"]!["cycleDay"]!.GetValue<int>());
         var prior = item["priorCases"]!.AsArray().Single()!;
         Assert.Equal(S(firstCase["caseNo"]), S(prior["caseNo"]));
         Assert.Equal("Прийнято", S(prior["stageLabel"]));
-        var accepted = await Accept(Registrar, item);
+        var accepted = await Accept(Histotech, item);
         Assert.Matches(@"^ЦИТ-\d{2}-\d{4}$", S(accepted["caseNo"]));
         Assert.Equal("Прийом і приготування", S(accepted["stageLabel"]));
     }
@@ -252,9 +254,9 @@ public class PathologyApiTests
         var patient = await NewPatient(Admin);
         var created = await Refer(patient, PathKinds.Biopsy, new[] { Container("1", "Шкіра") });
         var id = S(created["id"]);
-        foreach (var allowed in new[] { Admin, Pathologist, Histotech, Registrar })
+        foreach (var allowed in new[] { Admin, Pathologist, Histotech })
             Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync($"{B}/incoming")).StatusCode);
-        foreach (var denied in new[] { Nurse, Courier })
+        foreach (var denied in new[] { Registrar, Nurse, Courier })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync($"{B}/incoming")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.PostAsJsonAsync($"{B}/incoming/{id}/accept", new { scannedBarcodes = new string[0] })).StatusCode);
@@ -290,7 +292,7 @@ public class PathologyApiTests
 
         var acceptedB = await Accept(adminB, await Incoming(adminB, S(b["id"])));
         Assert.Matches(@"^ПГД-\d{2}-\d{4}$", S(acceptedB["caseNo"]));
-        Assert.Equal(S(a["id"]), S((await Incoming(Registrar, S(a["id"])))["id"]));
+        Assert.Equal(S(a["id"]), S((await Incoming(Histotech, S(a["id"])))["id"]));
         var rowsA = await Db(_f.TenantId, db => db.PathObjects.AsNoTracking().CountAsync(o => o.OrderId == S(b["id"])));
         Assert.Equal(0, rowsA);
     }
@@ -332,7 +334,7 @@ public class PathologyApiTests
             var refused = await Problem(await Pathologist.PostAsJsonAsync($"{B}/referrals", Body(extra)), HttpStatusCode.BadRequest);
             Assert.Contains(field, refused["errors"]!.ToJsonString());
         }
-        var noBlock = await Problem(await Pathologist.PostAsJsonAsync(Api + "mis/referrals", new { type = "PATHOLOGY", patientId = patient }), HttpStatusCode.BadRequest);
+        var noBlock = await Problem(await Doctor.PostAsJsonAsync(Api + "mis/referrals", new { type = "PATHOLOGY", patientId = patient }), HttpStatusCode.BadRequest);
         Assert.Contains("pathology", noBlock["errors"]!.ToJsonString());
     }
 
@@ -366,7 +368,7 @@ public class PathologyApiTests
         Assert.Equal("PARTNER", S(bySlide.Single()["source"]));
 
         var cito = await Refer(patient, PathKinds.Cito, new[] { Container("1", "Інтраопераційний фрагмент") });
-        var citoCase = await Accept(Registrar, await Incoming(Registrar, S(cito["id"])));
+        var citoCase = await Accept(Histotech, await Incoming(Histotech, S(cito["id"])));
         var all = await Json(await Pathologist.GetAsync($"{B}/cases"));
         var citoRow = Items(all).Single(x => S(x["id"]) == S(citoCase["id"]));
         Assert.True(citoRow["cito"]!.GetValue<bool>());
@@ -382,11 +384,11 @@ public class PathologyApiTests
         Assert.DoesNotContain(Items(await Json(await Pathologist.GetAsync($"{B}/cases?group=cyto"))), x => S(x["id"]) == S(consult["id"]));
         Assert.Contains(Items(await Json(await Pathologist.GetAsync($"{B}/cases?group=hist"))), x => S(x["id"]) == S(consult["id"]));
 
-        var summary = await Json(await Registrar.GetAsync($"{B}/summary"));
+        var summary = await Json(await Histotech.GetAsync($"{B}/summary"));
         Assert.True(summary["inWork"]!.GetValue<int>() >= 2);
         Assert.True(summary["cito"]!.GetValue<int>() >= 1);
         await Refer(patient, PathKinds.Biopsy, new[] { Container("1", "Шкіра") });
-        Assert.Equal(summary["incoming"]!.GetValue<int>() + 1, (await Json(await Registrar.GetAsync($"{B}/summary")))["incoming"]!.GetValue<int>());
+        Assert.Equal(summary["incoming"]!.GetValue<int>() + 1, (await Json(await Histotech.GetAsync($"{B}/summary")))["incoming"]!.GetValue<int>());
     }
 
     [Fact]
@@ -396,7 +398,7 @@ public class PathologyApiTests
         var cito = await Refer(patient, PathKinds.Cito, new[] { Container("1", "Фрагмент щитоподібної залози"), Container("2", "Лімфовузол") });
         Assert.Equal(PathIntake.Incoming, S(cito["intakeStatus"]));
         Assert.Equal(2, cito["objects"]!.AsArray().Count);
-        var accepted = await Accept(Registrar, await Incoming(Registrar, S(cito["id"])));
+        var accepted = await Accept(Histotech, await Incoming(Histotech, S(cito["id"])));
         var card = await Json(await Histotech.GetAsync($"{B}/cases/{Uri.EscapeDataString(S(accepted["caseNo"]))}"));
         Assert.Equal(S(accepted["id"]), S(card["id"]));
         Assert.Equal(S(card["id"]), S((await Json(await Histotech.GetAsync($"{B}/cases/{S(card["misReferralId"])}")))["id"]));
@@ -415,8 +417,8 @@ public class PathologyApiTests
         Assert.Empty(card["versions"]!.AsArray());
         Assert.Empty(card["priorSignedCases"]!.AsArray());
 
-        var cyto = await Json(await Pathologist.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок") }, cytoMaterial: "GYN", cycleDay: 9)));
-        var cytoCase = await Accept(Registrar, await Incoming(Registrar, S(cyto["id"])));
+        var cyto = await Json(await Doctor.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок") }, cytoMaterial: "GYN", cycleDay: 9)));
+        var cytoCase = await Accept(Histotech, await Incoming(Histotech, S(cyto["id"])));
         Assert.Equal(new[] { PathStages.Received, PathStages.Staining, PathStages.Microscopy, PathStages.Signed }, cytoCase["stages"]!.AsArray().Select(s => S(s!["code"])).ToArray());
         Assert.Equal("Гінекологічний мазок", S(cytoCase["cyto"]!["materialLabel"]));
         Assert.Null(cytoCase["citoTimer"]);
@@ -485,13 +487,13 @@ public class PathologyApiTests
         var patient = await NewPatient(Admin);
         var consult = await AcceptedConsultation(Pathologist, patient);
         var slideBarcode = S(consult["objects"]!.AsArray()[0]!["blocks"]!.AsArray()[0]!["slides"]!.AsArray()[0]!["barcode"]);
-        foreach (var denied in new[] { Nurse, Courier })
+        foreach (var denied in new[] { Registrar, Nurse, Courier })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync($"{B}/cases")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync($"{B}/summary")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync($"{B}/cases/{S(consult["id"])}")).StatusCode);
         }
-        foreach (var allowed in new[] { Admin, Pathologist, Histotech, Registrar })
+        foreach (var allowed in new[] { Admin, Pathologist, Histotech })
             Assert.Equal(S(consult["id"]), S((await Json(await allowed.GetAsync($"{B}/cases/{S(consult["id"])}")))["id"]));
 
         var tenantB = await _f.CreateTenantAsync();
@@ -567,13 +569,13 @@ public class PathologyApiTests
         Assert.Equal(3, Blocks(draft).Count);
         Assert.Empty(Slides(draft));
         Assert.Equal("KEPT", S(draft["objects"]!.AsArray()[0]!["remainderState"]));
-        var placeholders = await Problem(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { finish = true, pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician }), HttpStatusCode.BadRequest);
+        var placeholders = await Problem(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { finish = true, pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician }), HttpStatusCode.BadRequest);
         Assert.Contains("{g}", placeholders["errors"]!["macro"]!.ToJsonString());
         await Problem(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { finish = true, macro = "Фрагмент тканини 2 см" }), HttpStatusCode.BadRequest);
 
         var done = await Json(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/blocks", new
         {
-            finish = true, macro = "Фрагмент тканини 2 см", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician,
+            finish = true, macro = "Фрагмент тканини 2 см", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician,
             objects = new object[]
             {
                 new { objectId = o1, blocks = new object[] { new { pieces = 2, methods = new[] { "HE", "PAS" } }, new { pieces = 1 } } },
@@ -589,8 +591,8 @@ public class PathologyApiTests
         Assert.All(slides.Values, x => Assert.StartsWith("PS", S(x["barcode"])));
         Assert.Equal(420m + 140m * 2 + 190m + 650m, done["price"]!.GetValue<decimal>());
         Assert.Equal(PathStages.Decalcification, S(done["stage"]));
-        Assert.Equal(DemoDataSeeder.Doctor, S(done["pathologist"]!["id"]));
-        Assert.Equal(DemoDataSeeder.Technician, S(done["assistant"]!["id"]));
+        Assert.Equal(DemoDataSeeder.Pathologist, S(done["pathologist"]!["id"]));
+        Assert.Equal(DemoDataSeeder.Histotechnician, S(done["assistant"]!["id"]));
         Assert.Contains(done["stages"]!.AsArray(), st => S(st!["code"]) == PathStages.Decalcification);
         Assert.Contains(MisEvents.StageChanged, await Events(id));
         Assert.Contains(done["stageLog"]!.AsArray(), l => S(l!["stage"]) == PathStages.Gross && S(l["comment"]).Contains("Блоків: 3"));
@@ -618,7 +620,7 @@ public class PathologyApiTests
         await Problem(await Histotech.PostAsJsonAsync($"{B}/cases/{id}/advance", new { stage = "PROC" }), HttpStatusCode.Conflict);
         var g = await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new
         {
-            finish = true, macro = "Слизова оболонка", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician,
+            finish = true, macro = "Слизова оболонка", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician,
             objects = new object[]
             {
                 new { objectId = o1, blocks = new object[] { new { pieces = 1, methods = new[] { "HE", "KI67" } } } },
@@ -630,7 +632,7 @@ public class PathologyApiTests
         await Problem(await Histotech.PostAsJsonAsync($"{B}/scan", new { barcode = S(a1["barcode"]), stage = "DECALC" }), HttpStatusCode.Conflict);
         await Problem(await Histotech.PostAsJsonAsync($"{B}/scan", new { barcode = S(b1["barcode"]), stage = "PROC" }), HttpStatusCode.Conflict);
         await Problem(await Histotech.PostAsJsonAsync($"{B}/scan", new { barcode = S(a1["barcode"]), performerId = DemoDataSeeder.Nurse }), HttpStatusCode.BadRequest);
-        var scanned = await Json(await Histotech.PostAsJsonAsync($"{B}/scan", new { barcode = S(a1["barcode"]), performerId = DemoDataSeeder.Technician }));
+        var scanned = await Json(await Histotech.PostAsJsonAsync($"{B}/scan", new { barcode = S(a1["barcode"]), performerId = DemoDataSeeder.Histotechnician }));
         Assert.Equal(PathStages.Processing, S(scanned["stage"]));
         Assert.Equal(PathStages.Decalcification, S(scanned["caseStage"]));
 
@@ -676,7 +678,7 @@ public class PathologyApiTests
         await Problem(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/additional", new { blockId = "A1", methods = new[] { "ER" } }), HttpStatusCode.Conflict);
         var g = await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new
         {
-            finish = true, macro = "Вузол 2 см", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician,
+            finish = true, macro = "Вузол 2 см", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician,
             objects = new[] { new { objectId = S(c["objects"]!.AsArray()[0]!["id"]), blocks = new[] { new { pieces = 1 } } } }
         }));
         var due = g["slaDueAt"]!.GetValue<DateTime>();
@@ -714,7 +716,7 @@ public class PathologyApiTests
         var patient = await NewPatient(Admin, "Права");
         var c = await AcceptedCase(Pathologist, patient, PathKinds.Biopsy, new[] { Container("1", "Шкіра") });
         var id = S(c["id"]);
-        var gross = new { finish = true, macro = "Шкіра 1 см", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician, objects = new[] { new { objectId = S(c["objects"]!.AsArray()[0]!["id"]), blocks = new[] { new { pieces = 1, methods = new[] { "HE", "ER" } } } } } };
+        var gross = new { finish = true, macro = "Шкіра 1 см", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician, objects = new[] { new { objectId = S(c["objects"]!.AsArray()[0]!["id"]), blocks = new[] { new { pieces = 1, methods = new[] { "HE", "ER" } } } } } };
         foreach (var denied in new[] { Registrar, Histotech, Nurse, Courier })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.PutAsJsonAsync($"{B}/cases/{id}/gross", gross)).StatusCode);
@@ -731,7 +733,7 @@ public class PathologyApiTests
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.PostAsync($"{B}/slides/{S(ihc["id"])}/ready", null)).StatusCode);
         }
 
-        var tenantB = await _f.CreateTenantAsync();
+        var tenantB = await _f.CreateTenantAsync(otherRoles: new[] { LabRoles.Pathologist });
         var adminB = await _f.AsAsync(tenantB);
         await Problem(await adminB.PostAsJsonAsync($"{B}/scan", new { barcode = S(block["barcode"]) }), HttpStatusCode.NotFound);
         await Problem(await adminB.PostAsJsonAsync($"{B}/cases/{id}/advance", new { stage = "PROC" }), HttpStatusCode.NotFound);
@@ -742,7 +744,7 @@ public class PathologyApiTests
 
         var patientB = await NewPatient(adminB);
         var cB = await AcceptedCase(adminB, patientB, PathKinds.Biopsy, new[] { Container("1", "Шкіра Б") });
-        var otherTenantStaff = await Problem(await adminB.PutAsJsonAsync($"{B}/cases/{S(cB["id"])}/gross", new { pathologistId = DemoDataSeeder.Doctor }), HttpStatusCode.BadRequest);
+        var otherTenantStaff = await Problem(await adminB.PutAsJsonAsync($"{B}/cases/{S(cB["id"])}/gross", new { pathologistId = DemoDataSeeder.Pathologist }), HttpStatusCode.BadRequest);
         Assert.Contains("pathologistId", otherTenantStaff["errors"]!.ToJsonString());
         var methodsB = await Problem(await adminB.PutAsJsonAsync($"{B}/cases/{S(cB["id"])}/gross", new { objects = new[] { new { objectId = "1", blocks = new[] { new { pieces = 1, methods = new[] { "PAS" } } } } } }), HttpStatusCode.BadRequest);
         Assert.Contains("PAS", methodsB["errors"]!.ToJsonString());
@@ -773,12 +775,12 @@ public class PathologyApiTests
         await Problem(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { objects = new[] { new { objectId = "Z", blocks = new[] { new { pieces = 1 } } } } }), HttpStatusCode.NotFound);
         var template = await Problem(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { templateName = "Шаблон вимкнений 29" }), HttpStatusCode.BadRequest);
         Assert.Contains("templateName", template["errors"]!.ToJsonString());
-        var noBlock = await Problem(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { finish = true, macro = "Шлунок", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician }), HttpStatusCode.BadRequest);
+        var noBlock = await Problem(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { finish = true, macro = "Шлунок", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician }), HttpStatusCode.BadRequest);
         Assert.Contains("objects", noBlock["errors"]!.ToJsonString());
 
         await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new
         {
-            finish = true, macro = "Шлунок", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician,
+            finish = true, macro = "Шлунок", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician,
             objects = new[] { new { objectId = o1, blocks = new[] { new { pieces = 1 }, new { pieces = 1 } } } }
         }));
         async Task<List<string>> StageEvents() => (await Db(_f.TenantId, db => db.MisEvents.AsNoTracking().Where(e => e.OrderId == id && e.Event == MisEvents.StageChanged).OrderBy(e => e.At).Select(e => e.Payload).ToListAsync()))
@@ -795,7 +797,7 @@ public class PathologyApiTests
         Assert.Equal(900m, cito["price"]!.GetValue<decimal>());
         var grossed = await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{S(cito["id"])}/gross", new
         {
-            finish = true, macro = "Фрагмент", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician,
+            finish = true, macro = "Фрагмент", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician,
             objects = new[] { new { objectId = S(cito["objects"]!.AsArray()[0]!["id"]), blocks = new[] { new { pieces = 1 }, new { pieces = 1 } } } }
         }));
         Assert.Equal(900m + 420m + 140m, grossed["price"]!.GetValue<decimal>());
@@ -806,11 +808,11 @@ public class PathologyApiTests
     private async Task<JsonNode> CaseAtMicroscopy(string patient, string kind, string[] methods, string diagnosis = "C50.4 Злоякісне новоутворення молочної залози")
     {
         var created = await Json(await Pathologist.PostAsJsonAsync($"{B}/referrals", new { patientId = patient, kind, clinicalDiagnosis = diagnosis, objects = new[] { Container("1", "Тканина") } }));
-        var c = await Accept(Registrar, await Incoming(Registrar, S(created["id"])));
+        var c = await Accept(Histotech, await Incoming(Histotech, S(created["id"])));
         var id = S(c["id"]);
         await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new
         {
-            finish = true, macro = "Вузол 2 см", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician,
+            finish = true, macro = "Вузол 2 см", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician,
             objects = new[] { new { objectId = S(c["objects"]!.AsArray()[0]!["id"]), blocks = new[] { new { pieces = 1, methods } } } }
         }));
         foreach (var stage in new[] { "PROC", "EMB", "SECT", "STAIN" })
@@ -936,9 +938,10 @@ public class PathologyApiTests
             var edited = await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/report", new { conclusionText = "Карцинома протокова" }));
             Assert.False(edited["doubleSign"]!["awaitingSecondSignature"]!.GetValue<bool>());
             await Json(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/report/sign", new { signer = await Signer(Pathologist) }));
-            var second = await Json(await Admin.PostAsJsonAsync($"{B}/cases/{id}/report/sign", new { signer = await Signer(Admin) }));
+            var secondPathologist = await _f.AsNewEmployeeAsync(LabRoles.Pathologist);
+            var second = await Json(await secondPathologist.PostAsJsonAsync($"{B}/cases/{id}/report/sign", new { signer = await Signer(secondPathologist) }));
             Assert.Equal(PathStages.Signed, S(second["case"]!["stage"]));
-            Assert.Equal(DemoDataSeeder.Doctor, S(second["case"]!["doubleSign"]!["firstSignedById"]));
+            Assert.Equal(DemoDataSeeder.Pathologist, S(second["case"]!["doubleSign"]!["firstSignedById"]));
             Assert.Equal(1, second["case"]!["versions"]!.AsArray().Count);
 
             var next = await CaseAtMicroscopy(patient, PathKinds.Biopsy, new[] { "HE" });
@@ -994,10 +997,10 @@ public class PathologyApiTests
         var notice = new { text = "Злоякісна пухлина, край вільний", notifiedPerson = "Хірург Петренко", method = "PHONE", readBack = true };
         await Problem(await Pathologist.PostAsJsonAsync($"{B}/cases/{S(biopsy["id"])}/cito-notice", notice), HttpStatusCode.Conflict);
         var created = await Json(await Pathologist.PostAsJsonAsync($"{B}/referrals", new { patientId = patient, kind = PathKinds.Cito, objects = new[] { Container("1", "Фрагмент") } }));
-        var cito = await Accept(Registrar, await Incoming(Registrar, S(created["id"])));
+        var cito = await Accept(Histotech, await Incoming(Histotech, S(created["id"])));
         var id = S(cito["id"]);
         Assert.Equal("cito-no-study", S((await Problem(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/cito-notice", notice), HttpStatusCode.Conflict))["code"]));
-        await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { finish = true, macro = "Фрагмент", pathologistId = DemoDataSeeder.Doctor, assistantId = DemoDataSeeder.Technician, objects = new[] { new { objectId = S(cito["objects"]!.AsArray()[0]!["id"]), blocks = new[] { new { pieces = 1 } } } } }));
+        await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{id}/gross", new { finish = true, macro = "Фрагмент", pathologistId = DemoDataSeeder.Pathologist, assistantId = DemoDataSeeder.Histotechnician, objects = new[] { new { objectId = S(cito["objects"]!.AsArray()[0]!["id"]), blocks = new[] { new { pieces = 1 } } } } }));
         var noReadBack = await Problem(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/cito-notice", new { notice.text, notice.notifiedPerson, notice.method, readBack = false }), HttpStatusCode.UnprocessableEntity);
         Assert.Equal("read-back-required", S(noReadBack["code"]));
         await Problem(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/cito-notice", new { notice.text, notice.notifiedPerson, method = "FAX", readBack = true }), HttpStatusCode.BadRequest);
@@ -1031,7 +1034,7 @@ public class PathologyApiTests
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.PostAsJsonAsync($"{B}/cases/{id}/report/addendum", new { type = "REVIEW", text = "x" })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.PostAsJsonAsync($"{B}/cases/{id}/cito-notice", new { text = "x", notifiedPerson = "y", readBack = true })).StatusCode);
         }
-        var tenantB = await _f.CreateTenantAsync();
+        var tenantB = await _f.CreateTenantAsync(otherRoles: new[] { LabRoles.Pathologist });
         var adminB = await _f.AsAsync(tenantB);
         await Problem(await adminB.PutAsJsonAsync($"{B}/cases/{id}/report", new { micro = "Чуже" }), HttpStatusCode.NotFound);
         await Problem(await adminB.PostAsJsonAsync($"{B}/cases/{id}/report/preliminary", new { text = "Чуже" }), HttpStatusCode.NotFound);
@@ -1043,8 +1046,8 @@ public class PathologyApiTests
 
     private async Task<string> CytologyCaseInDatabase(string patient, string stage, bool prepared, string? screen, bool covered)
     {
-        var created = await Json(await Pathologist.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок") }, cytoMaterial: "GYN", cycleDay: 10)));
-        var c = await Accept(Registrar, await Incoming(Registrar, S(created["id"])));
+        var created = await Json(await Doctor.PostAsJsonAsync(Api + "mis/referrals", ReferralBody(patient, PathKinds.Cyto, new[] { Container("1", "Мазок") }, cytoMaterial: "GYN", cycleDay: 10)));
+        var c = await Accept(Histotech, await Incoming(Histotech, S(created["id"])));
         var id = S(c["id"]);
         await Db(_f.TenantId, async db =>
         {
@@ -1120,7 +1123,7 @@ public class PathologyApiTests
         try
         {
             var created = await Json(await Pathologist.PostAsJsonAsync($"{B}/referrals", new { patientId = patient, kind = PathKinds.Consult, external = new { institution = "ПАВ", number = "5/26", slides = 1, blocks = 1 } }));
-            var cons = S((await Json(await Registrar.PostAsJsonAsync($"{B}/incoming/{S(created["id"])}/accept", new { scannedBarcodes = new string[0] })))["id"]);
+            var cons = S((await Json(await Histotech.PostAsJsonAsync($"{B}/incoming/{S(created["id"])}/accept", new { scannedBarcodes = new string[0] })))["id"]);
             await Json(await Pathologist.PutAsJsonAsync($"{B}/cases/{cons}/report", new { micro = "Препарати переглянуто", conclusionText = "Доброякісні зміни", icdoTopo = "C50.4", icdoMorph = "8010/0" }));
             var first = await Json(await Pathologist.PostAsJsonAsync($"{B}/cases/{cons}/report/sign", new { signer }));
             Assert.True(first["awaitingSecondSignature"]!.GetValue<bool>());
@@ -1164,7 +1167,7 @@ public class PathologyApiTests
         var patient = await NewPatient(Admin, "Архів");
         var open = await CaseAtMicroscopy(patient, PathKinds.Biopsy, new[] { "HE" });
         var openBlock = S(Blocks(open).Single()["id"]);
-        Assert.Contains("архіву", S((await Problem(await Registrar.PostAsJsonAsync($"{B}/blocks/{openBlock}/issue", new { recipient = "Клініка", purpose = "Консультація" }), HttpStatusCode.Conflict))["detail"]));
+        Assert.Contains("архіву", S((await Problem(await Histotech.PostAsJsonAsync($"{B}/blocks/{openBlock}/issue", new { recipient = "Клініка", purpose = "Консультація" }), HttpStatusCode.Conflict))["detail"]));
 
         var card = await SignedCase(patient, new[] { "HE", "PAS" });
         var id = S(card["id"]);
@@ -1176,27 +1179,27 @@ public class PathologyApiTests
                      ("recipient", new { recipient = " ", purpose = "Консультація" }), ("purpose", new { recipient = "Клініка", purpose = "" }),
                      ("scope", new { recipient = "Клініка", purpose = "Консультація", scope = "ABROAD" }), ("recipientUnit", new { recipient = "Лікар", purpose = "Консультація", scope = "INTERNAL" })
                  })
-            Assert.Contains(field, (await Problem(await Registrar.PostAsJsonAsync($"{B}/blocks/{blockId}/issue", body), HttpStatusCode.BadRequest))["errors"]!.ToJsonString());
+            Assert.Contains(field, (await Problem(await Histotech.PostAsJsonAsync($"{B}/blocks/{blockId}/issue", body), HttpStatusCode.BadRequest))["errors"]!.ToJsonString());
 
-        var issued = await Json(await Registrar.PostAsJsonAsync($"{B}/blocks/{S(block["barcode"])}/issue", new { recipient = "Онкодиспансер, д-р Петренко", document = "Довіреність 12", purpose = "Друга думка", dueBack = DateTime.UtcNow.AddDays(-1), scope = "internal", recipientUnit = "Хірургія" }));
+        var issued = await Json(await Histotech.PostAsJsonAsync($"{B}/blocks/{S(block["barcode"])}/issue", new { recipient = "Онкодиспансер, д-р Петренко", document = "Довіреність 12", purpose = "Друга думка", dueBack = DateTime.UtcNow.AddDays(-1), scope = "internal", recipientUnit = "Хірургія" }));
         Assert.Equal("ISSUED", S(issued["status"]));
         Assert.Matches(@"^АВ-\d{6}-[0-9A-F]{6}$", S(issued["actNo"]));
         Assert.Equal("block-issued", S((await Problem(await Histotech.PostAsJsonAsync($"{B}/blocks/{blockId}/issue", new { recipient = "Ще хтось", purpose = "Консультація" }), HttpStatusCode.Conflict))["code"]));
 
-        var row = (await Json(await Registrar.GetAsync($"{B}/archive?q={Uri.EscapeDataString(S(card["caseNo"]))}"))).AsArray().Single()!;
+        var row = (await Json(await Histotech.GetAsync($"{B}/archive?q={Uri.EscapeDataString(S(card["caseNo"]))}"))).AsArray().Single()!;
         Assert.Equal("Видано", S(row["statusLabel"]));
         Assert.Equal(2, row["slides"]!.GetValue<int>());
         Assert.Equal("INTERNAL", S(row["issue"]!["scope"]));
         Assert.Equal("Хірургія", S(row["issue"]!["recipientUnit"]));
         Assert.True(row["issue"]!["overdue"]!.GetValue<bool>());
-        Assert.Contains((await Json(await Registrar.GetAsync($"{B}/archive?status=overdue"))).AsArray(), x => S(x!["id"]) == blockId);
-        Assert.DoesNotContain((await Json(await Registrar.GetAsync($"{B}/archive?status=ARCHIVED"))).AsArray(), x => S(x!["id"]) == blockId);
-        Assert.Single((await Json(await Registrar.GetAsync($"{B}/archive?q={S(block["barcode"])}"))).AsArray());
-        Assert.DoesNotContain((await Json(await Registrar.GetAsync($"{B}/archive"))).AsArray(), x => S(x!["id"]) == openBlock);
-        Assert.Equal("Онкодиспансер, д-р Петренко", S(Blocks(await Json(await Registrar.GetAsync($"{B}/cases/{id}"))).Single()["issue"]!["recipient"]));
+        Assert.Contains((await Json(await Histotech.GetAsync($"{B}/archive?status=overdue"))).AsArray(), x => S(x!["id"]) == blockId);
+        Assert.DoesNotContain((await Json(await Histotech.GetAsync($"{B}/archive?status=ARCHIVED"))).AsArray(), x => S(x!["id"]) == blockId);
+        Assert.Single((await Json(await Histotech.GetAsync($"{B}/archive?q={S(block["barcode"])}"))).AsArray());
+        Assert.DoesNotContain((await Json(await Histotech.GetAsync($"{B}/archive"))).AsArray(), x => S(x!["id"]) == openBlock);
+        Assert.Equal("Онкодиспансер, д-р Петренко", S(Blocks(await Json(await Histotech.GetAsync($"{B}/cases/{id}"))).Single()["issue"]!["recipient"]));
 
-        await Pdf(await Registrar.GetAsync($"{B}/issues/{S(issued["issueId"])}/act.pdf"));
-        await Problem(await Registrar.GetAsync($"{B}/issues/{Guid.NewGuid()}/act.pdf"), HttpStatusCode.NotFound);
+        await Pdf(await Histotech.GetAsync($"{B}/issues/{S(issued["issueId"])}/act.pdf"));
+        await Problem(await Histotech.GetAsync($"{B}/issues/{Guid.NewGuid()}/act.pdf"), HttpStatusCode.NotFound);
         var audit = await Db(_f.TenantId, db => db.AuditLog.AsNoTracking().Where(a => a.EntityId == blockId).Select(a => a.Action).ToListAsync());
         Assert.Contains("PATH_BLOCK_ISSUE", audit);
         Assert.Contains("PATH_BLOCK_ISSUE_ACT", audit);
@@ -1205,18 +1208,18 @@ public class PathologyApiTests
         Assert.Equal("ARCHIVED", S(returned["status"]));
         Assert.NotNull(returned["returnedAt"]);
         await Problem(await Histotech.PostAsJsonAsync($"{B}/blocks/{blockId}/return", new { }), HttpStatusCode.Conflict);
-        var back = (await Json(await Registrar.GetAsync($"{B}/archive?q={S(block["barcode"])}"))).AsArray().Single()!;
+        var back = (await Json(await Histotech.GetAsync($"{B}/archive?q={S(block["barcode"])}"))).AsArray().Single()!;
         Assert.Equal("В архіві", S(back["statusLabel"]));
         Assert.Null(back["issue"]);
         Assert.NotNull(back["returnedAt"]);
 
-        var rooms = (await Json(await Registrar.GetAsync($"{B}/rooms"))).AsArray();
+        var rooms = (await Json(await Histotech.GetAsync($"{B}/rooms"))).AsArray();
         Assert.NotEmpty(rooms);
         var room = rooms[0]!;
-        await Problem(await Registrar.PutAsJsonAsync($"{B}/blocks/{blockId}/storage", new { roomId = Guid.NewGuid().ToString(), location = "Шафа 1" }), HttpStatusCode.BadRequest);
-        var placed = await Json(await Registrar.PutAsJsonAsync($"{B}/blocks/{blockId}/storage", new { roomId = S(room["id"]), location = " Шафа 4 · полиця 2 · комірка 0007 " }));
+        await Problem(await Histotech.PutAsJsonAsync($"{B}/blocks/{blockId}/storage", new { roomId = Guid.NewGuid().ToString(), location = "Шафа 1" }), HttpStatusCode.BadRequest);
+        var placed = await Json(await Histotech.PutAsJsonAsync($"{B}/blocks/{blockId}/storage", new { roomId = S(room["id"]), location = " Шафа 4 · полиця 2 · комірка 0007 " }));
         Assert.Equal("Шафа 4 · полиця 2 · комірка 0007", S(placed["storageLocation"]));
-        var placedRow = (await Json(await Registrar.GetAsync($"{B}/archive?q={S(block["barcode"])}"))).AsArray().Single()!;
+        var placedRow = (await Json(await Histotech.GetAsync($"{B}/archive?q={S(block["barcode"])}"))).AsArray().Single()!;
         Assert.Equal(S(room["name"]), S(placedRow["roomName"]));
         Assert.Contains("PATH_BLOCK_STORAGE", await Db(_f.TenantId, db => db.AuditLog.AsNoTracking().Where(a => a.EntityId == blockId).Select(a => a.Action).ToListAsync()));
     }
@@ -1259,7 +1262,7 @@ public class PathologyApiTests
         Assert.Equal("ARC-3", S(added["code"]));
         await Problem(await adminB.PostAsJsonAsync($"{B}/rooms", new { code = "ARC-3", name = "Дубль" }), HttpStatusCode.Conflict);
         Assert.Equal(3, (await Json(await adminB.GetAsync($"{B}/rooms"))).AsArray().Count);
-        Assert.DoesNotContain((await Json(await Registrar.GetAsync($"{B}/rooms"))).AsArray(), r => S(r!["id"]) == S(added["id"]));
+        Assert.DoesNotContain((await Json(await Histotech.GetAsync($"{B}/rooms"))).AsArray(), r => S(r!["id"]) == S(added["id"]));
         await Problem(await Pathologist.PutAsJsonAsync($"{B}/blocks/{S(Blocks(c).Single()["id"])}/storage", new { roomId = S(added["id"]) }), HttpStatusCode.BadRequest);
     }
 
@@ -1269,30 +1272,30 @@ public class PathologyApiTests
         await EnsureMethods(_f.TenantId);
         var patient = await NewPatient(Admin, "Розсилка");
         var open = await CaseAtMicroscopy(patient, PathKinds.Biopsy, new[] { "HE" });
-        await Problem(await Registrar.PostAsJsonAsync($"{B}/cases/{S(open["id"])}/dispatch", new { address = "doctor@example.org" }), HttpStatusCode.Conflict);
+        await Problem(await Histotech.PostAsJsonAsync($"{B}/cases/{S(open["id"])}/dispatch", new { address = "doctor@example.org" }), HttpStatusCode.Conflict);
 
         var card = await SignedCase(patient, new[] { "HE" });
         var id = S(card["id"]);
-        await Problem(await Registrar.PostAsJsonAsync($"{B}/cases/{id}/dispatch", new { }), HttpStatusCode.BadRequest);
-        await Problem(await Registrar.PostAsJsonAsync($"{B}/cases/{id}/dispatch", new { address = "не-адреса" }), HttpStatusCode.BadRequest);
+        await Problem(await Histotech.PostAsJsonAsync($"{B}/cases/{id}/dispatch", new { }), HttpStatusCode.BadRequest);
+        await Problem(await Histotech.PostAsJsonAsync($"{B}/cases/{id}/dispatch", new { address = "не-адреса" }), HttpStatusCode.BadRequest);
         await Db(_f.TenantId, async db => { (await db.PathReferrals.SingleAsync(r => r.OrderId == id)).ResultEmail = "onco@example.org"; return await db.SaveChangesAsync(); });
-        var byDefault = await Json(await Registrar.PostAsJsonAsync($"{B}/cases/{id}/dispatch", new { }));
+        var byDefault = await Json(await Histotech.PostAsJsonAsync($"{B}/cases/{id}/dispatch", new { }));
         Assert.Equal("onco@example.org", S(byDefault["address"]));
         Assert.Equal("QUEUED", S(byDefault["status"]));
         Assert.Equal(1, byDefault["version"]!.GetValue<int>());
         await Json(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/report/addendum", new { type = "REVIEW", text = "Перегляд без змін", signer = await Signer(Pathologist) }));
         var second = await Json(await Histotech.PostAsJsonAsync($"{B}/cases/{id}/dispatch", new { address = " surgeon@example.org " }));
         Assert.Equal(2, second["version"]!.GetValue<int>());
-        var history = (await Json(await Registrar.GetAsync($"{B}/cases/{id}/dispatches"))).AsArray();
+        var history = (await Json(await Histotech.GetAsync($"{B}/cases/{id}/dispatches"))).AsArray();
         Assert.Equal(new[] { "surgeon@example.org", "onco@example.org" }, history.Select(h => S(h!["address"])).ToArray());
-        Assert.Contains((await Json(await Registrar.GetAsync($"{B}/cases/{id}")))["stageLog"]!.AsArray(), l => (l!["comment"]?.GetValue<string>() ?? "").Contains("поставлено в розсилку: surgeon@example.org"));
+        Assert.Contains((await Json(await Histotech.GetAsync($"{B}/cases/{id}")))["stageLog"]!.AsArray(), l => (l!["comment"]?.GetValue<string>() ?? "").Contains("поставлено в розсилку: surgeon@example.org"));
         Assert.Contains("PATH_DISPATCH", await Db(_f.TenantId, db => db.AuditLog.AsNoTracking().Where(a => a.EntityId == id).Select(a => a.Action).ToListAsync()));
     }
 
     [Fact]
     public async Task Cytology_preparation_repeat_screening_method_price_and_analytics()
     {
-        var tenantB = await _f.CreateTenantAsync();
+        var tenantB = await _f.CreateTenantAsync(otherRoles: new[] { LabRoles.Pathologist });
         var adminB = await _f.AsAsync(tenantB);
         var patient = await NewPatient(adminB, "Цитологічна");
         async Task<JsonNode> CytoCase()
@@ -1424,19 +1427,19 @@ public class PathologyApiTests
         Assert.Equal("Фрагмент {a}×{b} см", S(after["templates"]!.AsArray().Single()!["macro"]));
         Assert.Equal("C50.9", S(after["reflex"]!.AsArray().Single()!["topoTo"]));
         Assert.Equal(new[] { "URINE" }, after["cytology"]!["materials"]!.AsArray().Select(m => S(m!["code"])).ToArray());
-        var dA = await Json(await Registrar.GetAsync($"{B}/dictionaries"));
+        var dA = await Json(await Histotech.GetAsync($"{B}/dictionaries"));
         Assert.DoesNotContain(dA["stains"]!.AsArray(), s => S(s!["code"]) == "ISO-GIEMSA");
         Assert.DoesNotContain(dA["templates"]!.AsArray(), t => S(t!["name"]) == "Ізоляція, молочна залоза · секторальна резекція");
         Assert.Equal(1, (await Json(await adminB.GetAsync($"{Dict}/path-prices?pageSize=50")))["items"]!.AsArray().Count(p => S(p!["code"]) == "FIRST_BLOCK"));
 
-        var staff = await Json(await Registrar.GetAsync($"{B}/staff"));
-        Assert.Contains(staff["pathologists"]!.AsArray(), e => S(e!["id"]) == DemoDataSeeder.Doctor && S(e["role"]) == "LAB_DOCTOR");
-        Assert.Contains(staff["assistants"]!.AsArray(), e => S(e!["id"]) == DemoDataSeeder.Technician);
+        var staff = await Json(await Histotech.GetAsync($"{B}/staff"));
+        Assert.Contains(staff["pathologists"]!.AsArray(), e => S(e!["id"]) == DemoDataSeeder.Pathologist && S(e["role"]) == "PATHOLOGIST");
+        Assert.Contains(staff["assistants"]!.AsArray(), e => S(e!["id"]) == DemoDataSeeder.Histotechnician);
         Assert.DoesNotContain(staff["pathologists"]!.AsArray(), e => S(e!["id"]) == DemoDataSeeder.Registrar);
         Assert.DoesNotContain(staff["assistants"]!.AsArray(), e => S(e!["id"]) == DemoDataSeeder.Nurse);
-        Assert.Equal(DemoDataSeeder.Registrar, S(staff["current"]));
+        Assert.Equal(DemoDataSeeder.Histotechnician, S(staff["current"]));
         var staffB = await Json(await adminB.GetAsync($"{B}/staff"));
-        Assert.DoesNotContain(staffB["pathologists"]!.AsArray(), e => S(e!["id"]) == DemoDataSeeder.Doctor);
+        Assert.DoesNotContain(staffB["pathologists"]!.AsArray(), e => S(e!["id"]) == DemoDataSeeder.Pathologist);
 
         Assert.Contains("pathDoubleSignTypes", (await Problem(await adminB.PutAsJsonAsync(Api + "settings/lab", new { pathDoubleSignTypes = "FIRST_MALIGNANT,SOMETIMES" }), HttpStatusCode.BadRequest))["errors"]!.ToJsonString());
         Assert.Equal("CONSULT,FIRST_MALIGNANT", S((await Json(await adminB.PutAsJsonAsync(Api + "settings/lab", new { pathDoubleSignTypes = "consult; first_malignant consult" })))["pathDoubleSignTypes"]));
@@ -1449,7 +1452,7 @@ public class PathologyApiTests
     public async Task Fixation_limits_and_the_cito_target_are_tenant_settings_and_a_method_price_change_applies_to_new_grossing_only()
     {
         await EnsureMethods(_f.TenantId);
-        var tenantB = await _f.CreateTenantAsync();
+        var tenantB = await _f.CreateTenantAsync(otherRoles: new[] { LabRoles.Pathologist });
         var adminB = await _f.AsAsync(tenantB);
         await Json(await adminB.PutAsJsonAsync(Api + "settings/lab", new { }));
         await Db(tenantB.TenantId, async db =>
@@ -1466,13 +1469,13 @@ public class PathologyApiTests
         Assert.Null(objectsB.Single(o => S(o!["mark"]) == "3")!["fixationWarning"]);
         var patientA = await NewPatient(Admin);
         var refA = await Refer(patientA, PathKinds.Operative, new[] { Container("1", "Матка", 30), Container("2", "Яєчник", 8) });
-        Assert.All((await Incoming(Registrar, S(refA["id"])))["objects"]!.AsArray(), o => Assert.Null(o!["fixationWarning"]));
+        Assert.All((await Incoming(Histotech, S(refA["id"])))["objects"]!.AsArray(), o => Assert.Null(o!["fixationWarning"]));
 
         var citoB = await Accept(adminB, await Incoming(adminB, S((await Refer(patientB, PathKinds.Cito, new[] { Container("1", "Вузол", 1) }, client: adminB))["id"])));
         var dueB = citoB["slaDueAt"]!.GetValue<DateTime>() - citoB["receivedAt"]!.GetValue<DateTime>();
         Assert.InRange(dueB.TotalMinutes, 29.9, 30.1);
         Assert.Equal(30, (await Json(await adminB.GetAsync($"{B}/cases/{S(citoB["id"])}")))["citoTimer"]!["targetMinutes"]!.GetValue<int>());
-        var citoA = await Accept(Registrar, await Incoming(Registrar, S((await Refer(patientA, PathKinds.Cito, new[] { Container("1", "Вузол", 1) }))["id"])));
+        var citoA = await Accept(Histotech, await Incoming(Histotech, S((await Refer(patientA, PathKinds.Cito, new[] { Container("1", "Вузол", 1) }))["id"])));
         Assert.InRange((citoA["slaDueAt"]!.GetValue<DateTime>() - citoA["receivedAt"]!.GetValue<DateTime>()).TotalMinutes, 19.9, 20.1);
 
         await EnsureMethods(tenantB.TenantId);
@@ -1502,14 +1505,14 @@ public class PathologyApiTests
         await EnsureMethods(_f.TenantId);
         var patient = await NewPatient(Admin, "Форма");
         var open = await CaseAtMicroscopy(patient, PathKinds.Biopsy, new[] { "HE" });
-        var draft = await Json(await Registrar.GetAsync($"{B}/cases/{S(open["id"])}/form014"));
+        var draft = await Json(await Histotech.GetAsync($"{B}/cases/{S(open["id"])}/form014"));
         Assert.False(draft["signed"]!.GetValue<bool>());
         Assert.Equal("", S(draft["side2"]!["18. Патогістологічний висновок"]));
         Assert.Equal("", S(draft["side2"]!["Лікар-патологоанатом"]));
 
         var card = await SignedCase(patient, new[] { "HE", "PAS" });
         var id = S(card["id"]);
-        var f = await Json(await Registrar.GetAsync($"{B}/cases/{S(card["caseNo"])}/form014"));
+        var f = await Json(await Histotech.GetAsync($"{B}/cases/{S(card["caseNo"])}/form014"));
         Assert.True(f["signed"]!.GetValue<bool>());
         Assert.False(f["isCytology"]!.GetValue<bool>());
         var side1 = f["side1"]!;
@@ -1532,18 +1535,18 @@ public class PathologyApiTests
         Assert.Matches(@"^\d{2}\.\d{2}\.\d{4}$", S(side2["Дата дослідження"]));
 
         await Json(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/report/addendum", new { type = "REVIEW", text = "Перегляд підтверджує діагноз", signer = await Signer(Pathologist) }));
-        Assert.Contains("Доповнення v2 від", S((await Json(await Registrar.GetAsync($"{B}/cases/{id}/form014")))["side2"]!["18. Патогістологічний висновок"]));
-        var both = await Pdf(await Registrar.GetAsync($"{B}/cases/{id}/form014.pdf"));
-        var one = await Pdf(await Registrar.GetAsync($"{B}/cases/{id}/form014.pdf?sides=2"));
+        Assert.Contains("Доповнення v2 від", S((await Json(await Histotech.GetAsync($"{B}/cases/{id}/form014")))["side2"]!["18. Патогістологічний висновок"]));
+        var both = await Pdf(await Histotech.GetAsync($"{B}/cases/{id}/form014.pdf"));
+        var one = await Pdf(await Histotech.GetAsync($"{B}/cases/{id}/form014.pdf?sides=2"));
         Assert.True(both.Length > one.Length);
 
         var cyto = await CytologyCaseInDatabase(patient, PathStages.Microscopy, true, "NORMAL", true);
-        var fc = await Json(await Registrar.GetAsync($"{B}/cases/{cyto}/form014"));
+        var fc = await Json(await Histotech.GetAsync($"{B}/cases/{cyto}/form014"));
         Assert.True(fc["isCytology"]!.GetValue<bool>());
         Assert.Equal("первинне", S(fc["side1"]!["4–5. Дослідження первинне / повторне"]));
         Assert.Equal("1", S(fc["side2"]!["15. Кількість скелець"]));
         Assert.Equal("", S(fc["side2"]!["Лікар-цитолог"]));
-        await Pdf(await Registrar.GetAsync($"{B}/cases/{cyto}/form014.pdf?sides=1"));
+        await Pdf(await Histotech.GetAsync($"{B}/cases/{cyto}/form014.pdf?sides=1"));
     }
 
     [Fact]
@@ -1559,7 +1562,7 @@ public class PathologyApiTests
         var issue = await Json(await Admin.PostAsJsonAsync($"{B}/blocks/{block}/issue", new { recipient = "Клініка", purpose = "Консультація" }));
         await Json(await Admin.PostAsJsonAsync($"{B}/blocks/{block}/return", new { }));
 
-        foreach (var reader in new[] { Admin, Pathologist, Histotech, Registrar })
+        foreach (var reader in new[] { Admin, Pathologist, Histotech, await _f.AsNewEmployeeAsync(LabRoles.PathologyRegistrar) })
             foreach (var url in new[] { "archive", "rooms", "staff", "dictionaries", $"cases/{id}/dispatches", $"cases/{id}/form014" })
                 Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync($"{B}/{url}")).StatusCode);
         foreach (var allowed in new[] { Admin, Pathologist, Histotech })
@@ -1568,7 +1571,7 @@ public class PathologyApiTests
         Assert.Equal(HttpStatusCode.OK, (await Histotech.PostAsJsonAsync($"{B}/cases/{cyto}/screening", new { assessment = "SUSPECT" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Histotech.PutAsJsonAsync($"{B}/blocks/{block}/storage", new { location = "Шафа 1" })).StatusCode);
 
-        foreach (var denied in new[] { Nurse, Courier })
+        foreach (var denied in new[] { Registrar, Nurse, Courier })
         {
             foreach (var url in new[] { "archive", "rooms", "staff", "dictionaries", $"cases/{id}/dispatches", $"cases/{id}/form014", $"cases/{id}/form014.pdf", $"issues/{S(issue["issueId"])}/act.pdf" })
                 Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync($"{B}/{url}")).StatusCode);
@@ -1594,7 +1597,7 @@ public class PathologyApiTests
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.PutAsJsonAsync($"{B}/methods/HE/price", new { price = 1 })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Histotech.PostAsJsonAsync($"{B}/cases/{cyto}/prepare-repeat", new { reason = "Мало клітин", method = "PAP" })).StatusCode);
 
-        var tenantB = await _f.CreateTenantAsync();
+        var tenantB = await _f.CreateTenantAsync(otherRoles: new[] { LabRoles.Pathologist });
         var adminB = await _f.AsAsync(tenantB);
         await Problem(await adminB.PostAsJsonAsync($"{B}/blocks/{block}/issue", new { recipient = "Чужий", purpose = "Консультація" }), HttpStatusCode.NotFound);
         await Problem(await adminB.PostAsJsonAsync($"{B}/blocks/{block}/return", new { }), HttpStatusCode.NotFound);
@@ -1621,7 +1624,7 @@ public class PathologyApiTests
 
     private async Task<(HttpClient Admin, string TenantId, string EmployeeId, JsonNode Case)> ExtCaseB(string[] methods)
     {
-        var tenantB = await _f.CreateTenantAsync();
+        var tenantB = await _f.CreateTenantAsync(otherRoles: new[] { LabRoles.Pathologist });
         var adminB = await _f.AsAsync(tenantB);
         await EnsureMethods(tenantB.TenantId);
         var patientB = await NewPatient(adminB, "Розширення");

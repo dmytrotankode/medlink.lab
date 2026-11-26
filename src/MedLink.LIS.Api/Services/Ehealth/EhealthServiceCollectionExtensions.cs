@@ -26,6 +26,9 @@ public static class EhealthServiceCollectionExtensions
                 return o.IsReplay ? sp.GetRequiredService<EhealthReplayHandler>() : sp.GetRequiredService<EhealthMockHandler>();
             });
 
+        s.AddHttpClient(DigitalSignatureProxy.HttpClientName);
+        s.AddSingleton<DigitalSignatureProxy>();
+
         s.AddSingleton<IEhealthTokenProvider, StaticEhealthTokenProvider>();
         s.AddSingleton<IEhealthExchangeLog, DbEhealthExchangeLog>();
         s.AddSingleton<EhealthIdentity>();

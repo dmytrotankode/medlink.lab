@@ -131,7 +131,7 @@ public class MisReferralApiTests
         await Problem(await Refer(Doctor, new { misReferralId = "НЕ-GUID", context = "AMBULATORY", patientId = s.PatientId, doctorId = DemoDataSeeder.Doctor, items = new[] { Item(s.Iv1, s.TestA) } }), HttpStatusCode.BadRequest);
         await Problem(await Refer(Doctor, new { misReferralId = id, context = "AMBULATORY", patientId = s.PatientId, items = Array.Empty<object>() }), HttpStatusCode.BadRequest);
 
-        var created = await Json(await Refer(Courier, new { misReferralId = id, referralNumber = "НП-G25R-1", context = "AMBULATORY", source = "POLYCLINIC", patientId = s.PatientId, doctorId = DemoDataSeeder.Doctor, department = "Терапія", items = new[] { Item(s.Iv1, s.TestA) } }));
+        var created = await Json(await Refer(Registrar, new { misReferralId = id, referralNumber = "НП-G25R-1", context = "AMBULATORY", source = "POLYCLINIC", patientId = s.PatientId, doctorId = DemoDataSeeder.Doctor, department = "Терапія", items = new[] { Item(s.Iv1, s.TestA) } }));
         var orderId = S(created["orderId"]);
         Assert.Equal("PROPOSED", S(created["distributionStatus"]));
         Assert.Equal("POLYCLINIC", S(created["source"]));
@@ -272,7 +272,7 @@ public class MisReferralApiTests
         await Problem(await Technician.PostAsJsonAsync($"{Lab}/distribution/{orderId}/confirm", new { }), HttpStatusCode.Conflict);
 
         var itemId = S(items.First(i => S(i!["interventionCode"]) == s.Iv1)!["itemId"]);
-        await Denied(await Technician.PutAsJsonAsync($"{Lab}/mis/referrals/{orderId}/items/{itemId}/indicators", new { indicators = new[] { s.TestA } }), nameof(ApplicationOperations.MisReferralIndicatorsSet));
+        await Denied(await Courier.PutAsJsonAsync($"{Lab}/mis/referrals/{orderId}/items/{itemId}/indicators", new { indicators = new[] { s.TestA } }), nameof(ApplicationOperations.MisReferralIndicatorsSet));
         await Problem(await other.PutAsJsonAsync($"{Lab}/mis/referrals/{orderId}/items/{itemId}/indicators", new { indicators = new[] { s.TestA } }), HttpStatusCode.NotFound);
         Assert.Equal("required-indicator-missing", await Code(await Doctor.PutAsJsonAsync($"{Lab}/mis/referrals/{orderId}/items/{itemId}/indicators", new { indicators = new[] { s.TestB } }), (HttpStatusCode)422));
         var selected = await Json(await Doctor.PutAsJsonAsync($"{Lab}/mis/referrals/{orderId}/items/{itemId}/indicators", new { indicators = new[] { s.TestA }, selectedBy = "REGISTRAR" }));

@@ -73,8 +73,8 @@ public class AuthApiTests
             db.Employees.Add(new OrgEmployee
             {
                 Id = employeeId, PersonId = person.Id, Caption = person.Caption, TenantId = _f.TenantId, DepartmentId = _f.DivisionId(DemoDataSeeder.DeptCode),
-                PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"), LabSettings = new LabEmployeeSettings { EmployeeId = employeeId, LabRole = "LAB_ADMIN" },
-                Membership = new IdMembership { Id = employeeId, TenantId = _f.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
+                PositionTypeIds = new List<string> { await db.EnumRecordIdAsync("OrgPositionType", "0002") }, LabSettings = new LabEmployeeSettings { EmployeeId = employeeId, LabRoles = new List<string> { "LAB_ADMIN" } },
+                Membership = new IdMembership { Id = employeeId, TenantId = _f.TenantId, UserId = person.Id, RoleIds = new List<Guid> { Guid.Parse("00000000-0000-4000-8000-00000000d001") } }
             });
             for (var i = 0; i < profiles.Length; i++)
             {
@@ -121,17 +121,10 @@ public class AuthApiTests
         var c = _f.AsIdentity(identity);
 
         var tryResponse = await c.PostAsync("/api/account/try-authenticate/", null);
-        Assert.Equal((HttpStatusCode)300, tryResponse.StatusCode);
-        var list = JsonNode.Parse(await tryResponse.Content.ReadAsStringAsync())!.AsArray();
-        Assert.Equal(2, list.Count);
-        Assert.All(list, x =>
-        {
-            Assert.Equal(employeeId, x!["userId"]!.GetValue<string>());
-            Assert.Equal(identity, x["userOuterId"]!.GetValue<string>());
-            Assert.Equal(_f.TenantId, x["organizationId"]!.GetValue<string>());
-            Assert.True(x["isActive"]!.GetValue<bool>());
-        });
-        Assert.Contains(list, x => x!["profileId"]!.GetValue<string>() == profiles[1].ToString() && x["profileCaption"]!.GetValue<string>() == "Профіль 2");
+        Assert.Equal(HttpStatusCode.OK, tryResponse.StatusCode);
+        var signedIn = JsonNode.Parse(await tryResponse.Content.ReadAsStringAsync())!;
+        Assert.Equal(employeeId, signedIn["userProfileData"]!["userId"]!.GetValue<string>());
+        Assert.Contains(signedIn["userProfileData"]!["profileId"]!.GetValue<string>(), profiles.Select(x => x.ToString()));
 
         var auth = await Json(await c.PostAsJsonAsync("/api/account/authenticate/", new { profileId = profiles[1], userId = employeeId }));
         Assert.Equal(employeeId, auth["userProfileData"]!["userId"]!.GetValue<string>());
@@ -142,7 +135,7 @@ public class AuthApiTests
         var me = await Json(await c.GetAsync("/api/v1/lab/context/me"));
         Assert.True(me["isResolved"]!.GetValue<bool>());
         Assert.Equal(employeeId, me["employee"]!["id"]!.GetValue<string>());
-        Assert.Equal("LAB_ADMIN", me["employee"]!["labRole"]!.GetValue<string>());
+        Assert.Equal(new[] { "LAB_ADMIN" }, me["employee"]!["labRoles"]!.AsArray().Select(r => r!.GetValue<string>()));
 
         var info = await Json(await c.GetAsync("/api/account/info"));
         Assert.Equal(employeeId, info["employeeId"]!.GetValue<string>());
@@ -302,8 +295,8 @@ public class AuthApiTests
                 return new OrgEmployee
                 {
                     Id = id, PersonId = person.Id, Caption = person.Caption, TenantId = _f.TenantId,
-                    DepartmentId = departmentId, PositionTypeId = positionTypeId, RecordState = recordState,
-                    Membership = new IdMembership { Id = id, TenantId = _f.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
+                    DepartmentId = departmentId, PositionTypeIds = new List<string> { positionTypeId }, RecordState = recordState,
+                    Membership = new IdMembership { Id = id, TenantId = _f.TenantId, UserId = person.Id, RoleIds = new List<Guid> { Guid.Parse("00000000-0000-4000-8000-00000000d001") } }
                 };
             }
             db.Employees.AddRange(

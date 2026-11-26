@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 const { signedIn } = require('./stubbedSession');
 
 test('профіль без права на перегляд результатів бачить «Недостатньо прав» замість робочого столу', async ({ page }) => {
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: {} } });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: {} } });
   await page.goto('/laboratory/workstation');
   const denied = page.getByTestId('accessDenied');
   await expect(denied).toBeVisible();

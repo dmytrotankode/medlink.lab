@@ -158,9 +158,9 @@ export default {
   methods: {
     referenceDisplay,
     rowActions (row) {
-      const { rights, role, clinic } = this.rules;
+      const { rights, roles, clinic } = this.rules;
       const enterReason = CLOSED.includes(row.status) ? CLOSED_REASON : enterBlockReason(row, rights);
-      const verifyRight = verifyBlockReason(rights, role, clinic);
+      const verifyRight = verifyBlockReason(rights, roles, clinic);
       const verifyState = ['RESULTED', 'NEEDS_REVIEW'].includes(row.status) ? '' : 'Верифікувати можна показник зі статусом «Є результат» або «Очікує лікаря»';
       const rerunReason = rightBlockReason(rights, RERUN_OPERATION);
       const rejectReason = rightBlockReason(rights, REJECT_OPERATION);

@@ -64,18 +64,16 @@ public class OrgEmployee : GuidEntity, ITenantScoped
     public string MembershipId { get; set; } = "";
     public string? DepartmentId { get; set; }
     [MaxLength(64)] public string? DepartmentSectionId { get; set; }
-    /// <summary>cmn_enum_record (OrgPositionType): 0001 Інші, 0002 Лікарі, 0003 Лаборанти, 0005 Середній мед.персонал…</summary>
-    [MaxLength(64)] public string PositionTypeId { get; set; } = "";
+    [Column("position_type_id")] public List<string> PositionTypeIds { get; set; } = new();
     public DateTime? WorkingStartDate { get; set; }
     public bool HasScheduleWithPartner { get; set; }
 
     [ForeignKey(nameof(PersonId))] public CmnPerson? Person { get; set; }
     [ForeignKey(nameof(MembershipId))] public IdMembership? Membership { get; set; }
     [ForeignKey(nameof(DepartmentId))] public TnDivision? Department { get; set; }
-    [ForeignKey(nameof(PositionTypeId))] public CmnEnumRecord? PositionType { get; set; }
     public LabEmployeeSettings? LabSettings { get; set; }
 
-    [NotMapped] public string? LabRole => LabSettings?.LabRole;
+    [NotMapped] public List<string> LabRoles => LabSettings?.LabRoles ?? new();
     [NotMapped] public bool IsLabActive => LabSettings?.IsActive ?? true;
 }
 

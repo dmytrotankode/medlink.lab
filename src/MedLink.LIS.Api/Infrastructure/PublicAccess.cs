@@ -12,7 +12,8 @@ public static class PublicAccess
         new("verify/", "Перевірка бланка за QR-токеном; без ПІБ", null),
         new("queue/public/", "Електронна черга: інфокіоск, табло, мале табло кабінету (посилання з тенантом) і стан талона за кодом із QR; без ПІБ", Domain.LabModules.Queue),
         new("partner/", "Портали лікаря-замовника й клініки-клієнта: ключ партнера (X-MedLink-Partner-Key), лише коли ввімкнено відповідний портал", null),
-        new("portal/", "Кабінет пацієнта: підписаний код доступу з посилання (X-MedLink-Portal-Access або ?access=) або співробітник із правом", null)
+        new("portal/", "Кабінет пацієнта: підписаний код доступу з посилання (X-MedLink-Portal-Access або ?access=) або співробітник із правом", null),
+        new("digital-signature", "Проксі бібліотеки КЕП у браузері до серверів ЦСК: лише запити до фіксованого списку ЦСК", null)
     };
 
     public static Entry? Find(string routeTemplate)

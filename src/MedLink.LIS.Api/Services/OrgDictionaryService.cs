@@ -37,8 +37,8 @@ public sealed class EmployeeView
     public string? FirstName { get; set; }
     public string? MiddleName { get; set; }
     public string? Position { get; set; }
-    public string? PositionTypeId { get; set; }
-    public string LabRole { get; set; } = LabRoles.Technician;
+    public List<string> PositionTypeIds { get; set; } = new();
+    public List<string> LabRoles { get; set; } = new();
     public string? DepartmentId { get; set; }
     public string? DepartmentName { get; set; }
     public string? Phone { get; set; }
@@ -63,29 +63,27 @@ public sealed class OrgDictionaryService
         _db = db; _audit = audit; _userService = userService; _policy = policy; _current = current;
     }
 
-    public static string RankDeniedDetail(string? ownRole) =>
-        $"Роль співробітника можна призначати лише нижчу за власну роль «{ownRole ?? "не визначено"}»; змінювати можна лише співробітників із нижчою роллю, крім власного запису";
+    public const string RoleAssignmentDeniedDetail = "Ролі співробітника призначає і змінює лише адміністратор лабораторії";
 
-    public string[] AssignableRoles() => _policy.Can(nameof(ApplicationOperations.EmployeeSave)) ? LabRoles.AssignableBy(ActorRole()) : Array.Empty<string>();
+    public string[] AssignableRoles() => _policy.Can(nameof(ApplicationOperations.EmployeeSave)) && ActorIsAdmin() ? LabRoles.All : Array.Empty<string>();
 
-    private string? ActorRole()
+    private bool ActorIsAdmin() => _current.IsResolved && _current.LabRoles.Contains(LabRoles.Admin);
+
+    public async Task<Dictionary<string, string?>> PositionTypeCaptionsByIdAsync() =>
+        await _db.EnumRecords.AsNoTracking().Where(r => r.EnumType == "OrgPositionType").ToDictionaryAsync(r => r.Id, r => r.Caption);
+
+    public static string? JoinCaptions(IEnumerable<string> ids, IReadOnlyDictionary<string, string?> captions)
     {
-        var caption = _db.SecurityProfiles!.AsNoTracking().Where(p => p.Id == _current.ProfileId).Select(p => p.Caption).FirstOrDefault();
-        return RightsSeedHelper.Security.ForCaption(caption)?.Code;
+        var list = ids.Select(id => captions.TryGetValue(id, out var c) ? c : null).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
+        return list.Count == 0 ? null : string.Join(", ", list);
     }
 
-    private async Task<string?> TargetRoleAsync(OrgEmployee e)
+    private async Task<List<string>> PositionTypeIdsForAsync(IEnumerable<string> roles)
     {
-        var roles = new List<string?>();
-        if (Guid.TryParse(e.Id, out var userId))
-        {
-            var captions = RightsSeedHelper.Security.LabRoles.Select(r => r.Caption).ToList();
-            var linked = await _db.UserProfiles!.AsNoTracking().Where(u => u.UserId == userId)
-                .Join(_db.SecurityProfiles!.AsNoTracking().Where(p => captions.Contains(p.Caption)), u => u.ProfileId, p => p.Id, (u, p) => p.Caption).ToListAsync();
-            roles.AddRange(linked.Select(c => RightsSeedHelper.Security.ForCaption(c)?.Code));
-        }
-        if (e.LabSettings != null) roles.Add(e.LabSettings.LabRole);
-        return roles.OrderByDescending(LabRoles.Rank).FirstOrDefault();
+        var ids = new List<string>();
+        foreach (var code in roles.Select(PositionTypeCodeFor).Distinct())
+            ids.Add(await _db.EnumRecordIdAsync("OrgPositionType", code));
+        return ids;
     }
 
     /// <summary>Тип підрозділу MedLink за видом підрозділу ЛІС.</summary>
@@ -100,10 +98,10 @@ public sealed class OrgDictionaryService
     /// <summary>Тип посади MedLink (OrgPositionType) за роллю ЛІС.</summary>
     public static string PositionTypeCodeFor(string labRole) => labRole switch
     {
-        LabRoles.Doctor or LabRoles.Admin => "0002",
-        LabRoles.Technician => "0003",
-        LabRoles.Phlebotomist => "0005",
-        LabRoles.Courier or LabRoles.Registrar or LabRoles.System => "0001",
+        LabRoles.Doctor or LabRoles.Admin or LabRoles.Pathologist => "0002",
+        LabRoles.Technician or LabRoles.Histotechnician => "0003",
+        LabRoles.Phlebotomist or LabRoles.SeniorNurse => "0005",
+        LabRoles.Courier or LabRoles.LogisticsMan or LabRoles.Registrar or LabRoles.PathologyRegistrar or LabRoles.Financier or LabRoles.System => "0001",
         _ => throw new InvalidOperationException($"Роль {labRole}: код OrgPositionType не визначено")
     };
 
@@ -154,11 +152,11 @@ public sealed class OrgDictionaryService
     }
 
     // ------------------------------------------------------------------ employees
-    public static EmployeeView ToView(OrgEmployee e, List<string>? allowedDepartmentIds = null) => new()
+    public static EmployeeView ToView(OrgEmployee e, List<string>? allowedDepartmentIds = null, IReadOnlyDictionary<string, string?>? positionCaptions = null) => new()
     {
         Id = e.Id, FullName = e.Caption ?? "", LastName = e.Person?.LastName, FirstName = e.Person?.Name, MiddleName = e.Person?.MiddleName,
-        Position = e.LabSettings?.PositionName ?? e.PositionType?.Caption, PositionTypeId = e.PositionTypeId,
-        LabRole = e.LabSettings?.LabRole ?? LabRoles.Technician, DepartmentId = e.DepartmentId, DepartmentName = e.Department?.Name,
+        Position = e.LabSettings?.PositionName ?? (positionCaptions == null ? null : JoinCaptions(e.PositionTypeIds, positionCaptions)), PositionTypeIds = e.PositionTypeIds.ToList(),
+        LabRoles = LabRoles.Ordered(e.LabRoles), DepartmentId = e.DepartmentId, DepartmentName = e.Department?.Name,
         Phone = e.Person?.Phone, Email = e.Person?.Email, DigitalSignatureCertId = e.LabSettings?.DigitalSignatureCertId, IsActive = e.LabSettings?.IsActive ?? true,
         AllowedDepartmentIds = allowedDepartmentIds ?? new()
     };
@@ -181,25 +179,25 @@ public sealed class OrgDictionaryService
             _db.MembershipDivisions.Add(new IdMembershipDivision { MembershipId = e.Id, DivisionId = id });
     }
 
-    private IQueryable<OrgEmployee> EmployeesQuery() => _db.Employees.Include(e => e.Department).Include(e => e.PositionType).Where(e => e.RecordState != RecordStates.Deleted);
+    private IQueryable<OrgEmployee> EmployeesQuery() => _db.Employees.Include(e => e.Department).Where(e => e.RecordState != RecordStates.Deleted);
 
     public async Task<List<EmployeeView>> EmployeesAsync()
     {
         var allowed = await AllowedDepartmentsAsync();
-        return (await EmployeesQuery().AsNoTracking().OrderBy(e => e.Caption).ToListAsync()).Select(e => ToView(e, allowed.GetValueOrDefault(e.Id))).ToList();
+        var captions = await PositionTypeCaptionsByIdAsync();
+        return (await EmployeesQuery().AsNoTracking().OrderBy(e => e.Caption).ToListAsync()).Select(e => ToView(e, allowed.GetValueOrDefault(e.Id), captions)).ToList();
     }
 
     public async Task<EmployeeView?> EmployeeAsync(string id)
     {
         var e = await EmployeesQuery().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
-        return e == null ? null : ToView(e, (await AllowedDepartmentsAsync(e.Id)).GetValueOrDefault(e.Id));
+        return e == null ? null : ToView(e, (await AllowedDepartmentsAsync(e.Id)).GetValueOrDefault(e.Id), await PositionTypeCaptionsByIdAsync());
     }
 
     public async Task<EmployeeView> SaveEmployeeAsync(string? id, JsonElement body)
     {
         _policy.Require(nameof(ApplicationOperations.EmployeeSave));
         OrgEmployee e;
-        string? targetRole = null;
         if (id == null)
         {
             var person = new CmnPerson();
@@ -210,17 +208,17 @@ public sealed class OrgDictionaryService
         else
         {
             e = await EmployeesQuery().FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Співробітник", id);
-            targetRole = await TargetRoleAsync(e);
             if (e.LabSettings == null) { e.LabSettings = new LabEmployeeSettings { EmployeeId = e.Id }; _db.EmployeeSettings.Add(e.LabSettings); }
         }
-        var before = ToView(e, id == null ? null : (await AllowedDepartmentsAsync(e.Id)).GetValueOrDefault(e.Id));
+        var before = ToView(e, id == null ? null : (await AllowedDepartmentsAsync(e.Id)).GetValueOrDefault(e.Id), await PositionTypeCaptionsByIdAsync());
         var v = Merge(before, body);
         if (body.TryGetProperty("positionName", out var pn) && pn.ValueKind == JsonValueKind.String) v.Position = pn.GetString(); // сумісність із v4.0
         if (string.IsNullOrWhiteSpace(v.FullName) && string.IsNullOrWhiteSpace(v.LastName)) throw new ValidationException("ПІБ співробітника обов'язкове");
-        if (!LabRoles.All.Contains(v.LabRole)) throw ValidationException.Field("labRole", $"Роль має бути однією з: {string.Join(", ", LabRoles.All)}");
-        var actorRole = ActorRole();
-        if (actorRole != LabRoles.Admin && (actorRole == null || (id != null && (e.Id == _current.EmployeeId || !LabRoles.CanManage(actorRole, targetRole))) || !LabRoles.CanManage(actorRole, v.LabRole)))
-            throw new OperationDeniedException(RankDeniedDetail(actorRole));
+        var unknownRole = (v.LabRoles ?? new()).FirstOrDefault(r => !LabRoles.All.Contains(r));
+        if (unknownRole != null) throw ValidationException.Field("labRoles", $"Роль має бути однією з: {string.Join(", ", LabRoles.All)}");
+        v.LabRoles = LabRoles.Ordered(v.LabRoles);
+        var rolesChanged = !before.LabRoles.SequenceEqual(v.LabRoles);
+        if (rolesChanged && !ActorIsAdmin()) throw new OperationDeniedException(RoleAssignmentDeniedDetail);
         if (v.DepartmentId != null && !await _db.Divisions.AnyAsync(d => d.Id == v.DepartmentId)) throw ValidationException.Field("departmentId", "Підрозділ не знайдено");
 
         // ПІБ: якщо змінено fullName — розкладаємо на прізвище/ім'я/по батькові
@@ -233,17 +231,24 @@ public sealed class OrgDictionaryService
         p.LastName = v.LastName; p.Name = v.FirstName; p.MiddleName = v.MiddleName; p.Phone = v.Phone; p.Email = v.Email;
         p.Caption = CmnPerson.BuildCaption(p.LastName, p.Name, p.MiddleName);
         e.Caption = p.Caption; e.DepartmentId = v.DepartmentId;
-        e.PositionTypeId = string.IsNullOrWhiteSpace(v.PositionTypeId) || id == null ? await _db.EnumRecordIdAsync("OrgPositionType", PositionTypeCodeFor(v.LabRole)) : v.PositionTypeId!;
-        e.LabSettings!.LabRole = v.LabRole; e.LabSettings.PositionName = v.Position; e.LabSettings.DigitalSignatureCertId = v.DigitalSignatureCertId; e.LabSettings.IsActive = v.IsActive;
+        e.PositionTypeIds = id == null || (rolesChanged && !body.TryGetProperty("positionTypeIds", out _)) ? await PositionTypeIdsForAsync(v.LabRoles) : (v.PositionTypeIds ?? new()).Distinct().ToList();
+        e.LabSettings!.LabRoles = v.LabRoles; e.LabSettings.PositionName = v.Position; e.LabSettings.DigitalSignatureCertId = v.DigitalSignatureCertId; e.LabSettings.IsActive = v.IsActive;
         if (id == null || body.TryGetProperty("allowedDepartmentIds", out _)) await SetAllowedDepartmentsAsync(e, v.AllowedDepartmentIds ?? new());
-        var profileChanged = await RightsSeedHelper.SetLabSecurityProfileAsync(_db, e.Id, v.LabRole);
-        var membershipRoleId = await MembershipRoleIdAsync(v.LabRole);
-        if (id == null) e.Membership = new IdMembership { Id = e.Id, TenantId = e.TenantId, UserId = p.Id, RoleId = membershipRoleId, IsActive = true };
-        else (await _db.Memberships.FirstOrDefaultAsync(m => m.Id == e.Id) ?? throw new InvalidOperationException($"Співробітник {e.Id}: членство не знайдено")).RoleId = membershipRoleId;
+        var profileChanged = await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, e.Id, v.LabRoles);
+        var membershipRoleIds = await MembershipRoleIdsAsync(v.LabRoles);
+        if (id == null) e.Membership = new IdMembership { Id = e.Id, TenantId = e.TenantId, UserId = p.Id, RoleIds = membershipRoleIds, IsActive = true };
+        else (await _db.Memberships.FirstOrDefaultAsync(m => m.Id == e.Id) ?? throw new InvalidOperationException($"Співробітник {e.Id}: членство не знайдено")).RoleIds = membershipRoleIds;
         _audit.Log(id == null ? "CREATE" : "UPDATE", "org_employee", e.Id, id == null ? null : before, v);
         await _db.SaveChangesAsync();
         if (profileChanged && !string.IsNullOrEmpty(p.UserId)) _userService.DeleteUserInfo(p.UserId);
         return (await EmployeeAsync(e.Id))!;
+    }
+
+    private async Task<List<Guid>> MembershipRoleIdsAsync(IEnumerable<string> labRoles)
+    {
+        var ids = new List<Guid>();
+        foreach (var labRole in labRoles) ids.Add(Guid.Parse(await MembershipRoleIdAsync(labRole)));
+        return ids;
     }
 
     private async Task<string> MembershipRoleIdAsync(string labRole)
@@ -255,6 +260,12 @@ public sealed class OrgDictionaryService
         return roleIds.Count == 1 ? roleIds[0].ToString()
             : throw new InvalidOperationException($"Роль {labRole}: у профілі «{caption}» ролей {roleIds.Count}, очікувалась одна");
     }
+
+    public async Task<List<object>> CouriersAsync() =>
+        (await _db.Employees.AsNoTracking().Include(e => e.Person)
+            .Where(e => e.RecordState != RecordStates.Deleted && e.LabSettings != null && e.LabSettings.IsActive && e.LabSettings.LabRoles.Contains(LabRoles.Courier))
+            .OrderBy(e => e.Caption).ToListAsync())
+        .Select(e => (object)new { e.Id, fullName = e.Caption, phone = e.Person?.Phone }).ToList();
 
     // ------------------------------------------------------------------ delete (деактивація при залежностях)
     public async Task<object> DeleteAsync(string name, string id)

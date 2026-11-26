@@ -17,6 +17,11 @@ public sealed class SecuritySeed
 
     public LabRoleSeed? ForCaption(string? caption) => LabRoles.FirstOrDefault(r => r.Caption == caption);
 
+    public List<string> LabProfileCaptions() => LabRoles.Select(r => r.Caption).Concat(LabRoles.SelectMany(r => r.FormerCaptions)).Distinct().ToList();
+
+    public string? RenamedCaption(string? caption) =>
+        LabRoles.Where(r => r.FormerCaptions.Contains(caption ?? "")).Select(r => r.Caption).ToList() is { Count: 1 } single ? single[0] : null;
+
     public bool Allows(string role, string operationName) => OperationRoles.TryGetValue(operationName, out var roles) && roles.Contains(role);
 
     public IEnumerable<string> OperationsOf(string role) => OperationRoles.Where(o => o.Value.Contains(role)).Select(o => o.Key);
@@ -26,6 +31,7 @@ public sealed class LabRoleSeed
 {
     public string Code { get; set; } = "";
     public string Caption { get; set; } = "";
+    public List<string> FormerCaptions { get; set; } = new();
 }
 
 public sealed class UserProfileSeed
@@ -45,6 +51,20 @@ public static class RightsSeedHelper
     private static readonly Lazy<SecuritySeed> _security = new(() => SeedService.ReadResource<SecuritySeed>("security.json"));
 
     public static SecuritySeed Security => _security.Value;
+
+    public static void RenameFormerCaptions(LisDbContext context)
+    {
+        foreach (var labRole in Security.LabRoles.Where(r => r.FormerCaptions.Count > 0))
+        {
+            foreach (var former in labRole.FormerCaptions.Where(f => Security.RenamedCaption(f) == labRole.Caption))
+            {
+                if (!context.SecurityProfiles!.Any(x => x.Caption == labRole.Caption))
+                    foreach (var profile in context.SecurityProfiles!.Where(x => x.Caption == former).ToList()) profile.Caption = labRole.Caption;
+                if (!context.Roles!.Any(x => x.Caption == labRole.Caption))
+                    foreach (var role in context.Roles!.Where(x => x.Caption == former).ToList()) role.Caption = labRole.Caption;
+            }
+        }
+    }
 
     public static Profile CreateProfileIfAbsent(LisDbContext context, string caption, bool isActive = true)
     {
@@ -134,35 +154,58 @@ public static class RightsSeedHelper
         return new OperationRight { Id = Guid.NewGuid(), OperationName = operation.OperationName, Caption = caption, AccessLevel = accessLevel, IsActive = true };
     }
 
-    public static async Task<bool> SetLabSecurityProfileAsync(LisDbContext context, string employeeId, string? labRole, Guid? id = null)
+    public static async Task<List<Guid>> RoleIdsAsync(LisDbContext context, IEnumerable<string> labRoles)
     {
-        var target = Security.ForRole(labRole);
-        if (target == null || !Guid.TryParse(employeeId, out var userId))
+        var ids = new List<Guid>();
+        foreach (var target in labRoles.Select(r => Security.ForRole(r)).Where(r => r != null).Select(r => r!))
+        {
+            var roleIds = await context.SecurityProfiles!.AsNoTracking().Where(p => p.Caption == target.Caption && p.RecordState == CoreRecordState.Active)
+                .Join(context.ProfileRoles!.AsNoTracking().Where(pr => pr.RecordState == CoreRecordState.Active), p => p.Id, pr => pr.ProfileId, (p, pr) => pr.RoleId).Distinct().ToListAsync();
+            if (roleIds.Count != 1) throw new InvalidOperationException($"Роль {target.Code}: у профілі «{target.Caption}» ролей {roleIds.Count}, очікувалась одна");
+            ids.Add(roleIds[0]);
+        }
+        return ids;
+    }
+
+    public static async Task<bool> SetLabSecurityProfilesAsync(LisDbContext context, string employeeId, IEnumerable<string>? labRoles)
+    {
+        if (!Guid.TryParse(employeeId, out var userId))
         {
             return false;
         }
 
-        var captions = Security.LabRoles.Select(r => r.Caption).ToList();
+        var targets = (labRoles ?? Enumerable.Empty<string>()).Select(r => Security.ForRole(r)).Where(r => r != null).Select(r => r!).Distinct().ToList();
+        var captions = Security.LabProfileCaptions();
         var labProfiles = await context.SecurityProfiles!.AsNoTracking().Where(p => captions.Contains(p.Caption)).Select(p => new { p.Id, p.Caption }).ToListAsync();
-        var targetProfileId = labProfiles.Where(p => p.Caption == target.Caption).Select(p => (Guid?)p.Id).SingleOrDefault()
-            ?? throw new InvalidOperationException($"Роль {labRole}: профіль «{target.Caption}» не знайдено");
+        var targetProfileIds = targets.Select(t => labProfiles.Where(p => p.Caption == t.Caption).Select(p => (Guid?)p.Id).SingleOrDefault()
+            ?? throw new InvalidOperationException($"Роль {t.Code}: профіль «{t.Caption}» не знайдено")).ToList();
         var labProfileIds = labProfiles.Select(p => p.Id).ToList();
         var links = await context.UserProfiles!.Where(u => u.UserId == userId && labProfileIds.Contains(u.ProfileId)).ToListAsync();
-        var keep = links.FirstOrDefault(l => l.ProfileId == targetProfileId) ?? links.FirstOrDefault();
         var changed = false;
-        if (keep == null)
+        var free = links.Where(l => !targetProfileIds.Contains(l.ProfileId)).ToList();
+        foreach (var targetProfileId in targetProfileIds)
         {
-            context.UserProfiles!.Add(new UserProfile { Id = id ?? Guid.NewGuid(), UserId = userId, ProfileId = targetProfileId });
-            changed = true;
-        }
-        else if (keep.ProfileId != targetProfileId || keep.RecordState != CoreRecordState.Active)
-        {
-            keep.ProfileId = targetProfileId;
-            keep.RecordState = CoreRecordState.Active;
-            changed = true;
+            var link = links.FirstOrDefault(l => l.ProfileId == targetProfileId);
+            if (link == null && free.Count > 0)
+            {
+                link = free[0];
+                free.RemoveAt(0);
+                link.ProfileId = targetProfileId;
+                changed = true;
+            }
+            if (link == null)
+            {
+                context.UserProfiles!.Add(new UserProfile { Id = Guid.NewGuid(), UserId = userId, ProfileId = targetProfileId });
+                changed = true;
+            }
+            else if (link.RecordState != CoreRecordState.Active)
+            {
+                link.RecordState = CoreRecordState.Active;
+                changed = true;
+            }
         }
 
-        foreach (var extra in links.Where(l => l != keep))
+        foreach (var extra in free)
         {
             context.UserProfiles!.Remove(extra);
             changed = true;

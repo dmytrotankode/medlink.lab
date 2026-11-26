@@ -106,6 +106,7 @@ public static class PostgresDdlGenerator
     public static string PgType(IProperty p)
     {
         var clr = Nullable.GetUnderlyingType(p.ClrType) ?? p.ClrType;
+        if (clr.IsGenericType && clr.GetGenericTypeDefinition() == typeof(List<>)) return p.GetColumnType().Replace("character varying", "varchar");
         if (p.GetColumnType() == "uuid") return "uuid";
         if (p.GetColumnType() == "jsonb") return "jsonb";
         if (clr == typeof(string) && (p.DeclaringType.ContainingEntityType.GetTableName() == "id_permission" || p.GetContainingForeignKeys().Any(fk => fk.PrincipalEntityType.GetTableName() == "id_permission")))

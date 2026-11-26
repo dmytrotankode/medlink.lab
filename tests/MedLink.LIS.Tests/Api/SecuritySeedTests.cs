@@ -62,7 +62,7 @@ public sealed class SecuritySeedTests : IDisposable
             Assert.Equal(expected, RoleOperations(db, role.Id));
             Assert.Equal(expected, db.GetUserRights(profile.Id).OperationRights.Keys.OrderBy(x => x));
         }
-        Assert.Equal(declared, db.GetUserRights((await db.SecurityProfiles!.AsNoTracking().FirstAsync(p => p.Caption == seed.ForRole(LabRoles.Admin)!.Caption)).Id).OperationRights.Keys.OrderBy(x => x));
+        Assert.Equal(declared.Except(new[] { nameof(ApplicationOperations.EhealthReportSubmit), nameof(ApplicationOperations.EhealthReportAnnul), nameof(ApplicationOperations.EhealthSignSessionStart), nameof(ApplicationOperations.PathologyReportSign), nameof(ApplicationOperations.PathologyAddendum) }), db.GetUserRights((await db.SecurityProfiles!.AsNoTracking().FirstAsync(p => p.Caption == seed.ForRole(LabRoles.Admin)!.Caption)).Id).OperationRights.Keys.OrderBy(x => x));
 
         var labCaptions = seed.LabRoles.Select(r => r.Caption).ToList();
         var labProfileIds = await db.SecurityProfiles!.AsNoTracking().Where(p => labCaptions.Contains(p.Caption)).Select(p => p.Id).ToListAsync();
@@ -71,10 +71,11 @@ public sealed class SecuritySeedTests : IDisposable
             var employee = await db.Employees.AsNoTracking().Include(e => e.LabSettings).FirstAsync(e => e.Id == userProfile.EmployeeId);
             var links = await db.UserProfiles!.AsNoTracking().Where(u => u.UserId == Guid.Parse(employee.Id) && labProfileIds.Contains(u.ProfileId)).ToListAsync();
             var link = Assert.Single(links);
-            Assert.Equal(seed.ForRole(employee.LabSettings!.LabRole)!.Caption, (await db.SecurityProfiles!.AsNoTracking().FirstAsync(p => p.Id == link.ProfileId)).Caption);
+            Assert.Equal(seed.ForRole(Assert.Single(employee.LabSettings!.LabRoles))!.Caption, (await db.SecurityProfiles!.AsNoTracking().FirstAsync(p => p.Id == link.ProfileId)).Caption);
         }
         var seededEmployees = seed.UserProfiles.Select(u => u.EmployeeId).ToList();
-        Assert.Equal(LabRoles.All.OrderBy(x => x), (await db.Employees.AsNoTracking().Where(e => seededEmployees.Contains(e.Id)).Select(e => e.LabSettings!.LabRole).ToListAsync()).OrderBy(x => x));
+        Assert.Equal(new[] { LabRoles.Admin, LabRoles.Doctor, LabRoles.Pathologist, LabRoles.Technician, LabRoles.Histotechnician, LabRoles.Phlebotomist, LabRoles.LogisticsMan, LabRoles.Registrar }.OrderBy(x => x),
+            (await db.Employees.AsNoTracking().Where(e => seededEmployees.Contains(e.Id)).ToListAsync()).SelectMany(e => e.LabSettings!.LabRoles).OrderBy(x => x));
     }
 
     private static async Task<int[]> CountsAsync(LisDbContext db) => new[]
@@ -190,6 +191,123 @@ public sealed class SecuritySeedTests : IDisposable
             await AssertSeededStateAsync(db);
         }
     }
+
+    [Fact]
+    public async Task Existing_profile_and_role_with_the_former_doctor_caption_are_renamed_in_place()
+    {
+        using var tenantScope = AsDefaultTenant();
+        await SeedAsync();
+        var doctor = RightsSeedHelper.Security.ForRole(LabRoles.Doctor)!;
+        const string former = "Лікар-лаборант / завідувач";
+        Assert.Equal("Лікар-лаборант / завідувач КДЛ", doctor.Caption);
+        Assert.Contains(former, doctor.FormerCaptions);
+        Guid profileId, roleId;
+        int[] before;
+        await using (var db = NewDb())
+        {
+            var profile = await db.SecurityProfiles!.FirstAsync(p => p.Caption == doctor.Caption);
+            var role = await db.Roles!.FirstAsync(r => r.Caption == doctor.Caption);
+            profileId = profile.Id;
+            roleId = role.Id;
+            profile.Caption = former;
+            role.Caption = former;
+            await db.SaveChangesAsync();
+            before = await CountsAsync(db);
+        }
+
+        await SeedAsync();
+
+        await using (var db = NewDb())
+        {
+            Assert.Equal(before, await CountsAsync(db));
+            Assert.Equal(new[] { profileId }, await db.SecurityProfiles!.AsNoTracking().Where(p => p.Caption == doctor.Caption).Select(p => p.Id).ToListAsync());
+            Assert.Equal(new[] { roleId }, await db.Roles!.AsNoTracking().Where(r => r.Caption == doctor.Caption).Select(r => r.Id).ToListAsync());
+            Assert.False(await db.SecurityProfiles!.AnyAsync(p => p.Caption == former));
+            Assert.False(await db.Roles!.AnyAsync(r => r.Caption == former));
+            Assert.Equal(profileId, (await db.UserProfiles!.AsNoTracking().FirstAsync(u => u.UserId == Guid.Parse(DemoDataSeeder.Doctor))).ProfileId);
+            await AssertSeededStateAsync(db);
+        }
+    }
+
+    [Fact]
+    public async Task Start_up_seed_as_the_app_role_with_no_retired_links_passes_the_membership_row_policy()
+    {
+        using var tenantScope = AsDefaultTenant();
+        await SeedAsync();
+        string tenantId;
+        await using (var db = NewDb())
+        {
+            var retiredProfileIds = await db.SecurityProfiles!.AsNoTracking().Where(p => p.Caption == "Кур'єр / логіст").Select(p => p.Id).ToListAsync();
+            Assert.False(await db.UserProfiles!.AnyAsync(u => retiredProfileIds.Contains(u.ProfileId)));
+            tenantId = await db.Tenants.AsNoTracking().Select(t => t.Id).SingleAsync();
+        }
+        await using (var owner = new Npgsql.NpgsqlConnection(_connectionString))
+        {
+            await owner.OpenAsync();
+            await using var command = new Npgsql.NpgsqlCommand("""
+                DO $p$
+                DECLARE p record;
+                BEGIN
+                    FOR p IN SELECT tablename, policyname FROM pg_policies WHERE schemaname = current_schema() AND tablename IN ('id_membership', 'tn_tenant') LOOP
+                        EXECUTE format('DROP POLICY %I ON %I', p.policyname, p.tablename);
+                    END LOOP;
+                END
+                $p$;
+                ALTER TABLE tn_tenant NO FORCE ROW LEVEL SECURITY;
+                ALTER TABLE tn_tenant DISABLE ROW LEVEL SECURITY;
+                ALTER TABLE id_membership ENABLE ROW LEVEL SECURITY;
+                ALTER TABLE id_membership FORCE ROW LEVEL SECURITY;
+                CREATE POLICY tenant_isolation ON id_membership AS PERMISSIVE FOR ALL TO public
+                    USING ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, false), ''::text))::uuid) OR (user_id = (NULLIF(current_setting('app.user_id'::text, false), ''::text))::uuid));
+                """, owner);
+            await command.ExecuteNonQueryAsync();
+            await using var check = new Npgsql.NpgsqlCommand("SELECT string_agg(qual, ' ') FROM pg_policies WHERE tablename = 'id_membership'", owner);
+            Assert.Contains("current_setting('app.user_id'::text, false)", (string)(await check.ExecuteScalarAsync())!);
+        }
+
+        await using (var app = TestDatabase.Context(TestDatabase.App(_connectionString)))
+            await app.RunAsTenantAsync(tenantId, () => new SeedService(app, NullLogger<SeedService>.Instance).SeedAsync());
+
+        await using (var db = NewDb()) await AssertSeededStateAsync(db);
+    }
+
+    [Fact]
+    public async Task Employee_on_the_retired_courier_and_logist_profile_is_moved_to_the_courier_profile_and_role()
+    {
+        using var tenantScope = AsDefaultTenant();
+        await SeedAsync();
+        const string retired = "Кур'єр / логіст";
+        var courier = RightsSeedHelper.Security.ForRole(LabRoles.Courier)!;
+        Assert.Null(RightsSeedHelper.Security.RenamedCaption(retired));
+        var retiredProfileId = Guid.NewGuid();
+        var retiredRoleId = Guid.NewGuid();
+        Guid courierProfileId, courierRoleId;
+        await using (var db = NewDb())
+        {
+            courierProfileId = (await db.SecurityProfiles!.AsNoTracking().FirstAsync(p => p.Caption == courier.Caption)).Id;
+            courierRoleId = (await db.Roles!.AsNoTracking().FirstAsync(r => r.Caption == courier.Caption)).Id;
+            db.SecurityProfiles!.Add(new SecurityProfile { Id = retiredProfileId, Caption = retired, IsActive = true });
+            db.Roles!.Add(new SecurityRole { Id = retiredRoleId, Caption = retired, IsActive = true });
+            var employee = await db.Employees.Include(e => e.LabSettings).Include(e => e.Membership).FirstAsync(e => e.Id == DemoDataSeeder.Courier);
+            employee.LabSettings!.LabRoles = new List<string> { LabRoles.Courier };
+            Assert.NotNull(employee.Membership);
+            employee.Membership!.RoleIds = new List<Guid> { retiredRoleId };
+            var link = await db.UserProfiles!.FirstAsync(u => u.UserId == Guid.Parse(DemoDataSeeder.Courier));
+            link.ProfileId = retiredProfileId;
+            await db.SaveChangesAsync();
+        }
+
+        await SeedAsync();
+
+        await using (var db = NewDb())
+        {
+            var links = await db.UserProfiles!.AsNoTracking().Where(u => u.UserId == Guid.Parse(DemoDataSeeder.Courier)).Select(u => u.ProfileId).ToListAsync();
+            Assert.Equal(new[] { courierProfileId }, links);
+            Assert.False(await db.UserProfiles!.AnyAsync(u => u.ProfileId == retiredProfileId));
+            var employee = await db.Employees.AsNoTracking().Include(e => e.Membership).FirstAsync(e => e.Id == DemoDataSeeder.Courier);
+            Assert.Equal(new[] { courierRoleId }, employee.Membership!.RoleIds);
+        }
+    }
 }
 
 [Collection("api")]
@@ -221,7 +339,7 @@ public class LabRoleProfileSyncTests
     public async Task Employee_gets_the_lab_profile_of_lab_role_on_create()
     {
         var admin = _f.As(DemoDataSeeder.Admin);
-        var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Нова Реєстраторка Тест", labRole = LabRoles.Registrar, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
+        var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Нова Реєстраторка Тест", labRoles = new[] { LabRoles.Registrar }, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
         var link = Assert.Single(await LinksAsync(created["id"]!.GetValue<string>()));
         Assert.Equal(ProfileOf(LabRoles.Registrar), link.ProfileId);
     }
@@ -230,7 +348,7 @@ public class LabRoleProfileSyncTests
     public async Task Lab_role_change_replaces_the_lab_profile_and_clears_the_cached_user_info()
     {
         var admin = _f.As(DemoDataSeeder.Admin);
-        var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Синхронна Ольга Петрівна", labRole = LabRoles.Registrar, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
+        var created = await Json(await admin.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Синхронна Ольга Петрівна", labRoles = new[] { LabRoles.Registrar }, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }));
         var employeeId = created["id"]!.GetValue<string>();
         var identity = "test-user-" + Guid.NewGuid().ToString("N");
         var otherProfileId = Guid.NewGuid();
@@ -252,10 +370,10 @@ public class LabRoleProfileSyncTests
         Assert.True(rights.ContainsKey(nameof(ApplicationOperations.PatientDelete)));
         Assert.False(rights.ContainsKey(nameof(ApplicationOperations.SampleCollect)));
 
-        await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { labRole = LabRoles.Registrar }));
+        await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { labRoles = new[] { LabRoles.Registrar } }));
         await Json(await c.GetAsync("/api/v1/lab/orders?pageSize=1"));
 
-        await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { labRole = LabRoles.Technician }));
+        await Json(await admin.PutAsJsonAsync($"/api/v1/lab/settings/users/{employeeId}", new { labRoles = new[] { LabRoles.Technician } }));
         var links = await LinksAsync(employeeId);
         Assert.Equal(2, links.Count);
         Assert.Equal(ProfileOf(LabRoles.Technician), links.Single(u => u.Id == labLink.Id).ProfileId);

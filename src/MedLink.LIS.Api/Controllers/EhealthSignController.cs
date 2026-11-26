@@ -75,10 +75,6 @@ public sealed class EhealthSignController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.EhealthSignQueueSubmit))]
     public async Task<IActionResult> SignQueueSubmit([FromBody] SignQueueSubmitRequest req) => Ok(await _svc.SignQueueSubmitAsync(req));
 
-    [HttpPost("ehealth/sign-queue/sign")]
-    [OperationRight(nameof(ApplicationOperations.EhealthSignQueueSign))]
-    public async Task<IActionResult> SignQueueSign([FromBody] SignQueuePrepareRequest req) => Ok(await _svc.SignQueueSignAsync(req));
-
     [HttpGet("ehealth/signers")]
     [OperationRight(nameof(ApplicationOperations.EhealthRead))]
     public IActionResult Signers() => Ok(_svc.Signers());

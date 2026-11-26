@@ -80,8 +80,8 @@ public class EhealthSessionApiTests
     public async Task Session_operations_need_their_rights()
     {
         var tech = _f.As(DemoDataSeeder.Technician);
-        var reg = _f.As(DemoDataSeeder.Registrar);
-        foreach (var c in new[] { tech, reg })
+        var logisticsMan = _f.As(DemoDataSeeder.Courier);
+        foreach (var c in new[] { tech, logisticsMan })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/v1/lab/ehealth/session")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsync("/api/v1/lab/ehealth/session/link", null)).StatusCode);
@@ -91,6 +91,7 @@ public class EhealthSessionApiTests
         }
         var admin = _f.As(DemoDataSeeder.Admin);
         Assert.Equal("MOCK", S((await Json(await admin.GetAsync("/api/v1/lab/ehealth/session")))["mode"]));
+        Assert.Equal("MOCK", S((await Json(await _f.As(DemoDataSeeder.Registrar).GetAsync("/api/v1/lab/ehealth/session")))["mode"]));
     }
 
     [Fact]
@@ -99,22 +100,22 @@ public class EhealthSessionApiTests
         var number = "I-" + Guid.NewGuid().ToString("N")[..8];
         var sr = Mock.For(_f.TenantId).Register(number, Patient, "LAB-BIOCHEM", lastName: "Тестенко");
         sr.PatientIpn = "2900000" + Random.Shared.Next(100, 999);
-        var courier = _f.As(DemoDataSeeder.Courier);
-        var res = await Json(await courier.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { patientIpn = sr.PatientIpn }));
+        var searcher = _f.As(DemoDataSeeder.Technician);
+        var res = await Json(await searcher.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { patientIpn = sr.PatientIpn }));
         Assert.Equal(("ipn", "MOCK"), (S(res["by"]), S(res["mode"])));
         var item = res["items"]!.AsArray().Single(x => S(x!["id"]) == sr.Id)!;
         Assert.Equal(("Тестенко", number, Patient), (S(item["identity"]!["lastName"]), S(item["requisition"]), S(item["patientId"])));
-        Assert.Equal("id", S((await Json(await courier.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { serviceRequestId = sr.Id })))["by"]));
-        var byNumber = await Json(await courier.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { requisition = number }));
+        Assert.Equal("id", S((await Json(await searcher.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { serviceRequestId = sr.Id })))["by"]));
+        var byNumber = await Json(await searcher.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { requisition = number }));
         Assert.Equal(sr.Id, S(Assert.Single(byNumber["items"]!.AsArray())!["id"]));
 
-        Assert.Equal("ehealth-lookup-invalid", S((await Problem(await courier.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { patientIpn = "123" }), HttpStatusCode.BadRequest))["code"]));
-        await Problem(await courier.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { }), HttpStatusCode.BadRequest);
+        Assert.Equal("ehealth-lookup-invalid", S((await Problem(await searcher.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { patientIpn = "123" }), HttpStatusCode.BadRequest))["code"]));
+        await Problem(await searcher.PostAsJsonAsync("/api/v1/lab/ehealth/service-requests/find", new { }), HttpStatusCode.BadRequest);
 
         var logs = await Db(db => db.EhealthExchangeLog.AsNoTracking().Where(x => x.Url.Contains("search_by_person")).ToListAsync());
         Assert.NotEmpty(logs);
         Assert.All(logs, l => { Assert.DoesNotContain(sr.PatientIpn, l.RequestJson ?? ""); Assert.DoesNotContain(sr.PatientIpn, l.Url); });
-        var audit = await Db(db => db.AuditLog.AsNoTracking().Where(a => a.Action == "EHEALTH_REFERRAL_SEARCH_BY_IPN" && a.EntityId == DemoDataSeeder.Courier).ToListAsync());
+        var audit = await Db(db => db.AuditLog.AsNoTracking().Where(a => a.Action == "EHEALTH_REFERRAL_SEARCH_BY_IPN" && a.EntityId == DemoDataSeeder.Technician).ToListAsync());
         Assert.NotEmpty(audit);
         Assert.All(audit, a => Assert.DoesNotContain(sr.PatientIpn, (a.AfterJson ?? "") + (a.BeforeJson ?? "")));
 

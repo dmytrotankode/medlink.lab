@@ -5,6 +5,7 @@ using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,7 +23,6 @@ public class RoutingApiTests
     private HttpClient Doctor => _f.As(DemoDataSeeder.Doctor);
     private HttpClient Technician => _f.As(DemoDataSeeder.Technician);
     private HttpClient Registrar => _f.As(DemoDataSeeder.Registrar);
-    private HttpClient Courier => _f.As(DemoDataSeeder.Courier);
 
     private static async Task<JsonNode> Json(HttpResponseMessage r)
     {
@@ -147,11 +147,12 @@ public class RoutingApiTests
         Assert.Equal("MANUAL", S(back["routedBy"]));
 
         await InTenantAsync(_f.TenantId, async db => (await db.Analyzers.FirstAsync(x => x.Id == an2)).AvgTatMinutes = 10);
-        var routine = await Json(await Courier.PostAsJsonAsync($"{Lab}/routing/preview", new { profileId = "G25TPROF", testCodes = new[] { a }, cito = false }));
-        var cito = await Json(await Courier.PostAsJsonAsync($"{Lab}/routing/preview", new { profileId = "G25TPROF", testCodes = new[] { a }, cito = true }));
+        var courier = await _f.AsNewEmployeeAsync(LabRoles.Courier);
+        var routine = await Json(await courier.PostAsJsonAsync($"{Lab}/routing/preview", new { profileId = "G25TPROF", testCodes = new[] { a }, cito = false }));
+        var cito = await Json(await courier.PostAsJsonAsync($"{Lab}/routing/preview", new { profileId = "G25TPROF", testCodes = new[] { a }, cito = true }));
         Assert.Equal(an1, S(routine["tests"]![0]!["analyzerId"]));
         Assert.Equal(an2, S(cito["tests"]![0]!["analyzerId"]));
-        var none = await Json(await Courier.PostAsJsonAsync($"{Lab}/routing/preview", new { testCodes = new[] { "G25T-NONE" } }));
+        var none = await Json(await courier.PostAsJsonAsync($"{Lab}/routing/preview", new { testCodes = new[] { "G25T-NONE" } }));
         Assert.Equal(RoutingStatuses.NoEquipment, S(none["tests"]![0]!["routingStatus"]));
         Assert.Empty((await Json(await other.PostAsJsonAsync($"{Lab}/routing/preview", new { profileId = "G25TPROF", testCodes = new[] { a } })))["tests"]![0]!["candidates"]!.AsArray());
 

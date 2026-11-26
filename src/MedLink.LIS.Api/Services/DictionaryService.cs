@@ -72,7 +72,7 @@ public sealed partial class DictionaryService
             case "rejection-reasons": return Filter(await _db.RejectionReasons.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToListAsync(), x => $"{x.Code} {x.Name} {x.Category}", x => x.IsActive, s, isActive);
             case "cancel-reasons": return Filter(await _db.CancelReasons.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToListAsync(), x => $"{x.Code} {x.Name} {x.Category}", x => x.IsActive, s, isActive);
             case "departments": return Filter(await _org.DepartmentsAsync(), x => $"{x.Code} {x.Name} {x.Address}", x => x.IsActive, s, isActive);
-            case "employees": return Filter(MaskContacts(await _org.EmployeesAsync()), x => $"{x.FullName} {x.Position} {x.LabRole} {x.DepartmentName} {x.Email}", x => x.IsActive, s, isActive);
+            case "employees": return Filter(MaskContacts(await _org.EmployeesAsync()), x => $"{x.FullName} {x.Position} {string.Join(" ", x.LabRoles)} {x.DepartmentName} {x.Email}", x => x.IsActive, s, isActive);
         }
         throw new NotFoundException($"Довідник '{name}' не існує");
     }
@@ -80,7 +80,7 @@ public sealed partial class DictionaryService
     private List<EmployeeView> MaskContacts(List<EmployeeView> list) { foreach (var e in list) MaskContacts(e); return list; }
     private EmployeeView? MaskContacts(EmployeeView? e)
     {
-        if (e != null && _current.IsResolved && _current.LabRole != LabRoles.Admin) { e.Phone = null; e.Email = null; }
+        if (e != null && _current.IsResolved && !_current.LabRoles.Contains(LabRoles.Admin)) { e.Phone = null; e.Email = null; }
         return e;
     }
 

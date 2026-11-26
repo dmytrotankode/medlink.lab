@@ -221,7 +221,7 @@ export default {
   },
   computed: {
     rules () { return resultRulesContext(this.$store); },
-    canVerify () { return verifyAllowed(this.rules.rights, this.rules.role, this.rules.clinic); },
+    canVerify () { return verifyAllowed(this.rules.rights, this.rules.roles, this.rules.clinic); },
     canCall () { return allows(this.rules.rights, CALL_OPERATION); },
     canEditCall () { return allows(this.rules.rights, CALL_EDIT_OPERATION); },
     canDeleteCall () { return allows(this.rules.rights, CALL_DELETE_OPERATION); },

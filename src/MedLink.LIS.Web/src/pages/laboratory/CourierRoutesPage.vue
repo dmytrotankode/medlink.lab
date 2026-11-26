@@ -100,7 +100,7 @@
         <q-card-section class="row q-col-gutter-sm">
           <div class="col-4"><q-input data-guide-id="courier-route-code" v-model="form.code" dense outlined label="Код *" :disable="!!form.id" data-testid="routeCode" /></div>
           <div class="col-8"><q-input data-guide-id="courier-route-name" v-model="form.name" dense outlined label="Назва *" data-testid="routeName" /></div>
-          <div class="col-5"><q-input v-model="form.courierName" dense outlined label="Кур'єр" /></div>
+          <div class="col-5"><courier-select v-model="form.courierName" label="Кур'єр" data-testid="routeCourierName" @phone="form.courierPhone = $event" /></div>
           <div class="col-4"><q-input v-model="form.courierPhone" dense outlined label="Телефон" /></div>
           <div class="col-3"><q-input data-guide-id="courier-route-transit" v-model.number="form.maxTransitMinutes" dense outlined type="number" label="Макс. у дорозі, хв" hint="Порожньо — з налаштувань" /></div>
           <div class="col-12 text-caption text-grey-8 q-mt-sm">Пункти маршруту за порядком:</div>
@@ -126,6 +126,7 @@
 import apiMixin from '../../mixins/apiMixin';
 import { getOperationAccessLevel } from '../../services/securityService';
 import { formatDateTime } from '../../utils/format';
+import CourierSelect from '../../components/common/CourierSelect.vue';
 
 const KINDS = { PICKUP: 'Забір / відправлення', STOP: 'Проміжна зупинка', ARRIVAL: 'Прибуття' };
 const emptyForm = () => ({ id: null, code: '', name: '', courierName: '', courierPhone: '', maxTransitMinutes: null, isActive: true, points: [] });
@@ -133,6 +134,7 @@ const isoDay = d => d.toISOString().slice(0, 10);
 
 export default {
   name: 'CourierRoutesPage',
+  components: { CourierSelect },
   mixins: [apiMixin],
   data () {
     return {
@@ -251,6 +253,8 @@ export default {
       this.form = r
         ? { id: r.id, code: r.code, name: r.name, courierName: r.courierName || '', courierPhone: r.courierPhone || '', maxTransitMinutes: r.maxTransitMinutes, isActive: r.isActive, points: (r.points || []).map(p => ({ departmentId: p.departmentId, plannedOffsetMinutes: p.plannedOffsetMinutes })) }
         : emptyForm();
+      const me = this.$store.getters['context/currentEmployee'];
+      if (!r && me && this.$store.getters['context/currentRoles'].includes('COURIER')) { this.form.courierName = me.fullName || me.name || ''; this.form.courierPhone = me.phone || ''; }
       this.routeDialog = true;
     },
     async saveRoute () {

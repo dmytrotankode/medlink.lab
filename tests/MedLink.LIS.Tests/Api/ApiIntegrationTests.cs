@@ -35,7 +35,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
     public ManualClock Clock { get; } = new();
     public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
 
-    private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar };
+    private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar, DemoDataSeeder.Pathologist, DemoDataSeeder.Histotechnician };
     private readonly string _connectionString = TestDatabase.Create();
     private readonly ConcurrentDictionary<string, bool> _selected = new();
     private readonly Dictionary<string, Guid> _roleIds = new();
@@ -121,7 +121,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
             var employee = db.Employees.Include(e => e.LabSettings).First(e => e.Id == employeeId);
             if (employeeId != DemoDataSeeder.Admin)
                 db.Persons.First(p => p.Id == employee.PersonId).UserId = IdentityFor(employeeId);
-            _employeeProfileIds[employeeId] = _profileIds[employee.LabSettings!.LabRole];
+            _employeeProfileIds[employeeId] = _profileIds[employee.LabSettings!.LabRoles[0]];
         }
         db.SaveChanges();
         return host;
@@ -130,7 +130,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
     public string OwnerConnectionString => _connectionString;
     public string AppConnectionString => TestDatabase.App(_connectionString);
 
-    public async Task<TestTenant> CreateTenantAsync(string labRole = LabRoles.Admin, TestTenantValues? values = null)
+    public async Task<TestTenant> CreateTenantAsync(string labRole = LabRoles.Admin, TestTenantValues? values = null, string[]? otherRoles = null)
     {
         EnsureServer();
         var tenant = values == null
@@ -155,11 +155,13 @@ public class LisApiFactory : WebApplicationFactory<Program>
             db.Employees.Add(new OrgEmployee
             {
                 Id = tenant.EmployeeId, PersonId = person.Id, Caption = person.Caption, DepartmentId = tenant.DepartmentId, WorkingStartDate = values?.WorkingStartDate,
-                PositionTypeId = await db.EnumRecordIdAsync("OrgPositionType", "0002"),
-                LabSettings = new LabEmployeeSettings { EmployeeId = tenant.EmployeeId, LabRole = labRole, PositionName = values?.PositionName, DigitalSignatureCertId = values?.DigitalSignatureCertId },
-                Membership = new IdMembership { Id = tenant.EmployeeId, TenantId = tenant.TenantId, UserId = person.Id, RoleId = "00000000-0000-4000-8000-00000000d001" }
+                PositionTypeIds = new List<string> { await db.EnumRecordIdAsync("OrgPositionType", "0002") },
+                LabSettings = new LabEmployeeSettings { EmployeeId = tenant.EmployeeId, LabRoles = new List<string> { labRole }.Concat(otherRoles ?? Array.Empty<string>()).ToList(), PositionName = values?.PositionName, DigitalSignatureCertId = values?.DigitalSignatureCertId },
+                Membership = new IdMembership { Id = tenant.EmployeeId, TenantId = tenant.TenantId, UserId = person.Id, RoleIds = new List<Guid> { Guid.Parse("00000000-0000-4000-8000-00000000d001") } }
             });
             db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = values?.UserProfileId ?? Guid.NewGuid(), UserId = Guid.Parse(tenant.EmployeeId), ProfileId = tenant.ProfileId });
+            foreach (var role in otherRoles ?? Array.Empty<string>())
+                db.UserProfiles!.Add(new global::Core.Security.Models.UserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(tenant.EmployeeId), ProfileId = _profileIds[role] });
             await db.SaveChangesAsync();
         });
         return tenant;
@@ -178,6 +180,24 @@ public class LisApiFactory : WebApplicationFactory<Program>
         var r = await c.PostAsJsonAsync("/api/account/authenticate/", new { profileId = tenant.ProfileId, userId = tenant.EmployeeId });
         if (!r.IsSuccessStatusCode) throw new InvalidOperationException($"Вибір профілю для {tenant.EmployeeId}: {(int)r.StatusCode} {await r.Content.ReadAsStringAsync()}");
         return c;
+    }
+
+    public async Task<HttpClient> AsNewEmployeeAsync(params string[] roles)
+    {
+        var created = await As(DemoDataSeeder.Admin).PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Тестовий Працівник " + Guid.NewGuid().ToString("N")[..6], labRoles = roles, departmentId = DivisionId(DemoDataSeeder.DeptCode), phone = "+380671112244" });
+        var text = await created.Content.ReadAsStringAsync();
+        if (!created.IsSuccessStatusCode) throw new InvalidOperationException($"Співробітник {string.Join(", ", roles)}: {(int)created.StatusCode} {text}");
+        var id = System.Text.Json.Nodes.JsonNode.Parse(text)!["id"]!.GetValue<string>();
+        var identity = "test-user-" + Guid.NewGuid().ToString("N");
+        using (var scope = Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            using var tenantScope = TestTenantScope.Enter(db, TenantId);
+            var employee = await db.Employees.FirstAsync(e => e.Id == id);
+            (await db.Persons.FirstAsync(p => p.Id == employee.PersonId)).UserId = identity;
+            await db.SaveChangesAsync();
+        }
+        return await AsAsync(new TestTenant(TenantId, DivisionId(DemoDataSeeder.DeptCode), id, identity, ProfileId(LabRoles.Ordered(roles)[0])));
     }
 
     public HttpClient AsIdentity(string identityUserId)
@@ -409,7 +429,7 @@ public class ApiIntegrationTests
     [InlineData("antibiotics", """{"code":"TST","name":"Тестоміцин","groupName":"Test"}""", """{"defaultDiskContentMcg":10}""")]
     [InlineData("eucast-breakpoints", """{"organismId":9,"antibioticId":13,"micSusceptibleLe":1,"micResistantGt":2}""", """{"guidanceNotes":"оновлено"}""")]
     [InlineData("departments", """{"code":"DEP-T1","name":"Тестовий підрозділ","departmentType":"BRANCH"}""", """{"phone":"+380000000000"}""")]
-    [InlineData("employees", """{"fullName":"Тестовий Співробітник","labRole":"LAB_TECHNICIAN","positionName":"Лаборант"}""", """{"labRole":"LAB_DOCTOR"}""")]
+    [InlineData("employees", """{"fullName":"Тестовий Співробітник","labRoles":["LAB_TECHNICIAN"],"positionName":"Лаборант"}""", """{"labRoles":["LAB_DOCTOR"]}""")]
     public async Task Dictionary_crud(string name, string createJson, string updateJson)
     {
         var admin = _f.As(DemoDataSeeder.Admin);

@@ -74,7 +74,7 @@ export default {
     canSave () { return !this.blockReason; },
     blockReason () {
       const rules = resultRulesContext(this.$store);
-      const byRight = verifyBlockReason(rules.rights, rules.role, rules.clinic);
+      const byRight = verifyBlockReason(rules.rights, rules.roles, rules.clinic);
       if (byRight) return byRight;
       if (this.critical && !(this.comment && this.comment.trim())) return 'Для критичного значення потрібен коментар лікаря';
       if (this.row.isLockedOut && !this.override) return 'Аналізатор заблоковано: увімкніть підтвердження винятку';

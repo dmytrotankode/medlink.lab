@@ -11,6 +11,7 @@ function routesApi () {
   return {
     '/api/v1/lab/dictionaries/departments': DEPARTMENTS,
     '/api/v1/lab/logistics/routes': [ROUTE],
+    '/api/v1/lab/logistics/couriers': [{ id: 'emp-c', fullName: 'Ткаченко', phone: '+380670000005' }],
     '/api/v1/lab/logistics/manifests': [MANIFEST],
     '/api/v1/lab/logistics/manifests/man-1': MANIFEST,
     '/api/v1/lab/logistics/manifests/man-1/track': TRACK,
@@ -34,12 +35,15 @@ test('маршрути кур\'єра: список, новий маршрут, 
   const dialog = page.getByTestId('routeDialog');
   await dialog.getByTestId('routeCode').fill('r-south');
   await dialog.getByTestId('routeName').fill('Південний');
+  await dialog.getByTestId('routeCourierName').click();
+  await page.locator('.q-menu .q-item').filter({ hasText: 'Ткаченко' }).first().click();
+  await expect(page.locator('.q-menu')).toHaveCount(0);
   await dialog.getByTestId('routePointAdd').click();
   await dialog.locator('.q-select').last().click();
   await page.locator('.q-menu .q-item').filter({ hasText: 'Лабораторія' }).click();
   await dialog.getByTestId('routeSave').click();
   await expect.poll(() => posts.length).toBe(1);
-  expect([posts[0].code, posts[0].name, posts[0].points.length, posts[0].points[0].departmentId]).toEqual(['r-south', 'Південний', 1, 'dep-lab']);
+  expect([posts[0].code, posts[0].name, posts[0].courierName, posts[0].courierPhone, posts[0].points.length, posts[0].points[0].departmentId]).toEqual(['r-south', 'Південний', 'Ткаченко', '+380670000005', 1, 'dep-lab']);
 
   await page.getByTestId('tab-report').click();
   await expect(page.getByTestId('reportSummary')).toContainText('з порушеннями: 2');
@@ -52,7 +56,7 @@ test('маршрути кур\'єра: список, новий маршрут, 
 });
 
 test('кур\'єр бачить лише контрольні точки і фіксує точку маршрутного листа', async ({ page }) => {
-  await signedIn(page, { rights: { hasFullRights: false, operationRights: { CourierCheckpointScan: 2, ManifestRouteAssign: 2, OrdersRead: 2 } }, labRole: 'LOGISTICS_COURIER', clinic: { modules: { preanalytics: true } }, api: routesApi() });
+  await signedIn(page, { rights: { hasFullRights: false, operationRights: { CourierCheckpointScan: 2, ManifestRouteAssign: 2, OrdersRead: 2 } }, labRole: 'COURIER', clinic: { modules: { preanalytics: true } }, api: routesApi() });
   const posts = [];
   page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/lab/logistics/manifests/man-1/checkpoints') posts.push(r.postDataJSON()); });
   await page.route('**/api/v1/lab/logistics/manifests/man-1/checkpoints', route => route.fulfill({ status: 201, json: { ...TRACK, checkpoints: [{ id: 'cp-1', departmentId: 'dep-cp', departmentName: 'Пункт забору №1', kind: 'STOP', scannedAt: '2026-11-23T08:40:00Z', temperature: 4.5, note: null }] } }));

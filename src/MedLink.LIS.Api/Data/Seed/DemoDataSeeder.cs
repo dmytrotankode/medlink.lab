@@ -28,7 +28,8 @@ public sealed class DemoDataSeeder
     private readonly ILogger<DemoDataSeeder> _logger;
 
     public const string Admin = "0e000000-0000-0000-0000-000000000001", Doctor = "0e000000-0000-0000-0000-000000000002", Technician = "0e000000-0000-0000-0000-000000000003",
-        Nurse = "0e000000-0000-0000-0000-000000000004", Courier = "0e000000-0000-0000-0000-000000000005", Registrar = "0e000000-0000-0000-0000-000000000006";
+        Nurse = "0e000000-0000-0000-0000-000000000004", Courier = "0e000000-0000-0000-0000-000000000005", Registrar = "0e000000-0000-0000-0000-000000000006",
+        Pathologist = "0e000000-0000-0000-0000-00000000000d", Histotechnician = "0e000000-0000-0000-0000-00000000000e";
     public const string DeptCode = "LAB-MAIN", CollectionPointCode = "CP-1";
     public const string SysmexCode = "SYSMEX-XN-1", MindrayCode = "MINDRAY_BS240";
     private static string Pat(int n) => $"0b000000-0000-0000-0000-00000000000{n}";

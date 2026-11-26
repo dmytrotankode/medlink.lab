@@ -77,9 +77,9 @@ public class ConclusionApiTests
         var code = S((await Json(await Admin.GetAsync($"/api/v1/lab/conclusion-templates/{other}")))["code"]);
         Assert.StartsWith("CT-", code);
         Assert.Equal(HttpStatusCode.BadRequest, (await Admin.PostAsJsonAsync("/api/v1/lab/conclusion-templates", new { code, name = "дубль", text = "t" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Doctor.PostAsJsonAsync("/api/v1/lab/conclusion-templates", new { name = "n", text = "t" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Doctor.PutAsJsonAsync($"/api/v1/lab/conclusion-templates/{id}", new { name = "n" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Doctor.DeleteAsync($"/api/v1/lab/conclusion-templates/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Technician).PostAsJsonAsync("/api/v1/lab/conclusion-templates", new { name = "n", text = "t" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Technician).PutAsJsonAsync($"/api/v1/lab/conclusion-templates/{id}", new { name = "n" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Technician).DeleteAsync($"/api/v1/lab/conclusion-templates/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Courier).GetAsync("/api/v1/lab/conclusion-templates")).StatusCode);
         foreach (var reader in new[] { DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Registrar })
             Assert.Equal(2, (await Json(await _f.As(reader).GetAsync($"/api/v1/lab/conclusion-templates?search={tag}"))).AsArray().Count);
@@ -246,7 +246,7 @@ public class ConclusionApiTests
         Assert.Equal(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Technician).PostAsJsonAsync(Url(orderId, "/indicators-text"), new { codes = new[] { "GLU" } })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Admin.GetAsync(Url(orderId))).StatusCode);
         await Json(await doc.PutAsJsonAsync(Url(orderId), new { source = "MANUAL", text = "Остаточний висновок." }));
-        await SignAndSubmitAsync(doc, orderId, cert);
+        await _f.SignAndSubmitAsync(doc, orderId, cert);
         var locked = await doc.PutAsJsonAsync(Url(orderId), new { source = "MANUAL", text = "Запізніла правка." });
         Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
         Assert.Contains("висновок змінити не можна", await Detail(locked));
