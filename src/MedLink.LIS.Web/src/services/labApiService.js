@@ -486,6 +486,7 @@ const labApi = {
   portalOrder: (patientId, id) => data(http.get(`/portal/${patientId}/orders/${id}`, portalRequestConfig(patientId))),
   portalPdfUrl: (patientId, id) => absoluteUrl(`/portal/${patientId}/orders/${id}/report.pdf${portalAccessQuery(patientId)}`),
   portalTrend: (patientId, testCode) => data(http.get(`/portal/${patientId}/trend/${encodeURIComponent(testCode)}`, portalRequestConfig(patientId))),
+  portalTrendView: (patientId, testCode) => data(http.get(`/portal/${patientId}/trend/${encodeURIComponent(testCode)}/view`, portalRequestConfig(patientId))),
   portalNotifications: patientId => data(http.get(`/portal/${patientId}/notifications`, portalRequestConfig(patientId))),
   portalLink: patientId => data(http.get(`/portal-links/${patientId}`)),
   partnerKeys: kind => data(http.get('/partner-keys', { params: clean({ kind }) })),

@@ -331,7 +331,7 @@ public sealed partial class BillingService
     /// <summary>Замовлення-квитанція пацієнту: усі позиції, частка платника, до сплати, сплачено.</summary>
     public async Task<string> OrderReceiptHtmlAsync(string orderId)
     {
-        var o = await _db.Orders.AsNoTracking().Include(x => x.Patient).Include(x => x.Payer).Include(x => x.Charges).Include(x => x.Referral).Include(x => x.PaperReferral).FirstOrDefaultAsync(x => x.Id == orderId) ?? throw NotFoundException.For("Замовлення", orderId);
+        var o = await _db.Orders.AsNoTracking().Include(x => x.Patient).Include(x => x.Payer).Include(x => x.Charges).Include(x => x.Referral).Include(x => x.PaperReferral).Include(x => x.Tests).ThenInclude(t => t.Profile).FirstOrDefaultAsync(x => x.Id == orderId) ?? throw NotFoundException.For("Замовлення", orderId);
         var lab = await _db.LabSettingsAsync() ?? new LabSettings();
         var payments = await _db.Payments.AsNoTracking().Where(p => p.OrderId == orderId).ToListAsync();
         var sb = Head($"Замовлення {o.OrderNumber}", lab);
@@ -343,6 +343,10 @@ public sealed partial class BillingService
             sb.Append($"<tr><td>{H(c.Code)}</td><td>{H(c.Name)}</td><td class=\"r\">{M(c.Amount)}</td><td class=\"r\">{M(c.PayerAmount)}</td><td class=\"r\">{M(c.PatientAmount)}</td><td>{(c.IsNotCovered ? "не покривається програмою" : c.IsPatientChoice ? "за власним бажанням" : c.PayerKind is PayerKinds.Nszu ? "безоплатно (ПМГ)" : "")}</td></tr>");
         sb.Append($"<tr class=\"t\"><td></td><td>Разом</td><td class=\"r\">{M(o.TotalPrice)}</td><td class=\"r\">{M(o.PayerAmount)}</td><td class=\"r\">{M(o.PatientAmount)}</td><td></td></tr></table>");
         sb.Append($"<p><b>Сплачено:</b> {M(o.PaidAmount)} грн{string.Concat(payments.Select(p => $" · {H(p.ReceiptNumber)} {M(p.Amount)} ({H(p.Method)})"))}<br><b>До сплати:</b> {M(o.PatientAmount - o.PaidAmount)} грн</p>");
+        // FR-GAP-053: орієнтовна готовність — робочий час за виробничим календарем лабораторії
+        var ready = await ReadyDatePlanner.LoadContextAsync(_db);
+        if (ready.Calendar?.PromisedReadyAt(o, ready.Zone) is { } promised)
+            sb.Append($"<p><b>Орієнтовна готовність результатів:</b> {promised.ToLab(ready.Zone):dd.MM.yyyy HH:mm} (з урахуванням вихідних і святкових днів лабораторії)</p>");
         sb.Append("<p class=\"s\">Документ не є фіскальним чеком. Фіскальний чек видає РРО/ПРРО каси закладу.</p></body></html>");
         return sb.ToString();
     }

@@ -205,6 +205,10 @@ public sealed class QcController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.LockoutResolve))]
     public async Task<IActionResult> Resolve(string id, [FromBody] LockoutResolveRequest req) => Ok(await _qc.ResolveLockoutAsync(id, req));
 
+    /// <summary>Протокол розблокування для друку (FR-PRN-005); право — як у переліку блокувань.</summary>
+    [HttpGet("qc/lockouts/{id}/protocol")]
+    public async Task<IActionResult> LockoutProtocol(string id) => Content(await _qc.LockoutProtocolHtmlAsync(id), "text/html; charset=utf-8");
+
     [HttpDelete("qc/lockouts/{id}")]
     [OperationRight(nameof(ApplicationOperations.LockoutDelete))]
     public async Task<IActionResult> DeleteLockout(string id) { await _qc.DeleteLockoutAsync(id); return NoContent(); }

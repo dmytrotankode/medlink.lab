@@ -195,16 +195,17 @@ public sealed class BiobankService
         if (!cell.IsDisposed || cell.Sample?.Status != SampleStatuses.Disposed) throw new ConflictException("Акт формується лише для списаного зразка");
         var timeZone = await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync();
         Func<string, string> h = System.Net.WebUtility.HtmlEncode!;
-        return $"<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><title>Акт списання {h(ActNumber(cell))}</title></head><body style=\"font-family:Arial;font-size:13px;max-width:720px;margin:24px auto\">"
-            + $"<h2>Акт списання біоматеріалу № {h(ActNumber(cell))}</h2>"
-            + $"<p>Дата списання: <b>{cell.DisposedAt?.ToLab(timeZone):dd.MM.yyyy HH:mm}</b></p>"
-            + $"<table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse;width:100%\"><tr><td>Штрихкод пробірки</td><td>{h(cell.Barcode ?? "")}</td></tr>"
+        // FR-PRN-005: єдина шапка лабораторії, як на бланку результатів
+        var lab = await _db.LabSettingsAsync();
+        return PrintedForms.Page($"Акт списання біоматеріалу № {ActNumber(cell)}", lab,
+            $"<p>Дата списання: <b>{cell.DisposedAt?.ToLab(timeZone):dd.MM.yyyy HH:mm}</b></p>"
+            + $"<table><tr><td>Штрихкод пробірки</td><td>{h(cell.Barcode ?? "")}</td></tr>"
             + $"<tr><td>Замовлення</td><td>{h(cell.Sample?.Order?.OrderNumber ?? "—")}</td></tr>"
             + $"<tr><td>Місце зберігання</td><td>{h(cell.Rack?.Name ?? "")} ({h(cell.Rack?.Code ?? "")}), комірка {h(cell.Coordinate)}</td></tr>"
             + $"<tr><td>Зберігався з</td><td>{cell.StoredAt?.ToLab(timeZone):dd.MM.yyyy}</td></tr>"
             + $"<tr><td>Причина списання</td><td>{h(cell.DisposalReason ?? "")}</td></tr>"
             + $"<tr><td>Виконав</td><td>{h(_current.FullName ?? _current.EmployeeId)}</td></tr></table>"
-            + "<p style=\"margin-top:40px\">Підпис відповідальної особи: ______________________</p></body></html>";
+            + "<p style=\"margin-top:40px\">Підпис відповідальної особи: ______________________</p>");
     }
 
     public async Task<object> UpdateCellAsync(string cellId, DateTime? expiryAt)

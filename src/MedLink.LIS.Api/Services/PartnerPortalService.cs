@@ -188,7 +188,7 @@ public sealed class PartnerPortalService
         var full = await _orders.FullQuery().AsNoTracking().FirstAsync(o => o.Id == order);
         // FR-REF-005: дані замовлення клініці-направнику — лише за згодою пацієнта (якщо клініка вимагає згоду)
         await OrderConsentService.EnsureAsync(_db, full.Id, full.OrderNumber, ConsentRecipients.Clinic);
-        var node = JsonSerializer.SerializeToNode(ProgressiveReleaseService.PortalOrder(full, includeTests: true), NodeOptions)!.AsObject();
+        var node = JsonSerializer.SerializeToNode(ProgressiveReleaseService.PortalOrder(full, includeTests: true, await ReadyDatePlanner.LoadContextAsync(_db)), NodeOptions)!.AsObject();
         node["patientName"] = full.Patient?.Caption;
         node["birthDate"] = full.Patient?.Birthday;
         node["clinicNumber"] = full.ReferrerNumber;

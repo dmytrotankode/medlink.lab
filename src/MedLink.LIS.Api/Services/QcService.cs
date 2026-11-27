@@ -271,6 +271,17 @@ public sealed class QcService
         return l;
     }
 
+    /// <summary>Друкований протокол розблокування аналізатора з єдиною шапкою лабораторії (FR-PRN-005).</summary>
+    public async Task<string> LockoutProtocolHtmlAsync(string id)
+    {
+        var l = await _db.Lockouts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Lockout", id);
+        if (l.ResolvedAt == null) throw new ConflictException("Протокол формується після розблокування");
+        var lab = await _db.LabSettingsAsync();
+        var body = "<pre style=\"font-family:Arial,sans-serif;white-space:pre-wrap\">" + System.Net.WebUtility.HtmlEncode(l.ProtocolText ?? "") + "</pre>"
+                   + "<p style=\"margin-top:40px\">Підпис відповідальної особи: ______________________</p>";
+        return PrintedForms.Page("Протокол розблокування аналізатора", lab, body);
+    }
+
     public async Task DeleteLockoutAsync(string id)
     {
         var l = await _db.Lockouts.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Lockout", id);

@@ -282,6 +282,15 @@ public sealed partial class WorkReportsService
         return start.HasValue && end.HasValue && end > start ? (end.Value - start.Value).TotalMinutes : null;
     }
 
+    /// <summary>TAT за виробничим календарем (FR-GAP-053): вихідні й свята не рахуються; для CITO — календарний час.</summary>
+    internal static double? WorkingTatMinutes(LabOrderTest t, ReadyDatePlanner.Context ready)
+    {
+        var start = t.Sample?.ReceivedAt ?? t.Sample?.CollectedAt;
+        var end = t.Result?.EnteredAt;
+        if (!start.HasValue || !end.HasValue || end <= start) return null;
+        return t.Order?.IsUrgentCito == true || ready.Calendar == null ? (end.Value - start.Value).TotalMinutes : ready.Calendar.WorkingMinutesBetween(start.Value, end.Value, ready.Zone);
+    }
+
     public async Task<ReportTable> BuildAsync(string type, WorkFilter f, string format = "json")
     {
         f.Status ??= "all";
@@ -304,7 +313,7 @@ public sealed partial class WorkReportsService
             "load" => await LoadReportAsync(tests, analyzers, f),
             "sources" => SourcesReport(tests),
             "indicators" => await IndicatorsReportAsync(tests),
-            "tat" => TatReport(tests, analyzers),
+            "tat" => TatReport(tests, analyzers, await ReadyDatePlanner.LoadContextAsync(_db)),
             "distribution" => await DistributionReportAsync(tests, analyzers, f),
             "unperformed" => UnperformedReport(tests),
             "packages" => PackagesReport(tests),
@@ -400,7 +409,7 @@ public sealed partial class WorkReportsService
         };
     }
 
-    private static ReportTable TatReport(List<LabOrderTest> tests, Dictionary<string, string> analyzers)
+    private static ReportTable TatReport(List<LabOrderTest> tests, Dictionary<string, string> analyzers, ReadyDatePlanner.Context ready)
     {
         var rows = tests.Where(t => TatMinutes(t).HasValue).GroupBy(t => (Service: t.Profile?.Name ?? t.TestName, Analyzer: Performer(t))).Select(g =>
         {
@@ -411,14 +420,14 @@ public sealed partial class WorkReportsService
             {
                 ["service"] = g.Key.Service, ["analyzer"] = g.Key.Analyzer == null ? "—" : analyzers.GetValueOrDefault(g.Key.Analyzer, g.Key.Analyzer), ["tests"] = g.Count(),
                 ["p50"] = Median(plan), ["p90"] = Percentile(plan, 0.9), ["citoP50"] = Median(cito),
-                ["inNorm"] = Math.Round(100.0 * g.Count(t => TatMinutes(t) <= (t.Order!.IsUrgentCito ? 60 : norm)) / g.Count(), 1)
+                ["inNorm"] = Math.Round(100.0 * g.Count(t => WorkingTatMinutes(t, ready) <= (t.Order!.IsUrgentCito ? 60 : norm)) / g.Count(), 1)
             };
         }).OrderBy(r => r["service"]).ToList();
         return new ReportTable
         {
             Columns = new() { new("service", "Дослідження"), new("analyzer", "Аналізатор"), new("tests", "Тестів", true), new("p50", "Медіана (планові), хв", true), new("p90", "90-й процентиль (планові), хв", true),
                 new("citoP50", "Медіана термінових, хв", true), new("inNorm", "У нормативі, %", true) },
-            Rows = rows, Note = "Час виконання — від приймання проби до результату"
+            Rows = rows, Note = "Час виконання — від приймання проби до результату; «у нормативі» — за виробничим календарем (вихідні й свята не рахуються)"
         };
     }
 

@@ -213,7 +213,8 @@ public sealed class PortalController : LisControllerBase
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
         var orders = await _orders.FullQuery().AsNoTracking().Where(o => o.PatientId == patientId && o.Status != OrderStatuses.Cancelled).OrderByDescending(o => o.OrderDatetime).ToListAsync();
-        return Ok(orders.Select(o => ProgressiveReleaseService.PortalOrder(o, includeTests: false)));
+        var ready = await ReadyDatePlanner.LoadContextAsync(_db);
+        return Ok(orders.Select(o => ProgressiveReleaseService.PortalOrder(o, includeTests: false, ready)));
     }
 
     [HttpGet("portal/{patientId}/orders/{id}")]
@@ -222,7 +223,7 @@ public sealed class PortalController : LisControllerBase
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         var order = await _orders.FullQuery().AsNoTracking().FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId) ?? throw NotFoundException.For("Замовлення пацієнта", id);
-        return Ok(ProgressiveReleaseService.PortalOrder(order, includeTests: true));
+        return Ok(ProgressiveReleaseService.PortalOrder(order, includeTests: true, await ReadyDatePlanner.LoadContextAsync(_db)));
     }
 
     /// <summary>PDF бланка для пацієнта: доступний після повної видачі; інакше — попередній (лише відкриті тести).</summary>
@@ -249,6 +250,22 @@ public sealed class PortalController : LisControllerBase
             .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.ReleasedAt != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
             .OrderBy(r => r.EnteredAt).ToListAsync();
         return Ok(results.Select(r => new { at = r.EnteredAt, value = r.NumericValue, stringValue = r.StringValue, normLow = r.NormLow, normHigh = r.NormHigh, flag = r.Flag, unit = r.Unit, orderNumber = r.OrderTest?.Order?.OrderNumber }));
+    }
+
+    /// <summary>
+    /// Динаміка показника з правилами відображення (FR-PORT-003…005): режим (графік ≥ 3 точок / порівняння при 2 / без графіка при 1),
+    /// текст порівняння, межі норми кожної точки, колір точки за схемою ЛІС.
+    /// </summary>
+    [HttpGet("portal/{patientId}/trend/{testCode}/view")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public async Task<IActionResult> TrendView(string patientId, string testCode)
+    {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
+        await _patients.LoadAsync(patientId);
+        var results = await _db.Results.AsNoTracking().Include(r => r.OrderTest).ThenInclude(t => t!.Order)
+            .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.ReleasedAt != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
+            .OrderBy(r => r.EnteredAt).ToListAsync();
+        return Ok(PortalTrend.Build(testCode, results.Select(r => new TrendPointInput(r.EnteredAt, r.NumericValue, r.StringValue, r.NormLow, r.NormHigh, r.Flag, r.Unit, r.OrderTest?.Order?.OrderNumber))));
     }
 
     [HttpGet("portal/{patientId}/history")]

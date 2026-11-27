@@ -259,7 +259,8 @@ public sealed class MicrobiologyService
         var sb = new System.Text.StringBuilder();
         string H(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
         sb.Append("<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><title>Бактеріологічне дослідження</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:20mm}h1{font-size:16px;color:#4274A7}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #999;padding:4px 6px}th{background:#eef}.S{color:#15803d;font-weight:bold}.I{color:#b45309;font-weight:bold}.R{color:#b91c1c;font-weight:bold}.alert{background:#fee2e2;padding:6px;border:1px solid #b91c1c}@page{size:A4}</style></head><body>");
-        sb.Append($"<h1>{H(lab?.Name)}</h1><p>{H(lab?.Address)} · {H(lab?.Phone)}</p><h2>Бактеріологічне дослідження з антибіотикограмою (EUCAST v14.0)</h2>");
+        sb.Append(PrintedForms.Header(lab));   // FR-PRN-005: єдина шапка лабораторії
+        sb.Append("<h2>Бактеріологічне дослідження з антибіотикограмою (EUCAST v14.0)</h2>");
         sb.Append($"<p><b>Пацієнт:</b> {H(c.Order?.Patient?.Caption)} · <b>Замовлення:</b> {H(c.Order?.OrderNumber)} · <b>Локус:</b> {H(c.SpecimenLocus)} · <b>Середовище:</b> {H(c.CultureMedium)}</p>");
         sb.Append($"<p><b>Інкубація:</b> з {c.IncubationStart:dd.MM.yyyy HH:mm} ({c.IncubationHoursRecommended} год) · <b>Ріст:</b> {(c.GrowthDetected == true ? $"виявлено, {H(c.GrowthIntensity)} {H(c.CfuPerMl)}" : c.GrowthDetected == false ? "не виявлено" : "в інкубації")} · <b>Статус:</b> {c.Status}</p>");
         if (!string.IsNullOrEmpty(c.FinalMicroscopyDescription)) sb.Append($"<p><b>Мікроскопія:</b> {H(c.FinalMicroscopyDescription)}</p>");

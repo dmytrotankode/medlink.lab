@@ -9,7 +9,11 @@
     <div class="medlink-card q-pa-md">
       <div class="text-h6 text-weight-bold">{{ testName }} <span class="text-grey-7 text-subtitle2">({{ code }})</span></div>
       <div class="text-caption text-grey-7 q-mb-sm">Динаміка показника в часі; зелений коридор — референтний інтервал для вас.</div>
-      <trend-chart :points="points" :unit="unit" />
+      <!-- FR-PORT-003…005: ≥ 3 точок — графік; 2 — текстове порівняння; 1 — без графіка -->
+      <q-banner v-if="view.mode === 'COMPARISON'" dense rounded class="bg-blue-1 text-blue-10 q-mb-sm" data-testid="portalTrendComparison">{{ view.comparison }}</q-banner>
+      <div v-if="view.mode === 'SINGLE'" class="text-grey-7 q-mb-sm" data-testid="portalTrendSingle">Є лише один результат — графік з'явиться після наступного дослідження.</div>
+      <trend-chart v-if="view.showChart" :points="points" :unit="unit" />
+      <div v-if="view.corridorChanges" class="text-caption text-grey-7">Межі норми змінювалися між дослідженнями — у таблиці вказано коридор кожного результату.</div>
       <q-markup-table dense flat class="q-mt-md">
         <thead><tr><th data-guide-id="orders-th-date" class="text-left">Дата</th><th class="text-right">Значення</th><th class="text-left">Норма</th><th class="text-center">Оцінка</th><th class="text-right">Зміна</th></tr></thead>
         <tbody>
@@ -37,7 +41,7 @@ export default {
   mixins: [apiMixin],
   components: { TrendChart },
   props: { patientId: { type: String, required: true }, testCode: { type: String, required: true } },
-  data () { return { code: this.testCode, points: [] }; },
+  data () { return { code: this.testCode, points: [], view: { mode: 'NONE', showChart: false } }; },
   computed: {
     tests () { return this.$store.getters['dictionaries/items']('tests'); },
     testOptions () { return this.tests.map(t => ({ value: t.code, label: `${t.code} — ${t.name}` })); },
@@ -50,8 +54,10 @@ export default {
   methods: {
     delta (i) { const cur = this.sorted[i]; const prev = this.sorted[i + 1]; if (!prev || !Number(prev.value)) return '—'; return formatPercent((Number(cur.value) - Number(prev.value)) / Number(prev.value) * 100); },
     async load () {
-      const res = await this.callApi(() => this.$api.portalTrend(this.patientId, this.code));
-      this.points = res === undefined ? [] : this.asList(res).sort((a, b) => new Date(a.at) - new Date(b.at));
+      const res = await this.callApi(() => this.$api.portalTrendView(this.patientId, this.code));
+      this.view = res || { mode: 'NONE', showChart: false };
+      // колір точки — за схемою ЛІС (зелений/жовтий/червоний), межі норми — застосовані до кожної точки
+      this.points = res === undefined ? [] : ((res.points || []).map(p => ({ ...p, flag: p.color === 'red' ? 'CRIT_HIGH' : p.color === 'yellow' ? 'HIGH' : p.flag }))).sort((a, b) => new Date(a.at) - new Date(b.at));
     },
     changeTest () { this.$router.replace({ name: 'portal-trend', params: { patientId: this.patientId, testCode: this.code } }); }
   }

@@ -74,13 +74,33 @@ public sealed class ProgressiveReleaseService
         return released == tests.Count ? "COMPLETED" : "PARTIALLY_COMPLETED";
     }
 
-    public static object PortalOrder(LabOrder order, bool includeTests)
+    /// <summary>
+    /// Поетапна картина за підрозділами лабораторії (FR-PORT-024): скільки показників підрозділу видано, і хто ще виконує роботу.
+    /// Однакова для кабінету пацієнта й порталу лікаря-замовника.
+    /// </summary>
+    public static List<SectionProgress> SectionsProgress(LabOrder order) => order.Tests.Where(t => t.Status != OrderTestStatuses.Rejected)
+        .GroupBy(t => (Id: t.Test?.LabSectionId, Name: t.Test?.LabSection?.Name ?? (t.PerformerId != null ? "Зовнішня лабораторія" : "Лабораторія")))
+        .Select(g =>
+        {
+            var total = g.Count(); var released = g.Count(t => t.ReleasedAt != null);
+            var verified = g.Count(t => t.Status is OrderTestStatuses.Verified or OrderTestStatuses.AutoVerified);
+            var stage = released == total ? "DONE" : verified == total ? "VERIFIED" : g.Any(t => t.Result != null) ? "IN_WORK" : "WAITING";
+            return new SectionProgress(g.Key.Id, g.Key.Name, total, released, stage, released < total);
+        }).OrderBy(x => x.StillWorking ? 0 : 1).ThenBy(x => x.Section).ToList();
+
+    public sealed record SectionProgress(string? SectionId, string Section, int Total, int Released, string Stage, bool StillWorking);
+
+    /// <param name="ready">Виробничий календар і часовий пояс закладу для обіцяного терміну (FR-GAP-053); без нього термін не показується.</param>
+    public static object PortalOrder(LabOrder order, bool includeTests, ReadyDatePlanner.Context? ready = null)
     {
+        var sections = SectionsProgress(order);
         var releasedTests = order.Tests.Where(t => t.ReleasedAt != null && t.Status != OrderTestStatuses.Rejected).OrderBy(t => t.DisplayOrder).ToList();
         return new
         {
             id = order.Id, orderNumber = order.OrderNumber, orderDatetime = order.OrderDatetime, status = PortalStatus(order), labStatus = order.Status, isUrgentCito = order.IsUrgentCito,
             releasedAt = ResultPublicationService.IsPublished(order) ? order.ReleasedAt : null, progress = Progress(order),
+            sections, workingSections = sections.Where(x => x.StillWorking).Select(x => x.Section),
+            promisedReadyAt = ready?.Calendar == null || ResultPublicationService.IsPublished(order) || OrderStatuses.Terminal.Contains(order.Status) ? null : ready.Calendar.PromisedReadyAt(order, ready.Zone),
             profiles = order.Tests.Select(t => t.Profile?.Name).Where(n => n != null).Distinct(),
             tests = includeTests ? releasedTests.Select(t => new
             {
@@ -89,7 +109,7 @@ public sealed class ProgressiveReleaseService
                 unit = t.Result?.Unit ?? t.Test?.Unit, referenceDisplay = t.Result?.ReferenceDisplay, flag = t.Result?.Flag, isAbnormal = Core.Clinical.ResultFlags.IsAbnormal(t.Result?.Flag),
                 previousValue = t.Result?.PreviousValue, previousAt = t.Result?.PreviousAt, deltaPercent = t.Result?.DeltaPercent, comment = t.Result?.VerificationComment, reportText = t.Result?.ReportText, verifiedAt = t.Result?.VerifiedAt
             }) : null,
-            pendingTests = includeTests ? order.Tests.Where(t => t.ReleasedAt == null && t.Status != OrderTestStatuses.Rejected).Select(t => new { t.Id, t.TestCode, t.TestName, status = "PENDING" }) : null
+            pendingTests = includeTests ? order.Tests.Where(t => t.ReleasedAt == null && t.Status != OrderTestStatuses.Rejected).Select(t => new { t.Id, t.TestCode, t.TestName, status = "PENDING", t.PlannedReadyAt }) : null
         };
     }
 }

@@ -44,6 +44,22 @@ public sealed partial class LogisticsService
 
     private IQueryable<LabSampleLogistics> Query() => _db.Logistics.Include(m => m.Items).Include(m => m.OriginDepartment).Include(m => m.DestinationDepartment);
 
+    /// <summary>Друкований супровідний лист маніфесту з єдиною шапкою лабораторії (FR-PRN-005).</summary>
+    public async Task<string> ManifestPrintHtmlAsync(string id)
+    {
+        var m = await Query().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Маніфест", id);
+        var timeZone = await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync();
+        string h(string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+        var lab = await _db.LabSettingsAsync();
+        var rows = string.Concat(m.Items.OrderBy(i => i.Barcode).Select((i, n) => $"<tr><td>{n + 1}</td><td>{h(i.Barcode)}</td></tr>"));
+        var body = $"<table><tr><td>Номер маніфесту</td><td>{h(m.ManifestNumber)}</td></tr><tr><td>Відправник</td><td>{h(m.OriginDepartment?.Name)}</td></tr>"
+            + $"<tr><td>Одержувач</td><td>{h(m.DestinationDepartment?.Name)}</td></tr><tr><td>Кур'єр</td><td>{h(m.CourierName)} {h(m.CourierPhone)}</td></tr>"
+            + $"<tr><td>Відправлено</td><td>{m.DispatchedAt?.ToLab(timeZone):dd.MM.yyyy HH:mm}</td></tr><tr><td>Температура відправлення</td><td>{m.TemperatureDispatch?.ToString("0.0")} °C</td></tr></table>"
+            + $"<h3>Проби ({m.Items.Count})</h3><table><tr><th>№</th><th>Штрихкод</th></tr>{rows}</table>"
+            + "<p style=\"margin-top:40px\">Здав: ____________ &nbsp; Прийняв: ____________</p>";
+        return PrintedForms.Page($"Супровідний лист до маніфесту {m.ManifestNumber}", lab, body);
+    }
+
     public async Task<List<object>> ListAsync(string? status)
     {
         var items = await Query().AsNoTracking().Where(m => m.RecordState != RecordStates.Deleted && (status == null || m.Status == status.ToUpper())).OrderByDescending(m => m.CreatedOn).ToListAsync();

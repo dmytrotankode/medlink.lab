@@ -294,6 +294,10 @@ public sealed class LogisticsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.ManifestCreate))]
     public async Task<IActionResult> Create([FromBody] ManifestRequest req) => StatusCode(201, await _logistics.CreateAsync(req));
 
+    /// <summary>Супровідний лист маніфесту для друку (FR-PRN-005); право — як у перегляду маніфесту.</summary>
+    [HttpGet("logistics/manifests/{id}/print")]
+    public async Task<IActionResult> Print(string id) => Content(await _logistics.ManifestPrintHtmlAsync(id), "text/html; charset=utf-8");
+
     [HttpPut("logistics/manifests/{id}")]
     public async Task<IActionResult> Update(string id, [FromBody] ManifestRequest req) => Ok(await _logistics.UpdateAsync(id, req));
 
