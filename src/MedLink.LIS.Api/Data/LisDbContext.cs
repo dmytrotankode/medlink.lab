@@ -129,6 +129,11 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabOrderItemIndicator> OrderItemIndicators => Set<LabOrderItemIndicator>();
     public DbSet<LabRoutingLog> RoutingLog => Set<LabRoutingLog>();
     public DbSet<LabMisEventLog> MisEvents => Set<LabMisEventLog>();
+    /// <summary>Задачі LAB_ADMIN «Співставити інтервенцію» з пропозицією мапінгу (FR-MIS-023).</summary>
+    public DbSet<LabInterventionMapProposal> InterventionMapProposals => Set<LabInterventionMapProposal>();
+    /// <summary>Планові/повторювані призначення МІС і їхні виконання (FR-MIS-028).</summary>
+    public DbSet<LabMisReferralSchedule> MisSchedules => Set<LabMisReferralSchedule>();
+    public DbSet<LabMisReferralOccurrence> MisScheduleOccurrences => Set<LabMisReferralOccurrence>();
     public DbSet<LabServicePackage> ServicePackages => Set<LabServicePackage>();
     public DbSet<LabEhealthSubmission> EhealthSubmissions => Set<LabEhealthSubmission>();
     public DbSet<EheOutbox> EhealthOutbox => Set<EheOutbox>();
@@ -390,6 +395,11 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabOrderItemIndicator>().HasOne(x => x.Item).WithMany(i => i.Indicators).HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<LabOrderItemIndicator>().HasIndex(x => new { x.TenantId, x.ItemId });
         mb.Entity<LabOrder>().HasIndex(o => o.MisReferralId);
+        // потік mis: задачі співставлення й розклади призначень МІС
+        mb.Entity<LabInterventionMapProposal>().HasIndex(p => new { p.TenantId, p.Status, p.InterventionCode });
+        mb.Entity<LabMisReferralSchedule>().HasIndex(x => new { x.TenantId, x.MisReferralId });
+        mb.Entity<LabMisReferralOccurrence>().HasIndex(x => new { x.ScheduleId, x.No }).IsUnique();
+        mb.Entity<LabMisReferralOccurrence>().HasIndex(x => new { x.TenantId, x.Status, x.PlannedAt });
         mb.Entity<LabOrderTest>().HasIndex(t => new { t.AssignedAnalyzerId, t.Status });
         mb.Entity<LabRoutingLog>().HasIndex(l => l.OrderTestId);
         mb.Entity<LabRoutingLog>().HasIndex(l => l.At);

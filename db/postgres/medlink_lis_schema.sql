@@ -1133,6 +1133,34 @@ CREATE INDEX IF NOT EXISTS ix_lab_intervention_map_intervention_id ON lab_interv
 CREATE INDEX IF NOT EXISTS ix_lab_intervention_map_profile_id ON lab_intervention_map (profile_id);
 CREATE INDEX IF NOT EXISTS ix_lab_intervention_map_tenant_id_intervention_id ON lab_intervention_map (tenant_id, intervention_id);
 
+-- [ЛІС] lab_intervention_map_proposal (LabInterventionMapProposal)
+CREATE TABLE IF NOT EXISTS lab_intervention_map_proposal (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    intervention_code varchar(64) NOT NULL,
+    intervention_id uuid,
+    intervention_name varchar(512),
+    map_id uuid,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_id uuid,
+    order_item_id uuid,
+    profile_id uuid,
+    proposed_at timestamp without time zone NOT NULL,
+    proposed_by_id uuid,
+    record_state integer NOT NULL DEFAULT 2,
+    resolution_note varchar(512),
+    resolved_at timestamp without time zone,
+    resolved_by_id uuid,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    test_codes_json text,
+    CONSTRAINT pk_lab_intervention_map_proposal PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_intervention_map_proposal_profile_id ON lab_intervention_map_proposal (profile_id);
+CREATE INDEX IF NOT EXISTS ix_lab_intervention_map_proposal_tenant_id_status_intervention_code ON lab_intervention_map_proposal (tenant_id, status, intervention_code);
+
 -- [ЛІС] lab_intervention_map_test (LabInterventionMapTest)
 CREATE TABLE IF NOT EXISTS lab_intervention_map_test (
     id uuid NOT NULL,
@@ -1261,6 +1289,54 @@ CREATE TABLE IF NOT EXISTS lab_mis_event_log (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_mis_event_log_tenant_id_order_id_at ON lab_mis_event_log (tenant_id, order_id, at);
 CREATE INDEX IF NOT EXISTS ix_lab_mis_event_log_tenant_id_status_next_attempt_at ON lab_mis_event_log (tenant_id, status, next_attempt_at);
+
+-- [ЛІС] lab_mis_referral_occurrence (LabMisReferralOccurrence)
+CREATE TABLE IF NOT EXISTS lab_mis_referral_occurrence (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    error varchar(1024),
+    generated_at timestamp without time zone,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    no integer NOT NULL,
+    order_id uuid,
+    planned_at timestamp without time zone NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    schedule_id uuid NOT NULL,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_mis_referral_occurrence PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_mis_referral_occurrence_schedule_id ON lab_mis_referral_occurrence (schedule_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_mis_referral_occurrence_tenant_id_schedule_id_no ON lab_mis_referral_occurrence (tenant_id, schedule_id, no);
+CREATE INDEX IF NOT EXISTS ix_lab_mis_referral_occurrence_tenant_id_status_planned_at ON lab_mis_referral_occurrence (tenant_id, status, planned_at);
+
+-- [ЛІС] lab_mis_referral_schedule (LabMisReferralSchedule)
+CREATE TABLE IF NOT EXISTS lab_mis_referral_schedule (
+    id uuid NOT NULL,
+    cancel_reason varchar(512),
+    cancelled_at timestamp without time zone,
+    count integer NOT NULL,
+    created_by uuid NOT NULL,
+    created_by_id uuid,
+    created_on timestamp without time zone NOT NULL,
+    department_id uuid,
+    first_at timestamp without time zone NOT NULL,
+    interval_hours integer NOT NULL,
+    mis_referral_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    package_code varchar(64),
+    patient_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    referral_number varchar(64),
+    request_json text NOT NULL,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_mis_referral_schedule PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_mis_referral_schedule_tenant_id_mis_referral_id ON lab_mis_referral_schedule (tenant_id, mis_referral_id);
 
 -- [ЛІС] lab_notify_channel (LabNotifyChannel)
 CREATE TABLE IF NOT EXISTS lab_notify_channel (
@@ -4170,11 +4246,13 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_e
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_fiscal_receipt_payment_id') THEN ALTER TABLE lab_fiscal_receipt ADD CONSTRAINT fk_lab_fiscal_receipt_payment_id FOREIGN KEY (payment_id) REFERENCES lab_payment (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_intervention_map_intervention_id') THEN ALTER TABLE lab_intervention_map ADD CONSTRAINT fk_lab_intervention_map_intervention_id FOREIGN KEY (intervention_id) REFERENCES lab_ehealth_intervention (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_intervention_map_profile_id') THEN ALTER TABLE lab_intervention_map ADD CONSTRAINT fk_lab_intervention_map_profile_id FOREIGN KEY (profile_id) REFERENCES lab_test_profile (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_intervention_map_proposal_profile_id') THEN ALTER TABLE lab_intervention_map_proposal ADD CONSTRAINT fk_lab_intervention_map_proposal_profile_id FOREIGN KEY (profile_id) REFERENCES lab_test_profile (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_intervention_map_test_map_id') THEN ALTER TABLE lab_intervention_map_test ADD CONSTRAINT fk_lab_intervention_map_test_map_id FOREIGN KEY (map_id) REFERENCES lab_intervention_map (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_intervention_map_test_test_id') THEN ALTER TABLE lab_intervention_map_test ADD CONSTRAINT fk_lab_intervention_map_test_test_id FOREIGN KEY (test_id) REFERENCES lab_test_definition (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_invoice_payer_id') THEN ALTER TABLE lab_invoice ADD CONSTRAINT fk_lab_invoice_payer_id FOREIGN KEY (payer_id) REFERENCES lab_payer (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_isolate_culture_order_id') THEN ALTER TABLE lab_isolate ADD CONSTRAINT fk_lab_isolate_culture_order_id FOREIGN KEY (culture_order_id) REFERENCES lab_culture_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_isolate_organism_id') THEN ALTER TABLE lab_isolate ADD CONSTRAINT fk_lab_isolate_organism_id FOREIGN KEY (organism_id) REFERENCES lab_micro_organism (id) ON DELETE CASCADE; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_mis_referral_occurrence_schedule_id') THEN ALTER TABLE lab_mis_referral_occurrence ADD CONSTRAINT fk_lab_mis_referral_occurrence_schedule_id FOREIGN KEY (schedule_id) REFERENCES lab_mis_referral_schedule (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_department_id') THEN ALTER TABLE lab_order ADD CONSTRAINT fk_lab_order_department_id FOREIGN KEY (department_id) REFERENCES tn_division (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_diagnostic_report_id') THEN ALTER TABLE lab_order ADD CONSTRAINT fk_lab_order_diagnostic_report_id FOREIGN KEY (diagnostic_report_id) REFERENCES mis_diagnostic_report (id); END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_doctor_id') THEN ALTER TABLE lab_order ADD CONSTRAINT fk_lab_order_doctor_id FOREIGN KEY (doctor_id) REFERENCES org_employee (id); END IF; END $$; -- → [MedLink]

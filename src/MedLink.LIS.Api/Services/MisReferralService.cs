@@ -50,6 +50,27 @@ public sealed class MisReferralRequest
     public MisPackageRef? Package { get; set; }
     public List<MisReferralItemRequest> Items { get; set; } = new();
     public DateTime? ReceivedAt { get; set; }
+    /// <summary>Планове/повторюване призначення (FR-MIS-028): окреме замовлення на кожне виконання.</summary>
+    public MisScheduleRequest? Schedule { get; set; }
+}
+
+/// <summary>Розклад призначення (FR-MIS-028, FR-PKG-008): перше виконання, інтервал (год), кількість виконань.</summary>
+public sealed class MisScheduleRequest
+{
+    /// <summary>Час першого виконання (UTC або з часовим поясом), напр. «щодня о 06:00» — перша дата о 06:00.</summary>
+    public DateTime FirstAt { get; set; }
+    /// <summary>Інтервал між виконаннями, год: 24 — щодня, 12 — «кожні 12 год».</summary>
+    public int IntervalHours { get; set; } = 24;
+    /// <summary>Кількість виконань (N діб при щоденному розкладі).</summary>
+    public int Count { get; set; } = 1;
+}
+
+/// <summary>Ручний вибір послуги ЛІС для неспівставленої позиції (FR-MIS-023).</summary>
+public sealed class ItemServiceRequest
+{
+    public string ProfileId { get; set; } = "";
+    public List<string> Indicators { get; set; } = new();
+    public string? Reason { get; set; }
 }
 
 public sealed class ItemIndicatorsRequest
@@ -81,7 +102,7 @@ public sealed class DistributionConfirmRequest
     public List<NoEquipmentDecision> NoEquipment { get; set; } = new();
 }
 
-public sealed class MisReferralService
+public sealed partial class MisReferralService
 {
     public static readonly string[] PendingDistribution = { "PROPOSED", "NEEDS_SELECTION" };
 
@@ -169,6 +190,8 @@ public sealed class MisReferralService
                     : $"{code}: інтервенцію ЕСОЗ не співставлено з послугою ЛІС");
                 item.Status = "UNMAPPED";
                 warnings.Add($"{code}: інтервенцію не співставлено — реєстратор обирає послугу вручну, LAB_ADMIN отримав задачу «Співставити інтервенцію»");
+                // FR-MIS-023: задача LAB_ADMIN (lab_intervention_map_proposal); вибір реєстратора доповнить її пропозицією мапінгу
+                _db.InterventionMapProposals.Add(new LabInterventionMapProposal { InterventionId = iv?.Id, InterventionCode = code, InterventionName = iv?.Name, OrderItemId = item.Id, ProposedById = CurrentEmployeeOrNull });
                 _audit.Log("MAPPING_TASK", "lab_ehealth_intervention", iv?.Id, null, new { code, assignee = LabRoles.Admin });
                 continue;
             }
@@ -196,17 +219,14 @@ public sealed class MisReferralService
             if (auto.Count > 0) warnings.Add($"{code}: додано автоматично складові розрахункових показників — {string.Join(", ", auto)}");
         }
 
-        var since = now.AddHours(-24);
-        var codesNow = items.Select(i => i.InterventionCode).ToList();
-        var dup = await _db.OrderItems.AsNoTracking().Include(i => i.Order)
-            .Where(i => i.Order!.PatientId == req.PatientId && i.Order.CreatedOn >= since && i.Order.Status != OrderStatuses.Cancelled && codesNow.Contains(i.InterventionCode!) && i.Status != "CANCELLED")
-            .Select(i => new { i.InterventionCode, i.Order!.OrderNumber }).ToListAsync();
-        foreach (var d in dup) warnings.Add($"{d.InterventionCode}: ідентична позиція вже є в замовленні {d.OrderNumber} за останні 24 год");
+        // Дублювання (FR-MIS-029): той самий пацієнт і інтервенція в нескасованому замовленні за 24 год — попередження з посиланням
+        var duplicates = await DuplicatesAsync(req.PatientId, items, now);
+        foreach (var d in duplicates) warnings.Add($"{d.InterventionCode}: ідентична позиція вже є в замовленні {d.OrderNumber} за останні 24 год");
 
         var doctorId = !string.IsNullOrWhiteSpace(req.DoctorId) && await _db.Employees.AnyAsync(e => e.Id == req.DoctorId) ? req.DoctorId : null;
         var create = new CreateOrderRequest
         {
-            PatientId = req.PatientId, DoctorId = doctorId, IsUrgentCito = cito, ClinicalNotes = req.ClinicalNotes, Icd10Code = req.Icd10,
+            PatientId = req.PatientId, DoctorId = doctorId, IsUrgentCito = cito, DepartmentId = _departmentOverride, ClinicalNotes = req.ClinicalNotes, Icd10Code = req.Icd10,
             ReferralType = source == ReferralSources.Ehealth && req.EhealthReferralNumber != null ? ReferralTypes.Ehealth : source == ReferralSources.Partner ? ReferralTypes.ExternalClinic : ReferralTypes.Internal,
             EhealthReferralNumber = req.EhealthReferralNumber, ReferrerOrganizationName = source == ReferralSources.Partner ? req.PartnerName ?? req.Department : null,
             ReferrerDoctorName = req.DoctorName, ReferrerNumber = req.ReferralNumber, OrderDatetime = req.ReceivedAt
@@ -237,9 +257,10 @@ public sealed class MisReferralService
         var noEq = order.Tests.Where(t => t.RoutingStatus == RoutingStatuses.NoEquipment).Select(t => t.TestCode).ToList();
         if (noEq.Count > 0) warnings.Add($"Без обладнання: {string.Join(", ", noEq)} — send-out, ручне виконання або відхилення з причиною (FR-PKG-006)");
         if (!propose && !needsSelection) Emit(order, MisEvents.Received, new { order.OrderNumber });
+        foreach (var p in _db.ChangeTracker.Entries<LabInterventionMapProposal>().Where(e => e.State == EntityState.Added).Select(e => e.Entity).Where(p => p.OrderId == null)) p.OrderId = order.Id;
         _audit.Log("MIS_REFERRAL", "lab_order", order.Id, null, new { req.MisReferralId, req.Context, source, req.Package?.Code, items = req.Items.Select(i => i.InterventionCode) });
         await _db.SaveChangesAsync();
-        return await GetAsync(order.Id, warnings);
+        return await GetAsync(order.Id, warnings, duplicates);
     }
 
     private void Emit(LabOrder order, string ev, object? payload) => _db.MisEvents.Add(new LabMisEventLog
@@ -260,7 +281,7 @@ public sealed class MisReferralService
         return await _orders.LoadAsync(id);
     }
 
-    public async Task<object> GetAsync(string idOrMisId, List<string>? warnings = null)
+    public async Task<object> GetAsync(string idOrMisId, List<string>? warnings = null, List<MisDuplicate>? duplicates = null)
     {
         var o = await LoadAsync(idOrMisId);
         var positions = await _routing.PositionsAsync(o.Tests);
@@ -282,6 +303,7 @@ public sealed class MisReferralService
                 autoAdded = i.Indicators.Where(x => x.IsAutoAdded).Select(x => x.TestCode)
             }),
             warnings = warnings ?? new List<string>(),
+            duplicates = duplicates ?? new List<MisDuplicate>(),
             events = await _db.MisEvents.AsNoTracking().Where(e => e.OrderId == o.Id).OrderBy(e => e.At).Select(e => new { e.Event, e.At, e.Status }).ToListAsync()
         };
     }

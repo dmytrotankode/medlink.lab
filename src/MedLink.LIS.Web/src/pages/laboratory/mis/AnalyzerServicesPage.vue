@@ -10,6 +10,8 @@
       <q-tab data-guide-id="anservices-tab-matrix" name="matrix" icon="grid_on" label="Матриця" />
       <q-tab data-guide-id="anservices-tab-interventions" name="interventions" icon="fas fa-book-medical" :label="`Інтервенції ЄСОЗ (${interventions.total || 0})`" />
       <q-tab data-guide-id="anservices-tab-pk" name="packages" icon="inventory_2" :label="`Пакети (${packages.length})`" />
+      <q-tab data-guide-id="anservices-tab-coverage" name="coverage" icon="fact_check" label="Покриття" />
+      <q-tab data-guide-id="anservices-tab-proposals" name="proposals" icon="rule" :label="`Задачі співставлення (${proposals.open || 0})`" />
     </q-tabs>
 
     <div v-show="tab === 'matrix'" class="medlink-card q-pa-sm">
@@ -69,6 +71,7 @@
         </template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right">
+            <q-btn data-guide-id="anservices-map-btn" v-if="canMap" flat dense size="sm" color="primary" icon="link" :label="props.row.mapId ? 'Змінити' : 'Співставити'" @click="openMap(props.row)" />
             <q-btn data-guide-id="anservices-card-btn" v-if="props.row.mapId && !props.row.isPathology" flat dense size="sm" color="primary" icon="open_in_new" label="Картка" @click="openCard(props.row.code)" />
           </q-td>
         </template>
@@ -94,6 +97,62 @@
         </q-card>
       </div>
     </div>
+
+    <div v-show="tab === 'coverage'" class="medlink-card q-pa-sm" data-testid="coveragePanel">
+      <div class="row items-center q-mb-sm">
+        <span class="text-subtitle2">Покриття словника інтервенцій</span>
+        <q-space />
+        <q-btn data-guide-id="anservices-coverage-csv" flat dense color="primary" icon="download" label="Експорт у CSV" @click="exportCoverageCsv" />
+      </div>
+      <div class="row q-gutter-sm q-mb-sm">
+        <q-badge v-for="(n, k) in coverage.byReadiness || {}" :key="k" :color="readinessColor(k)" :label="`${readinessText(k)}: ${n}`" />
+      </div>
+      <div v-for="sec in coverageSections" :key="sec.key" class="q-mb-md">
+        <div class="text-weight-bold">{{ sec.title }} ({{ (coverage[sec.key] || []).length }})</div>
+        <div v-if="!(coverage[sec.key] || []).length" class="text-caption text-grey-7">Немає</div>
+        <q-list dense v-else>
+          <q-item v-for="r in coverage[sec.key]" :key="r.code || r.id"><q-item-section><q-item-label>{{ r.code }} · {{ r.name }}</q-item-label></q-item-section></q-item>
+        </q-list>
+      </div>
+    </div>
+
+    <div v-show="tab === 'proposals'" class="medlink-card q-pa-sm" data-testid="proposalsPanel">
+      <q-table :data="proposals.items || []" :columns="propColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 20 }" no-data-label="Відкритих задач немає">
+        <template v-slot:body-cell-actions="props">
+          <q-td :props="props" class="text-right">
+            <q-btn data-guide-id="anservices-proposal-accept" flat dense size="sm" color="positive" icon="check" label="Прийняти" :disable="!canMap || !props.row.profileId" @click="acceptProposal(props.row)" />
+            <q-btn data-guide-id="anservices-proposal-reject" flat dense size="sm" color="negative" icon="close" label="Відхилити" :disable="!canMap" @click="rejectProposal(props.row)" />
+          </q-td>
+        </template>
+      </q-table>
+    </div>
+
+    <!-- Співставлення інтервенції з послугою ЛІС -->
+    <q-dialog v-model="mapOpen">
+      <q-card v-if="mapRow" style="width: 640px; max-width: 96vw" data-testid="mapDialog">
+        <q-card-section>
+          <div class="text-subtitle1 text-weight-bold">{{ mapRow.code }} · {{ mapRow.name }}</div>
+          <div class="text-caption text-grey-7">Оберіть послугу ЛІС (підказка за кодом НК 025, LOINC і назвою)</div>
+        </q-card-section>
+        <q-card-section class="q-pt-none">
+          <q-list dense bordered separator>
+            <q-item v-for="s in suggestions" :key="s.code" clickable :active="mapProfileId === s.id" @click="mapProfileId = s.id">
+              <q-item-section><q-item-label>{{ s.code }} · {{ s.name }}</q-item-label><q-item-label caption>{{ (s.reasons || []).join('; ') }}</q-item-label></q-item-section>
+              <q-item-section side><q-badge color="primary" :label="s.score" /></q-item-section>
+            </q-item>
+            <q-item v-if="!suggestions.length"><q-item-section class="text-grey-7">Підказок немає — оберіть послугу зі списку</q-item-section></q-item>
+          </q-list>
+          <q-select v-model="mapProfileId" class="q-mt-sm" dense outlined emit-value map-options clearable label="Послуга ЛІС" :options="profileOptions" />
+          <q-select v-model="mapMode" class="q-mt-sm" data-guide-id="anservices-map-mode" dense outlined emit-value map-options label="Режим вибору показників" :options="modeOptions" />
+          <q-banner v-for="(w, i) in mapWarnings" :key="i" dense class="bg-orange-1 text-orange-10 q-mt-sm">{{ w }}</q-banner>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Закрити" v-close-popup />
+          <q-btn v-if="mapRow.mapId" :disable="!canMap" flat color="negative" label="Видалити співставлення" @click="removeMap" />
+          <q-btn unelevated color="primary" icon="save" label="Зберегти" data-guide-id="anservices-map-save" :disable="!canMap || !mapProfileId" @click="saveMap" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <q-dialog v-model="cardOpen" maximized-on-mobile>
       <q-card v-if="card" style="width: 1100px; max-width: 96vw" data-testid="serviceCard">
@@ -151,6 +210,7 @@
 
 <script>
 import apiMixin from '../../../mixins/apiMixin';
+import { allows } from '../../../utils/resultRules';
 
 const READINESS = { READY: ['Готово', 'positive'], PARTIAL: ['Частково', 'orange-7'], NO_EQUIPMENT: ['Немає обладнання', 'negative'], UNMAPPED: ['Не співставлено', 'grey-6'] };
 
@@ -159,8 +219,16 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      tab: 'matrix', matrix: { analyzers: [], rows: [] }, interventions: {}, packages: [], ivSearch: '', ivStatus: null,
+      tab: 'matrix', coverage: {}, proposals: {}, mapOpen: false, mapRow: null, suggestions: [], mapProfileId: null, mapMode: 'SELECTABLE', mapWarnings: [], profileOptions: [], matrix: { analyzers: [], rows: [] }, interventions: {}, packages: [], ivSearch: '', ivStatus: null,
       cardOpen: false, card: null, cardKey: null, cardMode: null, cardAnalyzers: [], cardIndicators: [],
+      coverageSections: [{ key: 'unmapped', title: 'Не співставлено' }, { key: 'noEquipment', title: 'Немає обладнання' }, { key: 'partial', title: 'Частково' }, { key: 'analyzersWithoutInterventions', title: 'Прилади без інтервенцій' }],
+      propColumns: [
+        { name: 'code', label: 'Інтервенція', field: r => `${r.interventionCode} ${r.interventionName || ''}`, align: 'left' },
+        { name: 'profile', label: 'Обрана послуга', field: r => r.profileName || '—', align: 'left' },
+        { name: 'order', label: 'Замовлення', field: r => r.orderNumber || '', align: 'left' },
+        { name: 'at', label: 'Запропоновано', field: r => this.$options.filters.datetime(r.proposedAt), align: 'left' },
+        { name: 'actions', label: '', field: 'id' }
+      ],
       readinessOptions: Object.keys(READINESS).map(k => ({ value: k, label: READINESS[k][0] })),
       modeOptions: [{ value: 'FIXED', label: 'Фіксований склад' }, { value: 'SELECTABLE', label: 'За вибором (обов’язкові + на вибір)' }, { value: 'SELECTABLE_ANY', label: 'За вибором (хоча б один)' }],
       ivColumns: [
@@ -179,6 +247,10 @@ export default {
     this.load();
     if (this.$route.query.service) this.openCard(this.$route.query.service);
   },
+  computed: {
+    /** Співставлення інтервенцій і задачі співставлення — право InterventionMapEdit */
+    canMap () { return allows(this.$store.state.context.rights, 'InterventionMapEdit'); }
+  },
   methods: {
     readinessText (s) { return (READINESS[s] || [s])[0]; },
     readinessColor (s) { return (READINESS[s] || [s, 'grey-6'])[1]; },
@@ -189,7 +261,49 @@ export default {
         const [m, p] = await Promise.all([this.$api.serviceMatrix(), this.$api.misPackages()]);
         this.matrix = m; this.packages = p;
       });
-      this.loadInterventions();
+      this.loadInterventions(); this.loadCoverage();
+    },
+    async loadCoverage () {
+      const c = await this.callApi(() => this.$api.interventionCoverage(), { silent: true });
+      const p = await this.callApi(() => this.$api.interventionProposals('OPEN'), { silent: true });
+      if (c) this.coverage = c;
+      if (p) this.proposals = p;
+    },
+    async openMap (row) {
+      this.mapRow = row; this.mapWarnings = []; this.mapProfileId = row.profileId || null; this.mapMode = row.mode || 'SELECTABLE';
+      this.suggestions = (await this.callApi(() => this.$api.interventionSuggest(row.id), { silent: true })) || [];
+      if (!this.profileOptions.length) {
+        const rows = (await this.callApi(() => this.$api.dictList('profiles'), { silent: true })) || [];
+        this.profileOptions = (rows.items || rows).map(p => ({ value: p.id, label: `${p.code} · ${p.name}` }));
+      }
+      this.mapOpen = true;
+    },
+    async saveMap () {
+      const r = await this.callApi(() => this.$api.saveInterventionMap(this.mapRow.mapId, { interventionId: this.mapRow.id, profileId: this.mapProfileId, indicatorSelectionMode: this.mapMode }), { success: 'Співставлення збережено' });
+      if (!r) return;
+      this.mapWarnings = r.warnings || [];
+      if (!this.mapWarnings.length) this.mapOpen = false;
+      this.load();
+    },
+    async removeMap () {
+      await this.callApi(() => this.$api.deleteInterventionMap(this.mapRow.mapId), { success: 'Співставлення видалено' });
+      this.mapOpen = false; this.load();
+    },
+    acceptProposal (row) {
+      this.$q.dialog({ title: 'Прийняти пропозицію?', message: `Інтервенцію ${row.interventionCode} буде співставлено з послугою ${row.profileName}.`, cancel: 'Скасувати', ok: 'Прийняти' })
+        .onOk(async () => { if (await this.callApi(() => this.$api.acceptInterventionProposal(row.id), { success: 'Співставлення створено' })) this.load(); });
+    },
+    rejectProposal (row) {
+      this.$q.dialog({ title: 'Відхилити пропозицію', message: 'Причина відхилення', prompt: { model: '', type: 'text' }, cancel: 'Скасувати', ok: 'Відхилити' })
+        .onOk(async reason => { if (await this.callApi(() => this.$api.rejectInterventionProposal(row.id, reason), { success: 'Пропозицію відхилено' })) this.load(); });
+    },
+    async exportCoverageCsv () {
+      try {
+        const blob = await this.$api.interventionCoverageCsv();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'intervention-coverage.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      } catch (e) { this.notifyError(e); }
     },
     async exportCsv () {
       try {
@@ -209,7 +323,7 @@ export default {
     },
     async sync () {
       const r = await this.callApi(() => this.$api.syncInterventions());
-      if (r) { this.$q.notify({ type: 'positive', message: `Довідник оновлено: ${r.synced} записів` }); this.loadInterventions(); }
+      if (r) { this.$q.notify({ type: 'positive', message: `Довідник оновлено (${r.source}): ${r.synced} записів, нових ${r.added}, вимкнено ${r.deactivated}` }); this.loadInterventions(); this.loadCoverage(); }
     },
     async openCard (key) {
       const c = await this.callApi(() => this.$api.analyzerServiceCard(key));

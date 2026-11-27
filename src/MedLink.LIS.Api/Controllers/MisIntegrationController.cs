@@ -15,9 +15,16 @@ public sealed class InterventionsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.MisCatalogRead))]
     public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? status) => Ok(await _svc.InterventionsAsync(search, status));
 
+    /// <summary>Оновлення словника з каталогу послуг MedLink (FR-MIS-002…006). Каталог недоступний — 503 з посиланням на запис журналу обміну.</summary>
     [HttpPost("interventions/sync")]
     [OperationRight(nameof(ApplicationOperations.InterventionsSync))]
-    public async Task<IActionResult> Sync() => Ok(await _svc.SyncAsync());
+    public async Task<IActionResult> Sync()
+    {
+        var res = await _svc.SyncAsync();
+        if (res is MisCatalogService.InterventionSyncFailure f)
+            return StatusCode(503, new { title = "Каталог послуг МІС недоступний", status = 503, detail = f.Error, code = "intervention-source-unavailable", exchangeLogId = f.ExchangeLogId });
+        return Ok(res);
+    }
 
     [HttpGet("intervention-map")]
     [OperationRight(nameof(ApplicationOperations.MisCatalogRead))]
@@ -30,6 +37,24 @@ public sealed class InterventionsController : LisControllerBase
     [HttpGet("intervention-map/coverage")]
     [OperationRight(nameof(ApplicationOperations.MisCatalogRead))]
     public async Task<IActionResult> Coverage() => Ok(await _svc.CoverageAsync());
+
+    /// <summary>Звіт покриття у CSV (FR-MIS-016): не співставлені, без обладнання, частково, прилади без інтервенції.</summary>
+    [HttpGet("intervention-map/coverage/export")]
+    [OperationRight(nameof(ApplicationOperations.MisCatalogRead))]
+    public async Task<IActionResult> CoverageExport() => File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(await _svc.CoverageCsvAsync())).ToArray(), "text/csv; charset=utf-8", "intervention-coverage.csv");
+
+    /// <summary>Задачі LAB_ADMIN «Співставити інтервенцію» з пропозиціями реєстратора (FR-MIS-023). status: OPEN (типово) | ACCEPTED | REJECTED | ALL.</summary>
+    [HttpGet("intervention-map/proposals")]
+    [OperationRight(nameof(ApplicationOperations.MisCatalogRead))]
+    public async Task<IActionResult> Proposals([FromQuery] string? status) => Ok(await _svc.ProposalsAsync(status));
+
+    [HttpPost("intervention-map/proposals/{id}/accept")]
+    [OperationRight(nameof(ApplicationOperations.InterventionMapEdit))]
+    public async Task<IActionResult> AcceptProposal(string id, [FromBody] ProposalDecision? body) => Ok(await _svc.AcceptProposalAsync(id, body ?? new()));
+
+    [HttpPost("intervention-map/proposals/{id}/reject")]
+    [OperationRight(nameof(ApplicationOperations.InterventionMapEdit))]
+    public async Task<IActionResult> RejectProposal(string id, [FromBody] ReasonBody? body) => Ok(await _svc.RejectProposalAsync(id, body?.Reason));
 
     [HttpGet("intervention-map/{id}")]
     [OperationRight(nameof(ApplicationOperations.MisCatalogRead))]
@@ -105,10 +130,18 @@ public sealed class MisController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.MisServiceCatalogRead))]
     public async Task<IActionResult> Packages() => Ok(await _catalog.PackagesAsync());
 
+    /// <summary>Вікно «Показники послуги» (FR-MIS-030…034): показники з замками/типовим набором, автододані складові, пробірки, орієнтовна вартість, підготовка.</summary>
+    [HttpPost("mis/catalog/selection-preview")]
+    [OperationRight(nameof(ApplicationOperations.MisServiceCatalogRead))]
+    public async Task<IActionResult> SelectionPreview([FromBody] SelectionPreviewRequest req) => Ok(await _catalog.SelectionPreviewAsync(req));
+
     [HttpPost("mis/referrals")]
     [OperationRight(nameof(ApplicationOperations.MisReferralCreate))]
-    public async Task<IActionResult> Create([FromBody] MisReferralRequest req, [FromServices] PathologyService pathology)
+    public async Task<IActionResult> Create([FromBody] MisReferralRequest req, [FromServices] PathologyService pathology, [FromServices] IConfiguration cfg)
     {
+        // FR-MIS-028: планове/повторюване призначення — розклад і окреме замовлення на кожне виконання
+        if (req.Schedule != null && !string.Equals(req.Type, "PATHOLOGY", StringComparison.OrdinalIgnoreCase))
+            return StatusCode(201, await _referrals.CreateScheduledAsync(req, cfg.GetValue<int?>("Lab:Mis:ScheduleLeadHours") ?? 24));
         if (!string.Equals(req.Type, "PATHOLOGY", StringComparison.OrdinalIgnoreCase)) return StatusCode(201, await _referrals.CreateAsync(req));
         var p = req.Pathology ?? throw Infrastructure.ValidationException.Field("pathology", "Для type=PATHOLOGY потрібен блок pathology");
         if (string.IsNullOrWhiteSpace(p.PatientId)) p.PatientId = req.PatientId;
@@ -136,6 +169,29 @@ public sealed class MisController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.MisReferralIndicatorsSet))]
     public async Task<IActionResult> Indicators(string id, string itemId, [FromBody] ItemIndicatorsRequest req) => Ok(await _referrals.SetIndicatorsAsync(id, itemId, req));
 
+    /// <summary>Ручний вибір послуги ЛІС для неспівставленої позиції (FR-MIS-023): тести позиції + пропозиція мапінгу в задачу LAB_ADMIN.</summary>
+    [HttpPut("mis/referrals/{id}/items/{itemId}/service")]
+    [OperationRight(nameof(ApplicationOperations.MisReferralIndicatorsSet))]
+    public async Task<IActionResult> ItemService(string id, string itemId, [FromBody] ItemServiceRequest req) => Ok(await _referrals.SetServiceAsync(id, itemId, req));
+
+    /// <summary>Розклади планових/повторюваних призначень (FR-MIS-028): status=ACTIVE|DONE|CANCELLED.</summary>
+    [HttpGet("mis/schedules")]
+    [OperationRight(nameof(ApplicationOperations.MisReferralsRead))]
+    public async Task<IActionResult> Schedules([FromQuery] string? status, [FromQuery] string? patientId) => Ok(await _referrals.SchedulesAsync(status, patientId));
+
+    [HttpGet("mis/schedules/{id}")]
+    [OperationRight(nameof(ApplicationOperations.MisReferralsRead))]
+    public async Task<IActionResult> Schedule(string id) => Ok(await _referrals.ScheduleAsync(id));
+
+    [HttpPost("mis/schedules/{id}/cancel")]
+    [OperationRight(nameof(ApplicationOperations.MisReferralCancel))]
+    public async Task<IActionResult> CancelSchedule(string id, [FromBody] ScheduleCancelBody? body) => Ok(await _referrals.CancelScheduleAsync(id, body?.Reason, body?.CancelOrders ?? true));
+
+    /// <summary>Критичні значення стаціонарних пацієнтів для черги відділення (FR-MIS-027).</summary>
+    [HttpGet("mis/department-criticals")]
+    [OperationRight(nameof(ApplicationOperations.MisReferralsRead))]
+    public async Task<IActionResult> DepartmentCriticals([FromQuery] string? department, [FromQuery] int hours = 72) => Ok(await _referrals.DepartmentCriticalsAsync(department, hours));
+
     [HttpGet("distribution/inbox")]
     [OperationRight(nameof(ApplicationOperations.DistributionRead))]
     public async Task<IActionResult> Inbox([FromQuery] string? state, [FromQuery] string? source) => Ok(await _referrals.InboxAsync(state, source));
@@ -160,6 +216,13 @@ public sealed class MisController : LisControllerBase
 public sealed class ReasonBody
 {
     public string? Reason { get; set; }
+}
+
+public sealed class ScheduleCancelBody
+{
+    public string? Reason { get; set; }
+    /// <summary>Скасувати й уже створені замовлення, робота за якими не почалась (типово так).</summary>
+    public bool CancelOrders { get; set; } = true;
 }
 
 public sealed class RoutingPreviewRequest
@@ -220,6 +283,21 @@ public sealed class RoutingController : LisControllerBase
         var t = await _routing.ReassignAsync(id, req.AnalyzerId, req.Reason);
         await _db.SaveChangesAsync();
         return Ok(new { orderTestId = t.Id, t.TestCode, analyzerId = t.AssignedAnalyzerId, t.RoutedBy, t.RoutingStatus });
+    }
+
+    /// <summary>Прилади без зв'язку понад поріг і їхні черги — пропозиція переназначити (FR-RTE-010).</summary>
+    [HttpGet("routing/offline")]
+    [OperationRight(nameof(ApplicationOperations.RoutingRead))]
+    public async Task<IActionResult> Offline() => Ok(await _routing.OfflineProposalsAsync());
+
+    /// <summary>Переназначити черги всіх приладів без зв'язку на online-кандидатів (FR-RTE-010) рішенням лаборанта.</summary>
+    [HttpPost("routing/offline/run")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzerQueueReroute))]
+    public async Task<IActionResult> OfflineRun()
+    {
+        var (moved, analyzers, _) = await _routing.AutoRerouteOfflineAsync(force: true);
+        await _db.SaveChangesAsync();
+        return Ok(new { moved, analyzers });
     }
 
     [HttpPost("analyzers/{id}/reroute")]

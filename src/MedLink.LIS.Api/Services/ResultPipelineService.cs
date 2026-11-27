@@ -322,6 +322,8 @@ public sealed partial class ResultPipelineService
             test.Status = ResultFlags.IsCritical(flag) || delta.IsAlert || implausible != null || calibWarning != null ? OrderTestStatuses.NeedsReview : OrderTestStatuses.Resulted;
         }
         test.RejectReason = null;
+        // FR-MIS-027: критичне значення стаціонарного пацієнта з направлення МІС — подія CRITICAL_RESULT для черги відділення МІС
+        if (autoFactor == null) MisReferralService.EmitCritical(_db, order, test, flag);
         if (autoFactor == null && entry.AcceptAttemptId == null) test.DilutionFactor = null;
         if (analyzerId != null) test.AssignedAnalyzerId = analyzerId;
 

@@ -115,6 +115,8 @@ builder.Services.AddScoped<CalibrationService>();
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CriticalAlertEngine>();
 builder.Services.AddHostedService<CriticalAlertWorker>();
+builder.Services.AddSingleton<MisJobsEngine>();
+builder.Services.AddHostedService<MisJobsWorker>(); // словник інтервенцій за розкладом, автопереназначення офлайн, розклади призначень МІС
 builder.Services.AddScoped<CriticalAlertService>();
 builder.Services.AddScoped<QualityRegistryService>();
 builder.Services.AddScoped<PatientMergeService>();
@@ -168,6 +170,7 @@ builder.Services.AddScoped<OrderMatrixService>();
 builder.Services.AddScoped<OrderConsentService>(); // згоди пацієнта на передачу даних (FR-REF-005)
 builder.Services.AddScoped<RoutingService>();
 builder.Services.AddScoped<MisCatalogService>();
+builder.Services.AddSingleton<IInterventionCatalogSource, LisInterventionCatalogSource>(); // словник інтервенцій з каталогу MedLink у схемі ЛІС (FR-MIS-002)
 builder.Services.AddScoped<MisReferralService>();
 builder.Services.AddScoped<PathologyService>();
 builder.Services.AddScoped<PathologyExtService>();

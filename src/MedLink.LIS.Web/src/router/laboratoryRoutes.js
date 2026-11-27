@@ -73,6 +73,7 @@ export default [
       // ----- Інтеграції -----
       lab('analyzers', 'lab-analyzers', 'Аналізатори та коннектори', () => import('pages/laboratory/analyzers/AnalyzersPage.vue')),
       lab('analyzer-services', 'lab-analyzer-services', 'Послуги ЄСОЗ та аналізатори', () => import('pages/laboratory/mis/AnalyzerServicesPage.vue')),
+      lab('mis-operations', 'lab-mis-operations', 'Операції МІС', () => import('pages/laboratory/mis/MisOperationsPage.vue')),
       lab('analyzers/messages', 'lab-analyzer-messages', 'Журнал обміну з аналізаторами', () => import('pages/laboratory/analyzers/AnalyzerMessages.vue')),
       lab('import', 'lab-import', 'Імпорт результатів', () => import('pages/laboratory/ImportResults.vue')),
 

@@ -70,6 +70,10 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/interventions", "POST api/v1/lab/interventions/sync", "GET api/v1/lab/intervention-map", "GET api/v1/lab/intervention-map/suggest", "GET api/v1/lab/intervention-map/coverage", "GET api/v1/lab/intervention-map/{id}", "POST api/v1/lab/intervention-map", "PUT api/v1/lab/intervention-map/{id}", "DELETE api/v1/lab/intervention-map/{id}",
         "GET api/v1/lab/analyzers/{id}/services", "PUT api/v1/lab/analyzers/{id}/services", "POST api/v1/lab/analyzers/{id}/services/prefill", "GET api/v1/lab/analyzer-services/matrix", "GET api/v1/lab/analyzer-services/export", "POST api/v1/lab/analyzer-services/import", "GET api/v1/lab/analyzer-services/{key}", "PUT api/v1/lab/analyzer-services/{key}", "GET api/v1/lab/mis/catalog", "GET api/v1/lab/mis/catalog/packages",
         "POST api/v1/lab/mis/referrals", "GET api/v1/lab/mis/referrals", "GET api/v1/lab/mis/referrals/{id}", "POST api/v1/lab/mis/referrals/{id}/cancel", "PUT api/v1/lab/mis/referrals/{id}/items/{itemId}/indicators",
+        // Потік mis: задачі співставлення, покриття CSV, вікно «Показники послуги», розклади призначень, критичні відділення, прилади без зв'язку.
+        "GET api/v1/lab/intervention-map/coverage/export", "GET api/v1/lab/intervention-map/proposals", "POST api/v1/lab/intervention-map/proposals/{id}/accept", "POST api/v1/lab/intervention-map/proposals/{id}/reject",
+        "POST api/v1/lab/mis/catalog/selection-preview", "PUT api/v1/lab/mis/referrals/{id}/items/{itemId}/service", "GET api/v1/lab/mis/schedules", "GET api/v1/lab/mis/schedules/{id}", "POST api/v1/lab/mis/schedules/{id}/cancel",
+        "GET api/v1/lab/mis/department-criticals", "GET api/v1/lab/routing/offline", "POST api/v1/lab/routing/offline/run",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
         "GET api/v1/lab/order-tests/{id}/analyzer-candidates", "POST api/v1/lab/orders/{id}/reroute", "POST api/v1/lab/routing/preview", "GET api/v1/lab/routing/log", "GET api/v1/lab/analyzers/{id}/queue", "PUT api/v1/lab/order-tests/{id}/analyzer", "POST api/v1/lab/analyzers/{id}/reroute",
         "GET api/v1/lab/mis-events", "GET api/v1/lab/mis-events/status", "POST api/v1/lab/mis-events/{id}/retry",
@@ -250,6 +254,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["packages/{packageId}"] = "SELECT id FROM lab_price_package WHERE tenant_id = @a",
         ["mis/referrals/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["referrals/{id}/items/{itemId}"] = "SELECT id FROM lab_order_item WHERE tenant_id = @a",
+        ["intervention-map/proposals/{id}"] = "SELECT id FROM lab_intervention_map_proposal WHERE tenant_id = @a",
+        ["mis/schedules/{id}"] = "SELECT id FROM lab_mis_referral_schedule WHERE tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
         ["rooms/{id}"] = "SELECT id FROM lab_queue_room WHERE tenant_id = @a",
@@ -632,6 +638,13 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 var intervention = new LabEhealthIntervention { Code = "ISO-IV-1", Name = "Ізоляція, інтервенція", Category = "laboratory_procedure" };
                 db.Interventions.Add(intervention);
                 db.InterventionMaps.Add(new LabInterventionMap { InterventionId = intervention.Id, ProfileId = await db.Profiles.Select(x => x.Id).FirstAsync(), IndicatorSelectionMode = SelectionModes.Selectable });
+            }
+            if (!await db.InterventionMapProposals.AnyAsync()) db.InterventionMapProposals.Add(new LabInterventionMapProposal { InterventionCode = "ISO-IV-P", InterventionName = "Ізоляція, задача співставлення" });
+            if (!await db.MisSchedules.AnyAsync())
+            {
+                var schedule = new LabMisReferralSchedule { MisReferralId = Guid.NewGuid().ToString(), ReferralNumber = "ISO-SCH", PatientId = await db.Patients.Select(x => x.Id).FirstAsync(), FirstAt = DateTime.UtcNow.AddDays(30), Count = 1 };
+                schedule.Occurrences.Add(new LabMisReferralOccurrence { ScheduleId = schedule.Id, No = 1, PlannedAt = schedule.FirstAt });
+                db.MisSchedules.Add(schedule);
             }
             await db.SaveChangesAsync();
         });

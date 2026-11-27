@@ -56,15 +56,19 @@ public sealed class IndicatorFlags
     public bool IsDefault { get; set; } = true;
 }
 
-public sealed class MisCatalogService
+public sealed partial class MisCatalogService
 {
     private readonly LisDbContext _db;
     private readonly IAuditService _audit;
     private readonly RoutingService _routing;
+    private readonly IInterventionCatalogSource _source;
+    private readonly TubePlanService _tubes;
+    private readonly BillingService _billing;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public MisCatalogService(LisDbContext db, IAuditService audit, RoutingService routing) { _db = db; _audit = audit; _routing = routing; }
+    public MisCatalogService(LisDbContext db, IAuditService audit, RoutingService routing, IInterventionCatalogSource source, TubePlanService tubes, BillingService billing)
+    { _db = db; _audit = audit; _routing = routing; _source = source; _tubes = tubes; _billing = billing; }
 
     public async Task<List<ServiceIndicator>> IndicatorsAsync(LabInterventionMap map)
     {
@@ -78,12 +82,14 @@ public sealed class MisCatalogService
         return tests.Select(t => new ServiceIndicator(t.Test!, t.IsRequired || map.IndicatorSelectionMode == SelectionModes.Fixed, t.IsDefault, t.DisplayOrder)).ToList();
     }
 
+    /// <summary>Готовність (FR-MIS-014): показник «покритий», якщо його виконує активний прилад або є маршрут send-out (розд. 20.3.3).
+    /// Жоден не покритий — NO_EQUIPMENT, частина — PARTIAL, усі — READY.</summary>
     public static string ComputeReadiness(LabInterventionMap? map, IReadOnlyList<ServiceIndicator> indicators, RoutingService.Snapshot s)
     {
         if (map == null || !map.IsActive) return Readiness.Unmapped;
         if (map.IsPathology) return Readiness.Ready;
         if (indicators.Count == 0) return Readiness.Unmapped;
-        var covered = indicators.Count(i => RoutingService.Candidates(s, i.Test.Code, map.ProfileId).Count > 0);
+        var covered = indicators.Count(i => RoutingService.Candidates(s, i.Test.Code, map.ProfileId).Count > 0 || s.SendOutTests.Contains(i.Test.Code));
         return covered == 0 ? Readiness.NoEquipment : covered == indicators.Count ? Readiness.Ready : Readiness.Partial;
     }
 
@@ -93,6 +99,7 @@ public sealed class MisCatalogService
         foreach (var map in await _db.InterventionMaps.ToListAsync())
             map.Readiness = ComputeReadiness(map, await IndicatorsAsync(map), s);
         await _db.SaveChangesAsync();
+        await PublishCatalogVersionAsync();
     }
 
     public async Task<object> InterventionsAsync(string? search, string? status)
@@ -111,24 +118,16 @@ public sealed class MisCatalogService
                 mapId = m?.Id, profileId = m?.ProfileId, profileCode = m?.Profile?.Code, profileName = m?.Profile?.Name, mode = m?.IndicatorSelectionMode,
                 isPathology = m?.IsPathology ?? false, readiness, readinessLabel = Readiness.Label(readiness)
             };
-        }).Where(r => string.IsNullOrWhiteSpace(status) || r.readiness == status.ToUpperInvariant()).ToList();
+        }).ToList();
+        // FR-MIS-005: лічильники — за всім результатом пошуку; фільтр MAPPED = будь-яка готовність, крім «Не співставлено», INACTIVE — вимкнені в каталозі
+        var summary = rows.GroupBy(r => r.readiness).ToDictionary(g => g.Key, g => g.Count());
+        var st = status?.Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(st)) rows = rows.Where(r => st == "MAPPED" ? r.readiness != Readiness.Unmapped : st == "INACTIVE" ? !r.IsActive : r.readiness == st).ToList();
         return new
         {
-            total = rows.Count, items = rows,
-            summary = rows.GroupBy(r => r.readiness).ToDictionary(g => g.Key, g => g.Count())
+            total = rows.Count, items = rows, summary,
+            mapped = summary.Where(kv => kv.Key != Readiness.Unmapped).Sum(kv => kv.Value)
         };
-    }
-
-    public async Task<object> SyncAsync()
-    {
-        var now = DateTime.UtcNow;
-        var list = await _db.Interventions.ToListAsync();
-        foreach (var i in list) i.SyncedOn = now;
-        await _db.SaveChangesAsync();
-        await RecomputeReadinessAsync();
-        _audit.Log("INTERVENTIONS_SYNC", "lab_ehealth_intervention", null, null, new { count = list.Count });
-        await _db.SaveChangesAsync();
-        return new { synced = list.Count, at = now, source = "MOCK" };
     }
 
     public async Task<object> MapsAsync() => (await _db.InterventionMaps.AsNoTracking().Include(m => m.Intervention).Include(m => m.Profile).Include(m => m.Tests).ThenInclude(t => t.Test)
@@ -174,10 +173,19 @@ public sealed class MisCatalogService
             var t = await _db.Tests.FirstOrDefaultAsync(x => x.Id == tid || x.Code == tid) ?? throw NotFoundException.For("Показник", tid);
             map.Tests.Add(new LabInterventionMapTest { MapId = map.Id, TestId = t.Id, IsDefault = true, IsRequired = req.IndicatorSelectionMode == SelectionModes.Fixed, DisplayOrder = ++n });
         }
-        map.Readiness = ComputeReadiness(map, await IndicatorsForAsync(map), await _routing.SnapshotAsync());
-        _audit.Log(id == null ? "CREATE" : "UPDATE", "lab_intervention_map", map.Id, before, req);
+        var snapshot = await _routing.SnapshotAsync();
+        var indicators = await IndicatorsForAsync(map);
+        map.Readiness = ComputeReadiness(map, indicators, snapshot);
+        // FR-MIS-015: перевірки співставлення — лише попередження, збереження не блокують
+        var warnings = await MapWarningsAsync(map, indicators, snapshot);
+        _audit.Log(id == null ? "CREATE" : "UPDATE", "lab_intervention_map", map.Id, before, new { req.ProfileId, req.IndicatorSelectionMode, req.TestIds, req.MinSelected, req.IsPathology, warnings });
         await _db.SaveChangesAsync();
-        return await MapAsync(map.Id);
+        await ResolveProposalsAsync(iv.Id, map.Id);
+        await PublishCatalogVersionAsync();
+        // Відповідь — картка співставлення (як і раніше) з доданим переліком попереджень
+        var dto = JsonSerializer.SerializeToNode(await MapAsync(map.Id), JsonDefaults.Options)!.AsObject();
+        dto["warnings"] = JsonSerializer.SerializeToNode(warnings, JsonDefaults.Options);
+        return dto;
     }
 
     private async Task<List<ServiceIndicator>> IndicatorsForAsync(LabInterventionMap map)
@@ -194,28 +202,7 @@ public sealed class MisCatalogService
         _db.InterventionMaps.Remove(map);
         _audit.Log("DELETE", "lab_intervention_map", id, new { map.InterventionId, map.ProfileId }, null);
         await _db.SaveChangesAsync();
-    }
-
-    public async Task<object> SuggestAsync(string interventionId)
-    {
-        var iv = await _db.Interventions.AsNoTracking().FirstOrDefaultAsync(i => i.Id == interventionId || i.Code == interventionId) ?? throw NotFoundException.For("Інтервенція", interventionId);
-        static HashSet<string> Words(string s) => s.ToLowerInvariant().Split(new[] { ' ', '(', ')', ',', ';', '.', '-', '/' }, StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 3).Select(w => w.Length > 6 ? w[..6] : w).ToHashSet();
-        var target = Words(iv.Name);
-        var profiles = await _db.Profiles.AsNoTracking().Where(p => p.IsActive).ToListAsync();
-        return profiles.Select(p => new { p.Id, p.Code, p.Name, score = Words(p.Name).Intersect(target).Count() }).Where(x => x.score > 0).OrderByDescending(x => x.score).Take(5);
-    }
-
-    public async Task<object> CoverageAsync()
-    {
-        var ivs = await _db.Interventions.AsNoTracking().ToListAsync();
-        var maps = await _db.InterventionMaps.AsNoTracking().Where(m => m.IsActive).ToListAsync();
-        var rows = ivs.Select(i => new { i.Code, i.Name, readiness = maps.FirstOrDefault(m => m.InterventionId == i.Id)?.Readiness ?? Readiness.Unmapped }).ToList();
-        return new
-        {
-            total = rows.Count,
-            byReadiness = rows.GroupBy(r => r.readiness).ToDictionary(g => g.Key, g => g.Count()),
-            problems = rows.Where(r => r.readiness != Readiness.Ready).OrderBy(r => r.readiness).ThenBy(r => r.Code)
-        };
+        await PublishCatalogVersionAsync();
     }
 
     public async Task<object> AnalyzerServicesAsync(string analyzerId)
@@ -403,12 +390,14 @@ public sealed class MisCatalogService
                 pm = new LabAnalyzerParameterMap { AnalyzerId = p.AnalyzerId, TestCode = p.TestCode, AnalyzerCode = p.AnalyzerCode.Trim() };
                 _db.AnalyzerParameters.Add(pm);
             }
+            if (_db.Entry(pm).State != EntityState.Added) _audit.Log("UPDATE", "lab_analyzer_parameter", pm.Id, new { pm.IsEnabled, pm.Priority }, new { p.IsEnabled, Priority = p.Priority ?? pm.Priority }); // FR-SVA-007
             pm.IsEnabled = p.IsEnabled; if (p.Priority.HasValue) pm.Priority = p.Priority;
         }
         if (!req.DryRun && mapRo != null && req.Mode != null)
         {
             if (!SelectionModes.All.Contains(req.Mode)) throw ValidationException.Field("mode", $"Режим: {string.Join(", ", SelectionModes.All)}");
             var map = await _db.InterventionMaps.FirstAsync(m => m.Id == mapRo.Id);
+            _audit.Log("UPDATE", "lab_intervention_map", map.Id, new { map.IndicatorSelectionMode }, new { IndicatorSelectionMode = req.Mode }); // FR-SVA-007
             map.IndicatorSelectionMode = req.Mode;
         }
         if (req.DryRun) return new { dryRun = true, affected };
@@ -468,7 +457,16 @@ public sealed class MisCatalogService
                 interventionCode = m.Intervention!.Code, name = m.Intervention.Name, mode = m.IndicatorSelectionMode, m.MinSelected, isPathology = m.IsPathology,
                 biomaterial = m.Profile?.DefaultBiomaterialTypeId is int b ? materials.GetValueOrDefault(b) : null, tube = m.Profile?.DefaultTubeTypeId is int tt ? tubes.GetValueOrDefault(tt) : null, fasting = m.Profile?.FastingRequired ?? false,
                 readiness = ComputeReadiness(m, ind, s),
-                indicators = ind.Select(i => new { code = i.Test.Code, name = i.Test.Name, unit = i.Test.Unit, isRequired = i.IsRequired, isDefault = i.IsDefault, performedInHouse = RoutingService.Candidates(s, i.Test.Code, m.ProfileId).Count > 0 })
+                // FR-MIS-014: лікарю в каталозі призначень пропонуються лише «Готово» і «Частково» (з попередженням)
+                orderable = ComputeReadiness(m, ind, s) is Readiness.Ready or Readiness.Partial,
+                showSelection = m.IndicatorSelectionMode != SelectionModes.Fixed, price = m.Profile?.Price,
+                indicators = ind.Select(i => new
+                {
+                    code = i.Test.Code, name = i.Test.Name, unit = i.Test.Unit, isRequired = i.IsRequired, isDefault = i.IsDefault,
+                    performedInHouse = RoutingService.Candidates(s, i.Test.Code, m.ProfileId).Count > 0, sendOut = s.SendOutTests.Contains(i.Test.Code),
+                    // FR-MIS-032, FR-SVA-012: складові розрахункового показника в межах послуги (МІС додає їх автоматично й не дає зняти)
+                    dependsOn = DependsOn(i, ind)
+                })
             });
         }
         var json = JsonSerializer.Serialize(services, Json);

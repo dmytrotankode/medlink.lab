@@ -27,6 +27,7 @@ export const ROUTE_OPERATIONS = {
   'lab-analyzer-messages': 'ResultsRead',
   'lab-audit': 'ReportsRead',
   'lab-analyzer-services': 'MisCatalogRead',
+  'lab-mis-operations': 'MisReferralsRead',
   'lab-incoming-referrals': 'DistributionRead',
   'lab-ehealth-callback': 'EhealthSessionCallback',
   'lab-ehealth': 'EhealthSubmissionsRead',

@@ -31,6 +31,8 @@ public sealed class RoutingService
         public Dictionary<string, int> Queue { get; init; } = new();
         public LabSettings Settings { get; init; } = new();
         public DateTime Now { get; init; } = DateTime.UtcNow;
+        /// <summary>Коди показників з активним маршрутом send-out до зовнішньої лабораторії (готовність FR-MIS-014, FR-SVA-008).</summary>
+        public HashSet<string> SendOutTests { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
         public bool IsLocked(string analyzerId, string testCode) => Lockouts.Contains((analyzerId, testCode)) || Lockouts.Contains((analyzerId, null));
 
@@ -50,6 +52,9 @@ public sealed class RoutingService
         var locks = await _db.Lockouts.AsNoTracking().Where(l => l.ResolvedAt == null).Select(l => new { l.AnalyzerId, l.TestCode }).ToListAsync();
         var queue = await _db.OrderTests.AsNoTracking().Where(t => t.AssignedAnalyzerId != null && QueueStatuses.Contains(t.Status))
             .GroupBy(t => t.AssignedAnalyzerId!).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
+        var sendOut = await _db.PerformerTests.AsNoTracking()
+            .Where(p => p.IsActive && p.Performer!.IsActive && p.Performer.Kind == PerformerKinds.External && p.Performer.RecordState != RecordStates.Deleted && p.Test != null)
+            .Select(p => p.Test!.Code).Distinct().ToListAsync();
         return new Snapshot
         {
             Analyzers = analyzers.ToDictionary(a => a.Id),
@@ -57,7 +62,8 @@ public sealed class RoutingService
             Services = services.GroupBy(s => (s.AnalyzerId, s.ProfileId)).ToDictionary(g => g.Key, g => g.First()),
             Lockouts = locks.Select(l => (l.AnalyzerId, l.TestCode)).ToHashSet(),
             Queue = queue,
-            Settings = await _db.Settings.AsNoTracking().FirstOrDefaultAsync() ?? new LabSettings()
+            Settings = await _db.Settings.AsNoTracking().FirstOrDefaultAsync() ?? new LabSettings(),
+            SendOutTests = sendOut.ToHashSet(StringComparer.OrdinalIgnoreCase)
         };
     }
 
@@ -271,6 +277,46 @@ public sealed class RoutingService
             moved++;
         }
         return new { affected = affected.Count, moved, stuck };
+    }
+
+    /// <summary>
+    /// Тривала відсутність зв'язку (FR-RTE-010): прилади без heartbeat довше за lab_settings.reroute_on_offline_minutes і кількість тестів у їхніх чергах,
+    /// які можна переназначити на online-кандидатів (пропозиція лаборанту).
+    /// </summary>
+    public async Task<object> OfflineProposalsAsync()
+    {
+        var s = await SnapshotAsync();
+        var rows = new List<object>();
+        foreach (var a in s.Analyzers.Values.Where(s.IsLongOffline).OrderBy(a => a.Name))
+        {
+            var affected = await AffectedAsync(a.Id);
+            var movable = affected.Count(t => Candidates(s, t.TestCode, t.ProfileId).Any(c => c.AnalyzerId != a.Id && c.Available && c.Online));
+            rows.Add(new { analyzerId = a.Id, name = a.Name, offlineSince = a.OfflineSince, offlineMinutes = (int)(s.Now - a.OfflineSince!.Value).TotalMinutes, queued = affected.Count, movable });
+        }
+        return new { thresholdMinutes = s.Settings.RerouteOnOfflineMinutes, autoReroute = s.Settings.AutoRerouteOffline, analyzers = rows };
+    }
+
+    /// <summary>
+    /// Переназначення черг приладів без зв'язку (FR-RTE-010) лише на online-кандидатів. Автоматично (фонова служба) — тільки при
+    /// lab_settings.auto_reroute_offline=true; вручну (force) — рішенням лаборанта. Кожне переміщення — у журналі маршрутизації.
+    /// Повертає загальну кількість переміщених тестів і деталі по приладах.
+    /// </summary>
+    public async Task<(int Moved, List<object> Analyzers, bool Enabled)> AutoRerouteOfflineAsync(bool force)
+    {
+        var s = await SnapshotAsync();
+        var done = new List<object>();
+        if (!force && !s.Settings.AutoRerouteOffline) return (0, done, false);
+        var total = 0;
+        foreach (var a in s.Analyzers.Values.Where(s.IsLongOffline).OrderBy(a => a.Name).ToList())
+        {
+            if ((await AffectedAsync(a.Id)).Count == 0) continue;
+            var res = await RerouteFromAsync(a.Id, null, $"Прилад без зв'язку понад {s.Settings.RerouteOnOfflineMinutes} хв (FR-RTE-010)", onlineOnly: true);
+            var moved = (int)res.GetType().GetProperty("moved")!.GetValue(res)!;
+            total += moved;
+            _audit.Log(force ? "REROUTE_OFFLINE" : "AUTO_REROUTE_OFFLINE", "lab_analyzer", a.Id, null, res);
+            done.Add(new { analyzerId = a.Id, name = a.Name, result = res });
+        }
+        return (total, done, true);
     }
 
     public async Task<object> QueueAsync(string analyzerId)

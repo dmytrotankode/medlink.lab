@@ -5919,6 +5919,122 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_intervention_map");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabInterventionMapProposal", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("InterventionCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("intervention_code");
+
+                    b.Property<string>("InterventionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("intervention_id");
+
+                    b.Property<string>("InterventionName")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("intervention_name");
+
+                    b.Property<string>("MapId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("map_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrderId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("OrderItemId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("order_item_id");
+
+                    b.Property<string>("ProfileId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("profile_id");
+
+                    b.Property<DateTime>("ProposedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("proposed_at");
+
+                    b.Property<string>("ProposedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("proposed_by_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<string>("ResolvedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("resolved_by_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TestCodesJson")
+                        .HasColumnType("text")
+                        .HasColumnName("test_codes_json");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_intervention_map_proposal");
+
+                    b.HasIndex("ProfileId")
+                        .HasDatabaseName("ix_lab_intervention_map_proposal_profile_id");
+
+                    b.HasIndex("TenantId", "Status", "InterventionCode")
+                        .HasDatabaseName("ix_lab_intervention_map_proposal_tenant_id_status_intervention_code");
+
+                    b.ToTable("lab_intervention_map_proposal");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabInterventionMapTest", b =>
                 {
                     b.Property<string>("Id")
@@ -6418,6 +6534,199 @@ namespace MedLink.LIS.Api.Migrations
                         .HasDatabaseName("ix_lab_mis_event_log_tenant_id_status_next_attempt_at");
 
                     b.ToTable("lab_mis_event_log");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabMisReferralOccurrence", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTime?>("GeneratedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("generated_at");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<int>("No")
+                        .HasColumnType("integer")
+                        .HasColumnName("no");
+
+                    b.Property<string>("OrderId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTime>("PlannedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("planned_at");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("ScheduleId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("schedule_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_mis_referral_occurrence");
+
+                    b.HasIndex("ScheduleId")
+                        .HasDatabaseName("ix_lab_mis_referral_occurrence_schedule_id");
+
+                    b.HasIndex("TenantId", "ScheduleId", "No")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lab_mis_referral_occurrence_tenant_id_schedule_id_no");
+
+                    b.HasIndex("TenantId", "Status", "PlannedAt")
+                        .HasDatabaseName("ix_lab_mis_referral_occurrence_tenant_id_status_planned_at");
+
+                    b.ToTable("lab_mis_referral_occurrence");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabMisReferralSchedule", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer")
+                        .HasColumnName("count");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CreatedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("DepartmentId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("department_id");
+
+                    b.Property<DateTime>("FirstAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("first_at");
+
+                    b.Property<int>("IntervalHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("interval_hours");
+
+                    b.Property<string>("MisReferralId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("mis_referral_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("PackageCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("package_code");
+
+                    b.Property<string>("PatientId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("patient_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("ReferralNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("referral_number");
+
+                    b.Property<string>("RequestJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request_json");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_mis_referral_schedule");
+
+                    b.HasIndex("TenantId", "MisReferralId")
+                        .HasDatabaseName("ix_lab_mis_referral_schedule_tenant_id_mis_referral_id");
+
+                    b.ToTable("lab_mis_referral_schedule");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabNotifyChannel", b =>
@@ -19123,6 +19432,16 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Profile");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabInterventionMapProposal", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.LabTestProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .HasConstraintName("fk_lab_intervention_map_proposal_profile_id");
+
+                    b.Navigation("Profile");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabInterventionMapTest", b =>
                 {
                     b.HasOne("MedLink.LIS.Api.Data.Entities.LabInterventionMap", "Map")
@@ -19175,6 +19494,18 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Culture");
 
                     b.Navigation("Organism");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabMisReferralOccurrence", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.LabMisReferralSchedule", "Schedule")
+                        .WithMany("Occurrences")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lab_mis_referral_occurrence_schedule_id");
+
+                    b.Navigation("Schedule");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrder", b =>
@@ -20445,6 +20776,11 @@ namespace MedLink.LIS.Api.Migrations
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabIsolate", b =>
                 {
                     b.Navigation("Susceptibilities");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabMisReferralSchedule", b =>
+                {
+                    b.Navigation("Occurrences");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrder", b =>

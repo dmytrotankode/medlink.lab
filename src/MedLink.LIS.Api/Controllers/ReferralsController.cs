@@ -29,10 +29,15 @@ public sealed class ReferralsController : LisControllerBase
     /// <summary>Пошук е-направлення за номером: дані, статус, придатність (активне, не погашене, не прострочене, не використане), профілі ЛІС для послуги.</summary>
     [HttpGet("referrals/ehealth/lookup")]
     [OperationRight(nameof(ApplicationOperations.ReferralsRead))]
-    public async Task<IActionResult> Lookup([FromQuery] string number, [FromQuery] string? patientId)
+    public async Task<IActionResult> Lookup([FromQuery] string number, [FromQuery] string? patientId, [FromServices] MisCatalogService catalog)
     {
         if (string.IsNullOrWhiteSpace(number)) throw ValidationException.Field("number", "Вкажіть номер е-направлення");
-        return Ok(await _svc.LookupAsync(number, patientId));
+        var res = await _svc.LookupAsync(number, patientId);
+        // FR-MIS-020: коди інтервенцій, послуги ЛІС, готовність і показники, обрані лікарем
+        var node = System.Text.Json.JsonSerializer.SerializeToNode(res, JsonDefaults.Options)!.AsObject();
+        var interventions = await catalog.LookupInterventionsAsync(node["serviceCode"]?.GetValue<string>(), node["serviceName"]?.GetValue<string>(), node["id"]?.GetValue<string>());
+        node["interventions"] = System.Text.Json.JsonSerializer.SerializeToNode(interventions, JsonDefaults.Options);
+        return Ok(node);
     }
 
     /// <summary>Журнал направлень: замовлення з типом/номером направлення, направником, статусом ЕСОЗ; підсумок за типами.</summary>

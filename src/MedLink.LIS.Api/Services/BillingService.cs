@@ -171,7 +171,10 @@ public sealed partial class BillingService
         var existing = await _db.OrderCharges.Where(c => c.OrderId == order.Id).ToListAsync();
         var choice = existing.Where(c => c.IsPatientChoice).Select(c => c.ProfileId ?? c.TestId).Where(x => x != null).Select(x => x!).ToHashSet();
         var (terms, retail) = await TermsAsync(payer, order.OrderDatetime);
-        var quote = PriceCalculator.Calculate(await ItemsAsync(order.Tests, choice), terms, retail);
+        // Направлення МІС: частковий вибір показників (FR-MIS-034) і ціна пакета МІС (FR-PKG-007)
+        var items = await ApplyMisSelectionRuleAsync(order, await ItemsAsync(order.Tests, choice), retail);
+        (terms, retail) = ApplyMisPackageRule(order, items, terms, retail);
+        var quote = PriceCalculator.Calculate(items, terms, retail);
         _db.OrderCharges.RemoveRange(existing);
         order.Charges.Clear();
         foreach (var l in quote.Lines)
