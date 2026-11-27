@@ -143,6 +143,13 @@ builder.Services.AddScoped<QcQualityService>(); // TEa, Sigma, невизнач�
 builder.Services.AddScoped<QcStudiesService>(); // зіставність приладів, верифікація методик, FR-TL-006, FR-GAP-033
 builder.Services.AddScoped<EqaService>(); // ЗОЯ, FR-TL-001…007
 builder.Services.AddScoped<QcRetroService>(); // R-карти, ретроспектива ВКЯ, реєстр ризиків, FR-TND-031
+builder.Services.AddScoped<EquipmentService>(); // обладнання: паспорт, журнал, ТО, простої, look-back (FR-GAP-032.x, FR-TL-018)
+builder.Services.AddScoped<ResultExtrasService>(); // графіки з приладу й простежуваність результату (FR-TL-017, FR-GAP-030)
+builder.Services.AddScoped<StockService>(); // склад витратних матеріалів, заявки, інвентаризація, собівартість (FR-REA-005…008)
+builder.Services.AddScoped<MicrobiologyExtService>(); // WHONET, експертні правила EUCAST, локалізація інфекції, імпорт мікробіологічних приладів (FR-MIC-009…013)
+builder.Services.AddScoped<BacteriologyStatsService>(); // статистика бактеріологічних результатів (FR-TND-019)
+builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
+builder.Services.AddScoped<PlateAssayService>(); // ПЛР/ІФА: протоколи, серії, інтерпретація (FR-TL-031/032)
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();

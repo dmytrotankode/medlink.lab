@@ -8,6 +8,8 @@ export const ROUTE_MODULES = {
   'lab-biobank': 'biobank',
   'lab-microbiology': 'microbiology',
   'lab-culture-card': 'microbiology',
+  'lab-micro-tools': 'microbiology',
+  'lab-stock': 'reagents',
   'lab-finance': 'finance',
   'lab-courier-routes': 'preanalytics',
   'lab-blood-group-journal': 'blood_group_journal',
@@ -30,6 +32,11 @@ export const ROUTE_OPERATIONS = {
   'lab-result-access': ['ResultAccessLogRead', 'ConfidentialResultsIssue'], // журнал доступу і видача кодованого результату (FR-GAP-004/005)
   'lab-microbiology': 'ResultsRead',
   'lab-culture-card': 'ResultsRead',
+  // Обладнання й склад (пакет 3.3): читання без окремого права (як прилади й реагенти), тож сторінки видно тим, хто має хоч одну дію розділу
+  'lab-micro-tools': 'ResultsRead',
+  'lab-stock': ['StockManage', 'StockMovement'],
+  'lab-equipment': ['EquipmentManage', 'EquipmentEventCreate'],
+  'lab-plate-assays': ['PlateAssaySettings', 'PlateAssayRun'],
   'lab-analytics-tat': 'ReportsRead',
   'lab-analyzer-messages': 'ResultsRead',
   'lab-audit': 'ReportsRead',

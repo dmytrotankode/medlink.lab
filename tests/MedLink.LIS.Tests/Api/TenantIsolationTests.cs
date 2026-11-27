@@ -95,6 +95,22 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/eqa/analytes/{id}/history", "PUT api/v1/lab/eqa/programs/{id}/certificate", "GET api/v1/lab/eqa/programs/{id}/certificate", "GET api/v1/lab/eqa/rounds", "GET api/v1/lab/eqa/reminders", "GET api/v1/lab/eqa/rounds/{id}",
         "POST api/v1/lab/eqa/rounds", "POST api/v1/lab/eqa/rounds/{id}/samples", "PUT api/v1/lab/eqa/results/{id}", "POST api/v1/lab/eqa/rounds/{id}/submit", "POST api/v1/lab/eqa/rounds/{id}/evaluation", "POST api/v1/lab/eqa/rounds/{id}/evaluation/import",
         "POST api/v1/lab/eqa/rounds/{id}/close", "GET api/v1/lab/eqa/alternatives", "POST api/v1/lab/eqa/alternatives", "PUT api/v1/lab/eqa/alternatives/{id}", "DELETE api/v1/lab/eqa/alternatives/{id}", "GET api/v1/lab/eqa/annual-report",
+        // Обладнання й склад (пакет 3.3): паспорт, журнал, ТО, простої, look-back, вкладення результатів; склад; мікробіологія (WHONET, правила); ПЛР/ІФА; генетика.
+        "GET api/v1/lab/equipment", "GET api/v1/lab/equipment/{analyzerId}", "PUT api/v1/lab/equipment/{analyzerId}/passport", "POST api/v1/lab/equipment/{analyzerId}/documents", "GET api/v1/lab/equipment/documents/{id}", "DELETE api/v1/lab/equipment/documents/{id}",
+        "POST api/v1/lab/equipment/{analyzerId}/status", "GET api/v1/lab/equipment/{analyzerId}/return-check", "GET api/v1/lab/equipment/{analyzerId}/qc-markers", "GET api/v1/lab/equipment/downtime-report", "GET api/v1/lab/equipment/events", "GET api/v1/lab/equipment/events/{id}",
+        "POST api/v1/lab/equipment/events", "PUT api/v1/lab/equipment/events/{id}", "POST api/v1/lab/equipment/events/{id}/sign", "DELETE api/v1/lab/equipment/events/{id}", "GET api/v1/lab/equipment/events/{id}/lookback", "POST api/v1/lab/equipment/lookback/{itemId}/review",
+        "GET api/v1/lab/equipment/maintenance-plans", "POST api/v1/lab/equipment/maintenance-plans", "PUT api/v1/lab/equipment/maintenance-plans/{id}", "DELETE api/v1/lab/equipment/maintenance-plans/{id}", "GET api/v1/lab/equipment/maintenance-status", "POST api/v1/lab/equipment/maintenance-plans/{id}/complete",
+        "GET api/v1/lab/results/{orderTestId}/attachments", "GET api/v1/lab/results/{orderTestId}/traceability", "POST api/v1/lab/connector/device-status", "POST api/v1/lab/connector/result-attachments",
+        "GET api/v1/lab/stock/items", "POST api/v1/lab/stock/items", "PUT api/v1/lab/stock/items/{id}", "PUT api/v1/lab/stock/items/{id}/levels", "GET api/v1/lab/stock/balances", "GET api/v1/lab/stock/movements",
+        "POST api/v1/lab/stock/receipts", "POST api/v1/lab/stock/transfers", "POST api/v1/lab/stock/write-offs", "POST api/v1/lab/stock/auto-consume", "GET api/v1/lab/stock/inventories", "POST api/v1/lab/stock/inventories",
+        "GET api/v1/lab/stock/inventories/{id}", "PUT api/v1/lab/stock/inventories/{id}/counts", "POST api/v1/lab/stock/inventories/{id}/post", "GET api/v1/lab/stock/alerts", "GET api/v1/lab/stock/purchase-requests", "GET api/v1/lab/stock/purchase-requests/{id}",
+        "PUT api/v1/lab/stock/purchase-requests/{id}/lines", "POST api/v1/lab/stock/purchase-requests/{id}/send", "GET api/v1/lab/stock/purchase-requests/{id}/export", "GET api/v1/lab/stock/cost-norms", "PUT api/v1/lab/stock/cost-norms/{testCode}", "GET api/v1/lab/stock/cost-report",
+        "PUT api/v1/lab/microbiology/cultures/{id}/infection", "GET api/v1/lab/microbiology/infection-loci", "POST api/v1/lab/microbiology/infection-loci", "PUT api/v1/lab/microbiology/infection-loci/{id}", "GET api/v1/lab/microbiology/expert-rules", "POST api/v1/lab/microbiology/expert-rules",
+        "PUT api/v1/lab/microbiology/expert-rules/{id}", "DELETE api/v1/lab/microbiology/expert-rules/{id}", "POST api/v1/lab/microbiology/expert-rules/load-eucast-starter", "POST api/v1/lab/microbiology/isolates/{id}/apply-rules", "POST api/v1/lab/microbiology/susceptibility/{id}/cancel-rule", "GET api/v1/lab/microbiology/code-maps",
+        "POST api/v1/lab/microbiology/code-maps", "DELETE api/v1/lab/microbiology/code-maps/{id}", "GET api/v1/lab/microbiology/whonet/preview", "GET api/v1/lab/microbiology/whonet/export", "GET api/v1/lab/microbiology/instrument-profiles", "POST api/v1/lab/microbiology/instrument-profiles",
+        "PUT api/v1/lab/microbiology/instrument-profiles/{id}", "POST api/v1/lab/microbiology/instrument-import", "GET api/v1/lab/microbiology/statistics",
+        "GET api/v1/lab/plate-assays/protocols", "POST api/v1/lab/plate-assays/protocols", "PUT api/v1/lab/plate-assays/protocols/{id}", "GET api/v1/lab/plate-assays/runs", "GET api/v1/lab/plate-assays/runs/{id}", "POST api/v1/lab/plate-assays/runs",
+        "POST api/v1/lab/plate-assays/runs/{id}/apply", "GET api/v1/lab/genetics-virology/catalog", "POST api/v1/lab/genetics-virology/provision", "POST api/v1/lab/genetics-virology/interpret", "POST api/v1/lab/genetics-virology/consent-check",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
@@ -292,6 +308,20 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["comparability/{id}"] = "SELECT id FROM lab_comparability_study WHERE tenant_id = @a",
         ["method-validations/{id}"] = "SELECT id FROM lab_method_validation WHERE tenant_id = @a",
         ["uncertainty/reports/{id}"] = "SELECT id FROM lab_report_run WHERE tenant_id = @a AND report_type = 'QC_UNCERTAINTY'",
+        ["equipment/{analyzerId}"] = "SELECT id FROM lab_analyzer WHERE tenant_id = @a",
+        ["equipment/documents/{id}"] = "SELECT id FROM lab_equipment_document WHERE tenant_id = @a",
+        ["equipment/events/{id}"] = "SELECT id FROM lab_equipment_event WHERE tenant_id = @a",
+        ["lookback/{itemId}"] = "SELECT id FROM lab_equipment_lookback WHERE tenant_id = @a",
+        ["maintenance-plans/{id}"] = "SELECT id FROM lab_equipment_maintenance_plan WHERE tenant_id = @a",
+        ["stock/items/{id}"] = "SELECT id FROM lab_stock_item WHERE tenant_id = @a",
+        ["inventories/{id}"] = "SELECT id FROM lab_stock_inventory WHERE tenant_id = @a",
+        ["purchase-requests/{id}"] = "SELECT id FROM lab_purchase_request WHERE tenant_id = @a",
+        ["infection-loci/{id}"] = "SELECT id FROM lab_micro_infection_locus WHERE tenant_id = @a",
+        ["expert-rules/{id}"] = "SELECT id FROM lab_micro_expert_rule WHERE tenant_id = @a",
+        ["code-maps/{id}"] = "SELECT id FROM lab_micro_code_map WHERE tenant_id = @a",
+        ["instrument-profiles/{id}"] = "SELECT id FROM lab_micro_instrument_profile WHERE tenant_id = @a",
+        ["plate-assays/protocols/{id}"] = "SELECT id FROM lab_assay_protocol WHERE tenant_id = @a",
+        ["plate-assays/runs/{id}"] = "SELECT id FROM lab_plate_run WHERE tenant_id = @a",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
@@ -320,7 +350,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -717,6 +747,36 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             if (!await db.ComparabilityStudies.AnyAsync()) db.ComparabilityStudies.Add(new LabComparabilityStudy { TestCode = "GLU", ReferenceAnalyzerId = analyzer.Id });
             if (!await db.MethodValidations.AnyAsync()) db.MethodValidations.Add(new LabMethodValidation { TestCode = "GLU", AnalyzerId = analyzer.Id });
             if (!await db.ReportRuns.AnyAsync(r => r.ReportType == "QC_UNCERTAINTY")) db.ReportRuns.Add(new LabReportRun { ReportType = "QC_UNCERTAINTY", ParamsJson = "{}" });
+            // Обладнання й склад (пакет 3.3): по одному об'єкту організації A на кожен параметр нових маршрутів
+            if (!await db.EquipmentEvents.AnyAsync())
+            {
+                var ev = new LabEquipmentEvent { AnalyzerId = analyzer.Id, Kind = EquipmentEventKinds.Incident, Description = "Інцидент ізоляції", StartedAt = DateTime.UtcNow.AddHours(-2), AffectsResults = true };
+                db.EquipmentEvents.Add(ev);
+                db.EquipmentLookbacks.Add(new LabEquipmentLookback { EventId = ev.Id, AnalyzerId = analyzer.Id, OrderTestId = orderTest.Id, TestCode = orderTest.TestCode });
+            }
+            if (!await db.EquipmentDocuments.AnyAsync()) db.EquipmentDocuments.Add(new LabEquipmentDocument { AnalyzerId = analyzer.Id, FileName = "iso-passport.pdf" });
+            if (!await db.EquipmentPlans.AnyAsync()) db.EquipmentPlans.Add(new LabEquipmentMaintenancePlan { AnalyzerId = analyzer.Id, Name = "ТО ізоляції", PeriodDays = 1 });
+            if (!await db.StockItems.AnyAsync())
+            {
+                var item = new LabStockItem { Code = "ISO-STK-1", Name = "Витратний матеріал ізоляції" };
+                var inventory = new LabStockInventory { Number = "INV-ISO-1" };
+                var request = new LabPurchaseRequest { Number = "PR-ISO-1" };
+                db.StockItems.Add(item);
+                db.StockInventories.Add(inventory);
+                db.StockInventoryLines.Add(new LabStockInventoryLine { InventoryId = inventory.Id, ItemId = item.Id });
+                db.PurchaseRequests.Add(request);
+                db.PurchaseRequestLines.Add(new LabPurchaseRequestLine { RequestId = request.Id, ItemId = item.Id });
+            }
+            if (!await db.InfectionLoci.AnyAsync()) db.InfectionLoci.Add(new LabMicroInfectionLocus { Code = "ISO-LOC", Name = "Локалізація ізоляції" });
+            if (!await db.ExpertRules.AnyAsync()) db.ExpertRules.Add(new LabMicroExpertRule { Code = "ISO-RULE", Name = "Правило ізоляції", TargetAntibioticCodes = "AMP" });
+            if (!await db.MicroCodeMaps.AnyAsync()) db.MicroCodeMaps.Add(new LabMicroCodeMap { LisCode = "ISO-ORG", ExternalCode = "iso" });
+            if (!await db.MicroInstrumentProfiles.AnyAsync()) db.MicroInstrumentProfiles.Add(new LabMicroInstrumentProfile { Code = "ISO-PROF", Name = "Профіль ізоляції" });
+            if (!await db.AssayProtocols.AnyAsync())
+            {
+                var protocol = new LabAssayProtocol { Code = "ISO-PCR", Name = "Протокол ізоляції" };
+                db.AssayProtocols.Add(protocol);
+                db.PlateRuns.Add(new LabPlateRun { Number = "PCR-ISO-1", ProtocolId = protocol.Id });
+            }
             await db.SaveChangesAsync();
         });
     }

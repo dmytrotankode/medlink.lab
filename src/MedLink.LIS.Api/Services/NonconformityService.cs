@@ -366,6 +366,30 @@ public sealed partial class NonconformityService
         return n;
     }
 
+    /// <summary>
+    /// Інцидент/ремонт приладу з впливом на результати (FR-GAP-032.6) → невідповідність аналітичного етапу, джерело «Обладнання».
+    /// Ключ ідемпотентності — id події журналу приладу (одна CAPA на подію).
+    /// </summary>
+    public async Task<LabNonconformity?> RegisterEquipmentIncidentAsync(LabEquipmentEvent ev, string analyzerCaption, int suspectResults)
+    {
+        if (await ExistsAsync(NonconformitySources.Equipment, ev.Id)) return null;
+        var now = DateTime.UtcNow;
+        var n = new LabNonconformity
+        {
+            Number = await NextNumberAsync(now), DetectedAt = ev.StartedAt == default ? now : ev.StartedAt, DetectedById = NullIfEmpty(_current.EmployeeId),
+            Source = NonconformitySources.Equipment, SourceRef = ev.Id,
+            Stage = NonconformityStages.Analytical, Severity = NonconformitySeverities.High,
+            Description = Truncate($"{EquipmentEventKinds.Label(ev.Kind)} приладу {analyzerCaption} з впливом на результати: {ev.Description}. "
+                + $"Результатів під підозрою (look-back): {suspectResults}.", 4000)!,
+            AnalyzerId = ev.AnalyzerId,
+            Category = NonconformityCategories.Equipment, ProcessStep = NonconformityProcessSteps.Testing, ImpactOnIssued = "UNKNOWN",
+            DueDate = now.Date.AddDays(NonconformitySeverities.DefaultDueDays(NonconformitySeverities.High))
+        };
+        _db.Nonconformities.Add(n);
+        _audit.Log("CREATE_AUTO", AuditEntity, n.Id, null, Snapshot(n), "Автоматично: інцидент обладнання з впливом на результати");
+        return n;
+    }
+
     // ------------------------------------------------------------------ допоміжне
 
     private async Task<bool> ExistsAsync(string source, string sourceRef) =>

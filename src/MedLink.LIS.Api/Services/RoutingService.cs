@@ -45,7 +45,7 @@ public sealed class RoutingService
 
     public async Task<Snapshot> SnapshotAsync()
     {
-        var analyzers = await _db.Analyzers.AsNoTracking().Where(a => a.IsActive && a.RecordState != RecordStates.Deleted && a.ServiceStatus != AnalyzerServiceStatuses.Retired).ToListAsync();
+        var analyzers = await _db.Analyzers.AsNoTracking().Where(a => a.IsActive && a.RecordState != RecordStates.Deleted && a.ServiceStatus != AnalyzerServiceStatuses.Retired && a.ServiceStatus != AnalyzerServiceStatuses.WrittenOff).ToListAsync();
         var ids = analyzers.Select(a => a.Id).ToList();
         var parms = await _db.AnalyzerParameters.AsNoTracking().Where(p => ids.Contains(p.AnalyzerId) && p.IsEnabled).ToListAsync();
         var services = await _db.AnalyzerServices.AsNoTracking().Where(s => ids.Contains(s.AnalyzerId)).ToListAsync();
@@ -82,6 +82,7 @@ public sealed class RoutingService
             else priority = p.Priority ?? SeparateIndicatorPriority;
             string? reason = null;
             if (a.ServiceStatus == AnalyzerServiceStatuses.Maintenance) reason = "технічне обслуговування";
+            else if (a.ServiceStatus == AnalyzerServiceStatuses.Repair) reason = "ремонт";
             else if (s.IsLocked(a.Id, testCode)) reason = "lockout ВКЯ";
             else if (s.IsLongOffline(a)) reason = "немає зв'язку";
             list.Add(new RoutingCandidate(a.Id, a.Name, a.Kind, priority, s.Queue.GetValueOrDefault(a.Id), a.AvgTatMinutes, reason == null, reason, a.IsOnline || a.Kind == AnalyzerKinds.Manual));

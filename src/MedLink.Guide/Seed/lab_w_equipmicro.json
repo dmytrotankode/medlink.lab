@@ -1,0 +1,1909 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "equipmicro",
+      "caption": "Обладнання, склад, мікробіологія, ПЛР/ІФА",
+      "icon": "precision_manufacturing",
+      "sortOrder": 70
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.equipment.journal",
+      "folderCode": "equipmicro",
+      "caption": "Журнал подій приладу: ТО, ремонт, інцидент",
+      "description": "Запис події в журнал приладу. Записи не видаляються, виправлення — лише з причиною; подія з впливом на результати створює невідповідність і список look-back.",
+      "icon": "build",
+      "startRoute": "/laboratory/equipment",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "обладнання",
+        "журнал",
+        "ТО",
+        "інцидент",
+        "look-back"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [
+        {
+          "name": "description",
+          "caption": "Що зроблено",
+          "kind": "fixed",
+          "defaultValue": "Промивання голки, заміна фільтра, перевірка рівня реагентів",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Обладнання",
+          "body": "Розділ «Обладнання»: паспорт, журнал подій, план ТО, статус і документи кожного приладу.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Обладнання. Розділ «Обладнання»: паспорт, журнал подій, план ТО, статус і документи кожного приладу.",
+          "anchor": {
+            "code": "lab.x.eq.nav",
+            "caption": "Меню: Обладнання",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-equipment\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/equipment\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Обладнання"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Оберіть прилад",
+          "body": "Клацніть рядок приладу, щоб відкрити його картку.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть прилад. Клацніть рядок приладу, щоб відкрити його картку.",
+          "anchor": {
+            "code": "lab.x.eq.row",
+            "caption": "Рядок приладу",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-row\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Оберіть прилад",
+              "attrs": {
+                "data-guide-id": "eq-row"
+              },
+              "label": "Рядок приладу"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Журнал подій",
+          "body": "Перейдіть на вкладку «Журнал подій».",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Журнал подій. Перейдіть на вкладку «Журнал подій».",
+          "anchor": {
+            "code": "lab.x.eq.tab-journal",
+            "caption": "Вкладка «Журнал подій»",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-tab-journal\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Журнал подій",
+              "attrs": {
+                "data-guide-id": "eq-tab-journal"
+              },
+              "label": "Вкладка «Журнал подій»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Додати запис",
+          "body": "Відкрийте форму нового запису журналу.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Додати запис. Відкрийте форму нового запису журналу.",
+          "anchor": {
+            "code": "lab.x.eq.event-add",
+            "caption": "Кнопка «Додати запис»",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-event-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"eqEventAdd\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Додати запис",
+              "attrs": {
+                "data-guide-id": "eq-event-add"
+              },
+              "label": "Кнопка «Додати запис»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "select",
+          "title": "Тип події",
+          "body": "Щоденне, тижневе чи місячне ТО, сервісне ТО, калібрування, ремонт, інцидент, оновлення ПЗ, переміщення або повірка. Зміни статусу й повернення в роботу система записує сама.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Тип події. Щоденне, тижневе чи місячне ТО, сервісне ТО, калібрування, ремонт, інцидент, оновлення ПЗ, переміщення або повірка. Зміни статусу й повернення в роботу система записує сама.",
+          "anchor": {
+            "code": "lab.x.eq.event-kind",
+            "caption": "Тип події",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-event-kind\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eq-event-kind"
+              },
+              "label": "Тип події"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "input",
+          "title": "Що зроблено",
+          "body": "Опишіть виконану роботу.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "{{description}}",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Що зроблено. Опишіть виконану роботу.",
+          "anchor": {
+            "code": "lab.x.eq.event-description",
+            "caption": "Що зроблено",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-event-description\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eq-event-description"
+              },
+              "label": "Що зроблено"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "info",
+          "title": "Вплив на результати",
+          "body": "Увімкніть, якщо подія могла вплинути на результати: система створить невідповідність (CAPA) і список результатів для повторної перевірки (look-back).",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Вплив на результати. Увімкніть, якщо подія могла вплинути на результати: система створить невідповідність (CAPA) і список результатів для повторної перевірки (look-back).",
+          "anchor": {
+            "code": "lab.x.eq.event-affects",
+            "caption": "Перемикач «Вплив на результати»",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-event-affects\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eq-event-affects"
+              },
+              "label": "Перемикач «Вплив на результати»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70
+        },
+        {
+          "stepType": "click",
+          "title": "Зберегти",
+          "body": "Збережіть запис. Далі його можна лише виправити з причиною — версії зберігаються в історії.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Зберегти. Збережіть запис. Далі його можна лише виправити з причиною — версії зберігаються в історії.",
+          "anchor": {
+            "code": "lab.x.eq.event-save",
+            "caption": "Кнопка «Зберегти»",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-event-save\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Зберегти",
+              "attrs": {
+                "data-guide-id": "eq-event-save"
+              },
+              "label": "Кнопка «Зберегти»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 80
+        }
+      ]
+    },
+    {
+      "code": "lab.equipment.status-return",
+      "folderCode": "equipmicro",
+      "caption": "Статус приладу і повернення в роботу після ремонту",
+      "description": "Переведення приладу в ТО або ремонт та повернення в роботу: після ремонту потрібна успішна серія ВКЯ на всіх рівнях або обґрунтування лікаря.",
+      "icon": "published_with_changes",
+      "startRoute": "/laboratory/equipment",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "обладнання",
+        "ремонт",
+        "ВКЯ",
+        "простій"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [
+        {
+          "name": "reason",
+          "caption": "Причина зміни статусу",
+          "kind": "fixed",
+          "defaultValue": "Планове ТО за регламентом виробника",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Оберіть прилад",
+          "body": "Клацніть рядок приладу.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть прилад. Клацніть рядок приладу.",
+          "anchor": {
+            "code": "lab.x.eq.row2",
+            "caption": "Рядок приладу",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-row\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Оберіть прилад",
+              "attrs": {
+                "data-guide-id": "eq-row"
+              },
+              "label": "Рядок приладу"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Статус і повернення",
+          "body": "Відкрийте вкладку керування статусом.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Статус і повернення. Відкрийте вкладку керування статусом.",
+          "anchor": {
+            "code": "lab.x.eq.tab-status",
+            "caption": "Вкладка «Статус і повернення»",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-tab-status\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Статус і повернення",
+              "attrs": {
+                "data-guide-id": "eq-tab-status"
+              },
+              "label": "Вкладка «Статус і повернення»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Умови повернення",
+          "body": "Після ремонту або події з впливом на результати прилад повертається лише після успішної серії ВКЯ після початку простою. Тут видно, чого бракує.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Умови повернення. Після ремонту або події з впливом на результати прилад повертається лише після успішної серії ВКЯ після початку простою. Тут видно, чого бракує.",
+          "anchor": {
+            "code": "lab.x.eq.return-check",
+            "caption": "Перевірка умов повернення",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-return-check\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eq-return-check"
+              },
+              "label": "Перевірка умов повернення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "select",
+          "title": "Новий статус",
+          "body": "Оберіть дозволений перехід: ТО, ремонт, виведено з експлуатації, списано або в роботу.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Новий статус. Оберіть дозволений перехід: ТО, ремонт, виведено з експлуатації, списано або в роботу.",
+          "anchor": {
+            "code": "lab.x.eq.status-to",
+            "caption": "Новий статус",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-status-to\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eq-status-to"
+              },
+              "label": "Новий статус"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "input",
+          "title": "Причина",
+          "body": "Причина обов’язкова для всіх переходів, крім повернення в роботу.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "{{reason}}",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Причина. Причина обов’язкова для всіх переходів, крім повернення в роботу.",
+          "anchor": {
+            "code": "lab.x.eq.status-reason",
+            "caption": "Причина",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-status-reason\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eq-status-reason"
+              },
+              "label": "Причина"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "info",
+          "title": "Обґрунтування лікаря",
+          "body": "Повернення без успішної ВКЯ можливе лише з письмовим обґрунтуванням лікаря-лаборанта; воно зберігається в простої.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Обґрунтування лікаря. Повернення без успішної ВКЯ можливе лише з письмовим обґрунтуванням лікаря-лаборанта; воно зберігається в простої.",
+          "anchor": {
+            "code": "lab.x.eq.status-justification",
+            "caption": "Обґрунтування",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-status-justification\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eq-status-justification"
+              },
+              "label": "Обґрунтування"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "click",
+          "title": "Змінити статус",
+          "body": "Застосуйте зміну. Початок і кінець простою фіксуються автоматично — вони потрапляють у звіт про простої.",
+          "route": "/laboratory/equipment",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Змінити статус. Застосуйте зміну. Початок і кінець простою фіксуються автоматично — вони потрапляють у звіт про простої.",
+          "anchor": {
+            "code": "lab.x.eq.status-apply",
+            "caption": "Кнопка «Змінити статус»",
+            "routePattern": "/laboratory/equipment",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eq-status-apply\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Змінити статус",
+              "attrs": {
+                "data-guide-id": "eq-status-apply"
+              },
+              "label": "Кнопка «Змінити статус»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70
+        }
+      ]
+    },
+    {
+      "code": "lab.stock.movement",
+      "folderCode": "equipmicro",
+      "caption": "Склад: надходження, алерти й заявка на закупівлю",
+      "description": "Прибуткова накладна з лотом і терміном придатності, мінімальні залишки, автоматична чернетка заявки на закупівлю.",
+      "icon": "warehouse",
+      "startRoute": "/laboratory/stock",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "склад",
+        "реагенти",
+        "заявка",
+        "надходження"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Склад і собівартість",
+          "body": "Розділ «Склад і собівартість»: залишки, номенклатура, рух, інвентаризація, заявки й собівартість.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Склад і собівартість. Розділ «Склад і собівартість»: залишки, номенклатура, рух, інвентаризація, заявки й собівартість.",
+          "anchor": {
+            "code": "lab.x.stock.nav",
+            "caption": "Меню: Склад і собівартість",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-stock\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/stock\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Склад і собівартість"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Алерти",
+          "body": "Позиції нижче мінімального залишку підсвічуються тут і в бейджі пункту меню «Реагенти».",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Алерти. Позиції нижче мінімального залишку підсвічуються тут і в бейджі пункту меню «Реагенти».",
+          "anchor": {
+            "code": "lab.x.stock.alerts",
+            "caption": "Попередження про залишки",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-alerts\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "stock-alerts"
+              },
+              "label": "Попередження про залишки"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Рух складу",
+          "body": "Відкрийте вкладку руху.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Рух складу. Відкрийте вкладку руху.",
+          "anchor": {
+            "code": "lab.x.stock.tab-movements",
+            "caption": "Вкладка «Рух»",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-tab-movements\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Рух складу",
+              "attrs": {
+                "data-guide-id": "stock-tab-movements"
+              },
+              "label": "Вкладка «Рух»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Надходження",
+          "body": "Оформіть прибуткову накладну: для реагентів, контролів і калібраторів потрібні лот і термін придатності.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Надходження. Оформіть прибуткову накладну: для реагентів, контролів і калібраторів потрібні лот і термін придатності.",
+          "anchor": {
+            "code": "lab.x.stock.receipt",
+            "caption": "Кнопка «Надходження»",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-receipt\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Надходження",
+              "attrs": {
+                "data-guide-id": "stock-receipt"
+              },
+              "label": "Кнопка «Надходження»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Форма накладної",
+          "body": "Вкажіть номер накладної, позицію, кількість, лот і дату придатності, натисніть «Провести».",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Форма накладної. Вкажіть номер накладної, позицію, кількість, лот і дату придатності, натисніть «Провести».",
+          "anchor": {
+            "code": "lab.x.stock.move-dialog",
+            "caption": "Форма руху",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-move-dialog\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "stock-move-dialog"
+              },
+              "label": "Форма руху"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Заявки на закупівлю",
+          "body": "Перейдіть до заявок.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Заявки на закупівлю. Перейдіть до заявок.",
+          "anchor": {
+            "code": "lab.x.stock.tab-purchase",
+            "caption": "Вкладка «Заявки»",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-tab-purchase\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Заявки на закупівлю",
+              "attrs": {
+                "data-guide-id": "stock-tab-purchase"
+              },
+              "label": "Вкладка «Заявки»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "info",
+          "title": "Чернетка заявки",
+          "body": "Коли залишок падає нижче мінімуму, чернетка доповнюється до максимального рівня кратно упаковці. Її можна відправити або вивантажити в CSV.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Чернетка заявки. Коли залишок падає нижче мінімуму, чернетка доповнюється до максимального рівня кратно упаковці. Її можна відправити або вивантажити в CSV.",
+          "anchor": {
+            "code": "lab.x.stock.purchase-list",
+            "caption": "Список заявок",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-purchase-list\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "stock-purchase-list"
+              },
+              "label": "Список заявок"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70
+        }
+      ]
+    },
+    {
+      "code": "lab.stock.cost",
+      "folderCode": "equipmicro",
+      "caption": "Собівартість дослідження",
+      "description": "Норми витрат матеріалів на показник і звіт «Собівартість і ціна» з урахуванням повторів, ВКЯ та калібрувань.",
+      "icon": "calculate",
+      "startRoute": "/laboratory/stock",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "собівартість",
+        "норми витрат",
+        "маржа"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [
+        {
+          "name": "test",
+          "caption": "Код показника",
+          "kind": "fixed",
+          "defaultValue": "GLU",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Собівартість",
+          "body": "Відкрийте вкладку собівартості.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Собівартість. Відкрийте вкладку собівартості.",
+          "anchor": {
+            "code": "lab.x.stock.tab-cost",
+            "caption": "Вкладка «Собівартість»",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-tab-cost\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Собівартість",
+              "attrs": {
+                "data-guide-id": "stock-tab-cost"
+              },
+              "label": "Вкладка «Собівартість»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Показник",
+          "body": "Вкажіть код показника, для якого задається норма.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "{{test}}",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Показник. Вкажіть код показника, для якого задається норма.",
+          "anchor": {
+            "code": "lab.x.stock.norm-test",
+            "caption": "Код показника",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-norm-test\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "stock-norm-test"
+              },
+              "label": "Код показника"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Зберегти норму",
+          "body": "Збережіть норму витрати матеріалу на один тест (Admin/Doctor).",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Зберегти норму. Збережіть норму витрати матеріалу на один тест (Admin/Doctor).",
+          "anchor": {
+            "code": "lab.x.stock.norm-save",
+            "caption": "Кнопка «Зберегти норму»",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-norm-save\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Зберегти норму",
+              "attrs": {
+                "data-guide-id": "stock-norm-save"
+              },
+              "label": "Кнопка «Зберегти норму»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Розрахувати",
+          "body": "Побудуйте звіт за період.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Розрахувати. Побудуйте звіт за період.",
+          "anchor": {
+            "code": "lab.x.stock.cost-run",
+            "caption": "Кнопка «Розрахувати»",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-cost-run\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Розрахувати",
+              "attrs": {
+                "data-guide-id": "stock-cost-run"
+              },
+              "label": "Кнопка «Розрахувати»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Звіт «Собівартість і ціна»",
+          "body": "Матеріали з урахуванням частки повторів плюс частка ВКЯ й калібрувань; ціна береться з прайсу, показано маржу.",
+          "route": "/laboratory/stock",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Звіт «Собівартість і ціна». Матеріали з урахуванням частки повторів плюс частка ВКЯ й калібрувань; ціна береться з прайсу, показано маржу.",
+          "anchor": {
+            "code": "lab.x.stock.cost-table",
+            "caption": "Таблиця собівартості",
+            "routePattern": "/laboratory/stock",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"stock-cost-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "stock-cost-table"
+              },
+              "label": "Таблиця собівартості"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.micro.statistics",
+      "folderCode": "equipmicro",
+      "requiredModule": "microbiology",
+      "caption": "Статистика бактеріологічних результатів",
+      "description": "Збудники, чутливість (S/I/R за збудником і антибіотиком), відділення-замовники та внутрішньолікарняні інфекції за період.",
+      "icon": "bar_chart",
+      "startRoute": "/laboratory/microbiology/tools",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "мікробіологія",
+        "статистика",
+        "чутливість"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 60,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Мікробіологія: правила й статистика",
+          "body": "Розділ зі статистикою, експертними правилами, WHONET і профілями приладів.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Мікробіологія: правила й статистика. Розділ зі статистикою, експертними правилами, WHONET і профілями приладів.",
+          "anchor": {
+            "code": "lab.x.mext.nav",
+            "caption": "Меню: Мікробіологія: правила й статистика",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-micro-tools\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/microbiology/tools\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Мікробіологія: правила й статистика"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Період",
+          "body": "Оберіть період за датою взяття зразка.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Період. Оберіть період за датою взяття зразка.",
+          "anchor": {
+            "code": "lab.x.mext.stats-from",
+            "caption": "Початок періоду",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-stats-from\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "mext-stats-from"
+              },
+              "label": "Початок періоду"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Перший ізолят",
+          "body": "Дублікати виду в одного пацієнта за період не враховуються (підхід CLSI M39 / WHONET).",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Перший ізолят. Дублікати виду в одного пацієнта за період не враховуються (підхід CLSI M39 / WHONET).",
+          "anchor": {
+            "code": "lab.x.mext.stats-first",
+            "caption": "Лише перший ізолят",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-stats-first\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "mext-stats-first"
+              },
+              "label": "Лише перший ізолят"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Показати",
+          "body": "Побудуйте статистику.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Показати. Побудуйте статистику.",
+          "anchor": {
+            "code": "lab.x.mext.stats-run",
+            "caption": "Кнопка «Показати»",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-stats-run\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Показати",
+              "attrs": {
+                "data-guide-id": "mext-stats-run"
+              },
+              "label": "Кнопка «Показати»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Збудники",
+          "body": "Кількість ізолятів, частка, пацієнти та внутрішньолікарняні випадки.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Збудники. Кількість ізолятів, частка, пацієнти та внутрішньолікарняні випадки.",
+          "anchor": {
+            "code": "lab.x.mext.stats-pathogens",
+            "caption": "Таблиця збудників",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-stats-pathogens\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "mext-stats-pathogens"
+              },
+              "label": "Таблиця збудників"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "info",
+          "title": "Чутливість",
+          "body": "Відсоток S, I, R за кожним антибіотиком; приховані й скасовані правилом результати не враховуються.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Чутливість. Відсоток S, I, R за кожним антибіотиком; приховані й скасовані правилом результати не враховуються.",
+          "anchor": {
+            "code": "lab.x.mext.stats-susceptibility",
+            "caption": "Чутливість",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-stats-susceptibility\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "mext-stats-susceptibility"
+              },
+              "label": "Чутливість"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "info",
+          "title": "Відділення-замовники",
+          "body": "Посіви й провідні збудники за відділеннями.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Відділення-замовники. Посіви й провідні збудники за відділеннями.",
+          "anchor": {
+            "code": "lab.x.mext.stats-wards",
+            "caption": "Відділення",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-stats-wards\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "mext-stats-wards"
+              },
+              "label": "Відділення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70
+        }
+      ]
+    },
+    {
+      "code": "lab.micro.rules-whonet",
+      "requiredModule": "microbiology",
+      "folderCode": "equipmicro",
+      "caption": "Експертні правила EUCAST і експорт у WHONET",
+      "description": "Стартовий набір правил EUCAST, скасування правила лікарем, зіставлення кодів і експорт файлу для BacLink з псевдонімізацією пацієнта.",
+      "icon": "science",
+      "startRoute": "/laboratory/microbiology/tools",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "мікробіологія",
+        "EUCAST",
+        "WHONET"
+      ],
+      "estMinutes": 5,
+      "sortOrder": 70,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Експертні правила",
+          "body": "Відкрийте правила EUCAST.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Експертні правила. Відкрийте правила EUCAST.",
+          "anchor": {
+            "code": "lab.x.mext.tab-rules",
+            "caption": "Вкладка «Експертні правила»",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-tab-rules\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Експертні правила",
+              "attrs": {
+                "data-guide-id": "mext-tab-rules"
+              },
+              "label": "Вкладка «Експертні правила»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Стартовий набір",
+          "body": "Завантажте правила: MRSA, природна стійкість, коментар ESBL. Повторне завантаження не дублює правила.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Стартовий набір. Завантажте правила: MRSA, природна стійкість, коментар ESBL. Повторне завантаження не дублює правила.",
+          "anchor": {
+            "code": "lab.x.mext.rules-starter",
+            "caption": "Кнопка «Завантажити стартовий набір EUCAST»",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-rules-starter\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Стартовий набір",
+              "attrs": {
+                "data-guide-id": "mext-rules-starter"
+              },
+              "label": "Кнопка «Завантажити стартовий набір EUCAST»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "WHONET",
+          "body": "Перейдіть до експорту.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "WHONET. Перейдіть до експорту.",
+          "anchor": {
+            "code": "lab.x.mext.tab-whonet",
+            "caption": "Вкладка «WHONET»",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-tab-whonet\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "WHONET",
+              "attrs": {
+                "data-guide-id": "mext-tab-whonet"
+              },
+              "label": "Вкладка «WHONET»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Перегляд",
+          "body": "Перевірте колонки, рядки й незіставлені коди.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перегляд. Перевірте колонки, рядки й незіставлені коди.",
+          "anchor": {
+            "code": "lab.x.mext.whonet-preview",
+            "caption": "Кнопка «Перегляд»",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-whonet-preview\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Перегляд",
+              "attrs": {
+                "data-guide-id": "mext-whonet-preview"
+              },
+              "label": "Кнопка «Перегляд»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Незіставлені коди",
+          "body": "Експорт не переривається, але такі організми й антибіотики потрібно зіставити з кодами WHONET нижче.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Незіставлені коди. Експорт не переривається, але такі організми й антибіотики потрібно зіставити з кодами WHONET нижче.",
+          "anchor": {
+            "code": "lab.x.mext.whonet-unmapped",
+            "caption": "Незіставлені коди",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-whonet-unmapped\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "mext-whonet-unmapped"
+              },
+              "label": "Незіставлені коди"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "info",
+          "title": "Файл для BacLink",
+          "body": "Файл у UTF-8 з псевдонімом пацієнта замість ПІБ.",
+          "route": "/laboratory/microbiology/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Файл для BacLink. Файл у UTF-8 з псевдонімом пацієнта замість ПІБ.",
+          "anchor": {
+            "code": "lab.x.mext.whonet-export",
+            "caption": "Кнопка «Завантажити файл»",
+            "routePattern": "/laboratory/microbiology/tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mext-whonet-export\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "mext-whonet-export"
+              },
+              "label": "Кнопка «Завантажити файл»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        }
+      ]
+    },
+    {
+      "code": "lab.plate.pcr-elisa",
+      "folderCode": "equipmicro",
+      "caption": "ПЛР та ІФА: імпорт серії і перенесення результатів",
+      "description": "Протокол, імпорт файлу ампліфікатора або рідера, інтерпретація (Ct і внутрішній контроль, cut-off і S/CO), повтори та перенесення результатів у замовлення.",
+      "icon": "biotech",
+      "startRoute": "/laboratory/plate-assays",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "ПЛР",
+        "ІФА",
+        "серія",
+        "cut-off"
+      ],
+      "estMinutes": 5,
+      "sortOrder": 80,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "ПЛР та ІФА",
+          "body": "Розділ «ПЛР та ІФА»: протоколи й серії.",
+          "route": "/laboratory/plate-assays",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "ПЛР та ІФА. Розділ «ПЛР та ІФА»: протоколи й серії.",
+          "anchor": {
+            "code": "lab.x.plate.nav",
+            "caption": "Меню: ПЛР та ІФА",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-plate-assays\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/plate-assays\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: ПЛР та ІФА"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Протоколи",
+          "body": "Протокол задає мішені, пороги й внутрішній контроль (ПЛР) або формулу cut-off і сіру зону (ІФА).",
+          "route": "/laboratory/plate-assays",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Протоколи. Протокол задає мішені, пороги й внутрішній контроль (ПЛР) або формулу cut-off і сіру зону (ІФА).",
+          "anchor": {
+            "code": "lab.x.plate.tab-protocols",
+            "caption": "Вкладка «Протоколи»",
+            "routePattern": "/laboratory/plate-assays",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"plate-tab-protocols\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Протоколи",
+              "attrs": {
+                "data-guide-id": "plate-tab-protocols"
+              },
+              "label": "Вкладка «Протоколи»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Новий протокол",
+          "body": "Створіть протокол (Admin/Doctor).",
+          "route": "/laboratory/plate-assays",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Новий протокол. Створіть протокол (Admin/Doctor).",
+          "anchor": {
+            "code": "lab.x.plate.protocol-add",
+            "caption": "Кнопка «Новий протокол»",
+            "routePattern": "/laboratory/plate-assays",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"plate-protocol-add\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Новий протокол",
+              "attrs": {
+                "data-guide-id": "plate-protocol-add"
+              },
+              "label": "Кнопка «Новий протокол»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Серії",
+          "body": "Поверніться до серій.",
+          "route": "/laboratory/plate-assays",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Серії. Поверніться до серій.",
+          "anchor": {
+            "code": "lab.x.plate.tab-runs",
+            "caption": "Вкладка «Серії»",
+            "routePattern": "/laboratory/plate-assays",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"plate-tab-runs\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Серії",
+              "attrs": {
+                "data-guide-id": "plate-tab-runs"
+              },
+              "label": "Вкладка «Серії»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "select",
+          "title": "Протокол серії",
+          "body": "Оберіть протокол, за яким розраховується серія.",
+          "route": "/laboratory/plate-assays",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Протокол серії. Оберіть протокол, за яким розраховується серія.",
+          "anchor": {
+            "code": "lab.x.plate.import-protocol",
+            "caption": "Протокол імпорту",
+            "routePattern": "/laboratory/plate-assays",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"plate-import-protocol\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "plate-import-protocol"
+              },
+              "label": "Протокол імпорту"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "info",
+          "title": "Файл",
+          "body": "CSV ампліфікатора (Well; Sample; Target; Ct) або рідера (сітка 8×12 чи Well; OD). Для ІФА додайте карту планшета.",
+          "route": "/laboratory/plate-assays",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Файл. CSV ампліфікатора (Well; Sample; Target; Ct) або рідера (сітка 8×12 чи Well; OD). Для ІФА додайте карту планшета.",
+          "anchor": {
+            "code": "lab.x.plate.import-file",
+            "caption": "Файл серії",
+            "routePattern": "/laboratory/plate-assays",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"plate-import-file\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "plate-import-file"
+              },
+              "label": "Файл серії"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "click",
+          "title": "Розрахувати",
+          "body": "Система інтерпретує лунки, перевірить контролі й покаже зразки до повтору.",
+          "route": "/laboratory/plate-assays",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Розрахувати. Система інтерпретує лунки, перевірить контролі й покаже зразки до повтору.",
+          "anchor": {
+            "code": "lab.x.plate.import-run",
+            "caption": "Кнопка «Розрахувати»",
+            "routePattern": "/laboratory/plate-assays",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"plate-import-run\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"plateImportRun\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Розрахувати",
+              "attrs": {
+                "data-guide-id": "plate-import-run"
+              },
+              "label": "Кнопка «Розрахувати»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70
+        },
+        {
+          "stepType": "info",
+          "title": "Серії",
+          "body": "Невалідна серія результатів не дає; недостовірні й сіра зона йдуть у повтор. Відкрийте серію й натисніть «Перенести результати».",
+          "route": "/laboratory/plate-assays",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Серії. Невалідна серія результатів не дає; недостовірні й сіра зона йдуть у повтор. Відкрийте серію й натисніть «Перенести результати».",
+          "anchor": {
+            "code": "lab.x.plate.runs-table",
+            "caption": "Таблиця серій",
+            "routePattern": "/laboratory/plate-assays",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"plate-runs-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "plate-runs-table"
+              },
+              "label": "Таблиця серій"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 80
+        }
+      ]
+    }
+  ]
+}

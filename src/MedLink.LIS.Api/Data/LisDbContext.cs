@@ -287,6 +287,32 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabNonconformity> Nonconformities => Set<LabNonconformity>();
     public DbSet<LabNonconformityAction> NonconformityActions => Set<LabNonconformityAction>();
     public DbSet<LabResultAccessLog> ResultAccessLog => Set<LabResultAccessLog>();
+    // --- обладнання (FR-GAP-032.x, FR-TL-017/018), потік equipmicro ---
+    public DbSet<LabEquipmentPassport> EquipmentPassports => Set<LabEquipmentPassport>();
+    public DbSet<LabEquipmentDocument> EquipmentDocuments => Set<LabEquipmentDocument>();
+    public DbSet<LabEquipmentEvent> EquipmentEvents => Set<LabEquipmentEvent>();
+    public DbSet<LabEquipmentMaintenancePlan> EquipmentPlans => Set<LabEquipmentMaintenancePlan>();
+    public DbSet<LabEquipmentDowntime> EquipmentDowntimes => Set<LabEquipmentDowntime>();
+    public DbSet<LabEquipmentLookback> EquipmentLookbacks => Set<LabEquipmentLookback>();
+    public DbSet<LabResultAttachment> ResultAttachments => Set<LabResultAttachment>();
+    // --- склад витратних матеріалів і собівартість (FR-REA-005…008) ---
+    public DbSet<LabStockItem> StockItems => Set<LabStockItem>();
+    public DbSet<LabStockLevel> StockLevels => Set<LabStockLevel>();
+    public DbSet<LabStockMovement> StockMovements => Set<LabStockMovement>();
+    public DbSet<LabStockInventory> StockInventories => Set<LabStockInventory>();
+    public DbSet<LabStockInventoryLine> StockInventoryLines => Set<LabStockInventoryLine>();
+    public DbSet<LabPurchaseRequest> PurchaseRequests => Set<LabPurchaseRequest>();
+    public DbSet<LabPurchaseRequestLine> PurchaseRequestLines => Set<LabPurchaseRequestLine>();
+    public DbSet<LabCostNorm> CostNorms => Set<LabCostNorm>();
+    // --- мікробіологія: WHONET, експертні правила, локалізації, профілі приладів (FR-MIC-009…013) ---
+    public DbSet<LabMicroCodeMap> MicroCodeMaps => Set<LabMicroCodeMap>();
+    public DbSet<LabMicroExpertRule> ExpertRules => Set<LabMicroExpertRule>();
+    public DbSet<LabMicroInfectionLocus> InfectionLoci => Set<LabMicroInfectionLocus>();
+    public DbSet<LabMicroInstrumentProfile> MicroInstrumentProfiles => Set<LabMicroInstrumentProfile>();
+    // --- ПЛР/ІФА: протоколи, серії, лунки (FR-TL-031/032) ---
+    public DbSet<LabAssayProtocol> AssayProtocols => Set<LabAssayProtocol>();
+    public DbSet<LabPlateRun> PlateRuns => Set<LabPlateRun>();
+    public DbSet<LabPlateWell> PlateWells => Set<LabPlateWell>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -329,6 +355,39 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabComparabilityValue>().HasIndex(x => new { x.StudyId, x.SampleLabel, x.AnalyzerId }).IsUnique();
         mb.Entity<LabMethodValidation>().HasIndex(x => new { x.TestCode, x.AnalyzerId, x.Status });
         mb.Entity<LabQcRisk>().HasIndex(x => new { x.TestCode, x.AnalyzerId, x.Status });
+        // обладнання: паспорт 1:1 з приладом; журнал подій за приладом і часом; один рядок look-back на тест у межах події
+        mb.Entity<LabEquipmentPassport>().HasIndex(p => p.AnalyzerId).IsUnique();
+        mb.Entity<LabEquipmentDocument>().HasIndex(d => d.AnalyzerId);
+        mb.Entity<LabEquipmentEvent>().HasIndex(e => new { e.AnalyzerId, e.StartedAt });
+        mb.Entity<LabEquipmentEvent>().HasIndex(e => new { e.PlanId, e.AnalyzerId });
+        mb.Entity<LabEquipmentDowntime>().HasIndex(d => new { d.AnalyzerId, d.EndedAt });
+        mb.Entity<LabEquipmentLookback>().HasIndex(l => new { l.EventId, l.OrderTestId }).IsUnique();
+        mb.Entity<LabResultAttachment>().HasIndex(a => a.OrderTestId);
+        mb.Entity<LabResultAttachment>().HasIndex(a => new { a.OrderId, a.SampleId });
+        // склад: код позиції унікальний; залишок = сума рухів за позицією/підрозділом; норма — одна на (показник, позиція)
+        mb.Entity<LabStockItem>().HasIndex(i => i.Code).IsUnique();
+        mb.Entity<LabStockLevel>().HasIndex(l => new { l.ItemId, l.DivisionId });
+        mb.Entity<LabStockMovement>().HasIndex(m => new { m.ItemId, m.DivisionId });
+        mb.Entity<LabStockMovement>().HasIndex(m => new { m.Kind, m.RelatedId });
+        mb.Entity<LabStockInventory>().HasIndex(i => i.Number).IsUnique();
+        mb.Entity<LabStockInventory>().HasMany(i => i.Lines).WithOne(l => l.Inventory).HasForeignKey(l => l.InventoryId).OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<LabPurchaseRequest>().HasIndex(r => r.Number).IsUnique();
+        mb.Entity<LabPurchaseRequest>().HasMany(r => r.Lines).WithOne(l => l.Request).HasForeignKey(l => l.RequestId).OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<LabCostNorm>().HasIndex(n => new { n.TestCode, n.ItemId }).IsUnique();
+        // мікробіологія: зіставлення кодів за (scope, kind, код ЛІС); коди правил, локалізацій і профілів приладів
+        mb.Entity<LabMicroCodeMap>().HasIndex(m => new { m.Scope, m.Kind, m.LisCode });
+        mb.Entity<LabMicroCodeMap>().HasIndex(m => new { m.Scope, m.Kind, m.ExternalCode });
+        mb.Entity<LabMicroExpertRule>().HasIndex(r => r.Code);
+        mb.Entity<LabMicroInfectionLocus>().HasIndex(l => l.Code);
+        mb.Entity<LabMicroInstrumentProfile>().HasIndex(p => p.Code);
+        mb.Entity<LabAssayProtocol>().HasIndex(x => x.Code);
+        mb.Entity<LabPlateRun>().HasIndex(x => x.Number);
+        mb.Entity<LabPlateWell>().HasIndex(x => new { x.RunId, x.Well });
+        // нові обов'язкові колонки існуючих таблиць мікробіології (пакет 3.3): значення для наявних рядків — у БД
+        mb.Entity<LabCultureOrder>().Property(c => c.HospitalAcquiredAuto).HasDefaultValue(true).HasSentinel(true);
+        mb.Entity<LabSusceptibilityResult>().Property(s => s.IsAtu).HasDefaultValue(false);
+        mb.Entity<LabSusceptibilityResult>().Property(s => s.HiddenOnReport).HasDefaultValue(false);
+        mb.Entity<LabSusceptibilityResult>().Property(s => s.RuleCancelled).HasDefaultValue(false);
         mb.Entity<LabAnalyzerLockout>().HasIndex(l => new { l.AnalyzerId, l.ResolvedAt });
         mb.Entity<LabAnalyzer>().HasIndex(a => a.Code).IsUnique();
         mb.Entity<LabConnectorInstallation>().HasIndex(c => c.ApiKeyHash);

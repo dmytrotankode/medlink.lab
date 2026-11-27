@@ -73,11 +73,17 @@ public sealed class MicrobiologyService
         c.Id, c.OrderTestId, c.OrderId, orderNumber = c.Order?.OrderNumber, patientName = c.Order?.Patient?.Caption, testCode = c.OrderTest?.TestCode,
         c.SpecimenLocus, c.IncubationStart, c.IncubationHoursRecommended, incubationHoursElapsed = Math.Round((DateTime.UtcNow - c.IncubationStart).TotalHours, 1),
         c.CultureMedium, c.GrowthDetected, c.GrowthIntensity, c.CfuPerMl, c.PreliminaryReport, c.FinalMicroscopyDescription, c.Status, c.CreatedOn,
+        c.InfectionLocusCode, c.InfectionType, c.AdmissionAt, c.SpecimenTakenAt, c.HospitalAcquired, c.HospitalAcquiredAuto,
         isolates = c.Isolates.OrderBy(i => i.IsolateNumber).Select(i => new
         {
             i.Id, i.IsolateNumber, i.OrganismId, organismCode = i.Organism?.Code, organismLatin = i.Organism?.LatinName, organismName = i.Organism?.CommonName, alertCritical = i.Organism?.AlertCriticalOrganism,
             i.QuantitativeCount, i.IsClinicallySignificant, i.ColonyMorphology, phenotypes = (i.ResistancePhenotypes ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries),
-            susceptibilities = i.Susceptibilities.Select(s => new { s.Id, s.AntibioticId, antibioticCode = s.Antibiotic?.Code, antibioticName = s.Antibiotic?.Name, group = s.Antibiotic?.GroupName, s.Method, s.ZoneDiameterMm, s.MicValueMgL, s.Interpretation, s.IsIntrinsicResistance, s.OverrideReason })
+            susceptibilities = i.Susceptibilities.Select(s => new
+            {
+                s.Id, s.AntibioticId, antibioticCode = s.Antibiotic?.Code, antibioticName = s.Antibiotic?.Name, group = s.Antibiotic?.GroupName, s.Method, s.ZoneDiameterMm, s.MicValueMgL,
+                s.Interpretation, interpretationLabel = MicroCategories.Label(s.Interpretation), s.IsIntrinsicResistance, s.OverrideReason,
+                s.RawInterpretation, s.IsAtu, s.AppliedRuleCode, s.RuleComment, s.HiddenOnReport, s.RuleCancelled, s.RuleCancelReason, inferred = s.Method == MicroRulesEngine.InferredMethod
+            })
         }),
         allowedActions = _policy.AllowedActions(LisEntities.Culture, c.Status), stateMachine = LisStateMachine.Describe(LisEntities.Culture)
     };
@@ -90,7 +96,9 @@ public sealed class MicrobiologyService
         var c = new LabCultureOrder
         {
             OrderTestId = test.Id, OrderId = test.OrderId, SpecimenLocus = req.SpecimenLocus, CultureMedium = req.CultureMedium ?? "Blood Agar",
-            IncubationHoursRecommended = req.IncubationHoursRecommended ?? 48, IncubationStart = req.IncubationStart ?? DateTime.UtcNow, Status = LisStateMachine.CultureIncubating
+            IncubationHoursRecommended = req.IncubationHoursRecommended ?? 48, IncubationStart = req.IncubationStart ?? DateTime.UtcNow, Status = LisStateMachine.CultureIncubating,
+            // час взяття зразка — з пробірки тесту (для ознаки «внутрішньолікарняна», FR-MIC-011)
+            SpecimenTakenAt = test.SampleId == null ? null : await _db.Samples.AsNoTracking().Where(x => x.Id == test.SampleId).Select(x => x.CollectedAt).FirstOrDefaultAsync()
         };
         if (test.Status == OrderTestStatuses.Pending) test.Status = OrderTestStatuses.InAnalysis;
         _db.Cultures.Add(c);
@@ -206,16 +214,15 @@ public sealed class MicrobiologyService
 
         var bp = await _db.EucastBreakpoints.AsNoTracking().FirstOrDefaultAsync(b => b.OrganismId == isolate.OrganismId && b.AntibioticId == antibiotic.Id);
         string interpretation = "";
-        if (bp != null)
-            interpretation = EucastInterpreter.Interpret(new EucastBreakpointInput
-            {
-                OrganismCode = isolate.Organism?.Code ?? "", AntibioticCode = antibiotic.Code, MicSusceptibleLe = bp.MicSusceptibleLe, MicResistantGt = bp.MicResistantGt,
-                ZoneSusceptibleGe = bp.ZoneSusceptibleGe, ZoneResistantLt = bp.ZoneResistantLt, IntrinsicResistance = bp.IntrinsicResistance
-            }, req.ZoneMm, req.Mic);
+        var isAtu = false;
+        // EUCAST: S / I / R, ATU — без автоматичної категорії, WT/NWT за ECOFF для антибіотиків без клінічних breakpoints (FR-MIC-012)
+        if (bp != null) (interpretation, isAtu) = MicroCategories.Interpret(bp, isolate.Organism?.Code ?? "", antibiotic.Code, req.ZoneMm, req.Mic);
+        var raw = interpretation;
         if (!string.IsNullOrEmpty(req.OverrideInterpretation))
         {
             if (string.IsNullOrWhiteSpace(req.OverrideReason)) throw ValidationException.Field("overrideReason", "Ручна інтерпретація потребує обґрунтування");
-            interpretation = req.OverrideInterpretation.ToUpperInvariant();
+            interpretation = req.OverrideInterpretation.Trim().ToUpperInvariant();
+            if (!MicroCategories.All.Contains(interpretation)) throw ValidationException.Field("overrideInterpretation", $"Категорія: {string.Join(", ", MicroCategories.All)}");
         }
         if (string.IsNullOrEmpty(interpretation)) throw new ConflictException($"Немає breakpoint EUCAST для {isolate.Organism?.LatinName} / {antibiotic.Name} — вкажіть інтерпретацію вручну з обґрунтуванням");
 
@@ -224,11 +231,19 @@ public sealed class MicrobiologyService
         existing.Method = req.Method; existing.ZoneDiameterMm = req.ZoneMm; existing.MicValueMgL = req.Mic; existing.Interpretation = interpretation;
         existing.IsIntrinsicResistance = bp?.IntrinsicResistance ?? false; existing.BreakpointId = bp?.Id;
         existing.OverrideReason = req.OverrideInterpretation != null ? req.OverrideReason : null; existing.OverriddenById = req.OverrideInterpretation != null ? _current.EmployeeId : null;
+        existing.RawInterpretation = string.IsNullOrEmpty(raw) ? interpretation : raw; existing.IsAtu = isAtu; existing.RuleCancelled = false; existing.RuleCancelReason = null;
         await _db.SaveChangesAsync();
+        // експертні правила EUCAST (FR-MIC-010): можуть змінити категорію, додати коментар, приховати або вивести результат для неперевіреного антибіотика
+        var rules = await MicroRulesEngine.ApplyAsync(_db, isolate.Id);
         var phenotypes = await RecomputePhenotypesAsync(isolate.Id);
-        _audit.Log("SUSCEPTIBILITY", "lab_susceptibility_result", existing.Id, null, new { antibiotic.Code, req.ZoneMm, req.Mic, interpretation, phenotypes });
+        _audit.Log("SUSCEPTIBILITY", "lab_susceptibility_result", existing.Id, null, new { antibiotic.Code, req.ZoneMm, req.Mic, raw, interpretation = existing.Interpretation, isAtu, rules, phenotypes });
         await _db.SaveChangesAsync();
-        return new { id = existing.Id, isolateId = isolate.Id, antibioticCode = antibiotic.Code, antibioticName = antibiotic.Name, req.Method, zoneMm = req.ZoneMm, mic = req.Mic, interpretation, breakpointFound = bp != null, phenotypes };
+        return new
+        {
+            id = existing.Id, isolateId = isolate.Id, antibioticCode = antibiotic.Code, antibioticName = antibiotic.Name, req.Method, zoneMm = req.ZoneMm, mic = req.Mic,
+            interpretation = existing.Interpretation, rawInterpretation = existing.RawInterpretation, isAtu, interpretationLabel = MicroCategories.Label(existing.Interpretation),
+            appliedRuleCode = existing.AppliedRuleCode, ruleComment = existing.RuleComment, rulesApplied = rules, breakpointFound = bp != null, phenotypes
+        };
     }
 
     public async Task DeleteSusceptibilityAsync(string id)
@@ -237,6 +252,7 @@ public sealed class MicrobiologyService
         _policy.Ensure(LisEntities.Culture, CultureActions.AddSusceptibility, s.Isolate!.Culture!.Status, "Посів");
         _db.Susceptibilities.Remove(s);
         await _db.SaveChangesAsync();
+        await MicroRulesEngine.ApplyAsync(_db, s.IsolateId);
         await RecomputePhenotypesAsync(s.IsolateId);
         _audit.Log("DELETE", "lab_susceptibility_result", id, new { s.AntibioticId }, null);
         await _db.SaveChangesAsync();
@@ -269,11 +285,14 @@ public sealed class MicrobiologyService
             sb.Append($"<h3>Ізолят №{i.IsolateNumber}: <i>{H(i.Organism?.LatinName)}</i> ({H(i.Organism?.CommonName)}) {H(i.QuantitativeCount)}</h3>");
             if (!string.IsNullOrEmpty(i.ResistancePhenotypes)) sb.Append($"<p class=\"alert\"><b>Фенотип стійкості:</b> {H(i.ResistancePhenotypes)} — повідомлено інфекційний контроль</p>");
             sb.Append("<table><tr><th>Антибіотик</th><th>Група</th><th>Метод</th><th>Зона, мм</th><th>МІК, мг/л</th><th>Інтерпретація</th></tr>");
-            foreach (var s in i.Susceptibilities.OrderBy(s => s.Antibiotic?.GroupName))
-                sb.Append($"<tr><td>{H(s.Antibiotic?.Name)}</td><td>{H(s.Antibiotic?.GroupName)}</td><td>{s.Method}</td><td>{s.ZoneDiameterMm}</td><td>{s.MicValueMgL}</td><td class=\"{s.Interpretation}\">{s.Interpretation}{(s.IsIntrinsicResistance ? " (природна)" : "")}</td></tr>");
+            foreach (var s in i.Susceptibilities.Where(s => !s.HiddenOnReport).OrderBy(s => s.Antibiotic?.GroupName))
+                sb.Append($"<tr><td>{H(s.Antibiotic?.Name)}</td><td>{H(s.Antibiotic?.GroupName)}</td><td>{(s.Method == MicroRulesEngine.InferredMethod ? "за правилом" : s.Method)}</td><td>{s.ZoneDiameterMm}</td><td>{s.MicValueMgL}</td><td class=\"{s.Interpretation}\">{(s.Interpretation == MicroCategories.Atu ? "ATU — потребує перевірки" : s.Interpretation)}{(s.IsIntrinsicResistance ? " (природна)" : "")}{(s.AppliedRuleCode != null && !s.RuleCancelled ? "*" : "")}</td></tr>");
+            foreach (var comment in i.Susceptibilities.Where(s => s.RuleComment != null && !s.RuleCancelled).Select(s => s.RuleComment!).Distinct())
+                sb.Append($"<p>* {H(comment)}</p>");
             sb.Append("</table>");
         }
-        sb.Append("<p>S — чутливий; I — чутливий при підвищеній експозиції; R — резистентний.</p>");
+        if (c.HospitalAcquired == true) sb.Append("<p><b>Внутрішньолікарняна інфекція</b>" + (c.HospitalAcquiredAuto ? " (визначено автоматично: зразок узято понад 48 год після госпіталізації)" : "") + "</p>");
+        sb.Append("<p>S — чутливий; I — чутливий при підвищеній експозиції; R — резистентний; ATU — зона технічної невизначеності; WT/NWT — дикий/не дикий тип за ECOFF.</p>");
         sb.Append($"<p style=\"margin-top:20px\">{H(lab?.ReportFooter)}</p></body></html>");
         return sb.ToString();
     }

@@ -270,6 +270,7 @@ public sealed class OrderService
             await _routing.RouteAsync(order, added, options.Propose);
         }
         else await _routing.RouteAsync(order, await AddTestsInternalAsync(order, req.ProfileIds, req.TestIds), false);
+        await GeneticsVirologyService.RequireConsentAsync(_db, order.PatientId, order.IsAnonymous, order.Tests.Select(t => t.TestCode)); // FR-TL-033: згода на генетичні дослідження
         await _billing.ApplyPayerAsync(order, req.PayerId, req.PatientInsuranceId, req.AuthorizationNumber);
         await _billing.RecalculateAsync(order);
         await ApplySimplifiedProcessAsync(order);

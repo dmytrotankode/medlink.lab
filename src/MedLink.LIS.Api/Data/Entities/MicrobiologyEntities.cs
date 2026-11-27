@@ -44,6 +44,15 @@ public class LabEucastBreakpoint : TenantEntity
     public double? ZoneResistantLt { get; set; }
     public bool IntrinsicResistance { get; set; }
     public string? GuidanceNotes { get; set; }
+    /// <summary>Зона технічної невизначеності EUCAST (ATU) за МІК: значення через «;» (напр. «0.5;1») — результат отримує «ATU», без автоматичної категорії (FR-MIC-012).</summary>
+    [MaxLength(64)] public string? AtuMicValues { get; set; }
+    /// <summary>ATU за зоною: діапазон діаметрів, мм (включно).</summary>
+    public double? AtuZoneLow { get; set; }
+    public double? AtuZoneHigh { get; set; }
+    /// <summary>Епідеміологічна точка відсічення ECOFF (МІК, мг/л): для антибіотиків без клінічних breakpoints — WT (≤ ECOFF) / NWT.</summary>
+    public double? EcoffMic { get; set; }
+    /// <summary>ECOFF за зоною, мм: WT (≥) / NWT.</summary>
+    public double? EcoffZone { get; set; }
 
     [ForeignKey(nameof(OrganismId))] public LabMicroOrganism? Organism { get; set; }
     [ForeignKey(nameof(AntibioticId))] public LabAntibiotic? Antibiotic { get; set; }
@@ -66,6 +75,20 @@ public class LabCultureOrder : TenantEntity
     public string? FinalMicroscopyDescription { get; set; }
     /// <summary>INCUBATING | PRELIMINARY | ISOLATED | COMPLETED</summary>
     [MaxLength(16)] public string Status { get; set; } = "INCUBATING";
+    // --- локалізація інфекції й джерело (FR-MIC-011) ---
+    /// <summary>Анатомічна локалізація (lab_micro_infection_locus.code).</summary>
+    [MaxLength(32)] public string? InfectionLocusCode { get; set; }
+    /// <summary>Тип інфекції (вільний код/текст: ІСМП, сепсис, пневмонія…).</summary>
+    [MaxLength(128)] public string? InfectionType { get; set; }
+    /// <summary>Дата госпіталізації (з МІС або вручну).</summary>
+    public DateTime? AdmissionAt { get; set; }
+    /// <summary>Час взяття зразка (з пробірки або вручну).</summary>
+    public DateTime? SpecimenTakenAt { get; set; }
+    /// <summary>Внутрішньолікарняна: авто — зразок узято &gt; 48 год після госпіталізації; лікар може змінити.</summary>
+    public bool? HospitalAcquired { get; set; }
+    /// <summary>true — значення ознаки встановлено автоматично; false — змінено лікарем.</summary>
+    public bool HospitalAcquiredAuto { get; set; } = true;
+    [MaxLength(64)] public string? HospitalAcquiredSetById { get; set; }
 
     [ForeignKey(nameof(OrderTestId))] public LabOrderTest? OrderTest { get; set; }
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
@@ -94,16 +117,28 @@ public class LabSusceptibilityResult : TenantEntity
 {
     [MaxLength(64)] public string IsolateId { get; set; } = "";
     public int AntibioticId { get; set; }
-    /// <summary>DISK_DIFFUSION | MIC_E_TEST | VITEK_AUTOMATED</summary>
+    /// <summary>DISK_DIFFUSION | MIC_E_TEST | VITEK_AUTOMATED | INSTRUMENT | INFERRED (виведено експертним правилом)</summary>
     [MaxLength(32)] public string Method { get; set; } = "DISK_DIFFUSION";
     public double? ZoneDiameterMm { get; set; }
     public double? MicValueMgL { get; set; }
-    /// <summary>S | I | R</summary>
+    /// <summary>S | I | R | ATU | WT | NWT</summary>
     [MaxLength(4)] public string Interpretation { get; set; } = "";
     public bool IsIntrinsicResistance { get; set; }
     [MaxLength(64)] public string? BreakpointId { get; set; }
     [MaxLength(512)] public string? OverrideReason { get; set; }
     [MaxLength(64)] public string? OverriddenById { get; set; }
+    /// <summary>Категорія до експертних правил (за breakpoints/ECOFF).</summary>
+    [MaxLength(4)] public string? RawInterpretation { get; set; }
+    /// <summary>Значення в зоні технічної невизначеності (ATU) — потребує перевірки.</summary>
+    public bool IsAtu { get; set; }
+    /// <summary>Експертне правило EUCAST, що змінило категорію / додало коментар / приховало (FR-MIC-010).</summary>
+    [MaxLength(32)] public string? AppliedRuleCode { get; set; }
+    [MaxLength(1024)] public string? RuleComment { get; set; }
+    /// <summary>Не друкувати на бланку (дія правила HIDE).</summary>
+    public bool HiddenOnReport { get; set; }
+    /// <summary>Лікар скасував застосування правила (з причиною) — правило до рядка більше не застосовується.</summary>
+    public bool RuleCancelled { get; set; }
+    [MaxLength(512)] public string? RuleCancelReason { get; set; }
 
     [ForeignKey(nameof(IsolateId))] public LabIsolate? Isolate { get; set; }
     [ForeignKey(nameof(AntibioticId))] public LabAntibiotic? Antibiotic { get; set; }

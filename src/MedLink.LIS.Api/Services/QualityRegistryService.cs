@@ -39,7 +39,7 @@ public sealed class CompetencyRequest
 
 public sealed class QualityRegistryService
 {
-    public static readonly string[] ConsentKinds = { "DATA_PROCESSING", "RESULTS_PHONE", "RESULTS_SMS", "RESULTS_EMAIL", "RESULTS_VIBER" };
+    public static readonly string[] ConsentKinds = { "DATA_PROCESSING", "RESULTS_PHONE", "RESULTS_SMS", "RESULTS_EMAIL", "RESULTS_VIBER", "GENETIC_TESTING" };
     private static readonly string[] ConsentSources = { "PAPER", "ELECTRONIC", "VERBAL" };
     private static readonly string[] CompetencyKinds = { "TEST", "ANALYZER", "SECTION", "PROCEDURE" };
     private static readonly string[] SopTargets = { "TEST", "ANALYZER", "SECTION", "PROCESS", "SCREEN" };
@@ -96,7 +96,8 @@ public sealed class QualityRegistryService
         return new
         {
             patientId,
-            items = ConsentKinds.Select(k =>
+            // Згода на генетичне дослідження показується лише після першого запису (базовий перелік — 5 видів).
+            items = ConsentKinds.Where(k => k != GeneticsVirologyService.ConsentKind || rows.Any(r => r.Kind == k)).Select(k =>
             {
                 var c = rows.FirstOrDefault(r => r.Kind == k);
                 return new { kind = k, isGranted = c?.IsGranted ?? false, c?.GrantedAt, c?.RevokedAt, source = c?.Source, c?.Note, recorded = c != null };

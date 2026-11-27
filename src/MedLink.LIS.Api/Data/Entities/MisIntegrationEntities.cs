@@ -91,6 +91,15 @@ public static class AnalyzerKinds
 public static class AnalyzerServiceStatuses
 {
     public const string Active = "ACTIVE", Maintenance = "MAINTENANCE", Retired = "RETIRED";
+    /// <summary>Ремонт і «списано» (паспорт приладу, FR-GAP-032.1). Ремонт — як ТО (кандидат недоступний), списаний — поза маршрутизацією.</summary>
+    public const string Repair = "REPAIR", WrittenOff = "WRITTEN_OFF";
+    public static readonly string[] All = { Active, Maintenance, Repair, Retired, WrittenOff };
+    /// <summary>Статуси, у яких прилад не бере участі в маршрутизації взагалі.</summary>
+    public static readonly string[] OutOfService = { Retired, WrittenOff };
+    public static string Label(string s) => s switch
+    {
+        Active => "В роботі", Maintenance => "Технічне обслуговування", Repair => "Ремонт", Retired => "Виведено з експлуатації", WrittenOff => "Списано", _ => s
+    };
 }
 
 [Table("lab_ehealth_intervention")]

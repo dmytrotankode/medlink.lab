@@ -845,6 +845,36 @@ public static class ApplicationOperations
     [Display(Name = "ВКЯ: реєстр ризиків методики", Description = "Реєстр ризиків методики ВКЯ: ризик, ймовірність, наслідки, заходи")]
     public static readonly string QcRiskManage = "ВКЯ: реєстр ризиків методики";
 
+    [Display(Name = "Обладнання: паспорт, статус і план ТО", Description = "Паспорт і документи приладу, зміна статусу (ТО, ремонт, виведення, списання), регламенти ТО")]
+    public static readonly string EquipmentManage = "Обладнання: паспорт, статус і план ТО";
+
+    [Display(Name = "Обладнання: запис у журнал і відмітка ТО", Description = "Запис події в журнал приладу (ТО, ремонт, інцидент, ПЗ, повірка), виправлення з причиною, відмітка ТО за чек-листом, перегляд look-back")]
+    public static readonly string EquipmentEventCreate = "Обладнання: запис у журнал і відмітка ТО";
+
+    [Display(Name = "Обладнання: повернення в роботу без ВКЯ", Description = "Повернення приладу в роботу після ремонту без успішної серії ВКЯ — з обґрунтуванням лікаря-лаборанта")]
+    public static readonly string EquipmentReturnOverride = "Обладнання: повернення в роботу без ВКЯ";
+
+    [Display(Name = "Склад: номенклатура, мінімуми, норми витрат", Description = "Номенклатура витратних матеріалів, мінімальні залишки, норми витрат на тест, заявки на закупівлю")]
+    public static readonly string StockManage = "Склад: номенклатура, мінімуми, норми витрат";
+
+    [Display(Name = "Склад: рух і інвентаризація", Description = "Надходження, переміщення, списання, інвентаризація витратних матеріалів")]
+    public static readonly string StockMovement = "Склад: рух і інвентаризація";
+
+    [Display(Name = "Мікробіологія: довідники WHONET, експертні правила, профілі приладів", Description = "Зіставлення кодів WHONET, експертні правила EUCAST, локалізації інфекції, профілі імпорту мікробіологічних приладів")]
+    public static readonly string MicrobiologySettings = "Мікробіологія: довідники WHONET, експертні правила, профілі приладів";
+
+    [Display(Name = "Мікробіологія: експорт у WHONET", Description = "Вивантаження ізолятів і антибіотикограм у файл WHONET/BacLink (псевдонімізовано)")]
+    public static readonly string MicrobiologyWhonetExport = "Мікробіологія: експорт у WHONET";
+
+    [Display(Name = "Мікробіологія: імпорт з приладу", Description = "Імпорт ідентифікації, МІК і сигналів гемокультур із файлу мікробіологічного приладу")]
+    public static readonly string MicrobiologyInstrumentImport = "Мікробіологія: імпорт з приладу";
+
+    [Display(Name = "ПЛР/ІФА: протоколи", Description = "Налаштування протоколів ПЛР (Ct, внутрішній контроль, крива) та ІФА (cut-off, сіра зона, валідність)")]
+    public static readonly string PlateAssaySettings = "ПЛР/ІФА: протоколи";
+
+    [Display(Name = "ПЛР/ІФА: серії", Description = "Імпорт файлу ампліфікатора / рідера, розрахунок серії і перенесення результатів")]
+    public static readonly string PlateAssayRun = "ПЛР/ІФА: серії";
+
     [Display(Name = "Перегляд дублікатів пацієнтів", Description = "Перегляд дублікатів пацієнтів")]
     public static readonly string PatientDuplicatesRead = "Перегляд дублікатів пацієнтів";
 
