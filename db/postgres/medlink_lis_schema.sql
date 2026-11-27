@@ -951,6 +951,32 @@ CREATE TABLE IF NOT EXISTS lab_differential_count (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_differential_count_tenant_id_order_id_template_code ON lab_differential_count (tenant_id, order_id, template_code);
 
+-- [ЛІС] lab_discount (LabDiscount)
+CREATE TABLE IF NOT EXISTS lab_discount (
+    id uuid NOT NULL,
+    code varchar(32) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    is_active boolean NOT NULL,
+    kind varchar(16) NOT NULL,
+    max_uses integer,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    note varchar(512),
+    percent numeric(18,2) NOT NULL,
+    promo_code varchar(32),
+    record_state integer NOT NULL DEFAULT 2,
+    requires_document boolean NOT NULL,
+    tenant_id uuid NOT NULL,
+    used_count integer NOT NULL,
+    valid_from timestamp without time zone,
+    valid_to timestamp without time zone,
+    CONSTRAINT pk_lab_discount PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_discount_tenant_id_code ON lab_discount (tenant_id, code);
+CREATE INDEX IF NOT EXISTS ix_lab_discount_tenant_id_promo_code ON lab_discount (tenant_id, promo_code);
+
 -- [ЛІС] lab_dispatch_panel (LabDispatchPanel)
 CREATE TABLE IF NOT EXISTS lab_dispatch_panel (
     id uuid NOT NULL,
@@ -2054,6 +2080,7 @@ CREATE TABLE IF NOT EXISTS lab_order (
     created_on timestamp without time zone NOT NULL,
     department_id uuid,
     diagnostic_report_id uuid,
+    discount_amount numeric(18,2) NOT NULL,
     distributed_at timestamp without time zone,
     distributed_by_id uuid,
     distribution_status varchar(16) NOT NULL DEFAULT 'NONE',
@@ -2066,6 +2093,7 @@ CREATE TABLE IF NOT EXISTS lab_order (
     is_pregnant boolean NOT NULL,
     is_urgent_cito boolean NOT NULL,
     lab_department varchar(16),
+    limit_excess_amount numeric(18,2) NOT NULL,
     menstrual_phase varchar(32),
     mis_hospitalization_id uuid,
     mis_operation_id uuid,
@@ -2205,6 +2233,32 @@ CREATE TABLE IF NOT EXISTS lab_order_consent (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_order_consent_order_id ON lab_order_consent (order_id);
 CREATE INDEX IF NOT EXISTS ix_lab_order_consent_tenant_id_order_id_recipient_kind ON lab_order_consent (tenant_id, order_id, recipient_kind);
+
+-- [ЛІС] lab_order_discount (LabOrderDiscount)
+CREATE TABLE IF NOT EXISTS lab_order_discount (
+    id uuid NOT NULL,
+    amount numeric(18,2) NOT NULL,
+    code varchar(32),
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    discount_id uuid,
+    document_number varchar(64),
+    fixed_amount numeric(18,2),
+    granted_at timestamp without time zone NOT NULL,
+    granted_by_id uuid,
+    is_active boolean NOT NULL,
+    kind varchar(16) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    order_id uuid NOT NULL,
+    percent numeric(18,2),
+    reason varchar(512),
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_order_discount PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_order_discount_tenant_id_order_id_is_active ON lab_order_discount (tenant_id, order_id, is_active);
 
 -- [ЛІС] lab_order_favorite (LabOrderFavorite)
 CREATE TABLE IF NOT EXISTS lab_order_favorite (
@@ -3013,6 +3067,7 @@ CREATE INDEX IF NOT EXISTS ix_lab_patient_notification_tenant_id_status_next_att
 CREATE TABLE IF NOT EXISTS lab_payer (
     id uuid NOT NULL,
     allow_confidential_portal boolean NOT NULL,
+    annual_limit_amount numeric(18,2),
     code varchar(32) NOT NULL,
     contact_person varchar(256),
     contract_date timestamp without time zone,
@@ -3021,6 +3076,8 @@ CREATE TABLE IF NOT EXISTS lab_payer (
     coverage_pct numeric(18,2) NOT NULL,
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
+    credit_limit_amount numeric(18,2),
+    credit_limit_mode varchar(16) NOT NULL DEFAULT 'WARN',
     edrpou varchar(16),
     email varchar(128),
     franchise_amount numeric(18,2) NOT NULL,
@@ -3038,6 +3095,7 @@ CREATE TABLE IF NOT EXISTS lab_payer (
     requires_authorization boolean NOT NULL,
     requires_policy boolean NOT NULL,
     tenant_id uuid NOT NULL,
+    visit_limit_amount numeric(18,2),
     CONSTRAINT pk_lab_payer PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_payer_price_list_id ON lab_payer (price_list_id);

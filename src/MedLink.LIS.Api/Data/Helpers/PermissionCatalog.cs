@@ -425,7 +425,11 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.GuideSetItemsReplace)] = "guide.set_items_replace",
         [nameof(ApplicationOperations.GuideAnchorUpdate)] = "guide.anchor_update",
         [nameof(ApplicationOperations.GuideAnchorReportAccept)] = "guide.anchor_report_accept",
-        [nameof(ApplicationOperations.GuideMediaUpload)] = "guide.media_upload"
+        [nameof(ApplicationOperations.GuideMediaUpload)] = "guide.media_upload",
+        [nameof(ApplicationOperations.DiscountManage)] = "lab.discount_manage",
+        [nameof(ApplicationOperations.OrderDiscountApply)] = "lab.order_discount_apply",
+        [nameof(ApplicationOperations.OrderDiscountManual)] = "lab.order_discount_manual",
+        [nameof(ApplicationOperations.PayerCreditOverride)] = "lab.payer_credit_override"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

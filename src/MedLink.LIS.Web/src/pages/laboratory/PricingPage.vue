@@ -30,6 +30,7 @@
           <template v-slot:body-cell-terms="props">
             <q-td :props="props" class="text-caption">
               покриття {{ props.row.coveragePct }}%<span v-if="props.row.franchiseAmount"> · франшиза {{ props.row.franchiseAmount | money }}</span>
+              <span v-if="props.row.visitLimitAmount != null"> · ліміт на звернення {{ props.row.visitLimitAmount | money }}</span><span v-if="props.row.annualLimitAmount != null"> · річний ліміт {{ props.row.annualLimitAmount | money }}</span><span v-if="props.row.creditLimitAmount != null"> · кредитний ліміт {{ props.row.creditLimitAmount | money }} ({{ props.row.creditLimitMode === 'BLOCK' ? 'блокування' : 'попередження' }})</span>
               <span v-if="props.row.requiresPolicy"> · поліс обов’язковий</span><span v-if="props.row.requiresAuthorization"> · гарантійний лист обов’язковий</span>
             </q-td>
           </template>
@@ -118,6 +119,10 @@
           <div class="col-4"><q-input v-model="payerForm.contactPerson" outlined dense label="Контактна особа" /></div>
           <div class="col-6"><q-input v-model="payerForm.phone" outlined dense label="Телефон" /></div>
           <div class="col-6"><q-input v-model="payerForm.email" outlined dense label="E-mail" /></div>
+          <div class="col-4"><q-input data-guide-id="pricing-payer-visit-limit" v-model.number="payerForm.visitLimitAmount" outlined dense type="number" min="0" suffix="грн" label="Ліміт на звернення" hint="Понад ліміт сплачує пацієнт" data-testid="pf-visit-limit" /></div>
+          <div class="col-4"><q-input data-guide-id="pricing-payer-annual-limit" v-model.number="payerForm.annualLimitAmount" outlined dense type="number" min="0" suffix="грн" label="Річний ліміт на пацієнта" hint="Календарний рік" data-testid="pf-annual-limit" /></div>
+          <div class="col-4"><q-input data-guide-id="pricing-payer-credit-limit" v-model.number="payerForm.creditLimitAmount" outlined dense type="number" min="0" suffix="грн" label="Кредитний ліміт платника" hint="Борг + нове замовлення" data-testid="pf-credit-limit" /></div>
+          <div class="col-4"><q-select data-guide-id="pricing-payer-credit-mode" v-model="payerForm.creditLimitMode" outlined dense emit-value map-options label="При перевищенні кредитного ліміту" :options="creditModeOptions" :disable="payerForm.creditLimitAmount == null || payerForm.creditLimitAmount === ''" /></div>
           <div class="col-4"><q-toggle v-model="payerForm.requiresPolicy" label="Потрібен поліс" color="positive" /></div>
           <div class="col-4"><q-toggle v-model="payerForm.requiresAuthorization" label="Потрібен гарантійний лист" color="positive" /></div>
           <div class="col-4"><q-toggle v-model="payerForm.isActive" label="Активний" color="positive" /></div>
@@ -195,6 +200,7 @@ export default {
   data () {
     return {
       tab: 'payers', payers: [], lists: [], dirty: {}, showArchive: false, noRightHint: 'Недоступно для вашого профілю', saving: false, formError: '',
+      creditModeOptions: [{ value: 'WARN', label: 'Попередження' }, { value: 'BLOCK', label: 'Блокувати (дозвіл із причиною)' }],
       payerOpen: false, payerForm: {}, listOpen: false, listForm: {}, pkgOpen: false, pkgForm: {}, pkgList: null, memberFilter: '',
       importOpen: false, importList: null, importFile: null, importPreview: null, importing: false,
       payerColumns: [
@@ -270,7 +276,7 @@ export default {
       const d = v => (v ? String(v).slice(0, 10) : null);
       this.payerForm = row
         ? { ...row, contractDate: d(row.contractDate), contractValidTo: d(row.contractValidTo) }
-        : { id: null, code: '', name: '', kind: 'INSURANCE', priceListId: null, coveragePct: 100, franchiseAmount: 0, requiresPolicy: false, requiresAuthorization: false, isActive: true };
+        : { id: null, code: '', name: '', kind: 'INSURANCE', priceListId: null, coveragePct: 100, franchiseAmount: 0, requiresPolicy: false, requiresAuthorization: false, isActive: true, creditLimitAmount: null, creditLimitMode: 'WARN', annualLimitAmount: null, visitLimitAmount: null };
       this.payerOpen = true;
     },
     async savePayer () {
@@ -279,6 +285,7 @@ export default {
       this.saving = true; this.formError = '';
       try {
         const body = { ...f }; const id = body.id; delete body.id; delete body.kindName; delete body.priceListName;
+        ['creditLimitAmount', 'annualLimitAmount', 'visitLimitAmount'].forEach(k => { if (body[k] === '' || body[k] === undefined) body[k] = null; });
         await this.$api.savePayer(id, body);
         this.$q.notify({ type: 'positive', message: id ? 'Платника оновлено' : 'Платника створено' });
         this.payerOpen = false; this.load();

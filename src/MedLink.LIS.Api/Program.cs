@@ -190,6 +190,7 @@ builder.Services.AddScoped<FinancePreauthService>();
 builder.Services.AddScoped<FinanceCashService>();
 builder.Services.AddScoped<FinanceReportService>();
 builder.Services.AddScoped<PerformerSettlementService>();
+builder.Services.AddScoped<PartnerSettlementService>(); // акти референс-лабораторій і зведені розрахунки з партнерами (FR-GAP-062), пакет 3.7
 builder.Services.AddSingleton<IFiscalAdapter, ManualFiscalAdapter>();
 builder.Services.AddSingleton<IFiscalAdapterRegistry, FiscalAdapterRegistry>();
 builder.Services.AddScoped<SampleProcessingService>();

@@ -5130,6 +5130,110 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_differential_count");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabDiscount", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_uses");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("note");
+
+                    b.Property<decimal>("Percent")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("percent");
+
+                    b.Property<string>("PromoCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("promo_code");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<bool>("RequiresDocument")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_document");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("UsedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("used_count");
+
+                    b.Property<DateTime?>("ValidFrom")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateTime?>("ValidTo")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("valid_to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_discount");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lab_discount_tenant_id_code");
+
+                    b.HasIndex("TenantId", "PromoCode")
+                        .HasDatabaseName("ix_lab_discount_tenant_id_promo_code");
+
+                    b.ToTable("lab_discount");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabDispatchPanel", b =>
                 {
                     b.Property<string>("Id")
@@ -9677,6 +9781,12 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("diagnostic_report_id");
 
+                    b.Property<decimal>("DiscountAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("discount_amount");
+
                     b.Property<DateTime?>("DistributedAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("distributed_at");
@@ -9738,6 +9848,12 @@ namespace MedLink.LIS.Api.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("lab_department");
+
+                    b.Property<decimal>("LimitExcessAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("limit_excess_amount");
 
                     b.Property<string>("MenstrualPhase")
                         .HasMaxLength(32)
@@ -10323,6 +10439,113 @@ namespace MedLink.LIS.Api.Migrations
                         .HasDatabaseName("ix_lab_order_consent_tenant_id_order_id_recipient_kind");
 
                     b.ToTable("lab_order_consent");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderDiscount", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("DiscountId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("discount_id");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("document_number");
+
+                    b.Property<decimal?>("FixedAmount")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("fixed_amount");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<string>("GrantedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("granted_by_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("order_id");
+
+                    b.Property<decimal?>("Percent")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("percent");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("reason");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_order_discount");
+
+                    b.HasIndex("TenantId", "OrderId", "IsActive")
+                        .HasDatabaseName("ix_lab_order_discount_tenant_id_order_id_is_active");
+
+                    b.ToTable("lab_order_discount");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderFavorite", b =>
@@ -13651,6 +13874,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("allow_confidential_portal");
 
+                    b.Property<decimal?>("AnnualLimitAmount")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("annual_limit_amount");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -13688,6 +13915,18 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("created_on");
+
+                    b.Property<decimal?>("CreditLimitAmount")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("credit_limit_amount");
+
+                    b.Property<string>("CreditLimitMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("WARN")
+                        .HasColumnName("credit_limit_mode");
 
                     b.Property<string>("Edrpou")
                         .HasMaxLength(16)
@@ -13769,6 +14008,10 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<decimal?>("VisitLimitAmount")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("visit_limit_amount");
 
                     b.HasKey("Id")
                         .HasName("pk_lab_payer");

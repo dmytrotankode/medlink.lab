@@ -79,9 +79,10 @@ public sealed partial class BillingService
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
     private readonly INumeratorService _numerators;
+    private readonly IRolePolicy _policy;
 
-    public BillingService(LisDbContext db, IAuditService audit, ICurrentEmployee current, INumeratorService numerators)
-    { _db = db; _audit = audit; _current = current; _numerators = numerators; }
+    public BillingService(LisDbContext db, IAuditService audit, ICurrentEmployee current, INumeratorService numerators, IRolePolicy policy)
+    { _db = db; _audit = audit; _current = current; _numerators = numerators; _policy = policy; }
 
     // ------------------------------------------------------------------ умови
     private async Task<LabPayer> PatientPayerAsync() =>
@@ -189,6 +190,8 @@ public sealed partial class BillingService
         order.TotalPrice = quote.Total;
         order.PayerAmount = quote.PayerTotal;
         order.PatientAmount = quote.PatientTotal;
+        await ApplyPayerLimitsAsync(order, payer);   // FR-BIL-001: річний ліміт / ліміт на звернення
+        await ApplyDiscountAsync(order);             // FR-BIL-001: знижка на частку пацієнта
     }
 
     /// <summary>Попередній розрахунок для діалогу замовлення (нічого не зберігає).</summary>
@@ -316,11 +319,15 @@ public sealed partial class BillingService
         var order = await _db.Orders.AsNoTracking().Include(o => o.Payer).Include(o => o.Charges).ThenInclude(c => c.Payer).FirstOrDefaultAsync(o => o.Id == orderId) ?? throw NotFoundException.For("Замовлення", orderId);
         var payments = await _db.Payments.AsNoTracking().Where(p => p.OrderId == orderId).OrderBy(p => p.PaidAt).ToListAsync();
         var invoices = await _db.Invoices.AsNoTracking().Where(i => i.OrderId == orderId).ToListAsync();
+        var discounts = await _db.OrderDiscounts.AsNoTracking().Where(d => d.OrderId == orderId).OrderByDescending(d => d.GrantedAt).ToListAsync();
         return new
         {
             order.Id, order.OrderNumber, payerId = order.PayerId, payerName = order.Payer?.Name, payerKind = order.Payer?.Kind, payerKindName = order.Payer == null ? null : PayerKinds.Label(order.Payer.Kind),
             order.InsurancePolicyNumber, order.AuthorizationNumber, total = order.TotalPrice, order.PayerAmount, order.PatientAmount, order.PaidAmount, due = order.PatientAmount - order.PaidAmount,
             refundDue = order.PaidAmount > order.PatientAmount ? order.PaidAmount - order.PatientAmount : 0m,
+            discountAmount = order.DiscountAmount, limitExcessAmount = order.LimitExcessAmount,
+            discount = discounts.Where(d => d.IsActive).Select(d => new { d.Id, d.Kind, kindName = DiscountKinds.Label(d.Kind), d.Code, d.Name, d.Percent, d.FixedAmount, d.Amount, d.Reason, d.DocumentNumber, d.GrantedAt }).FirstOrDefault(),
+            discountHistory = discounts.Select(d => new { d.Kind, d.Code, d.Name, d.Amount, d.Reason, d.IsActive, d.GrantedAt }),
             charges = order.Charges.OrderBy(c => c.Code).Select(c => new { c.Id, c.Code, c.Name, c.Amount, c.PayerAmount, c.PatientAmount, payerName = c.Payer?.Name, c.PayerKind, c.IsNotCovered, c.IsPatientChoice, isPackage = c.PackageId != null }),
             payments = payments.Select(p => new { p.Id, p.Amount, p.Method, p.ReceiptNumber, p.PaidAt }),
             invoices = invoices.Select(i => new { i.Id, i.Number, i.Amount, i.Status, i.IssuedAt })
@@ -341,6 +348,12 @@ public sealed partial class BillingService
         sb.Append("<table><tr><th>Код</th><th>Послуга</th><th>Вартість</th><th>Сплачує платник</th><th>До сплати пацієнтом</th><th>Примітка</th></tr>");
         foreach (var c in o.Charges.OrderBy(c => c.Code))
             sb.Append($"<tr><td>{H(c.Code)}</td><td>{H(c.Name)}</td><td class=\"r\">{M(c.Amount)}</td><td class=\"r\">{M(c.PayerAmount)}</td><td class=\"r\">{M(c.PatientAmount)}</td><td>{(c.IsNotCovered ? "не покривається програмою" : c.IsPatientChoice ? "за власним бажанням" : c.PayerKind is PayerKinds.Nszu ? "безоплатно (ПМГ)" : "")}</td></tr>");
+        if (o.LimitExcessAmount > 0) sb.Append($"<tr><td></td><td>Понад ліміт програми (сплачує пацієнт)</td><td></td><td></td><td class=\"r\">{M(o.LimitExcessAmount)}</td><td>враховано в рядках</td></tr>");
+        if (o.DiscountAmount > 0)
+        {
+            var disc = await _db.OrderDiscounts.AsNoTracking().FirstOrDefaultAsync(d => d.OrderId == o.Id && d.IsActive);
+            sb.Append($"<tr><td>{H(disc?.Code)}</td><td>Знижка: {H(disc?.Name)}{(disc?.Percent != null ? $" ({disc.Percent:0.##} %)" : "")}</td><td></td><td></td><td class=\"r\">−{M(o.DiscountAmount)}</td><td>{H(disc?.Reason ?? disc?.DocumentNumber)}</td></tr>");
+        }
         sb.Append($"<tr class=\"t\"><td></td><td>Разом</td><td class=\"r\">{M(o.TotalPrice)}</td><td class=\"r\">{M(o.PayerAmount)}</td><td class=\"r\">{M(o.PatientAmount)}</td><td></td></tr></table>");
         sb.Append($"<p><b>Сплачено:</b> {M(o.PaidAmount)} грн{string.Concat(payments.Select(p => $" · {H(p.ReceiptNumber)} {M(p.Amount)} ({H(p.Method)})"))}<br><b>До сплати:</b> {M(o.PatientAmount - o.PaidAmount)} грн</p>");
         // FR-GAP-053: орієнтовна готовність — робочий час за виробничим календарем лабораторії
@@ -387,7 +400,7 @@ public sealed partial class BillingService
         {
             p.Id, p.Code, p.Name, p.Kind, kindName = PayerKinds.Label(p.Kind), p.OrganizationName, p.Edrpou, p.ContractNumber, p.ContractDate, p.ContractValidTo, p.PriceListId,
             priceListName = p.PriceList?.Name, p.CoveragePct, p.FranchiseAmount, p.RequiresPolicy, p.RequiresAuthorization, p.MedicalProgramId, p.MedlinkContractId,
-            p.ContactPerson, p.Phone, p.Email, p.AllowConfidentialPortal, p.IsActive
+            p.ContactPerson, p.Phone, p.Email, p.AllowConfidentialPortal, p.IsActive, p.CreditLimitAmount, p.CreditLimitMode, p.AnnualLimitAmount, p.VisitLimitAmount
         }).ToList();
 
     public async Task<object> SavePayerAsync(string? id, LabPayer req)
@@ -406,7 +419,12 @@ public sealed partial class BillingService
         p.RequiresPolicy = req.RequiresPolicy; p.RequiresAuthorization = req.RequiresAuthorization; p.MedicalProgramId = req.MedicalProgramId; p.MedlinkContractId = req.MedlinkContractId;
         p.ContactPerson = req.ContactPerson; p.Phone = req.Phone; p.Email = req.Email; p.IsActive = req.IsActive;
         p.AllowConfidentialPortal = req.AllowConfidentialPortal; // FR-GAP-004.4: конфіденційні значення в порталі клініки за договором
-        _audit.Log(id == null ? "CREATE" : "UPDATE", "lab_payer", p.Id, null, new { p.Code, p.Name, p.Kind, p.CoveragePct, p.FranchiseAmount });
+        foreach (var (name, v) in new[] { ("creditLimitAmount", req.CreditLimitAmount), ("annualLimitAmount", req.AnnualLimitAmount), ("visitLimitAmount", req.VisitLimitAmount) })
+            if (v is < 0) throw ValidationException.Field(name, "Ліміт не може бути від'ємним");
+        var mode = string.IsNullOrWhiteSpace(req.CreditLimitMode) ? CreditLimitModes.Warn : req.CreditLimitMode.Trim().ToUpperInvariant();
+        if (!CreditLimitModes.All.Contains(mode)) throw ValidationException.Field("creditLimitMode", "Режим ліміту: WARN (попередження) або BLOCK (блокування)");
+        p.CreditLimitAmount = req.CreditLimitAmount; p.CreditLimitMode = mode; p.AnnualLimitAmount = req.AnnualLimitAmount; p.VisitLimitAmount = req.VisitLimitAmount;
+        _audit.Log(id == null ? "CREATE" : "UPDATE", "lab_payer", p.Id, null, new { p.Code, p.Name, p.Kind, p.CoveragePct, p.FranchiseAmount, p.CreditLimitAmount, p.CreditLimitMode, p.AnnualLimitAmount, p.VisitLimitAmount });
         await _db.SaveChangesAsync();
         return (await PayersAsync()).First(x => ((dynamic)x).Id == p.Id);
     }

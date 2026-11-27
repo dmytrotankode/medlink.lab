@@ -797,7 +797,18 @@ const labApi = {
   plateRuns: kind => data(http.get('/plate-assays/runs', { params: clean({ kind }) })),
   plateRun: id => data(http.get(`/plate-assays/runs/${id}`)),
   plateImport: body => data(http.post('/plate-assays/runs', body)),
-  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`))
+  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`)),
+
+  // ---------- Фінанси-хвиля (пакет 3.7): знижки, кредитний ліміт, акти референс-лабораторій, взаєморозрахунки ----------
+  discounts: includeInactive => data(http.get('/discounts', { params: clean({ includeInactive }) })),
+  saveDiscount: (id, body) => data(id ? http.put(`/discounts/${id}`, body) : http.post('/discounts', body)),
+  deleteDiscount: id => data(http.delete(`/discounts/${id}`)),
+  applyOrderDiscount: (orderId, body) => data(http.post(`/orders/${orderId}/discount`, body)),
+  removeOrderDiscount: orderId => data(http.delete(`/orders/${orderId}/discount`)),
+  payerCredit: id => data(http.get(`/payers/${id}/credit`)),
+  performerAct: (id, params) => data(http.get(`/performer-acts/${id}`, { params: clean(params) })),
+  performerActHtmlUrl: (id, params) => absoluteUrl(`/performer-acts/${id}/html?${new URLSearchParams(clean(params)).toString()}`),
+  partnerSettlements: params => data(http.get('/partner-settlements', { params: clean(params) }))
 };
 
 export default labApi;

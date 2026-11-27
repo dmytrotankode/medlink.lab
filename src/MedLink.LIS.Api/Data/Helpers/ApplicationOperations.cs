@@ -1274,6 +1274,18 @@ public static class ApplicationOperations
     [Display(Name = "Конструктор інструкцій: Завантажити медіа", Description = "Конструктор інструкцій: Завантажити медіа")]
     public static readonly string GuideMediaUpload = "Конструктор інструкцій: Завантажити медіа";
 
+    [Display(Name = "Довідник знижок і промокодів", Description = "Ведення довідника знижок: соціальні категорії, акції, промокоди, ліміти використань")]
+    public static readonly string DiscountManage = "Довідник знижок і промокодів";
+
+    [Display(Name = "Замовлення: знижка з довідника або за промокодом", Description = "Застосування і зняття знижки замовлення з довідника або за промокодом")]
+    public static readonly string OrderDiscountApply = "Замовлення: знижка з довідника або за промокодом";
+
+    [Display(Name = "Замовлення: ручна знижка з причиною", Description = "Ручна знижка замовлення у відсотках або сумою — з обов'язковою причиною (аудит)")]
+    public static readonly string OrderDiscountManual = "Замовлення: ручна знижка з причиною";
+
+    [Display(Name = "Платник: замовлення понад кредитний ліміт", Description = "Дозвіл створити замовлення понад кредитний ліміт платника в режимі BLOCK — із причиною (аудит)")]
+    public static readonly string PayerCreditOverride = "Платник: замовлення понад кредитний ліміт";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

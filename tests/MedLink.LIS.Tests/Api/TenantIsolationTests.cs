@@ -111,6 +111,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "PUT api/v1/lab/microbiology/instrument-profiles/{id}", "POST api/v1/lab/microbiology/instrument-import", "GET api/v1/lab/microbiology/statistics",
         "GET api/v1/lab/plate-assays/protocols", "POST api/v1/lab/plate-assays/protocols", "PUT api/v1/lab/plate-assays/protocols/{id}", "GET api/v1/lab/plate-assays/runs", "GET api/v1/lab/plate-assays/runs/{id}", "POST api/v1/lab/plate-assays/runs",
         "POST api/v1/lab/plate-assays/runs/{id}/apply", "GET api/v1/lab/genetics-virology/catalog", "POST api/v1/lab/genetics-virology/provision", "POST api/v1/lab/genetics-virology/interpret", "POST api/v1/lab/genetics-virology/consent-check",
+        // Фінанси-хвиля (пакет 3.7): довідник знижок, знижка замовлення, кредитний ліміт платника, акти референс-лабораторій і взаєморозрахунки з партнерами.
+        "GET api/v1/lab/discounts", "POST api/v1/lab/discounts", "PUT api/v1/lab/discounts/{id}", "DELETE api/v1/lab/discounts/{id}", "POST api/v1/lab/orders/{id}/discount", "DELETE api/v1/lab/orders/{id}/discount",
+        "GET api/v1/lab/payers/{id}/credit", "GET api/v1/lab/performer-acts/{id}", "GET api/v1/lab/performer-acts/{id}/html", "GET api/v1/lab/partner-settlements",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
@@ -322,6 +325,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["instrument-profiles/{id}"] = "SELECT id FROM lab_micro_instrument_profile WHERE tenant_id = @a",
         ["plate-assays/protocols/{id}"] = "SELECT id FROM lab_assay_protocol WHERE tenant_id = @a",
         ["plate-assays/runs/{id}"] = "SELECT id FROM lab_plate_run WHERE tenant_id = @a",
+        ["discounts/{id}"] = "SELECT id FROM lab_discount WHERE tenant_id = @a",
+        ["performer-acts/{id}"] = "SELECT id FROM lab_performer WHERE tenant_id = @a",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
@@ -777,6 +782,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.AssayProtocols.Add(protocol);
                 db.PlateRuns.Add(new LabPlateRun { Number = "PCR-ISO-1", ProtocolId = protocol.Id });
             }
+            if (!await db.Discounts.AnyAsync()) db.Discounts.Add(new LabDiscount { Code = "ISO-DISC", Name = "Знижка ізоляції", Kind = DiscountKinds.Social, Percent = 5 });
             await db.SaveChangesAsync();
         });
     }

@@ -168,6 +168,9 @@ public sealed class OrderDto
     public bool HasConfidential { get; set; }
     /// <summary>Дані пацієнта приховано (анонімне замовлення, немає права ConfidentialResultsRead): Patient містить лише код.</summary>
     public bool PatientMasked { get; set; }
+    /// <summary>Знижка на частку пацієнта (FR-BIL-001) і сума понад ліміт програми, перенесена на пацієнта, грн.</summary>
+    public decimal DiscountAmount { get; set; }
+    public decimal LimitExcessAmount { get; set; }
     /// <summary>FR-GAP-004.5: одноразовий PIN видачі кодованого результату — лише у відповіді на створення анонімного замовлення (у БД — хеш).</summary>
     public string? AnonymousPin { get; set; }
     /// <summary>Видачу за PIN заблоковано після 5 невдалих спроб.</summary>
@@ -423,6 +426,8 @@ public sealed class OrderConsentRequest
 
 public sealed class CreateOrderRequest
 {
+    /// <summary>Причина замовлення понад кредитний ліміт платника (FR-TL-027; потрібне право «Платник: замовлення понад кредитний ліміт»).</summary>
+    public string? CreditLimitOverrideReason { get; set; }
     /// <summary>Згоди пацієнта на передачу даних (FR-REF-005), фіксуються в замовленні.</summary>
     public List<OrderConsentRequest> Consents { get; set; } = new();
     public string? PatientId { get; set; }

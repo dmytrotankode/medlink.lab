@@ -56,7 +56,7 @@ export const ROUTE_OPERATIONS = {
   'lab-notifications': 'NotificationsRead',
   'lab-reports': 'ReportsRead',
   'lab-conclusion-templates': 'ConclusionTemplatesRead',
-  'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead'],
+  'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead', 'DiscountManage'],
   'lab-courier-routes': ['PreanalyticsRead', 'CourierCheckpointScan', 'ManifestRouteAssign'],
   'lab-queue': ['QueueTicketsRead', 'QueueSetupRead'],
   'lab-partner-access': 'PartnerKeysRead',
