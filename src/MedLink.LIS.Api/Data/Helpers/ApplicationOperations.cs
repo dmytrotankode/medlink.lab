@@ -1295,6 +1295,18 @@ public static class ApplicationOperations
     [Display(Name = "Конструктор інструкцій: Завантажити медіа", Description = "Конструктор інструкцій: Завантажити медіа")]
     public static readonly string GuideMediaUpload = "Конструктор інструкцій: Завантажити медіа";
 
+    [Display(Name = "Пошта направлень: перегляд карток РМК", Description = "Перегляд реєстру реєстраційно-моніторингових карток вхідних листів лабораторної скриньки, тексту листа, вкладень і відповідей")]
+    public static readonly string MailCardsRead = "Пошта направлень: перегляд карток РМК";
+
+    [Display(Name = "Пошта направлень: опрацювання картки", Description = "Опитування скриньки (IMAP), зміна статусу, відповідального й платника картки РМК, створення направлення з вкладення листа")]
+    public static readonly string MailCardsProcess = "Пошта направлень: опрацювання картки";
+
+    [Display(Name = "Пошта направлень: відповідь на лист", Description = "Відповідь на лист картки РМК з ЛІС через SMTP каналу сповіщень")]
+    public static readonly string MailCardsReply = "Пошта направлень: відповідь на лист";
+
+    [Display(Name = "ЄСОЗ: зіставлення лікарів і організацій, створення персони", Description = "Ручне зіставлення лікаря й організації з е-направлення з довідниками ЛІС, видалення зіставлення, створення персони пацієнта в ЄСОЗ")]
+    public static readonly string EhealthPartyMapManage = "ЄСОЗ: зіставлення лікарів і організацій, створення персони";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

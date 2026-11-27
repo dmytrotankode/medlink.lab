@@ -158,6 +158,9 @@ builder.Services.AddScoped<DocumentStoreService>(); // редактор доку
 builder.Services.AddScoped<PatientExportService>(); // вивантаження даних пацієнта (FR-GAP-073)
 builder.Services.AddSingleton<ReportMailer>();
 builder.Services.AddHostedService<ReportsWaveWorker>(); // автовідправка бланків і розсилка звітів за розкладом — по кожній організації окремо
+builder.Services.AddSingleton<IMailInbox, ImapMailInbox>(); // пошта направлень: IMAP, РМК (FR-TND-020)
+builder.Services.AddScoped<MailCardService>();
+builder.Services.AddScoped<EhealthPartyService>(); // зіставлення лікарів/організацій ЄСОЗ, створення персони (FR-TND-037)
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();

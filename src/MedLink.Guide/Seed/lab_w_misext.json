@@ -1,0 +1,1108 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "mis-integration",
+      "caption": "Інтеграція з МІС і пошта направлень",
+      "icon": "hub",
+      "sortOrder": 195
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.mis.map-intervention",
+      "folderCode": "mis-integration",
+      "caption": "Співставлення інтервенції ЄСОЗ з послугою ЛІС",
+      "description": "Інтервенція з каталогу МІС зв’язується з послугою ЛІС: режим вибору показників, підказки й попередження перевірки.",
+      "icon": "link",
+      "startRoute": "/laboratory/analyzer-services",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "МІС",
+        "інтервенції"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 100,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Співставити",
+          "body": "У рядку інтервенції натисніть «Співставити» — відкриється вікно з підказками за збігом назви.",
+          "transcript": "Співставити. У рядку інтервенції натисніть «Співставити» — відкриється вікно з підказками за збігом назви.",
+          "route": "/laboratory/analyzer-services",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.anservices-map-btn",
+            "caption": "Кнопка «Співставити»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"anservices-map-btn\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"anservices-tab-interventions\"]",
+                "weight": 60
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Режим вибору показників",
+          "body": "FIXED — виконується весь склад послуги; SELECTABLE — лікар обирає показники у направленні.",
+          "transcript": "Режим вибору показників. FIXED — виконується весь склад послуги; SELECTABLE — лікар обирає показники у направленні.",
+          "route": "/laboratory/analyzer-services",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.anservices-map-mode",
+            "caption": "Режим вибору показників",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"anservices-map-mode\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Зберегти",
+          "body": "Натисніть «Зберегти». Попередження перевірки (неактивна послуга, відсутні обов’язкові показники) покажуться після збереження.",
+          "transcript": "Зберегти. Натисніть «Зберегти». Попередження перевірки (неактивна послуга, відсутні обов’язкові показники) покажуться після збереження.",
+          "route": "/laboratory/analyzer-services",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.anservices-map-save",
+            "caption": "Кнопка «Зберегти»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"anservices-map-save\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.mis.proposals",
+      "folderCode": "mis-integration",
+      "caption": "Задачі співставлення інтервенцій",
+      "description": "Неспівставлена позиція у направленні створює задачу LAB_ADMIN: прийняти пропозицію реєстратора або відхилити з причиною.",
+      "icon": "task_alt",
+      "startRoute": "/laboratory/analyzer-services",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "МІС",
+        "співставлення"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 110,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Задачі співставлення»",
+          "body": "Відкрийте вкладку — тут пропозиції, що надійшли з направлень.",
+          "transcript": "Вкладка «Задачі співставлення». Відкрийте вкладку — тут пропозиції, що надійшли з направлень.",
+          "route": "/laboratory/analyzer-services",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.anservices-tab-proposals",
+            "caption": "Вкладка «Задачі співставлення»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"anservices-tab-proposals\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Прийняти",
+          "body": "«Прийняти» створює співставлення з вибраною реєстратором послугою.",
+          "transcript": "Прийняти. «Прийняти» створює співставлення з вибраною реєстратором послугою.",
+          "route": "/laboratory/analyzer-services",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.anservices-proposal-accept",
+            "caption": "Кнопка «Прийняти»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"anservices-proposal-accept\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Відхилити",
+          "body": "«Відхилити» вимагає причину; позиція лишається без співставлення.",
+          "transcript": "Відхилити. «Відхилити» вимагає причину; позиція лишається без співставлення.",
+          "route": "/laboratory/analyzer-services",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.anservices-proposal-reject",
+            "caption": "Кнопка «Відхилити»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"anservices-proposal-reject\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.mis.coverage",
+      "folderCode": "mis-integration",
+      "caption": "Звіт покриття довідника інтервенцій",
+      "description": "Які інтервенції без співставлення, без обладнання чи покриті частково; вивантаження у CSV.",
+      "icon": "fact_check",
+      "startRoute": "/laboratory/analyzer-services",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "МІС",
+        "покриття"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 120,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Покриття»",
+          "body": "Відкрийте вкладку покриття.",
+          "transcript": "Вкладка «Покриття». Відкрийте вкладку покриття.",
+          "route": "/laboratory/analyzer-services",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.anservices-tab-coverage",
+            "caption": "Вкладка «Покриття»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"anservices-tab-coverage\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "CSV",
+          "body": "Звіт вивантажується у CSV (розділ; код; назва; деталі).",
+          "transcript": "CSV. Звіт вивантажується у CSV (розділ; код; назва; деталі).",
+          "route": "/laboratory/analyzer-services",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.anservices-coverage-csv",
+            "caption": "Кнопка «CSV»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"anservices-coverage-csv\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.mis.selection-preview",
+      "folderCode": "mis-integration",
+      "caption": "Вікно «Показники послуги»",
+      "description": "Склад послуги, обов’язкові показники, живий підсумок: кількість показників, пробірки та вартість.",
+      "icon": "checklist",
+      "startRoute": "/laboratory/mis-operations",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "МІС",
+        "показники"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 130,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "input",
+          "title": "Код інтервенції",
+          "body": "Вкажіть код інтервенції, наприклад DEMO-LAB-CBC.",
+          "transcript": "Код інтервенції. Вкажіть код інтервенції, наприклад DEMO-LAB-CBC.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-preview-code",
+            "caption": "Код інтервенції",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-preview-code\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Показати склад",
+          "body": "Натисніть «Показати склад».",
+          "transcript": "Показати склад. Натисніть «Показати склад».",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-preview-run",
+            "caption": "Кнопка «Показати склад»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-preview-run\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Підсумок",
+          "body": "Підсумок оновлюється під час вибору: показники, пробірки, орієнтовна вартість і правило ціни.",
+          "transcript": "Підсумок. Підсумок оновлюється під час вибору: показники, пробірки, орієнтовна вартість і правило ціни.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-preview-summary",
+            "caption": "Підсумок вибору",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-preview-summary\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.mis.schedules",
+      "folderCode": "mis-integration",
+      "caption": "Розклади планових призначень МІС",
+      "description": "Повторювані призначення створюють замовлення за розкладом; розклад можна скасувати.",
+      "icon": "event_repeat",
+      "startRoute": "/laboratory/mis-operations",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "МІС",
+        "розклад"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 140,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Розклади»",
+          "body": "Відкрийте вкладку розкладів.",
+          "transcript": "Вкладка «Розклади». Відкрийте вкладку розкладів.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-tab-schedules",
+            "caption": "Вкладка «Розклади»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-tab-schedules\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Скасувати розклад",
+          "body": "Скасування зупиняє майбутні виконання; замовлення до початку роботи теж скасовуються.",
+          "transcript": "Скасувати розклад. Скасування зупиняє майбутні виконання; замовлення до початку роботи теж скасовуються.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-schedule-cancel",
+            "caption": "Кнопка «Скасувати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-schedule-cancel\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.mis.criticals",
+      "folderCode": "mis-integration",
+      "caption": "Критичні значення стаціонару за відділенням",
+      "description": "Черга критичних результатів стаціонарних пацієнтів із направлень МІС.",
+      "icon": "warning",
+      "startRoute": "/laboratory/mis-operations",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "МІС",
+        "критичні"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 150,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Критичні»",
+          "body": "Відкрийте вкладку.",
+          "transcript": "Вкладка «Критичні». Відкрийте вкладку.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-tab-criticals",
+            "caption": "Вкладка «Критичні»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-tab-criticals\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Відділення",
+          "body": "Відфільтруйте чергу за відділенням.",
+          "transcript": "Відділення. Відфільтруйте чергу за відділенням.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-crit-dept",
+            "caption": "Відділення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-crit-dept\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.mis.offline",
+      "folderCode": "mis-integration",
+      "caption": "Прилади без зв’язку та переназначення черг",
+      "description": "Черги приладів без зв’язку переносяться на прилади, що на зв’язку.",
+      "icon": "wifi_off",
+      "startRoute": "/laboratory/mis-operations",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "МІС",
+        "маршрутизація"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 160,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Без зв’язку»",
+          "body": "Відкрийте вкладку.",
+          "transcript": "Вкладка «Без зв’язку». Відкрийте вкладку.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-tab-offline",
+            "caption": "Вкладка «Без зв’язку»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-tab-offline\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Переназначити",
+          "body": "«Переназначити» переносить тести лише на online-прилади, що виконують показник.",
+          "transcript": "Переназначити. «Переназначити» переносить тести лише на online-прилади, що виконують показник.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.misops-offline-run",
+            "caption": "Кнопка «Переназначити»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"misops-offline-run\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.mail.poll-and-order",
+      "folderCode": "mis-integration",
+      "caption": "РМК: лист із направленням і створення направлення",
+      "description": "Пошта направлень: отримати листи, відкрити картку, створити направлення з вкладення.",
+      "icon": "mail",
+      "startRoute": "/laboratory/mail-cards",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "REGISTRAR",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "пошта",
+        "РМК"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 170,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Отримати пошту",
+          "body": "Натисніть «Отримати пошту» — нові листи стануть картками РМК (повторно той самий лист не додається).",
+          "transcript": "Отримати пошту. Натисніть «Отримати пошту» — нові листи стануть картками РМК (повторно той самий лист не додається).",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-poll",
+            "caption": "Кнопка «Отримати пошту»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-poll\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Статус",
+          "body": "Відфільтруйте картки за статусом.",
+          "transcript": "Статус. Відфільтруйте картки за статусом.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-status-filter",
+            "caption": "Статус",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-status-filter\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте лист",
+          "body": "Клацніть лист у списку ліворуч — праворуч відкриється його картка з вкладеннями та полем відповіді.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Клацніть лист у списку ліворуч — праворуч відкриється його картка з вкладеннями та полем відповіді.",
+          "anchor": {
+            "code": "lab.x.mail-item"
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Створити направлення",
+          "body": "У картці натисніть «Створити направлення з вкладення»: скан збережеться у вкладеннях замовлення.",
+          "transcript": "Створити направлення. У картці натисніть «Створити направлення з вкладення»: скан збережеться у вкладеннях замовлення.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-create-order",
+            "caption": "Кнопка «Створити направлення з вкладення»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-create-order\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "input",
+          "title": "Пацієнт",
+          "body": "Вкажіть пацієнта.",
+          "transcript": "Пацієнт. Вкажіть пацієнта.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-order-patient",
+            "caption": "Пацієнт",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-order-patient\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "input",
+          "title": "Інтервенція",
+          "body": "Вкажіть код інтервенції.",
+          "transcript": "Інтервенція. Вкажіть код інтервенції.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-order-intervention",
+            "caption": "Код інтервенції",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-order-intervention\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "click",
+          "title": "Створити",
+          "body": "Натисніть «Створити» — картка стане «Оброблена».",
+          "transcript": "Створити. Натисніть «Створити» — картка стане «Оброблена».",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-order-save",
+            "caption": "Кнопка «Створити»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-order-save\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 70
+        }
+      ]
+    },
+    {
+      "code": "lab.mail.reply",
+      "folderCode": "mis-integration",
+      "caption": "РМК: відповідь відправнику",
+      "description": "Відповідь на лист надсилається з ЛІС і зберігається в картці.",
+      "icon": "reply",
+      "startRoute": "/laboratory/mail-cards",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "REGISTRAR",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "пошта",
+        "РМК"
+      ],
+      "estMinutes": 1,
+      "sortOrder": 180,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте лист",
+          "body": "Клацніть лист у списку ліворуч — праворуч відкриється його картка з вкладеннями та полем відповіді.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Клацніть лист у списку ліворуч — праворуч відкриється його картка з вкладеннями та полем відповіді.",
+          "anchor": {
+            "code": "lab.x.mail-item",
+            "caption": "Лист у списку",
+            "routePattern": "/laboratory/mail-cards",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-item\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Текст відповіді",
+          "body": "Введіть відповідь.",
+          "transcript": "Текст відповіді. Введіть відповідь.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-reply-text",
+            "caption": "Відповідь відправнику",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-reply-text\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Надіслати",
+          "body": "Натисніть «Надіслати».",
+          "transcript": "Надіслати. Натисніть «Надіслати».",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-reply-send",
+            "caption": "Кнопка «Надіслати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-reply-send\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.mail.party-map",
+      "folderCode": "mis-integration",
+      "caption": "Зіставлення лікарів і організацій ЄСОЗ",
+      "description": "Вибір оператора запам’ятовується; збіг ідентифікатора з довідником ЛІС — автоматично.",
+      "icon": "link",
+      "startRoute": "/laboratory/mail-cards",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "REGISTRAR",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "ЄСОЗ",
+        "лікарі"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 190,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Зіставлення ЄСОЗ»",
+          "body": "Відкрийте вкладку.",
+          "transcript": "Вкладка «Зіставлення ЄСОЗ». Відкрийте вкладку.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.mail-tab-parties",
+            "caption": "Вкладка «Зіставлення ЄСОЗ»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"mail-tab-parties\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Тип",
+          "body": "Оберіть лікаря або організацію.",
+          "transcript": "Тип. Оберіть лікаря або організацію.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.party-kind",
+            "caption": "Тип",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"party-kind\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Ідентифікатор ЄСОЗ",
+          "body": "Вкажіть ідентифікатор із ЄСОЗ.",
+          "transcript": "Ідентифікатор ЄСОЗ. Вкажіть ідентифікатор із ЄСОЗ.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.party-ehealth-id",
+            "caption": "Ідентифікатор ЄСОЗ",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"party-ehealth-id\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "input",
+          "title": "Ідентифікатор у ЛІС",
+          "body": "Вкажіть співробітника або платника ЛІС.",
+          "transcript": "Ідентифікатор у ЛІС. Вкажіть співробітника або платника ЛІС.",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.party-local-id",
+            "caption": "Ідентифікатор у ЛІС",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"party-local-id\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Запам’ятати",
+          "body": "Натисніть «Запам’ятати».",
+          "transcript": "Запам’ятати. Натисніть «Запам’ятати».",
+          "route": "/laboratory/mail-cards",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.party-save",
+            "caption": "Кнопка «Запам’ятати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"party-save\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 50
+        }
+      ]
+    }
+  ]
+}

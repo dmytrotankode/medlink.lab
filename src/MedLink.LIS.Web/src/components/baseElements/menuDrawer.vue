@@ -170,6 +170,7 @@ export default {
             { name: 'analyzers', label: 'Аналізатори та коннектори', icon: 'fas fa-network-wired', to: { name: 'lab-analyzers' }, exact: true },
             { name: 'analyzer-services', label: 'Послуги ЄСОЗ та аналізатори', icon: 'fas fa-project-diagram', to: { name: 'lab-analyzer-services' } },
             { name: 'mis-operations', label: 'Операції МІС', icon: 'fas fa-hospital-user', to: { name: 'lab-mis-operations' } },
+            { name: 'mail-cards', label: 'Пошта направлень (РМК)', icon: 'fas fa-envelope-open-text', to: { name: 'lab-mail-cards' } },
             { name: 'messages', label: 'Журнал обміну', icon: 'fas fa-exchange-alt', to: { name: 'lab-analyzer-messages' } },
             { name: 'import', label: 'Імпорт результатів', icon: 'fas fa-file-import', to: { name: 'lab-import' } }
           ]

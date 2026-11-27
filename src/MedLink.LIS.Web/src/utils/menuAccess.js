@@ -42,6 +42,7 @@ export const ROUTE_OPERATIONS = {
   'lab-audit': 'ReportsRead',
   'lab-analyzer-services': 'MisCatalogRead',
   'lab-mis-operations': 'MisReferralsRead',
+  'lab-mail-cards': 'MailCardsRead', // пошта направлень (РМК), пакет 3.6
   'lab-cito-live': 'OrdersRead', // CITO КДЛ наживо (строк, залишок, прострочені)
   'lab-dispatch': 'ReportsRead', // диспетчерський пост; налаштування панелей — DispatchConfigure
   'lab-admin-access': 'AccessRulesManage', // права за підрозділами, звітами, довідниками, групами функцій

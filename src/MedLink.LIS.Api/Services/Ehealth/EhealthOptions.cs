@@ -14,11 +14,13 @@ public sealed class EhealthOperationFlags
     public bool CancelDr { get; set; }
     public bool Specimen { get; set; }
     public bool Equipment { get; set; }
+    /// <summary>Створення персони (пацієнта) в ЄСОЗ через MedLink (пакет 3.6): у контракті проксі не підтверджено, тож вимкнено за замовчуванням.</summary>
+    public bool Person { get; set; }
 
     public bool IsEnabled(EhealthOperation op) => op switch
     {
         EhealthOperation.SearchRead => SearchRead, EhealthOperation.Use => Use, EhealthOperation.Complete => Complete, EhealthOperation.SubmitDr => SubmitDr,
-        EhealthOperation.CancelDr => CancelDr, EhealthOperation.Specimen => Specimen, EhealthOperation.Equipment => Equipment, _ => false
+        EhealthOperation.CancelDr => CancelDr, EhealthOperation.Specimen => Specimen, EhealthOperation.Equipment => Equipment, EhealthOperation.Person => Person, _ => false
     };
 }
 

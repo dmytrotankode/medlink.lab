@@ -87,6 +87,9 @@ public interface IEhealthClient
 
     Task<JsonNode?> GetDictionaryAsync(string? name = null, CancellationToken ct = default);
     Task<JsonNode?> GetEquipmentsAsync(IReadOnlyDictionary<string, string>? query = null, CancellationToken ct = default);
+
+    /// <summary>Створити персону (пацієнта) в ЄСОЗ, якщо її там немає (самозвернення, FR-TND-037): POST persons → job.</summary>
+    Task<EhealthJob> CreatePersonAsync(JsonNode person, CancellationToken ct = default);
 }
 
 public sealed class EhealthClient : IEhealthGateway
@@ -213,6 +216,12 @@ public sealed class EhealthClient : IEhealthGateway
         var list = new List<EhealthServiceRequest>();
         foreach (var d in (r.Json?["data"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()) list.Add(ReadServiceRequest(d, ""));
         return list;
+    }
+
+    public async Task<EhealthJob> CreatePersonAsync(JsonNode person, CancellationToken ct = default)
+    {
+        var r = await SendAsync(HttpMethod.Post, "persons", new JsonObject { ["person"] = person.DeepClone() }, EhealthOperation.Person, false, ct: ct);
+        return EhealthJobReader.ParseAccepted(r.Json, r.Status);
     }
 
     public async Task<EhealthJob> CreateSpecimenAsync(string patientId, string signedData, CancellationToken ct = default)

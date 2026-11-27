@@ -111,6 +111,10 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "PUT api/v1/lab/microbiology/instrument-profiles/{id}", "POST api/v1/lab/microbiology/instrument-import", "GET api/v1/lab/microbiology/statistics",
         "GET api/v1/lab/plate-assays/protocols", "POST api/v1/lab/plate-assays/protocols", "PUT api/v1/lab/plate-assays/protocols/{id}", "GET api/v1/lab/plate-assays/runs", "GET api/v1/lab/plate-assays/runs/{id}", "POST api/v1/lab/plate-assays/runs",
         "POST api/v1/lab/plate-assays/runs/{id}/apply", "GET api/v1/lab/genetics-virology/catalog", "POST api/v1/lab/genetics-virology/provision", "POST api/v1/lab/genetics-virology/interpret", "POST api/v1/lab/genetics-virology/consent-check",
+        // МІС-розширення (пакет 3.6): пошта направлень (РМК), зіставлення лікарів і організацій ЄСОЗ, створення персони.
+        "GET api/v1/lab/mail/cards", "GET api/v1/lab/mail/cards/{id}", "PUT api/v1/lab/mail/cards/{id}", "GET api/v1/lab/mail/cards/{id}/attachments/{attachmentId}", "POST api/v1/lab/mail/poll",
+        "POST api/v1/lab/mail/cards/{id}/create-order", "POST api/v1/lab/mail/cards/{id}/reply",
+        "GET api/v1/lab/ehealth/party-map", "GET api/v1/lab/ehealth/party-map/resolve", "PUT api/v1/lab/ehealth/party-map", "DELETE api/v1/lab/ehealth/party-map/{id}", "POST api/v1/lab/ehealth/persons/ensure",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
@@ -336,6 +340,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["versions/{version:int}"] = "SELECT version_no::text FROM lab_document_version WHERE tenant_id = @a",
         ["plate-assays/protocols/{id}"] = "SELECT id FROM lab_assay_protocol WHERE tenant_id = @a",
         ["plate-assays/runs/{id}"] = "SELECT id FROM lab_plate_run WHERE tenant_id = @a",
+        ["mail/cards/{id}"] = "SELECT id FROM lab_mail_card WHERE tenant_id = @a",
+        ["attachments/{attachmentId}"] = "SELECT id FROM lab_mail_attachment WHERE tenant_id = @a",
+        ["party-map/{id}"] = "SELECT id FROM lab_ehealth_party_map WHERE tenant_id = @a",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
@@ -802,6 +809,14 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.Documents.Add(document);
                 db.DocumentVersions.Add(new LabDocumentVersion { DocumentId = document.Id, VersionNo = 1, Content = new byte[] { 1, 2, 3 }, Sha256 = new string('b', 64), SizeBytes = 3 });
             }
+            // МІС-розширення (пакет 3.6): картка РМК з вкладенням і запам'ятоване зіставлення лікаря організації A
+            if (!await db.MailCards.AnyAsync())
+            {
+                var card = new LabMailCard { Number = "РМК-ISO-00001", MessageId = "<iso-" + Guid.NewGuid().ToString("N") + "@test>", FromAddress = "iso@test.local", Subject = "Ізоляція" };
+                card.Attachments.Add(new LabMailAttachment { CardId = card.Id, FileName = "iso.pdf", Content = Encoding.ASCII.GetBytes("%PDF-1.4"), SizeBytes = 8, Sha256 = new string('0', 64) });
+                db.MailCards.Add(card);
+            }
+            if (!await db.PartyMaps.AnyAsync()) db.PartyMaps.Add(new LabEhealthPartyMap { Kind = PartyKinds.Doctor, EhealthId = "iso-doctor-" + Guid.NewGuid().ToString("N")[..8], LocalId = DemoDataSeeder.Doctor, DisplayName = "Ізоляція" });
             await db.SaveChangesAsync();
         });
     }

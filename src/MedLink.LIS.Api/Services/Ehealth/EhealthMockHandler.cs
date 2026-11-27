@@ -55,6 +55,13 @@ public sealed class EhealthMockState
         public string PackageJson { get; set; } = "";
     }
 
+    public sealed class MockPerson
+    {
+        public string Id { get; set; } = "";
+        public string TaxId { get; set; } = "";
+        public string Json { get; set; } = "";
+    }
+
     public sealed class MockJob
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..22];
@@ -97,6 +104,7 @@ public sealed class EhealthMockState
         public ConcurrentDictionary<string, MockServiceRequest> ServiceRequests { get; } = new();
         public ConcurrentDictionary<string, MockReport> Reports { get; } = new();
         public ConcurrentDictionary<string, MockSpecimen> Specimens { get; } = new();
+        public ConcurrentDictionary<string, MockPerson> Persons { get; } = new();
 
         public MockServiceRequest Register(MockServiceRequest sr) { ServiceRequests[sr.Id] = sr; return sr; }
 
@@ -221,6 +229,7 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         if (method == "GET" && path.EndsWith("/equipments")) return Json(HttpStatusCode.OK, new JsonObject { ["data"] = new JsonArray(), ["paging"] = new JsonObject { ["page_number"] = 1, ["total_pages"] = 1 }, ["meta"] = Meta(200) });
         if (method == "GET" && SearchRx.IsMatch(path)) return Search(reg, query["requisition"], query["status"]);
         if (method == "POST" && path.EndsWith("/" + EhealthClient.PatientSearchPath)) return SearchByPerson(reg, body);
+        if (method == "POST" && path.EndsWith("/persons")) return CreatePerson(reg, body);
         if (method == "POST" && SpecimensRx.Match(path) is { Success: true } spc) return CreateSpecimen(reg, spc.Groups["pid"].Value, body);
         if (method == "PATCH" && SpecimenProcessRx.Match(path) is { Success: true } spp) return ProcessSpecimen(reg, spp.Groups["pid"].Value, spp.Groups["id"].Value, body);
         if (method == "GET" && SpecimenRx.Match(path) is { Success: true } spg) return GetSpecimen(reg, spg.Groups["pid"].Value, spg.Groups["id"].Value);
@@ -262,6 +271,20 @@ public sealed class EhealthMockHandler : HttpMessageHandler
         foreach (var sr in reg.ServiceRequests.Values.Where(s => s.PatientIpn == ipn && (string.IsNullOrEmpty(status) || s.Status == status)).OrderBy(s => s.Requisition))
             data.Add(ToJson(sr));
         return Json(HttpStatusCode.OK, new JsonObject { ["data"] = data, ["meta"] = Meta(200), ["paging"] = new JsonObject { ["page_number"] = 1, ["total_entries"] = data.Count, ["total_pages"] = 1 } });
+    }
+
+    // persons (двійник контракту пакета 3.6; у проксі немає — вимога до команди проксі)
+    private HttpResponseMessage CreatePerson(EhealthMockState.Registry reg, JsonNode? body)
+    {
+        var p = body?["person"];
+        if (p == null) return Invalid("$.person", "required", "person is required");
+        foreach (var f in new[] { "first_name", "last_name", "birth_date" })
+            if (string.IsNullOrWhiteSpace(p[f]?.ToString())) return Invalid("$.person." + f, "required", f + " is required");
+        var tax = p["tax_id"]?.ToString();
+        if (!string.IsNullOrWhiteSpace(tax) && !EhealthReferralLookup.IsValidIpn(tax)) return Invalid("$.person.tax_id", "invalid", "tax_id must be 10 digits");
+        var existing = string.IsNullOrWhiteSpace(tax) ? null : reg.Persons.Values.FirstOrDefault(x => x.TaxId == tax);
+        var person = existing ?? new EhealthMockState.MockPerson { Id = Guid.NewGuid().ToString(), TaxId = tax ?? "", Json = p.ToJsonString() };
+        return Accepted(NewJob("person", () => reg.Persons[person.Id] = person, "person", $"/persons/{person.Id}"));
     }
 
     private HttpResponseMessage CreateSpecimen(EhealthMockState.Registry reg, string patientId, JsonNode? body)
