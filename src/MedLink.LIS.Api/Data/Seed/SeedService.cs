@@ -68,7 +68,87 @@ public sealed class SeedService
         await SeedContainerTypesAsync();
         await SeedPathologyAsync();
         await SeedFirstStartFillsAsync();
+        await EnsureGlobalAdminAsync();
         _logger.LogInformation("Сід довідників тенанта {Tenant} завершено за {Ms} мс", _db.CurrentTenantId, sw.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// The identity global administrator can enter the laboratory without a MIS organization.
+    /// The employee is still stored on the laboratory tenant so the rest of the API has a tenant.
+    /// </summary>
+    private async Task EnsureGlobalAdminAsync()
+    {
+        const string role = "LAB_ADMIN";
+        await _db.Database.ExecuteSqlRawAsync(
+            "SELECT set_config({0}, {1}, true)",
+            DbContextExtensions.UserSetting,
+            DemoDataSeeder.GlobalAdminIdentityUserId);
+        var person = await _db.Persons.FirstOrDefaultAsync(p => p.UserId == DemoDataSeeder.GlobalAdminIdentityUserId);
+        if (person == null)
+        {
+            person = new CmnPerson
+            {
+                Id = DemoDataSeeder.GlobalAdminPerson,
+                LastName = "Адміністратор",
+                Name = "Глобальний",
+                NoIpn = true,
+                UserId = DemoDataSeeder.GlobalAdminIdentityUserId
+            };
+            person.Caption = CmnPerson.BuildCaption(person.LastName, person.Name, null);
+            _db.Persons.Add(person);
+        }
+
+        var employee = await _db.Employees.Include(e => e.LabSettings).Include(e => e.Membership)
+            .FirstOrDefaultAsync(e => e.Id == DemoDataSeeder.GlobalAdminEmployee || e.PersonId == person.Id);
+        if (employee == null)
+        {
+            var departmentId = await _db.Divisions.OrderBy(d => d.Code).Select(d => d.Id).FirstOrDefaultAsync();
+            var roleId = await SeedEmployeeSecurityAsync(DemoDataSeeder.GlobalAdminEmployee, role);
+            employee = new OrgEmployee
+            {
+                Id = DemoDataSeeder.GlobalAdminEmployee,
+                Person = person,
+                PersonId = person.Id,
+                Caption = person.Caption,
+                TenantId = _db.CurrentTenantId,
+                Membership = new IdMembership
+                {
+                    Id = DemoDataSeeder.GlobalAdminEmployee,
+                    TenantId = _db.CurrentTenantId,
+                    UserId = person.Id,
+                    RoleIds = new List<Guid> { roleId }
+                },
+                DepartmentId = departmentId,
+                PositionTypeIds = new List<string> { await _db.EnumRecordIdAsync("OrgPositionType", OrgDictionaryService.PositionTypeCodeFor(role)) },
+                WorkingStartDate = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                LabSettings = new LabEmployeeSettings
+                {
+                    EmployeeId = DemoDataSeeder.GlobalAdminEmployee,
+                    TenantId = _db.CurrentTenantId,
+                    LabRoles = new List<string> { role },
+                    PositionName = "Глобальний адміністратор",
+                    IsActive = true
+                }
+            };
+            _db.Employees.Add(employee);
+            await _db.SaveChangesAsync();
+            return;
+        }
+
+        if (string.IsNullOrEmpty(person.UserId)) person.UserId = DemoDataSeeder.GlobalAdminIdentityUserId;
+        if (employee.LabSettings == null)
+        {
+            employee.LabSettings = new LabEmployeeSettings
+            {
+                EmployeeId = employee.Id,
+                TenantId = employee.TenantId,
+                LabRoles = new List<string> { role },
+                PositionName = "Глобальний адміністратор",
+                IsActive = true
+            };
+        }
+        await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, employee.Id, new[] { role });
+        await _db.SaveChangesAsync();
     }
 
     private async Task<bool> SeedTenantAsync()

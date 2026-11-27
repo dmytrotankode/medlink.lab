@@ -28,6 +28,8 @@ public sealed class DemoDataSeeder
     private readonly ILogger<DemoDataSeeder> _logger;
 
     public const string Admin = "0e000000-0000-0000-0000-000000000001", Doctor = "0e000000-0000-0000-0000-000000000002", Technician = "0e000000-0000-0000-0000-000000000003",
+        GlobalAdminEmployee = "0e000000-0000-0000-0000-0000000000aa", GlobalAdminPerson = "0a000000-0000-0000-0000-0000000000aa",
+        GlobalAdminIdentityUserId = "a6accf55-44db-4816-b0e7-53b6c2ab9d3b",
         Nurse = "0e000000-0000-0000-0000-000000000004", Courier = "0e000000-0000-0000-0000-000000000005", Registrar = "0e000000-0000-0000-0000-000000000006",
         Pathologist = "0e000000-0000-0000-0000-00000000000d", Histotechnician = "0e000000-0000-0000-0000-00000000000e";
     public const string DeptCode = "LAB-MAIN", CollectionPointCode = "CP-1";

@@ -79,7 +79,7 @@ public sealed class AccountService
 
         var profileData = await GetUserProfileSelectDataAsync(user.Id, onePerEmployee);
 
-        if (!profileData.Any(x => x.HasOrganization))
+        if (!user.IsInGlobalAdminRole() && !profileData.Any(x => x.HasOrganization))
         {
             throw new AppException(OrganizationRestrictedMessage, UnauthorizedTitle);
         }
