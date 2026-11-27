@@ -163,6 +163,8 @@ export const DICTIONARIES = {
       { name: 'departmentId', label: 'Відділення', type: 'dict', dict: 'departments', col: 6 },
       { name: 'phone', label: 'Телефон', type: 'text', col: 6 },
       { name: 'email', label: 'E-mail', type: 'text', col: 6 },
+      { name: 'identityLogin', label: 'Логін Identity', type: 'text', col: 6, showIf: f => !f.identityLinked, hint: 'Якщо такий логін уже є на сервері ідентифікації, лабораторія прив’яже його і не створить другий обліковий запис. Другий фактор не використовується.' },
+      { name: 'identityPassword', label: 'Пароль Identity', type: 'password', col: 6, showIf: f => !f.identityLinked, hint: 'Лише для нового облікового запису. Для наявного логіна пароль не змінюється і може бути порожнім.' },
       { name: 'allowedDepartmentIds', label: 'Доступні підрозділи (порожньо — уся організація)', type: 'dictMulti', dict: 'departments', col: 12 },
       active]
   },
