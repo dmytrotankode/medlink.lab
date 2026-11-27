@@ -32,7 +32,8 @@ public sealed partial class WorkReportsService
     private readonly ICurrentEmployee _current;
     private readonly IAuditService _audit;
 
-    public WorkReportsService(LisDbContext db, RoutingService routing, ICurrentEmployee current, IAuditService audit) { _db = db; _routing = routing; _current = current; _audit = audit; }
+    private readonly AccessControlService _access;
+    public WorkReportsService(LisDbContext db, RoutingService routing, ICurrentEmployee current, IAuditService audit, AccessControlService access) { _db = db; _routing = routing; _current = current; _audit = audit; _access = access; }
 
     public static string ViewStatus(LabOrderTest t) =>
         t.Status == OrderTestStatuses.Rejected ? "rej"
@@ -79,7 +80,8 @@ public sealed partial class WorkReportsService
 
     private async Task<List<LabOrderTest>> LoadAsync(WorkFilter f, bool includeCancelled = false)
     {
-        var list = await Base(f, includeCancelled).ToListAsync();
+        // підрозділи лабораторії співробітника (FR-TND-014): звіти не показують чужі підрозділи
+        var list = await (await _access.ScopeSectionsAsync(Base(f, includeCancelled))).ToListAsync();
         if (!string.IsNullOrWhiteSpace(f.Source)) list = list.Where(t => ReferralSources.Of(t.Order!) == f.Source.ToUpperInvariant()).ToList();
         return list;
     }
@@ -258,7 +260,13 @@ public sealed partial class WorkReportsService
         ["rejections"] = "Відхилені проби й скасовані направлення за причинами", ["management"] = "Ключові показники лабораторії по місяцях і за період"
     };
 
-    public object List() => Catalog.Select(c => new { type = c.Type, title = c.Title, description = Descriptions.GetValueOrDefault(c.Type, ""), release = c.Release });
+    /// <summary>Каталог звітів; звіти, закриті правами доступу (FR-TND-014), співробітнику не показуються.</summary>
+    public async Task<object> ListAsync()
+    {
+        var visible = new List<(string Type, string Title, string Release)>();
+        foreach (var c in Catalog) if (await _access.CanReportAsync(c.Type)) visible.Add(c);
+        return visible.Select(c => new { type = c.Type, title = c.Title, description = Descriptions.GetValueOrDefault(c.Type, ""), release = c.Release }).ToList();
+    }
 
     private async Task LogRunAsync(string type, object parameters, string format, int rows, string? patientId = null)
     {

@@ -41,7 +41,7 @@ public sealed class WorkReportsController : LisControllerBase
 
     [HttpGet("reports")]
     [OperationRight(nameof(ApplicationOperations.ReportsRead))]
-    public IActionResult Reports() => Ok(_svc.List());
+    public async Task<IActionResult> Reports() => Ok(await _svc.ListAsync());
 
     [HttpGet("reports/cumulative/{patientId}")]
     [OperationRight(nameof(ApplicationOperations.ReportsRead))]

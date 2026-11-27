@@ -779,6 +779,12 @@ public static class ApplicationOperations
     [Display(Name = "Згоди пацієнта на передачу даних", Description = "Фіксація й відкликання згоди пацієнта на передачу даних замовлення клініці, страховій, зовнішній лабораторії")]
     public static readonly string OrderConsentManage = "Згоди пацієнта на передачу даних";
 
+    [Display(Name = "Права доступу: підрозділи, звіти, довідники, групи функцій", Description = "Налаштування прав за підрозділами лабораторії, окремими звітами, діями з довідниками і групами функцій (FR-TND-014)")]
+    public static readonly string AccessRulesManage = "Права доступу: підрозділи, звіти, довідники, групи функцій";
+
+    [Display(Name = "Диспетчерський пост: налаштування панелей і порогів", Description = "Склад панелей, пороги й інтервал автооновлення диспетчерського посту (FR-TND-015)")]
+    public static readonly string DispatchConfigure = "Диспетчерський пост: налаштування панелей і порогів";
+
     [Display(Name = "Перегляд дублікатів пацієнтів", Description = "Перегляд дублікатів пацієнтів")]
     public static readonly string PatientDuplicatesRead = "Перегляд дублікатів пацієнтів";
 

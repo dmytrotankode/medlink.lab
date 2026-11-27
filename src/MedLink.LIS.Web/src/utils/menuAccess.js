@@ -28,6 +28,8 @@ export const ROUTE_OPERATIONS = {
   'lab-audit': 'ReportsRead',
   'lab-analyzer-services': 'MisCatalogRead',
   'lab-mis-operations': 'MisReferralsRead',
+  'lab-dispatch': 'ReportsRead', // диспетчерський пост; налаштування панелей — DispatchConfigure
+  'lab-admin-access': 'AccessRulesManage', // права за підрозділами, звітами, довідниками, групами функцій
   'lab-incoming-referrals': 'DistributionRead',
   'lab-ehealth-callback': 'EhealthSessionCallback',
   'lab-ehealth': 'EhealthSubmissionsRead',

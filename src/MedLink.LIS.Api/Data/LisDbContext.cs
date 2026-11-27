@@ -264,6 +264,10 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabCriticalValue> CriticalValues => Set<LabCriticalValue>();
     public DbSet<LabCriticalEscalationStep> CriticalEscalationSteps => Set<LabCriticalEscalationStep>();
     public DbSet<LabUserPreference> UserPreferences => Set<LabUserPreference>();
+    // --- права за підрозділами, звітами, довідниками, групами функцій (FR-TND-014) і диспетчерський пост (FR-TND-015)
+    public DbSet<LabAccessRule> AccessRules => Set<LabAccessRule>();
+    public DbSet<LabDispatchPanel> DispatchPanels => Set<LabDispatchPanel>();
+    public DbSet<LabDispatchSettings> DispatchSettings => Set<LabDispatchSettings>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -609,6 +613,10 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabCriticalValue>().HasIndex(v => new { v.TenantId, v.TestCode, v.IsActive });
         mb.Entity<LabCriticalEscalationStep>().HasIndex(s => new { s.TenantId, s.StepNo });
         mb.Entity<LabUserPreference>().HasIndex(p => new { p.TenantId, p.EmployeeId, p.PrefKey }).IsUnique();
+        // права доступу й диспетчерський пост (індекси в межах організації)
+        mb.Entity<LabAccessRule>().HasIndex(r => new { r.TenantId, r.ResourceType, r.ResourceCode, r.SubjectType, r.SubjectId }).IsUnique();
+        mb.Entity<LabAccessRule>().HasIndex(r => new { r.TenantId, r.SubjectType, r.SubjectId });
+        mb.Entity<LabDispatchPanel>().HasIndex(p => new { p.TenantId, p.Code }).IsUnique();
         mb.Entity<OrgEmployee>().HasOne(e => e.Membership).WithMany().HasForeignKey(e => e.MembershipId).OnDelete(DeleteBehavior.Restrict);
         mb.Entity<LabPerformer>().HasOne<TnDivision>().WithMany().HasForeignKey(p => p.DepartmentId).OnDelete(DeleteBehavior.SetNull);
         mb.Entity<TnRequisites>().HasOne<TnTenant>().WithOne().HasForeignKey<TnRequisites>(r => r.TenantId).OnDelete(DeleteBehavior.Cascade);

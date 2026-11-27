@@ -25,6 +25,7 @@ export default [
       lab('refs', 'lab-incoming-referrals', 'Вхідні направлення', () => import('pages/laboratory/mis/IncomingReferralsPage.vue')),
       lab('ehealth-callback', 'lab-ehealth-callback', 'Вхід в ЄСОЗ', () => import('pages/laboratory/EhealthCallback.vue')),
       lab('work', 'lab-work', 'Робота за направленнями', () => import('pages/laboratory/mis/WorkByReferralsPage.vue')),
+      lab('dispatch', 'lab-dispatch', 'Диспетчерський пост', () => import('pages/laboratory/DispatchPost.vue')),
       lab('reports', 'lab-reports', 'Звіти лабораторії', () => import('pages/laboratory/mis/LabReportsPage.vue')),
       lab('reports/blood-group-journal', 'lab-blood-group-journal', 'Журнал групи крові і резус', () => import('pages/laboratory/mis/BloodGroupJournalPage.vue')),
       lab('ehealth', 'lab-ehealth', 'Відправка в ЄСОЗ', () => import('pages/laboratory/mis/EhealthSubmissionsPage.vue')),
@@ -80,6 +81,7 @@ export default [
       // ----- Адміністрування -----
       lab('admin/settings', 'lab-admin-settings', 'Налаштування лабораторії', () => import('pages/admin/LabSettings.vue')),
       lab('admin/users', 'lab-admin-users', 'Співробітники', () => import('pages/admin/EmployeesAdmin.vue')),
+      lab('admin/access', 'lab-admin-access', 'Права доступу', () => import('pages/admin/AccessRightsPage.vue')),
       lab('audit', 'lab-audit', 'Аудит', () => import('pages/admin/AuditLog.vue'))
     ]
   }

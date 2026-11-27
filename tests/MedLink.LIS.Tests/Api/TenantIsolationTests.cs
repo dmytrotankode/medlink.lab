@@ -74,6 +74,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/intervention-map/coverage/export", "GET api/v1/lab/intervention-map/proposals", "POST api/v1/lab/intervention-map/proposals/{id}/accept", "POST api/v1/lab/intervention-map/proposals/{id}/reject",
         "POST api/v1/lab/mis/catalog/selection-preview", "PUT api/v1/lab/mis/referrals/{id}/items/{itemId}/service", "GET api/v1/lab/mis/schedules", "GET api/v1/lab/mis/schedules/{id}", "POST api/v1/lab/mis/schedules/{id}/cancel",
         "GET api/v1/lab/mis/department-criticals", "GET api/v1/lab/routing/offline", "POST api/v1/lab/routing/offline/run",
+        // Права доступу (FR-TND-014) і диспетчерський пост (FR-TND-015).
+        "GET api/v1/lab/access/me", "GET api/v1/lab/access/employees", "PUT api/v1/lab/access/employees/{employeeId}", "GET api/v1/lab/access/rules", "PUT api/v1/lab/access/rules",
+        "GET api/v1/lab/dispatch/board", "GET api/v1/lab/dispatch/config", "PUT api/v1/lab/dispatch/config",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
         "GET api/v1/lab/order-tests/{id}/analyzer-candidates", "POST api/v1/lab/orders/{id}/reroute", "POST api/v1/lab/routing/preview", "GET api/v1/lab/routing/log", "GET api/v1/lab/analyzers/{id}/queue", "PUT api/v1/lab/order-tests/{id}/analyzer", "POST api/v1/lab/analyzers/{id}/reroute",
         "GET api/v1/lab/mis-events", "GET api/v1/lab/mis-events/status", "POST api/v1/lab/mis-events/{id}/retry",
@@ -256,6 +259,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["referrals/{id}/items/{itemId}"] = "SELECT id FROM lab_order_item WHERE tenant_id = @a",
         ["intervention-map/proposals/{id}"] = "SELECT id FROM lab_intervention_map_proposal WHERE tenant_id = @a",
         ["mis/schedules/{id}"] = "SELECT id FROM lab_mis_referral_schedule WHERE tenant_id = @a",
+        ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
         ["rooms/{id}"] = "SELECT id FROM lab_queue_room WHERE tenant_id = @a",
@@ -646,6 +650,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 schedule.Occurrences.Add(new LabMisReferralOccurrence { ScheduleId = schedule.Id, No = 1, PlannedAt = schedule.FirstAt });
                 db.MisSchedules.Add(schedule);
             }
+            // правило підрозділу для неіснуючого співробітника: рядок організації A без впливу на інші тести
+            if (!await db.AccessRules.AnyAsync())
+                db.AccessRules.Add(new LabAccessRule { ResourceType = AccessResourceTypes.Section, ResourceCode = await db.Sections.Select(x => x.Id).FirstAsync(), SubjectType = AccessSubjectTypes.Employee, SubjectId = "iso-no-employee" });
+            if (!await db.DispatchSettings.AnyAsync()) db.DispatchSettings.Add(new LabDispatchSettings());
+            if (!await db.DispatchPanels.AnyAsync()) db.DispatchPanels.Add(new LabDispatchPanel { Code = DispatchPanels.Stages, WarnMinutes = 120, CritMinutes = 480 });
             await db.SaveChangesAsync();
         });
     }

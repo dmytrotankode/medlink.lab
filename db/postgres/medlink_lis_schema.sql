@@ -150,6 +150,28 @@ CREATE TABLE IF NOT EXISTS id_user (
 CREATE INDEX IF NOT EXISTS ix_id_user_default_tenant_id ON id_user (default_tenant_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_id_user_sub ON id_user (sub);
 
+-- [ЛІС] lab_access_rule (LabAccessRule)
+CREATE TABLE IF NOT EXISTS lab_access_rule (
+    id uuid NOT NULL,
+    can_create boolean NOT NULL,
+    can_delete boolean NOT NULL,
+    can_read boolean NOT NULL,
+    can_update boolean NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    resource_code varchar(128) NOT NULL,
+    resource_type varchar(16) NOT NULL,
+    subject_id uuid NOT NULL,
+    subject_type varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_access_rule PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_access_rule_tenant_id_subject_type_subject_id ON lab_access_rule (tenant_id, subject_type, subject_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_access_rule_tenant_id_resource_type_resource_code_subject_type_subject_id ON lab_access_rule (tenant_id, resource_type, resource_code, subject_type, subject_id);
+
 -- [ЛІС] lab_age_group (LabAgeGroup)
 CREATE TABLE IF NOT EXISTS lab_age_group (
     id integer NOT NULL,
@@ -829,6 +851,42 @@ CREATE TABLE IF NOT EXISTS lab_differential_count (
     CONSTRAINT pk_lab_differential_count PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_differential_count_tenant_id_order_id_template_code ON lab_differential_count (tenant_id, order_id, template_code);
+
+-- [ЛІС] lab_dispatch_panel (LabDispatchPanel)
+CREATE TABLE IF NOT EXISTS lab_dispatch_panel (
+    id uuid NOT NULL,
+    code varchar(32) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    crit_minutes integer NOT NULL,
+    display_order integer NOT NULL,
+    is_enabled boolean NOT NULL,
+    max_rows integer NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    title varchar(128),
+    warn_minutes integer NOT NULL,
+    CONSTRAINT pk_lab_dispatch_panel PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_dispatch_panel_tenant_id_code ON lab_dispatch_panel (tenant_id, code);
+
+-- [ЛІС] lab_dispatch_settings (LabDispatchSettings)
+CREATE TABLE IF NOT EXISTS lab_dispatch_settings (
+    id uuid NOT NULL,
+    cito_sla_hours integer NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    default_sla_hours integer NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    refresh_seconds integer NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_dispatch_settings PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_dispatch_settings_tenant_id ON lab_dispatch_settings (tenant_id);
 
 -- [ЛІС] lab_ehealth_exchange_log (LabEhealthExchangeLog)
 CREATE TABLE IF NOT EXISTS lab_ehealth_exchange_log (

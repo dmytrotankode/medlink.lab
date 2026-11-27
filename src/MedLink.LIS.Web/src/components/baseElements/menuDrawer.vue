@@ -91,6 +91,7 @@ export default {
             { name: 'referrals', label: 'Журнал направлень', icon: 'fas fa-clipboard-list', to: { name: 'lab-referrals' } },
             { name: 'refs', label: 'Вхідні направлення', icon: 'fas fa-inbox', to: { name: 'lab-incoming-referrals' }, badgeKey: 'distribution' },
             { name: 'work', label: 'Робота за направленнями', icon: 'fas fa-tasks', to: { name: 'lab-work' } },
+            { name: 'dispatch', label: 'Диспетчерський пост', icon: 'fas fa-broadcast-tower', to: { name: 'lab-dispatch' } },
             { name: 'matrix', label: 'Матриця призначень', icon: 'fas fa-th', to: { name: 'lab-order-matrix' } },
             { name: 'phlebotomy', label: 'Пункт забору', icon: 'fas fa-syringe', to: { name: 'lab-phlebotomy' } },
             { name: 'queue', label: 'Електронна черга', icon: 'fas fa-people-arrows', to: { name: 'lab-queue' } },
@@ -167,6 +168,7 @@ export default {
           items: [
             { name: 'settings', label: 'Налаштування лабораторії', icon: 'fas fa-cog', to: { name: 'lab-admin-settings' } },
             { name: 'users', label: 'Співробітники', icon: 'fas fa-users', to: { name: 'lab-admin-users' } },
+            { name: 'access', label: 'Права доступу', icon: 'fas fa-user-lock', to: { name: 'lab-admin-access' } },
             { name: 'audit', label: 'Аудит', icon: 'fas fa-history', to: { name: 'lab-audit' } }
           ]
         }

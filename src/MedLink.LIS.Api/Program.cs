@@ -65,7 +65,7 @@ builder.Services.AddScoped<IUserInfoService, UserInfoService>();
 builder.Services.AddScoped<AccountService>();
 
 // --- MVC / JSON / ProblemDetails ---
-builder.Services.AddControllers(o => o.Filters.Add<ApiAuthorizationFilter>())
+builder.Services.AddControllers(o => { o.Filters.Add<ApiAuthorizationFilter>(); o.Filters.Add<AccessRulesFilter>(); }) // AccessRulesFilter: права за підрозділами, групами, довідниками, звітами (FR-TND-014)
     .AddJsonOptions(o =>
     {
         o.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
@@ -128,6 +128,8 @@ builder.Services.AddScoped<QualityRegistryService>();
 builder.Services.AddScoped<PatientMergeService>();
 builder.Services.AddScoped<ResultPipelineService>();
 builder.Services.AddScoped<WorklistService>();
+builder.Services.AddScoped<AccessControlService>(); // права за підрозділами, звітами, довідниками, групами функцій (FR-TND-014)
+builder.Services.AddScoped<DispatchPostService>(); // диспетчерський пост (FR-TND-015)
 builder.Services.AddScoped<QcService>();
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();

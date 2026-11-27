@@ -51,10 +51,11 @@ public sealed class WorklistService
     private readonly ICurrentEmployee _current;
     private readonly INumeratorService _numerators;
     private readonly ResultPipelineService _pipeline;
+    private readonly AccessControlService _access;
 
-    public WorklistService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current, INumeratorService numerators, ResultPipelineService pipeline)
+    public WorklistService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current, INumeratorService numerators, ResultPipelineService pipeline, AccessControlService access)
     {
-        _db = db; _policy = policy; _audit = audit; _current = current; _numerators = numerators; _pipeline = pipeline;
+        _db = db; _policy = policy; _audit = audit; _current = current; _numerators = numerators; _pipeline = pipeline; _access = access;
     }
 
     public async Task<PagedResult<WorklistRowDto>> QueryAsync(WorklistFilter f, PagingQuery paging)
@@ -64,6 +65,7 @@ public sealed class WorklistService
             .Include(t => t.Order).ThenInclude(o => o!.Patient)
             .Include(t => t.Result).ThenInclude(r => r!.Analyzer)
             .Where(t => t.RecordState != RecordStates.Deleted && t.Order!.Status != OrderStatuses.Cancelled);
+        q = await _access.ScopeSectionsAsync(q); // підрозділи лабораторії співробітника (FR-TND-014)
 
         if (f.IncludeNotReceived != true && string.IsNullOrWhiteSpace(f.OrderId) && f.NoEquipment != true)
             q = q.Where(t => t.Order!.Status != OrderStatuses.New && t.Order.Status != OrderStatuses.Collected && t.Order.Status != OrderStatuses.InTransit);
@@ -130,7 +132,7 @@ public sealed class WorklistService
     public async Task<object> SummaryAsync()
     {
         var today = DateTime.UtcNow.Date;
-        var active = _db.OrderTests.AsNoTracking().Where(t => t.Order!.Status != OrderStatuses.Cancelled && t.Order.Status != OrderStatuses.Released);
+        var active = await _access.ScopeSectionsAsync(_db.OrderTests.AsNoTracking().Where(t => t.Order!.Status != OrderStatuses.Cancelled && t.Order.Status != OrderStatuses.Released));
         var pending = await active.CountAsync(t => t.Status == OrderTestStatuses.Pending || t.Status == OrderTestStatuses.InAnalysis || t.Status == OrderTestStatuses.Rerun);
         var resulted = await active.CountAsync(t => t.Status == OrderTestStatuses.Resulted);
         var needsReview = await active.CountAsync(t => t.Status == OrderTestStatuses.NeedsReview);

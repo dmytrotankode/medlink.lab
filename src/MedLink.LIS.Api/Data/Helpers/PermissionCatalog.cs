@@ -261,6 +261,8 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.CriticalEscalationManage)] = "critical_escalation.manage",
         [nameof(ApplicationOperations.ResultAnnul)] = "results.annul",
         [nameof(ApplicationOperations.OrderConsentManage)] = "orders.consent_manage",
+        [nameof(ApplicationOperations.AccessRulesManage)] = "access_rules.manage",
+        [nameof(ApplicationOperations.DispatchConfigure)] = "dispatch.configure",
         [nameof(ApplicationOperations.PatientDuplicatesRead)] = "patients.duplicates_read",
         [nameof(ApplicationOperations.PatientConsentsRead)] = "patients.consents_read",
         [nameof(ApplicationOperations.PatientConsentSet)] = "patients.consent_set",

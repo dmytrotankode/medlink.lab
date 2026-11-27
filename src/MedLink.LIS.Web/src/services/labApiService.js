@@ -425,6 +425,16 @@ const labApi = {
   deleteSettingsUser: id => data(http.delete(`/settings/users/${id}`)),
   numerators: () => data(http.get('/settings/numerators')),
   saveNumerators: body => data(http.put('/settings/numerators', body)),
+  // Права за підрозділами, звітами, довідниками, групами функцій (FR-TND-014)
+  accessMe: () => data(http.get('/access/me')),
+  accessEmployees: () => data(http.get('/access/employees')),
+  saveAccessEmployee: (id, body) => data(http.put(`/access/employees/${id}`, body)),
+  accessRules: params => data(http.get('/access/rules', { params: clean(params) })),
+  saveAccessRules: body => data(http.put('/access/rules', body)),
+  // Диспетчерський пост (FR-TND-015)
+  dispatchBoard: () => data(http.get('/dispatch/board')),
+  dispatchConfig: () => data(http.get('/dispatch/config')),
+  saveDispatchConfig: body => data(http.put('/dispatch/config', body)),
 
   // ---------- Імпорт ----------
   importResults: (formData, dryRun) => data(http.post('/import/results', formData, {
