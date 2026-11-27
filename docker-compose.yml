@@ -77,6 +77,15 @@ configs:
           "ApiResourceName": "MisApiScope",
           "ApiResourceSecret": "lab-local-introspection-secret"
         },
+        "Laboratory": {
+          "Enabled": true,
+          "ClientId": "LabFront",
+          "RegisterRedirectsOnMisFront": true,
+          "Origins": [
+            "http://localhost:8085",
+            "http://localhost:5055"
+          ]
+        },
         "LegacyMisFrontImplicit": {
           "Enabled": false
         },

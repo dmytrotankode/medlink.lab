@@ -9,6 +9,7 @@ using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Services.Identity;
 using Microsoft.EntityFrameworkCore;
 using CoreRecordState = Core.Base.Data.RecordState;
 
@@ -46,6 +47,8 @@ public sealed class EmployeeView
     public string? DigitalSignatureCertId { get; set; }
     public bool IsActive { get; set; } = true;
     public List<string> AllowedDepartmentIds { get; set; } = new();
+    /// <summary>У cmn_person.user_id вже стоїть id користувача identity.</summary>
+    public bool IdentityLinked { get; set; }
 }
 
 public sealed class OrgDictionaryService
@@ -58,9 +61,11 @@ public sealed class OrgDictionaryService
     private readonly IUserInfoService _userService;
     private readonly IRolePolicy _policy;
     private readonly ICurrentEmployee _current;
-    public OrgDictionaryService(LisDbContext db, IAuditService audit, IUserInfoService userService, IRolePolicy policy, ICurrentEmployee current)
+    private readonly IIdentityAccountDirectory _identity;
+
+    public OrgDictionaryService(LisDbContext db, IAuditService audit, IUserInfoService userService, IRolePolicy policy, ICurrentEmployee current, IIdentityAccountDirectory identity)
     {
-        _db = db; _audit = audit; _userService = userService; _policy = policy; _current = current;
+        _db = db; _audit = audit; _userService = userService; _policy = policy; _current = current; _identity = identity;
     }
 
     public const string RoleAssignmentDeniedDetail = "Ролі співробітника призначає і змінює лише адміністратор лабораторії";
@@ -158,7 +163,7 @@ public sealed class OrgDictionaryService
         Position = e.LabSettings?.PositionName ?? (positionCaptions == null ? null : JoinCaptions(e.PositionTypeIds, positionCaptions)), PositionTypeIds = e.PositionTypeIds.ToList(),
         LabRoles = LabRoles.Ordered(e.LabRoles), DepartmentId = e.DepartmentId, DepartmentName = e.Department?.Name,
         Phone = e.Person?.Phone, Email = e.Person?.Email, DigitalSignatureCertId = e.LabSettings?.DigitalSignatureCertId, IsActive = e.LabSettings?.IsActive ?? true,
-        AllowedDepartmentIds = allowedDepartmentIds ?? new()
+        AllowedDepartmentIds = allowedDepartmentIds ?? new(), IdentityLinked = !string.IsNullOrEmpty(e.Person?.UserId)
     };
 
     private async Task<Dictionary<string, List<string>>> AllowedDepartmentsAsync(string? employeeId = null) =>
@@ -229,6 +234,24 @@ public sealed class OrgDictionaryService
         }
         var p = e.Person!;
         p.LastName = v.LastName; p.Name = v.FirstName; p.MiddleName = v.MiddleName; p.Phone = v.Phone; p.Email = v.Email;
+        var identityLogin = BodyString(body, "identityLogin")?.Trim();
+        if (!string.IsNullOrEmpty(identityLogin) && string.IsNullOrEmpty(p.UserId))
+        {
+            var link = await LinkIdentityAsync(identityLogin, BodyString(body, "identityPassword"), v);
+            if (await _db.Persons.AnyAsync(x => x.UserId == link.UserId && x.Id != p.Id && x.RecordState != RecordStates.Deleted))
+                throw new ConflictException("Цей обліковий запис Identity вже прив'язано до іншої особи в лабораторії");
+            p.UserId = link.UserId;
+            if (link.AlreadyExisted)
+            {
+                if (string.IsNullOrWhiteSpace(p.Email) && !string.IsNullOrWhiteSpace(link.Email)) p.Email = link.Email;
+                if (string.IsNullOrWhiteSpace(p.Phone) && !string.IsNullOrWhiteSpace(link.Phone)) p.Phone = link.Phone;
+                if (string.IsNullOrWhiteSpace(p.LastName) && !string.IsNullOrWhiteSpace(link.LastName)) p.LastName = link.LastName;
+                if (string.IsNullOrWhiteSpace(p.Name) && !string.IsNullOrWhiteSpace(link.FirstName)) p.Name = link.FirstName;
+                if (string.IsNullOrWhiteSpace(p.MiddleName) && !string.IsNullOrWhiteSpace(link.MiddleName)) p.MiddleName = link.MiddleName;
+            }
+            v.Email = p.Email; v.Phone = p.Phone; v.LastName = p.LastName; v.FirstName = p.Name; v.MiddleName = p.MiddleName;
+            v.FullName = CmnPerson.BuildCaption(p.LastName, p.Name, p.MiddleName);
+        }
         p.Caption = CmnPerson.BuildCaption(p.LastName, p.Name, p.MiddleName);
         e.Caption = p.Caption; e.DepartmentId = v.DepartmentId;
         e.PositionTypeIds = id == null || (rolesChanged && !body.TryGetProperty("positionTypeIds", out _)) ? await PositionTypeIdsForAsync(v.LabRoles) : (v.PositionTypeIds ?? new()).Distinct().ToList();
@@ -242,6 +265,26 @@ public sealed class OrgDictionaryService
         await _db.SaveChangesAsync();
         if (profileChanged && !string.IsNullOrEmpty(p.UserId)) _userService.DeleteUserInfo(p.UserId);
         return (await EmployeeAsync(e.Id))!;
+    }
+
+    private async Task<IdentityAccountLink> LinkIdentityAsync(string login, string? password, EmployeeView employee)
+    {
+        var requisites = await _db.Requisites.AsNoTracking().FirstOrDefaultAsync();
+        var edrpou = requisites?.Edrpou?.Trim();
+        if (string.IsNullOrEmpty(edrpou))
+            throw ValidationException.Field("identityLogin", "У реквізитах закладу не вказано ЄДРПОУ. Без нього обліковий запис Identity не прив'язується до лабораторії");
+        var tenantName = await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.Name).FirstOrDefaultAsync();
+        return await _identity.EnsureAsync(new IdentityAccountDraft(
+            login, password, employee.Email, employee.Phone, employee.FirstName, employee.LastName, employee.MiddleName,
+            edrpou, string.IsNullOrWhiteSpace(requisites!.LegalName) ? tenantName ?? edrpou : requisites.LegalName, requisites.Email));
+    }
+
+    private static string? BodyString(JsonElement body, string name)
+    {
+        foreach (var property in body.EnumerateObject())
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
+                return property.Value.GetString();
+        return null;
     }
 
     private async Task<List<Guid>> MembershipRoleIdsAsync(IEnumerable<string> labRoles)

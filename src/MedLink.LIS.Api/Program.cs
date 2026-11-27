@@ -16,6 +16,7 @@ using MedLink.LIS.Api.Filters;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
 using MedLink.LIS.Api.Services.ApplicationServices;
+using MedLink.LIS.Api.Services.Identity;
 using MedLink.LIS.Api.Services.Parsing;
 using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
@@ -49,6 +50,11 @@ builder.Services.AddGuide(builder.Configuration, o =>
 builder.Services.AddMemoryCache();
 builder.Services.AddStackExchangeRedisCache(o => o.Configuration = builder.Configuration.GetConnectionString("Redis"));
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient<IIdentityAccountDirectory, IdentityAccountDirectory>(client =>
+{
+    var authority = builder.Configuration["Identity:Authority"];
+    if (!string.IsNullOrWhiteSpace(authority)) client.BaseAddress = new Uri(authority.TrimEnd('/') + "/");
+});
 builder.Services.AddHybridJwtAndReferenceTokenAuthentication(builder.Configuration);
 ConfigureCors(builder.Services, builder.Configuration);
 builder.Services.AddAuthorization();

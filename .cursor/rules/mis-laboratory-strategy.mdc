@@ -1,0 +1,14 @@
+---
+description: Split overlapping MIS and laboratory behavior with a strategy so MIS stays unchanged
+alwaysApply: true
+---
+
+# MIS and laboratory strategy
+
+When a change touches behavior that both MIS (evomis) and the laboratory use, add a strategy and leave the MIS strategy as it is.
+
+- Do not branch the shared path with a flag that also changes MIS.
+- A new laboratory policy gets its own strategy. The MIS strategy is the fallback.
+- Identity sign-in: laboratory is client `LabFront` (password only). `MisFront` and `MisFrontImplicit` stay on KEP/TOTP except the existing telemed host check. Do not set `KepOrTwoFactorRequired` to false on the shared identity server.
+- Do not delete MIS redirect URIs, CORS origins, or grant types to make the laboratory work. Add laboratory values only.
+- The same rule applies in `identity-server` and in this repository.

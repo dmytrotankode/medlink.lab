@@ -8,11 +8,12 @@
       </q-card-section>
       <q-card-section style="max-height: 70vh; overflow: auto">
         <q-banner v-if="schema.sourceHint && (form.organizationServiceId || name === 'profiles')" dense rounded class="bg-blue-1 text-grey-9 q-mb-sm"><q-icon name="link" color="primary" /> {{ schema.sourceHint }}</q-banner>
+        <q-banner v-if="name === 'employees' && form.identityLinked" dense rounded class="bg-blue-1 text-grey-9 q-mb-sm">Обліковий запис Identity прив’язано. Вхід у лабораторію — тим самим логіном.</q-banner>
         <div class="row q-col-gutter-sm">
           <template v-for="f in visibleFields">
             <div :key="f.name" :class="`col-12 col-md-${f.col || 12}`">
               <!-- text / textarea / number / decimal -->
-              <q-input v-if="f.type === 'text'" v-model="form[f.name]" outlined dense :label="f.label + (f.required ? ' *' : '')" :readonly="isReadonly(f)" :bg-color="isReadonly(f) ? 'grey-2' : undefined" :hint="f.hint" :data-testid="`f-${f.name}`" />
+              <q-input v-if="f.type === 'text' || f.type === 'password'" v-model="form[f.name]" outlined dense :type="f.type === 'password' ? 'password' : 'text'" :label="f.label + (f.required ? ' *' : '')" :readonly="isReadonly(f)" :bg-color="isReadonly(f) ? 'grey-2' : undefined" :hint="f.hint" :data-testid="`f-${f.name}`" />
               <q-input v-else-if="f.type === 'textarea'" v-model="form[f.name]" outlined dense autogrow :label="f.label" :readonly="isReadonly(f)" :data-testid="`f-${f.name}`" />
               <q-input v-else-if="f.type === 'number'" v-model.number="form[f.name]" outlined dense type="number" :label="f.label" :readonly="isReadonly(f)" :data-testid="`f-${f.name}`" />
               <q-input v-else-if="f.type === 'decimal'" v-model="form[f.name]" outlined dense inputmode="decimal" :label="f.label" :readonly="isReadonly(f)" :bg-color="isReadonly(f) ? 'grey-2' : undefined" :data-testid="`f-${f.name}`" />
