@@ -797,7 +797,20 @@ const labApi = {
   plateRuns: kind => data(http.get('/plate-assays/runs', { params: clean({ kind }) })),
   plateRun: id => data(http.get(`/plate-assays/runs/${id}`)),
   plateImport: body => data(http.post('/plate-assays/runs', body)),
-  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`))
+  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`)),
+
+  // ---------- РМК: пошта направлень (FR-TND-020) і зіставлення лікарів/організацій ЄСОЗ (FR-TND-037), пакет 3.6 ----------
+  mailCards: params => data(http.get('/mail/cards', { params: clean(params) })),
+  mailCard: id => data(http.get(`/mail/cards/${id}`)),
+  updateMailCard: (id, body) => data(http.put(`/mail/cards/${id}`, body)),
+  pollMail: () => data(http.post('/mail/poll')),
+  mailAttachmentBlob: (id, attachmentId) => http.get(`/mail/cards/${id}/attachments/${attachmentId}`, { responseType: 'blob' }).then(r => r.data),
+  createOrderFromMail: (id, body) => data(http.post(`/mail/cards/${id}/create-order`, body)),
+  replyMailCard: (id, body) => data(http.post(`/mail/cards/${id}/reply`, body)),
+  partyMap: kind => data(http.get('/ehealth/party-map', { params: clean({ kind }) })),
+  rememberParty: body => data(http.put('/ehealth/party-map', body)),
+  deleteParty: id => data(http.delete(`/ehealth/party-map/${id}`)),
+  ensureEhealthPerson: patientId => data(http.post('/ehealth/persons/ensure', { patientId }))
 };
 
 export default labApi;

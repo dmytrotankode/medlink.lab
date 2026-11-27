@@ -1029,6 +1029,24 @@ CREATE TABLE IF NOT EXISTS lab_ehealth_intervention (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_ehealth_intervention_tenant_id_code ON lab_ehealth_intervention (tenant_id, code);
 
+-- [ЛІС] lab_ehealth_party_map (LabEhealthPartyMap)
+CREATE TABLE IF NOT EXISTS lab_ehealth_party_map (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    display_name varchar(256),
+    ehealth_id uuid NOT NULL,
+    kind varchar(16) NOT NULL,
+    local_id uuid NOT NULL,
+    matched_by varchar(8) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_ehealth_party_map PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_ehealth_party_map_tenant_id_kind_ehealth_id ON lab_ehealth_party_map (tenant_id, kind, ehealth_id);
+
 -- [ЛІС] lab_ehealth_sign_session (LabEhealthSignSession)
 CREATE TABLE IF NOT EXISTS lab_ehealth_sign_session (
     id uuid NOT NULL,
@@ -1703,6 +1721,74 @@ CREATE TABLE IF NOT EXISTS lab_isolate (
 CREATE INDEX IF NOT EXISTS ix_lab_isolate_culture_order_id ON lab_isolate (culture_order_id);
 CREATE INDEX IF NOT EXISTS ix_lab_isolate_organism_id ON lab_isolate (organism_id);
 CREATE INDEX IF NOT EXISTS ix_lab_isolate_tenant_id ON lab_isolate (tenant_id);
+
+-- [ЛІС] lab_mail_attachment (LabMailAttachment)
+CREATE TABLE IF NOT EXISTS lab_mail_attachment (
+    id uuid NOT NULL,
+    card_id uuid NOT NULL,
+    content bytea NOT NULL,
+    content_type varchar(128) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    file_name varchar(256) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    sha256 varchar(64) NOT NULL,
+    size_bytes bigint NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_mail_attachment PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_mail_attachment_card_id ON lab_mail_attachment (card_id);
+CREATE INDEX IF NOT EXISTS ix_lab_mail_attachment_tenant_id ON lab_mail_attachment (tenant_id);
+
+-- [ЛІС] lab_mail_card (LabMailCard)
+CREATE TABLE IF NOT EXISTS lab_mail_card (
+    id uuid NOT NULL,
+    assignee_id uuid,
+    body_text text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    from_address varchar(256) NOT NULL,
+    from_name varchar(256),
+    message_id varchar(256) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(512),
+    number varchar(32) NOT NULL,
+    order_id uuid,
+    payer_id uuid,
+    received_at timestamp without time zone NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    status varchar(16) NOT NULL,
+    subject varchar(512) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_mail_card PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_mail_card_tenant_id_message_id ON lab_mail_card (tenant_id, message_id);
+CREATE INDEX IF NOT EXISTS ix_lab_mail_card_tenant_id_status_received_at ON lab_mail_card (tenant_id, status, received_at);
+
+-- [ЛІС] lab_mail_reply (LabMailReply)
+CREATE TABLE IF NOT EXISTS lab_mail_reply (
+    id uuid NOT NULL,
+    body text NOT NULL,
+    card_id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    error varchar(1024),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    sent_at timestamp without time zone NOT NULL,
+    sent_by_id uuid,
+    status varchar(16) NOT NULL,
+    subject varchar(512) NOT NULL,
+    tenant_id uuid NOT NULL,
+    to_address varchar(256) NOT NULL,
+    CONSTRAINT pk_lab_mail_reply PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_mail_reply_card_id ON lab_mail_reply (card_id);
+CREATE INDEX IF NOT EXISTS ix_lab_mail_reply_tenant_id ON lab_mail_reply (tenant_id);
 
 -- [ЛІС] lab_method_type (LabMethodType)
 CREATE TABLE IF NOT EXISTS lab_method_type (
@@ -5321,6 +5407,8 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_i
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_invoice_payer_id') THEN ALTER TABLE lab_invoice ADD CONSTRAINT fk_lab_invoice_payer_id FOREIGN KEY (payer_id) REFERENCES lab_payer (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_isolate_culture_order_id') THEN ALTER TABLE lab_isolate ADD CONSTRAINT fk_lab_isolate_culture_order_id FOREIGN KEY (culture_order_id) REFERENCES lab_culture_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_isolate_organism_id') THEN ALTER TABLE lab_isolate ADD CONSTRAINT fk_lab_isolate_organism_id FOREIGN KEY (organism_id) REFERENCES lab_micro_organism (id) ON DELETE CASCADE; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_mail_attachment_card_id') THEN ALTER TABLE lab_mail_attachment ADD CONSTRAINT fk_lab_mail_attachment_card_id FOREIGN KEY (card_id) REFERENCES lab_mail_card (id) ON DELETE CASCADE; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_mail_reply_card_id') THEN ALTER TABLE lab_mail_reply ADD CONSTRAINT fk_lab_mail_reply_card_id FOREIGN KEY (card_id) REFERENCES lab_mail_card (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_mis_referral_occurrence_schedule_id') THEN ALTER TABLE lab_mis_referral_occurrence ADD CONSTRAINT fk_lab_mis_referral_occurrence_schedule_id FOREIGN KEY (schedule_id) REFERENCES lab_mis_referral_schedule (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_department_id') THEN ALTER TABLE lab_order ADD CONSTRAINT fk_lab_order_department_id FOREIGN KEY (department_id) REFERENCES tn_division (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_diagnostic_report_id') THEN ALTER TABLE lab_order ADD CONSTRAINT fk_lab_order_diagnostic_report_id FOREIGN KEY (diagnostic_report_id) REFERENCES mis_diagnostic_report (id); END IF; END $$; -- → [MedLink]

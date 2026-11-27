@@ -435,7 +435,11 @@
     "GuideSetItemsReplace": ["LAB_ADMIN"],
     "GuideAnchorUpdate": ["LAB_ADMIN"],
     "GuideAnchorReportAccept": ["LAB_ADMIN"],
-    "GuideMediaUpload": ["LAB_ADMIN"]
+    "GuideMediaUpload": ["LAB_ADMIN"],
+    "MailCardsRead": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "REGISTRAR"],
+    "MailCardsProcess": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "REGISTRAR"],
+    "MailCardsReply": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "REGISTRAR"],
+    "EhealthPartyMapManage": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "PHLEBOTOMIST", "REGISTRAR"]
   },
   "userProfiles": [
     { "employeeId": "0e000000-0000-0000-0000-000000000001" },

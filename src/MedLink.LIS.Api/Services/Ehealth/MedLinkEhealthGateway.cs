@@ -72,6 +72,9 @@ public sealed class MedLinkEhealthGateway : IEhealthGateway
     public Task<EhealthSpecimen?> GetSpecimenAsync(string patientId, string specimenId, CancellationToken ct = default)
     { EnsureAllowed(EhealthOperation.Specimen); throw NotConnected("Прочитати зразок", "GET patients/{patientId}/specimens/{id}; 404 → null"); }
 
+    public Task<EhealthJob> CreatePersonAsync(JsonNode person, CancellationToken ct = default)
+    { EnsureAllowed(EhealthOperation.Person); throw NotConnected("Створити персону пацієнта", "POST persons {person} → job (у контракті проксі немає — вимога до команди проксі)"); }
+
     public Task<EhealthAuthLink> GetAuthLinkAsync(string? role = null, CancellationToken ct = default)
         => throw NotConnected("Посилання на вхід в ЄСОЗ", "GET auth/EhealthUILink/{role}?isReorganized=");
 

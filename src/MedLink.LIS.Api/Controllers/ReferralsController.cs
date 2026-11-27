@@ -29,7 +29,7 @@ public sealed class ReferralsController : LisControllerBase
     /// <summary>Пошук е-направлення за номером: дані, статус, придатність (активне, не погашене, не прострочене, не використане), профілі ЛІС для послуги.</summary>
     [HttpGet("referrals/ehealth/lookup")]
     [OperationRight(nameof(ApplicationOperations.ReferralsRead))]
-    public async Task<IActionResult> Lookup([FromQuery] string number, [FromQuery] string? patientId, [FromServices] MisCatalogService catalog)
+    public async Task<IActionResult> Lookup([FromQuery] string number, [FromQuery] string? patientId, [FromServices] MisCatalogService catalog, [FromServices] EhealthPartyService parties)
     {
         if (string.IsNullOrWhiteSpace(number)) throw ValidationException.Field("number", "Вкажіть номер е-направлення");
         var res = await _svc.LookupAsync(number, patientId);
@@ -37,6 +37,10 @@ public sealed class ReferralsController : LisControllerBase
         var node = System.Text.Json.JsonSerializer.SerializeToNode(res, JsonDefaults.Options)!.AsObject();
         var interventions = await catalog.LookupInterventionsAsync(node["serviceCode"]?.GetValue<string>(), node["serviceName"]?.GetValue<string>(), node["id"]?.GetValue<string>());
         node["interventions"] = System.Text.Json.JsonSerializer.SerializeToNode(interventions, JsonDefaults.Options);
+        // FR-TND-037: лікар-направник із е-направлення зіставляється з довідником ЛІС (збережене ручне зіставлення діє автоматично).
+        // Ідентифікатор беремо з дзеркала направлення (RequesterId); без збігу з довідником відповідь matched=false, оператор зіставляє вручну.
+        var requesterId = await _db.Referrals.AsNoTracking().Where(r => r.Id == node["id"]!.GetValue<string>()).Select(r => r.RequesterId).FirstOrDefaultAsync();
+        node["requester"] = System.Text.Json.JsonSerializer.SerializeToNode(await parties.ResolveAsync(MedLink.LIS.Api.Data.Entities.PartyKinds.Doctor, requesterId), JsonDefaults.Options);
         return Ok(node);
     }
 

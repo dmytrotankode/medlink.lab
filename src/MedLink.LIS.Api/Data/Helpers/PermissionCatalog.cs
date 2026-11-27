@@ -425,7 +425,11 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.GuideSetItemsReplace)] = "guide.set_items_replace",
         [nameof(ApplicationOperations.GuideAnchorUpdate)] = "guide.anchor_update",
         [nameof(ApplicationOperations.GuideAnchorReportAccept)] = "guide.anchor_report_accept",
-        [nameof(ApplicationOperations.GuideMediaUpload)] = "guide.media_upload"
+        [nameof(ApplicationOperations.GuideMediaUpload)] = "guide.media_upload",
+        [nameof(ApplicationOperations.MailCardsRead)] = "lab.mail_cards_read",
+        [nameof(ApplicationOperations.MailCardsProcess)] = "lab.mail_cards_process",
+        [nameof(ApplicationOperations.MailCardsReply)] = "lab.mail_cards_reply",
+        [nameof(ApplicationOperations.EhealthPartyMapManage)] = "lab.ehealth_party_map_manage"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

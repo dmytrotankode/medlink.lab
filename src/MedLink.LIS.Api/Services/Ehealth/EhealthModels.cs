@@ -8,7 +8,7 @@ public static class EhealthModes
     public const string MedLinkSdk = "MedLink";
 }
 
-public enum EhealthOperation { SearchRead, Use, Complete, SubmitDr, CancelDr, Specimen, Equipment }
+public enum EhealthOperation { SearchRead, Use, Complete, SubmitDr, CancelDr, Specimen, Equipment, Person }
 
 public enum EhealthErrorKind
 {

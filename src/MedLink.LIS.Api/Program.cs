@@ -150,6 +150,9 @@ builder.Services.AddScoped<MicrobiologyExtService>(); // WHONET, експерт�
 builder.Services.AddScoped<BacteriologyStatsService>(); // статистика бактеріологічних результатів (FR-TND-019)
 builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
 builder.Services.AddScoped<PlateAssayService>(); // ПЛР/ІФА: протоколи, серії, інтерпретація (FR-TL-031/032)
+builder.Services.AddSingleton<IMailInbox, ImapMailInbox>(); // пошта направлень: IMAP, РМК (FR-TND-020)
+builder.Services.AddScoped<MailCardService>();
+builder.Services.AddScoped<EhealthPartyService>(); // зіставлення лікарів/організацій ЄСОЗ, створення персони (FR-TND-037)
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();
