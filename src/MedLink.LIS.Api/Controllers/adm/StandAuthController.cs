@@ -10,10 +10,10 @@ using Microsoft.Extensions.Options;
 namespace MedLink.LIS.Api.Controllers.adm;
 
 /// <summary>
-/// Test sign-in of a demo stand without the MedLink identity server. Issues a reference token the same way the evomis
-/// identity-server does (Redis keys <c>IDS:TOKEN_BY_HASH:*</c> / <c>IDS:ACTIVE_TOKEN:*</c>), so the regular chain runs after it:
-/// RedisActiveTokenAuthenticationHandler → /api/account/try-authenticate → security profile.
-/// Off unless <c>Stand:LoginEnabled=true</c> (404); never enable it in production.
+/// Тестовий вхід демо-стенду без сервера ідентифікації MedLink. Видає reference-токен так само, як identity-server evomis
+/// (ключі Redis <c>IDS:TOKEN_BY_HASH:*</c> / <c>IDS:ACTIVE_TOKEN:*</c>), тому далі працює звичайний ланцюжок:
+/// RedisActiveTokenAuthenticationHandler → /api/account/try-authenticate → профіль безпеки.
+/// Вимкнено, якщо не задано <c>Stand:LoginEnabled=true</c> (404); на продуктиві не вмикати.
 /// </summary>
 [ApiController]
 [Route("api/stand")]
@@ -26,7 +26,7 @@ public sealed class StandAuthController : ControllerBase
     private readonly IConfiguration _cfg;
     private readonly HybridTokenAuthOptions _options;
 
-    // Redis is resolved only inside an enabled login: the provider connects when created, and a disabled stand must not need Redis.
+    // Redis береться лише всередині увімкненого входу: провайдер підключається при створенні, а вимкненому стенду Redis не потрібен.
     public StandAuthController(LisDbContext db, IConfiguration cfg, IOptions<HybridTokenAuthOptions> options)
     {
         _db = db; _cfg = cfg; _options = options.Value;
@@ -34,7 +34,7 @@ public sealed class StandAuthController : ControllerBase
 
     private bool Enabled => _cfg.GetValue<bool>("Stand:LoginEnabled");
 
-    /// <summary>Lab employees of every tenant (for the stand sign-in page).</summary>
+    /// <summary>Співробітники лабораторії всіх організацій (для сторінки входу стенду).</summary>
     [HttpGet("users")]
     public async Task<IActionResult> UsersAsync(CancellationToken ct)
     {
@@ -63,7 +63,7 @@ public sealed class StandAuthController : ControllerBase
 
     public sealed record StandLoginRequest(string? EmployeeId);
 
-    /// <summary>Issues a token for the employee; the person gets an identity user id if it has none yet.</summary>
+    /// <summary>Видає токен співробітнику; якщо в особи ще немає ідентифікатора користувача, його буде створено.</summary>
     [HttpPost("login")]
     public async Task<IActionResult> LoginAsync([FromBody] StandLoginRequest request, CancellationToken ct)
     {

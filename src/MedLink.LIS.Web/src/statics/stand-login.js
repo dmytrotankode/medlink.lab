@@ -1,15 +1,15 @@
 /*
- * Stand test sign-in page (static, no build step). Shown only when the server sets Stand:LoginEnabled=true.
- * The token comes from POST api/stand/login and is a Redis reference token like the identity server's,
- * so the API checks it through the usual hybrid authentication. It is kept under 'lab.auth.stand.user'
- * (see src/boot/stand-auth.js), apart from the oidc-client store.
+ * Сторінка тестового входу стенду (статична, без збірки). Працює лише при Stand:LoginEnabled=true на сервері.
+ * Токен видає POST api/stand/login — це reference-токен у Redis, як у сервера ідентифікації,
+ * тому API перевіряє його звичайною гібридною автентифікацією. Зберігається під 'lab.auth.stand.user'
+ * (див. src/boot/stand-auth.js), окремо від сховища oidc-client.
  */
 (function () {
-  // App base: /lab/statics/stand-login.html -> /lab/
+  // База застосунку: /lab/statics/stand-login.html -> /lab/
   var base = location.pathname.replace(/statics\/stand-login\.html$/, '');
   var cfg = window.LAB_AUTH || {};
   var medlink = cfg.medlink || {};
-  // Captions from db/seed/security.json (labRoles).
+  // Назви з db/seed/security.json (labRoles).
   var roles = {
     LAB_ADMIN: 'Адміністратор лабораторії',
     LAB_DOCTOR: 'Лікар-лаборант / завідувач КДЛ',
@@ -82,7 +82,7 @@
       })
       .catch(function (e) { fail('Не вдалося отримати список: ' + e.message); });
   } else if (medlink.enabled !== false) {
-    // Stand sign-in is off: nothing to choose here, go straight to MedLink.
+    // Вхід стенду вимкнено: вибирати нічого, одразу до MedLink.
     localStorage.setItem('lab.auth.mode', 'medlink');
     location.href = base;
   } else {

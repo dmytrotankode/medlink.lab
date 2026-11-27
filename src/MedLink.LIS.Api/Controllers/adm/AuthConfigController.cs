@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace MedLink.LIS.Api.Controllers.adm;
 
 /// <summary>
-/// Sign-in options come from the server configuration, not from the SPA build: the MedLink identity server
-/// (<c>Identity:Authority</c>, <c>Oidc:ClientId</c>, <c>Oidc:Scope</c>) and the stand test sign-in (<c>Stand:LoginEnabled</c>).
-/// The script runs synchronously before the SPA starts. It holds no secrets.
-/// Without this endpoint (or with an empty <c>Identity:Authority</c>) the SPA keeps its build-time values.
+/// Варіанти входу беруться з конфігурації сервера, а не зі збірки SPA: сервер ідентифікації MedLink
+/// (<c>Oidc:Authority</c>, <c>Oidc:ClientId</c>, <c>Oidc:Scope</c>, <c>Oidc:Enabled</c>) і тестовий вхід стенду (<c>Stand:LoginEnabled</c>).
+/// Скрипт <c>config.js</c> виконується синхронно до старту SPA. Секретів не містить.
+/// Без цього ендпоінта (або з порожнім <c>Oidc:Authority</c>) SPA працює зі значеннями зі збірки.
 /// </summary>
 [ApiController]
 [Route("api/auth")]

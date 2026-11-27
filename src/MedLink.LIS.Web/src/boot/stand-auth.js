@@ -1,8 +1,8 @@
 /**
- * Stand test sign-in (optional; off unless the server sets Stand:LoginEnabled=true).
- * The server describes the sign-in options in /api/auth/config.js (window.LAB_AUTH), loaded before the SPA starts.
- * Without that script, or with the stand sign-in off, nothing here changes the regular MedLink identity-server flow.
- * The stand page (statics/stand-login.html) stores its token under STAND_USER_KEY, not in the oidc-client store.
+ * Тестовий вхід стенду (необов'язковий; вимкнений, доки сервер не задасть Stand:LoginEnabled=true).
+ * Сервер описує варіанти входу в /api/auth/config.js (window.LAB_AUTH), який завантажується до старту SPA.
+ * Без цього скрипта або з вимкненим входом стенду звичайний вхід через сервер ідентифікації MedLink не змінюється.
+ * Сторінка стенду (statics/stand-login.html) зберігає токен під STAND_USER_KEY, окремо від сховища oidc-client.
  */
 export const STAND_USER_KEY = 'lab.auth.stand.user';
 const MODE_KEY = 'lab.auth.mode';
@@ -10,7 +10,7 @@ const MODE_KEY = 'lab.auth.mode';
 export const runtimeAuth = () => window.LAB_AUTH || {};
 export const appBase = () => runtimeAuth().basePath || '/';
 
-/** The stand user ({ access_token, token_type, expires_at, profile: { sub } }) while its token is valid, otherwise null. */
+/** Користувач стенду ({ access_token, token_type, expires_at, profile: { sub } }), поки токен дійсний, інакше null. */
 export function standUser () {
   try {
     const raw = window.localStorage.getItem(STAND_USER_KEY);
@@ -28,7 +28,7 @@ export function standUser () {
 
 export const isStandSession = () => !!standUser();
 
-/** The stand page is the entry point when the server enables it and the user has not chosen MedLink sign-in on it. */
+/** Сторінка стенду — точка входу, якщо сервер її увімкнув і користувач не вибрав на ній вхід через MedLink. */
 export const useStandLoginPage = () => !!runtimeAuth().stubEnabled && window.localStorage.getItem(MODE_KEY) !== 'medlink';
 
 export const toStandLoginPage = () => { window.location.href = `${appBase()}statics/stand-login.html`; };
@@ -38,7 +38,7 @@ export function clearStandSession () {
   window.localStorage.removeItem(MODE_KEY);
 }
 
-/** Identity-server values from the server (Oidc:Authority, Oidc:ClientId, Oidc:Scope) override the build-time ones when set. */
+/** Параметри сервера ідентифікації з сервера (Oidc:Authority, Oidc:ClientId, Oidc:Scope), якщо задані, замінюють значення зі збірки. */
 export function oidcEnv (env) {
   const medlink = runtimeAuth().medlink || {};
   const authority = (medlink.authority || '').replace(/\/$/, '');

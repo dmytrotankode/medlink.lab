@@ -133,7 +133,7 @@ export default class SecurityService {
     }
     this.getSignedIn().then(isSignedIn => {
       if (isSignedIn) {
-        // Back to the sign-in choice after logout when the stand page is on.
+        // Після виходу — знову вибір способу входу, якщо сторінку стенду увімкнено.
         localStorage.removeItem('lab.auth.mode');
         self.clearOidcState();
         mgr.signoutRedirect();

@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 
 namespace MedLink.LIS.Tests.Api;
 
-/// <summary>Stand test sign-in switched on (Stand:LoginEnabled=true); everything else as in the hybrid-auth tests.</summary>
+/// <summary>Тестовий вхід стенду увімкнено (Stand:LoginEnabled=true); решта — як у тестах гібридної автентифікації.</summary>
 public sealed class StandLoginLisApiFactory : RealAuthLisApiFactory
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -59,7 +59,7 @@ public class StandAuthApiTests : IClassFixture<StandLoginLisApiFactory>
     }
 }
 
-/// <summary>Default configuration: the stand sign-in does not exist.</summary>
+/// <summary>Конфігурація за замовчуванням: входу стенду немає.</summary>
 public class StandAuthDisabledTests : IClassFixture<RealAuthLisApiFactory>
 {
     private readonly RealAuthLisApiFactory _f;

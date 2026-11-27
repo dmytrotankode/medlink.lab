@@ -22,7 +22,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
     private static readonly string[] Endpoints =
     {
         "GET health", "GET verify/{token}",
-        // Stand test sign-in (404 unless Stand:LoginEnabled=true; lists every tenant by design, stand only) and the public sign-in config.
+        // Тестовий вхід стенду (404 без Stand:LoginEnabled=true; навмисно бачить усі організації, лише для стенду) і публічна конфігурація входу.
         "GET api/stand/users", "POST api/stand/login", "GET api/auth/config", "GET api/auth/config.js",
         "GET api/Account/logout", "POST api/Account/try-authenticate", "POST api/Account/authenticate", "GET api/Account/info", "GET api/Account/users", "GET api/Account/users/ext/{id}", "GET api/Account/userProfiles",
         "GET api/v1/lab/worklist", "GET api/v1/lab/worklist/summary", "POST api/v1/lab/worklist/autoverify", "GET api/v1/lab/worklist/batches", "POST api/v1/lab/worklist/batches", "PUT api/v1/lab/worklist/batches/{id}", "DELETE api/v1/lab/worklist/batches/{id}", "GET api/v1/lab/worklist/batches/{id}/print",
