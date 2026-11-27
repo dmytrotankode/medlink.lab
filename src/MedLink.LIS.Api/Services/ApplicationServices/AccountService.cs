@@ -31,12 +31,14 @@ public sealed class AccountService
     private readonly LisDbContext _db;
     private readonly IUserInfoService _userService;
     private readonly ILogger<AccountService> _logger;
+    private readonly MedLinkBridge.MedLinkSyncService _medLink;
 
-    public AccountService(LisDbContext db, IUserInfoService userService, ILogger<AccountService> logger)
+    public AccountService(LisDbContext db, IUserInfoService userService, ILogger<AccountService> logger, MedLinkBridge.MedLinkSyncService medLink)
     {
         _db = db;
         _userService = userService;
         _logger = logger;
+        _medLink = medLink;
     }
 
     public BaseUserInfo? CurrentUser => _userService.GetCurrentUserInfo();
@@ -288,6 +290,7 @@ public sealed class AccountService
 
     private async Task<List<SelectRow>> GetUserProfileSelectDataAsync(string identityUserId, bool onePerEmployee)
     {
+        await _medLink.SyncUserAsync(identityUserId); // проєкція працівника МІС (нічого не робить, поки Lab:MedLink:Enabled=false)
         var persons = await _db.Persons.AsNoTracking().Where(p => p.UserId == identityUserId && p.RecordState == RecordStates.Active).ToListAsync();
         var personIds = persons.Select(p => p.Id).ToList();
         var employees = await _db.RunAsUserAsync(identityUserId, () => _db.Employees.IgnoreQueryFilters().AsNoTracking().IgnoreAutoIncludes()

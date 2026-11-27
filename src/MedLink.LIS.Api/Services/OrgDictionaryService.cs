@@ -62,10 +62,11 @@ public sealed class OrgDictionaryService
     private readonly IRolePolicy _policy;
     private readonly ICurrentEmployee _current;
     private readonly IIdentityAccountDirectory _identity;
+    private readonly MedLinkBridge.IMisRecords _records;
 
-    public OrgDictionaryService(LisDbContext db, IAuditService audit, IUserInfoService userService, IRolePolicy policy, ICurrentEmployee current, IIdentityAccountDirectory identity)
+    public OrgDictionaryService(LisDbContext db, IAuditService audit, IUserInfoService userService, IRolePolicy policy, ICurrentEmployee current, IIdentityAccountDirectory identity, MedLinkBridge.IMisRecords records)
     {
-        _db = db; _audit = audit; _userService = userService; _policy = policy; _current = current; _identity = identity;
+        _db = db; _audit = audit; _userService = userService; _policy = policy; _current = current; _identity = identity; _records = records;
     }
 
     public const string RoleAssignmentDeniedDetail = "Ролі співробітника призначає і змінює лише адміністратор лабораторії";
@@ -205,7 +206,7 @@ public sealed class OrgDictionaryService
         OrgEmployee e;
         if (id == null)
         {
-            var person = new CmnPerson();
+            var person = _records.AddEmployeePerson(); // у режимі моста з МІС — 409: співробітників веде МІС
             e = new OrgEmployee { Person = person, PersonId = person.Id, TenantId = _db.CurrentTenantId, WorkingStartDate = DateTime.UtcNow.Date, LabSettings = new LabEmployeeSettings() };
             e.LabSettings.EmployeeId = e.Id;
             _db.Employees.Add(e);

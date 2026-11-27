@@ -22,12 +22,13 @@ public sealed class OrderService
     private readonly BillingService _billing;
     private readonly RoutingService _routing;
     private readonly ResultPublicationService _publication;
+    private readonly MedLinkBridge.IMisRecords _records;
     /// <summary>Попередження плану пробірок за поточний запит (дозамовлення на взяту пробірку, FR-GAP-054).</summary>
     private readonly List<string> _planWarnings = new();
 
-    public OrderService(LisDbContext db, INumeratorService numerators, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, TubePlanService tubes, ReferralService referrals, BillingService billing, RoutingService routing, ResultPublicationService publication)
+    public OrderService(LisDbContext db, INumeratorService numerators, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, TubePlanService tubes, ReferralService referrals, BillingService billing, RoutingService routing, ResultPublicationService publication, MedLinkBridge.IMisRecords records)
     {
-        _db = db; _numerators = numerators; _audit = audit; _policy = policy; _current = current; _state = state; _tubes = tubes; _referrals = referrals; _billing = billing; _routing = routing; _publication = publication;
+        _db = db; _numerators = numerators; _audit = audit; _policy = policy; _current = current; _state = state; _tubes = tubes; _referrals = referrals; _billing = billing; _routing = routing; _publication = publication; _records = records;
     }
 
     internal sealed record BuildOptions
@@ -214,14 +215,13 @@ public sealed class OrderService
         // Пацієнт
         OrdPatient patient;
         if (!string.IsNullOrWhiteSpace(req.PatientId))
-            patient = await _db.Patients.FirstOrDefaultAsync(p => p.Id == req.PatientId) ?? throw NotFoundException.For("Пацієнт", req.PatientId);
+            patient = await _db.Patients.FirstOrDefaultAsync(p => p.Id == req.PatientId) ?? await _records.ImportPatientAsync(req.PatientId) ?? throw NotFoundException.For("Пацієнт", req.PatientId);
         else if (req.NewPatient != null)
         {
             if (string.IsNullOrWhiteSpace(req.NewPatient.LastName) || string.IsNullOrWhiteSpace(req.NewPatient.FirstName))
                 throw ValidationException.Field("newPatient", "Прізвище та ім'я пацієнта обов'язкові");
             req.NewPatient.Gender = NormalizeGender(req.NewPatient.Gender);
-            patient = MedLinkPeople.NewPatient(req.NewPatient, _db.CurrentTenantId);
-            _db.Patients.Add(patient);
+            patient = _records.AddPatient(req.NewPatient); // у режимі моста з МІС — 409: пацієнтів веде МІС
             _audit.Log("CREATE", "mis_patient_card", patient.Id, null, req.NewPatient);
         }
         else throw ValidationException.Field("patientId", "Вкажіть patientId або newPatient");
