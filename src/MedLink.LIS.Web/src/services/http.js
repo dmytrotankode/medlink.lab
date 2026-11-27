@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { standUser, oidcEnv } from '../boot/stand-auth';
 
 export const API_BASE = process.env.API_BASE || '/api/v1/lab';
 export const ACCOUNT_API_BASE = process.env.ACCOUNT_API_BASE || '/api/account';
@@ -22,7 +23,10 @@ export const httpRoot = axios.create({
 
 export function getAccessToken () {
   try {
-    const key = `oidc.user:${process.env.OIDC_ISSUER}:${process.env.OIDC_CLIENTID}`;
+    const stand = standUser();
+    if (stand) return stand.access_token;
+    const env = oidcEnv(process.env);
+    const key = `oidc.user:${env.OIDC_ISSUER}:${env.OIDC_CLIENTID}`;
     const stored = window.localStorage.getItem(key);
     const parsed = stored ? JSON.parse(stored) : null;
     return (parsed && parsed.access_token) || null;

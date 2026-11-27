@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вхід — MedLink LIS</title>
+<style>
+  body { font-family: Roboto, Arial, sans-serif; background: #f4f6f9; margin: 0; color: #1f2937; }
+  .card { max-width: 600px; margin: 6vh auto; background: #fff; border-radius: 8px; box-shadow: 0 2px 14px rgba(0,0,0,.08); padding: 24px 28px; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: #1d4e89; }
+  h2 { font-size: 15px; margin: 22px 0 4px; }
+  p.note { font-size: 13px; color: #6b7280; margin: 0 0 10px; }
+  button { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; border: 1px solid #d1d5db; background: #fff;
+           border-radius: 6px; padding: 10px 14px; margin: 6px 0; cursor: pointer; font-size: 14px; color: inherit; }
+  button:hover { border-color: #1d4e89; background: #f0f5fb; }
+  button.primary { justify-content: center; background: #1d4e89; border-color: #1d4e89; color: #fff; font-weight: 500; }
+  button.primary:hover { background: #173f6f; }
+  .roles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: 10px; }
+  .role { font-size: 12px; color: #1d4e89; background: #e8f0fa; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+  .err { color: #b91c1c; font-size: 13px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 640px) { .card { margin: 16px; padding: 18px; } button { flex-direction: column; align-items: flex-start; } .roles { margin: 6px 0 0; justify-content: flex-start; } }
+</style>
+<script src="../api/auth/config.js"></script>
+</head>
+<body>
+<div class="card">
+  <h1>MedLink LIS</h1>
+  <section id="medlink" hidden>
+    <h2>Вхід через MedLink</h2>
+    <p class="note">Обліковий запис сервера ідентифікації MedLink.</p>
+    <button class="primary" id="medlink-login" data-testid="login-medlink">Увійти через MedLink</button>
+  </section>
+  <section id="stub" hidden>
+    <h2>Тестовий вхід стенду</h2>
+    <p class="note">Лише для стенду розробки (Stand:LoginEnabled=true): токен видає сервер лабораторії так само, як сервер ідентифікації, далі працює звичайний вибір профілю.</p>
+    <div id="list">Завантаження…</div>
+  </section>
+  <p class="err" id="err"></p>
+</div>
+<script src="stand-login.js"></script>
+</body>
+</html>

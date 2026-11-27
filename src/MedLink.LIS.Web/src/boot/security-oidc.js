@@ -1,7 +1,8 @@
 import Oidc from 'oidc-client';
 import { Dialog } from 'quasar';
+import { oidcEnv, standUser, isStandSession, useStandLoginPage, toStandLoginPage, clearStandSession } from './stand-auth';
 
-const env = process.env;
+const env = oidcEnv(process.env);
 
 /** IdentityServer4 token URL; required when response_type is normalized to `code`. */
 const resolveTokenEndpoint = () => {
@@ -82,6 +83,7 @@ mgr.events.addSilentRenewError(function () {
 mgr.events.addUserSignedOut(function () {
   mgr.removeUser().then(function () {
     mgr.clearStaleState().then(() => {
+      if (useStandLoginPage()) return toStandLoginPage();
       mgr.signinRedirect();
     });
   });
@@ -90,6 +92,8 @@ mgr.events.addUserSignedOut(function () {
 export default class SecurityService {
   getUser () {
     const self = this;
+    const stand = standUser();
+    if (stand) return Promise.resolve(stand);
     return new Promise((resolve, reject) => {
       mgr.getUser()
         .then(user => {
@@ -106,6 +110,7 @@ export default class SecurityService {
   }
 
   getSignedIn () {
+    if (isStandSession()) return Promise.resolve(true);
     return new Promise((resolve, reject) => {
       mgr.getUser()
         .then(user => resolve(!!user))
@@ -114,6 +119,7 @@ export default class SecurityService {
   }
 
   signIn () {
+    if (useStandLoginPage()) return toStandLoginPage();
     mgr.signinRedirect().catch(function () {
       /* redirect may fail if popup blocked; avoid noisy logs */
     });
@@ -121,8 +127,14 @@ export default class SecurityService {
 
   signOut () {
     const self = this;
+    if (isStandSession()) {
+      clearStandSession();
+      return toStandLoginPage();
+    }
     this.getSignedIn().then(isSignedIn => {
       if (isSignedIn) {
+        // Back to the sign-in choice after logout when the stand page is on.
+        localStorage.removeItem('lab.auth.mode');
         self.clearOidcState();
         mgr.signoutRedirect();
       }
@@ -131,6 +143,8 @@ export default class SecurityService {
 
   getToken () {
     const self = this;
+    const stand = standUser();
+    if (stand) return Promise.resolve(stand);
     return new Promise((resolve, reject) => {
       mgr.getUser()
         .then(user => {
@@ -192,6 +206,10 @@ export default class SecurityService {
       .then(() => mgr.clearStaleState().catch(() => null))
       .then(() => {
         this.clearOidcState();
+        if (useStandLoginPage()) {
+          clearStandSession();
+          return toStandLoginPage();
+        }
         return mgr.signinRedirect({ state: { reason } });
       });
   }

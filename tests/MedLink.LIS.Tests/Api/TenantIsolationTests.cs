@@ -22,6 +22,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
     private static readonly string[] Endpoints =
     {
         "GET health", "GET verify/{token}",
+        // Stand test sign-in (404 unless Stand:LoginEnabled=true; lists every tenant by design, stand only) and the public sign-in config.
+        "GET api/stand/users", "POST api/stand/login", "GET api/auth/config", "GET api/auth/config.js",
         "GET api/Account/logout", "POST api/Account/try-authenticate", "POST api/Account/authenticate", "GET api/Account/info", "GET api/Account/users", "GET api/Account/users/ext/{id}", "GET api/Account/userProfiles",
         "GET api/v1/lab/worklist", "GET api/v1/lab/worklist/summary", "POST api/v1/lab/worklist/autoverify", "GET api/v1/lab/worklist/batches", "POST api/v1/lab/worklist/batches", "PUT api/v1/lab/worklist/batches/{id}", "DELETE api/v1/lab/worklist/batches/{id}", "GET api/v1/lab/worklist/batches/{id}/print",
         "PUT api/v1/lab/results/{orderTestId}", "GET api/v1/lab/results/{orderTestId}", "POST api/v1/lab/results/{orderTestId}/verify", "POST api/v1/lab/results/verify-batch", "POST api/v1/lab/results/{orderTestId}/reject", "POST api/v1/lab/results/{orderTestId}/rerun", "POST api/v1/lab/results/{orderTestId}/reopen", "DELETE api/v1/lab/results/{orderTestId}", "POST api/v1/lab/results/{orderTestId}/assign-analyzer", "POST api/v1/lab/results/{orderTestId}/transition", "GET api/v1/lab/results/{orderTestId}/history", "GET api/v1/lab/results/{orderTestId}/calculation", "GET api/v1/lab/results/{orderTestId}/attempts", "POST api/v1/lab/results/{orderTestId}/accept-attempt", "POST api/v1/lab/orders/{orderId}/recalculate",

@@ -69,6 +69,11 @@ public class FakeRedisDatabase : DispatchProxy
     {
         if (targetMethod?.Name == nameof(IDatabase.StringGetAsync) && args is { Length: > 0 } && args[0] is RedisKey key)
             return Task.FromResult(Values.TryGetValue(key.ToString(), out var v) ? (RedisValue)v : RedisValue.Null);
+        if (targetMethod?.Name == nameof(IDatabase.StringSetAsync) && args is { Length: > 1 } && args[0] is RedisKey setKey && args[1] is RedisValue value)
+        {
+            Values[setKey.ToString()] = value.ToString();
+            return Task.FromResult(true);
+        }
         throw new NotSupportedException(targetMethod?.Name);
     }
 }
