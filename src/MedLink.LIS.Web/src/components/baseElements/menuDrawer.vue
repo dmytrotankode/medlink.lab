@@ -105,6 +105,8 @@ export default {
             { name: 'workstation', label: 'Робочий стіл лаборанта', icon: 'fas fa-microscope', to: { name: 'lab-workstation' }, badgeKey: 'pending' },
             { name: 'validation', label: 'Валідація та паніка', icon: 'fas fa-user-check', to: { name: 'lab-validation' }, badgeKey: 'panic' },
             { name: 'qc', label: 'Контроль якості', icon: 'fas fa-chart-line', to: { name: 'lab-qc' }, badgeKey: 'lockout' },
+            { name: 'qc-iso', label: 'ВКЯ: Sigma та ризики', icon: 'fas fa-ruler-combined', to: { name: 'lab-qc-iso' } },
+            { name: 'eqa', label: 'Зовнішня оцінка якості', icon: 'fas fa-globe-europe', to: { name: 'lab-eqa' } },
             { name: 'calibration', label: 'Калібрування приладів', icon: 'fas fa-sliders-h', to: { name: 'lab-calibration' } },
             { name: 'quality', label: 'Якість і персонал', icon: 'fas fa-user-shield', to: { name: 'lab-quality' } },
             { name: 'nonconformities', label: 'Журнал невідповідностей', icon: 'fas fa-exclamation-triangle', to: { name: 'lab-nonconformities' } },

@@ -137,6 +137,12 @@ builder.Services.AddScoped<DispatchPostService>(); // диспетчерськи
 builder.Services.AddScoped<NonconformityService>(); // журнал невідповідностей і коригувальні дії (CAPA), FR-GAP-034
 builder.Services.AddScoped<ConfidentialIssueService>(); // видача кодованого результату за кодом і PIN, журнал доступу (FR-GAP-004.5, 004.6)
 builder.Services.AddScoped<QcService>();
+builder.Services.AddScoped<QcSignatureService>(); // ел. підписи в документах якості, FR-GAP-042
+builder.Services.AddScoped<QcEventService>(); // мітки подій на карті ВКЯ, FR-QC-016
+builder.Services.AddScoped<QcQualityService>(); // TEa, Sigma, невизначеність, EWMA, зміна лоту, FR-QC-010…016
+builder.Services.AddScoped<QcStudiesService>(); // зіставність приладів, верифікація методик, FR-TL-006, FR-GAP-033
+builder.Services.AddScoped<EqaService>(); // ЗОЯ, FR-TL-001…007
+builder.Services.AddScoped<QcRetroService>(); // R-карти, ретроспектива ВКЯ, реєстр ризиків, FR-TND-031
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();

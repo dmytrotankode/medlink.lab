@@ -18,9 +18,33 @@ public class LabQcMaterial : TenantEntity
     public DateTime? OpenedAt { get; set; }
     public int OpenStabilityDays { get; set; } = 30;
     public bool IsActive { get; set; } = true;
+    /// <summary>Активний набір правил Вестгарда матеріалу (FR-QC-002, FR-QC-012, FR-QC-014), JSON-масив кодів; null — класичні 6 правил.</summary>
+    public string? ActiveRulesJson { get; set; }
+    /// <summary>Попередній лот того самого контролю (зміна лоту, FR-QC-016): період паралельних вимірювань.</summary>
+    [MaxLength(64)] public string? PreviousMaterialId { get; set; }
 
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
     public List<LabQcTarget> Targets { get; set; } = new();
+
+    [NotMapped]
+    public List<string> ActiveRules
+    {
+        get => string.IsNullOrWhiteSpace(ActiveRulesJson) ? MedLink.LIS.Core.Clinical.WestgardRules.Default.ToList() : JsonSerializer.Deserialize<List<string>>(ActiveRulesJson) ?? new();
+        set => ActiveRulesJson = value == null || value.Count == 0 ? null : JsonSerializer.Serialize(value);
+    }
+
+    /// <summary>FR-QC-007: попередження матеріалу на момент <paramref name="at"/> — прострочено або перевищено стабільність після відкриття.</summary>
+    public List<string> WarningsAt(DateTime at)
+    {
+        var w = new List<string>();
+        if (ExpiryDate != default && ExpiryDate < at) w.Add($"Термін придатності лоту {LotNumber} минув {ExpiryDate:dd.MM.yyyy}");
+        if (OpenedAt.HasValue && OpenStabilityDays > 0 && OpenedAt.Value.AddDays(OpenStabilityDays) < at)
+            w.Add($"Відкритий {OpenedAt.Value:dd.MM.yyyy} — перевищено стабільність після відкриття ({OpenStabilityDays} дн.)");
+        return w;
+    }
+
+    /// <summary>Поточні попередження матеріалу (картка матеріалу).</summary>
+    [NotMapped] public List<string> Warnings => WarningsAt(DateTime.UtcNow);
 }
 
 [Table("lab_qc_target")]
@@ -33,6 +57,8 @@ public class LabQcTarget : TenantEntity
     [MaxLength(64)] public string? Unit { get; set; }
     /// <summary>Total allowable error, %</summary>
     public double? TeaPct { get; set; }
+    /// <summary>Тимчасові цілі (від виробника) нового лоту — до «Прийняти як цілі» за власними вимірюваннями (FR-QC-016).</summary>
+    public bool IsProvisional { get; set; }
 
     [ForeignKey(nameof(QcMaterialId))] public LabQcMaterial? Material { get; set; }
 }
@@ -82,7 +108,24 @@ public class LabAnalyzerLockout : TenantEntity
     [MaxLength(512)] public string? Action { get; set; }
     [MaxLength(1024)] public string? Comment { get; set; }
     public string? ProtocolText { get; set; }
+    /// <summary>FR-QC-004: повторні порушення під час активного lockout — [{ qcResultId, at, value, z, rules }].</summary>
+    public string ViolationsJson { get; set; } = "[]";
 
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
     [NotMapped] public bool IsActive => ResolvedAt == null;
+    [NotMapped]
+    public List<LockoutViolation> Violations
+    {
+        get => JsonSerializer.Deserialize<List<LockoutViolation>>(string.IsNullOrWhiteSpace(ViolationsJson) ? "[]" : ViolationsJson, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new();
+        set => ViolationsJson = JsonSerializer.Serialize(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    }
+}
+
+public sealed class LockoutViolation
+{
+    public string QcResultId { get; set; } = "";
+    public DateTime At { get; set; }
+    public double Value { get; set; }
+    public double Z { get; set; }
+    public List<string> Rules { get; set; } = new();
 }

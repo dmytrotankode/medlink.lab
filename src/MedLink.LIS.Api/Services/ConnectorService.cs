@@ -31,10 +31,12 @@ public sealed class ConnectorService
     private readonly QcService _qc;
     private readonly IConfiguration _config;
     private readonly IHttpContextAccessor? _http;
+    /// <summary>ЗОЯ: результати службових зразків ЗОЯ за штрихкодом (FR-TL-002).</summary>
+    private readonly EqaService? _eqa;
 
-    public ConnectorService(LisDbContext db, IAuditService audit, IRolePolicy policy, ResultPipelineService pipeline, QcService qc, IConfiguration config, IHttpContextAccessor? http = null)
+    public ConnectorService(LisDbContext db, IAuditService audit, IRolePolicy policy, ResultPipelineService pipeline, QcService qc, IConfiguration config, IHttpContextAccessor? http = null, EqaService? eqa = null)
     {
-        _db = db; _audit = audit; _policy = policy; _pipeline = pipeline; _qc = qc; _config = config; _http = http;
+        _db = db; _audit = audit; _policy = policy; _pipeline = pipeline; _qc = qc; _config = config; _http = http; _eqa = eqa;
     }
 
     public static string Hash(string apiKey) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(apiKey))).ToLowerInvariant();
@@ -504,6 +506,13 @@ MedLink.LabConnector setup --server {serverUrl} --install-key {c.InstallKey} --n
             }
             if (usedCode != item.AnalyzerCode) byAlternate.Add($"{item.AnalyzerCode} → {usedCode} ({testCode})");
             var sample = await _db.Samples.AsNoTracking().FirstOrDefaultAsync(s => s.Barcode == item.Barcode);
+            if (sample == null && _eqa != null && TryParse(item.Value, out var eqaValue))
+            {
+                // FR-TL-002: зразок ЗОЯ — службовий, без замовлення пацієнта; результат іде в раунд ЗОЯ
+                var eqaRow = batch.ValuesConverted ? null : FindMapRow(analyzer, usedCode);
+                if (await _eqa.TryAcceptConnectorResultAsync(analyzer.Id, item.Barcode, testCode, eqaRow == null ? eqaValue : eqaValue * eqaRow.Factor + eqaRow.Offset, item.MeasuredAt ?? batch.ReceivedAt))
+                { response.Matched++; continue; }
+            }
             if (sample == null) { await StoreUnmatched(analyzer, batch, item, response, $"Штрихкод '{item.Barcode}' не знайдено"); continue; }
             var clinicRule = await ClinicRuleRejectionAsync(clinic, sample.OrderId);
             if (clinicRule != null) { await StoreUnmatched(analyzer, batch, item, response, clinicRule); continue; }

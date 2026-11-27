@@ -2,6 +2,8 @@ import { getOperationAccessLevel } from '../services/securityService';
 
 export const ROUTE_MODULES = {
   'lab-qc': 'qc',
+  'lab-qc-iso': 'qc',
+  'lab-eqa': 'qc',
   'lab-reagents': 'reagents',
   'lab-biobank': 'biobank',
   'lab-microbiology': 'microbiology',
@@ -22,6 +24,9 @@ export const ROUTE_OPERATIONS = {
   'lab-calibration': 'CalibrationsRead',
   'lab-quality': ['CompetenciesRead', 'SopsRead'],
   'lab-nonconformities': 'NonconformityRead', // журнал невідповідностей і CAPA (FR-GAP-034)
+  // ВКЯ розширений (пакет 3.2): читання ВКЯ без окремого права, тож сторінки видно тим, хто має хоч одну дію розділу
+  'lab-qc-iso': ['QcTeaManage', 'QcRulesApply', 'QcUncertaintyManage', 'QcRiskManage', 'QcEventManage', 'QcSign', 'QcLotAccept'],
+  'lab-eqa': ['EqaManage', 'EqaResultEnter', 'EqaEvaluate', 'ComparabilityManage', 'MethodValidationManage'],
   'lab-result-access': ['ResultAccessLogRead', 'ConfidentialResultsIssue'], // журнал доступу і видача кодованого результату (FR-GAP-004/005)
   'lab-microbiology': 'ResultsRead',
   'lab-culture-card': 'ResultsRead',

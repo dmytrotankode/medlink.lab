@@ -83,6 +83,18 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/nonconformities/settings", "PUT api/v1/lab/nonconformities/settings", "POST api/v1/lab/nonconformities/reminders/run", "POST api/v1/lab/nonconformities/{id}/actions",
         "PUT api/v1/lab/nonconformities/{id}/actions/{actionId}", "POST api/v1/lab/nonconformities/{id}/actions/{actionId}/evidence", "GET api/v1/lab/nonconformities/{id}/actions/{actionId}/evidence",
         "POST api/v1/lab/confidential/issue", "POST api/v1/lab/orders/{id}/anonymous-pin/reset", "GET api/v1/lab/result-access-log",
+        // ВКЯ розширений (пакет 3.2): правила Вестгарда, TEa, Sigma, невизначеність, EWMA, R-карти, ретроспектива, ризики, зіставність, верифікація методик, ЗОЯ.
+        "GET api/v1/lab/qc/range-chart", "GET api/v1/lab/qc/retrospective", "GET api/v1/lab/qc/risks", "POST api/v1/lab/qc/risks", "PUT api/v1/lab/qc/risks/{id}", "DELETE api/v1/lab/qc/risks/{id}",
+        "GET api/v1/lab/qc/tea", "POST api/v1/lab/qc/tea", "POST api/v1/lab/qc/tea/import-reference", "GET api/v1/lab/qc/tea/effective", "GET api/v1/lab/qc/sigma", "POST api/v1/lab/qc/materials/{id}/apply-rules",
+        "POST api/v1/lab/qc/sigma/capa", "GET api/v1/lab/qc/calibrator-uncertainty", "POST api/v1/lab/qc/calibrator-uncertainty", "DELETE api/v1/lab/qc/calibrator-uncertainty/{id}", "GET api/v1/lab/qc/uncertainty", "POST api/v1/lab/qc/uncertainty/reports",
+        "GET api/v1/lab/qc/uncertainty/reports/{id}", "GET api/v1/lab/qc/ewma", "GET api/v1/lab/qc/z-chart", "GET api/v1/lab/qc/cumulative", "POST api/v1/lab/qc/materials/{id}/lot-change", "GET api/v1/lab/qc/materials/{id}/lot-stats",
+        "POST api/v1/lab/qc/materials/{id}/accept-targets", "GET api/v1/lab/qc/events", "POST api/v1/lab/qc/events", "DELETE api/v1/lab/qc/events/{id}", "GET api/v1/lab/qc/signatures", "POST api/v1/lab/qc/signatures",
+        "GET api/v1/lab/qc/comparability", "GET api/v1/lab/qc/comparability/{id}", "POST api/v1/lab/qc/comparability", "POST api/v1/lab/qc/comparability/{id}/values", "POST api/v1/lab/qc/comparability/{id}/pull", "POST api/v1/lab/qc/comparability/{id}/conclude",
+        "GET api/v1/lab/qc/method-validations", "GET api/v1/lab/qc/method-validations/status", "GET api/v1/lab/qc/method-validations/{id}", "POST api/v1/lab/qc/method-validations", "PUT api/v1/lab/qc/method-validations/{id}", "POST api/v1/lab/qc/method-validations/{id}/complete",
+        "GET api/v1/lab/eqa/programs", "GET api/v1/lab/eqa/programs/{id}", "POST api/v1/lab/eqa/programs", "PUT api/v1/lab/eqa/programs/{id}", "POST api/v1/lab/eqa/programs/{id}/analytes", "DELETE api/v1/lab/eqa/analytes/{id}",
+        "GET api/v1/lab/eqa/analytes/{id}/history", "PUT api/v1/lab/eqa/programs/{id}/certificate", "GET api/v1/lab/eqa/programs/{id}/certificate", "GET api/v1/lab/eqa/rounds", "GET api/v1/lab/eqa/reminders", "GET api/v1/lab/eqa/rounds/{id}",
+        "POST api/v1/lab/eqa/rounds", "POST api/v1/lab/eqa/rounds/{id}/samples", "PUT api/v1/lab/eqa/results/{id}", "POST api/v1/lab/eqa/rounds/{id}/submit", "POST api/v1/lab/eqa/rounds/{id}/evaluation", "POST api/v1/lab/eqa/rounds/{id}/evaluation/import",
+        "POST api/v1/lab/eqa/rounds/{id}/close", "GET api/v1/lab/eqa/alternatives", "POST api/v1/lab/eqa/alternatives", "PUT api/v1/lab/eqa/alternatives/{id}", "DELETE api/v1/lab/eqa/alternatives/{id}", "GET api/v1/lab/eqa/annual-report",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
@@ -269,6 +281,17 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["mis/schedules/{id}"] = "SELECT id FROM lab_mis_referral_schedule WHERE tenant_id = @a",
         ["nonconformities/{id}"] = "SELECT id FROM lab_nonconformity WHERE tenant_id = @a",
         ["actions/{actionId}"] = "SELECT id FROM lab_nonconformity_action WHERE tenant_id = @a",
+        ["eqa/programs/{id}"] = "SELECT id FROM lab_eqa_program WHERE tenant_id = @a",
+        ["eqa/analytes/{id}"] = "SELECT id FROM lab_eqa_analyte WHERE tenant_id = @a",
+        ["eqa/rounds/{id}"] = "SELECT id FROM lab_eqa_round WHERE tenant_id = @a",
+        ["eqa/results/{id}"] = "SELECT id FROM lab_eqa_result WHERE tenant_id = @a",
+        ["eqa/alternatives/{id}"] = "SELECT id FROM lab_eqa_alternative WHERE tenant_id = @a",
+        ["qc/events/{id}"] = "SELECT id FROM lab_qc_event WHERE tenant_id = @a",
+        ["qc/risks/{id}"] = "SELECT id FROM lab_qc_risk WHERE tenant_id = @a",
+        ["calibrator-uncertainty/{id}"] = "SELECT id FROM lab_qc_calibrator_uncertainty WHERE tenant_id = @a",
+        ["comparability/{id}"] = "SELECT id FROM lab_comparability_study WHERE tenant_id = @a",
+        ["method-validations/{id}"] = "SELECT id FROM lab_method_validation WHERE tenant_id = @a",
+        ["uncertainty/reports/{id}"] = "SELECT id FROM lab_report_run WHERE tenant_id = @a AND report_type = 'QC_UNCERTAINTY'",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
@@ -674,6 +697,26 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 var no = await db.NonconformityActions.Where(x => x.NonconformityId == nc.Id).CountAsync() + 1;
                 db.NonconformityActions.Add(new LabNonconformityAction { NonconformityId = nc.Id, No = no, Description = "Дія ізоляції" });
             }
+            // ВКЯ розширений (пакет 3.2): по одному об'єкту організації A на кожен параметр нових маршрутів
+            if (!await db.EqaPrograms.AnyAsync())
+            {
+                var program = new LabEqaProgram { Provider = "Провайдер ізоляції", Name = "Програма ізоляції" };
+                var analyte = new LabEqaAnalyte { ProgramId = program.Id, TestCode = "GLU", AnalyzerId = analyzer.Id };
+                var round = new LabEqaRound { ProgramId = program.Id, RoundNumber = "ISO-1", DueAt = DateTime.UtcNow.AddDays(30) };
+                var eqaSample = new LabEqaSample { RoundId = round.Id, SampleCode = "S1", Barcode = "EQAISO0001" };
+                db.EqaPrograms.Add(program);
+                db.EqaAnalytes.Add(analyte);
+                db.EqaRounds.Add(round);
+                db.EqaSamples.Add(eqaSample);
+                db.EqaResults.Add(new LabEqaResult { RoundId = round.Id, SampleId = eqaSample.Id, AnalyteId = analyte.Id, TestCode = "GLU", AnalyzerId = analyzer.Id });
+            }
+            if (!await db.EqaAlternatives.AnyAsync()) db.EqaAlternatives.Add(new LabEqaAlternative { TestCode = "GLU", AnalyzerId = analyzer.Id, Partner = "Партнер ізоляції" });
+            if (!await db.QcEvents.AnyAsync()) db.QcEvents.Add(new LabQcEvent { AnalyzerId = analyzer.Id, TestCode = "GLU", Description = "Подія якості ізоляції" });
+            if (!await db.QcRisks.AnyAsync()) db.QcRisks.Add(new LabQcRisk { TestCode = "GLU", Risk = "Ризик ізоляції" });
+            if (!await db.QcCalibratorUncertainties.AnyAsync()) db.QcCalibratorUncertainties.Add(new LabQcCalibratorUncertainty { AnalyzerId = analyzer.Id, TestCode = "GLU", CalibratorLot = "CAL-ISO", ExpandedUncertaintyPct = 2 });
+            if (!await db.ComparabilityStudies.AnyAsync()) db.ComparabilityStudies.Add(new LabComparabilityStudy { TestCode = "GLU", ReferenceAnalyzerId = analyzer.Id });
+            if (!await db.MethodValidations.AnyAsync()) db.MethodValidations.Add(new LabMethodValidation { TestCode = "GLU", AnalyzerId = analyzer.Id });
+            if (!await db.ReportRuns.AnyAsync(r => r.ReportType == "QC_UNCERTAINTY")) db.ReportRuns.Add(new LabReportRun { ReportType = "QC_UNCERTAINTY", ParamsJson = "{}" });
             await db.SaveChangesAsync();
         });
     }

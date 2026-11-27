@@ -1,0 +1,879 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "quality-qc-iso",
+      "caption": "Якість: ВКЯ за ISO 15189 та ЗОЯ",
+      "icon": "rule",
+      "sortOrder": 66
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.qciso.sigma",
+      "folderCode": "quality-qc-iso",
+      "caption": "Оцінити Sigma-метрику та підібрати правила Вестгарда",
+      "description": "Як задати допустиму помилку TEa, побачити Sigma-клас показника на діаграмі рішень і застосувати рекомендований набір правил.",
+      "icon": "ruler_combined",
+      "startRoute": "/laboratory/qc-iso",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "Sigma",
+        "TEa",
+        "Вестгард",
+        "ВКЯ"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "ВКЯ: Sigma та ризики",
+          "body": "Сторінка об'єднує Sigma-метрику, невизначеність, карти EWMA/Z/R, ретроспективу та реєстр ризиків.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "ВКЯ: Sigma та ризики. Сторінка об'єднує Sigma-метрику, невизначеність, карти EWMA/Z/R, ретроспективу та реєстр ризиків.",
+          "anchor": {
+            "code": "lab.x.qc.nav.qc-iso",
+            "caption": "Меню: ВКЯ: Sigma та ризики",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-qc-iso\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/qc-iso\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: ВКЯ: Sigma та ризики"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Допустима помилка TEa",
+          "body": "Додайте джерело TEa (CLIA, біологічна варіація або власне) — версіями, з аудитом.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Допустима помилка TEa. Додайте джерело TEa (CLIA, біологічна варіація або власне) — версіями, з аудитом.",
+          "anchor": {
+            "code": "lab.x.qc.qciso-tea-add",
+            "caption": "Допустима помилка TEa",
+            "routePattern": "/laboratory/qc-iso",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"qciso-tea-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-tea\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "qciso-tea-add"
+              },
+              "label": "Допустима помилка TEa"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Діаграма рішень",
+          "body": "Точки показників розташовані за зміщенням і CV; колір відповідає Sigma-класу.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Діаграма рішень. Точки показників розташовані за зміщенням і CV; колір відповідає Sigma-класу.",
+          "anchor": {
+            "code": "lab.x.qc.qciso-decision-chart",
+            "caption": "Діаграма рішень",
+            "routePattern": "/laboratory/qc-iso",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"qciso-decision-chart\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-sigma\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "qciso-decision-chart"
+              },
+              "label": "Діаграма рішень"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Застосувати правила",
+          "body": "Для показників зі Sigma нижче 4 система пропонує посилений набір правил — застосуйте його до матеріалу.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Застосувати правила. Для показників зі Sigma нижче 4 система пропонує посилений набір правил — застосуйте його до матеріалу.",
+          "anchor": {
+            "code": "lab.x.qc.qciso-apply-rules",
+            "caption": "Застосувати правила",
+            "routePattern": "/laboratory/qc-iso",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"qciso-apply-rules\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-sigma\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "qciso-apply-rules"
+              },
+              "label": "Застосувати правила"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.qciso.uncertainty",
+      "folderCode": "quality-qc-iso",
+      "caption": "Розрахувати невизначеність вимірювання та підписати звіт",
+      "description": "Бюджет невизначеності за ISO/TS 20914 (зверху вниз) з урахуванням калібратора та електронним підписом.",
+      "icon": "calculate",
+      "startRoute": "/laboratory/qc-iso",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "невизначеність",
+        "ISO 20914",
+        "підпис"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "ВКЯ: Sigma та ризики",
+          "body": "Відкрийте сторінку та перейдіть на вкладку «Невизначеність».",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "ВКЯ: Sigma та ризики. Відкрийте сторінку та перейдіть на вкладку «Невизначеність».",
+          "anchor": {
+            "code": "lab.x.qc.nav.qc-iso",
+            "caption": "Меню: ВКЯ: Sigma та ризики",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-qc-iso\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/qc-iso\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: ВКЯ: Sigma та ризики"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Невизначеність калібратора",
+          "body": "Внесіть стандартну невизначеність калібратора з сертифіката.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Невизначеність калібратора. Внесіть стандартну невизначеність калібратора з сертифіката.",
+          "anchor": {
+            "code": "lab.x.qc.qciso-cal-u",
+            "caption": "Невизначеність калібратора",
+            "routePattern": "/laboratory/qc-iso",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"qciso-cal-u\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-uncertainty\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "qciso-cal-u"
+              },
+              "label": "Невизначеність калібратора"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Звіт про невизначеність",
+          "body": "Сформуйте звіт: підписант, посада, час і хеш документа фіксуються.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Звіт про невизначеність. Сформуйте звіт: підписант, посада, час і хеш документа фіксуються.",
+          "anchor": {
+            "code": "lab.x.qc.qciso-uncertainty-report",
+            "caption": "Звіт про невизначеність",
+            "routePattern": "/laboratory/qc-iso",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"qciso-uncertainty-report\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-uncertainty\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "qciso-uncertainty-report"
+              },
+              "label": "Звіт про невизначеність"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.qciso.charts",
+      "folderCode": "quality-qc-iso",
+      "caption": "Побудувати карти EWMA, Z та R/MR і ретроспективу ВКЯ",
+      "description": "Додаткові карти контролю для виявлення дрейфу, ретроспективний аналіз порушень з look-back по пацієнтських результатах.",
+      "icon": "show_chart",
+      "startRoute": "/laboratory/qc-iso",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "EWMA",
+        "Z-карта",
+        "R-карта",
+        "ретроспектива"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Показник і прилад",
+          "body": "Оберіть прилад і показник, для яких будуєте карти.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Показник і прилад. Оберіть прилад і показник, для яких будуєте карти.",
+          "anchor": {
+            "code": "lab.x.qc.qciso-f-test",
+            "caption": "Показник і прилад",
+            "routePattern": "/laboratory/qc-iso",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"qciso-f-test\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "qciso-f-test"
+              },
+              "label": "Показник і прилад"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Побудувати карти",
+          "body": "Карти EWMA, Z (кілька рівнів) та R/MR з межами D3/D4.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Побудувати карти. Карти EWMA, Z (кілька рівнів) та R/MR з межами D3/D4.",
+          "anchor": {
+            "code": "lab.x.qc.qciso-charts-build",
+            "caption": "Побудувати карти",
+            "routePattern": "/laboratory/qc-iso",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"qciso-charts-build\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-charts\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "qciso-charts-build"
+              },
+              "label": "Побудувати карти"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Реєстр ризиків",
+          "body": "Зафіксуйте ризик методики: ймовірність, наслідки, заходи.",
+          "route": "/laboratory/qc-iso",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Реєстр ризиків. Зафіксуйте ризик методики: ймовірність, наслідки, заходи.",
+          "anchor": {
+            "code": "lab.x.qc.qciso-risk-add",
+            "caption": "Реєстр ризиків",
+            "routePattern": "/laboratory/qc-iso",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"qciso-risk-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-risks\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "qciso-risk-add"
+              },
+              "label": "Реєстр ризиків"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.eqa.round",
+      "folderCode": "quality-qc-iso",
+      "caption": "Провести раунд зовнішньої оцінки якості (ЗОЯ)",
+      "description": "Програма, раунд, результати зразків, імпорт звіту провайдера, оцінка z/SDI і закриття раунду з CAPA.",
+      "icon": "public",
+      "startRoute": "/laboratory/eqa",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "ЗОЯ",
+        "EQA",
+        "z-score"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Зовнішня оцінка якості",
+          "body": "Меню відкриває програми й раунди ЗОЯ.",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Зовнішня оцінка якості. Меню відкриває програми й раунди ЗОЯ.",
+          "anchor": {
+            "code": "lab.x.qc.nav.eqa",
+            "caption": "Меню: Зовнішня оцінка якості",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-eqa\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/eqa\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Зовнішня оцінка якості"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Нова програма",
+          "body": "Зареєструйте програму провайдера з аналітами й приладами.",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Нова програма. Зареєструйте програму провайдера з аналітами й приладами.",
+          "anchor": {
+            "code": "lab.x.qc.eqa-program-add",
+            "caption": "Нова програма",
+            "routePattern": "/laboratory/eqa",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eqa-program-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-programs\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eqa-program-add"
+              },
+              "label": "Нова програма"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Новий раунд",
+          "body": "Створіть раунд із кодами зразків; штрихкоди EQA-... використовуються на приладі.",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Новий раунд. Створіть раунд із кодами зразків; штрихкоди EQA-... використовуються на приладі.",
+          "anchor": {
+            "code": "lab.x.qc.eqa-round-add",
+            "caption": "Новий раунд",
+            "routePattern": "/laboratory/eqa",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eqa-round-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-rounds\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eqa-round-add"
+              },
+              "label": "Новий раунд"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Звіт провайдера",
+          "body": "Імпортуйте CSV звіту провайдера — система оцінить z, SDI і відхилення.",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Звіт провайдера. Імпортуйте CSV звіту провайдера — система оцінить z, SDI і відхилення.",
+          "anchor": {
+            "code": "lab.x.qc.eqa-import",
+            "caption": "Звіт провайдера",
+            "routePattern": "/laboratory/eqa",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eqa-import\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-rounds\"]",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"eqa-round-open\"]",
+                "weight": 55
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eqa-import"
+              },
+              "label": "Звіт провайдера"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Закрити раунд",
+          "body": "Для незадовільних результатів автоматично створюється CAPA; без закритих CAPA раунд закрити не можна.",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Закрити раунд. Для незадовільних результатів автоматично створюється CAPA; без закритих CAPA раунд закрити не можна.",
+          "anchor": {
+            "code": "lab.x.qc.eqa-close",
+            "caption": "Закрити раунд",
+            "routePattern": "/laboratory/eqa",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eqa-close\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-rounds\"]",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"eqa-round-open\"]",
+                "weight": 55
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eqa-close"
+              },
+              "label": "Закрити раунд"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.eqa.comparability",
+      "folderCode": "quality-qc-iso",
+      "caption": "Перевірити зіставність приладів і верифікувати методику",
+      "description": "Дослідження зіставності з діаграмою Бланда-Альтмана та запис верифікації методики з критеріями прийнятності.",
+      "icon": "compare_arrows",
+      "startRoute": "/laboratory/eqa",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "зіставність",
+        "верифікація",
+        "методика"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Зовнішня оцінка якості",
+          "body": "Перейдіть до вкладки «Зіставність приладів».",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Зовнішня оцінка якості. Перейдіть до вкладки «Зіставність приладів».",
+          "anchor": {
+            "code": "lab.x.qc.nav.eqa",
+            "caption": "Меню: Зовнішня оцінка якості",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-eqa\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/eqa\"]",
+                "weight": 80
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Зовнішня оцінка якості"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Нове дослідження",
+          "body": "Оберіть порівняльний прилад і прилади, що порівнюються.",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Нове дослідження. Оберіть порівняльний прилад і прилади, що порівнюються.",
+          "anchor": {
+            "code": "lab.x.qc.eqa-comp-add",
+            "caption": "Нове дослідження",
+            "routePattern": "/laboratory/eqa",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eqa-comp-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-comp\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eqa-comp-add"
+              },
+              "label": "Нове дослідження"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Висновок",
+          "body": "Висновок про прийнятність підписується електронно.",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Висновок. Висновок про прийнятність підписується електронно.",
+          "anchor": {
+            "code": "lab.x.qc.eqa-comp-conclude",
+            "caption": "Висновок",
+            "routePattern": "/laboratory/eqa",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eqa-comp-conclude\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-comp\"]",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"eqa-comp-open\"]",
+                "weight": 55
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eqa-comp-conclude"
+              },
+              "label": "Висновок"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Верифікація методики",
+          "body": "Внесіть параметри з критеріями; завершення можливе лише за виконання критеріїв.",
+          "route": "/laboratory/eqa",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Верифікація методики. Внесіть параметри з критеріями; завершення можливе лише за виконання критеріїв.",
+          "anchor": {
+            "code": "lab.x.qc.eqa-valid-add",
+            "caption": "Верифікація методики",
+            "routePattern": "/laboratory/eqa",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"eqa-valid-add\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-valid\"]",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "eqa-valid-add"
+              },
+              "label": "Верифікація методики"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        }
+      ]
+    }
+  ]
+}

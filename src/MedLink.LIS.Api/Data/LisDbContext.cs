@@ -159,6 +159,21 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabQcMaterial> QcMaterials => Set<LabQcMaterial>();
     public DbSet<LabQcTarget> QcTargets => Set<LabQcTarget>();
     public DbSet<LabQcResult> QcResults => Set<LabQcResult>();
+    // --- розширений ВКЯ і ЗОЯ (FR-QC-010…016, FR-TL-001…007, FR-GAP-033, FR-GAP-042, FR-TND-031) ---
+    public DbSet<LabQcTea> QcTea => Set<LabQcTea>();
+    public DbSet<LabQcEvent> QcEvents => Set<LabQcEvent>();
+    public DbSet<LabQcCalibratorUncertainty> QcCalibratorUncertainties => Set<LabQcCalibratorUncertainty>();
+    public DbSet<LabQcSignature> QcSignatures => Set<LabQcSignature>();
+    public DbSet<LabEqaProgram> EqaPrograms => Set<LabEqaProgram>();
+    public DbSet<LabEqaAnalyte> EqaAnalytes => Set<LabEqaAnalyte>();
+    public DbSet<LabEqaRound> EqaRounds => Set<LabEqaRound>();
+    public DbSet<LabEqaSample> EqaSamples => Set<LabEqaSample>();
+    public DbSet<LabEqaResult> EqaResults => Set<LabEqaResult>();
+    public DbSet<LabEqaAlternative> EqaAlternatives => Set<LabEqaAlternative>();
+    public DbSet<LabComparabilityStudy> ComparabilityStudies => Set<LabComparabilityStudy>();
+    public DbSet<LabComparabilityValue> ComparabilityValues => Set<LabComparabilityValue>();
+    public DbSet<LabMethodValidation> MethodValidations => Set<LabMethodValidation>();
+    public DbSet<LabQcRisk> QcRisks => Set<LabQcRisk>();
     public DbSet<LabAnalyzerLockout> Lockouts => Set<LabAnalyzerLockout>();
 
     // --- logistics / biobank / reagents ---
@@ -296,6 +311,24 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabTestProfile>().HasIndex(p => p.Code).IsUnique();
         mb.Entity<LabReferenceLayer>().HasIndex(l => new { l.TestCode, l.MethodCode, l.PriorityOrder });
         mb.Entity<LabQcResult>().HasIndex(q => new { q.QcMaterialId, q.TestCode, q.RunAt });
+        // розширений ВКЯ і ЗОЯ
+        mb.Entity<LabQcTea>().HasIndex(t => new { t.TestCode, t.AnalyzerId, t.ValidTo });
+        mb.Entity<LabQcEvent>().HasIndex(e => new { e.AnalyzerId, e.OccurredAt });
+        mb.Entity<LabQcEvent>().HasIndex(e => new { e.Source, e.SourceRef });
+        mb.Entity<LabQcCalibratorUncertainty>().HasIndex(c => new { c.AnalyzerId, c.TestCode, c.ValidFrom });
+        mb.Entity<LabQcSignature>().HasIndex(s => new { s.DocumentType, s.DocumentId });
+        mb.Entity<LabEqaAnalyte>().HasIndex(a => new { a.ProgramId, a.TestCode, a.AnalyzerId }).IsUnique();
+        mb.Entity<LabEqaRound>().HasIndex(r => new { r.ProgramId, r.RoundNumber }).IsUnique();
+        mb.Entity<LabEqaRound>().HasIndex(r => new { r.Status, r.DueAt });
+        mb.Entity<LabEqaSample>().HasIndex(x => x.Barcode).IsUnique();
+        mb.Entity<LabEqaSample>().HasIndex(x => new { x.RoundId, x.SampleCode }).IsUnique();
+        mb.Entity<LabEqaResult>().HasIndex(x => new { x.SampleId, x.AnalyteId }).IsUnique();
+        mb.Entity<LabEqaResult>().HasIndex(x => new { x.TestCode, x.AnalyzerId });
+        mb.Entity<LabEqaAlternative>().HasIndex(x => new { x.TestCode, x.PerformedAt });
+        mb.Entity<LabComparabilityStudy>().HasIndex(x => new { x.TestCode, x.PlannedAt });
+        mb.Entity<LabComparabilityValue>().HasIndex(x => new { x.StudyId, x.SampleLabel, x.AnalyzerId }).IsUnique();
+        mb.Entity<LabMethodValidation>().HasIndex(x => new { x.TestCode, x.AnalyzerId, x.Status });
+        mb.Entity<LabQcRisk>().HasIndex(x => new { x.TestCode, x.AnalyzerId, x.Status });
         mb.Entity<LabAnalyzerLockout>().HasIndex(l => new { l.AnalyzerId, l.ResolvedAt });
         mb.Entity<LabAnalyzer>().HasIndex(a => a.Code).IsUnique();
         mb.Entity<LabConnectorInstallation>().HasIndex(c => c.ApiKeyHash);

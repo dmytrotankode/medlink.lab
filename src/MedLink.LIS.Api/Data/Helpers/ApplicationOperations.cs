@@ -809,6 +809,42 @@ public static class ApplicationOperations
     [Display(Name = "Невідповідності: закриття", Description = "Журнал невідповідностей (CAPA): закриття запису після перевірки результативності, налаштування журналу (завідувач)")]
     public static readonly string NonconformityClose = "Невідповідності: закриття";
 
+    [Display(Name = "ВКЯ: довідник TEa", Description = "Довідник допустимої загальної похибки (TEa): нові версії, завантаження CLIA 2024")]
+    public static readonly string QcTeaManage = "ВКЯ: довідник TEa";
+
+    [Display(Name = "ВКЯ: застосування правил Вестгарда", Description = "Застосування набору правил Вестгарда до матеріалу (за Sigma-метрикою) і запис CAPA для σ < 3")]
+    public static readonly string QcRulesApply = "ВКЯ: застосування правил Вестгарда";
+
+    [Display(Name = "ВКЯ: зміна лоту контролю", Description = "Реєстрація нового лоту контрольного матеріалу і прийняття його цілей за власними вимірюваннями")]
+    public static readonly string QcLotAccept = "ВКЯ: зміна лоту контролю";
+
+    [Display(Name = "ВКЯ: мітки подій на карті", Description = "Ручні мітки подій на карті ВКЯ (ТО, ремонт, оновлення ПЗ)")]
+    public static readonly string QcEventManage = "ВКЯ: мітки подій на карті";
+
+    [Display(Name = "ВКЯ: невизначеність вимірювань", Description = "Невизначеність калібраторів і звіт «Невизначеність вимірювань» з підписом")]
+    public static readonly string QcUncertaintyManage = "ВКЯ: невизначеність вимірювань";
+
+    [Display(Name = "Документи якості: електронний підпис", Description = "Електронний підпис співробітника в протоколах і журналах якості")]
+    public static readonly string QcSign = "Документи якості: електронний підпис";
+
+    [Display(Name = "ЗОЯ: програми й раунди", Description = "Програми зовнішньої оцінки якості, аналіти, раунди, зразки, альтернативна оцінка")]
+    public static readonly string EqaManage = "ЗОЯ: програми й раунди";
+
+    [Display(Name = "ЗОЯ: внесення результатів", Description = "Внесення результатів зразків ЗОЯ і позначка «подано провайдеру»")]
+    public static readonly string EqaResultEnter = "ЗОЯ: внесення результатів";
+
+    [Display(Name = "ЗОЯ: оцінка й закриття раунду", Description = "Внесення/імпорт звіту провайдера, оцінка, закриття раунду з обґрунтуванням")]
+    public static readonly string EqaEvaluate = "ЗОЯ: оцінка й закриття раунду";
+
+    [Display(Name = "Зіставність приладів", Description = "Дослідження зіставності результатів між приладами й методами, висновок")]
+    public static readonly string ComparabilityManage = "Зіставність приладів";
+
+    [Display(Name = "Верифікація/валідація методик", Description = "Записи верифікації/валідації методик і лотів реагентів перед введенням у роботу")]
+    public static readonly string MethodValidationManage = "Верифікація/валідація методик";
+
+    [Display(Name = "ВКЯ: реєстр ризиків методики", Description = "Реєстр ризиків методики ВКЯ: ризик, ймовірність, наслідки, заходи")]
+    public static readonly string QcRiskManage = "ВКЯ: реєстр ризиків методики";
+
     [Display(Name = "Перегляд дублікатів пацієнтів", Description = "Перегляд дублікатів пацієнтів")]
     public static readonly string PatientDuplicatesRead = "Перегляд дублікатів пацієнтів";
 

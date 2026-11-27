@@ -15,6 +15,8 @@ public sealed class QcTargetRequest
     public double TargetSd { get; set; }
     public string? Unit { get; set; }
     public double? TeaPct { get; set; }
+    /// <summary>Тимчасові цілі (від виробника) нового лоту, FR-QC-016.</summary>
+    public bool? IsProvisional { get; set; }
 }
 
 public sealed class QcMaterialRequest
@@ -29,6 +31,8 @@ public sealed class QcMaterialRequest
     public int OpenStabilityDays { get; set; } = 30;
     public bool IsActive { get; set; } = true;
     public List<QcTargetRequest> Targets { get; set; } = new();
+    /// <summary>Активні правила Вестгарда (FR-QC-002/014); null — не змінювати (при створенні — класичні 6).</summary>
+    public List<string>? ActiveRules { get; set; }
 }
 
 public sealed class QcResultRequest
@@ -54,10 +58,26 @@ public sealed class QcService
     private readonly ICurrentEmployee _current;
     private readonly RoutingService _routing;
     private readonly NonconformityService _nonconformities;
+    private readonly QcSignatureService _signatures;
+    private readonly QcEventService _events;
 
-    public QcService(LisDbContext db, IAuditService audit, ICurrentEmployee current, RoutingService routing, NonconformityService nonconformities)
+    /// <summary>Вікно серії для міжрівневої оцінки (FR-QC-014): результати інших рівнів того самого показника на приладі за останні N годин.</summary>
+    public const int RunWindowHours = 4;
+
+    public QcService(LisDbContext db, IAuditService audit, ICurrentEmployee current, RoutingService routing, NonconformityService nonconformities,
+        QcSignatureService signatures, QcEventService events)
     {
-        _db = db; _audit = audit; _current = current; _routing = routing; _nonconformities = nonconformities;
+        _db = db; _audit = audit; _current = current; _routing = routing; _nonconformities = nonconformities; _signatures = signatures; _events = events;
+    }
+
+    /// <summary>Перевірка кодів правил Вестгарда (FR-QC-014): лише відомі коди, без дублів.</summary>
+    public static List<string> NormalizeRules(IEnumerable<string> rules)
+    {
+        var list = rules.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r.Trim()).Distinct().ToList();
+        var unknown = list.Where(r => !WestgardRules.All.Contains(r)).ToList();
+        if (unknown.Count > 0) throw ValidationException.Field("activeRules", $"Невідомі правила: {string.Join(", ", unknown)}. Допустимі: {string.Join(", ", WestgardRules.All)}");
+        if (list.Count == 0) throw ValidationException.Field("activeRules", "Набір правил не може бути порожнім");
+        return list;
     }
 
     // ------------------------------------------------------------------ materials
@@ -74,6 +94,7 @@ public sealed class QcService
         if (!await _db.Analyzers.AnyAsync(a => a.Id == req.AnalyzerId)) throw ValidationException.Field("analyzerId", "Аналізатор не знайдено");
         if (string.IsNullOrWhiteSpace(req.LotNumber)) throw ValidationException.Field("lotNumber", "Вкажіть номер лоту");
         var m = new LabQcMaterial { AnalyzerId = req.AnalyzerId, Name = req.Name, Level = req.Level, LotNumber = req.LotNumber, Manufacturer = req.Manufacturer, ExpiryDate = req.ExpiryDate, OpenedAt = req.OpenedAt, OpenStabilityDays = req.OpenStabilityDays, IsActive = req.IsActive };
+        if (req.ActiveRules != null) m.ActiveRules = NormalizeRules(req.ActiveRules);
         foreach (var t in req.Targets) m.Targets.Add(ToTarget(t, m.Id));
         _db.QcMaterials.Add(m);
         _audit.Log("CREATE", "lab_qc_material", m.Id, null, req);
@@ -84,7 +105,8 @@ public sealed class QcService
     public async Task<LabQcMaterial> UpdateMaterialAsync(string id, QcMaterialRequest req)
     {
         var m = await _db.QcMaterials.Include(x => x.Targets).FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Контрольний матеріал", id);
-        var before = new { m.Name, m.Level, m.LotNumber, m.ExpiryDate, m.IsActive, targets = m.Targets.Select(t => new { t.TestCode, t.TargetMean, t.TargetSd }) };
+        var before = new { m.Name, m.Level, m.LotNumber, m.ExpiryDate, m.IsActive, activeRules = m.ActiveRules, targets = m.Targets.Select(t => new { t.TestCode, t.TargetMean, t.TargetSd }).ToList() };
+        if (req.ActiveRules != null) m.ActiveRules = NormalizeRules(req.ActiveRules);
         if (!string.IsNullOrWhiteSpace(req.AnalyzerId)) m.AnalyzerId = req.AnalyzerId;
         if (!string.IsNullOrWhiteSpace(req.Name)) m.Name = req.Name;
         if (!string.IsNullOrWhiteSpace(req.Level)) m.Level = req.Level;
@@ -101,7 +123,11 @@ public sealed class QcService
             {
                 var existing = m.Targets.FirstOrDefault(x => x.TestCode == t.TestCode);
                 if (existing == null) m.Targets.Add(ToTarget(t, m.Id));
-                else { existing.TargetMean = t.TargetMean; existing.TargetSd = t.TargetSd; existing.Unit = t.Unit ?? existing.Unit; existing.TeaPct = t.TeaPct ?? existing.TeaPct; }
+                else
+                {
+                    existing.TargetMean = t.TargetMean; existing.TargetSd = t.TargetSd; existing.Unit = t.Unit ?? existing.Unit; existing.TeaPct = t.TeaPct ?? existing.TeaPct;
+                    if (t.IsProvisional.HasValue) existing.IsProvisional = t.IsProvisional.Value;
+                }
             }
         }
         _audit.Log("UPDATE", "lab_qc_material", m.Id, before, req);
@@ -128,7 +154,7 @@ public sealed class QcService
     private static LabQcTarget ToTarget(QcTargetRequest t, string materialId)
     {
         if (t.TargetSd <= 0) throw ValidationException.Field("targets", $"SD для {t.TestCode} має бути > 0");
-        return new LabQcTarget { QcMaterialId = materialId, TestCode = t.TestCode, TargetMean = t.TargetMean, TargetSd = t.TargetSd, Unit = t.Unit, TeaPct = t.TeaPct };
+        return new LabQcTarget { QcMaterialId = materialId, TestCode = t.TestCode, TargetMean = t.TargetMean, TargetSd = t.TargetSd, Unit = t.Unit, TeaPct = t.TeaPct, IsProvisional = t.IsProvisional ?? false };
     }
 
     // ------------------------------------------------------------------ results
@@ -140,11 +166,27 @@ public sealed class QcService
 
         var previous = await _db.QcResults.AsNoTracking()
             .Where(r => r.QcMaterialId == material.Id && r.TestCode == req.TestCode && r.RunAt < runAt && r.ResolvedAt == null)
-            .OrderByDescending(r => r.RunAt).Take(9).Select(r => r.MeasuredValue).ToListAsync();
+            .OrderByDescending(r => r.RunAt).Take(11).Select(r => r.MeasuredValue).ToListAsync();
         previous.Reverse();
         previous.Add(req.MeasuredValue);
 
-        var eval = WestgardEvaluator.Evaluate(previous, target.TargetMean, target.TargetSd);
+        // FR-QC-002/014: правила з activeRules[] матеріалу; вікно до 12 точок
+        var activeRules = material.ActiveRules;
+        var single = WestgardEvaluator.EvaluateActive(previous, target.TargetMean, target.TargetSd, activeRules);
+        var violated = single.ViolatedRules.ToList();
+        if (activeRules.Any(WestgardRules.AcrossLevels.Contains))
+        {
+            // міжрівнева оцінка: останні результати інших рівнів (інших матеріалів) того самого показника на приладі в межах серії
+            var since = runAt.AddHours(-RunWindowHours);
+            var others = await _db.QcResults.AsNoTracking()
+                .Where(r => r.AnalyzerId == material.AnalyzerId && r.TestCode == req.TestCode && r.QcMaterialId != material.Id && r.RunAt >= since && r.RunAt <= runAt && r.ResolvedAt == null)
+                .Select(r => new { r.QcMaterialId, r.RunAt, r.ZScore }).ToListAsync();
+            var latest = others.GroupBy(r => r.QcMaterialId).Select(g => g.OrderByDescending(r => r.RunAt).First().ZScore).ToList();
+            var currentZ = (req.MeasuredValue - target.TargetMean) / target.TargetSd;
+            violated.AddRange(WestgardEvaluator.EvaluateAcrossLevels(currentZ, latest, activeRules).Where(r => !violated.Contains(r)));
+        }
+        var isRejection = violated.Any(WestgardRules.IsRejection);
+        var eval = new WestgardResult { ZScore = single.ZScore, ViolatedRules = violated, IsRejection = isRejection, IsWarning = !isRejection && violated.Any(WestgardRules.IsWarningRule) };
         var result = new LabQcResult
         {
             QcMaterialId = material.Id, AnalyzerId = material.AnalyzerId, TestCode = req.TestCode, MeasuredValue = req.MeasuredValue,
@@ -166,6 +208,14 @@ public sealed class QcService
                 _audit.Log("LOCKOUT", "lab_analyzer_lockout", lockout.Id, null, new { lockout.AnalyzerId, lockout.TestCode, lockout.Reason });
                 await _nonconformities.RegisterQcLockoutAsync(lockout); // FR-GAP-034: невідповідність зберігається разом із блокуванням
             }
+            else
+            {
+                _audit.Log("LOCKOUT_VIOLATION", "lab_analyzer_lockout", lockout.Id, null, new { qcResultId = result.Id, eval.ViolatedRules, eval.ZScore }, "Повторне порушення під час активного lockout");
+            }
+            // FR-QC-004: один активний lockout на пару; кожне порушення дописується у violations[]
+            var violations = lockout.Violations;
+            violations.Add(new LockoutViolation { QcResultId = result.Id, At = runAt, Value = req.MeasuredValue, Z = eval.ZScore, Rules = eval.ViolatedRules.Where(WestgardRules.IsRejection).ToList() });
+            lockout.Violations = violations;
             result.LockoutEnforced = true;
             result.LockoutId = lockout.Id;
         }
@@ -223,13 +273,21 @@ public sealed class QcService
         var activeLockout = await _db.Lockouts.AsNoTracking().FirstOrDefaultAsync(l => l.AnalyzerId == material.AnalyzerId && l.ResolvedAt == null && (l.TestCode == null || l.TestCode == testCode));
         var last = results.LastOrDefault();
         var status = activeLockout != null ? "LOCKOUT" : last?.IsRejection == true ? "LOCKOUT" : last?.IsWarning == true ? "WARNING" : "OK";
+        var events = await _events.ForChartAsync(material.AnalyzerId, testCode, since, DateTime.UtcNow.AddMinutes(5)); // FR-QC-016: мітки подій
         return new
         {
             materialId = material.Id, materialName = material.Name, level = material.Level, lotNumber = material.LotNumber, analyzerId = material.AnalyzerId, testCode,
             targetMean = target.TargetMean, targetSd = target.TargetSd, unit = target.Unit, teaPct = target.TeaPct,
             cvPct = stats.CvPct, n = stats.N, mean = stats.Mean, sd = stats.Sd, bias = stats.BiasPct, currentStatus = status,
             activeLockoutId = activeLockout?.Id,
-            points = results.Select(r => new { id = r.Id, at = r.RunAt, value = r.MeasuredValue, z = r.ZScore, rules = r.ViolatedRules, status = r.IsRejection ? "REJECTION" : r.IsWarning ? "WARNING" : "OK", resolved = r.ResolvedAt != null })
+            activeRules = material.ActiveRules, isProvisional = target.IsProvisional, previousMaterialId = material.PreviousMaterialId,
+            materialWarnings = material.Warnings, // FR-QC-007
+            events,
+            points = results.Select(r => new
+            {
+                id = r.Id, at = r.RunAt, value = r.MeasuredValue, z = r.ZScore, rules = r.ViolatedRules, status = r.IsRejection ? "REJECTION" : r.IsWarning ? "WARNING" : "OK", resolved = r.ResolvedAt != null,
+                materialWarnings = material.WarningsAt(r.RunAt) // FR-QC-007: точка виміряна простроченим / відкритим понад стабільність матеріалом
+            })
         };
     }
 
@@ -263,12 +321,16 @@ public sealed class QcService
         l.ResolvedAt = now; l.ResolvedById = _current.EmployeeId; l.Cause = req.Cause; l.Action = req.Action; l.Comment = req.Comment;
         var qc = await _db.QcResults.Where(r => r.LockoutId == l.Id).ToListAsync();
         foreach (var r in qc) { r.ResolvedAt = now; r.ResolvedById = _current.EmployeeId; r.ResolutionAction = req.Action; }
+        // FR-GAP-042: протокол підписується виконавцем (ПІБ, посада, час, хеш змісту)
+        var signature = await _signatures.SignAsync(QcSignatureDocuments.LockoutProtocol, l.Id, "PERFORMED", new { l.Id, l.AnalyzerId, l.TestCode, l.Reason, req.Cause, req.Action, req.Comment, at = now });
         l.ProtocolText = $"ПРОТОКОЛ РОЗБЛОКУВАННЯ АНАЛІЗАТОРА\n" +
                          $"Аналізатор: {l.Analyzer?.Name} ({l.Analyzer?.Code})\nТест: {l.TestCode ?? "усі"}\n" +
                          $"Блокування: {l.StartedAt:dd.MM.yyyy HH:mm} UTC — {l.Reason}\n" +
                          $"Правила Вестгарда: {string.Join("; ", qc.SelectMany(r => r.ViolatedRules).Distinct().Select(WestgardEvaluator.Describe))}\n" +
                          $"Причина (root cause): {req.Cause}\nКоригувальна дія: {req.Action}\nКоментар: {req.Comment}\n" +
-                         $"Розблоковано: {now:dd.MM.yyyy HH:mm} UTC, {_current.FullName ?? _current.EmployeeId} ({string.Join(", ", _current.LabRoles)})";
+                         $"Повторних порушень під час блокування: {Math.Max(0, l.Violations.Count - 1)}\n" +
+                         $"Розблоковано: {now:dd.MM.yyyy HH:mm} UTC, {_current.FullName ?? _current.EmployeeId} ({string.Join(", ", _current.LabRoles)})\n" +
+                         QcSignatureService.Line(signature);
         _audit.Log("LOCKOUT_RESOLVE", "lab_analyzer_lockout", l.Id, new { l.Reason }, new { req.Cause, req.Action, req.Comment });
         await _nonconformities.ApplyLockoutResolutionAsync(l, req.Cause, req.Action); // FR-GAP-034.2: протокол розблокування — «невідкладна дія» запису CAPA
         await _db.SaveChangesAsync();

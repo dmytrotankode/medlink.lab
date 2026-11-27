@@ -54,6 +54,8 @@ export default [
       lab('workstation', 'lab-workstation', 'Робочий стіл лаборанта', () => import('pages/laboratory/workstation/LabWorkstation.vue')),
       lab('validation', 'lab-validation', 'Валідація та паніка', () => import('pages/laboratory/validation/ValidationPanic.vue')),
       lab('quality-control', 'lab-qc', 'Контроль якості (ВКЯ)', () => import('pages/laboratory/qc/QualityControl.vue')),
+      lab('qc-iso', 'lab-qc-iso', 'ВКЯ: Sigma, невизначеність, ризики', () => import('pages/laboratory/qc/QcIsoPage.vue')),
+      lab('eqa', 'lab-eqa', 'Зовнішня оцінка якості (ЗОЯ)', () => import('pages/laboratory/qc/EqaPage.vue')),
       lab('calibration', 'lab-calibration', 'Калібрування приладів', () => import('pages/laboratory/qc/CalibrationJournal.vue')),
       lab('quality', 'lab-quality', 'Якість і персонал', () => import('pages/laboratory/quality/QualityRegistryPage.vue')),
       lab('nonconformities', 'lab-nonconformities', 'Журнал невідповідностей', () => import('pages/laboratory/quality/NonconformityJournalPage.vue')),
