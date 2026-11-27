@@ -62,6 +62,20 @@ public class LabOrder : TenantEntity
     public DateTime OrderDatetime { get; set; } = DateTime.UtcNow;
     [MaxLength(32)] public string Status { get; set; } = OrderStatuses.New;
     public bool IsUrgentCito { get; set; }
+    /// <summary>Анонімне (кодоване) замовлення (FR-GAP-004, напр. анонімне тестування на ВІЛ): пацієнт скрізь показується кодом,
+    /// усі тести замовлення — конфіденційні, сповіщення пацієнту не надсилаються, у кабінеті пацієнта замовлення немає (видача лише за кодом).</summary>
+    public bool IsAnonymous { get; set; }
+    /// <summary>Код анонімного пацієнта A-{рр}-{00000} (нумератор lab_anonymous_code); видається при створенні замовлення.</summary>
+    [MaxLength(32)] public string? AnonymousCode { get; set; }
+    /// <summary>FR-GAP-004.5: хеш одноразового PIN видачі кодованого результату (SHA-256 із сіллю = id замовлення); сам PIN показується лише при реєстрації.</summary>
+    [MaxLength(128)] public string? AnonymousPinHash { get; set; }
+    public int AnonymousPinFailures { get; set; }
+    /// <summary>Видачу заблоковано після 5 невдалих спроб — до розблокування лікарем-лаборантом.</summary>
+    public DateTime? AnonymousPinLockedAt { get; set; }
+    /// <summary>Коли кодований результат видано за кодом і PIN (PIN після цього недійсний).</summary>
+    public DateTime? AnonymousIssuedAt { get; set; }
+    /// <summary>Згенерований PIN (лише в пам'яті — для відповіді на створення; не зберігається).</summary>
+    [NotMapped] public string? IssuedPin { get; set; }
     [MaxLength(64)] public string? EhealthReferralId { get; set; }
     public string? ClinicalNotes { get; set; }
     // Клінічний контекст для каскаду норм

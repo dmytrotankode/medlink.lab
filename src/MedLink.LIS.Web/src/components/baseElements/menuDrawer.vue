@@ -107,6 +107,8 @@ export default {
             { name: 'qc', label: 'Контроль якості', icon: 'fas fa-chart-line', to: { name: 'lab-qc' }, badgeKey: 'lockout' },
             { name: 'calibration', label: 'Калібрування приладів', icon: 'fas fa-sliders-h', to: { name: 'lab-calibration' } },
             { name: 'quality', label: 'Якість і персонал', icon: 'fas fa-user-shield', to: { name: 'lab-quality' } },
+            { name: 'nonconformities', label: 'Журнал невідповідностей', icon: 'fas fa-exclamation-triangle', to: { name: 'lab-nonconformities' } },
+            { name: 'result-access', label: 'Журнал доступу до результатів', icon: 'fas fa-user-secret', to: { name: 'lab-result-access' } },
             { name: 'finance', label: 'Фінанси', icon: 'fas fa-coins', to: { name: 'lab-finance' } },
             { name: 'biobank', label: 'Біобанк', icon: 'fas fa-snowflake', to: { name: 'lab-biobank' } },
             { name: 'reagents', label: 'Реагенти', icon: 'fas fa-boxes', to: { name: 'lab-reagents' } },

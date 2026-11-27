@@ -29,6 +29,10 @@
             <q-item-section><q-item-label>Мова: {{ l.label }}</q-item-label></q-item-section>
           </q-item>
           <q-separator />
+          <q-item v-if="order && order.hasConfidential && canReadConfidential" clickable v-close-popup data-testid="reportConfidential" @click="openReport(true)">
+            <q-item-section avatar><q-icon name="lock_open" color="purple-9" /></q-item-section>
+            <q-item-section><q-item-label>Бланк з конфіденційними результатами</q-item-label><q-item-label caption>для видачі особисто; друк фіксується в журналі доступу</q-item-label></q-item-section>
+          </q-item>
           <q-item v-if="order && order.status === 'RELEASED'" clickable v-close-popup data-testid="reportArchive" @click="openArchive">
             <q-item-section avatar><q-icon name="inventory_2" /></q-item-section>
             <q-item-section><q-item-label>Архів виданих бланків</q-item-label><q-item-label caption>версії, дублікати, перевірка хешу</q-item-label></q-item-section>
@@ -475,6 +479,8 @@ export default {
     resultedIds () { return this.tests.filter(t => ['RESULTED', 'NEEDS_REVIEW'].includes(t.status)).map(t => t.id); },
     currentEmployeeId () { return this.$store.state.context.employeeId; },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
+    /** FR-GAP-004: значення конфіденційних тестів і бланк із ними — право ConfidentialResultsRead */
+    canReadConfidential () { return allows(this.$store.state.context.rights, 'ConfidentialResultsRead'); },
     canIssuePortalLink () { return getOperationAccessLevel(this.$store.state.context.rights, 'PortalLinkIssue') > 0; },
     canSeeEhealth () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
     canReroute () { return getOperationAccessLevel(this.$store.state.context.rights, 'OrderReroute') > 0; },
@@ -548,6 +554,7 @@ export default {
     resultOf (t) { return t.result || t.lastResult || (t.results && t.results[0]) || {}; },
     valueOf (t) {
       const r = this.resultOf(t);
+      if (t.resultMasked) return r.displayValue || 'конфіденційно';
       if (r.numericValue !== null && r.numericValue !== undefined) return formatNumber(r.numericValue);
       if (r.stringValue) return r.stringValue;
       if (r.value !== undefined && r.value !== null) return isNaN(Number(r.value)) ? r.value : formatNumber(r.value);
@@ -674,10 +681,12 @@ export default {
       this.archiveOpen = true; this.archiveLoading = true;
       try { this.archiveRows = this.asList(await this.$api.reportArchive(this.order.id)); } catch (e) { this.notifyError(e); } finally { this.archiveLoading = false; }
     },
-    async openReport () {
+    async openReport (includeConfidential) {
       this.reportOpen = true; this.reportLoading = true; this.reportError = ''; this.reportHtml = '';
       try {
-        this.reportHtml = await this.$api.orderReportHtml(this.order.id, this.reportVariant, this.reportLang);
+        this.reportHtml = includeConfidential === true
+          ? await this.$api.orderReportHtmlConfidential(this.order.id, this.reportVariant, this.reportLang)
+          : await this.$api.orderReportHtml(this.order.id, this.reportVariant, this.reportLang);
       } catch (e) { this.reportError = e.userMessage || 'Не вдалося отримати бланк'; } finally { this.reportLoading = false; }
     },
     editResult (t) { this.activeRow = this.rowForTest(t); this.resultOpen = true; },

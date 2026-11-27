@@ -93,7 +93,7 @@ public sealed class CitoSlaEngine
         foreach (var o in due)
         {
             var late = (int)Math.Round((now - o.SlaDueAt!.Value).TotalMinutes);
-            var text = $"CITO: замовлення №{o.OrderNumber} ({o.Patient?.Caption}) не видано у строк {CitoSla.Minutes} хв — прострочено на {late} хв. Перевірте етап виконання.";
+            var text = $"CITO: замовлення №{o.OrderNumber} ({ConfidentialPolicy.PrintedPatientName(o)}) не видано у строк {CitoSla.Minutes} хв — прострочено на {late} хв. Перевірте етап виконання.";
             var to = new List<string>();
             foreach (var h in heads)
             {

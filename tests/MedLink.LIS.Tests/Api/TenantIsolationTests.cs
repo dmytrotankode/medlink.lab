@@ -77,6 +77,12 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         // Права доступу (FR-TND-014) і диспетчерський пост (FR-TND-015).
         "GET api/v1/lab/access/me", "GET api/v1/lab/access/employees", "PUT api/v1/lab/access/employees/{employeeId}", "GET api/v1/lab/access/rules", "PUT api/v1/lab/access/rules",
         "GET api/v1/lab/dispatch/board", "GET api/v1/lab/dispatch/config", "PUT api/v1/lab/dispatch/config",
+        // Якість (пакет 3.1): журнал невідповідностей і CAPA, видача кодованого результату, журнал доступу до результатів.
+        "GET api/v1/lab/nonconformities", "POST api/v1/lab/nonconformities", "GET api/v1/lab/nonconformities/summary", "GET api/v1/lab/nonconformities/{id}", "PUT api/v1/lab/nonconformities/{id}",
+        "POST api/v1/lab/nonconformities/{id}/transition", "GET api/v1/lab/nonconformities/badge", "GET api/v1/lab/nonconformities/my-actions", "GET api/v1/lab/nonconformities/review-report",
+        "GET api/v1/lab/nonconformities/settings", "PUT api/v1/lab/nonconformities/settings", "POST api/v1/lab/nonconformities/reminders/run", "POST api/v1/lab/nonconformities/{id}/actions",
+        "PUT api/v1/lab/nonconformities/{id}/actions/{actionId}", "POST api/v1/lab/nonconformities/{id}/actions/{actionId}/evidence", "GET api/v1/lab/nonconformities/{id}/actions/{actionId}/evidence",
+        "POST api/v1/lab/confidential/issue", "POST api/v1/lab/orders/{id}/anonymous-pin/reset", "GET api/v1/lab/result-access-log",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
@@ -261,6 +267,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["referrals/{id}/items/{itemId}"] = "SELECT id FROM lab_order_item WHERE tenant_id = @a",
         ["intervention-map/proposals/{id}"] = "SELECT id FROM lab_intervention_map_proposal WHERE tenant_id = @a",
         ["mis/schedules/{id}"] = "SELECT id FROM lab_mis_referral_schedule WHERE tenant_id = @a",
+        ["nonconformities/{id}"] = "SELECT id FROM lab_nonconformity WHERE tenant_id = @a",
+        ["actions/{actionId}"] = "SELECT id FROM lab_nonconformity_action WHERE tenant_id = @a",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
@@ -657,6 +665,15 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.AccessRules.Add(new LabAccessRule { ResourceType = AccessResourceTypes.Section, ResourceCode = await db.Sections.Select(x => x.Id).FirstAsync(), SubjectType = AccessSubjectTypes.Employee, SubjectId = "iso-no-employee" });
             if (!await db.DispatchSettings.AnyAsync()) db.DispatchSettings.Add(new LabDispatchSettings());
             if (!await db.DispatchPanels.AnyAsync()) db.DispatchPanels.Add(new LabDispatchPanel { Code = DispatchPanels.Stages, WarnMinutes = 120, CritMinutes = 480 });
+            // якість (пакет 3.1): невідповідність організації A з однією коригувальною дією
+            if (!await db.Nonconformities.AnyAsync())
+                db.Nonconformities.Add(new LabNonconformity { Number = "NC-ISO-00001", Stage = NonconformityStages.Analytical, Description = "Невідповідність ізоляції", OrderId = await db.Orders.Select(x => x.Id).FirstAsync(), DueDate = DateTime.UtcNow.AddDays(-1) });
+            if (!await db.NonconformityActions.AnyAsync())
+            {
+                var nc = await db.Nonconformities.FirstOrDefaultAsync() ?? db.Nonconformities.Local.First();
+                var no = await db.NonconformityActions.Where(x => x.NonconformityId == nc.Id).CountAsync() + 1;
+                db.NonconformityActions.Add(new LabNonconformityAction { NonconformityId = nc.Id, No = no, Description = "Дія ізоляції" });
+            }
             await db.SaveChangesAsync();
         });
     }

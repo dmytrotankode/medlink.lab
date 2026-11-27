@@ -62,7 +62,7 @@ public sealed partial class WorkReportsService
         NormalizePeriod(f);
         var q = _db.OrderTests.AsNoTracking()
             .Include(t => t.Order).ThenInclude(o => o!.Patient).Include(t => t.Order).ThenInclude(o => o!.Department).Include(t => t.Order).ThenInclude(o => o!.Items)
-            .Include(t => t.Sample).Include(t => t.AssignedAnalyzer).Include(t => t.Result).ThenInclude(r => r!.Analyzer).Include(t => t.Profile)
+            .Include(t => t.Sample).Include(t => t.AssignedAnalyzer).Include(t => t.Result).ThenInclude(r => r!.Analyzer).Include(t => t.Profile).Include(t => t.Test)
             .Where(t => (includeCancelled || t.Order!.Status != OrderStatuses.Cancelled) && t.Order!.LabDepartment == null);
         if (f.Status != "all") q = q.Where(t => Active.Contains(t.Status) && t.ReleasedAt == null);
         if (f.From.HasValue) q = q.Where(t => t.Order!.OrderDatetime >= f.From.Value);
@@ -101,11 +101,13 @@ public sealed partial class WorkReportsService
 
     private static object Row(LabOrderTest t, int? position = null) => new
     {
-        position, orderTestId = t.Id, t.OrderId, orderNumber = t.Order!.OrderNumber, barcode = t.Sample?.Barcode, patientId = t.Order.PatientId, patientName = t.Order.Patient?.Caption,
+        position, orderTestId = t.Id, t.OrderId, orderNumber = t.Order!.OrderNumber, barcode = t.Sample?.Barcode, patientId = t.Order.PatientId, patientName = ConfidentialPolicy.PrintedPatientName(t.Order),
         source = ReferralSources.Of(t.Order), sourceLabel = ReferralSources.Label(ReferralSources.Of(t.Order)), packageCode = t.Order.PackageCode, department = t.Order.RequestingDepartmentName ?? t.Order.Department?.Name,
         bed = RoutingService.Bed(t.Order), service = ServiceName(t), serviceCode = ServiceOf(t), t.TestCode, t.TestName, t.Status, view = ViewStatus(t), viewLabel = ViewStatusLabels[ViewStatus(t)],
         analyzerId = Performer(t), analyzer = t.Result?.Analyzer?.Name ?? t.AssignedAnalyzer?.Name, t.RoutedBy, manual = t.RoutedBy == "MANUAL", isCito = t.Order.IsUrgentCito,
-        value = t.Result == null ? null : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, 2), flag = t.Result?.Flag
+        // FR-GAP-004: у робочих звітах конфіденційні значення не показуються (масовий канал)
+        value = t.Result == null ? null : ConfidentialPolicy.IsConfidential(t) ? ConfidentialPolicy.Masked : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, 2),
+        flag = ConfidentialPolicy.IsConfidential(t) ? null : t.Result?.Flag, isConfidential = ConfidentialPolicy.IsConfidential(t)
     };
 
     public async Task<object> SummaryAsync(WorkFilter f)
@@ -154,7 +156,7 @@ public sealed partial class WorkReportsService
         }
         return tests.GroupBy(t => t.Order!.PatientId).Select(g => new
         {
-            patientId = g.Key, patientName = g.First().Order!.Patient?.Caption, orders = g.Select(t => t.OrderId).Distinct().Count(), total = g.Count(t => t.Status != OrderTestStatuses.Rejected), done = g.Count(t => ViewStatus(t) == "ver"),
+            patientId = g.Key, patientName = ConfidentialPolicy.PrintedPatientName(g.First().Order), orders = g.Select(t => t.OrderId).Distinct().Count(), total = g.Count(t => t.Status != OrderTestStatuses.Rejected), done = g.Count(t => ViewStatus(t) == "ver"),
             cito = g.Any(t => t.Order!.IsUrgentCito), sources = g.Select(t => ReferralSources.Of(t.Order!)).Distinct(), department = g.Select(t => t.Order!.RequestingDepartmentName).FirstOrDefault(d => d != null)
         }).OrderByDescending(x => x.cito).ThenBy(x => x.patientName);
     }
@@ -207,7 +209,7 @@ public sealed partial class WorkReportsService
                 var item = items.FirstOrDefault(i => i.OrderId == o.Id);
                 return new
                 {
-                    orderId = o.Id, o.OrderNumber, patientName = o.Patient?.Caption, source = ReferralSources.Of(o), isCito = o.IsUrgentCito,
+                    orderId = o.Id, o.OrderNumber, patientName = ConfidentialPolicy.PrintedPatientName(o), source = ReferralSources.Of(o), isCito = o.IsUrgentCito,
                     cells = columns.ToDictionary(c => c, c =>
                     {
                         var t = g.FirstOrDefault(x => x.TestCode == c);

@@ -146,6 +146,8 @@ public sealed class LabSettingsRequest
     public bool? RequireDoctorVerification { get; set; }
     public bool? ReagentWriteOff { get; set; }
     public bool? CriticalNotifyEnabled { get; set; }
+    /// <summary>FR-GAP-004.4: що пацієнт отримує, якщо весь результат конфіденційний: NONE | CONTACT_DOCTOR («зверніться до лікаря»).</summary>
+    public string? ConfidentialPatientNotice { get; set; }
     public int? CriticalEscalationMinutes { get; set; }
     public string? CriticalEscalationEmployeeId { get; set; }
     public string? CompetencyCheckMode { get; set; }
@@ -225,6 +227,12 @@ public sealed class SettingsService
         if (req.RequireDoctorVerification.HasValue) s.RequireDoctorVerification = req.RequireDoctorVerification.Value;
         if (req.ReagentWriteOff.HasValue) s.ReagentWriteOff = req.ReagentWriteOff.Value;
         if (req.CriticalNotifyEnabled.HasValue) s.CriticalNotifyEnabled = req.CriticalNotifyEnabled.Value;
+        if (req.ConfidentialPatientNotice != null)
+        {
+            var notice = req.ConfidentialPatientNotice.Trim().ToUpperInvariant();
+            if (notice is not ("NONE" or "CONTACT_DOCTOR")) throw ValidationException.Field("confidentialPatientNotice", "Повідомлення пацієнту: NONE або CONTACT_DOCTOR");
+            s.ConfidentialPatientNotice = notice;
+        }
         if (req.CriticalEscalationMinutes.HasValue)
         {
             if (req.CriticalEscalationMinutes.Value is < 1 or > 1440) throw ValidationException.Field("criticalEscalationMinutes", "Час до ескалації: від 1 до 1440 хвилин");
@@ -335,7 +343,7 @@ public sealed class SettingsService
     public static object ClinicRulesSnapshot(LabSettings s) => new
     {
         s.SimplifiedProcess, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification, s.ReagentWriteOff, s.RequireCollectChecklist, s.RequireTwoPatientIdentifiers, s.DuplicateOrderWindowHours, s.RequireTransferConsent, s.ProgressiveRelease, s.ConclusionTemplatesEnabled, modules = LabModules.Map(s), s.ResultPublishOn, s.ClinicProfile,
-        s.CriticalNotifyEnabled, s.CriticalEscalationMinutes, s.CompetencyCheckMode, s.CompetencyCheckPoint, s.ReportUnitSystem, s.IdentificationScheme, s.PreprintedBarcodes, s.PathDoubleSignTypes,
+        s.CriticalNotifyEnabled, s.ConfidentialPatientNotice, s.CriticalEscalationMinutes, s.CompetencyCheckMode, s.CompetencyCheckPoint, s.ReportUnitSystem, s.IdentificationScheme, s.PreprintedBarcodes, s.PathDoubleSignTypes,
         s.BloodGroupTestCodes, s.RhTestCodes, s.BloodGroupJournalOnlyVerified, misOpenConfigured = !string.IsNullOrWhiteSpace(s.MisOpenUrlTemplate)
     };
 

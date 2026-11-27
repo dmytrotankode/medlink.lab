@@ -1396,6 +1396,87 @@ CREATE TABLE IF NOT EXISTS lab_mis_referral_schedule (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_mis_referral_schedule_tenant_id_mis_referral_id ON lab_mis_referral_schedule (tenant_id, mis_referral_id);
 
+-- [ЛІС] lab_nonconformity (LabNonconformity)
+CREATE TABLE IF NOT EXISTS lab_nonconformity (
+    id uuid NOT NULL,
+    action_not_required_reason varchar(2000),
+    action_required boolean,
+    analysis_method varchar(16),
+    analyzer_id uuid,
+    category varchar(24),
+    closed_at timestamp without time zone,
+    corrective_action varchar(4000),
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    description varchar(4000) NOT NULL,
+    detected_at timestamp without time zone NOT NULL,
+    detected_by_id uuid,
+    division_id uuid,
+    due_date timestamp without time zone,
+    effectiveness_check_due timestamp without time zone,
+    effectiveness_note varchar(4000),
+    immediate_correction varchar(4000),
+    impact_on_issued varchar(8),
+    ishikawa_category varchar(16),
+    lockout_id uuid,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    number varchar(32) NOT NULL,
+    occurrence_count integer NOT NULL,
+    order_id uuid,
+    process_step varchar(24),
+    record_state integer NOT NULL DEFAULT 2,
+    recurrence_risk varchar(8),
+    related_ref varchar(160),
+    responsible_id uuid,
+    result_id uuid,
+    root_cause varchar(4000),
+    sample_barcode varchar(64),
+    sample_id uuid,
+    severity varchar(16) NOT NULL,
+    source varchar(32) NOT NULL,
+    source_ref varchar(160),
+    stage varchar(32) NOT NULL,
+    status varchar(24) NOT NULL,
+    tenant_id uuid NOT NULL,
+    test_code varchar(64),
+    verified_at timestamp without time zone,
+    verified_by_id uuid,
+    CONSTRAINT pk_lab_nonconformity PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_nonconformity_tenant_id_detected_at ON lab_nonconformity (tenant_id, detected_at);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_nonconformity_tenant_id_number ON lab_nonconformity (tenant_id, number);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_nonconformity_tenant_id_source_source_ref ON lab_nonconformity (tenant_id, source, source_ref);
+CREATE INDEX IF NOT EXISTS ix_lab_nonconformity_tenant_id_status_due_date ON lab_nonconformity (tenant_id, status, due_date);
+
+-- [ЛІС] lab_nonconformity_action (LabNonconformityAction)
+CREATE TABLE IF NOT EXISTS lab_nonconformity_action (
+    id uuid NOT NULL,
+    comment varchar(2000),
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    description varchar(4000) NOT NULL,
+    done_at timestamp without time zone,
+    done_by_id uuid,
+    due_date timestamp without time zone,
+    evidence_content bytea,
+    evidence_content_type varchar(128),
+    evidence_file_name varchar(256),
+    evidence_sha256 varchar(64),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    no integer NOT NULL,
+    nonconformity_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    reminded_at timestamp without time zone,
+    responsible_id uuid,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_nonconformity_action PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_nonconformity_action_tenant_id_nonconformity_id_no ON lab_nonconformity_action (tenant_id, nonconformity_id, no);
+CREATE INDEX IF NOT EXISTS ix_lab_nonconformity_action_tenant_id_responsible_id_status_due_date ON lab_nonconformity_action (tenant_id, responsible_id, status, due_date);
+
 -- [ЛІС] lab_notify_channel (LabNotifyChannel)
 CREATE TABLE IF NOT EXISTS lab_notify_channel (
     id uuid NOT NULL,
@@ -1426,6 +1507,11 @@ CREATE INDEX IF NOT EXISTS ix_lab_numerator_tenant_id ON lab_numerator (tenant_i
 -- [ЛІС] lab_order (LabOrder)
 CREATE TABLE IF NOT EXISTS lab_order (
     id uuid NOT NULL,
+    anonymous_code varchar(32),
+    anonymous_issued_at timestamp without time zone,
+    anonymous_pin_failures integer NOT NULL,
+    anonymous_pin_hash varchar(128),
+    anonymous_pin_locked_at timestamp without time zone,
     authorization_number varchar(64),
     bed varchar(32),
     cancel_reason varchar(512),
@@ -1446,6 +1532,7 @@ CREATE TABLE IF NOT EXISTS lab_order (
     ehealth_status varchar(32) NOT NULL DEFAULT 'NOT_SENT',
     icd10_code varchar(16),
     insurance_policy_number varchar(64),
+    is_anonymous boolean NOT NULL,
     is_pregnant boolean NOT NULL,
     is_urgent_cito boolean NOT NULL,
     lab_department varchar(16),
@@ -2395,6 +2482,7 @@ CREATE INDEX IF NOT EXISTS ix_lab_patient_notification_tenant_id_status_next_att
 -- [ЛІС] lab_payer (LabPayer)
 CREATE TABLE IF NOT EXISTS lab_payer (
     id uuid NOT NULL,
+    allow_confidential_portal boolean NOT NULL,
     code varchar(32) NOT NULL,
     contact_person varchar(256),
     contract_date timestamp without time zone,
@@ -3107,6 +3195,34 @@ CREATE TABLE IF NOT EXISTS lab_report_template (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_report_template_tenant_id_variant_version ON lab_report_template (tenant_id, variant, version);
 
+-- [ЛІС] lab_result_access_log (LabResultAccessLog)
+CREATE TABLE IF NOT EXISTS lab_result_access_log (
+    id uuid NOT NULL,
+    action varchar(16) NOT NULL,
+    anonymous_code varchar(32),
+    at timestamp without time zone NOT NULL,
+    channel varchar(32) NOT NULL,
+    comment varchar(512),
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    employee_id uuid,
+    employee_name varchar(256),
+    ip varchar(64),
+    is_confidential boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_id uuid,
+    order_number varchar(32),
+    patient_id uuid,
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    test_codes varchar(1024),
+    CONSTRAINT pk_lab_result_access_log PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_result_access_log_tenant_id_at ON lab_result_access_log (tenant_id, at);
+CREATE INDEX IF NOT EXISTS ix_lab_result_access_log_tenant_id_order_id_at ON lab_result_access_log (tenant_id, order_id, at);
+CREATE INDEX IF NOT EXISTS ix_lab_result_access_log_tenant_id_patient_id_at ON lab_result_access_log (tenant_id, patient_id, at);
+
 -- [ЛІС] lab_result_attempt (LabResultAttempt)
 CREATE TABLE IF NOT EXISTS lab_result_attempt (
     id uuid NOT NULL,
@@ -3455,6 +3571,7 @@ CREATE TABLE IF NOT EXISTS lab_settings (
     competency_check_mode varchar(16) NOT NULL DEFAULT 'OFF',
     competency_check_point varchar(16) NOT NULL DEFAULT 'VERIFY',
     conclusion_templates_enabled boolean NOT NULL,
+    confidential_patient_notice varchar(16) NOT NULL DEFAULT 'NONE',
     courier_max_transit_minutes integer NOT NULL,
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
@@ -3488,6 +3605,11 @@ CREATE TABLE IF NOT EXISTS lab_settings (
     module_qc boolean NOT NULL,
     module_queue boolean NOT NULL,
     module_reagents boolean NOT NULL,
+    nc_group_rejections_daily boolean NOT NULL,
+    nc_quality_manager_id uuid,
+    nc_rejection_mode varchar(8) NOT NULL DEFAULT 'ALL',
+    nc_rejection_reason_codes varchar(512),
+    nc_reminder_days_before integer NOT NULL,
     order_number_mask varchar(64) NOT NULL,
     panic_phone varchar(32),
     path_double_sign_types varchar(128),
@@ -3664,6 +3786,7 @@ CREATE TABLE IF NOT EXISTS lab_test_definition (
     biomaterial_type_id integer NOT NULL,
     category varchar(64) NOT NULL,
     code varchar(64) NOT NULL,
+    confidential_external_allowed boolean NOT NULL,
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
     decimal_places integer NOT NULL,
@@ -3673,6 +3796,7 @@ CREATE TABLE IF NOT EXISTS lab_test_definition (
     execution_weekdays varchar(32),
     formula text,
     is_active boolean NOT NULL,
+    is_confidential boolean NOT NULL,
     is_qc_tracked boolean NOT NULL,
     lab_section_id uuid,
     loinc_code varchar(32),
@@ -3718,6 +3842,7 @@ CREATE TABLE IF NOT EXISTS lab_test_profile (
     ehealth_service_catalog_service_id uuid,
     fasting_required boolean NOT NULL,
     is_active boolean NOT NULL,
+    is_confidential boolean NOT NULL,
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     name varchar(512) NOT NULL,

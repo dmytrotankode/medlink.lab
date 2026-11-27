@@ -387,7 +387,7 @@ public sealed partial class BillingService
         {
             p.Id, p.Code, p.Name, p.Kind, kindName = PayerKinds.Label(p.Kind), p.OrganizationName, p.Edrpou, p.ContractNumber, p.ContractDate, p.ContractValidTo, p.PriceListId,
             priceListName = p.PriceList?.Name, p.CoveragePct, p.FranchiseAmount, p.RequiresPolicy, p.RequiresAuthorization, p.MedicalProgramId, p.MedlinkContractId,
-            p.ContactPerson, p.Phone, p.Email, p.IsActive
+            p.ContactPerson, p.Phone, p.Email, p.AllowConfidentialPortal, p.IsActive
         }).ToList();
 
     public async Task<object> SavePayerAsync(string? id, LabPayer req)
@@ -405,6 +405,7 @@ public sealed partial class BillingService
         p.ContractDate = req.ContractDate; p.ContractValidTo = req.ContractValidTo; p.PriceListId = req.PriceListId; p.CoveragePct = req.CoveragePct; p.FranchiseAmount = req.FranchiseAmount;
         p.RequiresPolicy = req.RequiresPolicy; p.RequiresAuthorization = req.RequiresAuthorization; p.MedicalProgramId = req.MedicalProgramId; p.MedlinkContractId = req.MedlinkContractId;
         p.ContactPerson = req.ContactPerson; p.Phone = req.Phone; p.Email = req.Email; p.IsActive = req.IsActive;
+        p.AllowConfidentialPortal = req.AllowConfidentialPortal; // FR-GAP-004.4: конфіденційні значення в порталі клініки за договором
         _audit.Log(id == null ? "CREATE" : "UPDATE", "lab_payer", p.Id, null, new { p.Code, p.Name, p.Kind, p.CoveragePct, p.FranchiseAmount });
         await _db.SaveChangesAsync();
         return (await PayersAsync()).First(x => ((dynamic)x).Id == p.Id);

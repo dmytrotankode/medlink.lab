@@ -123,6 +123,7 @@ builder.Services.AddSingleton<CriticalAlertEngine>();
 builder.Services.AddHostedService<CriticalAlertWorker>();
 builder.Services.AddSingleton<CitoSlaEngine>();
 builder.Services.AddHostedService<CitoSlaWorker>(); // CITO КДЛ: порушення строку видачі — завідувачу (FR-REG-004)
+builder.Services.AddHostedService<CapaReminderWorker>(); // нагадування про строки коригувальних дій CAPA (FR-GAP-034.5)
 builder.Services.AddScoped<CitoSlaService>();
 builder.Services.AddSingleton<MisJobsEngine>();
 builder.Services.AddHostedService<MisJobsWorker>(); // словник інтервенцій за розкладом, автопереназначення офлайн, розклади призначень МІС
@@ -133,6 +134,8 @@ builder.Services.AddScoped<ResultPipelineService>();
 builder.Services.AddScoped<WorklistService>();
 builder.Services.AddScoped<AccessControlService>(); // права за підрозділами, звітами, довідниками, групами функцій (FR-TND-014)
 builder.Services.AddScoped<DispatchPostService>(); // диспетчерський пост (FR-TND-015)
+builder.Services.AddScoped<NonconformityService>(); // журнал невідповідностей і коригувальні дії (CAPA), FR-GAP-034
+builder.Services.AddScoped<ConfidentialIssueService>(); // видача кодованого результату за кодом і PIN, журнал доступу (FR-GAP-004.5, 004.6)
 builder.Services.AddScoped<QcService>();
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();

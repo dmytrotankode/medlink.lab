@@ -58,7 +58,14 @@ public sealed class OrderService
         return await FullQuery().FirstOrDefaultAsync(o => o.Id == id) ?? throw NotFoundException.For("Замовлення", id);
     }
 
-    public async Task<OrderDto> GetAsync(string id) => DtoMapper.ToDto(await LoadAsync(id), _policy);
+    public async Task<OrderDto> GetAsync(string id)
+    {
+        var order = await LoadAsync(id);
+        var dto = DtoMapper.ToDto(order, _policy);
+        // FR-GAP-004: перегляд значень конфіденційних тестів і ПІБ анонімного пацієнта — у журнал доступу
+        await ConfidentialPolicy.LogReadAsync(_db, _audit, _policy, order.Tests, "order", order);
+        return dto;
+    }
 
     public async Task<PagedResult<OrderListItemDto>> ListAsync(string? status, DateTime? from, DateTime? to, bool? cito, string? departmentId,
         string? patientId, string? search, PagingQuery paging)
@@ -78,7 +85,7 @@ public sealed class OrderService
         {
             var s = search.Trim();
             var byIpn = PersonalDataAccess.Level == PersonalDataLevel.Full;
-            q = q.Where(o => o.OrderNumber.Contains(s) || (o.Patient!.Caption != null && o.Patient.Caption.Contains(s))
+            q = q.Where(o => o.OrderNumber.Contains(s) || (o.AnonymousCode != null && o.AnonymousCode.Contains(s)) || (o.Patient!.Caption != null && o.Patient.Caption.Contains(s))
                              || (o.Patient.Phone != null && o.Patient.Phone.Contains(s)) || (byIpn && o.Patient.Ipn != null && o.Patient.Ipn.Contains(s))
                              || o.Samples.Any(sm => sm.Barcode.Contains(s))
                              || (o.Referral != null && o.Referral.RefNumber.Contains(s))
@@ -100,17 +107,21 @@ public sealed class OrderService
                 o.Patient.Birthday, o.Patient.Sex, o.OrderDatetime, o.Status, o.IsUrgentCito, DepartmentName = o.Department!.Name, DoctorName = o.Doctor!.Caption,
                 TestsTotal = o.Tests.Count, TestsVerified = o.Tests.Count(t => t.Status == OrderTestStatuses.Verified || t.Status == OrderTestStatuses.AutoVerified),
                 SamplesCount = o.Samples.Count, HasCritical = o.Tests.Any(t => t.Result != null && (t.Result.Flag == "CRIT_HIGH" || t.Result.Flag == "CRIT_LOW")),
-                o.TotalPrice
+                o.TotalPrice, o.IsAnonymous, o.AnonymousCode,
+                HasConfidential = o.IsAnonymous || o.Tests.Any(t => t.Test!.IsConfidential || (t.Profile != null && t.Profile.IsConfidential))
             }).ToListAsync();
 
         var canReadResults = DtoMapper.CanReadResults(_policy);
+        var canConfidential = ConfidentialPolicy.CanRead(_policy);
         return new PagedResult<OrderListItemDto>
         {
             Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize,
             Items = items.Select(o => new OrderListItemDto
             {
-                Id = o.Id, OrderNumber = o.OrderNumber, PatientId = o.PatientId, PatientName = o.PatientName.Trim(),
-                PatientAgeGender = DtoMapper.AgeGender(o.Birthday, o.Sex switch { "male" => "M", "female" => "F", _ => "U" }, o.OrderDatetime),
+                Id = o.Id, OrderNumber = o.OrderNumber, PatientId = o.PatientId, IsAnonymous = o.IsAnonymous, AnonymousCode = o.AnonymousCode, HasConfidential = o.HasConfidential,
+                // FR-GAP-004: анонімний пацієнт для ролей без права — лише код
+                PatientName = o.IsAnonymous && !canConfidential ? (string.IsNullOrEmpty(o.AnonymousCode) ? "Анонімно" : $"Анонімно {o.AnonymousCode}") : o.PatientName.Trim(),
+                PatientAgeGender = o.IsAnonymous && !canConfidential ? null : DtoMapper.AgeGender(o.Birthday, o.Sex switch { "male" => "M", "female" => "F", _ => "U" }, o.OrderDatetime),
                 OrderDatetime = o.OrderDatetime, Status = o.Status, IsUrgentCito = o.IsUrgentCito, DepartmentName = o.DepartmentName, DoctorName = o.DoctorName,
                 TestsTotal = o.TestsTotal, TestsVerified = o.TestsVerified, SamplesCount = o.SamplesCount, HasCritical = canReadResults && o.HasCritical, TotalPrice = o.TotalPrice,
                 AllowedActions = _policy.AllowedActions(LisEntities.Order, o.Status)
@@ -146,6 +157,7 @@ public sealed class OrderService
         if (duplicates.Count > 0) _audit.Log("DUPLICATE_WARNING", "lab_order", order.Id, null, duplicates.Select(d => new { d.TestCode, d.OrderNumber }));
         await _db.SaveChangesAsync();
         var dto = await GetAsync(order.Id);
+        dto.AnonymousPin = order.IssuedPin; // FR-GAP-004.5: PIN показується один раз
         dto.DuplicateWarnings = duplicates;
         dto.Warnings.AddRange(_planWarnings.Distinct());
         return dto;
@@ -186,7 +198,15 @@ public sealed class OrderService
         await _db.SaveChangesAsync();
         var result = new List<OrderDto>();
         foreach (var id in ids) result.Add(await GetAsync(id));
+        foreach (var dto in result) dto.AnonymousPin = _db.Orders.Local.FirstOrDefault(o => o.Id == dto.Id)?.IssuedPin;
         return result;
+    }
+
+    /// <summary>Код анонімного пацієнта: повторне замовлення (перезабір) зберігає код первинного, нове — отримує наступний.</summary>
+    private async Task<string> AnonymousCodeAsync(string? repeatOfOrderId, DateTime at)
+    {
+        var inherited = repeatOfOrderId == null ? null : await _db.Orders.AsNoTracking().Where(o => o.Id == repeatOfOrderId).Select(o => o.AnonymousCode).FirstOrDefaultAsync();
+        return inherited ?? await _numerators.NextAnonymousCodeAsync(at);
     }
 
     internal async Task<LabOrder> BuildOrderAsync(CreateOrderRequest req, string? repeatOfOrderId = null, BuildOptions? options = null)
@@ -219,6 +239,9 @@ public sealed class OrderService
             OrderDatetime = at,
             Status = OrderStatuses.New,
             IsUrgentCito = req.IsUrgentCito,
+            // FR-GAP-004: анонімне (кодоване) замовлення — пацієнт показується кодом A-{рр}-{00000}
+            IsAnonymous = req.IsAnonymous,
+            AnonymousCode = req.IsAnonymous ? await AnonymousCodeAsync(repeatOfOrderId, at) : null,
 
             ClinicalNotes = req.ClinicalNotes,
             IsPregnant = req.IsPregnant,
@@ -229,6 +252,12 @@ public sealed class OrderService
             RepeatOfOrderId = repeatOfOrderId,
             TenantId = _db.CurrentTenantId
         };
+        if (order.IsAnonymous)
+        {
+            // FR-GAP-004.5: одноразовий PIN видачі (6 цифр); у БД — лише хеш
+            order.IssuedPin = System.Security.Cryptography.RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+            order.AnonymousPinHash = ConfidentialIssueService.PinHash(order.Id, order.IssuedPin);
+        }
         await ValidateRefsAsync(order);
         await _referrals.ApplyAsync(order, req, patient);
         options?.Configure?.Invoke(order);

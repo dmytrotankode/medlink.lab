@@ -15,6 +15,8 @@ public interface INumeratorService
     Task<string> NextSampleBarcodeAsync(LabOrder order, CancellationToken ct = default);
     Task<string> NextManifestNumberAsync(DateTime at, CancellationToken ct = default);
     Task<string> NextBatchCodeAsync(DateTime at, CancellationToken ct = default);
+    /// <summary>Код анонімного пацієнта A-{рр}-{00000} (FR-GAP-004), окремий нумератор lab_anonymous_code.</summary>
+    Task<string> NextAnonymousCodeAsync(DateTime at, CancellationToken ct = default);
     static string FormatMask(string mask, DateTime at, long value) => NumeratorService.ApplyMask(mask, at, value);
 }
 
@@ -31,6 +33,7 @@ public sealed class NumeratorService : INumeratorService
     public Task<string> NextOrderNumberAsync(DateTime at, CancellationToken ct = default) => NextFormattedAsync(OrderNumerator, "{yyMM}-{000000}", at, ct);
     public Task<string> NextManifestNumberAsync(DateTime at, CancellationToken ct = default) => NextFormattedAsync(ManifestNumerator, "MAN-{yyMMdd}-{0000}", at, ct);
     public Task<string> NextBatchCodeAsync(DateTime at, CancellationToken ct = default) => NextFormattedAsync(BatchNumerator, "WL-{yyMMdd}-{000}", at, ct);
+    public Task<string> NextAnonymousCodeAsync(DateTime at, CancellationToken ct = default) => NextFormattedAsync(ConfidentialPolicy.AnonymousCodeNumerator, ConfidentialPolicy.AnonymousCodeMask, at, ct);
 
     private async Task<string> NextFormattedAsync(string code, string defaultMask, DateTime at, CancellationToken ct)
     {

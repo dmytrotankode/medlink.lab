@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Core.Barcodes;
@@ -25,6 +26,7 @@ public sealed class ReportService
     private readonly ILogger<ReportService> _logger;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
+    private readonly IRolePolicy _policy;
 
     static ReportService()
     {
@@ -32,9 +34,9 @@ public sealed class ReportService
         QuestPDF.Settings.CheckIfAllTextGlyphsAreAvailable = false;
     }
 
-    public ReportService(LisDbContext db, OrderService orders, OrderStateService state, IConfiguration config, ILogger<ReportService> logger, IAuditService audit, ICurrentEmployee current)
+    public ReportService(LisDbContext db, OrderService orders, OrderStateService state, IConfiguration config, ILogger<ReportService> logger, IAuditService audit, ICurrentEmployee current, IRolePolicy policy)
     {
-        _db = db; _orders = orders; _state = state; _config = config; _logger = logger; _audit = audit; _current = current;
+        _db = db; _orders = orders; _state = state; _config = config; _logger = logger; _audit = audit; _current = current; _policy = policy;
     }
 
     public static string? NormalizeLang(string? lang) => (lang ?? "").Trim().ToLowerInvariant() switch
@@ -101,6 +103,8 @@ public sealed class ReportService
         /// <summary>FR-TND-027: код показника-групи → назва (ієрархія на бланку).</summary>
         public Dictionary<string, string> GroupNames { get; set; } = new();
         public string? MarkNote { get; set; }
+        /// <summary>Друкувати значення конфіденційних тестів (FR-GAP-004): явний запит із правом ConfidentialResultsRead або видача за кодом і PIN.</summary>
+        public bool IncludeConfidential { get; set; }
         public LabReportTemplate? Tpl { get; set; }
         public string Title => string.IsNullOrWhiteSpace(Tpl?.Title) ? "РЕЗУЛЬТАТИ ЛАБОРАТОРНИХ ДОСЛІДЖЕНЬ" : Tpl!.Title!;
         public string? TitleEn => string.IsNullOrWhiteSpace(Tpl?.Title) && (Tpl?.Languages ?? "uk").Split(',').Contains("en") ? "LABORATORY TEST RESULTS" : null;
@@ -138,8 +142,11 @@ public sealed class ReportService
     private async Task<TimeZoneInfo> ZoneAsync() =>
         LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync());
 
-    private async Task<ReportModel> BuildModelAsync(string orderId, string? host, string? variant = null, string? lang = null, int? archivingVersion = null, string? archivingReason = null, string? units = null)
+    private async Task<ReportModel> BuildModelAsync(string orderId, string? host, string? variant = null, string? lang = null, int? archivingVersion = null, string? archivingReason = null, string? units = null,
+        bool includeConfidential = false, bool confidentialAuthorized = false)
     {
+        // FR-GAP-004: значення конфіденційних тестів — лише на явний запит із правом; confidentialAuthorized — видача кодованого результату за кодом і PIN
+        if (includeConfidential && !confidentialAuthorized) _policy.Require(nameof(ApplicationOperations.ConfidentialResultsRead));
         var order = await _orders.LoadAsync(orderId);
         if (order.Status is OrderStatuses.New or OrderStatuses.Collected or OrderStatuses.InTransit or OrderStatuses.Received)
             throw new ConflictException($"Бланк недоступний: направлення {order.OrderNumber} має статус «{UkLabels.Status(LisEntities.Order, order.Status)}» (немає результатів)");
@@ -159,7 +166,8 @@ public sealed class ReportService
         var model = new ReportModel
         {
             Order = order, Lab = lab, Employees = employees, VerifyUrl = url, QrSvg = templates.TryGetValue("showQr", out var qr) && !qr ? "" : QrSvg.Render(url, 3, 2),
-            IsPreliminary = isPreliminary, Variant = v, ShowCitoBadge = v == "cito" || order.IsUrgentCito, Templates = templates, Zone = zone, Lang = language, Tpl = tpl
+            IsPreliminary = isPreliminary, Variant = v, ShowCitoBadge = v == "cito" || order.IsUrgentCito, Templates = templates, Zone = zone, Lang = language, Tpl = tpl,
+            IncludeConfidential = includeConfidential
         };
         // FR-GAP-013.1: інтерпретація лікаря під показником і загальна — в кінці бланка
         var interps = await _db.Interpretations.AsNoTracking().Where(i => i.OrderId == orderId && i.IsCurrent && i.Text != "").ToListAsync();
@@ -183,6 +191,7 @@ public sealed class ReportService
                 model.MarkNote = Tx(language, "amendNote", current, current - 1, prev?.CreatedOn.ToLab(zone).ToString("dd.MM.yyyy HH:mm") ?? "—", reason);
             }
         }
+        if (includeConfidential && !confidentialAuthorized) await ConfidentialPolicy.LogReadAsync(_db, _audit, _policy, VisibleTests(model), "report", order);
         return model;
     }
 
@@ -279,11 +288,21 @@ public sealed class ReportService
     private static string? ShownUnit(ReportModel m, LabOrderTest t, LabTestResult? r) => r != null && m.Converted.TryGetValue(t.Id, out var c) ? c.Unit : r?.Unit ?? t.Test?.Unit;
     private static string? ShownRef(ReportModel m, LabOrderTest t, LabTestResult? r) => r != null && m.Converted.TryGetValue(t.Id, out var c) ? c.Reference : r?.ReferenceDisplay;
 
-    public async Task<string> HtmlAsync(string orderId, string? host, string? variant = null, string? lang = null, string? units = null)
+    public async Task<string> HtmlAsync(string orderId, string? host, string? variant = null, string? lang = null, string? units = null, bool includeConfidential = false)
     {
-        var m = await BuildModelAsync(orderId, host, variant, lang, units: units);
+        var m = await BuildModelAsync(orderId, host, variant, lang, units: units, includeConfidential: includeConfidential);
         return RenderHtml(m);
     }
+
+    /// <summary>Бланк кодованого результату, виданий за кодом і PIN (FR-GAP-004.5): зі значеннями, без права ConfidentialResultsRead.</summary>
+    public async Task<string> IssuedByPinHtmlAsync(string orderId, string? host)
+    {
+        var m = await BuildModelAsync(orderId, host, "final", null, includeConfidential: true, confidentialAuthorized: true);
+        return RenderHtml(m);
+    }
+
+    /// <summary>Значення тесту на бланку приховано: конфіденційний тест без явного запиту з правом (FR-GAP-004).</summary>
+    private static bool Hidden(ReportModel m, LabOrderTest t) => !m.IncludeConfidential && ConfidentialPolicy.IsConfidential(t, m.Order);
 
     private static string RenderHtml(ReportModel m)
     {
@@ -303,8 +322,10 @@ public sealed class ReportService
         if (m.IsPreliminary) sb.Append($"<div style=\"text-align:center\"><span class=\"prelim\">{H(Tx(L, "prelimBanner"))}</span></div>");
         var p = o.Patient;
         sb.Append("<div class=\"meta\"><table>");
-        sb.Append($"<tr><td><b>{H(Tx(L, "patient"))}:</b></td><td>{H(p?.Caption)}</td></tr><tr><td><b>{H(Tx(L, "dob"))}:</b></td><td>{(p?.Birthday?.ToString("dd.MM.yyyy") ?? "—")} ({Age(p, o.OrderDatetime, L)}), {H(Tx(L, "sex"))}: {H(GenderText(p, L))}</td></tr>");
-        sb.Append($"<tr><td><b>{H(Tx(L, "phone"))}:</b></td><td>{H(p?.Phone)}</td></tr><tr><td><b>{H(Tx(L, "referral"))}:</b></td><td>{H(o.Doctor?.Caption ?? "—")} {(o.Department != null ? "· " + H(o.Department.Name) : "")}</td></tr></table>");
+        // FR-GAP-004: анонімне замовлення — лише код пацієнта, без дати народження й телефону
+        if (o.IsAnonymous) sb.Append($"<tr><td><b>{H(Tx(L, "patient"))}:</b></td><td>{H(ConfidentialPolicy.PrintedPatientName(o))}</td></tr><tr><td><b>{H(Tx(L, "dob"))}:</b></td><td>—</td></tr>");
+        else sb.Append($"<tr><td><b>{H(Tx(L, "patient"))}:</b></td><td>{H(p?.Caption)}</td></tr><tr><td><b>{H(Tx(L, "dob"))}:</b></td><td>{(p?.Birthday?.ToString("dd.MM.yyyy") ?? "—")} ({Age(p, o.OrderDatetime, L)}), {H(Tx(L, "sex"))}: {H(GenderText(p, L))}</td></tr>");
+        sb.Append($"<tr><td><b>{H(Tx(L, "phone"))}:</b></td><td>{(o.IsAnonymous ? "—" : H(p?.Phone))}</td></tr><tr><td><b>{H(Tx(L, "referral"))}:</b></td><td>{H(o.Doctor?.Caption ?? "—")} {(o.Department != null ? "· " + H(o.Department.Name) : "")}</td></tr></table>");
         sb.Append("<table>");
         sb.Append($"<tr><td><b>{H(Tx(L, "ordered"))}:</b></td><td>{o.OrderDatetime.ToLab(m.Zone):dd.MM.yyyy HH:mm}{(o.IsUrgentCito ? " <b style=\"color:#b91c1c\">CITO</b>" : "")}</td></tr>");
         var collected = o.Samples.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min();
@@ -323,12 +344,13 @@ public sealed class ReportService
                     sb.Append($"<tr class=\"grp2\"><td colspan=\"6\" style=\"padding-left:10px\"><b>{H(m.GroupNames.GetValueOrDefault(parentCode, parentCode))}</b></td></tr>");
                 lastParent = parentCode;
                 var r = t.Result;
-                var val = FormatValue(t, L);
-                var cls = r?.Flag ?? "";
-                var prev = r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}) {(r.DeltaPercent.HasValue ? $"Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
+                var hidden = Hidden(m, t);
+                var val = hidden ? (r == null ? "—" : ConfidentialPolicy.ReportMessage) : FormatValue(t, L);
+                var cls = hidden ? "" : r?.Flag ?? "";
+                var prev = !hidden && r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}) {(r.DeltaPercent.HasValue ? $"Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
                 var unverified = r != null && !OrderTestStatuses.VerifiedAny.Contains(t.Status) ? $" <span class=\"small\">{H(Tx(L, "unverified"))}</span>" : "";
-                sb.Append($"<tr><td{(parentCode != null ? " style=\"padding-left:22px\"" : "")}>{H(TestTitle(t, L))}{ExternalMark(t)}{(t.IsReflex ? " <span class=\"small\">(reflex)</span>" : "")}</td><td class=\"{cls}\">{H(ShownValue(m, t, r, val))}{unverified}{(ResultMarks(t) is { Length: > 0 } mk ? $" <span class=\"small\">({H(mk)})</span>" : "")}{(MethodMark(t) is { Length: > 0 } mm ? $" <span class=\"small\">[{H(mm)}]</span>" : "")}</td><td>{H(r?.Unit ?? t.Test?.Unit)}</td><td>{H(r?.ReferenceDisplay)}</td><td class=\"{cls}\">{FlagLabel(r?.Flag ?? "", L)}{(m.FlagOverridden.Contains(t.Id) ? $" <span class=\"small\">({H(Tx(L, "flagDoc"))})</span>" : "")}</td><td class=\"small\">{H(prev)}</td></tr>");
-                if (m.Interpretations.TryGetValue(t.Id, out var interp))
+                sb.Append($"<tr><td{(parentCode != null ? " style=\"padding-left:22px\"" : "")}>{H(TestTitle(t, L))}{ExternalMark(t)}{(t.IsReflex ? " <span class=\"small\">(reflex)</span>" : "")}</td><td class=\"{cls}\">{H(hidden ? val : ShownValue(m, t, r, val))}{unverified}{(ResultMarks(t) is { Length: > 0 } mk ? $" <span class=\"small\">({H(mk)})</span>" : "")}{(MethodMark(t) is { Length: > 0 } mm ? $" <span class=\"small\">[{H(mm)}]</span>" : "")}</td><td>{H(r?.Unit ?? t.Test?.Unit)}</td><td>{H(hidden ? "" : r?.ReferenceDisplay)}</td><td class=\"{cls}\">{FlagLabel(hidden ? "" : r?.Flag ?? "", L)}{(m.FlagOverridden.Contains(t.Id) ? $" <span class=\"small\">({H(Tx(L, "flagDoc"))})</span>" : "")}</td><td class=\"small\">{H(prev)}</td></tr>");
+                if (!hidden && m.Interpretations.TryGetValue(t.Id, out var interp))
                     sb.Append($"<tr class=\"interp\"><td colspan=\"6\"><span class=\"small\"><b>{H(Tx(L, "interp"))}:</b> {H(interp)}</span></td></tr>");
             }
         }
@@ -354,9 +376,9 @@ public sealed class ReportService
     }
 
     /// <summary>PDF через QuestPDF (шрифт Lato з кирилицею вбудований у бібліотеку). Повертає null, якщо генерація недоступна.</summary>
-    public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null, string? pageSize = null, string? lang = null, string? units = null)
+    public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null, string? pageSize = null, string? lang = null, string? units = null, bool includeConfidential = false)
     {
-        var m = await BuildModelAsync(orderId, host, variant, lang, units: units);
+        var m = await BuildModelAsync(orderId, host, variant, lang, units: units, includeConfidential: includeConfidential);
         return RenderPdf(m, pageSize);
     }
 
@@ -406,7 +428,7 @@ public sealed class ReportService
         if (!string.IsNullOrEmpty(refNum)) sb.Append($"<div style=\"text-align:center;font-size:10pt;color:#555\">Електронне/паперове направлення: <b>{H(refNum)}</b></div>");
 
         sb.Append("<div class=\"meta\"><table>");
-        sb.Append($"<tr><td><b>Пацієнт:</b></td><td>{H(p?.Caption)}</td><td><b>Дата нар.:</b></td><td>{(p?.Birthday?.ToString("dd.MM.yyyy") ?? "—")} ({Age(p, order.OrderDatetime)})</td></tr>");
+        sb.Append($"<tr><td><b>Пацієнт:</b></td><td>{H(order.IsAnonymous ? ConfidentialPolicy.PrintedPatientName(order) : p?.Caption)}</td><td><b>Дата нар.:</b></td><td>{(order.IsAnonymous ? "—" : $"{p?.Birthday?.ToString("dd.MM.yyyy") ?? "—"} ({Age(p, order.OrderDatetime)})")}</td></tr>");
         sb.Append($"<tr><td><b>Стать:</b></td><td>{(p?.Gender == "M" ? "чоловіча" : p?.Gender == "F" ? "жіноча" : "—")}</td><td><b>Телефон:</b></td><td>{H(p?.Phone ?? "—")}</td></tr>");
         sb.Append($"<tr><td><b>Лікар:</b></td><td>{H(order.Doctor?.Caption ?? "—")}</td><td><b>Відділення:</b></td><td>{H(order.Department?.Name ?? "—")}</td></tr>");
         if (!string.IsNullOrEmpty(order.Icd10Code)) sb.Append($"<tr><td><b>Діагноз МКХ-10:</b></td><td colspan=\"3\">{H(order.Icd10Code)}</td></tr>");
@@ -470,7 +492,7 @@ public sealed class ReportService
                         {
                             r.RelativeItem().Column(cc =>
                             {
-                                cc.Item().Text(t => { t.Span("Пацієнт: ").Bold(); t.Span(p?.Caption ?? "—"); });
+                                cc.Item().Text(t => { t.Span("Пацієнт: ").Bold(); t.Span(order.IsAnonymous ? ConfidentialPolicy.PrintedPatientName(order) : p?.Caption ?? "—"); });
                                 cc.Item().Text(t => { t.Span("Дата народження: ").Bold(); t.Span($"{p?.Birthday:dd.MM.yyyy} ({Age(p, order.OrderDatetime)}), стать: {(p?.Gender == "M" ? "чоловіча" : p?.Gender == "F" ? "жіноча" : "—")}"); });
                                 cc.Item().Text(t => { t.Span("Телефон: ").Bold(); t.Span(p?.Phone ?? "—"); });
                             });
@@ -566,7 +588,7 @@ public sealed class ReportService
                     page.Header().BorderBottom(1).BorderColor("#ccc").PaddingBottom(4).Row(r =>
                     {
                         r.RelativeItem().Text($"АРКУШ ШТРИХКОДІВ ДО ЗАМОВЛЕННЯ № {order.OrderNumber}").FontSize(12).Bold();
-                        r.AutoItem().Text($"Пацієнт: {order.Patient?.Caption}").FontSize(9.5f);
+                        r.AutoItem().Text($"Пацієнт: {ConfidentialPolicy.PrintedPatientName(order)}").FontSize(9.5f);
                     });
 
                     page.Content().PaddingTop(10).Table(table =>
@@ -593,7 +615,7 @@ public sealed class ReportService
                                     r.RelativeItem().Text(s.Barcode).Bold().FontSize(11f);
                                     r.AutoItem().Text($"Замовлення №{order.OrderNumber}").FontSize(8f);
                                 });
-                                col.Item().Text(order.Patient?.Caption ?? "").FontSize(8.5f);
+                                col.Item().Text(ConfidentialPolicy.PrintedPatientName(order)).FontSize(8.5f);
                             });
                         }
                     });
@@ -645,8 +667,8 @@ public sealed class ReportService
             {
                 r.RelativeItem().Column(cc =>
                 {
-                    cc.Item().Text(t => { t.Span(Tx(L, "patient") + ": ").Bold(); t.Span(p?.Caption ?? ""); });
-                    cc.Item().Text(t => { t.Span(Tx(L, "dob") + ": ").Bold(); t.Span($"{p?.Birthday:dd.MM.yyyy} ({Age(p, o.OrderDatetime, L)}), {Tx(L, "sex")}: {GenderText(p, L)}"); });
+                    cc.Item().Text(t => { t.Span(Tx(L, "patient") + ": ").Bold(); t.Span(o.IsAnonymous ? ConfidentialPolicy.PrintedPatientName(o) : p?.Caption ?? ""); });
+                    if (!o.IsAnonymous) cc.Item().Text(t => { t.Span(Tx(L, "dob") + ": ").Bold(); t.Span($"{p?.Birthday:dd.MM.yyyy} ({Age(p, o.OrderDatetime, L)}), {Tx(L, "sex")}: {GenderText(p, L)}"); });
                     cc.Item().Text(t => { t.Span(Tx(L, "referral") + ": ").Bold(); t.Span($"{o.Doctor?.Caption ?? "—"} {(o.Department != null ? "· " + o.Department.Name : "")}"); });
                 });
                 r.RelativeItem().Column(cc =>
@@ -673,20 +695,21 @@ public sealed class ReportService
                     foreach (var t in grp)
                     {
                         var r = t.Result;
-                        var val = FormatValue(t, L);
-                        var isCrit = ResultFlags.IsCritical(r?.Flag);
-                        var isAbn = ResultFlags.IsAbnormal(r?.Flag);
+                        var hidden = Hidden(m, t);
+                        var val = hidden ? (r == null ? "—" : ConfidentialPolicy.ReportMessage) : FormatValue(t, L);
+                        var isCrit = !hidden && ResultFlags.IsCritical(r?.Flag);
+                        var isAbn = !hidden && ResultFlags.IsAbnormal(r?.Flag);
                         var color = isCrit ? "#b91c1c" : isAbn ? "#b45309" : "#212121";
-                        var prev = r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}){(r.DeltaPercent.HasValue ? $" Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
+                        var prev = !hidden && r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}){(r.DeltaPercent.HasValue ? $" Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
                         IContainer Cell() => table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Background(isCrit ? "#fee2e2" : "#ffffff");
                         Cell().Text((t.Test?.ParentTestCode != null ? "    " + (m.GroupNames.GetValueOrDefault(t.Test.ParentTestCode, t.Test.ParentTestCode)) + ": " : "") + TestTitle(t, L) + ExternalMark(t) + (t.IsReflex ? " (reflex)" : ""));
                         var marks = ResultMarks(t);
-                        Cell().Text(txt => { txt.Span(ShownValue(m, t, r, val)).FontColor(color).Bold(); if (marks.Length > 0) txt.Span(" (" + marks + ")").FontSize(7).FontColor("#555"); if (MethodMark(t) is { Length: > 0 } mm) txt.Span(" [" + mm + "]").FontSize(7).FontColor("#555"); });
+                        Cell().Text(txt => { txt.Span(hidden ? val : ShownValue(m, t, r, val)).FontColor(color).Bold(); if (marks.Length > 0) txt.Span(" (" + marks + ")").FontSize(7).FontColor("#555"); if (MethodMark(t) is { Length: > 0 } mm) txt.Span(" [" + mm + "]").FontSize(7).FontColor("#555"); });
                         Cell().Text(ShownUnit(m, t, r) ?? "");
-                        Cell().Text(ShownRef(m, t, r) ?? "");
-                        Cell().Text(FlagLabel(r?.Flag ?? "", L) + (m.FlagOverridden.Contains(t.Id) ? " (" + Tx(L, "flagDoc") + ")" : "")).FontColor(color).Bold();
+                        Cell().Text(hidden ? "" : ShownRef(m, t, r) ?? "");
+                        Cell().Text(FlagLabel(hidden ? "" : r?.Flag ?? "", L) + (m.FlagOverridden.Contains(t.Id) ? " (" + Tx(L, "flagDoc") + ")" : "")).FontColor(color).Bold();
                         Cell().Text(prev).FontSize(8);
-                        if (m.Interpretations.TryGetValue(t.Id, out var interp))
+                        if (!hidden && m.Interpretations.TryGetValue(t.Id, out var interp))
                             table.Cell().ColumnSpan(6).Border(0.5f).BorderColor("#bbb").Padding(3).Text(txt => { txt.Span(Tx(L, "interp") + ": ").Bold().FontSize(8); txt.Span(interp).FontSize(8); });
                     }
                 }

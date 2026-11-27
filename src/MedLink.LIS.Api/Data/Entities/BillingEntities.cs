@@ -113,6 +113,8 @@ public class LabPayer : TenantEntity
     [MaxLength(256)] public string? ContactPerson { get; set; }
     [MaxLength(64)] public string? Phone { get; set; }
     [MaxLength(128)] public string? Email { get; set; }
+    /// <summary>FR-GAP-004.4: договором дозволено показувати конфіденційні результати на порталі клініки/лікаря та в масовій видачі.</summary>
+    public bool AllowConfidentialPortal { get; set; }
     public bool IsActive { get; set; } = true;
 
     [ForeignKey(nameof(PriceListId))] public LabPriceList? PriceList { get; set; }

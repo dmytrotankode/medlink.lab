@@ -785,6 +785,30 @@ public static class ApplicationOperations
     [Display(Name = "Диспетчерський пост: налаштування панелей і порогів", Description = "Склад панелей, пороги й інтервал автооновлення диспетчерського посту (FR-TND-015)")]
     public static readonly string DispatchConfigure = "Диспетчерський пост: налаштування панелей і порогів";
 
+    [Display(Name = "Перегляд конфіденційних результатів і даних анонімних пацієнтів", Description = "Значення конфіденційних досліджень (ВІЛ, генетика тощо) і ПІБ пацієнта анонімного (кодованого) замовлення; кожен перегляд пишеться в журнал аудиту й журнал доступу (FR-GAP-004)")]
+    public static readonly string ConfidentialResultsRead = "Перегляд конфіденційних результатів і даних анонімних пацієнтів";
+
+    [Display(Name = "Видача кодованого результату за кодом і PIN", Description = "Видача результату анонімного (кодованого) замовлення за кодом пацієнта й одноразовим PIN (FR-GAP-004.5)")]
+    public static readonly string ConfidentialResultsIssue = "Видача кодованого результату за кодом і PIN";
+
+    [Display(Name = "Журнал доступу до результатів", Description = "Перегляд і експорт журналу доступу до результатів і конфіденційних результатів (FR-GAP-005, 004.6)")]
+    public static readonly string ResultAccessLogRead = "Журнал доступу до результатів";
+
+    [Display(Name = "Невідповідності: перегляд", Description = "Журнал невідповідностей (CAPA): перегляд записів, коригувальних дій, зведення і звіту для керівництва (FR-GAP-034)")]
+    public static readonly string NonconformityRead = "Невідповідності: перегляд";
+
+    [Display(Name = "Невідповідності: реєстрація", Description = "Журнал невідповідностей (CAPA): реєстрація невідповідності вручну")]
+    public static readonly string NonconformityCreate = "Невідповідності: реєстрація";
+
+    [Display(Name = "Невідповідності: аналіз причин і коригувальні дії", Description = "Журнал невідповідностей (CAPA): редагування причини, коригувальних дій, відповідального і строку")]
+    public static readonly string NonconformityUpdate = "Невідповідності: аналіз причин і коригувальні дії";
+
+    [Display(Name = "Невідповідності: зміна стану", Description = "Журнал невідповідностей (CAPA): переведення в роботу, виконання дії, перевірка результативності, скасування")]
+    public static readonly string NonconformityTransition = "Невідповідності: зміна стану";
+
+    [Display(Name = "Невідповідності: закриття", Description = "Журнал невідповідностей (CAPA): закриття запису після перевірки результативності, налаштування журналу (завідувач)")]
+    public static readonly string NonconformityClose = "Невідповідності: закриття";
+
     [Display(Name = "Перегляд дублікатів пацієнтів", Description = "Перегляд дублікатів пацієнтів")]
     public static readonly string PatientDuplicatesRead = "Перегляд дублікатів пацієнтів";
 

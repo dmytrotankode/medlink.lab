@@ -6,6 +6,7 @@
         <div data-guide-id="orders-new-button" class="text-subtitle1 text-weight-bold">Нове направлення / замовлення</div>
         <q-space />
         <q-toggle data-testid="citoToggle" v-model="form.isUrgentCito" color="deep-orange-5" keep-color label="CITO (терміново)" class="q-mr-md" />
+        <q-toggle data-testid="anonymousToggle" v-model="form.isAnonymous" color="purple-3" keep-color icon="lock" label="Анонімно / кодовано" class="q-mr-md"><q-tooltip>Пацієнт скрізь показується кодом A-рр-00000; результати — лише особисто за кодом і PIN, без сповіщень (FR-GAP-004)</q-tooltip></q-toggle>
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
 
@@ -191,6 +192,7 @@
                 </template>
                 <div class="row items-center justify-between text-h6" data-testid="patientToPay"><span>До сплати пацієнтом</span><span class="text-primary">{{ (quote ? quote.patientAmount : 0) | money }}</span></div>
                 <div v-if="form.isUrgentCito" class="text-caption text-deep-orange-7 q-mt-xs"><q-icon name="bolt" /> CITO — пріоритетна черга та окрема позначка на етикетках</div>
+                <div v-if="form.isAnonymous" class="text-caption text-purple-8 q-mt-xs" data-testid="anonymousHint"><q-icon name="lock" /> Анонімно — після реєстрації пацієнту видається код і одноразовий PIN; на етикетках і бланку лише код, сповіщення не надсилаються</div>
               </div>
             </div>
           </div>
@@ -217,6 +219,7 @@ import { notifyOrderWarnings } from '../../../utils/orderWarnings';
 const emptyPaper = () => ({ number: '', date: '', requesterLegalEntityName: '', requesterLegalEntityEdrpou: '', requesterEmployeeName: '' });
 const emptyForm = () => ({
   isUrgentCito: false,
+  isAnonymous: false,
   referralType: 'SELF',
   referrerOrganizationName: '',
   referrerOrganizationEdrpou: '',
@@ -469,6 +472,8 @@ export default {
         const order = await this.$api.createOrder(body);
         this.$q.notify({ type: 'positive', message: `Замовлення ${order.orderNumber || ''} створено` });
         notifyOrderWarnings(this.$q, order);
+        // FR-GAP-004.5: код і одноразовий PIN анонімного замовлення показуються лише зараз (у БД — хеш PIN)
+        if (order.isAnonymous && order.anonymousPin) this.$q.dialog({ title: 'Код і PIN для пацієнта', message: `Код: ${order.anonymousCode}<br>PIN: <b>${order.anonymousPin}</b><br>PIN показується один раз — передайте його пацієнту.`, html: true, persistent: true });
         this.$emit('created', order);
         this.$emit('input', false);
       } catch (e) {

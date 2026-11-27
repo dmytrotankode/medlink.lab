@@ -38,10 +38,11 @@ public sealed class SampleService
     private readonly OrderService _orders;
     private readonly SectionJournalService _journal;
     private readonly LabelPdfService _labelPdf;
+    private readonly NonconformityService _nonconformities;
 
-    public SampleService(LisDbContext db, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, INumeratorService numerators, OrderService orders, SectionJournalService journal, LabelPdfService labelPdf)
+    public SampleService(LisDbContext db, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, INumeratorService numerators, OrderService orders, SectionJournalService journal, LabelPdfService labelPdf, NonconformityService nonconformities)
     {
-        _db = db; _audit = audit; _policy = policy; _current = current; _state = state; _numerators = numerators; _orders = orders; _journal = journal; _labelPdf = labelPdf;
+        _db = db; _audit = audit; _policy = policy; _current = current; _state = state; _numerators = numerators; _orders = orders; _journal = journal; _labelPdf = labelPdf; _nonconformities = nonconformities;
     }
 
     private IQueryable<LabOrderSample> Query() => _db.Samples
@@ -184,7 +185,7 @@ public sealed class SampleService
         {
             var repeat = await _orders.BuildOrderAsync(new CreateOrderRequest
             {
-                PatientId = order.PatientId, DoctorId = order.DoctorId, DepartmentId = order.DepartmentId, IsUrgentCito = order.IsUrgentCito,
+                PatientId = order.PatientId, DoctorId = order.DoctorId, DepartmentId = order.DepartmentId, IsUrgentCito = order.IsUrgentCito, IsAnonymous = order.IsAnonymous,
                 ClinicalNotes = $"Повторний забір (відбраковано пробірку {barcode}: {req.Reason}). Первинне замовлення {order.OrderNumber}",
                 IsPregnant = order.IsPregnant, PregnancyWeek = order.PregnancyWeek, MenstrualPhase = order.MenstrualPhase, Icd10Code = order.Icd10Code,
                 TestIds = affected.Select(t => t.TestId).Distinct().ToList()
@@ -192,8 +193,10 @@ public sealed class SampleService
             repeatOrderId = repeat.Id;
         }
         _audit.Log("REJECT", "lab_order_sample", sample.Id, new { status = before }, new { sample.Status, req.Reason, repeatOrderId });
+        // FR-GAP-034: відбраковка — невідповідність преаналітичного етапу (за налаштуванням NcRejectionMode); зберігається тим самим SaveChanges
+        var nonconformity = await _nonconformities.RegisterSampleRejectionAsync(sample, req.Reason, reasonCode);
         await _db.SaveChangesAsync();
-        return new { sample = ToDto(sample), repeatOrderId, rejectedTests = affected.Select(t => t.TestCode) };
+        return new { sample = ToDto(sample), repeatOrderId, rejectedTests = affected.Select(t => t.TestCode), nonconformityId = nonconformity?.Id, nonconformityNumber = nonconformity?.Number };
     }
 
     public async Task<SampleDto> UpdateAsync(string idOrBarcode, SampleFlagsRequest req)
@@ -283,7 +286,7 @@ public sealed class SampleService
 
     public LabelDto BuildLabel(LabOrderSample sample)
     {
-        var patientName = sample.Order?.Patient?.Caption ?? "";
+        var patientName = ConfidentialPolicy.PrintedPatientName(sample.Order); // FR-GAP-004: анонімне замовлення — на етикетці лише код
         var tube = sample.TubeType?.Name ?? "";
         var at = sample.CollectedAt ?? sample.Order?.OrderDatetime ?? DateTime.UtcNow;
         var referralNumber = sample.Order?.Referral?.RefNumber ?? sample.Order?.PaperReferral?.RefNumber;
@@ -294,7 +297,7 @@ public sealed class SampleService
             Zpl = ZplLabelBuilder.Build(sample.Barcode, patientName, tube, at.ToLocalTime(), sample.Order?.OrderNumber, referralNumber, sym),
             Svg = TubeBarcodeGenerator.RenderSvg(sample.Barcode, sym),
             PatientName = patientName,
-            PatientBirthDate = sample.Order?.Patient?.Birthday,
+            PatientBirthDate = sample.Order?.IsAnonymous == true ? null : sample.Order?.Patient?.Birthday,
             Tube = tube,
             TubeColor = sample.TubeType?.ColorCode,
             OrderNumber = sample.Order?.OrderNumber ?? "",

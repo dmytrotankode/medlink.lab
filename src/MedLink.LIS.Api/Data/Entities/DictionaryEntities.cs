@@ -94,6 +94,11 @@ public class LabTestDefinition : TenantEntity
     public int DeltaCheckHours { get; set; } = 72;
     public bool RequiresManualVerification { get; set; }
     public bool IsQcTracked { get; set; } = true;
+    /// <summary>Конфіденційне дослідження (ВІЛ, генетика, ІПСШ тощо, FR-GAP-004): значення бачать лише співробітники з правом
+    /// ConfidentialResultsRead (кожен перегляд — в аудиті); у порталах, сповіщеннях і бланку за замовчуванням — «видається особисто».</summary>
+    public bool IsConfidential { get; set; }
+    /// <summary>FR-GAP-004.4: конфіденційний результат дозволено передавати в МІС/ЄСОЗ і зовнішній лабораторії (send-out). Типово — ні.</summary>
+    public bool ConfidentialExternalAllowed { get; set; }
     /// <summary>Словник результатів (FR-TL-012): дозволено значення поза словником (вільний текст). Діє лише для показників зі словником.</summary>
     public bool AllowFreeText { get; set; }
     /// <summary>Дворівневі показники (FR-TND-027): код показника-групи, до якого належить підпоказник. Замовлення групи розгортається в підпоказники; група не має власного значення.</summary>
@@ -139,6 +144,8 @@ public class LabTestProfile : TenantEntity
     [MaxLength(64)] public string? OrganizationServiceId { get; set; }
     /// <summary>Послуга національного каталогу eHealth (ehe_service_catalog_service) — код для е-направлення та DiagnosticReport.</summary>
     [MaxLength(64)] public string? EhealthServiceCatalogServiceId { get; set; }
+    /// <summary>FR-GAP-004.1: конфіденційна послуга — усі її показники в замовленні конфіденційні.</summary>
+    public bool IsConfidential { get; set; }
     public bool IsActive { get; set; } = true;
 
     [ForeignKey(nameof(OrganizationServiceId))] public OrgOrganizationService? OrganizationService { get; set; }

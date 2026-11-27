@@ -212,7 +212,7 @@ public sealed class PortalController : LisControllerBase
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
-        var orders = await _orders.FullQuery().AsNoTracking().Where(o => o.PatientId == patientId && o.Status != OrderStatuses.Cancelled).OrderByDescending(o => o.OrderDatetime).ToListAsync();
+        var orders = await _orders.FullQuery().AsNoTracking().Where(o => o.PatientId == patientId && o.Status != OrderStatuses.Cancelled && !o.IsAnonymous).OrderByDescending(o => o.OrderDatetime).ToListAsync();
         var ready = await ReadyDatePlanner.LoadContextAsync(_db);
         return Ok(orders.Select(o => ProgressiveReleaseService.PortalOrder(o, includeTests: false, ready)));
     }
@@ -222,7 +222,7 @@ public sealed class PortalController : LisControllerBase
     public async Task<IActionResult> Order(string patientId, string id)
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
-        var order = await _orders.FullQuery().AsNoTracking().FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId) ?? throw NotFoundException.For("Замовлення пацієнта", id);
+        var order = await _orders.FullQuery().AsNoTracking().FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId && !o.IsAnonymous) ?? throw NotFoundException.For("Замовлення пацієнта", id);
         return Ok(ProgressiveReleaseService.PortalOrder(order, includeTests: true, await ReadyDatePlanner.LoadContextAsync(_db)));
     }
 
@@ -232,7 +232,7 @@ public sealed class PortalController : LisControllerBase
     public async Task<IActionResult> ReportPdf(string patientId, string id)
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
-        var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId) ?? throw NotFoundException.For("Замовлення пацієнта", id);
+        var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId && !o.IsAnonymous) ?? throw NotFoundException.For("Замовлення пацієнта", id);
         if (!order.Tests.Any(t => t.ReleasedAt != null)) throw new ConflictException("Результати ще не відкрито пацієнту");
         var variant = ResultPublicationService.IsPublished(order) ? "final" : "preliminary";
         var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant);
@@ -248,6 +248,7 @@ public sealed class PortalController : LisControllerBase
         await _patients.LoadAsync(patientId);
         var results = await _db.Results.AsNoTracking().Include(r => r.OrderTest).ThenInclude(t => t!.Order)
             .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.ReleasedAt != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
+            .Where(r => !r.OrderTest!.Order!.IsAnonymous && !r.OrderTest.Test!.IsConfidential && (r.OrderTest.Profile == null || !r.OrderTest.Profile.IsConfidential)) // FR-GAP-004: конфіденційне — лише особисто
             .OrderBy(r => r.EnteredAt).ToListAsync();
         return Ok(results.Select(r => new { at = r.EnteredAt, value = r.NumericValue, stringValue = r.StringValue, normLow = r.NormLow, normHigh = r.NormHigh, flag = r.Flag, unit = r.Unit, orderNumber = r.OrderTest?.Order?.OrderNumber }));
     }
@@ -264,6 +265,7 @@ public sealed class PortalController : LisControllerBase
         await _patients.LoadAsync(patientId);
         var results = await _db.Results.AsNoTracking().Include(r => r.OrderTest).ThenInclude(t => t!.Order)
             .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.ReleasedAt != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
+            .Where(r => !r.OrderTest!.Order!.IsAnonymous && !r.OrderTest.Test!.IsConfidential && (r.OrderTest.Profile == null || !r.OrderTest.Profile.IsConfidential)) // FR-GAP-004: конфіденційне — лише особисто
             .OrderBy(r => r.EnteredAt).ToListAsync();
         return Ok(PortalTrend.Build(testCode, results.Select(r => new TrendPointInput(r.EnteredAt, r.NumericValue, r.StringValue, r.NormLow, r.NormHigh, r.Flag, r.Unit, r.OrderTest?.Order?.OrderNumber))));
     }

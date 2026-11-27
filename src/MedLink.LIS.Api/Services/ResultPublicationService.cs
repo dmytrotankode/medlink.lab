@@ -77,9 +77,27 @@ public sealed class ResultPublicationService
             t.ReleasedAt = now;
             opened.Add(t.TestCode);
         }
-        var patient = order.Patient ?? await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == order.PatientId);
-        await Notifications.NotifyQueue.EnqueueAsync(_db, order.PatientId, order.Id, Notifications.NotifyQueue.PreferredChannel(patient),
-            Notifications.NotifyTemplates.ResultReady, $"/portal/{order.PatientId}/orders/{order.Id}", $"result-ready:{order.Id}", now);
-        _audit.Log("RESULT_PUBLISHED", "lab_order", order.Id, null, new { order.OrderNumber, trigger, mode, openedTests = opened }, "Результат опубліковано пацієнту");
+        // FR-GAP-004: анонімне замовлення або лише конфіденційні тести — автоматичної розсилки немає, видача особисто
+        var active = order.Tests.Where(t => t.Status != OrderTestStatuses.Rejected).ToList();
+        var confidentialIds = await ConfidentialPolicy.ConfidentialOrderTestIdsAsync(_db, active);
+        var notify = !order.IsAnonymous && active.Any(t => !confidentialIds.Contains(t.Id));
+        if (notify)
+        {
+            var patient = order.Patient ?? await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == order.PatientId);
+            await Notifications.NotifyQueue.EnqueueAsync(_db, order.PatientId, order.Id, Notifications.NotifyQueue.PreferredChannel(patient),
+                Notifications.NotifyTemplates.ResultReady, $"/portal/{order.PatientId}/orders/{order.Id}", $"result-ready:{order.Id}", now);
+        }
+        else if (!order.IsAnonymous && active.Count > 0)
+        {
+            // FR-GAP-004.4: лише конфіденційні тести — за налаштуванням «зверніться до лікаря» (без посилання на результати) або нічого
+            var notice = await _db.Settings.AsNoTracking().Select(s => s.ConfidentialPatientNotice).FirstOrDefaultAsync();
+            if (notice == Notifications.NotifyTemplates.ContactDoctor)
+            {
+                var patient = order.Patient ?? await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == order.PatientId);
+                await Notifications.NotifyQueue.EnqueueAsync(_db, order.PatientId, order.Id, Notifications.NotifyQueue.PreferredChannel(patient),
+                    Notifications.NotifyTemplates.ContactDoctor, "", $"contact-doctor:{order.Id}", now);
+            }
+        }
+        _audit.Log("RESULT_PUBLISHED", "lab_order", order.Id, null, new { order.OrderNumber, trigger, mode, openedTests = opened, patientNotified = notify }, "Результат опубліковано пацієнту");
     }
 }

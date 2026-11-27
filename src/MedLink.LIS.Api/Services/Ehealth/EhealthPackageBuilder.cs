@@ -65,7 +65,8 @@ public sealed class EhealthPackageBuilder
         var drId = Uuid1.NewString();
         var issued = Iso(report.IssuedAt ?? o.ReleasedAt ?? DateTime.UtcNow);
 
-        var tests = o.Tests.Where(t => OrderTestStatuses.VerifiedAny.Contains(t.Status) || t.ReleasedAt != null).OrderBy(t => t.DisplayOrder).ToList();
+        // FR-GAP-004.4: конфіденційні показники в ЕСОЗ — лише з дозволом зовнішньої передачі; анонімне замовлення — ніколи
+        var tests = o.Tests.Where(t => (OrderTestStatuses.VerifiedAny.Contains(t.Status) || t.ReleasedAt != null) && ConfidentialPolicy.ExternalAllowed(t, o)).OrderBy(t => t.DisplayOrder).ToList();
         if (tests.Count == 0) problems.Add("немає верифікованих результатів для передачі");
 
         var performerLocal = tests.Select(t => PerformerOf(t.Result)).OfType<string>().GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)

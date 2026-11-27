@@ -169,7 +169,7 @@ public sealed class PartnerPortalService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();
-            list = list.Where(o => (o.Patient?.Caption ?? "").Contains(s, StringComparison.OrdinalIgnoreCase) || o.OrderNumber.Contains(s, StringComparison.OrdinalIgnoreCase)
+            list = list.Where(o => ConfidentialPolicy.PrintedPatientName(o).Contains(s, StringComparison.OrdinalIgnoreCase) || o.OrderNumber.Contains(s, StringComparison.OrdinalIgnoreCase)
                 || (o.ReferrerNumber ?? "").Contains(s, StringComparison.OrdinalIgnoreCase)).ToList();
         }
         var ids = list.Select(o => o.Id).ToList();
@@ -177,7 +177,7 @@ public sealed class PartnerPortalService
         return list.Select(o => (object)new
         {
             o.Id, o.OrderNumber, o.OrderDatetime, o.Status, portalStatus = ProgressiveReleaseService.PortalStatus(o), progress = ProgressiveReleaseService.Progress(o),
-            patientName = o.Patient?.Caption, birthDate = o.Patient?.Birthday, clinicNumber = o.ReferrerNumber, doctor = o.ReferrerDoctorName, o.IsUrgentCito,
+            patientName = ConfidentialPolicy.PrintedPatientName(o), birthDate = o.IsAnonymous ? null : o.Patient?.Birthday, clinicNumber = o.ReferrerNumber, doctor = o.ReferrerDoctorName, o.IsUrgentCito, o.IsAnonymous,
             hasCritical = critical.Contains(o.Id), reportReady = o.Tests.Any(t => t.ReleasedAt != null)
         }).ToList();
     }
@@ -188,9 +188,12 @@ public sealed class PartnerPortalService
         var full = await _orders.FullQuery().AsNoTracking().FirstAsync(o => o.Id == order);
         // FR-REF-005: дані замовлення клініці-направнику — лише за згодою пацієнта (якщо клініка вимагає згоду)
         await OrderConsentService.EnsureAsync(_db, full.Id, full.OrderNumber, ConsentRecipients.Clinic);
-        var node = JsonSerializer.SerializeToNode(ProgressiveReleaseService.PortalOrder(full, includeTests: true, await ReadyDatePlanner.LoadContextAsync(_db)), NodeOptions)!.AsObject();
-        node["patientName"] = full.Patient?.Caption;
-        node["birthDate"] = full.Patient?.Birthday;
+        // FR-GAP-004.4: конфіденційні значення в порталі клініки — лише якщо договір клієнта дозволяє (lab_payer.allow_confidential_portal); анонімні — ніколи
+        var reveal = a.Kind == PartnerKinds.Clinic && !full.IsAnonymous
+            && await _db.Payers.AsNoTracking().AnyAsync(p => p.Id == full.PayerId && p.AllowConfidentialPortal);
+        var node = JsonSerializer.SerializeToNode(ProgressiveReleaseService.PortalOrder(full, includeTests: true, await ReadyDatePlanner.LoadContextAsync(_db), reveal), NodeOptions)!.AsObject();
+        node["patientName"] = ConfidentialPolicy.PrintedPatientName(full);
+        node["birthDate"] = full.IsAnonymous ? null : full.Patient?.Birthday;
         node["clinicNumber"] = full.ReferrerNumber;
         return node;
     }
@@ -222,7 +225,7 @@ public sealed class PartnerPortalService
             orders.TryGetValue(c.OrderId, out var o);
             return (object)new
             {
-                c.Id, c.OrderId, orderNumber = o?.OrderNumber, patientName = o?.Patient?.Caption, c.TestCode, testName = names.TryGetValue(c.TestCode, out var n) ? n : c.TestCode,
+                c.Id, c.OrderId, orderNumber = o?.OrderNumber, patientName = ConfidentialPolicy.PrintedPatientName(o), c.TestCode, testName = names.TryGetValue(c.TestCode, out var n) ? n : c.TestCode,
                 c.Flag, flagLabel = c.Flag.Contains('H') ? "Критично високе" : c.Flag.Contains('L') ? "Критично низьке" : "Критичне", c.DetectedAt, c.Status,
                 statusLabel = CriticalAlertStatuses.Label(c.Status)
             };

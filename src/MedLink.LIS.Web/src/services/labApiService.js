@@ -103,6 +103,7 @@ const labApi = {
   releaseOrder: id => data(http.post(`/orders/${id}/release`)),
   /** variant: final | preliminary | cito (Q-10) */
   orderReportHtml: (id, variant, lang) => data(http.get(`/orders/${id}/report`, { params: clean({ variant, lang }), responseType: 'text', headers: { Accept: 'text/html' } })),
+  orderReportHtmlConfidential: (id, variant, lang) => data(http.get(`/orders/${id}/report`, { params: clean({ variant, lang, includeConfidential: true }), responseType: 'text', headers: { Accept: 'text/html' } })),
   orderReportUrl: (id, variant, lang) => absoluteUrl(`/orders/${id}/report?${new URLSearchParams(clean({ variant, lang })).toString()}`),
   orderReportPdfUrl: (id, variant, lang, pageSize) => absoluteUrl(`/orders/${id}/report.pdf?${new URLSearchParams(clean({ variant, lang, pageSize })).toString()}`),
   reportArchive: id => data(http.get(`/orders/${id}/report/archive`)),
@@ -204,6 +205,31 @@ const labApi = {
   sopsForScreen: (screen, params) => data(http.get(`/sops/for-screen/${encodeURIComponent(screen)}`, { params: clean(params) })),
   acknowledgeSop: id => data(http.post(`/sops/${id}/acknowledge`)),
   sopAcknowledgements: id => data(http.get(`/sops/${id}/acknowledgements`)),
+  // Журнал невідповідностей і коригувальних дій (CAPA, FR-GAP-034)
+  nonconformities: params => data(http.get('/nonconformities', { params: clean(params) })),
+  nonconformitySummary: () => data(http.get('/nonconformities/summary')),
+  nonconformity: id => data(http.get(`/nonconformities/${id}`)),
+  createNonconformity: body => data(http.post('/nonconformities', body)),
+  updateNonconformity: (id, body) => data(http.put(`/nonconformities/${id}`, body)),
+  transitionNonconformity: (id, body) => data(http.post(`/nonconformities/${id}/transition`, body)),
+  // CAPA: коригувальні дії, «Мої дії», доказ виконання, налаштування, звіт для аналізу керівництвом (FR-GAP-034.4–034.8)
+  ncAddAction: (id, body) => data(http.post(`/nonconformities/${id}/actions`, body)),
+  ncUpdateAction: (id, actionId, body) => data(http.put(`/nonconformities/${id}/actions/${actionId}`, body)),
+  ncUploadEvidence: (id, actionId, file) => { const f = new FormData(); f.append('file', file); return data(http.post(`/nonconformities/${id}/actions/${actionId}/evidence`, f)); },
+  ncMyActions: () => data(http.get('/nonconformities/my-actions')),
+  ncBadge: () => data(http.get('/nonconformities/badge')),
+  ncSettings: () => data(http.get('/nonconformities/settings')),
+  ncSaveSettings: body => data(http.put('/nonconformities/settings', body)),
+  ncReviewReport: (params, format) => format && format !== 'json'
+    ? http.get('/nonconformities/review-report', { params: clean({ ...params, format }), responseType: 'blob' }).then(r => r.data)
+    : data(http.get('/nonconformities/review-report', { params: clean(params) })),
+  // Конфіденційні дослідження: журнал доступу, PIN (FR-GAP-004/005)
+  confidentialIssue: body => data(http.post('/confidential/issue', body, { responseType: 'text', headers: { Accept: 'text/html' } })),
+  anonymousPinReset: (orderId, reason) => data(http.post(`/orders/${orderId}/anonymous-pin/reset`, { reason })),
+  resultAccessReport: (params, format) => format && format !== 'json'
+    ? http.get('/result-access-log', { params: clean({ ...params, format }), responseType: 'blob' }).then(r => r.data)
+    : data(http.get('/result-access-log', { params: clean(params) })),
+  resultAccessLog: params => data(http.get('/result-access-log', { params: clean(params) })),
   patientMergePreview: (id, targetId) => data(http.get(`/patients/${id}/merge-preview`, { params: { targetId } })),
   mergePatient: (id, body) => data(http.post(`/patients/${id}/merge`, body)),
   patientMerges: patientId => data(http.get('/patients/merges', { params: clean({ patientId }) })),

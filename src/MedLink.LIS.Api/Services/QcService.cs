@@ -53,10 +53,11 @@ public sealed class QcService
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
     private readonly RoutingService _routing;
+    private readonly NonconformityService _nonconformities;
 
-    public QcService(LisDbContext db, IAuditService audit, ICurrentEmployee current, RoutingService routing)
+    public QcService(LisDbContext db, IAuditService audit, ICurrentEmployee current, RoutingService routing, NonconformityService nonconformities)
     {
-        _db = db; _audit = audit; _current = current; _routing = routing;
+        _db = db; _audit = audit; _current = current; _routing = routing; _nonconformities = nonconformities;
     }
 
     // ------------------------------------------------------------------ materials
@@ -163,6 +164,7 @@ public sealed class QcService
                 };
                 _db.Lockouts.Add(lockout);
                 _audit.Log("LOCKOUT", "lab_analyzer_lockout", lockout.Id, null, new { lockout.AnalyzerId, lockout.TestCode, lockout.Reason });
+                await _nonconformities.RegisterQcLockoutAsync(lockout); // FR-GAP-034: невідповідність зберігається разом із блокуванням
             }
             result.LockoutEnforced = true;
             result.LockoutId = lockout.Id;
@@ -245,6 +247,7 @@ public sealed class QcService
         var l = new LabAnalyzerLockout { AnalyzerId = analyzerId, TestCode = testCode, Reason = reason };
         _db.Lockouts.Add(l);
         _audit.Log("LOCKOUT_MANUAL", "lab_analyzer_lockout", l.Id, null, new { analyzerId, testCode, reason });
+        await _nonconformities.RegisterQcLockoutAsync(l); // FR-GAP-034: невідповідність зберігається разом із блокуванням
         await _db.SaveChangesAsync();
         await _routing.RerouteFromAsync(analyzerId, testCode, "Lockout ВКЯ: " + reason);
         await _db.SaveChangesAsync();
@@ -267,6 +270,7 @@ public sealed class QcService
                          $"Причина (root cause): {req.Cause}\nКоригувальна дія: {req.Action}\nКоментар: {req.Comment}\n" +
                          $"Розблоковано: {now:dd.MM.yyyy HH:mm} UTC, {_current.FullName ?? _current.EmployeeId} ({string.Join(", ", _current.LabRoles)})";
         _audit.Log("LOCKOUT_RESOLVE", "lab_analyzer_lockout", l.Id, new { l.Reason }, new { req.Cause, req.Action, req.Comment });
+        await _nonconformities.ApplyLockoutResolutionAsync(l, req.Cause, req.Action); // FR-GAP-034.2: протокол розблокування — «невідкладна дія» запису CAPA
         await _db.SaveChangesAsync();
         return l;
     }

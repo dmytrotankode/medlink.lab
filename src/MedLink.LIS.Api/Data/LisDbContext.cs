@@ -268,6 +268,10 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabAccessRule> AccessRules => Set<LabAccessRule>();
     public DbSet<LabDispatchPanel> DispatchPanels => Set<LabDispatchPanel>();
     public DbSet<LabDispatchSettings> DispatchSettings => Set<LabDispatchSettings>();
+    // --- якість (пакет 3.1): журнал невідповідностей і CAPA (FR-GAP-034), журнал доступу до результатів (FR-GAP-005, 004.6)
+    public DbSet<LabNonconformity> Nonconformities => Set<LabNonconformity>();
+    public DbSet<LabNonconformityAction> NonconformityActions => Set<LabNonconformityAction>();
+    public DbSet<LabResultAccessLog> ResultAccessLog => Set<LabResultAccessLog>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -569,6 +573,10 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             s.Property(x => x.PathologyFixationMinHours).HasDefaultValue(6).HasSentinel(6);
             s.Property(x => x.PathologyFixationMaxHours).HasDefaultValue(72).HasSentinel(72);
             s.Property(x => x.PathologyMirrorToSimplexCabinet).HasDefaultValue(false);
+            s.Property(x => x.NcGroupRejectionsDaily).HasDefaultValue(false);
+            s.Property(x => x.NcReminderDaysBefore).HasDefaultValue(1).HasSentinel(1);
+            s.Property(x => x.NcRejectionMode).HasDefaultValue("ALL");
+            s.Property(x => x.ConfidentialPatientNotice).HasDefaultValue("NONE");
         });
 
         mb.Entity<LabOrderTest>().HasOne(t => t.Result).WithOne(r => r.OrderTest).HasForeignKey<LabTestResult>(r => r.OrderTestId);
@@ -618,6 +626,16 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabAccessRule>().HasIndex(r => new { r.TenantId, r.ResourceType, r.ResourceCode, r.SubjectType, r.SubjectId }).IsUnique();
         mb.Entity<LabAccessRule>().HasIndex(r => new { r.TenantId, r.SubjectType, r.SubjectId });
         mb.Entity<LabDispatchPanel>().HasIndex(p => new { p.TenantId, p.Code }).IsUnique();
+        mb.Entity<LabNonconformity>().HasIndex(n => new { n.TenantId, n.Number }).IsUnique();
+        mb.Entity<LabNonconformity>().HasIndex(n => new { n.TenantId, n.Source, n.SourceRef }).IsUnique();
+        mb.Entity<LabNonconformity>().HasIndex(n => new { n.TenantId, n.Status, n.DueDate });
+        mb.Entity<LabNonconformity>().HasIndex(n => new { n.TenantId, n.DetectedAt });
+        mb.Entity<LabNonconformity>().Property(n => n.OccurrenceCount).HasDefaultValue(1).HasSentinel(1);
+        mb.Entity<LabNonconformityAction>().HasIndex(a => new { a.TenantId, a.NonconformityId, a.No }).IsUnique();
+        mb.Entity<LabNonconformityAction>().HasIndex(a => new { a.TenantId, a.ResponsibleId, a.Status, a.DueDate });
+        mb.Entity<LabResultAccessLog>().HasIndex(a => new { a.TenantId, a.At });
+        mb.Entity<LabResultAccessLog>().HasIndex(a => new { a.TenantId, a.OrderId, a.At });
+        mb.Entity<LabResultAccessLog>().HasIndex(a => new { a.TenantId, a.PatientId, a.At });
         mb.Entity<OrgEmployee>().HasOne(e => e.Membership).WithMany().HasForeignKey(e => e.MembershipId).OnDelete(DeleteBehavior.Restrict);
         mb.Entity<LabPerformer>().HasOne<TnDivision>().WithMany().HasForeignKey(p => p.DepartmentId).OnDelete(DeleteBehavior.SetNull);
         mb.Entity<TnRequisites>().HasOne<TnTenant>().WithOne().HasForeignKey<TnRequisites>(r => r.TenantId).OnDelete(DeleteBehavior.Cascade);

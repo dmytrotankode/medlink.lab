@@ -21,6 +21,8 @@ export const ROUTE_OPERATIONS = {
   'lab-validation': 'ResultsRead',
   'lab-calibration': 'CalibrationsRead',
   'lab-quality': ['CompetenciesRead', 'SopsRead'],
+  'lab-nonconformities': 'NonconformityRead', // журнал невідповідностей і CAPA (FR-GAP-034)
+  'lab-result-access': ['ResultAccessLogRead', 'ConfidentialResultsIssue'], // журнал доступу і видача кодованого результату (FR-GAP-004/005)
   'lab-microbiology': 'ResultsRead',
   'lab-culture-card': 'ResultsRead',
   'lab-analytics-tat': 'ReportsRead',

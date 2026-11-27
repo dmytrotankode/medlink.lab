@@ -57,6 +57,17 @@ public class LabSettings : TenantEntity
     public bool ModuleQueue { get; set; }
     public bool ModuleDoctorPortal { get; set; }
     public bool ModuleClinicPortal { get; set; }
+    /// <summary>Журнал невідповідностей (FR-GAP-034): однакові причини відбраковки одного пункту за добу — один запис (лічильник подій).</summary>
+    public bool NcGroupRejectionsDaily { get; set; }
+    /// <summary>За скільки днів до строку нагадувати відповідальному за коригувальну дію (0 — не нагадувати).</summary>
+    public int NcReminderDaysBefore { get; set; } = 1;
+    /// <summary>Відповідальний за якість (org_employee): може закривати записи CAPA так само, як власник права NonconformityClose.</summary>
+    [MaxLength(64)] public string? NcQualityManagerId { get; set; }
+    /// <summary>Відбраковки → невідповідність: ALL — кожна; LISTED — лише з причинами NcRejectionReasonCodes; NONE — не реєструвати.</summary>
+    [MaxLength(8)] public string NcRejectionMode { get; set; } = "ALL";
+    [MaxLength(512)] public string? NcRejectionReasonCodes { get; set; }
+    /// <summary>Сповіщення пацієнту про замовлення лише з конфіденційними тестами (FR-GAP-004.4): NONE — не надсилати; CONTACT_DOCTOR — «зверніться до лікаря» без посилання на результати.</summary>
+    [MaxLength(16)] public string ConfidentialPatientNotice { get; set; } = "NONE";
     public bool ModuleFinance { get; set; }
     public bool ModuleBloodGroupJournal { get; set; } = true;
     [MaxLength(32)] public string? ClinicProfile { get; set; }

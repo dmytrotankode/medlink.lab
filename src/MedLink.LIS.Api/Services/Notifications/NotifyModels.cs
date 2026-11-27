@@ -50,11 +50,16 @@ public static class NotifyTemplates
     public const string CriticalResult = "CRITICAL_RESULT", CriticalEscalation = "CRITICAL_ESCALATION";
     /// <summary>CITO-замовлення КДЛ не видано у строк SLA (CitoSlaEngine) — завідувачу.</summary>
     public const string CitoSlaBreach = "CITO_SLA_BREACH";
+    /// <summary>Нагадування відповідальному про строк коригувальної дії CAPA (FR-GAP-034.7).</summary>
+    public const string CapaReminder = "CAPA_REMINDER";
+    /// <summary>Повідомлення пацієнту про замовлення лише з конфіденційними тестами (FR-GAP-004.4): «зверніться до лікаря», без посилання на результати.</summary>
+    public const string ContactDoctor = "CONTACT_DOCTOR";
 
     public static string Label(string? code) => code switch
     {
         ResultReady => "Усі результати готові", ResultPartial => "Частина результатів готова",
-        CriticalResult => "Критичний результат (лікарю)", CriticalEscalation => "Ескалація критичного результату", CitoSlaBreach => "Порушення строку CITO", _ => "Повідомлення"
+        CriticalResult => "Критичний результат (лікарю)", CriticalEscalation => "Ескалація критичного результату", CitoSlaBreach => "Порушення строку CITO",
+        CapaReminder => "Нагадування про коригувальну дію", ContactDoctor => "Зверніться до лікаря", _ => "Повідомлення"
     };
 
     public static (string Subject, string Body) RenderStaff(string? code, string channel, string text, string link)

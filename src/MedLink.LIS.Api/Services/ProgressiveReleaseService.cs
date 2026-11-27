@@ -37,7 +37,8 @@ public sealed class ProgressiveReleaseService
         var now = DateTime.UtcNow;
         test.ReleasedAt = now;
         _audit.Log("TEST_RELEASED", "lab_order_test", test.Id, null, new { test.TestCode, releasedAt = now }, "Прогресивна видача результату пацієнту");
-        await QueueNotificationAsync(order, test, now);
+        // FR-GAP-004: анонімне замовлення і конфіденційний тест — без сповіщення пацієнту про готовність окремого результату
+        if (!order.IsAnonymous && (await ConfidentialPolicy.ConfidentialOrderTestIdsAsync(_db, new[] { test })).Count == 0) await QueueNotificationAsync(order, test, now);
         return true;
     }
 
@@ -91,7 +92,8 @@ public sealed class ProgressiveReleaseService
     public sealed record SectionProgress(string? SectionId, string Section, int Total, int Released, string Stage, bool StillWorking);
 
     /// <param name="ready">Виробничий календар і часовий пояс закладу для обіцяного терміну (FR-GAP-053); без нього термін не показується.</param>
-    public static object PortalOrder(LabOrder order, bool includeTests, ReadyDatePlanner.Context? ready = null)
+    /// <param name="revealConfidential">Показати значення конфіденційних тестів (портал партнера з дозволом платника AllowConfidentialPortal, FR-GAP-004).</param>
+    public static object PortalOrder(LabOrder order, bool includeTests, ReadyDatePlanner.Context? ready = null, bool revealConfidential = false)
     {
         var sections = SectionsProgress(order);
         var releasedTests = order.Tests.Where(t => t.ReleasedAt != null && t.Status != OrderTestStatuses.Rejected).OrderBy(t => t.DisplayOrder).ToList();
@@ -102,7 +104,12 @@ public sealed class ProgressiveReleaseService
             sections, workingSections = sections.Where(x => x.StillWorking).Select(x => x.Section),
             promisedReadyAt = ready?.Calendar == null || ResultPublicationService.IsPublished(order) || OrderStatuses.Terminal.Contains(order.Status) ? null : ready.Calendar.PromisedReadyAt(order, ready.Zone),
             profiles = order.Tests.Select(t => t.Profile?.Name).Where(n => n != null).Distinct(),
-            tests = includeTests ? releasedTests.Select(t => new
+            // FR-GAP-004: конфіденційний результат у порталах не показується — лише «отримайте особисто»
+            tests = includeTests ? releasedTests.Select(t => !revealConfidential && ConfidentialPolicy.IsConfidential(t, order) ? (object)new
+            {
+                t.Id, t.TestCode, t.TestName, status = t.Status, t.ReleasedAt, profile = t.Profile?.Name, value = ConfidentialPolicy.PatientMessage, isConfidential = true,
+                unit = (string?)null, referenceDisplay = (string?)null, flag = (string?)null, isAbnormal = false, verifiedAt = t.Result?.VerifiedAt
+            } : new
             {
                 t.Id, t.TestCode, t.TestName, status = t.Status, t.ReleasedAt, profile = t.Profile?.Name,
                 value = t.Result == null ? null : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, t.Test?.DecimalPlaces ?? 2),

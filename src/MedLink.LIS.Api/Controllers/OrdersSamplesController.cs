@@ -88,18 +88,18 @@ public sealed class OrdersController : LisControllerBase
     [HttpGet("orders/{id}/report")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     [Produces("text/html")]
-    public async Task<IActionResult> Report(string id, [FromQuery] string? variant, [FromQuery] string? lang, [FromQuery] string? units = null) => Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang, units), "text/html; charset=utf-8");
+    public async Task<IActionResult> Report(string id, [FromQuery] string? variant, [FromQuery] string? lang, [FromQuery] string? units = null, [FromQuery] bool includeConfidential = false) => Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang, units, includeConfidential), "text/html; charset=utf-8");
 
     /// <summary>PDF-бланк (QuestPDF). Якщо PDF недоступний — HTML із заголовком X-MedLink-Pdf-Fallback.</summary>
     [HttpGet("orders/{id}/report.pdf")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
-    public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant, [FromQuery] string? pageSize, [FromQuery] string? lang)
+    public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant, [FromQuery] string? pageSize, [FromQuery] string? lang, [FromQuery] bool includeConfidential = false)
     {
-        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize, lang);
+        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize, lang, includeConfidential: includeConfidential);
         if (pdf == null)
         {
             Response.Headers["X-MedLink-Pdf-Fallback"] = "html";
-            return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang), "text/html; charset=utf-8");
+            return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang, includeConfidential: includeConfidential), "text/html; charset=utf-8");
         }
         return File(pdf, "application/pdf", $"report-{id}.pdf");
     }

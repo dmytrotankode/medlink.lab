@@ -221,8 +221,10 @@ public sealed class SectionJournalService
         var total = await q.CountAsync();
         var items = await q.OrderByDescending(j => j.RegisteredAt).Skip((paging.SafePage - 1) * paging.SafePageSize).Take(paging.SafePageSize).ToListAsync();
         var testIds = items.SelectMany(j => j.OrderTestIds).Distinct().ToList();
-        var tests = await _db.OrderTests.AsNoTracking().Include(t => t.Result).Where(t => testIds.Contains(t.Id)).ToListAsync();
+        var tests = await _db.OrderTests.AsNoTracking().Include(t => t.Result).Include(t => t.Test).Include(t => t.Profile).Include(t => t.Order).Where(t => testIds.Contains(t.Id)).ToListAsync();
         var canReadResults = DtoMapper.CanReadResults(_policy);
+        // FR-GAP-004: конфіденційні значення й ПІБ анонімного пацієнта — лише з правом ConfidentialResultsRead
+        var canConfidential = ConfidentialPolicy.CanRead(_policy);
         var people = items.Select(j => j.RegisteredById).Concat(tests.Select(t => t.Result?.VerifiedById)).Where(x => x != null).Distinct().ToList();
         var names = await _db.Employees.AsNoTracking().Where(e => people.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
         string? Name(string? id) => id != null && names.TryGetValue(id, out var n) ? n : null;
@@ -233,8 +235,8 @@ public sealed class SectionJournalService
             {
                 j.Id, j.JournalNumber, j.DayNumber, j.SecondaryNumber, j.RegisteredAt, j.RegisteredById, registeredByName = Name(j.RegisteredById), j.Status,
                 performers = tests.Where(t => j.OrderTestIds.Contains(t.Id)).Select(t => Name(t.Result?.VerifiedById)).Where(n => n != null).Distinct().ToList(), j.OrderId, orderNumber = j.Order?.OrderNumber, isCito = j.Order?.IsUrgentCito,
-                patientName = j.Order?.Patient?.Caption, patientAgeGender = DtoMapper.AgeGender(j.Order?.Patient, j.RegisteredAt), barcode = j.Sample?.Barcode, sampleStatus = j.Sample?.Status,
-                tests = tests.Where(t => j.OrderTestIds.Contains(t.Id)).Select(t => new { t.Id, t.TestCode, t.TestName, t.Status, value = t.Result == null || !canReadResults ? null : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, 2), flag = canReadResults ? t.Result?.Flag : null, t.ReleasedAt })
+                patientName = ConfidentialPolicy.PatientName(j.Order, canConfidential), patientAgeGender = ConfidentialPolicy.MasksPatient(j.Order, canConfidential) ? "" : DtoMapper.AgeGender(j.Order?.Patient, j.RegisteredAt), barcode = j.Sample?.Barcode, sampleStatus = j.Sample?.Status,
+                tests = tests.Where(t => j.OrderTestIds.Contains(t.Id)).Select(t => new { t.Id, t.TestCode, t.TestName, t.Status, value = t.Result == null || !canReadResults ? null : ConfidentialPolicy.MasksValue(t, canConfidential) ? ConfidentialPolicy.Masked : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, 2), flag = canReadResults && !ConfidentialPolicy.MasksValue(t, canConfidential) ? t.Result?.Flag : null, t.ReleasedAt })
             }).ToList()
         };
     }

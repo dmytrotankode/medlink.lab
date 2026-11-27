@@ -250,7 +250,7 @@ public sealed class SendOutService
         if (req.OrderTestIds.Count == 0) throw ValidationException.Field("orderTestIds", "Оберіть тести для відправки");
         var performer = await LoadPerformerAsync(req.PerformerId, tracking: false);
         if (performer.Kind != PerformerKinds.External) throw new ValidationException("Реєстр формується лише для зовнішньої лабораторії");
-        var tests = await _db.OrderTests.Include(t => t.Sample).Include(t => t.Order).Where(t => req.OrderTestIds.Contains(t.Id)).ToListAsync();
+        var tests = await _db.OrderTests.Include(t => t.Sample).Include(t => t.Order).Include(t => t.Test).Include(t => t.Profile).Where(t => req.OrderTestIds.Contains(t.Id)).ToListAsync();
         foreach (var id in req.OrderTestIds.Where(id => tests.All(t => t.Id != id))) throw NotFoundException.For("Тест замовлення", id);
         var open = await _db.SendOutItems.Where(i => req.OrderTestIds.Contains(i.OrderTestId) && SendOutItemStatuses.Open.Contains(i.Status)).Select(i => i.OrderTestId).ToListAsync();
         foreach (var t in tests)
@@ -258,6 +258,9 @@ public sealed class SendOutService
             if (open.Contains(t.Id)) throw new ConflictException($"Тест {t.TestCode} ({t.Order?.OrderNumber}) уже є в іншому реєстрі");
             if (t.PerformerId != performer.Id) throw new ConflictException($"Тест {t.TestCode} ({t.Order?.OrderNumber}) маршрутизовано до іншого виконавця");
             if (t.Status is not (OrderTestStatuses.Pending or OrderTestStatuses.Rerun)) throw new ConflictException($"Тест {t.TestCode} у статусі {t.Status}");
+            // FR-GAP-004.4: конфіденційний показник назовні — лише якщо в довіднику дозволено зовнішню передачу (і ніколи для анонімного замовлення)
+            if (!ConfidentialPolicy.ExternalAllowed(t, t.Order))
+                throw new ConflictException($"Тест {t.TestCode} ({t.Order?.OrderNumber}) конфіденційний: передача в зовнішню лабораторію заборонена налаштуванням показника") { Code = "CONFIDENTIAL_EXTERNAL" };
             if (!SampleInLab(t.Sample))
                 throw new ConflictException($"Тест {t.TestCode} ({t.Order?.OrderNumber}): проба ще не прийнята в лабораторії (або відхилена)");
         }

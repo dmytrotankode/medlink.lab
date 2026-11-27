@@ -159,7 +159,7 @@ public sealed class DispatchPostService
             ordersQuery = ordersQuery.Where(o => o.Tests.Any(t => t.Test != null && t.Test.LabSectionId != null && ids.Contains(t.Test.LabSectionId)));
         }
         var orders = await ordersQuery.Select(o => new OrderRow(o.Id, o.OrderNumber, o.OrderDatetime, o.Status, o.IsUrgentCito,
-                o.Patient != null ? o.Patient.Caption : null,
+                o.IsAnonymous ? "Анонімно " + o.AnonymousCode : o.Patient != null ? o.Patient.Caption : null,
                 o.RequestingDepartmentName ?? (o.Department != null ? o.Department.Name : null),
                 o.Tests.Where(t => t.Profile != null).Select(t => (int?)t.Profile!.TurnaroundHours).Min())).ToListAsync();
 

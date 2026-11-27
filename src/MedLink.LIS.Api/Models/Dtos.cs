@@ -100,6 +100,10 @@ public sealed class OrderTestDto
     public string? OrderItemId { get; set; }
     public string? RoutingStatus { get; set; }
     public string? RoutedBy { get; set; }
+    /// <summary>Конфіденційний тест (FR-GAP-004): показник або профіль довідника позначено, або замовлення анонімне.</summary>
+    public bool IsConfidential { get; set; }
+    /// <summary>Значення приховано від поточного користувача (немає права ConfidentialResultsRead).</summary>
+    public bool ResultMasked { get; set; }
     public ResultDto? Result { get; set; }
     public List<AllowedActionDto> AllowedActions { get; set; } = new();
 }
@@ -157,6 +161,18 @@ public sealed class SampleDto
 
 public sealed class OrderDto
 {
+    /// <summary>Анонімне (кодоване) замовлення і код пацієнта (FR-GAP-004).</summary>
+    public bool IsAnonymous { get; set; }
+    public string? AnonymousCode { get; set; }
+    /// <summary>У замовленні є конфіденційні тести.</summary>
+    public bool HasConfidential { get; set; }
+    /// <summary>Дані пацієнта приховано (анонімне замовлення, немає права ConfidentialResultsRead): Patient містить лише код.</summary>
+    public bool PatientMasked { get; set; }
+    /// <summary>FR-GAP-004.5: одноразовий PIN видачі кодованого результату — лише у відповіді на створення анонімного замовлення (у БД — хеш).</summary>
+    public string? AnonymousPin { get; set; }
+    /// <summary>Видачу за PIN заблоковано після 5 невдалих спроб.</summary>
+    public bool AnonymousPinLocked { get; set; }
+    public DateTime? AnonymousIssuedAt { get; set; }
     /// <summary>Попередження після дії (дозамовлення на взяту пробірку, FR-GAP-054): потрібен новий забір тощо.</summary>
     public List<string> Warnings { get; set; } = new();
     /// <summary>Дублікати призначень (FR-GAP-055): ті самі тести пацієнту в інших замовленнях за вікно перевірки.</summary>
@@ -258,6 +274,11 @@ public sealed class OrderListItemDto
     public int SamplesCount { get; set; }
     public bool HasCritical { get; set; }
     public decimal TotalPrice { get; set; }
+    /// <summary>Анонімне (кодоване) замовлення (FR-GAP-004): PatientName — код пацієнта для ролей без права.</summary>
+    public bool IsAnonymous { get; set; }
+    public string? AnonymousCode { get; set; }
+    /// <summary>FR-GAP-004.1: у замовленні є конфіденційні дослідження (замок у журналі замовлень).</summary>
+    public bool HasConfidential { get; set; }
     public List<AllowedActionDto> AllowedActions { get; set; } = new();
 }
 
@@ -316,6 +337,9 @@ public sealed class WorklistRowDto
     public double? PlannedDilution { get; set; }
     public bool OutOfLinearity { get; set; }
     public string? ReagentLotNumber { get; set; }
+    /// <summary>Конфіденційний тест (FR-GAP-004) і чи приховано значення від поточного користувача.</summary>
+    public bool IsConfidential { get; set; }
+    public bool ValueMasked { get; set; }
     public string? SuggestSampleReject { get; set; }
     // --- Відображення (FR-WS-009…012, FR-GAP-011) ---
     public string FlagLabel { get; set; } = "";
@@ -425,6 +449,8 @@ public sealed class CreateOrderRequest
     public int? PregnancyWeek { get; set; }
     public string? MenstrualPhase { get; set; }
     public string? Icd10Code { get; set; }
+    /// <summary>Анонімно / кодовано (FR-GAP-004): пацієнт показується кодом A-{рр}-{00000}, результати — лише особисто за кодом і PIN.</summary>
+    public bool IsAnonymous { get; set; }
     /// <summary>Ідентифікатори або коди профілів.</summary>
     public List<string> ProfileIds { get; set; } = new();
     /// <summary>Ідентифікатори або коди тестів.</summary>

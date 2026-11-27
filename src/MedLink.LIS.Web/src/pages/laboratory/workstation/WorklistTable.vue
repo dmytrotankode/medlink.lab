@@ -75,6 +75,7 @@
         <q-td key="test" :props="props">
           <span class="text-weight-bold">{{ props.row.testCode }}</span>
           <span class="text-grey-7 q-ml-xs">{{ props.row.testName }}</span>
+          <q-icon v-if="props.row.isConfidential" name="lock" color="purple-9" size="xs" class="q-ml-xs" data-testid="confidentialIcon"><q-tooltip>Конфіденційне дослідження{{ props.row.valueMasked ? ': значення доступне лише з правом перегляду конфіденційних результатів' : '' }}</q-tooltip></q-icon>
         </q-td>
         <q-td key="value" :props="props" class="text-right value-cell" @click.stop>
           <div v-if="editingId === props.row.orderTestId" class="row no-wrap items-center justify-end">
@@ -270,7 +271,7 @@ export default {
       }
       if (this.groupByOrder && this.collapsed[this.groupKey(row)]) this.$delete(this.collapsed, this.groupKey(row));
       this.editingId = row.orderTestId;
-      this.editValue = row.value === null || row.value === undefined ? '' : (isNaN(Number(row.value)) ? row.value : String(row.value).replace('.', ','));
+      this.editValue = row.valueMasked || row.value === null || row.value === undefined ? '' : (isNaN(Number(row.value)) ? row.value : String(row.value).replace('.', ','));
       this.$emit('select', row);
       this.$nextTick(() => {
         const ref = this.$refs['edit-' + row.orderTestId];

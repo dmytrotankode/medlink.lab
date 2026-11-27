@@ -56,6 +56,8 @@ export default [
       lab('quality-control', 'lab-qc', 'Контроль якості (ВКЯ)', () => import('pages/laboratory/qc/QualityControl.vue')),
       lab('calibration', 'lab-calibration', 'Калібрування приладів', () => import('pages/laboratory/qc/CalibrationJournal.vue')),
       lab('quality', 'lab-quality', 'Якість і персонал', () => import('pages/laboratory/quality/QualityRegistryPage.vue')),
+      lab('nonconformities', 'lab-nonconformities', 'Журнал невідповідностей', () => import('pages/laboratory/quality/NonconformityJournalPage.vue')),
+      lab('result-access', 'lab-result-access', 'Журнал доступу до результатів', () => import('pages/laboratory/quality/ResultAccessLogPage.vue')),
       lab('biobank', 'lab-biobank', 'Біобанк та кріо-архів', () => import('pages/laboratory/BiobankArchive.vue')),
       lab('reagents', 'lab-reagents', 'Склад реагентів', () => import('pages/laboratory/ReagentInventory.vue')),
       lab('microbiology', 'lab-microbiology', 'Мікробіологія', () => import('pages/laboratory/microbiology/MicrobiologyCultures.vue')),
