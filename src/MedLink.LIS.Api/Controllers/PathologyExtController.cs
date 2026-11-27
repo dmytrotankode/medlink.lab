@@ -1,6 +1,7 @@
 using Core.Security;
 using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
+using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,6 +24,26 @@ public sealed class PathologyExtController : LisControllerBase
     [HttpGet("pathology/cases/{id}/wsi")]
     [OperationRight(nameof(ApplicationOperations.PathologyJournalRead))]
     public async Task<IActionResult> CaseWsi(string id) => Ok(await _svc.CaseWsiAsync(id));
+
+    /// <summary>Файл зображення скельця, що зберігається в ЛІС (FR-PAT-028): multipart/form-data, поле file, до 20 МБ.</summary>
+    [HttpPost("pathology/slides/{id}/wsi/image")]
+    [OperationRight(nameof(ApplicationOperations.PathologyWsiAttach))]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(21_000_000)]
+    public async Task<IActionResult> UploadImage(string id, IFormFile? file)
+    {
+        if (file == null || file.Length == 0) throw ValidationException.Field("file", "Файл не передано (поле form-data «file») або він порожній");
+        await using var s = file.OpenReadStream();
+        return StatusCode(201, await _svc.UploadImageAsync(id, s, file.FileName, file.ContentType));
+    }
+
+    [HttpGet("pathology/slides/{id}/wsi/image")]
+    [OperationRight(nameof(ApplicationOperations.PathologyJournalRead))]
+    public async Task<IActionResult> Image(string id) { var a = await _svc.ImageAsync(id); return File(a.Content, a.ContentType, a.FileName); }
+
+    [HttpDelete("pathology/slides/{id}/wsi/image")]
+    [OperationRight(nameof(ApplicationOperations.PathologyWsiDetach))]
+    public async Task<IActionResult> DeleteImage(string id) => Ok(await _svc.DeleteImageAsync(id));
 
     [HttpPost("pathology/slides/{id}/control")]
     [OperationRight(nameof(ApplicationOperations.PathologyIhcControlSet))]

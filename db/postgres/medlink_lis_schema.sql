@@ -1669,6 +1669,31 @@ CREATE TABLE IF NOT EXISTS lab_partner_access (
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_partner_access_key_hash ON lab_partner_access (key_hash);
 CREATE INDEX IF NOT EXISTS ix_lab_partner_access_tenant_id_kind_subject_id ON lab_partner_access (tenant_id, kind, subject_id);
 
+-- [ЛІС] lab_path_archive_task (LabPathArchiveTask)
+CREATE TABLE IF NOT EXISTS lab_path_archive_task (
+    id uuid NOT NULL,
+    assignee_role varchar(16) NOT NULL,
+    block_id uuid NOT NULL,
+    close_note varchar(512),
+    closed_at timestamp without time zone,
+    closed_by_id uuid,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    due_back timestamp without time zone,
+    issue_id uuid NOT NULL,
+    kind varchar(32) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    text varchar(512) NOT NULL,
+    CONSTRAINT pk_lab_path_archive_task PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_path_archive_task_tenant_id_status ON lab_path_archive_task (tenant_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_path_archive_task_tenant_id_issue_id_kind ON lab_path_archive_task (tenant_id, issue_id, kind);
+
 -- [ЛІС] lab_path_block (LabPathBlock)
 CREATE TABLE IF NOT EXISTS lab_path_block (
     id uuid NOT NULL,
@@ -2064,6 +2089,8 @@ CREATE TABLE IF NOT EXISTS lab_path_slide (
     modified_on timestamp without time zone,
     order_id uuid NOT NULL,
     ordered_from varchar(8),
+    reagent_expiry timestamp without time zone,
+    reagent_lot_id uuid,
     record_state integer NOT NULL DEFAULT 2,
     replaces_slide_id uuid,
     stain_method varchar(128) NOT NULL,
@@ -2072,6 +2099,7 @@ CREATE TABLE IF NOT EXISTS lab_path_slide (
     wsi_attached_at timestamp without time zone,
     wsi_attached_by_id uuid,
     wsi_format varchar(16),
+    wsi_image_id uuid,
     wsi_magnification integer,
     wsi_note varchar(256),
     wsi_scanned_at timestamp without time zone,

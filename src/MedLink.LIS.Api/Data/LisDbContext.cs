@@ -231,6 +231,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabPathIhcResult> PathIhcResults => Set<LabPathIhcResult>();
     public DbSet<LabPathCitoNotice> PathCitoNotices => Set<LabPathCitoNotice>();
     public DbSet<LabPathIssue> PathIssues => Set<LabPathIssue>();
+    public DbSet<LabPathArchiveTask> PathArchiveTasks => Set<LabPathArchiveTask>();
     public DbSet<LabPathDispatch> PathDispatches => Set<LabPathDispatch>();
     public DbSet<LabPathSendOut> PathSendOuts => Set<LabPathSendOut>();
     public DbSet<LabPathDevice> PathDevices => Set<LabPathDevice>();
@@ -473,6 +474,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabPathIhcResult>().HasIndex(i => new { i.TenantId, i.ReportId });
         mb.Entity<LabPathCitoNotice>().HasIndex(n => n.OrderId);
         mb.Entity<LabPathIssue>().HasIndex(i => new { i.BlockId, i.ReturnedAt });
+        mb.Entity<LabPathArchiveTask>().HasIndex(t => new { t.TenantId, t.IssueId, t.Kind }).IsUnique();
+        mb.Entity<LabPathArchiveTask>().HasIndex(t => new { t.TenantId, t.Status });
         mb.Entity<LabPathSendOut>().HasIndex(x => new { x.BlockId, x.Status });
         mb.Entity<LabPathSendOut>().HasIndex(x => x.OrderId);
         mb.Entity<LabPathSendOut>().HasIndex(x => new { x.TenantId, x.PerformerId });

@@ -524,6 +524,22 @@ const labApi = {
   pathSendOut: (blockId, body) => data(http.post(`/pathology/blocks/${blockId}/send-out`, body)),
   pathSendOutReturn: (id, body) => data(http.post(`/pathology/send-outs/${id}/return`, body)),
   pathSendOutCancel: id => data(http.post(`/pathology/send-outs/${id}/cancel`, {})),
+  // відповідь направника, етикетки, списання реагентів, задачі архіву, МКХ-О, файл зображення скельця
+  pathQueryAnswer: (id, text, author) => data(http.post(`/pathology/incoming/${id}/query-answer`, { text, author })),
+  pathLabelsUrl: (id, what = 'all', size) => absoluteUrl(`/pathology/cases/${id}/labels.pdf?${new URLSearchParams(clean({ what, size })).toString()}`),
+  pathReagentLots: code => data(http.get('/pathology/reagent-lots', { params: clean({ code }) })),
+  pathSlideReagent: (slideId, lotId) => data(http.post(`/pathology/slides/${slideId}/reagent`, { lotId })),
+  pathArchiveTasks: status => data(http.get('/pathology/archive/tasks', { params: clean({ status }) })),
+  pathCloseArchiveTask: (id, note) => data(http.post(`/pathology/archive/tasks/${id}/close`, { note })),
+  pathSaveIcdo: body => data(http.put('/pathology/icdo', body)),
+  pathDeleteIcdo: (axis, code) => data(http.delete(`/pathology/icdo/${axis}/${encodeURIComponent(code)}`)),
+  pathWsiImageUpload: (slideId, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return data(http.post(`/pathology/slides/${slideId}/wsi/image`, form, { headers: { 'Content-Type': 'multipart/form-data' } }));
+  },
+  pathWsiImageUrl: slideId => absoluteUrl(`/pathology/slides/${slideId}/wsi/image`),
+  pathWsiImageDelete: slideId => data(http.delete(`/pathology/slides/${slideId}/wsi/image`)),
   getClients: () => data(http.get('/clients')),
   workSummary: params => data(http.get('/work/summary', { params: clean(params) })),
   workByAnalyzer: (id, params) => data(http.get(`/work/by-analyzer/${id}`, { params: clean(params) })),

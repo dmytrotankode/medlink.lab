@@ -19,6 +19,12 @@
         </div>
       </div>
     </div>
+    <div v-if="!cito && queues.length" class="row items-center q-gutter-xs q-mb-xs" data-testid="stageQueues" data-guide-id="pathjournal-queues">
+      <span class="text-caption text-grey-7">Черги етапів:</span>
+      <q-chip v-for="sq in queues" :key="sq.stage" dense square outline :color="sq.overdue ? 'negative' : 'primary'" :data-testid="`queue-${sq.stage}`">
+        {{ sq.label }}: {{ sq.count }}<template v-if="sq.cito"> · терміново {{ sq.cito }}</template><template v-if="sq.overdue"> · прострочено {{ sq.overdue }}</template>
+      </q-chip>
+    </div>
     <div v-if="!cito" class="text-caption text-grey-7 q-mb-md">Лічильники плиток — за весь період, пошук і джерело на них не впливають.</div>
 
     <div v-if="cyto && an" class="row q-col-gutter-sm q-mb-md" data-testid="cytoAnalytics">
@@ -108,6 +114,7 @@ export default {
         { name: 'sla', label: this.cito ? 'Від надходження' : 'Строк', field: r => r.slaDueAt, align: 'left', sortable: true }
       ];
     },
+    queues () { return ((this.data && this.data.queues) || []).filter(x => x.count > 0); },
     filtered () { return this.stage !== 'all' || !!this.src || !!(this.q && this.q.trim()); },
     cito () { return !!this.$route.meta.cito; },
     cyto () { return this.$route.meta.group === 'cyto'; },

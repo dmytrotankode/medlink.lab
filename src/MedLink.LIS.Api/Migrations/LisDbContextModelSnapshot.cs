@@ -8105,6 +8105,114 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_partner_access");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabPathArchiveTask", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AssigneeRole")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("assignee_role");
+
+                    b.Property<string>("BlockId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("block_id");
+
+                    b.Property<string>("CloseNote")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("close_note");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("ClosedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("closed_by_id");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<DateTime?>("DueBack")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("due_back");
+
+                    b.Property<string>("IssueId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("issue_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("order_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_path_archive_task");
+
+                    b.HasIndex("TenantId", "Status")
+                        .HasDatabaseName("ix_lab_path_archive_task_tenant_id_status");
+
+                    b.HasIndex("TenantId", "IssueId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lab_path_archive_task_tenant_id_issue_id_kind");
+
+                    b.ToTable("lab_path_archive_task");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabPathBlock", b =>
                 {
                     b.Property<string>("Id")
@@ -9743,6 +9851,15 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("ordered_from");
 
+                    b.Property<DateTime?>("ReagentExpiry")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("reagent_expiry");
+
+                    b.Property<string>("ReagentLotId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reagent_lot_id");
+
                     b.Property<int>("RecordState")
                         .HasColumnType("integer")
                         .HasColumnName("record_state");
@@ -9781,6 +9898,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("wsi_format");
+
+                    b.Property<string>("WsiImageId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("wsi_image_id");
 
                     b.Property<int?>("WsiMagnification")
                         .HasColumnType("integer")

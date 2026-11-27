@@ -242,6 +242,10 @@ public sealed class Form014
     public bool IsCytology { get; set; }
     public Dictionary<string, string> Side1 { get; set; } = new();
     public Dictionary<string, string> Side2 { get; set; } = new();
+    /// <summary>Джерело даних кожного поля для режиму «Підсвітити автозаповнення» (FR-PAT-083).</summary>
+    public Dictionary<string, string> Sources { get; set; } = new();
+    /// <summary>Поля п. 17/18, текст яких переноситься на сторінку «Продовження п. 17/18» (FR-PAT-082).</summary>
+    public List<string> Continuation { get; set; } = new();
 }
 
 public static class PathLimits
@@ -249,7 +253,7 @@ public static class PathLimits
     public const int MaxMethodsPerBlock = 5;
 }
 
-public sealed class PathologyService
+public sealed partial class PathologyService
 {
     public static readonly string[] PathologistRoles = { LabRoles.Pathologist };
     public static readonly string[] HistotechRoles = { LabRoles.Admin, LabRoles.Histotechnician };
@@ -547,6 +551,7 @@ public sealed class PathologyService
         }
         else if (o.PathologyKind == PathKinds.Cito) r.Price = (await PricesAsync()).Cito;
         MisReferralService.EmitFor(_db, o, MisEvents.Received, new { o.CaseNo, o.OrderNumber, slaDueAt = o.SlaDueAt, kind = o.PathologyKind, price = r.Price });
+        MirrorToSimplex(o, r, settings, type);
         _audit.Log("PATH_ACCEPT", "lab_order", o.Id, null, new { o.CaseNo, containers = objects.Count, o.SlaDueAt, r.Price });
         await _db.SaveChangesAsync();
         return await CaseAsync(o.Id);
@@ -624,12 +629,13 @@ public sealed class PathologyService
         return new
         {
             tiles, total = all.Count, inWork = all.Count(r => r.Stage != PathStages.Signed), overdue = all.Count(Overdue), cito = all.Count(r => r.Order!.IsUrgentCito && r.Stage != PathStages.Signed),
-            lab = all.Count(r => PathStages.Lab.Contains(r.Stage)), incoming, items
+            lab = all.Count(r => PathStages.Lab.Contains(r.Stage)), incoming, queues = StageQueues(all, Overdue), items
         };
     }
 
     public async Task<object> SummaryAsync()
     {
+        if (await SweepOverdueReturnsAsync() > 0) await _db.SaveChangesAsync();
         var now = DateTime.UtcNow;
         var active = _db.PathReferrals.Where(r => r.IntakeStatus == PathIntake.Accepted && r.Stage != PathStages.Signed);
         return new
@@ -638,7 +644,8 @@ public sealed class PathologyService
             inWork = await active.CountAsync(),
             cito = await active.CountAsync(r => r.Order!.IsUrgentCito) + await _db.PathReferrals.CountAsync(r => r.IntakeStatus == PathIntake.Incoming && r.Order!.IsUrgentCito),
             overdue = await active.CountAsync(r => r.Order!.SlaDueAt < now && !(r.Order.IsUrgentCito && r.CitoNotifiedAt != null && r.CitoNotifiedAt <= r.Order.SlaDueAt)),
-            issued = await _db.PathBlocks.CountAsync(b => b.Status == "ISSUED")
+            issued = await _db.PathBlocks.CountAsync(b => b.Status == "ISSUED"),
+            archiveTasks = await _db.PathArchiveTasks.CountAsync(t => t.Status == PathArchiveTaskStatuses.Open)
         };
     }
 
@@ -703,7 +710,7 @@ public sealed class PathologyService
                 {
                     b.Id, b.Code, b.Pieces, b.IsExternal, b.Barcode, b.StorageLocation, b.RoomId, b.Status, b.Stage, stageLabel = b.Stage == null ? null : PathStages.Label(b.Stage), b.Track, trackLabel = PathTracks.Label(b.Track),
                     issue = issues.Where(i => i.BlockId == b.Id && i.ReturnedAt == null).Select(i => new { i.Recipient, i.Purpose, i.IssuedAt, i.DueBack }).FirstOrDefault(),
-                    slides = b.Slides.OrderBy(s => s.CreatedOn).ThenBy(s => s.Code).Select(s => new { s.Id, s.Code, s.StainMethod, s.IsIhc, s.Marker, s.Status, s.Barcode, s.IsExternal, s.OrderedFrom, s.CoveredAt, s.DisposedAt, s.DisposeReason, s.ReplacesSlideId, wsi = s.WsiUrl == null ? null : new { url = s.WsiUrl, format = s.WsiFormat, scanner = s.WsiScanner, magnification = s.WsiMagnification, scannedAt = s.WsiScannedAt, attachedAt = s.WsiAttachedAt, note = s.WsiNote }, s.ControlResult })
+                    slides = b.Slides.OrderBy(s => s.CreatedOn).ThenBy(s => s.Code).Select(s => new { s.Id, s.Code, s.StainMethod, s.IsIhc, s.Marker, s.Status, s.Barcode, s.IsExternal, s.OrderedFrom, s.CoveredAt, s.DisposedAt, s.DisposeReason, s.ReplacesSlideId, s.WsiImageId, reagent = s.ReagentLotId == null ? null : new { lotId = s.ReagentLotId, lot = s.AntibodyLot, expiry = s.ReagentExpiry }, wsi = s.WsiUrl == null ? null : new { url = s.WsiUrl, format = s.WsiFormat, scanner = s.WsiScanner, magnification = s.WsiMagnification, scannedAt = s.WsiScannedAt, attachedAt = s.WsiAttachedAt, note = s.WsiNote }, s.ControlResult })
                 })
             }),
             totals = new { pieces = blocks.Sum(b => b.Pieces), blocks = blocks.Count, slides = slides.Count, stains = slides.Select(s => s.StainMethod).Distinct().ToList() },
@@ -1312,7 +1319,7 @@ public sealed class PathologyService
         var b = await _db.PathBlocks.FirstOrDefaultAsync(x => x.Id == blockId || x.Barcode == blockId) ?? throw NotFoundException.For("Блок", blockId);
         if (b.Status != "ISSUED") throw new ConflictException($"Блок {b.Code} не видавався");
         var issue = await _db.PathIssues.Where(i => i.BlockId == b.Id && i.ReturnedAt == null).OrderByDescending(i => i.IssuedAt).FirstOrDefaultAsync();
-        if (issue != null) issue.ReturnedAt = DateTime.UtcNow;
+        if (issue != null) { issue.ReturnedAt = DateTime.UtcNow; await CloseTaskOnReturnAsync(issue.Id); }
         b.Status = "ARCHIVED";
         _audit.Log("PATH_BLOCK_RETURN", "lab_path_block", b.Id, null, new { b.Code });
         await _db.SaveChangesAsync();
@@ -1566,7 +1573,7 @@ public sealed class PathologyService
         string Join(string sep, params string?[] parts) => string.Join(sep, parts.Where(p => !string.IsNullOrWhiteSpace(p)));
         var lastSigned = reports.LastOrDefault();
         var cyto = o.PathologyKind == PathKinds.Cyto;
-        return new Form014
+        var form = new Form014
         {
             Signed = signed,
             IsCytology = cyto,
@@ -1598,6 +1605,8 @@ public sealed class PathologyService
                 ["Лаборант"] = signed ? lastLab ?? "" : ""
             }
         };
+        FillForm014Sources(form, r, cyto);
+        return form;
     }
 
     private static string? Snapshot(LabPathReferral r, string key)
@@ -1638,7 +1647,13 @@ public sealed class PathologyService
                 page.Footer().AlignRight().Text(x => { x.Span("MedLink ЛІС · Патоморфологія · сторінка "); x.CurrentPageNumber(); });
             });
             if (want.Contains("1")) Side("Сторона 1 (заповнює заклад, що направляє; дані з МІС)", f.Side1);
-            if (want.Contains("2")) Side(f.IsCytology ? "Сторона 2 (заповнює цитологічна лабораторія)" : "Сторона 2 (заповнює патологоанатомічне відділення)", f.Side2);
+            if (want.Contains("2"))
+            {
+                // FR-PAT-082: на стороні 2 — початок довгого тексту, повний текст — на сторінці «Продовження п. 17/18»
+                var side2 = f.Side2.ToDictionary(kv => kv.Key, kv => f.Continuation.Contains(kv.Key) ? InlinePart(kv.Value) : kv.Value);
+                Side(f.IsCytology ? "Сторона 2 (заповнює цитологічна лабораторія)" : "Сторона 2 (заповнює патологоанатомічне відділення)", side2);
+                if (f.Continuation.Count > 0) Side("Продовження п. 17/18", f.Continuation.ToDictionary(k => k, k => f.Side2[k]));
+            }
         }).GeneratePdf();
     }
 }

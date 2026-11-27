@@ -1,7 +1,8 @@
 <template>
   <div class="medlink-card q-pa-md" data-testid="pathExtPanel">
     <div data-guide-id="pathext-wsi" class="text-weight-bold q-mb-xs">Цифрові скельця (WSI)</div>
-    <div class="text-caption text-grey-7 q-mb-sm">Зображення зберігається у вашому сховищі або переглядачі; тут фіксуються посилання та метадані сканування.</div>
+    <div class="text-caption text-grey-7 q-mb-sm">Повне цифрове скельце зберігається у сховищі сканера або переглядачі — тут фіксуються посилання та метадані. Знімок або файл скельця (JPEG, PNG, TIFF, WebP, DICOM до 20 МБ) можна завантажити в ЛІС: він зберігається з контрольною сумою SHA-256.</div>
+    <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/tiff,image/webp,application/dicom,.svs,.ndpi,.mrxs,.dcm" class="hidden" data-testid="wsiFileInput" @change="onImagePicked">
     <q-markup-table dense flat bordered class="q-mb-md">
       <thead><tr><th class="text-left">Скельце</th><th class="text-left">Методика</th><th class="text-left">Цифрове зображення</th><th class="text-left">Контроль ІГХ</th><th class="text-left">Дії</th></tr></thead>
       <tbody>
@@ -13,7 +14,8 @@
               <a data-guide-id="pathext-wsi-open" :href="s.wsi.url" target="_blank" rel="noopener noreferrer" :data-testid="`wsiOpen-${s.code}`"><q-icon name="open_in_new" size="xs" /> Відкрити у переглядачі</a>
               <div class="text-caption text-grey-7">{{ [s.wsi.format, s.wsi.magnification ? s.wsi.magnification + '×' : null, s.wsi.scanner].filter(Boolean).join(' · ') }}<span v-if="s.wsi.scannedAt"> · {{ s.wsi.scannedAt | datetime }}</span></div>
             </template>
-            <span v-else class="text-grey-6">—</span>
+            <span v-else-if="!s.wsiImageId" class="text-grey-6">—</span>
+            <div v-if="s.wsiImageId" class="text-caption" :data-testid="`wsiImage-${s.code}`"><q-icon name="image" size="xs" /> <a :href="$api.pathWsiImageUrl(s.id)" target="_blank" rel="noopener noreferrer">Файл зображення в ЛІС</a></div>
           </td>
           <td>
             <template v-if="s.isIhc">
@@ -27,6 +29,8 @@
           <td>
             <q-btn data-guide-id="pathext-wsi-edit" flat dense no-caps size="sm" color="primary" icon="link" :label="s.wsi ? 'Змінити' : 'Прикріпити'" :disable="!canAttach || s.status === 'DISPOSED'" :data-testid="`wsiEdit-${s.code}`" @click="openWsi(s)"><q-tooltip v-if="!canAttach">{{ noRight('Патоморфологія: Прикріпити цифрове скельце') }}</q-tooltip></q-btn>
             <q-btn v-if="s.wsi" flat dense no-caps size="sm" color="negative" icon="link_off" label="Відкріпити" :disable="!canDetach" :data-testid="`wsiRemove-${s.code}`" @click="removeWsi(s)" />
+            <q-btn data-guide-id="pathext-wsi-upload" flat dense no-caps size="sm" color="primary" icon="upload_file" :label="s.wsiImageId ? 'Замінити файл' : 'Завантажити файл'" :disable="!canAttach || s.status === 'DISPOSED'" :data-testid="`wsiUpload-${s.code}`" @click="pickImage(s)" />
+            <q-btn v-if="s.wsiImageId" flat dense no-caps size="sm" color="negative" icon="delete" label="Видалити файл" :disable="!canDetach" :data-testid="`wsiImageDelete-${s.code}`" @click="removeImage(s)" />
           </td>
         </tr>
         <tr v-if="!slides.length"><td colspan="5" class="text-grey-6">Скелець немає</td></tr>
@@ -138,7 +142,7 @@ export default {
   data () {
     return {
       sendOuts: [], performers: [], history: [], historyBlock: null,
-      wsiOpen: false, wsi: { slide: null, url: '', format: null, magnification: null, scanner: '', note: '' },
+      imageSlide: null, wsiOpen: false, wsi: { slide: null, url: '', format: null, magnification: null, scanner: '', note: '' },
       sendOpen: false, send: { block: null, performerId: null, purpose: '', externalNumber: '', note: '' },
       returnOpen: false, ret: { target: null, resultText: '', changesDiagnosis: false, reason: '' },
       disc: { level: null, note: '' },
@@ -183,6 +187,16 @@ export default {
       const w = this.wsi;
       const r = await this.callApi(() => this.$api.pathWsiAttach(w.slide.id, { url: w.url.trim(), format: w.format, magnification: w.magnification || null, scanner: w.scanner || null, note: w.note || null }), { success: 'Цифрове скельце прикріплено' });
       if (r) { this.wsiOpen = false; this.$emit('changed'); }
+    },
+    pickImage (s) { this.imageSlide = s; this.$refs.imageInput.value = ''; this.$refs.imageInput.click(); },
+    async onImagePicked (e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !this.imageSlide) return;
+      if (await this.callApi(() => this.$api.pathWsiImageUpload(this.imageSlide.id, file), { success: `Файл «${file.name}» збережено в ЛІС` })) this.$emit('changed');
+    },
+    removeImage (s) {
+      this.$q.dialog({ title: 'Видалити файл зображення?', message: `Файл зображення скельця ${s.code} буде видалено з ЛІС.`, cancel: { label: 'Скасувати', flat: true }, ok: { label: 'Видалити', color: 'negative' }, persistent: true })
+        .onOk(async () => { if (await this.callApi(() => this.$api.pathWsiImageDelete(s.id), { success: 'Файл видалено' })) this.$emit('changed'); });
     },
     removeWsi (s) {
       this.$q.dialog({ title: 'Відкріпити цифрове скельце?', message: `Посилання на зображення скельця ${s.code} буде видалено з картки.`, cancel: { label: 'Скасувати', flat: true }, ok: { label: 'Відкріпити', color: 'negative' }, persistent: true })

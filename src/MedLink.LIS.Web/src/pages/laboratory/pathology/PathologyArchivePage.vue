@@ -8,6 +8,34 @@
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
 
+    <div v-if="tasks.length" class="medlink-card q-pa-sm q-mb-md" data-testid="archiveTasks" data-guide-id="patharchive-tasks">
+      <div class="text-subtitle2 text-negative q-mb-xs"><q-icon name="assignment_late" /> Задачі завідувачу: прострочене повернення ({{ tasks.length }})</div>
+      <q-list dense separator>
+        <q-item v-for="t in tasks" :key="t.id" :data-testid="`task-${t.caseNo}`">
+          <q-item-section>
+            <q-item-label>{{ t.text }}</q-item-label>
+            <q-item-label caption><router-link :to="{ name: 'lab-path-case', params: { id: t.caseId } }">{{ t.caseNo }}</router-link> · {{ t.patient }}</q-item-label>
+          </q-item-section>
+          <q-item-section side>
+            <q-btn flat dense no-caps color="primary" icon="task_alt" label="Закрити задачу" :disable="!canCloseTask" :data-testid="`taskCloseBtn-${t.caseNo}`" @click="openTask(t)"><q-tooltip v-if="!canCloseTask">{{ noRight('Патоморфологія: Закрити задачу завідувача архіву') }}</q-tooltip></q-btn>
+          </q-item-section>
+        </q-item>
+      </q-list>
+    </div>
+    <q-dialog v-model="taskOpen">
+      <q-card style="min-width: 440px">
+        <q-card-section class="text-h6">Закрити задачу</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <div class="text-caption">{{ taskRow && taskRow.text }}</div>
+          <q-input v-model="taskNote" dense outlined autofocus type="textarea" autogrow label="Вжиті заходи *" data-testid="taskNote" />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Закрити" :disable="!taskNote.trim()" data-testid="taskClose" @click="closeTask" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <div class="medlink-card">
       <q-table data-guide-id="patharchive-table" :data="rows" :columns="columns" row-key="id" flat dense class="archive-table" :pagination="{ rowsPerPage: 50 }" :loading="loading" no-data-label="Блоків в архіві немає" data-testid="archiveTable"
         :row-class="r => r.issue && r.issue.overdue ? 'bg-red-1' : ''">
@@ -79,7 +107,7 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      rows: [], q: '', status: 'all', issueOpen: false, issueRow: null, issue: {}, rooms: [], placeOpen: false, placeRow: null, place: {},
+      rows: [], tasks: [], taskOpen: false, taskRow: null, taskNote: '', q: '', status: 'all', issueOpen: false, issueRow: null, issue: {}, rooms: [], placeOpen: false, placeRow: null, place: {},
       purposes: ['Консультація', 'Друга думка', 'Молекулярне дослідження', 'Клінічне дослідження'],
       columns: [
         { name: 'caseNo', label: '№ справи', field: 'caseNo', align: 'left', sortable: true },
@@ -98,6 +126,7 @@ export default {
     canIssue () { return this.can('PathologyBlockIssue'); },
     canReturn () { return this.can('PathologyBlockReturn'); },
     canPlace () { return this.can('PathologyBlockStorageSet'); },
+    canCloseTask () { return this.can('PathologyArchiveTaskClose'); },
     roomOptions () { return this.rooms.map(r => ({ label: r.name, value: r.id })); },
     issueValid () { return !!(this.issue.recipient && this.issue.recipient.trim() && this.issue.purpose && (this.issue.scope !== 'INTERNAL' || (this.issue.recipientUnit && this.issue.recipientUnit.trim()))); }
   },
@@ -108,6 +137,11 @@ export default {
     async load () {
       const r = await this.callApi(() => this.$api.pathArchive({ q: this.q, status: this.status }));
       if (r) this.rows = r;
+      this.tasks = (await this.$api.pathArchiveTasks().catch(() => [])) || [];
+    },
+    openTask (t) { this.taskRow = t; this.taskNote = ''; this.taskOpen = true; },
+    async closeTask () {
+      if (await this.callApi(() => this.$api.pathCloseArchiveTask(this.taskRow.id, this.taskNote.trim()), { success: 'Задачу закрито' })) { this.taskOpen = false; await this.load(); }
     },
     openIssue (row) {
       const due = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);

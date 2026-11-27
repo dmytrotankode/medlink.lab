@@ -1088,6 +1088,21 @@ public static class ApplicationOperations
     [Display(Name = "Патоморфологія: Зберегти пристрій обробки", Description = "Патоморфологія: Зберегти пристрій обробки")]
     public static readonly string PathologyDeviceEdit = "Патоморфологія: Зберегти пристрій обробки";
 
+    [Display(Name = "Патоморфологія: Записати відповідь направника на запит", Description = "Патоморфологія: Записати відповідь направника на запит (FR-PAT-002)")]
+    public static readonly string PathologyQueryAnswer = "Патоморфологія: Записати відповідь направника на запит";
+
+    [Display(Name = "Патоморфологія: Друк етикеток справи", Description = "Патоморфологія: Друк етикеток контейнерів, касет і скелець (FR-PAT-006)")]
+    public static readonly string PathologyLabelsPrint = "Патоморфологія: Друк етикеток справи";
+
+    [Display(Name = "Патоморфологія: Закрити задачу завідувача архіву", Description = "Патоморфологія: Закрити задачу завідувача за простроченим поверненням блока (FR-PAT-072)")]
+    public static readonly string PathologyArchiveTaskClose = "Патоморфологія: Закрити задачу завідувача архіву";
+
+    [Display(Name = "Патоморфологія: Списати антитіло або реагент на скельце", Description = "Патоморфологія: Списати антитіло або реагент зі складу на скельце з лотом і строком придатності (FR-PAT-027)")]
+    public static readonly string PathologyReagentWriteOff = "Патоморфологія: Списати антитіло або реагент на скельце";
+
+    [Display(Name = "Патоморфологія: Ведення довідника МКХ-О", Description = "Патоморфологія: Додати, змінити або видалити код МКХ-О (FR-PAT-101)")]
+    public static readonly string PathologyIcdoEdit = "Патоморфологія: Ведення довідника МКХ-О";
+
     [Display(Name = "Перегляд і відтворення інструкцій", Description = "Перегляд і відтворення інструкцій")]
     public static readonly string GuideRead = "Перегляд і відтворення інструкцій";
 

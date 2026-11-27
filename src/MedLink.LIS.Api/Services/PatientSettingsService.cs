@@ -165,6 +165,8 @@ public sealed class LabSettingsRequest
     public bool? BloodGroupJournalOnlyVerified { get; set; }
     public string? RhTestCodes { get; set; }
     public string? PathDoubleSignTypes { get; set; }
+    /// <summary>Перехідний період SMED-8714: дзеркалити прийняту справу візитом у кабінеті SimplexMED (FR-PAT-009).</summary>
+    public bool? PathologyMirrorToSimplexCabinet { get; set; }
 }
 
 public sealed class NumeratorRequest
@@ -243,6 +245,7 @@ public sealed class SettingsService
         if (req.RequireCollectChecklist.HasValue) s.RequireCollectChecklist = req.RequireCollectChecklist.Value;
         if (req.RequireTwoPatientIdentifiers.HasValue) s.RequireTwoPatientIdentifiers = req.RequireTwoPatientIdentifiers.Value;
         if (req.RequireTransferConsent.HasValue) s.RequireTransferConsent = req.RequireTransferConsent.Value;
+        if (req.PathologyMirrorToSimplexCabinet.HasValue) s.PathologyMirrorToSimplexCabinet = req.PathologyMirrorToSimplexCabinet.Value;
         if (req.DuplicateOrderWindowHours.HasValue)
         {
             if (req.DuplicateOrderWindowHours.Value is < 0 or > 24 * 90) throw ValidationException.Field("duplicateOrderWindowHours", "Вікно дублікатів: 0 (вимкнено) … 2160 год");

@@ -90,6 +90,9 @@
           <div class="row q-gutter-sm justify-end items-center">
             <span v-if="!canIntake" class="text-caption text-grey-7">{{ noRightHint }}</span>
             <q-btn data-guide-id="pathintake-query" flat color="grey-8" icon="help_outline" label="Запит направнику" :disable="!canQuery" @click="queryOpen = true" />
+            <q-btn data-guide-id="pathintake-query-answer" flat color="grey-8" icon="reply" label="Відповідь направника" data-testid="queryAnswerBtn" :disable="!canAnswer" @click="answerOpen = true">
+              <q-tooltip v-if="!canAnswer">{{ noRight('Патоморфологія: Записати відповідь направника на запит') }}</q-tooltip>
+            </q-btn>
             <q-btn outline color="negative" icon="block" label="Відмовити" data-testid="rejectBtn" :disable="!canReject" @click="rejectOpen = true" />
             <span>
               <q-btn unelevated color="primary" icon="assignment_turned_in" label="Прийняти й присвоїти №" data-testid="acceptBtn" :disable="!canAccept" @click="accept" />
@@ -115,6 +118,20 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+    <q-dialog v-model="answerOpen">
+      <q-card style="min-width: 460px">
+        <q-card-section class="text-h6">Відповідь направника: {{ currentTitle }}</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <q-input v-model="answerText" dense outlined type="textarea" autogrow autofocus label="Що відповів лікар *" data-testid="answerText" />
+          <q-input v-model="answerAuthor" dense outlined label="Хто відповів" :placeholder="current && current.doctor" />
+          <div class="text-caption text-grey-7">Відповідь потрапляє в події справи; в МІС вона не надсилається (вхідна подія). Записати можна лише після запиту направнику.</div>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Скасувати" v-close-popup />
+          <q-btn unelevated color="primary" label="Записати відповідь" :disable="!answerText.trim()" data-testid="answerSave" @click="doAnswer" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
     <q-dialog v-model="queryOpen">
       <q-card style="min-width: 460px">
         <q-card-section class="text-h6">Запит направнику: {{ currentTitle }}</q-card-section>
@@ -136,7 +153,7 @@ export default {
   name: 'PathologyIntakePage',
   mixins: [apiMixin],
   data () {
-    return { kindFilter: this.$route.query.kind === 'cyto' ? 'cyto' : 'all', list: [], current: null, scanned: {}, scan: '', reasons: [], rejectOpen: false, reject: { reason: null, comment: '' }, queryOpen: false, queryText: '' };
+    return { kindFilter: this.$route.query.kind === 'cyto' ? 'cyto' : 'all', list: [], current: null, scanned: {}, scan: '', reasons: [], rejectOpen: false, reject: { reason: null, comment: '' }, queryOpen: false, queryText: '', answerOpen: false, answerText: '', answerAuthor: '' };
   },
   computed: {
     rights () { return this.$store.state.context.rights; },
@@ -147,6 +164,7 @@ export default {
     canIntake () { return this.can('PathologyIntakeAccept'); },
     canReject () { return this.can('PathologyIntakeReject'); },
     canQuery () { return this.can('PathologyIntakeQuery'); },
+    canAnswer () { return this.can('PathologyQueryAnswer'); },
     noRightHint () { return 'Немає права «Патоморфологія: Прийняти матеріал»'; },
     facility () { return this.ref.form014 && this.ref.form014.facility; },
     scannedCount () { return this.current ? this.current.objects.filter(o => this.scanned[o.barcode]).length : 0; },
@@ -168,6 +186,7 @@ export default {
   },
   methods: {
     can (operation) { return getOperationAccessLevel(this.rights, operation) > 0; },
+    noRight (name) { return `Немає права «${name}»`; },
     kindText (s) { return String(s || '').replace(/\s*\(\s*cito\s*\)/i, ''); },
     sourceIcon (s) { return { INPATIENT: 'fas fa-procedures', POLYCLINIC: 'fas fa-clinic-medical', EHEALTH: 'fas fa-globe', PARTNER: 'fas fa-handshake' }[s] || 'description'; },
     async load () {
@@ -201,6 +220,10 @@ export default {
     async doReject () {
       const r = await this.callApi(() => this.$api.pathReject(this.current.id, this.reject), { success: 'Відмову зафіксовано, направника повідомлено' });
       if (r) { this.rejectOpen = false; this.reject = { reason: null, comment: '' }; this.current = null; await this.load(); }
+    },
+    async doAnswer () {
+      const r = await this.callApi(() => this.$api.pathQueryAnswer(this.current.id, this.answerText.trim(), this.answerAuthor.trim() || undefined), { success: 'Відповідь направника записано' });
+      if (r) { this.answerOpen = false; this.answerText = ''; this.answerAuthor = ''; }
     },
     async doQuery () {
       const r = await this.callApi(() => this.$api.pathQuery(this.current.id, this.queryText), { success: 'Запит надіслано направнику' });

@@ -207,6 +207,10 @@
                       <q-btn data-guide-id="pathcase-slide-cover" flat dense no-caps size="sm" color="teal-7" icon="layers" label="Покрити" :disable="!canScan || !slideStained(s)" :data-testid="`cover-${s.code}`" @click="coverSlide(s)" />
                       <q-tooltip>{{ !canScan ? noRight('Патоморфологія: Етап обробки за штрихкодом') : slideStained(s) ? 'Покрити покривним склом' : s.isIhc ? 'ІГХ ще в роботі: спершу натисніть «Готове», потім покрийте склом' : 'Спершу позначте скельце «Забарвлено», потім покрийте склом' }}</q-tooltip>
                     </span>
+                    <span v-if="s.reagent" class="text-caption text-grey-8 q-ml-sm" :data-testid="`reagent-${s.code}`"><q-icon name="science" size="xs" /> лот {{ s.reagent.lot }} · до {{ s.reagent.expiry | date }}</span>
+                    <q-btn v-else-if="s.status !== 'DISPOSED' && !s.isExternal" data-guide-id="pathcase-slide-reagent" flat dense no-caps size="sm" color="deep-purple-6" icon="science" label="Списати реагент" class="q-ml-sm" :disable="!canReagent" :data-testid="`reagentBtn-${s.code}`" @click="writeOffReagent(s)">
+                      <q-tooltip>{{ canReagent ? 'Списати антитіло або реагент зі складу: лот із найближчим строком придатності' : noRight('Патоморфологія: Списати антитіло або реагент на скельце') }}</q-tooltip>
+                    </q-btn>
                     <q-btn v-if="s.status !== 'DISPOSED' && !s.isExternal" flat dense no-caps size="sm" color="negative" icon="delete_outline" label="Утилізувати" class="q-ml-md" :disable="!canDispose" :data-testid="`dispose-${s.code}`" @click="disposeSlide(s)">
                       <q-tooltip>{{ canDispose ? 'Утилізувати скельце з браком' : noRight('Патоморфологія: Списати скельце') }}</q-tooltip>
                     </q-btn>
@@ -366,6 +370,7 @@
           <q-toggle data-guide-id="pathcase-print-hl" v-model="highlight" label="Підсвітити автозаповнення" />
           <span v-if="highlight" class="text-caption text-grey-8 q-ml-sm"><span class="legend-hl" /> жовтим підсвічено поля, заповнені автоматично (сторона 1 — з МІС, сторона 2 — з ЛІС)</span>
           <q-space />
+          <q-btn v-if="canLabels" data-guide-id="pathcase-labels" flat color="grey-8" icon="label" label="Етикетки" type="a" :href="$api.pathLabelsUrl(c.id, 'all')" target="_blank" data-testid="labelsBtn"><q-tooltip>Друк етикеток контейнерів, касет і скелець</q-tooltip></q-btn>
           <q-btn data-guide-id="pathcase-print-s1" flat color="primary" icon="picture_as_pdf" label="Сторона 1" type="a" :href="$api.pathForm014PdfUrl(c.id, '1')" target="_blank" data-testid="printSide1" />
           <q-btn data-guide-id="pathcase-print-s2" flat color="primary" icon="picture_as_pdf" label="Сторона 2" type="a" :href="$api.pathForm014PdfUrl(c.id, '2')" target="_blank" data-testid="printSide2" />
           <q-btn data-guide-id="pathcase-print-both" unelevated color="primary" icon="print" label="Обидві сторони (PDF)" type="a" :href="$api.pathForm014PdfUrl(c.id)" target="_blank" data-testid="printBoth" />
@@ -377,10 +382,11 @@
               <div class="text-weight-bold text-center q-mb-sm">{{ side.t }}</div>
               <div v-for="(v, k) in side.f" :key="k" class="form-row">
                 <div class="form-k">{{ k }}</div>
-                <div class="form-v" :class="{ hl: highlight && v }" :title="highlight && v ? `Джерело: ${side.src}` : ''">{{ v || ' ' }}</div>
+                <div class="form-v" :class="{ hl: highlight && v }" :title="highlight && v ? `Джерело: ${sourceOf(k, side.src)}` : ''">{{ v || ' ' }}<div v-if="highlight && v && form.sources && form.sources[k]" class="text-caption text-grey-7">{{ form.sources[k] }}</div></div>
               </div>
             </div>
           </div>
+          <div v-if="form.continuation && form.continuation.length" class="col-12 text-caption text-orange-9" data-testid="continuationNote"><q-icon name="subject" /> Довгий текст ({{ form.continuation.join('; ') }}) на друці переноситься на додаткову сторінку «Продовження п. 17/18».</div>
           <div v-if="!form.signed" class="col-12 text-caption text-grey-7" data-testid="formUnsigned">До підпису висновку п. 18 і підписи в бланку порожні.</div>
         </div>
       </div>
@@ -590,6 +596,8 @@ export default {
     canPrepareRepeat () { return this.can('CytologyPrepareRepeat'); },
     canScreen () { return this.can('CytologyScreening'); },
     canDispose () { return this.can('PathologySlideDispose'); },
+    canReagent () { return this.can('PathologyReagentWriteOff'); },
+    canLabels () { return this.can('PathologyLabelsPrint'); },
     canDispatch () { return this.can('PathologyReportDispatch'); },
     extOn () { const m = this.$store.getters['context/modules']; return (!m || m.pathology_ext !== false) && this.can('PathologyJournalRead'); },
     deviceOptions () { const need = { PROC: 'PROCESSOR', EMB: 'EMBEDDER', SECT: 'MICROTOME', STAIN: 'STAINER' }[this.c && this.c.stage]; return this.devices.filter(d => !need || d.kind === need || d.kind === 'OTHER').map(d => ({ label: d.name, value: d.code })); },
@@ -891,6 +899,14 @@ export default {
     async coverSlide (s) {
       const r = await this.callApi(() => this.$api.pathScan({ barcode: s.barcode, stage: 'COVER', performerId: this.performerId || null }), { success: `Скельце ${s.code}: покрито` });
       if (r) await this.load();
+    },
+    sourceOf (k, fallback) { return (this.form && this.form.sources && this.form.sources[k]) || fallback; },
+    async writeOffReagent (s) {
+      const r = await this.callApi(() => this.$api.pathSlideReagent(s.id), { success: `Реагент для скельця ${s.code} списано зі складу` });
+      if (r) {
+        if (r.warning) this.$q.notify({ type: 'warning', message: r.warning, timeout: 8000 });
+        await this.load();
+      }
     },
     async slideReady (s) { if (await this.callApi(() => this.$api.pathSlideReady(s.id))) await this.load(); },
     async loadForm () { this.form = await this.callApi(() => this.$api.pathForm014(this.c.id), { silent: true }); },

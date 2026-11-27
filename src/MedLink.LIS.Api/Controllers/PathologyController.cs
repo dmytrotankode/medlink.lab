@@ -161,4 +161,42 @@ public sealed class PathologyController : LisControllerBase
     [HttpGet("pathology/cases/{id}/form014.pdf")]
     [OperationRight(nameof(ApplicationOperations.PathologyRead))]
     public async Task<IActionResult> Form014Pdf(string id, [FromQuery] string? sides) => File(await _svc.Form014PdfAsync(id, sides), "application/pdf", "form014.pdf");
+
+    /// <summary>Відповідь направника на запит уточнення (FR-PAT-002): вхідна подія QUERY_ANSWER у подіях справи.</summary>
+    [HttpPost("pathology/incoming/{id}/query-answer")]
+    [OperationRight(nameof(ApplicationOperations.PathologyQueryAnswer))]
+    public async Task<IActionResult> QueryAnswer(string id, [FromBody] PathQueryAnswerRequest req) => Ok(await _svc.QueryAnswerAsync(id, req));
+
+    /// <summary>Етикетки справи (FR-PAT-006): what = all | containers | blocks | slides; size = 30x20 | 50x25 | a4.</summary>
+    [HttpGet("pathology/cases/{id}/labels.pdf")]
+    [OperationRight(nameof(ApplicationOperations.PathologyLabelsPrint))]
+    public async Task<IActionResult> Labels(string id, [FromQuery] string? what, [FromQuery] string? size) => File(await _svc.LabelsPdfAsync(id, what, size), "application/pdf", "pathology-labels.pdf");
+
+    /// <summary>Лоти антитіл і реагентів на складі (FR-PAT-027): code — маркер ІГХ або код методики.</summary>
+    [HttpGet("pathology/reagent-lots")]
+    [OperationRight(nameof(ApplicationOperations.PathologyRead))]
+    public async Task<IActionResult> ReagentLots([FromQuery] string? code) => Ok(await _svc.ReagentLotsAsync(code));
+
+    /// <summary>Списання антитіла/реагенту зі складу на скельце з лотом і строком придатності (FR-PAT-027).</summary>
+    [HttpPost("pathology/slides/{id}/reagent")]
+    [OperationRight(nameof(ApplicationOperations.PathologyReagentWriteOff))]
+    public async Task<IActionResult> SlideReagent(string id, [FromBody] PathReagentRequest req) => Ok(await _svc.SlideReagentAsync(id, req));
+
+    /// <summary>Задачі завідувача за простроченим поверненням з архіву (FR-PAT-072): status = OPEN | DONE | all.</summary>
+    [HttpGet("pathology/archive/tasks")]
+    [OperationRight(nameof(ApplicationOperations.PathologyRead))]
+    public async Task<IActionResult> ArchiveTasks([FromQuery] string? status) => Ok(await _svc.ArchiveTasksAsync(status));
+
+    [HttpPost("pathology/archive/tasks/{id}/close")]
+    [OperationRight(nameof(ApplicationOperations.PathologyArchiveTaskClose))]
+    public async Task<IActionResult> CloseArchiveTask(string id, [FromBody] PathArchiveTaskCloseRequest req) => Ok(await _svc.CloseArchiveTaskAsync(id, req));
+
+    /// <summary>Довідник МКХ-О (FR-PAT-101): додати або змінити код; видалити код, що не використаний у висновках.</summary>
+    [HttpPut("pathology/icdo")]
+    [OperationRight(nameof(ApplicationOperations.PathologyIcdoEdit))]
+    public async Task<IActionResult> SaveIcdo([FromBody] PathIcdoRequest req) => Ok(await _svc.SaveIcdoAsync(req));
+
+    [HttpDelete("pathology/icdo/{axis}/{code}")]
+    [OperationRight(nameof(ApplicationOperations.PathologyIcdoEdit))]
+    public async Task<IActionResult> DeleteIcdo(string axis, string code) { await _svc.DeleteIcdoAsync(axis, Uri.UnescapeDataString(code)); return NoContent(); }
 }

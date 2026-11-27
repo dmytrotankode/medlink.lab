@@ -110,7 +110,8 @@ public sealed class LabelPdfService
             });
 
             var svg = !string.IsNullOrEmpty(l.Svg) ? l.Svg : TubeBarcodeGenerator.RenderSvg(l.Barcode, l.Symbology, 36, 1, false);
-            col.Item().Height(11, Unit.Millimetre).Svg(svg);
+            // FitArea: літеро-цифровий штрихкод (PO…/PB…/PS… патоморфології) ширший за числовий і без нього не вміщується в 50 мм
+            col.Item().Height(11, Unit.Millimetre).Svg(svg).FitArea();
 
             col.Item().Row(r =>
             {

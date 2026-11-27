@@ -296,6 +296,10 @@ public class LabPathSlide : TenantEntity
     public bool IsIhc { get; set; }
     [MaxLength(32)] public string? Marker { get; set; }
     [MaxLength(64)] public string? AntibodyLot { get; set; }
+    /// <summary>Лот складу (lab_reagent_lot), з якого списано антитіло/реагент на скельце (FR-PAT-027).</summary>
+    [MaxLength(64)] public string? ReagentLotId { get; set; }
+    /// <summary>Строк придатності списаного лота на момент списання.</summary>
+    public DateTime? ReagentExpiry { get; set; }
     public bool IsExternal { get; set; }
     [MaxLength(16)] public string Status { get; set; } = "IN_WORK";
     [MaxLength(32)] public string Barcode { get; set; } = "";
@@ -307,6 +311,8 @@ public class LabPathSlide : TenantEntity
     public DateTime? WsiAttachedAt { get; set; }
     [MaxLength(64)] public string? WsiAttachedById { get; set; }
     [MaxLength(256)] public string? WsiNote { get; set; }
+    /// <summary>Файл зображення скельця, збережений у ЛІС (lab_order_attachment, kind=WSI_IMAGE) (FR-PAT-028).</summary>
+    [MaxLength(64)] public string? WsiImageId { get; set; }
     [MaxLength(8)] public string? ControlResult { get; set; }
     public DateTime? ControlAt { get; set; }
     [MaxLength(8)] public string? OrderedFrom { get; set; }
@@ -536,6 +542,28 @@ public class LabPathCytoItem : TenantEntity
     [MaxLength(256)] public string? Materials { get; set; }
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
+}
+
+public static class PathArchiveTaskStatuses
+{
+    public const string Open = "OPEN", Done = "DONE";
+}
+
+/// <summary>Задача завідувачу архіву: виданий блок не повернуто у строк (FR-PAT-072). Одна задача на видачу.</summary>
+[Table("lab_path_archive_task")]
+public class LabPathArchiveTask : TenantEntity
+{
+    [MaxLength(64)] public string IssueId { get; set; } = "";
+    [MaxLength(64)] public string BlockId { get; set; } = "";
+    [MaxLength(64)] public string OrderId { get; set; } = "";
+    [MaxLength(32)] public string Kind { get; set; } = "OVERDUE_RETURN";
+    [MaxLength(16)] public string AssigneeRole { get; set; } = "HEAD";
+    [MaxLength(512)] public string Text { get; set; } = "";
+    public DateTime? DueBack { get; set; }
+    [MaxLength(16)] public string Status { get; set; } = PathArchiveTaskStatuses.Open;
+    public DateTime? ClosedAt { get; set; }
+    [MaxLength(64)] public string? ClosedById { get; set; }
+    [MaxLength(512)] public string? CloseNote { get; set; }
 }
 
 [Table("lab_path_price")]

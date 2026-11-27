@@ -137,6 +137,10 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "POST api/v1/lab/pathology/cases/{id}/cito-discrepancy", "POST api/v1/lab/pathology/blocks/{id}/send-out", "GET api/v1/lab/pathology/send-outs", "POST api/v1/lab/pathology/send-outs/{id}/return",
         "POST api/v1/lab/pathology/send-outs/{id}/cancel", "GET api/v1/lab/pathology/devices", "POST api/v1/lab/pathology/devices", "PUT api/v1/lab/pathology/devices/{id}",
         "GET api/v1/lab/pathology/blocks/{id}/history", "GET api/v1/lab/pathology/analytics",
+        // Патоморфологія: відповідь направника, етикетки, списання реагентів, задачі архіву, МКХ-О, файл зображення скельця.
+        "POST api/v1/lab/pathology/incoming/{id}/query-answer", "GET api/v1/lab/pathology/cases/{id}/labels.pdf", "GET api/v1/lab/pathology/reagent-lots", "POST api/v1/lab/pathology/slides/{id}/reagent",
+        "GET api/v1/lab/pathology/archive/tasks", "POST api/v1/lab/pathology/archive/tasks/{id}/close", "PUT api/v1/lab/pathology/icdo", "DELETE api/v1/lab/pathology/icdo/{axis}/{code}",
+        "POST api/v1/lab/pathology/slides/{id}/wsi/image", "GET api/v1/lab/pathology/slides/{id}/wsi/image", "DELETE api/v1/lab/pathology/slides/{id}/wsi/image",
         "GET api/v1/guide/apps/{appCode}/catalog", "GET api/v1/guide/scenarios/{id}/play", "GET api/v1/guide/media/{id}", "GET api/v1/guide/presentations", "GET api/v1/guide/presentations/{code}/{kind}",
         "POST api/v1/guide/progress", "GET api/v1/guide/progress/me", "POST api/v1/guide/anchor-reports", "POST api/v1/guide/apps", "GET api/v1/guide/apps/{appCode}/tree",
         "POST api/v1/guide/folders", "PUT api/v1/guide/folders/{id}", "DELETE api/v1/guide/folders/{id}", "POST api/v1/guide/folders/{id}/move",
@@ -262,6 +266,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["pathology/methods/{code}"] = "SELECT code FROM lab_stain_method WHERE tenant_id = @a AND code = 'ISO-PATH-M1'",
         ["pathology/send-outs/{id}"] = "SELECT id FROM lab_path_sendout WHERE tenant_id = @a",
         ["pathology/devices/{id}"] = "SELECT id FROM lab_path_device WHERE tenant_id = @a AND code = 'ISO-DEV'",
+        ["archive/tasks/{id}"] = "SELECT id FROM lab_path_archive_task WHERE tenant_id = @a",
+        ["icdo/{axis}/{code}"] = "SELECT code FROM dct_icdo WHERE tenant_id = @a AND axis = 'MORPH' AND code = '9999/9'",
         ["guide/scenarios/{id}"] = "SELECT id::text FROM guide.gd_scenario WHERE tenant_id = @a AND code = 'iso-guide.scenario'",
         ["guide/media/{id}"] = "SELECT id::text FROM guide.gd_media WHERE tenant_id = @a",
         ["guide/folders/{id}"] = "SELECT id::text FROM guide.gd_folder WHERE tenant_id = @a AND code = 'iso-guide.folder'",
@@ -271,7 +277,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -605,6 +611,12 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 var sentBlock = await db.PathBlocks.FirstAsync(b => b.Barcode == "PB90000001");
                 db.PathSendOuts.Add(new LabPathSendOut { OrderId = sentBlock.OrderId, BlockId = sentBlock.Id, PerformerId = performer.Id, Purpose = "Ізоляція, направлення блока" });
             }
+            if (!await db.PathArchiveTasks.AnyAsync())
+            {
+                var issue = await db.PathIssues.FirstAsync();
+                db.PathArchiveTasks.Add(new LabPathArchiveTask { IssueId = issue.Id, BlockId = issue.BlockId, OrderId = issue.OrderId, Text = "Ізоляція, задача завідувача архіву" });
+            }
+            if (!await db.Icdo.AnyAsync(i => i.Axis == "MORPH" && i.Code == "9999/9")) db.Icdo.Add(new LabIcdo { Axis = "MORPH", Code = "9999/9", Name = "Ізоляція, код МКХ-О" });
             if (!await db.PathDevices.AnyAsync(d => d.Code == "ISO-DEV")) db.PathDevices.Add(new LabPathDevice { Code = "ISO-DEV", Name = "Ізоляція, пристрій", Kind = "PROCESSOR" });
             if (!await db.StainMethods.AnyAsync(m => m.Code == "ISO-PATH-M1")) db.StainMethods.Add(new LabStainMethod { Code = "ISO-PATH-M1", Name = "Ізоляція, методика", Price = 1 });
             if (!await db.PathMaterialTypes.AnyAsync(m => m.Code == "ISO-MT")) db.PathMaterialTypes.Add(new LabPathMaterialType { Code = "ISO-MT", Name = "Ізоляція, тип матеріалу", SlaDays = 5, ServiceGroup = "ISO-SG" });
