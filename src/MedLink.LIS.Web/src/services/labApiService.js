@@ -797,7 +797,42 @@ const labApi = {
   plateRuns: kind => data(http.get('/plate-assays/runs', { params: clean({ kind }) })),
   plateRun: id => data(http.get(`/plate-assays/runs/${id}`)),
   plateImport: body => data(http.post('/plate-assays/runs', body)),
-  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`))
+  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`)),
+
+  // ---------- Преаналітика-хвиля (пакет 3.5): пункти забору, PWA кур'єра, простій ЛІС, штативи, політика зберігання ----------
+  collectionPoints: includeInactive => data(http.get('/collection-points', { params: clean({ includeInactive: includeInactive || undefined }) })),
+  saveCollectionPoint: (divisionId, body) => data(http.put(`/collection-points/${divisionId}`, body)),
+  courierSync: body => data(http.post('/courier/scans', body)),
+  courierScans: params => data(http.get('/courier/scans', { params: clean(params) })),
+  downtimeOverview: () => data(http.get('/downtime')),
+  downtimeFormUrl: kind => absoluteUrl(`/downtime/forms/${kind}`),
+  reserveRanges: divisionId => data(http.get('/downtime/reserve-ranges', { params: clean({ divisionId }) })),
+  issueReserveRange: body => data(http.post('/downtime/reserve-ranges', body)),
+  closeReserveRange: id => data(http.post(`/downtime/reserve-ranges/${id}/close`)),
+  reserveRangeLabelsUrl: id => absoluteUrl(`/downtime/reserve-ranges/${id}/labels`),
+  downtimeIncidents: () => data(http.get('/downtime/incidents')),
+  createDowntimeIncident: body => data(http.post('/downtime/incidents', body)),
+  updateDowntimeIncident: (id, body) => data(http.put(`/downtime/incidents/${id}`, body)),
+  downtimeReconciliation: id => data(http.get(`/downtime/incidents/${id}/reconciliation`)),
+  reconcileDowntime: (id, body) => data(http.post(`/downtime/incidents/${id}/reconcile`, body)),
+  offlineSync: body => data(http.post('/downtime/offline-sync', body)),
+  offlineSyncList: params => data(http.get('/downtime/offline-sync', { params: clean(params) })),
+  offlineSyncSummary: params => data(http.get('/downtime/offline-sync/summary', { params: clean(params) })),
+  offlineSyncResolve: (id, body) => data(http.post(`/downtime/offline-sync/${id}/resolve`, body)),
+  workRacks: includeInactive => data(http.get('/work-racks', { params: clean({ includeInactive: includeInactive || undefined }) })),
+  workRack: id => data(http.get(`/work-racks/${id}`)),
+  createWorkRack: body => data(http.post('/work-racks', body)),
+  updateWorkRack: (id, body) => data(http.put(`/work-racks/${id}`, body)),
+  placeInWorkRack: (id, body) => data(http.post(`/work-racks/${id}/place`, body)),
+  releaseWorkRack: (id, body = {}) => data(http.post(`/work-racks/${id}/release`, {}, { params: clean({ position: body.position, barcode: body.barcode }) })),
+  lookupWorkRack: params => data(http.get('/work-racks/lookup', { params: clean(params) })),
+  retentionPolicies: () => data(http.get('/biobank/retention-policies')),
+  saveRetentionPolicy: (id, body) => data(id ? http.put(`/biobank/retention-policies/${id}`, body) : http.post('/biobank/retention-policies', body)),
+  deleteRetentionPolicy: id => data(http.delete(`/biobank/retention-policies/${id}`)),
+  disposalDue: params => data(http.get('/biobank/disposal-due', { params: clean(params) })),
+  createDisposalAct: body => data(http.post('/biobank/disposal-acts', body)),
+  disposalActs: () => data(http.get('/biobank/disposal-acts')),
+  disposalActHtmlUrl: id => absoluteUrl(`/biobank/disposal-acts/${id}/html`)
 };
 
 export default labApi;

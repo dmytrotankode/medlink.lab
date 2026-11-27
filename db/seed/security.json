@@ -435,7 +435,16 @@
     "GuideSetItemsReplace": ["LAB_ADMIN"],
     "GuideAnchorUpdate": ["LAB_ADMIN"],
     "GuideAnchorReportAccept": ["LAB_ADMIN"],
-    "GuideMediaUpload": ["LAB_ADMIN"]
+    "GuideMediaUpload": ["LAB_ADMIN"],
+    "CollectionPointEdit": ["LAB_ADMIN"],
+    "CourierSync": ["LAB_ADMIN", "PHLEBOTOMIST", "COURIER"],
+    "ReserveBarcodeIssue": ["LAB_ADMIN"],
+    "DowntimeBackdatedEntry": ["LAB_ADMIN", "PHLEBOTOMIST", "REGISTRAR"],
+    "DowntimeReconcile": ["LAB_ADMIN", "LAB_DOCTOR"],
+    "WorkRackManage": ["LAB_ADMIN", "LAB_TECHNICIAN"],
+    "OfflineSyncManage": ["LAB_ADMIN", "PHLEBOTOMIST", "REGISTRAR"],
+    "RetentionPolicyManage": ["LAB_ADMIN"],
+    "SampleDisposalAct": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN"]
   },
   "userProfiles": [
     { "employeeId": "0e000000-0000-0000-0000-000000000001" },

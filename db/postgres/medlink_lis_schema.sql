@@ -585,6 +585,28 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_cash_shift_tenant_id_number ON lab_cash
 CREATE INDEX IF NOT EXISTS ix_lab_cash_shift_tenant_id_register_id ON lab_cash_shift (tenant_id, register_id);
 CREATE INDEX IF NOT EXISTS ix_lab_cash_shift_tenant_id_register_id_status ON lab_cash_shift (tenant_id, register_id, status);
 
+-- [ЛІС] lab_collection_point_profile (LabCollectionPointProfile)
+CREATE TABLE IF NOT EXISTS lab_collection_point_profile (
+    id uuid NOT NULL,
+    address varchar(512),
+    courier_route_id uuid,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    default_tube_set_json text,
+    division_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    notes varchar(1024),
+    record_state integer NOT NULL DEFAULT 2,
+    responsible_nurse_id uuid,
+    tenant_id uuid NOT NULL,
+    work_schedule varchar(512),
+    CONSTRAINT pk_lab_collection_point_profile PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_collection_point_profile_courier_route_id ON lab_collection_point_profile (courier_route_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_collection_point_profile_division_id ON lab_collection_point_profile (division_id);
+CREATE INDEX IF NOT EXISTS ix_lab_collection_point_profile_tenant_id ON lab_collection_point_profile (tenant_id);
+
 -- [ЛІС] lab_comparability_study (LabComparabilityStudy)
 CREATE TABLE IF NOT EXISTS lab_comparability_study (
     id uuid NOT NULL,
@@ -764,6 +786,8 @@ CREATE TABLE IF NOT EXISTS lab_courier_checkpoint (
     created_on timestamp without time zone NOT NULL,
     department_id uuid NOT NULL,
     kind varchar(16) NOT NULL,
+    latitude double precision,
+    longitude double precision,
     manifest_id uuid NOT NULL,
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
@@ -816,6 +840,36 @@ CREATE TABLE IF NOT EXISTS lab_courier_route_point (
 CREATE INDEX IF NOT EXISTS ix_lab_courier_route_point_department_id ON lab_courier_route_point (department_id);
 CREATE INDEX IF NOT EXISTS ix_lab_courier_route_point_route_id ON lab_courier_route_point (route_id);
 CREATE INDEX IF NOT EXISTS ix_lab_courier_route_point_tenant_id_route_id_seq ON lab_courier_route_point (tenant_id, route_id, seq);
+
+-- [ЛІС] lab_courier_scan (LabCourierScan)
+CREATE TABLE IF NOT EXISTS lab_courier_scan (
+    id uuid NOT NULL,
+    accuracy_m double precision,
+    action varchar(16) NOT NULL,
+    checkpoint_id uuid,
+    client_event_id uuid NOT NULL,
+    code varchar(64) NOT NULL,
+    courier_id uuid,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    department_id uuid,
+    device_id varchar(128),
+    latitude double precision,
+    longitude double precision,
+    manifest_id uuid,
+    message varchar(512),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    result varchar(16) NOT NULL,
+    scanned_at timestamp without time zone NOT NULL,
+    synced_at timestamp without time zone NOT NULL,
+    temperature double precision,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_courier_scan PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_courier_scan_tenant_id_client_event_id ON lab_courier_scan (tenant_id, client_event_id);
+CREATE INDEX IF NOT EXISTS ix_lab_courier_scan_tenant_id_scanned_at ON lab_courier_scan (tenant_id, scanned_at);
 
 -- [ЛІС] lab_critical_alert (LabCriticalAlert)
 CREATE TABLE IF NOT EXISTS lab_critical_alert (
@@ -986,6 +1040,28 @@ CREATE TABLE IF NOT EXISTS lab_dispatch_settings (
     CONSTRAINT pk_lab_dispatch_settings PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_dispatch_settings_tenant_id ON lab_dispatch_settings (tenant_id);
+
+-- [ЛІС] lab_downtime_incident (LabDowntimeIncident)
+CREATE TABLE IF NOT EXISTS lab_downtime_incident (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    ended_at timestamp without time zone,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    nonconformity_id uuid,
+    reason varchar(1024),
+    reconcile_note varchar(2000),
+    reconciled_at timestamp without time zone,
+    reconciled_by_id uuid,
+    record_state integer NOT NULL DEFAULT 2,
+    started_at timestamp without time zone NOT NULL,
+    status varchar(16) NOT NULL,
+    summary_json text,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_downtime_incident PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_downtime_incident_tenant_id_started_at ON lab_downtime_incident (tenant_id, started_at);
 
 -- [ЛІС] lab_ehealth_exchange_log (LabEhealthExchangeLog)
 CREATE TABLE IF NOT EXISTS lab_ehealth_exchange_log (
@@ -2034,6 +2110,33 @@ CREATE TABLE IF NOT EXISTS lab_numerator (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_numerator_tenant_id ON lab_numerator (tenant_id);
 
+-- [ЛІС] lab_offline_sync (LabOfflineSync)
+CREATE TABLE IF NOT EXISTS lab_offline_sync (
+    id uuid NOT NULL,
+    client_id uuid NOT NULL,
+    client_time timestamp without time zone,
+    conflict_code varchar(32),
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    device_id varchar(128),
+    message varchar(1024),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_id uuid,
+    order_number varchar(64),
+    payload_json text,
+    received_at timestamp without time zone NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    resolution_note varchar(1024),
+    resolved_at timestamp without time zone,
+    resolved_by_id uuid,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_offline_sync PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_offline_sync_tenant_id_client_id ON lab_offline_sync (tenant_id, client_id);
+CREATE INDEX IF NOT EXISTS ix_lab_offline_sync_tenant_id_status_received_at ON lab_offline_sync (tenant_id, status, received_at);
+
 -- [ЛІС] lab_order (LabOrder)
 CREATE TABLE IF NOT EXISTS lab_order (
     id uuid NOT NULL,
@@ -2043,6 +2146,7 @@ CREATE TABLE IF NOT EXISTS lab_order (
     anonymous_pin_hash varchar(128),
     anonymous_pin_locked_at timestamp without time zone,
     authorization_number varchar(64),
+    backdated_reason varchar(512),
     bed varchar(32),
     cancel_reason varchar(512),
     cancel_reason_code varchar(64),
@@ -2063,6 +2167,7 @@ CREATE TABLE IF NOT EXISTS lab_order (
     icd10_code varchar(16),
     insurance_policy_number varchar(64),
     is_anonymous boolean NOT NULL,
+    is_backdated boolean NOT NULL,
     is_pregnant boolean NOT NULL,
     is_urgent_cito boolean NOT NULL,
     lab_department varchar(16),
@@ -2287,6 +2392,7 @@ CREATE TABLE IF NOT EXISTS lab_order_sample (
     collect_checklist_json text,
     collected_at timestamp without time zone,
     collected_by_id uuid,
+    collection_point_id uuid,
     container_type varchar(64),
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
@@ -2303,6 +2409,7 @@ CREATE TABLE IF NOT EXISTS lab_order_sample (
     is_icteric boolean NOT NULL,
     is_insufficient_volume boolean NOT NULL,
     is_lipemic boolean NOT NULL,
+    is_reserve_barcode boolean NOT NULL,
     lab_section_id uuid,
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
@@ -2996,6 +3103,7 @@ CREATE TABLE IF NOT EXISTS lab_patient_notification (
     reason_code varchar(32),
     recipient_employee_id uuid,
     recipient_masked varchar(128),
+    recipient_payer_id uuid,
     recipient_type varchar(16) NOT NULL DEFAULT 'PATIENT',
     record_state integer NOT NULL DEFAULT 2,
     sent_at timestamp without time zone,
@@ -3932,6 +4040,30 @@ CREATE TABLE IF NOT EXISTS lab_report_template (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_report_template_tenant_id_variant_version ON lab_report_template (tenant_id, variant, version);
 
+-- [ЛІС] lab_reserve_barcode_range (LabReserveBarcodeRange)
+CREATE TABLE IF NOT EXISTS lab_reserve_barcode_range (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    digits integer NOT NULL,
+    division_id uuid NOT NULL,
+    issued_at timestamp without time zone NOT NULL,
+    issued_by_id uuid,
+    issued_to varchar(256),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(512),
+    prefix varchar(16) NOT NULL,
+    range_from bigint NOT NULL,
+    range_to bigint NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_reserve_barcode_range PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_reserve_barcode_range_division_id ON lab_reserve_barcode_range (division_id);
+CREATE INDEX IF NOT EXISTS ix_lab_reserve_barcode_range_tenant_id_prefix_range_from ON lab_reserve_barcode_range (tenant_id, prefix, range_from);
+
 -- [ЛІС] lab_result_access_log (LabResultAccessLog)
 CREATE TABLE IF NOT EXISTS lab_result_access_log (
     id uuid NOT NULL,
@@ -4113,6 +4245,26 @@ CREATE TABLE IF NOT EXISTS lab_routing_log (
 CREATE INDEX IF NOT EXISTS ix_lab_routing_log_tenant_id_at ON lab_routing_log (tenant_id, at);
 CREATE INDEX IF NOT EXISTS ix_lab_routing_log_tenant_id_order_test_id ON lab_routing_log (tenant_id, order_test_id);
 
+-- [ЛІС] lab_sample_disposal_act (LabSampleDisposalAct)
+CREATE TABLE IF NOT EXISTS lab_sample_disposal_act (
+    id uuid NOT NULL,
+    act_date timestamp without time zone NOT NULL,
+    composed_by_id uuid,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    items_count integer NOT NULL,
+    items_json text NOT NULL,
+    method varchar(256),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(512),
+    number varchar(32) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_sample_disposal_act PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_sample_disposal_act_tenant_id_number ON lab_sample_disposal_act (tenant_id, number);
+
 -- [ЛІС] lab_sample_logistics (LabSampleLogistics)
 CREATE TABLE IF NOT EXISTS lab_sample_logistics (
     id uuid NOT NULL,
@@ -4161,6 +4313,25 @@ CREATE TABLE IF NOT EXISTS lab_sample_logistics_item (
 CREATE INDEX IF NOT EXISTS ix_lab_sample_logistics_item_logistics_id ON lab_sample_logistics_item (logistics_id);
 CREATE INDEX IF NOT EXISTS ix_lab_sample_logistics_item_sample_id ON lab_sample_logistics_item (sample_id);
 CREATE INDEX IF NOT EXISTS ix_lab_sample_logistics_item_tenant_id ON lab_sample_logistics_item (tenant_id);
+
+-- [ЛІС] lab_sample_retention_policy (LabSampleRetentionPolicy)
+CREATE TABLE IF NOT EXISTS lab_sample_retention_policy (
+    id uuid NOT NULL,
+    biomaterial_type_id integer,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    is_active boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(512),
+    record_state integer NOT NULL DEFAULT 2,
+    retention_days integer NOT NULL,
+    section_id uuid,
+    storage_temperature varchar(64),
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_sample_retention_policy PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_sample_retention_policy_tenant_id_section_id_biomaterial_type_id ON lab_sample_retention_policy (tenant_id, section_id, biomaterial_type_id);
 
 -- [ЛІС] lab_sample_stage_event (LabSampleStageEvent)
 CREATE TABLE IF NOT EXISTS lab_sample_stage_event (
@@ -5064,6 +5235,49 @@ CREATE TABLE IF NOT EXISTS lab_work_calendar (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_work_calendar_tenant_id_day ON lab_work_calendar (tenant_id, day);
 
+-- [ЛІС] lab_work_rack (LabWorkRack)
+CREATE TABLE IF NOT EXISTS lab_work_rack (
+    id uuid NOT NULL,
+    analyzer_id uuid,
+    code varchar(64) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    department_id uuid,
+    is_active boolean NOT NULL,
+    kind varchar(16) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    positions_count integer NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_work_rack PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_work_rack_tenant_id_code ON lab_work_rack (tenant_id, code);
+
+-- [ЛІС] lab_work_rack_position (LabWorkRackPosition)
+CREATE TABLE IF NOT EXISTS lab_work_rack_position (
+    id uuid NOT NULL,
+    barcode varchar(32) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    placed_at timestamp without time zone NOT NULL,
+    placed_by_id uuid,
+    position integer NOT NULL,
+    rack_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    released_at timestamp without time zone,
+    sample_id uuid NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_work_rack_position PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_work_rack_position_rack_id ON lab_work_rack_position (rack_id);
+CREATE INDEX IF NOT EXISTS ix_lab_work_rack_position_sample_id ON lab_work_rack_position (sample_id);
+CREATE INDEX IF NOT EXISTS ix_lab_work_rack_position_tenant_id_rack_id_position_released_at ON lab_work_rack_position (tenant_id, rack_id, position, released_at);
+
 -- [ЛІС] lab_workflow_template (LabWorkflowTemplate)
 CREATE TABLE IF NOT EXISTS lab_workflow_template (
     tenant_id uuid NOT NULL,
@@ -5294,6 +5508,8 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_c
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_calibration_reagent_lot_id') THEN ALTER TABLE lab_calibration ADD CONSTRAINT fk_lab_calibration_reagent_lot_id FOREIGN KEY (reagent_lot_id) REFERENCES lab_reagent_lot (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_cash_register_department_id') THEN ALTER TABLE lab_cash_register ADD CONSTRAINT fk_lab_cash_register_department_id FOREIGN KEY (department_id) REFERENCES tn_division (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_cash_shift_register_id') THEN ALTER TABLE lab_cash_shift ADD CONSTRAINT fk_lab_cash_shift_register_id FOREIGN KEY (register_id) REFERENCES lab_cash_register (id) ON DELETE CASCADE; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_collection_point_profile_courier_route_id') THEN ALTER TABLE lab_collection_point_profile ADD CONSTRAINT fk_lab_collection_point_profile_courier_route_id FOREIGN KEY (courier_route_id) REFERENCES lab_courier_route (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_collection_point_profile_division_id') THEN ALTER TABLE lab_collection_point_profile ADD CONSTRAINT fk_lab_collection_point_profile_division_id FOREIGN KEY (division_id) REFERENCES tn_division (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_courier_checkpoint_department_id') THEN ALTER TABLE lab_courier_checkpoint ADD CONSTRAINT fk_lab_courier_checkpoint_department_id FOREIGN KEY (department_id) REFERENCES tn_division (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_courier_checkpoint_manifest_id') THEN ALTER TABLE lab_courier_checkpoint ADD CONSTRAINT fk_lab_courier_checkpoint_manifest_id FOREIGN KEY (manifest_id) REFERENCES lab_sample_logistics (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_courier_route_point_department_id') THEN ALTER TABLE lab_courier_route_point ADD CONSTRAINT fk_lab_courier_route_point_department_id FOREIGN KEY (department_id) REFERENCES tn_division (id) ON DELETE CASCADE; END IF; END $$;
@@ -5389,6 +5605,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_r
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_report_conclusion_order_id') THEN ALTER TABLE lab_report_conclusion ADD CONSTRAINT fk_lab_report_conclusion_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_report_conclusion_performer_employee_id') THEN ALTER TABLE lab_report_conclusion ADD CONSTRAINT fk_lab_report_conclusion_performer_employee_id FOREIGN KEY (performer_employee_id) REFERENCES org_employee (id); END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_report_run_patient_id') THEN ALTER TABLE lab_report_run ADD CONSTRAINT fk_lab_report_run_patient_id FOREIGN KEY (patient_id) REFERENCES ord_patient (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_reserve_barcode_range_division_id') THEN ALTER TABLE lab_reserve_barcode_range ADD CONSTRAINT fk_lab_reserve_barcode_range_division_id FOREIGN KEY (division_id) REFERENCES tn_division (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_result_attempt_order_test_id') THEN ALTER TABLE lab_result_attempt ADD CONSTRAINT fk_lab_result_attempt_order_test_id FOREIGN KEY (order_test_id) REFERENCES lab_order_test (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_sample_logistics_destination_department_id') THEN ALTER TABLE lab_sample_logistics ADD CONSTRAINT fk_lab_sample_logistics_destination_department_id FOREIGN KEY (destination_department_id) REFERENCES tn_division (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_sample_logistics_origin_department_id') THEN ALTER TABLE lab_sample_logistics ADD CONSTRAINT fk_lab_sample_logistics_origin_department_id FOREIGN KEY (origin_department_id) REFERENCES tn_division (id) ON DELETE CASCADE; END IF; END $$;
@@ -5431,6 +5648,8 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_t
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_transport_container_item_sample_id') THEN ALTER TABLE lab_transport_container_item ADD CONSTRAINT fk_lab_transport_container_item_sample_id FOREIGN KEY (sample_id) REFERENCES lab_order_sample (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_unit_conversion_from_unit_id') THEN ALTER TABLE lab_unit_conversion ADD CONSTRAINT fk_lab_unit_conversion_from_unit_id FOREIGN KEY (from_unit_id) REFERENCES lab_unit (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_unit_conversion_to_unit_id') THEN ALTER TABLE lab_unit_conversion ADD CONSTRAINT fk_lab_unit_conversion_to_unit_id FOREIGN KEY (to_unit_id) REFERENCES lab_unit (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_work_rack_position_rack_id') THEN ALTER TABLE lab_work_rack_position ADD CONSTRAINT fk_lab_work_rack_position_rack_id FOREIGN KEY (rack_id) REFERENCES lab_work_rack (id) ON DELETE CASCADE; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_work_rack_position_sample_id') THEN ALTER TABLE lab_work_rack_position ADD CONSTRAINT fk_lab_work_rack_position_sample_id FOREIGN KEY (sample_id) REFERENCES lab_order_sample (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ord_order_identifier_order_id') THEN ALTER TABLE ord_order_identifier ADD CONSTRAINT fk_ord_order_identifier_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ord_order_identifier_tenant_id') THEN ALTER TABLE ord_order_identifier ADD CONSTRAINT fk_ord_order_identifier_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ord_patient_tenant_id') THEN ALTER TABLE ord_patient ADD CONSTRAINT fk_ord_patient_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id); END IF; END $$;

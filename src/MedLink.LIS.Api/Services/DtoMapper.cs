@@ -79,7 +79,7 @@ public static class DtoMapper
         CollectedAt = s.CollectedAt, CollectedById = s.CollectedById, ReceivedAt = s.ReceivedAt, VolumeMl = s.VolumeMl,
         IsHemolyzed = s.IsHemolyzed, IsLipemic = s.IsLipemic, IsIcteric = s.IsIcteric, IsClotted = s.IsClotted, IsInsufficientVolume = s.IsInsufficientVolume,
         IsColdChainViolated = s.IsColdChainViolated, ReceiptTemperatureC = s.ReceiptTemperatureC, ColdChainNote = s.ColdChainNote, SampleWarnings = SampleColdChain.Warnings(s),
-        RejectReason = s.RejectReason, PatientIdMethod = s.PatientIdMethod, TestCodes = tests.Where(t => t.SampleId == s.Id).Select(t => t.TestCode).ToList(),
+        RejectReason = s.RejectReason, PatientIdMethod = s.PatientIdMethod, CollectionPointId = s.CollectionPointId, IsReserveBarcode = s.IsReserveBarcode, TestCodes = tests.Where(t => t.SampleId == s.Id).Select(t => t.TestCode).ToList(),
         OrderOfDrawIndex = s.TubeType?.OrderOfDrawIndex ?? 99,
         OrderNumber = s.Order?.OrderNumber, PatientName = s.Order == null ? null : ConfidentialPolicy.PatientName(s.Order, ConfidentialPolicy.CanRead(policy)), IsUrgentCito = s.Order?.IsUrgentCito ?? false,
         PlannedVolumeMl = tests.Where(t => t.SampleId == s.Id && t.Test?.RequiredVolumeMl > 0).Sum(t => t.Test!.RequiredVolumeMl) is double v && v > 0 ? Math.Round(v, 3) : null,
@@ -98,6 +98,7 @@ public static class DtoMapper
 
     private static OrderDto ToDto(LabOrder o, IRolePolicy policy, bool patientMasked) => new()
     {
+        IsBackdated = o.IsBackdated, BackdatedReason = o.BackdatedReason,
         Id = o.Id, OrderNumber = o.OrderNumber, PatientId = o.PatientId, Patient = patientMasked ? AnonymousPatient(o) : o.Patient == null ? null : ToDto(o.Patient, o.OrderDatetime),
         IsAnonymous = o.IsAnonymous, AnonymousCode = o.AnonymousCode, HasConfidential = ConfidentialPolicy.HasConfidential(o), PatientMasked = patientMasked, AnonymousPinLocked = o.AnonymousPinLockedAt != null, AnonymousIssuedAt = o.AnonymousIssuedAt,
         DoctorId = o.DoctorId, DoctorName = o.Doctor?.Caption, DepartmentId = o.DepartmentId, DepartmentName = o.Department?.Name,

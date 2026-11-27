@@ -55,10 +55,11 @@ public sealed class BiobankService
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
     private readonly OrderStateService _state;
+    private readonly RetentionService _retention;
 
-    public BiobankService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current, OrderStateService state)
+    public BiobankService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current, OrderStateService state, RetentionService retention)
     {
-        _db = db; _policy = policy; _audit = audit; _current = current; _state = state;
+        _db = db; _policy = policy; _audit = audit; _current = current; _state = state; _retention = retention;
     }
 
     public async Task<List<object>> RacksAsync()
@@ -152,12 +153,14 @@ public sealed class BiobankService
         if (cell != null && cell.SampleId != null && !cell.IsDisposed) throw new ConflictException($"Комірка {(char)('A' + row - 1)}{req.Col:00} зайнята пробіркою {cell.Barcode}");
         if (cell == null) { cell = new LabArchiveCell { RackId = rack.Id, RowNum = row, ColNum = req.Col }; rack.Cells.Add(cell); }
         cell.SampleId = sample.Id; cell.Barcode = sample.Barcode; cell.StoredAt = DateTime.UtcNow; cell.StoredById = _current.EmployeeId;
-        cell.ExpiryAt = req.ExpiryAt ?? DateTime.UtcNow.AddDays(180); cell.IsDisposed = false; cell.DisposedAt = null; cell.DisposalReason = null;
+        // строк зберігання: вказаний вручну, інакше за політикою підрозділу/біоматеріалу (FR-GAP-050), інакше типові 180 діб
+        var (policyExpiry, retentionPolicy) = await _retention.ExpiryForAsync(sample, cell.StoredAt!.Value);
+        cell.ExpiryAt = req.ExpiryAt ?? policyExpiry; cell.IsDisposed = false; cell.DisposedAt = null; cell.DisposalReason = null;
         _policy.Ensure(LisEntities.Sample, SampleActions.Store, sample.Status, $"Пробірка {sample.Barcode}");
         sample.Status = SampleStatuses.Stored;
         _audit.Log("PLACE", "lab_archive_cell", cell.Id, null, new { rack.Code, row, req.Col, req.Barcode, cell.ExpiryAt });
         await _db.SaveChangesAsync();
-        return new { cell.Id, rack.Code, row, req.Col, coordinate = cell.Coordinate, cell.Barcode, cell.StoredAt, cell.ExpiryAt };
+        return new { cell.Id, rack.Code, row, req.Col, coordinate = cell.Coordinate, cell.Barcode, cell.StoredAt, cell.ExpiryAt, retentionDays = retentionPolicy?.RetentionDays ?? RetentionService.DefaultRetentionDays, storageTemperature = retentionPolicy?.StorageTemperature, policyId = retentionPolicy?.Id, manualExpiry = req.ExpiryAt != null };
     }
 
     public async Task<object> RemoveAsync(string cellId, string reason)
