@@ -115,6 +115,10 @@ public class LabOrder : TenantEntity
     public decimal PayerAmount { get; set; }
     public decimal PatientAmount { get; set; }
     public decimal PaidAmount { get; set; }
+    /// <summary>Знижка на частку пацієнта (FR-BIL-001), грн — уже враховано в PatientAmount.</summary>
+    public decimal DiscountAmount { get; set; }
+    /// <summary>Сума понад ліміт страхової програми (річний / на звернення), перенесена на пацієнта (FR-BIL-001), грн.</summary>
+    public decimal LimitExcessAmount { get; set; }
     /// <summary>Медичний висновок MedLink (mis_diagnostic_report), створений при видачі.</summary>
     [MaxLength(64)] public string? DiagnosticReportId { get; set; }
     public string? RequesterId { get; set; }

@@ -477,6 +477,14 @@ export default {
         this.$emit('created', order);
         this.$emit('input', false);
       } catch (e) {
+        // FR-TL-027: кредитний ліміт платника в режимі BLOCK — замовлення понад ліміт дозволяє співробітник із правом і причиною
+        const problem = e.response && e.response.data;
+        if (problem && problem.code === 'CREDIT_LIMIT_EXCEEDED' && !body.creditLimitOverrideReason) {
+          this.saving = false;
+          this.$q.dialog({ title: 'Перевищено кредитний ліміт платника', message: `${problem.detail || ''}<br><br>Причина дозволу замовлення понад ліміт:`, html: true, prompt: { model: '', type: 'text' }, cancel: 'Скасувати', ok: 'Дозволити' })
+            .onOk(reason => { if ((reason || '').trim()) { this.form.creditLimitOverrideReason = reason.trim(); this.submit(); } });
+          return;
+        }
         this.submitError = e.userMessage || 'Не вдалося створити замовлення';
       } finally {
         this.saving = false;

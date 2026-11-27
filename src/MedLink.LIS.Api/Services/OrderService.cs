@@ -273,6 +273,9 @@ public sealed class OrderService
         await GeneticsVirologyService.RequireConsentAsync(_db, order.PatientId, order.IsAnonymous, order.Tests.Select(t => t.TestCode)); // FR-TL-033: згода на генетичні дослідження
         await _billing.ApplyPayerAsync(order, req.PayerId, req.PatientInsuranceId, req.AuthorizationNumber);
         await _billing.RecalculateAsync(order);
+        // FR-TL-027: кредитний ліміт платника (WARN — попередження у відповіді, BLOCK — 409 CREDIT_LIMIT_EXCEEDED без дозволу)
+        var creditWarning = await _billing.CheckCreditLimitAsync(order, req.CreditLimitOverrideReason);
+        if (creditWarning != null) _planWarnings.Add(creditWarning);
         await ApplySimplifiedProcessAsync(order);
         OrderConsentService.AddFromRequest(_db, _policy, _audit, _current, order, req.Consents);
         _audit.Log("CREATE", "lab_order", order.Id, null, new { order.OrderNumber, order.PatientId, tests = order.Tests.Select(t => t.TestCode), samples = order.Samples.Select(s => s.Barcode) });

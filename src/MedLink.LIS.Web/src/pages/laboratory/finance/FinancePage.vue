@@ -8,6 +8,8 @@
       <q-tab data-guide-id="finance-tab-reports" v-if="canReports" name="reports" icon="assessment" label="Фінансові звіти" data-testid="tab-reports" />
       <q-tab data-guide-id="finance-tab-settlements" v-if="canSettlements" name="settlements" icon="receipt_long" label="Рахунки лабораторій" data-testid="tab-settlements" />
       <q-tab data-guide-id="finance-tab-quality" v-if="canSettlements" name="quality" icon="rule" label="Якість партнерів" data-testid="tab-quality" />
+      <q-tab data-guide-id="finance-tab-partners" v-if="canSettlements" name="partners" icon="swap_horiz" label="Взаєморозрахунки з партнерами" data-testid="tab-partners" />
+      <q-tab data-guide-id="finance-tab-discounts" v-if="canDiscounts" name="discounts" icon="local_offer" label="Знижки й промокоди" data-testid="tab-discounts" />
     </q-tabs>
 
     <div class="q-mt-sm">
@@ -16,6 +18,8 @@
       <reports-tab v-if="canReports" v-show="tab === 'reports'" />
       <settlements-tab v-if="canSettlements" v-show="tab === 'settlements'" />
       <partner-quality-tab v-if="canSettlements" v-show="tab === 'quality'" />
+      <partner-settlements-tab v-if="canSettlements" v-show="tab === 'partners'" />
+      <discounts-tab v-if="canDiscounts" v-show="tab === 'discounts'" />
     </div>
   </div>
 </template>
@@ -27,12 +31,14 @@ import CashTab from './CashTab.vue';
 import ReportsTab from './ReportsTab.vue';
 import SettlementsTab from './SettlementsTab.vue';
 import PartnerQualityTab from './PartnerQualityTab.vue';
+import PartnerSettlementsTab from './PartnerSettlementsTab.vue';
+import DiscountsTab from './DiscountsTab.vue';
 
-const TABS = ['preauth', 'cash', 'reports', 'settlements', 'quality'];
+const TABS = ['preauth', 'cash', 'reports', 'settlements', 'quality', 'partners', 'discounts'];
 
 export default {
   name: 'FinancePage',
-  components: { PreauthTab, CashTab, ReportsTab, SettlementsTab, PartnerQualityTab },
+  components: { PreauthTab, CashTab, ReportsTab, SettlementsTab, PartnerQualityTab, PartnerSettlementsTab, DiscountsTab },
   data () { return { tab: 'preauth' }; },
   computed: {
     rights () { return this.$store.state.context.rights; },
@@ -40,8 +46,9 @@ export default {
     canCash () { return getOperationAccessLevel(this.rights, 'CashRead') > 0; },
     canReports () { return getOperationAccessLevel(this.rights, 'FinanceReportsRead') > 0; },
     canSettlements () { return getOperationAccessLevel(this.rights, 'PerformerSettlementsRead') > 0; },
+    canDiscounts () { return getOperationAccessLevel(this.rights, 'DiscountManage') > 0; },
     allowedTabs () {
-      const allowed = { preauth: this.canPreauth, cash: this.canCash, reports: this.canReports, settlements: this.canSettlements, quality: this.canSettlements };
+      const allowed = { preauth: this.canPreauth, cash: this.canCash, reports: this.canReports, settlements: this.canSettlements, quality: this.canSettlements, partners: this.canSettlements, discounts: this.canDiscounts };
       return TABS.filter(t => allowed[t]);
     }
   },

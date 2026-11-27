@@ -322,6 +322,9 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabLabelTemplate> LabelTemplates => Set<LabLabelTemplate>();
     public DbSet<LabDocument> Documents => Set<LabDocument>();
     public DbSet<LabDocumentVersion> DocumentVersions => Set<LabDocumentVersion>();
+    // --- фінанси-хвиля (пакет 3.7): знижки й промокоди (FR-BIL-001) ---
+    public DbSet<LabDiscount> Discounts => Set<LabDiscount>();
+    public DbSet<LabOrderDiscount> OrderDiscounts => Set<LabOrderDiscount>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -401,6 +404,14 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabLabelTemplate>().HasIndex(t => t.DivisionId);
         mb.Entity<LabDocument>().HasIndex(d => d.Category);
         mb.Entity<LabDocumentVersion>().HasIndex(v => new { v.DocumentId, v.VersionNo }).IsUnique();
+        // фінанси-хвиля: код знижки унікальний в організації; промокод шукається за значенням; одна чинна знижка на замовлення
+        mb.Entity<LabDiscount>().HasIndex(d => new { d.TenantId, d.Code }).IsUnique();
+        mb.Entity<LabDiscount>().HasIndex(d => d.PromoCode);
+        mb.Entity<LabOrderDiscount>().HasIndex(d => new { d.OrderId, d.IsActive });
+        // нові обов'язкові колонки існуючих таблиць (пакет 3.7): значення для наявних рядків — у БД
+        mb.Entity<LabPayer>().Property(p => p.CreditLimitMode).HasDefaultValue("WARN");
+        mb.Entity<LabOrder>().Property(o => o.DiscountAmount).HasDefaultValue(0m);
+        mb.Entity<LabOrder>().Property(o => o.LimitExcessAmount).HasDefaultValue(0m);
         // нові обов'язкові колонки існуючих таблиць мікробіології (пакет 3.3): значення для наявних рядків — у БД
         mb.Entity<LabCultureOrder>().Property(c => c.HospitalAcquiredAuto).HasDefaultValue(true).HasSentinel(true);
         mb.Entity<LabSusceptibilityResult>().Property(s => s.IsAtu).HasDefaultValue(false);

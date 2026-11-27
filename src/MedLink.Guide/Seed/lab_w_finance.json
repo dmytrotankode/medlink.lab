@@ -1,0 +1,765 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "finance_wave",
+      "caption": "Знижки, ліміти й розрахунки з партнерами",
+      "icon": "local_offer",
+      "sortOrder": 80
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.finance.discounts",
+      "folderCode": "finance_wave",
+      "caption": "Знижки й промокоди: довідник і застосування до замовлення",
+      "description": "Як завести соціальну категорію, акцію чи промокод з лімітом використань і як застосувати знижку в замовленні; ручна знижка потребує окремого права й причини.",
+      "icon": "local_offer",
+      "startRoute": "/laboratory/finance?tab=discounts",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "FINANCIER"
+      ],
+      "tags": [
+        "знижки",
+        "промокоди",
+        "фінанси",
+        "замовлення"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [
+        {
+          "name": "discountName",
+          "caption": "Назва знижки",
+          "kind": "fixed",
+          "defaultValue": "Пенсіонери",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Довідник знижок",
+          "body": "Фінанси містять вкладку «Знижки й промокоди»: соціальні категорії, акції та промокоди з періодом дії й лімітом використань.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Довідник знижок. Фінанси містять вкладку «Знижки й промокоди»: соціальні категорії, акції та промокоди з періодом дії й лімітом використань.",
+          "anchor": {
+            "code": "lab.x.fw.discount-page",
+            "caption": "Сторінка фінансів",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-page\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-page"
+              },
+              "label": "Сторінка фінансів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка знижок",
+          "body": "Відкрийте вкладку «Знижки й промокоди».",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладка знижок. Відкрийте вкладку «Знижки й промокоди».",
+          "anchor": {
+            "code": "lab.x.fw.tab-discounts",
+            "caption": "Вкладка: Знижки й промокоди",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-tab-discounts\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-tab-discounts"
+              },
+              "label": "Вкладка: Знижки й промокоди",
+              "tag": "button",
+              "text": "Знижки й промокоди"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Додати знижку",
+          "body": "Натисніть «Додати знижку».",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Додати знижку. Натисніть «Додати знижку».",
+          "anchor": {
+            "code": "lab.x.fw.discount-add",
+            "caption": "Кнопка: Додати знижку",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-discount-add\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-discount-add"
+              },
+              "label": "Кнопка: Додати знижку",
+              "tag": "button",
+              "text": "Додати знижку"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "input",
+          "title": "Назва",
+          "body": "Вкажіть назву знижки, наприклад категорію пенсіонерів.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "{{discountName}}",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Назва. Вкажіть назву знижки, наприклад категорію пенсіонерів.",
+          "anchor": {
+            "code": "lab.x.fw.discount-name",
+            "caption": "Назва знижки",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-discount-dlg-name\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-discount-dlg-name"
+              },
+              "label": "Назва знижки"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "input",
+          "title": "Відсоток",
+          "body": "Задайте відсоток знижки від частки пацієнта.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "10",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Відсоток. Задайте відсоток знижки від частки пацієнта.",
+          "anchor": {
+            "code": "lab.x.fw.discount-percent",
+            "caption": "Відсоток знижки",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-discount-dlg-percent\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-discount-dlg-percent"
+              },
+              "label": "Відсоток знижки"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Зберегти",
+          "body": "Збережіть знижку. Реєстратор побачить її у списку знижок замовлення.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Зберегти. Збережіть знижку. Реєстратор побачить її у списку знижок замовлення.",
+          "anchor": {
+            "code": "lab.x.fw.discount-save",
+            "caption": "Кнопка: Зберегти знижку",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-discount-dlg-save\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-discount-dlg-save"
+              },
+              "label": "Кнопка: Зберегти знижку",
+              "tag": "button",
+              "text": "Зберегти"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "click",
+          "title": "Знижка в замовленні",
+          "body": "У картці замовлення блок «Оплата» містить кнопку «Знижка»: оберіть позицію довідника, введіть промокод або (за наявності права) вкажіть ручну знижку з причиною.",
+          "route": "/laboratory/orders",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Знижка в замовленні. У картці замовлення блок «Оплата» містить кнопку «Знижка»: оберіть позицію довідника, введіть промокод або (за наявності права) вкажіть ручну знижку з причиною.",
+          "anchor": {
+            "code": "lab.x.fw.order-discount",
+            "caption": "Кнопка: Знижка замовлення",
+            "routePattern": "/laboratory/orders",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"orders-discount\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "orders-discount"
+              },
+              "label": "Кнопка: Знижка замовлення",
+              "tag": "button",
+              "text": "Знижка"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70
+        }
+      ]
+    },
+    {
+      "code": "lab.finance.payer-limits",
+      "folderCode": "finance_wave",
+      "caption": "Ліміти страхової програми й кредитний ліміт платника",
+      "description": "Ліміт на звернення, річний ліміт на пацієнта (надлишок сплачує пацієнт) і кредитний ліміт платника з режимами «Попередження» або «Блокувати».",
+      "icon": "account_balance_wallet",
+      "startRoute": "/laboratory/pricing",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "ліміти",
+        "страхова",
+        "кредитний ліміт",
+        "платник"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [
+        {
+          "name": "creditLimit",
+          "caption": "Кредитний ліміт, грн",
+          "kind": "fixed",
+          "defaultValue": "50000",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Платники",
+          "body": "Умови платника задаються в довіднику «Прайси та платники». Ліміти програми діють поверх покриття й франшизи.",
+          "route": "/laboratory/pricing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Платники. Умови платника задаються в довіднику «Прайси та платники». Ліміти програми діють поверх покриття й франшизи.",
+          "anchor": {
+            "code": "lab.x.fw.payers",
+            "caption": "Таблиця платників",
+            "routePattern": "/laboratory/pricing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pricing-payers\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "pricing-payers"
+              },
+              "label": "Таблиця платників"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрити платника",
+          "body": "Відкрийте картку платника кнопкою редагування в рядку.",
+          "route": "/laboratory/pricing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відкрити платника. Відкрийте картку платника кнопкою редагування в рядку.",
+          "anchor": {
+            "code": "lab.x.fw.payer-edit",
+            "caption": "Платник: редагування",
+            "routePattern": "/laboratory/pricing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pricing-payers\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "pricing-payers"
+              },
+              "label": "Платник: редагування"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Ліміт на звернення",
+          "body": "Сума, яку програма покриває за одне замовлення; решту сплачує пацієнт.",
+          "route": "/laboratory/pricing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "1500",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Ліміт на звернення. Сума, яку програма покриває за одне замовлення; решту сплачує пацієнт.",
+          "anchor": {
+            "code": "lab.x.fw.visit-limit",
+            "caption": "Ліміт на звернення",
+            "routePattern": "/laboratory/pricing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pricing-payer-visit-limit\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "pricing-payer-visit-limit"
+              },
+              "label": "Ліміт на звернення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "input",
+          "title": "Річний ліміт",
+          "body": "Річний ліміт програми на одного пацієнта за календарний рік.",
+          "route": "/laboratory/pricing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "20000",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Річний ліміт. Річний ліміт програми на одного пацієнта за календарний рік.",
+          "anchor": {
+            "code": "lab.x.fw.annual-limit",
+            "caption": "Річний ліміт",
+            "routePattern": "/laboratory/pricing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pricing-payer-annual-limit\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "pricing-payer-annual-limit"
+              },
+              "label": "Річний ліміт"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "input",
+          "title": "Кредитний ліміт",
+          "body": "Ліміт заборгованості платника: борг плюс нове замовлення не повинні його перевищувати.",
+          "route": "/laboratory/pricing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "{{creditLimit}}",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Кредитний ліміт. Ліміт заборгованості платника: борг плюс нове замовлення не повинні його перевищувати.",
+          "anchor": {
+            "code": "lab.x.fw.credit-limit",
+            "caption": "Кредитний ліміт",
+            "routePattern": "/laboratory/pricing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pricing-payer-credit-limit\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "pricing-payer-credit-limit"
+              },
+              "label": "Кредитний ліміт"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "info",
+          "title": "Режим при перевищенні",
+          "body": "«Попередження» лише показує повідомлення при створенні замовлення; «Блокувати» повертає відмову, а дозвіл понад ліміт видає співробітник із правом і причиною (пишеться в аудит).",
+          "route": "/laboratory/pricing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Режим при перевищенні. «Попередження» лише показує повідомлення при створенні замовлення; «Блокувати» повертає відмову, а дозвіл понад ліміт видає співробітник із правом і причиною (пишеться в аудит).",
+          "anchor": {
+            "code": "lab.x.fw.credit-mode",
+            "caption": "Режим кредитного ліміту",
+            "routePattern": "/laboratory/pricing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pricing-payer-credit-mode\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "pricing-payer-credit-mode"
+              },
+              "label": "Режим кредитного ліміту"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        }
+      ]
+    },
+    {
+      "code": "lab.finance.partner-settlements",
+      "folderCode": "finance_wave",
+      "caption": "Взаєморозрахунки з партнерами й акти референс-лабораторій",
+      "description": "Зведення за період: дебіторка клієнтів (пункти забору, клініки-партнери), кредиторка референс-лабораторій, чиста позиція; акт виконаних робіт з друком.",
+      "icon": "swap_horiz",
+      "startRoute": "/laboratory/finance?tab=partners",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "FINANCIER"
+      ],
+      "tags": [
+        "партнери",
+        "акт",
+        "референс-лабораторія",
+        "взаєморозрахунки"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Взаєморозрахунки",
+          "body": "Вкладка збирає в одному місці, що винні клієнти лабораторії й що лабораторія винна референс-лабораторіям.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Взаєморозрахунки. Вкладка збирає в одному місці, що винні клієнти лабораторії й що лабораторія винна референс-лабораторіям.",
+          "anchor": {
+            "code": "lab.x.fw.partners-page",
+            "caption": "Сторінка фінансів",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-page\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-page"
+              },
+              "label": "Сторінка фінансів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка партнерів",
+          "body": "Відкрийте вкладку «Взаєморозрахунки з партнерами».",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладка партнерів. Відкрийте вкладку «Взаєморозрахунки з партнерами».",
+          "anchor": {
+            "code": "lab.x.fw.tab-partners",
+            "caption": "Вкладка: Взаєморозрахунки з партнерами",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-tab-partners\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-tab-partners"
+              },
+              "label": "Вкладка: Взаєморозрахунки з партнерами",
+              "tag": "button",
+              "text": "Взаєморозрахунки з партнерами"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Початок періоду",
+          "body": "Оберіть початок періоду зведення.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "2026-11-01",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Початок періоду. Оберіть початок періоду зведення.",
+          "anchor": {
+            "code": "lab.x.fw.partners-from",
+            "caption": "Початок періоду",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-partners-from\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-partners-from"
+              },
+              "label": "Початок періоду"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Клієнти",
+          "body": "Таблиця клієнтів: нараховано, виставлено, сплачено, заборгованість і те, що ще не виставлено рахунком.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Клієнти. Таблиця клієнтів: нараховано, виставлено, сплачено, заборгованість і те, що ще не виставлено рахунком.",
+          "anchor": {
+            "code": "lab.x.fw.partners-clients",
+            "caption": "Таблиця клієнтів",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-partners-clients\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-partners-clients"
+              },
+              "label": "Таблиця клієнтів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Акт лабораторії",
+          "body": "Натисніть «Акт», щоб побачити обсяги за показниками й суми за прайсом виконавця.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Акт лабораторії. Натисніть «Акт», щоб побачити обсяги за показниками й суми за прайсом виконавця.",
+          "anchor": {
+            "code": "lab.x.fw.partners-act",
+            "caption": "Кнопка: Акт",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-partners-act\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-partners-act"
+              },
+              "label": "Кнопка: Акт",
+              "tag": "button",
+              "text": "Акт"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Друк акта",
+          "body": "Друкована форма акта містить реквізити сторін, таблицю обсягів і підсумок розрахунків.",
+          "route": "/laboratory/finance",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Друк акта. Друкована форма акта містить реквізити сторін, таблицю обсягів і підсумок розрахунків.",
+          "anchor": {
+            "code": "lab.x.fw.partners-act-print",
+            "caption": "Кнопка: Друк акта",
+            "routePattern": "/laboratory/finance",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"finance-partners-act-print\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "finance-partners-act-print"
+              },
+              "label": "Кнопка: Друк акта",
+              "tag": "button"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        }
+      ]
+    }
+  ]
+}

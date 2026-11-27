@@ -1306,6 +1306,17 @@ public static class ApplicationOperations
 
     [Display(Name = "ЄСОЗ: зіставлення лікарів і організацій, створення персони", Description = "Ручне зіставлення лікаря й організації з е-направлення з довідниками ЛІС, видалення зіставлення, створення персони пацієнта в ЄСОЗ")]
     public static readonly string EhealthPartyMapManage = "ЄСОЗ: зіставлення лікарів і організацій, створення персони";
+    [Display(Name = "Довідник знижок і промокодів", Description = "Ведення довідника знижок: соціальні категорії, акції, промокоди, ліміти використань")]
+    public static readonly string DiscountManage = "Довідник знижок і промокодів";
+
+    [Display(Name = "Замовлення: знижка з довідника або за промокодом", Description = "Застосування і зняття знижки замовлення з довідника або за промокодом")]
+    public static readonly string OrderDiscountApply = "Замовлення: знижка з довідника або за промокодом";
+
+    [Display(Name = "Замовлення: ручна знижка з причиною", Description = "Ручна знижка замовлення у відсотках або сумою — з обов'язковою причиною (аудит)")]
+    public static readonly string OrderDiscountManual = "Замовлення: ручна знижка з причиною";
+
+    [Display(Name = "Платник: замовлення понад кредитний ліміт", Description = "Дозвіл створити замовлення понад кредитний ліміт платника в режимі BLOCK — із причиною (аудит)")]
+    public static readonly string PayerCreditOverride = "Платник: замовлення понад кредитний ліміт";
 
     static ApplicationOperations()
     {

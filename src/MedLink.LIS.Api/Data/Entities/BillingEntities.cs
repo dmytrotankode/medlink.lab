@@ -116,6 +116,15 @@ public class LabPayer : TenantEntity
     /// <summary>FR-GAP-004.4: договором дозволено показувати конфіденційні результати на порталі клініки/лікаря та в масовій видачі.</summary>
     public bool AllowConfidentialPortal { get; set; }
     public bool IsActive { get; set; } = true;
+    // --- Кредитний ліміт (FR-TL-027) і ліміти страхової програми (FR-BIL-001), пакет 3.7 ---
+    /// <summary>Ліміт заборгованості платника, грн (дебіторка + нове замовлення ≤ ліміт); порожньо — без ліміту.</summary>
+    public decimal? CreditLimitAmount { get; set; }
+    /// <summary>WARN — попередження; BLOCK — відмова 409 CREDIT_LIMIT_EXCEEDED (дозвіл понад ліміт — право «Платник: замовлення понад кредитний ліміт» із причиною).</summary>
+    [MaxLength(16)] public string CreditLimitMode { get; set; } = "WARN";
+    /// <summary>Річний ліміт програми на одного пацієнта (календарний рік), грн: понад ліміт сплачує пацієнт.</summary>
+    public decimal? AnnualLimitAmount { get; set; }
+    /// <summary>Ліміт на одне звернення (замовлення), грн: понад ліміт сплачує пацієнт.</summary>
+    public decimal? VisitLimitAmount { get; set; }
 
     [ForeignKey(nameof(PriceListId))] public LabPriceList? PriceList { get; set; }
 }
