@@ -232,6 +232,7 @@ public sealed class OrderService
         await ValidateRefsAsync(order);
         await _referrals.ApplyAsync(order, req, patient);
         options?.Configure?.Invoke(order);
+        CitoSla.Apply(order, at); // CITO КДЛ: строк від замовлення до видачі (FR-REG-004)
         _db.Orders.Add(order);
 
         if (options?.Preselected != null)
@@ -341,7 +342,7 @@ public sealed class OrderService
         var before = new { order.DoctorId, order.DepartmentId, order.IsUrgentCito, order.ClinicalNotes, order.IsPregnant, order.PregnancyWeek, order.MenstrualPhase, order.Icd10Code, order.EhealthReferralId };
         if (req.DoctorId != null) order.DoctorId = NullIfEmpty(req.DoctorId);
         if (req.DepartmentId != null) order.DepartmentId = NullIfEmpty(req.DepartmentId);
-        if (req.IsUrgentCito.HasValue) order.IsUrgentCito = req.IsUrgentCito.Value;
+        if (req.IsUrgentCito.HasValue) { order.IsUrgentCito = req.IsUrgentCito.Value; CitoSla.Apply(order, DateTime.UtcNow); }
         if (req.EhealthReferralId != null && NullIfEmpty(req.EhealthReferralId) != order.EhealthReferralId)
             throw new ConflictException("Е-направлення змінюється лише перереєстрацією замовлення (скасуйте замовлення — направлення буде звільнено)");
         if (req.ClinicalNotes != null) order.ClinicalNotes = req.ClinicalNotes;

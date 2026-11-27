@@ -183,7 +183,7 @@ public sealed class CriticalAlertEngine
         return true;
     }
 
-    private static async Task<List<OrgEmployee>> HeadsAsync(LisDbContext db, LabSettings s, CancellationToken ct)
+    internal static async Task<List<OrgEmployee>> HeadsAsync(LisDbContext db, LabSettings s, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(s.CriticalEscalationEmployeeId))
         {

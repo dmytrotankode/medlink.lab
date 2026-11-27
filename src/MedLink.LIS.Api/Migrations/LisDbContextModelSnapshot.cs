@@ -7346,6 +7346,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("room");
 
+                    b.Property<DateTime?>("SlaBreachedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("sla_breached_at");
+
                     b.Property<DateTime?>("SlaDueAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("sla_due_at");
@@ -8051,6 +8055,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("biomaterial_type_id");
 
+                    b.Property<string>("ColdChainNote")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("cold_chain_note");
+
                     b.Property<string>("CollectChecklistJson")
                         .HasColumnType("text")
                         .HasColumnName("collect_checklist_json");
@@ -8116,6 +8125,12 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_clotted");
 
+                    b.Property<bool>("IsColdChainViolated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_cold_chain_violated");
+
                     b.Property<bool>("IsHemolyzed")
                         .HasColumnType("boolean")
                         .HasColumnName("is_hemolyzed");
@@ -8167,6 +8182,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("plan_reasons");
+
+                    b.Property<double?>("ReceiptTemperatureC")
+                        .HasColumnType("double precision")
+                        .HasColumnName("receipt_temperature_c");
 
                     b.Property<DateTime?>("ReceivedAt")
                         .HasColumnType("timestamp without time zone")

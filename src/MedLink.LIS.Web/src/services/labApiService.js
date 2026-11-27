@@ -399,6 +399,7 @@ const labApi = {
 
   // ---------- Аналітика ----------
   tat: params => data(http.get('/analytics/tat', { params: clean(params) })),
+  citoSla: () => data(http.get('/cito/sla')),
   volume: params => data(http.get('/analytics/volume', { params: clean(params) })),
   exportXlsxUrl: (report, params = {}) => {
     const q = new URLSearchParams(clean({ report, ...params })).toString();

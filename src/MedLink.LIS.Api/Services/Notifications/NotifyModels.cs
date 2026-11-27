@@ -48,11 +48,13 @@ public static class NotifyTemplates
 {
     public const string ResultReady = "RESULT_READY", ResultPartial = "RESULT_PARTIAL";
     public const string CriticalResult = "CRITICAL_RESULT", CriticalEscalation = "CRITICAL_ESCALATION";
+    /// <summary>CITO-замовлення КДЛ не видано у строк SLA (CitoSlaEngine) — завідувачу.</summary>
+    public const string CitoSlaBreach = "CITO_SLA_BREACH";
 
     public static string Label(string? code) => code switch
     {
         ResultReady => "Усі результати готові", ResultPartial => "Частина результатів готова",
-        CriticalResult => "Критичний результат (лікарю)", CriticalEscalation => "Ескалація критичного результату", _ => "Повідомлення"
+        CriticalResult => "Критичний результат (лікарю)", CriticalEscalation => "Ескалація критичного результату", CitoSlaBreach => "Порушення строку CITO", _ => "Повідомлення"
     };
 
     public static (string Subject, string Body) RenderStaff(string? code, string channel, string text, string link)

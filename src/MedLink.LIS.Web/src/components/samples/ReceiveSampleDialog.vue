@@ -26,11 +26,18 @@
           <q-checkbox v-model="flags.isClotted" label="Згусток" color="negative" />
           <q-checkbox v-model="flags.isInsufficientVolume" label="Недостатній об’єм" color="negative" />
         </div>
+        <div class="section-title q-mt-sm">Холодовий ланцюг</div>
+        <div class="row q-col-gutter-sm items-start">
+          <q-input v-model="temperatureC" type="number" step="0.1" dense outlined label="Температура прийому, °C" class="col-12 col-sm-5" data-testid="receiveTemperature" />
+          <q-checkbox v-model="flags.isColdChainViolated" label="Порушення холодового ланцюга" color="light-blue-8" class="col-12 col-sm-7" data-testid="receiveColdChain" />
+          <q-input v-if="flags.isColdChainViolated" v-model="coldChainNote" dense outlined autogrow maxlength="256" class="col-12" label="Пояснення (обов’язково)"
+            :rules="[v => !!(v && v.trim()) || 'Опишіть порушення']" data-testid="receiveColdChainNote" />
+        </div>
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="cyan-7" icon="check" label="Прийняти" :loading="saving" :disable="!selected.length" data-testid="receiveConfirm" @click="confirm" />
+        <q-btn color="cyan-7" icon="check" label="Прийняти" :loading="saving" :disable="!selected.length || coldChainNoteMissing" data-testid="receiveConfirm" @click="confirm" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -46,28 +53,43 @@ export default {
   data () {
     return {
       selected: [],
-      flags: { isHemolyzed: false, isLipemic: false, isIcteric: false, isClotted: false, isInsufficientVolume: false },
+      flags: { isHemolyzed: false, isLipemic: false, isIcteric: false, isClotted: false, isInsufficientVolume: false, isColdChainViolated: false },
+      temperatureC: null,
+      coldChainNote: '',
       saving: false,
       error: ''
     };
+  },
+  computed: {
+    coldChainNoteMissing () { return this.flags.isColdChainViolated && !(this.coldChainNote || '').trim(); }
   },
   watch: {
     value (v) {
       if (v) {
         this.selected = this.samples.filter(s => ['COLLECTED', 'IN_TRANSIT', 'PENDING'].includes(s.status)).map(s => s.barcode);
-        this.flags = { isHemolyzed: false, isLipemic: false, isIcteric: false, isClotted: false, isInsufficientVolume: false };
+        this.flags = { isHemolyzed: false, isLipemic: false, isIcteric: false, isClotted: false, isInsufficientVolume: false, isColdChainViolated: false };
+        this.temperatureC = null;
+        this.coldChainNote = '';
         this.error = '';
       }
     }
   },
   methods: {
+    payload () {
+      const t = this.temperatureC === null || this.temperatureC === '' ? null : Number(this.temperatureC);
+      return {
+        ...this.flags,
+        temperatureC: Number.isFinite(t) ? t : null,
+        coldChainNote: this.flags.isColdChainViolated ? this.coldChainNote.trim() : null
+      };
+    },
     async confirm () {
       this.saving = true;
       this.error = '';
       const failed = [];
       for (const barcode of this.selected) {
         try {
-          await this.$api.receiveSample(barcode, { ...this.flags });
+          await this.$api.receiveSample(barcode, this.payload());
         } catch (e) {
           failed.push(`${barcode}: ${e.userMessage || 'помилка'}`);
         }

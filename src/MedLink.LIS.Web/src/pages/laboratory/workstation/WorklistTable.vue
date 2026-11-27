@@ -28,7 +28,7 @@
             <q-icon :name="collapsed[props.row.group.key] ? 'chevron_right' : 'expand_more'" size="20px" color="grey-8" />
             <q-checkbox dense :value="groupSelectState(props.row.group)" toggle-indeterminate @click.native.stop @input="toggleGroupSelection(props.row.group)"><q-tooltip>Вибрати всі показники направлення</q-tooltip></q-checkbox>
             <a href="#" class="text-primary text-weight-bold mono" @click.prevent.stop="$emit('open-order', props.row.group.rows[0])">{{ props.row.group.orderNumber || 'Без направлення' }}</a>
-            <q-badge v-if="props.row.group.isCito" color="deep-orange-6" label="CITO" />
+            <cito-countdown v-if="props.row.group.isCito" :due-at="groupCito(props.row.group).citoDueAt" :overdue="groupCito(props.row.group).citoOverdue" />
             <span class="text-weight-medium ellipsis" style="max-width: 260px">{{ props.row.group.patientName }}</span>
             <span class="text-caption text-grey-7">{{ props.row.group.patientAgeGender }}</span>
             <q-chip dense outline color="primary" icon="science" class="q-ma-none" data-testid="groupProgress">Результатів {{ props.row.group.resulted }} з {{ props.row.group.rows.length }}</q-chip>
@@ -54,7 +54,8 @@
         <q-td auto-width><q-checkbox data-guide-id="workstation-row-check" v-model="props.selected" dense /></q-td>
         <q-td key="barcode" :props="props">
           <span class="mono text-weight-bold">{{ props.row.barcode }}</span>
-          <q-badge v-if="props.row.isCito" color="deep-orange-6" label="CITO" class="q-ml-xs" />
+          <cito-countdown v-if="props.row.isCito" :due-at="props.row.citoDueAt" :overdue="props.row.citoOverdue" class="q-ml-xs" />
+          <q-icon v-if="props.row.isColdChainViolated" name="ac_unit" color="light-blue-8" size="16px" class="q-ml-xs" data-testid="coldChainMark"><q-tooltip>{{ (props.row.sampleWarnings || []).join('; ') || 'Порушення холодового ланцюга' }}</q-tooltip></q-icon>
         </q-td>
         <q-td key="orderNumber" :props="props">
           <a data-guide-id="workstation-row-order-link" href="#" class="text-primary" @click.prevent.stop="$emit('open-order', props.row)">{{ props.row.orderNumber }}</a>
@@ -137,6 +138,7 @@
 import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber, parseDecimal } from '../../../utils/format';
 import { groupRowsByOrder, firstEditableRow, nextEmptyRow } from '../../../utils/worklistView';
+import CitoCountdown from '../../../components/cito/CitoCountdown.vue';
 import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesContext, RERUN_OPERATION, REJECT_OPERATION, DELETE_OPERATION } from '../../../utils/resultRules';
 
 const CLOSED = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED'];
@@ -144,6 +146,7 @@ const CLOSED_REASON = 'Результат верифіковано або від
 
 export default {
   name: 'WorklistTable',
+  components: { CitoCountdown },
   props: {
     rows: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
@@ -200,6 +203,8 @@ export default {
     tableColumns () { return this.groupByOrder ? this.columns.filter(c => c.name !== 'orderNumber').map(c => ({ ...c, sortable: false })) : this.columns; }
   },
   methods: {
+    /** Строк CITO направлення в рядку групи — з першого рядка, що його має */
+    groupCito (group) { return (group.rows || []).find(r => r.citoDueAt) || {}; },
     referenceDisplay,
     rowActions (row) {
       const { rights, roles, clinic } = this.rules;

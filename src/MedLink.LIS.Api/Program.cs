@@ -121,6 +121,9 @@ builder.Services.AddScoped<CalibrationService>();
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CriticalAlertEngine>();
 builder.Services.AddHostedService<CriticalAlertWorker>();
+builder.Services.AddSingleton<CitoSlaEngine>();
+builder.Services.AddHostedService<CitoSlaWorker>(); // CITO КДЛ: порушення строку видачі — завідувачу (FR-REG-004)
+builder.Services.AddScoped<CitoSlaService>();
 builder.Services.AddSingleton<MisJobsEngine>();
 builder.Services.AddHostedService<MisJobsWorker>(); // словник інтервенцій за розкладом, автопереназначення офлайн, розклади призначень МІС
 builder.Services.AddScoped<CriticalAlertService>();

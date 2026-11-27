@@ -26,6 +26,7 @@ export default [
       lab('ehealth-callback', 'lab-ehealth-callback', 'Вхід в ЄСОЗ', () => import('pages/laboratory/EhealthCallback.vue')),
       lab('work', 'lab-work', 'Робота за направленнями', () => import('pages/laboratory/mis/WorkByReferralsPage.vue')),
       lab('dispatch', 'lab-dispatch', 'Диспетчерський пост', () => import('pages/laboratory/DispatchPost.vue')),
+      lab('cito', 'lab-cito-live', 'CITO наживо', () => import('pages/laboratory/CitoLivePage.vue')),
       lab('reports', 'lab-reports', 'Звіти лабораторії', () => import('pages/laboratory/mis/LabReportsPage.vue')),
       lab('reports/blood-group-journal', 'lab-blood-group-journal', 'Журнал групи крові і резус', () => import('pages/laboratory/mis/BloodGroupJournalPage.vue')),
       lab('ehealth', 'lab-ehealth', 'Відправка в ЄСОЗ', () => import('pages/laboratory/mis/EhealthSubmissionsPage.vue')),

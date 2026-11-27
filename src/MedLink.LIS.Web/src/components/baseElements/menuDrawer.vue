@@ -92,6 +92,7 @@ export default {
             { name: 'refs', label: 'Вхідні направлення', icon: 'fas fa-inbox', to: { name: 'lab-incoming-referrals' }, badgeKey: 'distribution' },
             { name: 'work', label: 'Робота за направленнями', icon: 'fas fa-tasks', to: { name: 'lab-work' } },
             { name: 'dispatch', label: 'Диспетчерський пост', icon: 'fas fa-broadcast-tower', to: { name: 'lab-dispatch' } },
+            { name: 'cito-live', label: 'CITO наживо', icon: 'fas fa-bolt', to: { name: 'lab-cito-live' } },
             { name: 'matrix', label: 'Матриця призначень', icon: 'fas fa-th', to: { name: 'lab-order-matrix' } },
             { name: 'phlebotomy', label: 'Пункт забору', icon: 'fas fa-syringe', to: { name: 'lab-phlebotomy' } },
             { name: 'queue', label: 'Електронна черга', icon: 'fas fa-people-arrows', to: { name: 'lab-queue' } },

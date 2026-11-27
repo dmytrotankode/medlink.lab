@@ -281,6 +281,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabOrder>().HasIndex(o => o.VerifyToken);
         mb.Entity<LabOrderSample>().HasIndex(s => s.Barcode).IsUnique();
         mb.Entity<LabOrderSample>().HasIndex(s => s.OrderId);
+        mb.Entity<LabOrderSample>().Property(s => s.IsColdChainViolated).HasDefaultValue(false);
         mb.Entity<LabOrderTest>().HasIndex(t => t.OrderId);
         mb.Entity<LabOrderTest>().HasIndex(t => t.Status);
         mb.Entity<LabOrderTest>().HasIndex(t => t.TestCode);

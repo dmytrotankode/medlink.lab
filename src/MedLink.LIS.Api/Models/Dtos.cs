@@ -139,6 +139,12 @@ public sealed class SampleDto
     public bool IsIcteric { get; set; }
     public bool IsClotted { get; set; }
     public bool IsInsufficientVolume { get; set; }
+    /// <summary>Холодовий ланцюг на рівні пробірки (FR-LOG-002): прапорець, температура прийому, пояснення.</summary>
+    public bool IsColdChainViolated { get; set; }
+    public double? ReceiptTemperatureC { get; set; }
+    public string? ColdChainNote { get; set; }
+    /// <summary>Постійні попередження проби: холодовий ланцюг і дефекти якості матеріалу.</summary>
+    public List<string> SampleWarnings { get; set; } = new();
     public string? RejectReason { get; set; }
     /// <summary>Спосіб ідентифікації пацієнта при заборі (FR-GAP-002): NAME_DOB | NAME_DOCUMENT.</summary>
     public string? PatientIdMethod { get; set; }
@@ -195,6 +201,10 @@ public sealed class OrderDto
     public DateTime CreatedOn { get; set; }
     public DateTime? CompletedAt { get; set; }
     public DateTime? ReleasedAt { get; set; }
+    /// <summary>CITO КДЛ наживо (FR-REG-004): строк видачі, прострочено (робота триває, строк минув), момент фіксації порушення.</summary>
+    public DateTime? CitoDueAt { get; set; }
+    public bool CitoOverdue { get; set; }
+    public DateTime? CitoBreachedAt { get; set; }
     public string? VerifyToken { get; set; }
     public string? CancelReason { get; set; }
     public string? ReferralContext { get; set; }
@@ -320,6 +330,12 @@ public sealed class WorklistRowDto
     public DateTime? ReceivedAt { get; set; }
     public int TurnaroundHours { get; set; }
     public bool IsOverdue { get; set; }
+    /// <summary>CITO КДЛ наживо: строк видачі замовлення й прострочення (рядок показує зворотний відлік).</summary>
+    public DateTime? CitoDueAt { get; set; }
+    public bool CitoOverdue { get; set; }
+    /// <summary>Попередження проби: холодовий ланцюг і дефекти якості матеріалу (FR-LOG-002).</summary>
+    public List<string> SampleWarnings { get; set; } = new();
+    public bool IsColdChainViolated { get; set; }
     public string? OperatorComment { get; set; }
     /// <summary>Причина анулювання результату (FR-GAP-011).</summary>
     public string? AnnulReason { get; set; }
@@ -478,6 +494,11 @@ public sealed class ReceiveSampleRequest
     public bool IsIcteric { get; set; }
     public bool IsClotted { get; set; }
     public bool IsInsufficientVolume { get; set; }
+    /// <summary>Температура пробірки при прийомі, °C (FR-LOG-002).</summary>
+    public double? TemperatureC { get; set; }
+    /// <summary>Лаборант позначає порушення холодового ланцюга (з поясненням).</summary>
+    public bool IsColdChainViolated { get; set; }
+    public string? ColdChainNote { get; set; }
     public string? Notes { get; set; }
 }
 
@@ -488,6 +509,9 @@ public sealed class SampleFlagsRequest
     public bool? IsIcteric { get; set; }
     public bool? IsClotted { get; set; }
     public bool? IsInsufficientVolume { get; set; }
+    /// <summary>Позначити (true, з поясненням) або зняти (false) порушення холодового ланцюга пробірки.</summary>
+    public bool? IsColdChainViolated { get; set; }
+    public string? ColdChainNote { get; set; }
     public double? VolumeMl { get; set; }
     public int? TubeTypeId { get; set; }
     public int? BiomaterialTypeId { get; set; }

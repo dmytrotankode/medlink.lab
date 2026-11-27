@@ -137,6 +137,9 @@ public sealed class SampleService
         sample.ReceivedAt = DateTime.UtcNow;
         sample.ReceivedById = _current.EmployeeId;
         sample.IsHemolyzed = req.IsHemolyzed; sample.IsLipemic = req.IsLipemic; sample.IsIcteric = req.IsIcteric; sample.IsClotted = req.IsClotted; sample.IsInsufficientVolume = req.IsInsufficientVolume;
+        // FR-LOG-002: температура пробірки й порушення холодового ланцюга при прийомі (порушення не блокує прийом)
+        if (req.TemperatureC.HasValue) sample.ReceiptTemperatureC = req.TemperatureC;
+        if (req.IsColdChainViolated) SampleColdChain.Mark(sample, req.TemperatureC, ColdChainNoteOrThrow(req.ColdChainNote));
         _state.RecomputeFromSamples(sample.Order!);
         await _journal.RegisterSampleAsync(sample, sample.Order!);
         _audit.Log("RECEIVE", "lab_order_sample", sample.Id, new { status = before }, new { sample.Status, sample.ReceivedAt, req });
@@ -200,12 +203,20 @@ public sealed class SampleService
             _policy.Ensure(LisEntities.Sample, SampleActions.Replace, sample.Status, $"Пробірка {sample.Barcode}");
         else
             _policy.Ensure(LisEntities.Sample, SampleActions.EditFlags, sample.Status, $"Пробірка {sample.Barcode}");
-        var before = new { sample.IsHemolyzed, sample.IsLipemic, sample.IsIcteric, sample.IsClotted, sample.IsInsufficientVolume, sample.VolumeMl, sample.TubeTypeId, sample.BiomaterialTypeId };
+        var before = new { sample.IsHemolyzed, sample.IsLipemic, sample.IsIcteric, sample.IsClotted, sample.IsInsufficientVolume, sample.IsColdChainViolated, sample.ColdChainNote, sample.VolumeMl, sample.TubeTypeId, sample.BiomaterialTypeId };
         if (req.IsHemolyzed.HasValue) sample.IsHemolyzed = req.IsHemolyzed.Value;
         if (req.IsLipemic.HasValue) sample.IsLipemic = req.IsLipemic.Value;
         if (req.IsIcteric.HasValue) sample.IsIcteric = req.IsIcteric.Value;
         if (req.IsClotted.HasValue) sample.IsClotted = req.IsClotted.Value;
         if (req.IsInsufficientVolume.HasValue) sample.IsInsufficientVolume = req.IsInsufficientVolume.Value;
+        if (req.IsColdChainViolated == true) SampleColdChain.Mark(sample, null, ColdChainNoteOrThrow(req.ColdChainNote));
+        else if (req.IsColdChainViolated == false && sample.IsColdChainViolated)
+        {
+            // зняття позначки — лише з причиною (журнал аудиту зберігає попереднє пояснення)
+            if (string.IsNullOrWhiteSpace(req.ColdChainNote)) throw ValidationException.Field("coldChainNote", "Вкажіть причину зняття позначки порушення холодового ланцюга");
+            sample.IsColdChainViolated = false;
+            sample.ColdChainNote = null;
+        }
         if (req.VolumeMl.HasValue) sample.VolumeMl = req.VolumeMl;
         if (req.TubeTypeId.HasValue || req.BiomaterialTypeId.HasValue)
         {
@@ -218,6 +229,11 @@ public sealed class SampleService
         return ToDto(await LoadAsync(sample.Id));
     }
 
+    /// <summary>Позначка порушення холодового ланцюга вручну потребує пояснення (що сталося, яка температура).</summary>
+    private static string ColdChainNoteOrThrow(string? note) => string.IsNullOrWhiteSpace(note)
+        ? throw ValidationException.Field("coldChainNote", "Опишіть порушення холодового ланцюга (температура, тривалість, обставини)")
+        : note.Trim();
+
     /// <summary>Заміна пробірки: новий штрихкод, статус PENDING, тести лишаються прив'язаними.</summary>
     public async Task<SampleDto> ReplaceAsync(string idOrBarcode)
     {
@@ -228,6 +244,7 @@ public sealed class SampleService
         sample.Status = SampleStatuses.Pending;
         sample.CollectedAt = null; sample.CollectedById = null; sample.ReceivedAt = null; sample.RejectReason = null;
         sample.IsHemolyzed = sample.IsLipemic = sample.IsIcteric = sample.IsClotted = sample.IsInsufficientVolume = false;
+        SampleColdChain.Clear(sample);
         foreach (var t in sample.Order!.Tests.Where(t => t.SampleId == sample.Id && t.Status == OrderTestStatuses.Rejected)) { t.Status = OrderTestStatuses.Pending; t.RejectReason = null; }
         if (sample.Order.Status == OrderStatuses.Rejected) sample.Order.Status = OrderStatuses.New;
         _audit.Log("REPLACE", "lab_order_sample", sample.Id, new { barcode = oldBarcode }, new { sample.Barcode });

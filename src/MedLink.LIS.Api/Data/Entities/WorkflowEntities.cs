@@ -126,7 +126,10 @@ public class LabOrder : TenantEntity
     [MaxLength(16)] public string? PathologyKind { get; set; }
     [MaxLength(64)] public string? MisOperationId { get; set; }
     [MaxLength(32)] public string? CaseNo { get; set; }
+    /// <summary>Строк SLA: патоморфологія — від прийому справи; CITO КДЛ — від замовлення до видачі (CitoSla, FR-REG-004).</summary>
     public DateTime? SlaDueAt { get; set; }
+    /// <summary>CITO КДЛ: момент, коли фоновий прохід зафіксував порушення SLA й повідомив завідувача (один раз на замовлення).</summary>
+    public DateTime? SlaBreachedAt { get; set; }
 
     [ForeignKey(nameof(PatientId))] public OrdPatient? Patient { get; set; }
     [ForeignKey(nameof(RequesterId))] public OrdRequester? Requester { get; set; }
@@ -198,6 +201,12 @@ public class LabOrderSample : TenantEntity
     public bool IsIcteric { get; set; }
     public bool IsClotted { get; set; }
     public bool IsInsufficientVolume { get; set; }
+    /// <summary>Холодовий ланцюг на рівні пробірки (FR-LOG-002): порушення під час транспортування чи зберігання — з маніфесту/контейнера або позначене вручну.</summary>
+    public bool IsColdChainViolated { get; set; }
+    /// <summary>Температура пробірки (контейнера, у якому її доставлено) при прийомі, °C.</summary>
+    public double? ReceiptTemperatureC { get; set; }
+    /// <summary>Пояснення порушення холодового ланцюга: звідки (маніфест/контейнер) і яка температура.</summary>
+    [MaxLength(256)] public string? ColdChainNote { get; set; }
     [MaxLength(512)] public string? RejectReason { get; set; }
     [MaxLength(64)] public string? RejectReasonCode { get; set; }
     public string? CollectChecklistJson { get; set; }

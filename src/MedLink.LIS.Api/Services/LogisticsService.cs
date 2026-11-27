@@ -243,6 +243,9 @@ public sealed partial class LogisticsService
             {
                 item.Status = "RECEIVED";
                 if (sample.Status is SampleStatuses.InTransit or SampleStatuses.Collected) { sample.Status = SampleStatuses.Received; sample.ReceivedAt = now; sample.ReceivedById = _current.EmployeeId; }
+                // FR-LOG-002: температура прийому — у кожну пробірку; порушення холодового ланцюга не блокує прийом, але позначає пробірку
+                if (temperatureReceipt.HasValue) sample.ReceiptTemperatureC = temperatureReceipt;
+                if (m.IsColdChainViolated) SampleColdChain.Mark(sample, temperatureReceipt, SampleColdChain.ManifestNote(m, min, max));
                 _state.RecomputeFromSamples(sample.Order!);
                 await _db.Entry(sample.Order!).Collection(o => o.Tests).LoadAsync();
                 await _journal.RegisterSampleAsync(sample, sample.Order!);

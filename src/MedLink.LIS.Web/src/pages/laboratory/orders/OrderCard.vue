@@ -8,7 +8,7 @@
     >
       <template v-slot:title-after>
         <status-chip v-if="order" :value="order.status" type="order" icon data-testid="orderStatus" />
-        <q-badge v-if="order && order.isUrgentCito" color="deep-orange-6" label="CITO" />
+        <cito-countdown v-if="order && order.isUrgentCito" :due-at="order.citoDueAt" :overdue="order.citoOverdue" />
       </template>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load"><q-tooltip>Оновити</q-tooltip></q-btn>
       <span data-guide-id="order-card-open-mis" v-if="misLink && misLink.enabled" class="inline-block">
@@ -156,6 +156,7 @@
                   <q-badge v-if="props.row.isIcteric" color="warning" text-color="dark" label="Іктер." class="q-mr-xs" />
                   <q-badge v-if="props.row.isClotted" color="negative" label="Згусток" class="q-mr-xs" />
                   <q-badge v-if="props.row.isInsufficientVolume" color="negative" label="Мало" class="q-mr-xs" />
+                  <q-badge v-if="props.row.isColdChainViolated" color="light-blue-8" icon="ac_unit" label="Холод. ланцюг" class="q-mr-xs" data-testid="coldChainMark"><q-tooltip>{{ props.row.coldChainNote || 'Порушення холодового ланцюга' }}<template v-if="props.row.receiptTemperatureC != null"> · прийом {{ props.row.receiptTemperatureC }} °C</template></q-tooltip></q-badge>
                   <span v-if="props.row.rejectReason" class="text-negative text-caption">{{ props.row.rejectReason }}</span>
                 </q-td>
               </template>
@@ -351,6 +352,7 @@ import OrderActionsBar from '../../../components/orders/OrderActionsBar.vue';
 import AuditTimeline from '../../../components/orders/AuditTimeline.vue';
 import CollectSampleDialog from '../../../components/samples/CollectSampleDialog.vue';
 import ReceiveSampleDialog from '../../../components/samples/ReceiveSampleDialog.vue';
+import CitoCountdown from '../../../components/cito/CitoCountdown.vue';
 import RejectSampleDialog from '../../../components/samples/RejectSampleDialog.vue';
 import SampleEditDialog from '../../../components/samples/SampleEditDialog.vue';
 import ResultEditorDialog from '../../../components/results/ResultEditorDialog.vue';
@@ -372,7 +374,7 @@ const CLOSED_TEST = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED', 'CANCELLED'];
 export default {
   name: 'OrderCard',
   mixins: [apiMixin, labelPrintMixin, reasonsMixin],
-  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel },
+  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel, CitoCountdown },
   props: { id: { type: String, required: true } },
   data () {
     return {

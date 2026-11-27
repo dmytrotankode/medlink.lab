@@ -77,6 +77,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         // Права доступу (FR-TND-014) і диспетчерський пост (FR-TND-015).
         "GET api/v1/lab/access/me", "GET api/v1/lab/access/employees", "PUT api/v1/lab/access/employees/{employeeId}", "GET api/v1/lab/access/rules", "PUT api/v1/lab/access/rules",
         "GET api/v1/lab/dispatch/board", "GET api/v1/lab/dispatch/config", "PUT api/v1/lab/dispatch/config",
+        // CITO КДЛ наживо (строк видачі, залишок часу).
+        "GET api/v1/lab/cito/sla",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
         "GET api/v1/lab/order-tests/{id}/analyzer-candidates", "POST api/v1/lab/orders/{id}/reroute", "POST api/v1/lab/routing/preview", "GET api/v1/lab/routing/log", "GET api/v1/lab/analyzers/{id}/queue", "PUT api/v1/lab/order-tests/{id}/analyzer", "POST api/v1/lab/analyzers/{id}/reroute",
         "GET api/v1/lab/mis-events", "GET api/v1/lab/mis-events/status", "POST api/v1/lab/mis-events/{id}/retry",
