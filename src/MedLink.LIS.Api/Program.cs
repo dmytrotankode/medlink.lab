@@ -132,6 +132,15 @@ builder.Services.AddScoped<PartnerPortalService>();
 builder.Services.AddScoped<PartnerKeyFilter>();
 builder.Services.AddScoped<PortalAccessFilter>();
 builder.Services.AddScoped<BiobankService>();
+// робоче місце лаборанта й лікаря (потік bench): лічильник формули, словник результатів, інтерпретації, критичні значення, анулювання, налаштування користувача
+builder.Services.AddScoped<CountingService>();
+builder.Services.AddScoped<ResultDictionaryService>();
+builder.Services.AddScoped<InterpretationService>();
+builder.Services.AddScoped<CriticalValueService>();
+builder.Services.AddScoped<UserPreferenceService>();
+builder.Services.AddScoped<ResultAnnulService>();
+builder.Services.AddScoped<FlagOverrideService>();
+builder.Services.AddScoped<TestGroupService>();
 builder.Services.AddScoped<ReagentService>();
 builder.Services.AddScoped<MicrobiologyService>();
 builder.Services.AddScoped<AnalyticsService>();

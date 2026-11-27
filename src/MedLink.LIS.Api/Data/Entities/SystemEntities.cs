@@ -75,6 +75,10 @@ public class LabSettings : TenantEntity
     public int CriticalEscalationMinutes { get; set; } = 30;
     [MaxLength(64)] public string? CriticalEscalationEmployeeId { get; set; }
     [MaxLength(16)] public string CompetencyCheckMode { get; set; } = "OFF";
+    /// <summary>Де перевіряти допуск (FR-GAP-040): VERIFY — при верифікації (типово), ENTRY — при ручному введенні результату, BOTH — в обох точках.</summary>
+    [MaxLength(16)] public string CompetencyCheckPoint { get; set; } = "VERIFY";
+    /// <summary>Система одиниць на бланку (FR-GAP-051): AS_ENTERED — як введено (типово), SI, TRADITIONAL — перерахунок за правилами lab_unit_conversion.</summary>
+    [MaxLength(16)] public string ReportUnitSystem { get; set; } = "AS_ENTERED";
     public int CourierMaxTransitMinutes { get; set; } = 240;
     [MaxLength(256)] public string BloodGroupTestCodes { get; set; } = "BLOOD_ABO";
     public bool BloodGroupJournalOnlyVerified { get; set; }
@@ -94,6 +98,8 @@ public class LabSettings : TenantEntity
     public bool ConclusionTemplatesEnabled { get; set; } = true;
     [MaxLength(16)] public string ResultPublishOn { get; set; } = "RELEASED";
     [MaxLength(128)] public string? PathDoubleSignTypes { get; set; }
+    /// <summary>Нормативи етапів TAT для дашборду (FR-TAT-006), JSON «етап → хвилини»; порожньо — типові (забір 15, логістика 45, бракераж+аналіз 45, верифікація 30).</summary>
+    public string? TatStageNormsJson { get; set; }
     public int PathologyCitoTargetMinutes { get; set; } = 20;
     public int PathologyFixationMinHours { get; set; } = 6;
     public int PathologyFixationMaxHours { get; set; } = 72;

@@ -748,6 +748,34 @@ public static class ApplicationOperations
     [Display(Name = "Критичні результати: Обробити зараз", Description = "Критичні результати: Обробити зараз")]
     public static readonly string CriticalAlertsRun = "Критичні результати: Обробити зараз";
 
+    // --- робоче місце лаборанта й лікаря (потік bench) ---
+    [Display(Name = "Шаблони підрахунку формули: ведення", Description = "Довідник шаблонів лічильника формули і мієлограми (клітини, клавіші, ціль)")]
+    public static readonly string CountingTemplateManage = "Шаблони підрахунку формули: ведення";
+
+    [Display(Name = "Словник результатів: ведення", Description = "Словник значень якісних і текстових показників (короткі коди, позначка відхилення)")]
+    public static readonly string ResultDictionaryManage = "Словник результатів: ведення";
+
+    [Display(Name = "Масове введення результату", Description = "Встановлення одного значення для кількох рядків одного показника на робочому столі")]
+    public static readonly string ResultsBulkEnter = "Масове введення результату";
+
+    [Display(Name = "Інтерпретація лікаря до результату", Description = "Коментар-інтерпретація лікаря до показника і до замовлення (друкується на бланку)")]
+    public static readonly string ResultInterpretationWrite = "Інтерпретація лікаря до результату";
+
+    [Display(Name = "Шаблони інтерпретацій: ведення", Description = "Довідник текстових блоків інтерпретації з умовами (прапорець, діапазон, комбінація показників)")]
+    public static readonly string InterpretationTemplateManage = "Шаблони інтерпретацій: ведення";
+
+    [Display(Name = "Довідник критичних значень: ведення", Description = "Перелік панічних значень лабораторії (межі, джерело, дата перегляду)")]
+    public static readonly string CriticalValueManage = "Довідник критичних значень: ведення";
+
+    [Display(Name = "Довідник критичних значень: затвердження", Description = "Затвердження переліку критичних значень завідувачем КДЛ")]
+    public static readonly string CriticalValueApprove = "Довідник критичних значень: затвердження";
+
+    [Display(Name = "Ланцюг ескалації критичних результатів", Description = "Ланки ескалації (старша медсестра, завідувач КДЛ) і хвилини до кожної")]
+    public static readonly string CriticalEscalationManage = "Ланцюг ескалації критичних результатів";
+
+    [Display(Name = "Анулювання результату", Description = "Анулювання виданого результату (помилковий зразок) з відкликанням бланка і подією для ЕМК")]
+    public static readonly string ResultAnnul = "Анулювання результату";
+
     [Display(Name = "Перегляд дублікатів пацієнтів", Description = "Перегляд дублікатів пацієнтів")]
     public static readonly string PatientDuplicatesRead = "Перегляд дублікатів пацієнтів";
 

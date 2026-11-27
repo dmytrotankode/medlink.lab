@@ -72,6 +72,7 @@ export const DICTIONARIES = {
       { name: 'methodId', label: 'Методика', type: 'dict', dict: 'method-types', col: 6 },
       { name: 'tubeTypeId', label: 'Тара (пробірка/контейнер)', type: 'dict', dict: 'tube-types', col: 6 },
       { name: 'requiredVolumeMl', label: 'Потрібний об’єм матеріалу, мл', type: 'decimal', col: 3 },
+      { name: 'parentTestCode', label: 'Група (батьківський показник)', type: 'text', col: 6, guideId: 'dicttests-parent', hint: 'Два рівні: код показника-групи. Замовлення групи розгортається в підпоказники' },
       { name: 'maxTestsPerTube', label: 'Макс. тестів у пробірці', type: 'number', col: 3 },
       { name: 'requiresSeparateTube', label: 'Окрема пробірка', type: 'toggle', col: 3 },
       { name: 'tubeCompatibilityGroup', label: 'Група сумісності тари', type: 'text', col: 3, hint: 'однакова група — можна в одну пробірку' },

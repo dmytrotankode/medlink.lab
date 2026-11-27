@@ -580,6 +580,509 @@
       ]
     },
     {
+      "code": "lab.ws.by-order",
+      "folderCode": "ws-results",
+      "caption": "Робота за направленням: усі показники пацієнта разом",
+      "description": "Режим «По направленнях» на робочому столі: прогрес направлення, введення по черзі (Enter / Tab), картка з введенням результатів у рядках і автоверифікація направлення.",
+      "icon": "folder_open",
+      "startRoute": "/laboratory/workstation",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "результати",
+        "направлення",
+        "клавіатура"
+      ],
+      "estMinutes": 5,
+      "sortOrder": 25,
+      "publish": true,
+      "variables": [
+        {
+          "name": "value",
+          "caption": "Значення для прикладу",
+          "kind": "fixed",
+          "defaultValue": "5,4",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Режим «По направленнях»",
+          "body": "Перемкніть «Показники | По направленнях» на «По направленнях». Черга згрупується за направленнями: під заголовком — усі показники одного пацієнта. Робочий стіл запам’ятає вибраний режим.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перемкніть перемикач на «По направленнях». Черга згрупується за направленнями: під заголовком будуть усі показники одного пацієнта. Робочий стіл запам’ятає цей режим.",
+          "anchor": {
+            "code": "aq.ws.view-toggle",
+            "caption": "Перемикач «Показники | По направленнях»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"workstation-view\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"wsView\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Заголовок направлення",
+          "body": "У заголовку групи — номер направлення (посилання на картку), позначка «Терміново», пацієнт, вік і стать. Клік по заголовку згортає або розгортає показники направлення.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "top",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Це заголовок направлення: номер, позначка «Терміново», пацієнт, його вік і стать. Клік по заголовку згортає або розгортає показники.",
+          "anchor": {
+            "code": "aq.ws.group",
+            "caption": "Заголовок направлення в черзі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"workstation-group\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid^=\"wl-group-\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "tr"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Скільки вже готово",
+          "body": "«Результатів N з M» — скільки показників направлення вже мають результат. Поруч «Верифіковано K» і червоний чип «Критичні», якщо в направленні є критичні значення.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Чип «Результатів N з M» показує, скільки показників направлення вже мають результат. Поруч — скільки верифіковано, і червоний чип, якщо є критичні значення.",
+          "anchor": {
+            "code": "aq.ws.group-progress",
+            "caption": "Прогрес направлення «Результатів N з M»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"groupProgress\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Ввести по черзі",
+          "body": "Натисніть «Ввести по черзі» — відкриється введення першого показника направлення, що чекає на результат. Кнопка неактивна, якщо таких показників немає.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Натисніть «Ввести по черзі». Відкриється введення першого показника цього направлення, який ще чекає на результат.",
+          "anchor": {
+            "code": "aq.ws.group-enter",
+            "caption": "Ввести по черзі",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"groupEnter\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "span|Ввести по черзі",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Ввести по черзі"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "input",
+          "title": "Введіть значення",
+          "body": "Наберіть значення, наприклад {{value}}. Enter — зберегти, Tab — зберегти й перейти до наступного показника цього направлення, Esc — скасувати.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 3,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "{{value}}",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Наберіть значення. Enter збереже його, Tab збереже і відкриє наступний показник цього ж направлення, а Esc скасує введення.",
+          "anchor": {
+            "code": "aq.ws.inline-input"
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "info",
+          "title": "Прогрес оновився",
+          "body": "Після кожного збереження лічильник «Результатів N з M» зростає. Коли всі показники мають результат, «Ввести по черзі» стає неактивною.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Після кожного збереження лічильник результатів зростає. Коли всі показники мають результат, кнопка «Ввести по черзі» стає неактивною.",
+          "anchor": {
+            "code": "aq.ws.group-progress"
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте картку направлення",
+          "body": "Кнопка «Картка» у заголовку відкриває картку направлення одразу на вкладці «Показники».",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "route",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Натисніть «Картка» в заголовку направлення. Картка відкриється одразу на вкладці «Показники».",
+          "anchor": {
+            "code": "aq.ws.group-card",
+            "caption": "Кнопка «Картка» в заголовку направлення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"workstation-group\"] .row > .q-btn",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "span|Картка",
+                "weight": 60
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Картка"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70,
+          "waitRoute": "/laboratory/orders/:id"
+        },
+        {
+          "stepType": "info",
+          "title": "Вкладка «Показники»",
+          "body": "Тут усі показники направлення: результат, норма, прапорець, зміна відносно попереднього і статус. Результати вводяться просто в рядках. Якщо відкрита інша вкладка, перейдіть на «Показники».",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Це вкладка «Показники». Тут усі показники направлення з результатами, нормами і прапорцями, і результати можна вводити просто в рядках.",
+          "anchor": {
+            "code": "lab.ol.card-tab-tests",
+            "caption": "Вкладка «Показники»",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"tab-tests\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-testid": "tab-tests"
+              },
+              "label": "Вкладка «Показники»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 80
+        },
+        {
+          "stepType": "click",
+          "title": "Ввести результати",
+          "body": "Натисніть «Ввести результати» — у першому рядку без результату відкриється поле введення. Кнопка неактивна, якщо всі показники вже мають результат.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Натисніть «Ввести результати». У першому рядку без результату відкриється поле введення.",
+          "anchor": {
+            "code": "aq.oc.enter-all",
+            "caption": "Ввести результати (картка направлення)",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"enterAllInline\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-tests\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Ввести результати"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 90
+        },
+        {
+          "stepType": "input",
+          "title": "Введення в рядку",
+          "body": "Введіть значення, наприклад {{value}}. Enter — зберегти, Tab — зберегти й перейти до наступного показника без результату, Esc — скасувати.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 3,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "{{value}}",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Введіть значення просто в рядку. Enter зберігає, Tab зберігає і переходить до наступного показника без результату, Esc скасовує.",
+          "anchor": {
+            "code": "aq.oc.inline-input",
+            "caption": "Поле введення в рядку (картка направлення)",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"inlineResultInput\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "input"
+            },
+            "parentLevels": 3
+          },
+          "sortOrder": 100
+        },
+        {
+          "stepType": "info",
+          "title": "Виправити або розширене введення",
+          "body": "Змінити наявний результат: подвійний клік по рядку або кнопка ✎. Коментар, розведення чи інші одиниці — меню ⋮ у рядку → «Розширене введення (коментар, розведення, одиниці)».",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Щоб змінити результат, двічі клацніть рядок або натисніть кнопку з олівцем. Коментар, розведення чи інші одиниці вносяться через меню з трьома крапками, пункт «Розширене введення».",
+          "anchor": {
+            "code": "aq.oc.inline-edit",
+            "caption": "Кнопка ✎ введення в рядку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"inlineEdit\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-testid=\"tab-tests\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "tag": "button"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 110
+        },
+        {
+          "stepType": "click",
+          "title": "Поверніться на робочий стіл",
+          "body": "Відкрийте меню ⋯ і виберіть «Відкрити на робочому столі» — робочий стіл покаже лише показники цього направлення.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "route",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відкрийте меню з трьома крапками і виберіть «Відкрити на робочому столі». Робочий стіл покаже лише показники цього направлення.",
+          "anchor": {
+            "code": "lab.ol.card-more",
+            "caption": "Меню «Ще»",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"order-card-more\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "i|more_horiz",
+                "weight": 70
+              }
+            ],
+            "fingerprint": {
+              "tag": "i",
+              "text": "more_horiz",
+              "label": "Меню «Ще»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 120,
+          "waitRoute": "/laboratory/workstation"
+        },
+        {
+          "stepType": "info",
+          "title": "Лише це направлення",
+          "body": "Чип «Лише направлення …» означає, що черга відфільтрована за направленням. Хрестик на чипі знімає фільтр.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Чип «Лише направлення» означає, що черга відфільтрована за цим направленням. Щоб повернутися до всієї черги, натисніть хрестик на чипі.",
+          "anchor": {
+            "code": "aq.ws.order-filter",
+            "caption": "Чип «Лише направлення …»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"wsOrderFilter\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 130
+        },
+        {
+          "stepType": "click",
+          "title": "Позначте все направлення",
+          "body": "Прапорець у заголовку вибирає всі показники направлення. Без позначених рядків автоверифікація обробить усю чергу.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Поставте прапорець у заголовку направлення — так виберуться всі його показники. Якщо нічого не позначити, автоверифікація обробить усю чергу.",
+          "anchor": {
+            "code": "aq.ws.group-check",
+            "caption": "Прапорець вибору всього направлення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"workstation-group\"] .q-checkbox",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 140
+        },
+        {
+          "stepType": "click",
+          "title": "Автоверифікація",
+          "body": "Натисніть «Автоверифікація» — результати в межах норми підтвердяться автоматично, решта піде на ручну верифікацію лікарем. Така сама кнопка є в картці на вкладці «Показники».",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Натисніть «Автоверифікація». Результати в межах норми підтвердяться автоматично, а решта піде на ручну верифікацію лікарем.",
+          "anchor": {
+            "code": "aq.ws.autoverify"
+          },
+          "sortOrder": 150
+        }
+      ]
+    },
+    {
       "code": "lab.ws.enter-qualitative",
       "folderCode": "ws-results",
       "caption": "Ввести якісний або текстовий результат",

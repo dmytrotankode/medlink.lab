@@ -53,6 +53,9 @@ public sealed class CriticalAlertEngine
         var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new LabSettings();
         if (!settings.CriticalNotifyEnabled) return new CriticalAlertRunResult(false, 0, 0, 0, 0, 0);
         var minutes = Math.Clamp(settings.CriticalEscalationMinutes, 1, 1440);
+        // Ланцюг ескалації (FR-GAP-020): ланки за зростанням хвилин; порожньо — одна ланка «завідувач КДЛ» через critical_escalation_minutes
+        var steps = await db.CriticalEscalationSteps.AsNoTracking().Where(st => st.IsActive && st.RecordState != RecordStates.Deleted).OrderBy(st => st.AfterMinutes).ToListAsync(ct);
+        var firstDelay = steps.Count > 0 ? steps[0].AfterMinutes : minutes;
         int detected = 0, doctorQueued = 0, escalated = 0, acknowledged = 0, closed = 0;
 
         var since = now - Lookback;
@@ -68,7 +71,7 @@ public sealed class CriticalAlertEngine
             var alert = new LabCriticalAlert
             {
                 ResultId = r.Id, OrderTestId = r.OrderTestId, OrderId = r.OrderId, PatientId = r.PatientId, TestCode = r.TestCode, Flag = r.Flag,
-                DetectedAt = now, EscalateAt = now.AddMinutes(minutes), CreatedOn = now, Status = CriticalAlertStatuses.Open
+                DetectedAt = now, EscalateAt = now.AddMinutes(firstDelay), CreatedOn = now, Status = CriticalAlertStatuses.Open
             };
             db.CriticalAlerts.Add(alert);
             detected++;
@@ -119,8 +122,14 @@ public sealed class CriticalAlertEngine
                 closed++;
                 continue;
             }
+            if (steps.Count > 0)
+            {
+                if (a.EscalationLevel < steps.Count && a.EscalateAt <= now && await EscalateStepAsync(db, a, steps, now, ct)) escalated++;
+                continue;
+            }
             if (a.Status == CriticalAlertStatuses.Open && a.EscalateAt <= now)
             {
+                a.EscalationLevel = 1;
                 var heads = await HeadsAsync(db, settings, ct);
                 var order = await db.Orders.AsNoTracking().Where(o => o.Id == a.OrderId).Select(o => new { o.OrderNumber }).FirstOrDefaultAsync(ct);
                 var text = $"Ескалація: критичний результат у направленні №{order?.OrderNumber} без зафіксованого дзвінка лікарю понад {minutes} хв. Перевірте повідомлення лікаря.";
@@ -142,6 +151,36 @@ public sealed class CriticalAlertEngine
         await db.SaveChangesAsync(ct);
         if (detected + escalated > 0) _log.LogInformation("Критичні результати: нових {Detected}, сповіщень лікарю {Doctor}, ескалацій {Escalated}", detected, doctorQueued, escalated);
         return new CriticalAlertRunResult(true, detected, doctorQueued, escalated, acknowledged, closed);
+    }
+
+    /// <summary>Наступна ланка ланцюга: сповіщення співробітнику ланки (або всім адміністраторам), рівень +1, строк наступної ланки.</summary>
+    private static async Task<bool> EscalateStepAsync(LisDbContext db, LabCriticalAlert a, List<LabCriticalEscalationStep> steps, DateTime now, CancellationToken ct)
+    {
+        var step = steps[a.EscalationLevel];
+        var isLast = a.EscalationLevel == steps.Count - 1;
+        var people = step.EmployeeId != null
+            ? await db.Employees.AsNoTracking().Include(e => e.Person).Where(e => e.Id == step.EmployeeId && e.RecordState != RecordStates.Deleted).ToListAsync(ct)
+            : await HeadsAsync(db, new LabSettings(), ct);
+        var order = await db.Orders.AsNoTracking().Where(o => o.Id == a.OrderId).Select(o => new { o.OrderNumber }).FirstOrDefaultAsync(ct);
+        var text = $"Ескалація ({step.Title}): критичний результат у направленні №{order?.OrderNumber} без зафіксованого дзвінка лікарю понад {step.AfterMinutes} хв. Перевірте повідомлення лікаря.";
+        var to = new List<string>();
+        foreach (var h in people)
+        {
+            var channels = NotifyQueue.StaffChannels(h.Person);
+            foreach (var ch in channels)
+                await NotifyQueue.EnqueueStaffAsync(db, isLast ? NotifyRecipients.Head : NotifyRecipients.Staff, h.Id, a.PatientId, a.OrderId, ch, NotifyTemplates.CriticalEscalation, text,
+                    ScreenLink(a.ResultId), $"crit:{a.ResultId}:esc{step.StepNo}:{h.Id}:{ch}", now);
+            if (channels.Count > 0) to.Add(h.Id);
+        }
+        a.EscalationLevel++;
+        a.Status = CriticalAlertStatuses.Escalated; a.EscalatedAt = now; a.ModifiedOn = now;
+        if (!isLast) a.EscalateAt = a.DetectedAt.AddMinutes(steps[a.EscalationLevel].AfterMinutes);
+        var all = (a.EscalatedToIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Concat(to).Distinct().ToList();
+        a.EscalatedToIds = all.Count == 0 ? null : string.Join(",", all);
+        if (to.Count == 0) a.Note = $"Ланка «{step.Title}»: немає співробітника з контактами — ескалацію зафіксовано лише в журналі";
+        Audit(db, "CRITICAL_ESCALATE", a, now, $"Ланка {step.StepNo} «{step.Title}» (через {step.AfterMinutes} хв): " +
+            (to.Count == 0 ? "немає контактів" : string.Join(", ", people.Where(h => to.Contains(h.Id)).Select(h => h.Caption))));
+        return true;
     }
 
     private static async Task<List<OrgEmployee>> HeadsAsync(LisDbContext db, LabSettings s, CancellationToken ct)
@@ -220,7 +259,7 @@ public sealed class CriticalAlertService
             {
                 a.Id, a.ResultId, a.OrderTestId, a.OrderId, orderNumber = numbers.GetValueOrDefault(a.OrderId), a.PatientId, a.TestCode, a.Flag,
                 a.Status, statusLabel = CriticalAlertStatuses.Label(a.Status), a.DetectedAt, a.DoctorEmployeeId, a.DoctorName, a.DoctorNotifiedAt, a.DoctorChannels,
-                a.EscalateAt, a.EscalatedAt, escalatedTo = (a.EscalatedToIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => names.GetValueOrDefault(id) ?? id).ToList(),
+                a.EscalateAt, a.EscalatedAt, a.EscalationLevel, escalatedTo = (a.EscalatedToIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => names.GetValueOrDefault(id) ?? id).ToList(),
                 a.AcknowledgedAt, a.PanicCallId, a.Note,
                 minutesToEscalation = a.Status == CriticalAlertStatuses.Open ? (int?)Math.Floor((a.EscalateAt - now).TotalMinutes) : null,
                 minutesToAck = a.AcknowledgedAt != null ? (int?)Math.Max(0, (int)(a.AcknowledgedAt.Value - a.DetectedAt).TotalMinutes) : null
@@ -229,4 +268,37 @@ public sealed class CriticalAlertService
     }
 
     public async Task<CriticalAlertRunResult> RunNowAsync() => await _engine.RunAsync(default, _db.CurrentTenantId);
+
+    /// <summary>
+    /// Звіт «результат → повідомлено» (FR-GAP-020, FR-RPT-009): кількість критичних, медіана і P90 хвилин до зафіксованого дзвінка,
+    /// частка вчасних (до першої ланки ескалації), ескалації за ланками, незакриті.
+    /// </summary>
+    public async Task<object> ReportAsync(DateTime? from, DateTime? to)
+    {
+        var f = from ?? _engine.Now.Date.AddDays(-30);
+        var t = (to ?? _engine.Now.Date).Date.AddDays(1);
+        var rows = await _db.CriticalAlerts.AsNoTracking().Where(a => a.DetectedAt >= f && a.DetectedAt < t).ToListAsync();
+        var settings = await _db.Settings.AsNoTracking().FirstOrDefaultAsync() ?? new LabSettings();
+        var steps = await _db.CriticalEscalationSteps.AsNoTracking().Where(s => s.IsActive && s.RecordState != RecordStates.Deleted).OrderBy(s => s.AfterMinutes).ToListAsync();
+        var targetMin = steps.Count > 0 ? steps[0].AfterMinutes : settings.CriticalEscalationMinutes;
+        var ack = rows.Where(a => a.AcknowledgedAt != null).Select(a => Math.Max(0, (a.AcknowledgedAt!.Value - a.DetectedAt).TotalMinutes)).ToList();
+        static double? Round(double? v) => v == null ? null : Math.Round(v.Value, 1);
+        return new
+        {
+            from = f, to = t.AddDays(-1), total = rows.Count, acknowledged = ack.Count, targetMinutes = targetMin,
+            medianMinutesToAck = Round(TatCalculator.Median(ack)), p90MinutesToAck = Round(TatCalculator.P90(ack)),
+            withinTargetPct = ack.Count == 0 ? (double?)null : Math.Round(ack.Count(m => m <= targetMin) * 100.0 / ack.Count, 1),
+            escalated = rows.Count(a => a.EscalatedAt != null),
+            byLevel = Enumerable.Range(1, Math.Max(1, steps.Count)).Select(level => new
+            {
+                level, title = steps.Count >= level ? steps[level - 1].Title : "Завідувач КДЛ", count = rows.Count(a => a.EscalationLevel >= level)
+            }).ToList(),
+            open = rows.Count(a => a.Status is CriticalAlertStatuses.Open or CriticalAlertStatuses.Escalated),
+            byTest = rows.GroupBy(a => a.TestCode).Select(g => new
+            {
+                testCode = g.Key, total = g.Count(), escalated = g.Count(a => a.EscalatedAt != null),
+                medianMinutesToAck = Round(TatCalculator.Median(g.Where(a => a.AcknowledgedAt != null).Select(a => Math.Max(0, (a.AcknowledgedAt!.Value - a.DetectedAt).TotalMinutes))))
+            }).OrderByDescending(x => x.total).ToList()
+        };
+    }
 }

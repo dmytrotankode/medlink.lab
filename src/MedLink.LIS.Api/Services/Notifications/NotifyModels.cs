@@ -38,9 +38,10 @@ public static class NotifyReasons
 
 public static class NotifyRecipients
 {
-    public const string Patient = "PATIENT", Doctor = "DOCTOR", Head = "HEAD";
-    public static bool IsStaff(string? t) => t is Doctor or Head;
-    public static string Label(string? t) => t switch { Doctor => "Лікар-направник", Head => "Завідувач КДЛ", _ => "Пацієнт" };
+    /// <summary>STAFF — проміжна ланка ланцюга ескалації критичного результату (напр. старша медсестра, FR-GAP-020).</summary>
+    public const string Patient = "PATIENT", Doctor = "DOCTOR", Head = "HEAD", Staff = "STAFF";
+    public static bool IsStaff(string? t) => t is Doctor or Head or Staff;
+    public static string Label(string? t) => t switch { Doctor => "Лікар-направник", Head => "Завідувач КДЛ", Staff => "Ланка ескалації", _ => "Пацієнт" };
 }
 
 public static class NotifyTemplates

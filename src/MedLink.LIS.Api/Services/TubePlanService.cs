@@ -49,7 +49,9 @@ public sealed class TubePlanService
         foreach (var tid in testIds.Distinct())
         {
             var t = await _db.Tests.FirstOrDefaultAsync(x => (x.Id == tid || x.Code == tid) && x.IsActive) ?? throw NotFoundException.For("Тест", tid);
-            singles.Add(t);
+            // FR-TND-027: показник-група замовляється підпоказниками (сама група значення не має)
+            var kids = await _db.Tests.Where(x => x.ParentTestCode == t.Code && x.IsActive && x.RecordState != RecordStates.Deleted).OrderBy(x => x.Code).ToListAsync();
+            if (kids.Count > 0) singles.AddRange(kids); else singles.Add(t);
         }
 
         var pairs = profiles.SelectMany(p => p.Items.Where(i => i.Test != null && i.IsDefaultSelected).OrderBy(i => i.DisplayOrder).Select(i => (i.Test!, (LabTestProfile?)p)))

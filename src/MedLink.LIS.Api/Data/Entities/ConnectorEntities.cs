@@ -73,6 +73,8 @@ public class LabAnalyzer : TenantEntity
 [Table("lab_analyzer_parameter_map")]
 public class LabAnalyzerParameterMap : TenantEntity
 {
+    /// <summary>Методика, якою цей прилад визначає показник (FR-TND-026, автовизначення методики).</summary>
+    [MaxLength(64)] public string? MethodCode { get; set; }
     [MaxLength(64)] public string AnalyzerId { get; set; } = "";
     [MaxLength(64)] public string AnalyzerCode { get; set; } = "";
     [MaxLength(64)] public string TestCode { get; set; } = "";

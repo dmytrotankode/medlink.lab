@@ -247,6 +247,15 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabAuditLog> AuditLog => Set<LabAuditLog>();
     public DbSet<LabSettings> Settings => Set<LabSettings>();
     public DbSet<LabNumerator> Numerators => Set<LabNumerator>();
+    // --- робоче місце лаборанта/лікаря (потік bench): лічильник формули, словник результатів, інтерпретації, критичні значення, налаштування користувача
+    public DbSet<LabCountingTemplate> CountingTemplates => Set<LabCountingTemplate>();
+    public DbSet<LabDifferentialCount> DifferentialCounts => Set<LabDifferentialCount>();
+    public DbSet<LabResultDictionaryItem> ResultDictionary => Set<LabResultDictionaryItem>();
+    public DbSet<LabResultInterpretation> Interpretations => Set<LabResultInterpretation>();
+    public DbSet<LabInterpretationTemplate> InterpretationTemplates => Set<LabInterpretationTemplate>();
+    public DbSet<LabCriticalValue> CriticalValues => Set<LabCriticalValue>();
+    public DbSet<LabCriticalEscalationStep> CriticalEscalationSteps => Set<LabCriticalEscalationStep>();
+    public DbSet<LabUserPreference> UserPreferences => Set<LabUserPreference>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -513,6 +522,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             s.Property(x => x.CriticalNotifyEnabled).HasDefaultValue(false);
             s.Property(x => x.CriticalEscalationMinutes).HasDefaultValue(30).HasSentinel(30);
             s.Property(x => x.CompetencyCheckMode).HasDefaultValue("OFF");
+            s.Property(x => x.CompetencyCheckPoint).HasDefaultValue("VERIFY");
+            s.Property(x => x.ReportUnitSystem).HasDefaultValue("AS_ENTERED");
             s.Property(x => x.CourierMaxTransitMinutes).HasDefaultValue(240).HasSentinel(240);
             s.Property(x => x.BloodGroupTestCodes).HasDefaultValue("BLOOD_ABO");
             s.Property(x => x.BloodGroupJournalOnlyVerified).HasDefaultValue(false);
@@ -570,6 +581,15 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<IdMembershipRole>().HasIndex(r => new { r.TenantId, r.MembershipId, r.RoleId }).IsUnique();
         mb.Entity<OrgEmployee>().Property(e => e.MembershipId).HasComputedColumnSql("id::uuid", stored: true);
         mb.Entity<OrgEmployee>().HasIndex(e => e.MembershipId).IsUnique();
+        // потік bench (індекси в межах організації)
+        mb.Entity<LabCountingTemplate>().HasIndex(t => new { t.TenantId, t.Code }).IsUnique();
+        mb.Entity<LabDifferentialCount>().HasIndex(c => new { c.TenantId, c.OrderId, c.TemplateCode });
+        mb.Entity<LabResultDictionaryItem>().HasIndex(i => new { i.TenantId, i.TestCode, i.ShortCode });
+        mb.Entity<LabResultInterpretation>().HasIndex(i => new { i.TenantId, i.OrderId, i.OrderTestId });
+        mb.Entity<LabInterpretationTemplate>().HasIndex(t => new { t.TenantId, t.TestCode, t.IsActive });
+        mb.Entity<LabCriticalValue>().HasIndex(v => new { v.TenantId, v.TestCode, v.IsActive });
+        mb.Entity<LabCriticalEscalationStep>().HasIndex(s => new { s.TenantId, s.StepNo });
+        mb.Entity<LabUserPreference>().HasIndex(p => new { p.TenantId, p.EmployeeId, p.PrefKey }).IsUnique();
         mb.Entity<OrgEmployee>().HasOne(e => e.Membership).WithMany().HasForeignKey(e => e.MembershipId).OnDelete(DeleteBehavior.Restrict);
         mb.Entity<LabPerformer>().HasOne<TnDivision>().WithMany().HasForeignKey(p => p.DepartmentId).OnDelete(DeleteBehavior.SetNull);
         mb.Entity<TnRequisites>().HasOne<TnTenant>().WithOne().HasForeignKey<TnRequisites>(r => r.TenantId).OnDelete(DeleteBehavior.Cascade);

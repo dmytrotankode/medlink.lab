@@ -100,8 +100,10 @@
             </div>
             <div v-for="s in o.services" :key="s.service" class="q-ml-md q-mt-xs">
               <div class="text-caption text-weight-bold">{{ s.service }} · {{ s.done }}/{{ s.total }}</div>
-              <span data-guide-id="work-chip" v-for="t in s.tests" :key="t.orderTestId" class="test-chip" :class="`test-chip--${t.view}`">
-                {{ t.testCode }}<span v-if="t.value"> {{ t.value }}</span><q-tooltip>{{ t.viewLabel }}<span v-if="t.analyzer"> · {{ t.analyzer }}</span></q-tooltip>
+              <!-- FR-WRK-010: клік по показнику — перехід до рядка на робочому столі лаборанта -->
+              <span data-guide-id="work-chip" data-testid="wrTestChip" v-for="t in s.tests" :key="t.orderTestId" class="test-chip" :class="[`test-chip--${t.view}`, { 'cursor-pointer test-chip--link': canOpenWorkstation }]"
+                :tabindex="canOpenWorkstation ? 0 : undefined" @click="openWorkstation(o.orderId, o.orderNumber, t.testCode)" @keyup.enter="openWorkstation(o.orderId, o.orderNumber, t.testCode)">
+                {{ t.testCode }}<span v-if="t.value"> {{ t.value }}</span><q-tooltip>{{ t.viewLabel }}<span v-if="t.analyzer"> · {{ t.analyzer }}</span><div v-if="canOpenWorkstation">Відкрити на робочому столі</div></q-tooltip>
               </span>
             </div>
           </div>
@@ -139,7 +141,10 @@
                   <td>{{ r.patientName }}</td>
                   <td v-for="c in serviceView.columns" :key="c" class="text-center">
                     <span v-if="r.cells[c].notOrdered" class="text-grey-5">·</span>
-                    <span data-guide-id="work-chip" v-else class="test-chip" :class="`test-chip--${r.cells[c].view}`">{{ shortAnalyzer(r.cells[c].analyzer) }}</span>
+                    <span data-guide-id="work-chip" data-testid="wrTestCell" v-else class="test-chip" :class="[`test-chip--${r.cells[c].view}`, { 'cursor-pointer test-chip--link': canOpenWorkstation }]"
+                      :tabindex="canOpenWorkstation ? 0 : undefined" @click="openWorkstation(r.orderId, r.orderNumber, c)" @keyup.enter="openWorkstation(r.orderId, r.orderNumber, c)">
+                      {{ shortAnalyzer(r.cells[c].analyzer) }}<q-tooltip v-if="canOpenWorkstation">Відкрити на робочому столі</q-tooltip>
+                    </span>
                   </td>
                 </tr>
               </tbody>
@@ -156,6 +161,7 @@
 <script>
 import apiMixin from '../../../mixins/apiMixin';
 import { testTitle } from '../../../utils/format';
+import { routeModuleEnabled, routeRightGranted } from '../../../utils/menuAccess';
 
 export default {
   name: 'WorkByReferralsPage',
@@ -183,6 +189,8 @@ export default {
   computed: {
     params () { return { ...this.f, cito: this.citoOnly ? true : null }; },
     currentTile () { return (this.summary.analyzers || []).find(a => a.id === this.analyzerId); },
+    /** FR-WRK-010: перехід на робочий стіл — лише якщо профіль має доступ до екрана (та сама таблиця, що й меню) */
+    canOpenWorkstation () { return routeRightGranted('lab-workstation', this.$store.state.context.rights) && routeModuleEnabled('lab-workstation', this.$store.getters['context/modules']); },
     exportUrl () {
       const key = this.tab === 'analyzers' ? this.analyzerId : this.tab === 'patients' ? (this.patientView && this.patientView.patientId) : (this.serviceView && this.serviceView.serviceCode);
       return this.$api.workExportUrl({ ...this.params, view: { analyzers: 'analyzer', patients: 'patient', services: 'service' }[this.tab], key });
@@ -223,6 +231,11 @@ export default {
     },
     async openAnalyzer (id) { this.analyzerId = id; this.analyzerView = await this.callApi(() => this.$api.workByAnalyzer(id, this.params)); },
     async openPatient (id) { this.patientView = await this.callApi(() => this.$api.workByPatient(id, this.params)); },
+    /** FR-WRK-010: робочий стіл лаборанта, відфільтрований за направленням і показником */
+    openWorkstation (orderId, orderNumber, testCode) {
+      if (!this.canOpenWorkstation || !orderId) return;
+      this.$router.push({ name: 'lab-workstation', query: { orderId, orderNumber, testCode } }).catch(() => {});
+    },
     async openService (code) { this.serviceView = await this.callApi(() => this.$api.workByService(code, this.params)); },
     reroute () {
       this.$q.dialog({ title: 'Переназначити чергу приладу?', message: 'Тести в черзі буде перенесено на доступні прилади на зв’язку', prompt: { model: 'Прилад без зв’язку', type: 'text', label: 'Причина' }, cancel: true })
@@ -245,4 +258,5 @@ export default {
 .test-chip--ver { background: #c8e6c9; }
 .test-chip--none { background: #ffcdd2; }
 .test-chip--rej { background: #e0e0e0; text-decoration: line-through; }
+.test-chip--link:hover, .test-chip--link:focus { outline: 1px solid #1976d2; }
 </style>

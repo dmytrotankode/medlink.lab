@@ -5,8 +5,44 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services;
 
+/// <summary>Система одиниць на бланку (FR-GAP-051).</summary>
+public static class ReportUnitSystems
+{
+    public const string AsEntered = "AS_ENTERED", Si = "SI", Traditional = "TRADITIONAL";
+    public static readonly string[] All = { AsEntered, Si, Traditional };
+    public static string? Normalize(string? s)
+    {
+        var v = (s ?? "").Trim().ToUpperInvariant();
+        return v switch { "" => null, "CONVENTIONAL" or "TRAD" => Traditional, _ => All.Contains(v) ? v : throw ValidationException.Field("units", "Система одиниць: AS_ENTERED, SI або TRADITIONAL") };
+    }
+}
+
+/// <summary>Значення результату в іншій системі одиниць: значення, одиниця, межі норми, коефіцієнт.</summary>
+public sealed record ConvertedValue(double Value, LabUnit Unit, double? NormLow, double? NormHigh, double Factor, double Offset);
+
 public static class UnitCatalog
 {
+    /// <summary>
+    /// Перерахунок результату в систему SI / TRADITIONAL за правилами lab_unit_conversion (FR-GAP-051): одиниця результату шукається в довіднику
+    /// за назвою; якщо вона вже в цільовій системі або правила немає — null (бланк показує як введено). Межі норми перераховуються тим самим правилом.
+    /// </summary>
+    public static ConvertedValue? ConvertForSystem(string testCode, double value, string? unitName, double? normLow, double? normHigh, string system,
+        IReadOnlyCollection<LabUnit> units, IReadOnlyCollection<LabUnitConversion> rules)
+    {
+        if (system is not (ReportUnitSystems.Si or ReportUnitSystems.Traditional)) return null;
+        var from = units.FirstOrDefault(u => Norm(u.Name) == Norm(unitName) && u.RecordState != RecordStates.Deleted);
+        if (from == null || from.SystemKind == system) return null;
+        var byId = units.ToDictionary(u => u.Id);
+        foreach (var r in rules.Where(r => r.IsActive && r.TestCode == testCode))
+        {
+            if (r.FromUnitId == from.Id && byId.TryGetValue(r.ToUnitId, out var to) && to.SystemKind == system)
+                return new ConvertedValue(value * r.Factor + r.Offset, to, normLow * r.Factor + r.Offset, normHigh * r.Factor + r.Offset, r.Factor, r.Offset);
+            if (r.ToUnitId == from.Id && r.Factor != 0 && byId.TryGetValue(r.FromUnitId, out var back) && back.SystemKind == system)
+                return new ConvertedValue((value - r.Offset) / r.Factor, back, (normLow - r.Offset) / r.Factor, (normHigh - r.Offset) / r.Factor, 1 / r.Factor, -r.Offset / r.Factor);
+        }
+        return null;
+    }
+
     public const string NoneCode = "NONE";
 
     private static string Norm(string? s) => (s ?? "").Trim().ToLowerInvariant();

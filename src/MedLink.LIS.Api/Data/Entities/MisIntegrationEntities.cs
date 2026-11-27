@@ -66,13 +66,15 @@ public static class MisEvents
     public const string Received = "RECEIVED", Collected = "COLLECTED", ResultReady = "RESULT_READY", Completed = "COMPLETED", Cancelled = "CANCELLED",
         CriticalResult = "CRITICAL_RESULT", ItemIndicatorsChanged = "ITEM_INDICATORS_CHANGED", CatalogChanged = "CATALOG_CHANGED",
         Rejected = "REJECTED", Query = "QUERY", StageChanged = "STAGE_CHANGED", AdditionalStudyOrdered = "ADDITIONAL_STUDY_ORDERED",
-        ResultPreliminary = "RESULT_PRELIMINARY", ResultFinal = "RESULT_FINAL", Addendum = "ADDENDUM";
+        ResultPreliminary = "RESULT_PRELIMINARY", ResultFinal = "RESULT_FINAL", Addendum = "ADDENDUM",
+        /// <summary>Анульовано виданий результат (FR-GAP-011): МІС/ЕМК має позначити його недійсним.</summary>
+        ResultAnnulled = "RESULT_ANNULLED";
 
     public static string Label(string e) => e switch
     {
         Received => "Прийнято в роботу", Collected => "Матеріал отримано", ResultReady => "Результат готовий", Completed => "Направлення виконано", Cancelled => "Скасовано",
         CriticalResult => "Критичний результат", ItemIndicatorsChanged => "Змінено показники", CatalogChanged => "Змінено каталог", Rejected => "Відхилено", Query => "Запит лікаря",
-        StageChanged => "Змінено етап", AdditionalStudyOrdered => "Призначено додаткове дослідження", ResultPreliminary => "Попередній результат", ResultFinal => "Остаточний результат", Addendum => "Доповнення", _ => e
+        StageChanged => "Змінено етап", AdditionalStudyOrdered => "Призначено додаткове дослідження", ResultPreliminary => "Попередній результат", ResultFinal => "Остаточний результат", Addendum => "Доповнення", ResultAnnulled => "Результат анульовано", _ => e
     };
 }
 

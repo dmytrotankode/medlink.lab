@@ -60,7 +60,7 @@ public sealed class WorklistService
     public async Task<PagedResult<WorklistRowDto>> QueryAsync(WorklistFilter f, PagingQuery paging)
     {
         var q = _db.OrderTests.AsNoTracking()
-            .Include(t => t.Test).ThenInclude(d => d!.LabSection).Include(t => t.Sample).Include(t => t.AssignedAnalyzer)
+            .Include(t => t.Test).ThenInclude(d => d!.LabSection).Include(t => t.Sample).Include(t => t.AssignedAnalyzer).Include(t => t.Profile)
             .Include(t => t.Order).ThenInclude(o => o!.Patient)
             .Include(t => t.Result).ThenInclude(r => r!.Analyzer)
             .Where(t => t.RecordState != RecordStates.Deleted && t.Order!.Status != OrderStatuses.Cancelled);

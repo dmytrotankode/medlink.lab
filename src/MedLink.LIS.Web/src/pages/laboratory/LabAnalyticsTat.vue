@@ -24,13 +24,20 @@
       <div class="col-6 col-md-3"><div class="kpi-tile"><div data-guide-id="tat-k-orders" class="kpi-tile__label">Замовлень</div><div class="kpi-tile__value">{{ tat.ordersCount || tat.count || totalVolume }}</div><div class="kpi-tile__hint">за період</div></div></div>
     </div>
 
+    <div v-if="tat && tat.tiles" class="row q-col-gutter-sm q-mb-md" data-guide-id="tat-tiles" data-testid="tatTiles">
+      <div class="col-6 col-md-3"><div class="kpi-tile" :class="tiles.citoInSlaPct !== null && tiles.citoInSlaPct < 90 ? 'kpi-tile--negative' : 'kpi-tile--positive'"><div class="kpi-tile__label">CITO: медіана / у нормі</div><div class="kpi-tile__value">{{ tiles.citoMedianMin | minutes }}</div><div class="kpi-tile__hint">у нормі: {{ tiles.citoInSlaPct === null ? '—' : tiles.citoInSlaPct + ' %' }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile"><div class="kpi-tile__label">Планові: медіана / у нормі</div><div class="kpi-tile__value">{{ tiles.routineMedianMin | minutes }}</div><div class="kpi-tile__hint">у нормі: {{ tiles.routineInSlaPct === null ? '—' : tiles.routineInSlaPct + ' %' }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile" :class="tiles.rejectPct > 5 ? 'kpi-tile--warning' : ''"><div class="kpi-tile__label">Відхилені пробірки</div><div class="kpi-tile__value">{{ tiles.rejectedSamples }}</div><div class="kpi-tile__hint">{{ tiles.rejectPct === null ? '—' : tiles.rejectPct + ' %' }} з {{ tiles.samples }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile"><div class="kpi-tile__label">Тестів за зміну ({{ tiles.shiftHours }} год)</div><div class="kpi-tile__value">{{ tiles.testsPerShift }}</div><div class="kpi-tile__hint">усього за період: {{ tiles.testsResulted }}</div></div></div>
+    </div>
+
     <div class="row q-col-gutter-md">
       <div class="col-12 col-lg-6">
         <div class="medlink-card q-pa-md">
           <div data-guide-id="tat-waterfall" class="text-subtitle2 text-weight-bold q-mb-sm">Waterfall етапів (медіана, хв)</div>
           <div v-if="stages.length">
             <div v-for="(s, i) in stages" :key="s.name" class="row items-center q-mb-xs">
-              <div class="col-4 text-caption text-grey-8">{{ stageLabel(s.name) }}</div>
+              <div class="col-4 text-caption" :class="s.overNorm ? 'text-negative text-weight-bold' : 'text-grey-8'" :data-testid="`tatStage-${i}`">{{ stageLabel(s.name) }}<span v-if="s.normMin" class="text-grey-6"> (норма {{ s.normMin }} хв)</span></div>
               <div class="col-8 row no-wrap items-center">
                 <div :style="{ width: offsetPct(i) + '%' }" />
                 <div class="tat-bar" :style="{ width: widthPct(s) + '%', background: stageColor(i) }">{{ s.medianMin | minutes }}</div>
@@ -67,6 +74,17 @@
           </q-table>
         </div>
       </div>
+
+      <div class="col-12">
+        <div class="medlink-card" data-guide-id="abnormal-stats" data-testid="abnormalStats">
+          <div class="medlink-card__title">
+            <span>Відхилення результатів</span>
+            <q-btn-toggle v-model="abnGroup" dense no-caps unelevated toggle-color="primary" :options="abnOptions" @input="loadAbnormal" />
+          </div>
+          <div class="text-caption text-grey-7 q-mb-sm">Усього результатів: {{ abn.total || 0 }}, з відхиленням: {{ abn.abnormal || 0 }}, критичних: {{ abn.critical || 0 }}</div>
+          <q-table :data="abn.items || []" :columns="abnColumns" dense flat row-key="key" :pagination="{ rowsPerPage: 15 }" no-data-label="За період відхилень немає" />
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -87,7 +105,15 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      tat: null, volume: [], groupBy: 'day',
+      tat: null, volume: [], groupBy: 'day', abn: {}, abnGroup: 'test',
+      abnOptions: [{ value: 'test', label: 'За показниками' }, { value: 'section', label: 'За секціями' }, { value: 'method', label: 'За методиками' }, { value: 'day', label: 'За днями' }],
+      abnColumns: [
+        { name: 'key', label: 'Ключ', field: 'key', align: 'left', sortable: true },
+        { name: 'total', label: 'Результатів', field: 'total', align: 'right', sortable: true },
+        { name: 'abnormal', label: 'Відхилень', field: 'abnormal', align: 'right', sortable: true },
+        { name: 'abnormalPct', label: '% відхилень', field: r => r.abnormalPct + '%', align: 'right', sortable: true },
+        { name: 'critical', label: 'Критичних', field: 'critical', align: 'right', sortable: true }
+      ],
       filters: { from: daysAgoIso(30), to: todayIso(), profileId: null, cito: false },
       vw: 600, vh: 220,
       profileColumns: [
@@ -102,6 +128,7 @@ export default {
   },
   computed: {
     profileOptions () { return this.$store.getters['dictionaries/options']('profiles'); },
+    tiles () { return (this.tat && this.tat.tiles) || {}; },
     stages () { return (this.tat && this.tat.stages) || []; },
     totalStages () { return this.stages.reduce((s, x) => s + (Number(x.medianMin) || 0), 0); },
     byProfile () { return ((this.tat && this.tat.byProfile) || []).map((r, i) => ({ profileId: r.profileId || i, ...r })); },
@@ -129,6 +156,10 @@ export default {
       const res = await this.callApi(() => this.$api.tat({ from: this.filters.from, to: this.filters.to, profileId: this.filters.profileId, cito: this.filters.cito ? true : null }));
       this.tat = res || null;
       this.loadVolume();
+      this.loadAbnormal();
+    },
+    async loadAbnormal () {
+      try { this.abn = await this.$api.abnormalStats({ groupBy: this.abnGroup, from: this.filters.from, to: this.filters.to }) || {}; } catch (e) { this.abn = {}; }
     },
     async loadVolume () {
       try { this.volume = await this.$api.volume({ groupBy: this.groupBy, from: this.filters.from, to: this.filters.to }); } catch (e) { this.volume = []; }

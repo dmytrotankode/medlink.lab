@@ -1,0 +1,854 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "bench",
+      "caption": "Стіл лаборанта: швидке введення",
+      "icon": "edit_note",
+      "sortOrder": 70
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.bench.differential-count",
+      "folderCode": "bench",
+      "caption": "Підрахунок лейкоцитарної формули клавішами",
+      "description": "Відкрийте лічильник у картці направлення, рахуйте клітини клавішами цифрового блока, дочекайтесь сигналу цілі (100/200/400) і запишіть відсотки та абсолютні значення в результати.",
+      "icon": "calculate",
+      "startRoute": "/laboratory/orders/:id",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "формула",
+        "лічильник",
+        "мієлограма",
+        "лейкоцити"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте лічильник",
+          "body": "У картці направлення натисніть «Підрахунок формули».",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відкрийте лічильник. У картці направлення натисніть «Підрахунок формули».",
+          "sortOrder": 10,
+          "anchor": {
+            "code": "lab.x.bench.order-card-counter",
+            "caption": "Кнопка лічильника",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"order-card-counter\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"orderCounterOpen\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Підрахунок формули",
+              "attrs": {
+                "data-guide-id": "order-card-counter"
+              },
+              "label": "Кнопка лічильника"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Оберіть шаблон і ціль",
+          "body": "Лейкоцитарна формула — 100, 200 або 400 клітин; мієлограма — 500 або 1000.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть шаблон і ціль. Лейкоцитарна формула — 100, 200 або 400 клітин; мієлограма — 500 або 1000.",
+          "sortOrder": 20,
+          "anchor": {
+            "code": "lab.x.bench.counter-template",
+            "caption": "Шаблон підрахунку",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"counter-template\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"counterTemplate\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "counter-template"
+              },
+              "label": "Шаблон підрахунку"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Рахуйте клавішами",
+          "body": "Кожна клавіша додає клітину на плитку, Backspace скасовує останню. Сигнал лунає кожні 50 клітин і при досягненні цілі, далі введення блокується.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Рахуйте клавішами. Кожна клавіша додає клітину на плитку, Backspace скасовує останню. Сигнал лунає кожні 50 клітин і при досягненні цілі, далі введення блокується.",
+          "sortOrder": 30,
+          "anchor": {
+            "code": "lab.x.bench.counter-cells",
+            "caption": "Плитки клітин",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"counter-cells\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "counter-cells"
+              },
+              "label": "Плитки клітин"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Морфологія",
+          "body": "Позначте морфологічні зміни — вони потраплять у коментар до результатів.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Морфологія. Позначте морфологічні зміни — вони потраплять у коментар до результатів.",
+          "sortOrder": 40,
+          "anchor": {
+            "code": "lab.x.bench.counter-morph",
+            "caption": "Морфологія",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"counter-morph\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "counter-morph"
+              },
+              "label": "Морфологія"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "click",
+          "title": "Збережіть підрахунок",
+          "body": "Відсотки й абсолютні значення (за кількістю лейкоцитів) записуються в показники формули замовлення. Повторний підрахунок зберігає попередній в історії.",
+          "route": "/laboratory/orders/:id",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Збережіть підрахунок. Відсотки й абсолютні значення (за кількістю лейкоцитів) записуються в показники формули замовлення. Повторний підрахунок зберігає попередній в історії.",
+          "sortOrder": 50,
+          "anchor": {
+            "code": "lab.x.bench.counter-save",
+            "caption": "Збереження підрахунку",
+            "routePattern": "/laboratory/orders/:id",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"counter-save\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"counterSave\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Зберегти в результати",
+              "attrs": {
+                "data-guide-id": "counter-save"
+              },
+              "label": "Збереження підрахунку"
+            },
+            "parentLevels": 0
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.bench.bulk-and-scan",
+      "folderCode": "bench",
+      "caption": "Масове й потокове введення результатів",
+      "description": "Виберіть кілька рядків одного показника й встановіть значення зі словника одним кліком, або скануйте штрихкод пробірки й вводьте показники підряд.",
+      "icon": "edit_note",
+      "startRoute": "/laboratory/workstation",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "словник",
+        "масове введення",
+        "штрихкод"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Оберіть рядки",
+          "body": "Позначте рядки одного показника в робочому списку.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть рядки. Позначте рядки одного показника в робочому списку.",
+          "sortOrder": 10,
+          "anchor": {
+            "code": "lab.x.bench.workstation-refresh",
+            "caption": "Робочий список",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"workstation-refresh\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Оновити",
+              "attrs": {
+                "data-guide-id": "workstation-refresh"
+              },
+              "label": "Робочий список"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Встановіть значення",
+          "body": "Кнопка «Встановити значення» застосовує значення зі словника до всіх обраних рядків; кожен рядок проходить ті самі перевірки й аудит.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Встановіть значення. Кнопка «Встановити значення» застосовує значення зі словника до всіх обраних рядків; кожен рядок проходить ті самі перевірки й аудит.",
+          "sortOrder": 20,
+          "anchor": {
+            "code": "lab.x.bench.ws-bulk",
+            "caption": "Масове введення",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ws-bulk\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"wsBulk\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Встановити значення",
+              "attrs": {
+                "data-guide-id": "ws-bulk"
+              },
+              "label": "Масове введення"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Скануйте пробірку",
+          "body": "Режим «Сканувати — ввести» відкриває показники пробірки за штрихкодом; Enter зберігає значення й переходить до наступного.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Скануйте пробірку. Режим «Сканувати — ввести» відкриває показники пробірки за штрихкодом; Enter зберігає значення й переходить до наступного.",
+          "sortOrder": 30,
+          "anchor": {
+            "code": "lab.x.bench.ws-scan",
+            "caption": "Потокове введення",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ws-scan\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"wsScan\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Сканувати — ввести",
+              "attrs": {
+                "data-guide-id": "ws-scan"
+              },
+              "label": "Потокове введення"
+            },
+            "parentLevels": 0
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.bench.interpretation-annul",
+      "folderCode": "bench",
+      "caption": "Інтерпретація лікаря й анулювання результату",
+      "description": "Додайте інтерпретацію до показника за умовним шаблоном; за помилкового зразка анулюйте верифікований результат — виданий бланк буде відкликано.",
+      "icon": "rate_review",
+      "startRoute": "/laboratory/workstation",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "інтерпретація",
+        "анулювання",
+        "шаблони"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Інтерпретація до показника",
+          "body": "У деталях результату натисніть «Інтерпретація» — система запропонує шаблони за значенням і прапорцем.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Інтерпретація до показника. У деталях результату натисніть «Інтерпретація» — система запропонує шаблони за значенням і прапорцем.",
+          "sortOrder": 10,
+          "anchor": {
+            "code": "lab.x.bench.workstation-detail-interpretation",
+            "caption": "Інтерпретація",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"workstation-detail-interpretation\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"detailInterpretation\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Інтерпретація",
+              "attrs": {
+                "data-guide-id": "workstation-detail-interpretation"
+              },
+              "label": "Інтерпретація"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Збережіть текст",
+          "body": "Текст друкується під показником у бланку; після видачі зміна створює виправлений бланк.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Збережіть текст. Текст друкується під показником у бланку; після видачі зміна створює виправлений бланк.",
+          "sortOrder": 20,
+          "anchor": {
+            "code": "lab.x.bench.workstation-detail-annul",
+            "caption": "Анулювання результату",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"workstation-detail-annul\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"detailAnnul\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Анулювати",
+              "attrs": {
+                "data-guide-id": "workstation-detail-annul"
+              },
+              "label": "Анулювання результату"
+            },
+            "parentLevels": 0
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.bench.critical-values",
+      "folderCode": "bench",
+      "caption": "Критичні значення й ланцюг ескалації",
+      "description": "Ведіть довідник критичних значень із затвердженням завідувача та налаштуйте ланцюг ескалації: старша медсестра, далі завідувач.",
+      "icon": "warning",
+      "startRoute": "/laboratory/critical-values",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "критичні значення",
+        "ескалація",
+        "панічні"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Додайте значення",
+          "body": "Нове критичне значення діє лише після затвердження завідувача.",
+          "route": "/laboratory/critical-values",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Додайте значення. Нове критичне значення діє лише після затвердження завідувача.",
+          "sortOrder": 10,
+          "anchor": {
+            "code": "lab.x.bench.crit-new",
+            "caption": "Нове критичне значення",
+            "routePattern": "/laboratory/critical-values",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"crit-new\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"critNew\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Нове значення",
+              "attrs": {
+                "data-guide-id": "crit-new"
+              },
+              "label": "Нове критичне значення"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Перелік і затвердження",
+          "body": "Таблиця показує межі, джерело, хто затвердив і дату перегляду.",
+          "route": "/laboratory/critical-values",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перелік і затвердження. Таблиця показує межі, джерело, хто затвердив і дату перегляду.",
+          "sortOrder": 20,
+          "anchor": {
+            "code": "lab.x.bench.crit-table",
+            "caption": "Таблиця критичних значень",
+            "routePattern": "/laboratory/critical-values",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"crit-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "table",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "crit-table"
+              },
+              "label": "Таблиця критичних значень"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Ланцюг ескалації",
+          "body": "Задайте ланки: через скільки хвилин і кого повідомити, якщо лікар не підтвердив критичний результат.",
+          "route": "/laboratory/critical-values",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Ланцюг ескалації. Задайте ланки: через скільки хвилин і кого повідомити, якщо лікар не підтвердив критичний результат.",
+          "sortOrder": 30,
+          "anchor": {
+            "code": "lab.x.bench.crit-chain-save",
+            "caption": "Збереження ланцюга",
+            "routePattern": "/laboratory/critical-values",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"crit-chain-save\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"critStepsSave\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Зберегти ланцюг",
+              "attrs": {
+                "data-guide-id": "crit-chain-save"
+              },
+              "label": "Збереження ланцюга"
+            },
+            "parentLevels": 0
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.bench.flag-and-method",
+      "folderCode": "bench",
+      "caption": "Прапорець лікаря і методика результату",
+      "description": "Як лікар змінює референтний прапорець з коментарем і як вказати методику результату або повтору.",
+      "icon": "flag",
+      "startRoute": "/laboratory/workstation",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "прапорець",
+        "методика",
+        "повтор"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Змініть прапорець",
+          "body": "У деталях результату натисніть «Прапорець» — лише для лікаря.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Змініть прапорець. У деталях результату натисніть «Прапорець» — лише для лікаря.",
+          "sortOrder": 10,
+          "anchor": {
+            "code": "lab.x.bench.workstation-detail-flag",
+            "caption": "Змініть прапорець",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"workstation-detail-flag\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"detailFlag\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Прапорець",
+              "attrs": {
+                "data-guide-id": "workstation-detail-flag"
+              },
+              "label": "Змініть прапорець"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Оберіть прапорець",
+          "body": "Виберіть новий прапорець результату.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть прапорець. Виберіть новий прапорець результату.",
+          "sortOrder": 20,
+          "anchor": {
+            "code": "lab.x.bench.flag-override-select",
+            "caption": "Оберіть прапорець",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"flag-override-select\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"flagOverrideSelect\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "Новий прапорець",
+              "attrs": {
+                "data-guide-id": "flag-override-select"
+              },
+              "label": "Оберіть прапорець"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Вкажіть коментар",
+          "body": "Коментар обов'язковий (від 5 символів); на бланку з'явиться «оцінено лікарем».",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкажіть коментар. Коментар обов'язковий (від 5 символів); на бланку з'явиться «оцінено лікарем».",
+          "sortOrder": 30,
+          "anchor": {
+            "code": "lab.x.bench.flag-override-comment",
+            "caption": "Вкажіть коментар",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"flag-override-comment\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"flagOverrideComment\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "Коментар",
+              "attrs": {
+                "data-guide-id": "flag-override-comment"
+              },
+              "label": "Вкажіть коментар"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Методика результату",
+          "body": "У вікні введення результату видно автовизначену методику; зміна потребує причини.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Методика результату. У вікні введення результату видно автовизначену методику; зміна потребує причини.",
+          "sortOrder": 40,
+          "anchor": {
+            "code": "lab.x.bench.result-method",
+            "caption": "Методика результату",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"result-method\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"resultMethod\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "Методика",
+              "attrs": {
+                "data-guide-id": "result-method"
+              },
+              "label": "Методика результату"
+            },
+            "parentLevels": 0
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Методика повтору",
+          "body": "У вікні повтору можна вказати іншу методику — потрібна причина.",
+          "route": "/laboratory/workstation",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Методика повтору. У вікні повтору можна вказати іншу методику — потрібна причина.",
+          "sortOrder": 50,
+          "anchor": {
+            "code": "lab.x.bench.rerun-method",
+            "caption": "Методика повтору",
+            "routePattern": "/laboratory/workstation",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rerun-method\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"rerunMethod\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "Інша методика для повтору",
+              "attrs": {
+                "data-guide-id": "rerun-method"
+              },
+              "label": "Методика повтору"
+            },
+            "parentLevels": 0
+          }
+        }
+      ]
+    }
+  ]
+}

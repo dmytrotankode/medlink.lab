@@ -53,7 +53,7 @@ public sealed class WorklistController : LisControllerBase
     /// <summary>Ручне введення результату: каскад норм → прапорець → delta → reflex → автоверифікація.</summary>
     [HttpPut("results/{orderTestId}")]
     public async Task<IActionResult> Enter(string orderTestId, [FromBody] ResultInputRequest req)
-        => Ok(await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = orderTestId, NumericValue = req.NumericValue, StringValue = req.StringValue, ReportText = req.ReportText, Comment = req.Comment, Unit = req.Unit, AnalyzerId = req.AnalyzerId, DilutionFactor = req.DilutionFactor, ValueIsFinal = req.ValueIsFinal }));
+        => Ok(await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = orderTestId, NumericValue = req.NumericValue, StringValue = req.StringValue, ReportText = req.ReportText, Comment = req.Comment, Unit = req.Unit, AnalyzerId = req.AnalyzerId, DilutionFactor = req.DilutionFactor, ValueIsFinal = req.ValueIsFinal, MethodCode = req.MethodCode, MethodReason = req.MethodReason }));
 
     [HttpGet("results/{orderTestId}")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
@@ -70,7 +70,7 @@ public sealed class WorklistController : LisControllerBase
     public async Task<IActionResult> Reject(string orderTestId, [FromBody] ReasonRequest req) => Ok(await _pipeline.RejectAsync(orderTestId, req.Reason));
 
     [HttpPost("results/{orderTestId}/rerun")]
-    public async Task<IActionResult> Rerun(string orderTestId, [FromBody] RerunRequest? req) => Ok(await _pipeline.RerunAsync(orderTestId, req?.Reason, req?.DilutionFactor));
+    public async Task<IActionResult> Rerun(string orderTestId, [FromBody] RerunRequest? req) => Ok(await _pipeline.RerunAsync(orderTestId, req?.Reason, req?.DilutionFactor, req?.MethodCode));
 
     [HttpGet("results/{orderTestId}/attempts")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]

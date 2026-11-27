@@ -65,6 +65,7 @@ public sealed class ReportService
         ["amendNote"] = ("Версія {0}. Замінює бланк версії {1} від {2}. Причина: {3}", "Version {0}. Replaces report version {1} dated {2}. Reason: {3}"),
         ["dupNote"] = ("Копія бланка версії {0} від {1}. Оригінал збережено в архіві, хеш {2}", "Copy of report version {0} dated {1}. Original kept in the archive, hash {2}"),
         ["external"] = ("Дослідження виконано зовнішньою лабораторією: {0}.", "Test performed by an external laboratory: {0}."),
+        ["flagDoc"] = ("оцінено лікарем", "assessed by physician"), ["interp"] = ("Інтерпретація лікаря", "Physician's interpretation"), ["orderInterp"] = ("Висновок лікаря", "Physician's conclusion"),
     };
 
     internal static string Tx(string lang, string key, params object[] args)
@@ -89,6 +90,16 @@ public sealed class ReportService
         public TimeZoneInfo Zone { get; set; } = LabClock.Zone(null);
         public string Lang { get; set; } = "uk";
         public string Mark { get; set; } = "";
+        /// <summary>Інтерпретації лікаря (FR-GAP-013.1): order_test_id → текст; null-ключ (OrderInterpretation) — до замовлення.</summary>
+        public Dictionary<string, string> Interpretations { get; set; } = new();
+        public string? OrderInterpretation { get; set; }
+        /// <summary>Система одиниць бланка (FR-GAP-051) і перераховані значення за id тесту замовлення.</summary>
+        public string UnitSystem { get; set; } = ReportUnitSystems.AsEntered;
+        public Dictionary<string, (string Value, string Unit, string? Reference)> Converted { get; set; } = new();
+        /// <summary>FR-TND-028: order_test_id показників, чий прапорець змінив лікар-лаборант (позначка «оцінено лікарем»).</summary>
+        public HashSet<string> FlagOverridden { get; set; } = new();
+        /// <summary>FR-TND-027: код показника-групи → назва (ієрархія на бланку).</summary>
+        public Dictionary<string, string> GroupNames { get; set; } = new();
         public string? MarkNote { get; set; }
         public LabReportTemplate? Tpl { get; set; }
         public string Title => string.IsNullOrWhiteSpace(Tpl?.Title) ? "РЕЗУЛЬТАТИ ЛАБОРАТОРНИХ ДОСЛІДЖЕНЬ" : Tpl!.Title!;
@@ -127,7 +138,7 @@ public sealed class ReportService
     private async Task<TimeZoneInfo> ZoneAsync() =>
         LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync());
 
-    private async Task<ReportModel> BuildModelAsync(string orderId, string? host, string? variant = null, string? lang = null, int? archivingVersion = null, string? archivingReason = null)
+    private async Task<ReportModel> BuildModelAsync(string orderId, string? host, string? variant = null, string? lang = null, int? archivingVersion = null, string? archivingReason = null, string? units = null)
     {
         var order = await _orders.LoadAsync(orderId);
         if (order.Status is OrderStatuses.New or OrderStatuses.Collected or OrderStatuses.InTransit or OrderStatuses.Received)
@@ -150,6 +161,16 @@ public sealed class ReportService
             Order = order, Lab = lab, Employees = employees, VerifyUrl = url, QrSvg = templates.TryGetValue("showQr", out var qr) && !qr ? "" : QrSvg.Render(url, 3, 2),
             IsPreliminary = isPreliminary, Variant = v, ShowCitoBadge = v == "cito" || order.IsUrgentCito, Templates = templates, Zone = zone, Lang = language, Tpl = tpl
         };
+        // FR-GAP-013.1: інтерпретація лікаря під показником і загальна — в кінці бланка
+        var interps = await _db.Interpretations.AsNoTracking().Where(i => i.OrderId == orderId && i.IsCurrent && i.Text != "").ToListAsync();
+        model.Interpretations = interps.Where(i => i.OrderTestId != null).GroupBy(i => i.OrderTestId!).ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.Version).First().Text);
+        model.OrderInterpretation = interps.Where(i => i.OrderTestId == null).OrderByDescending(i => i.Version).FirstOrDefault()?.Text;
+        await ApplyUnitSystemAsync(model, ReportUnitSystems.Normalize(units) ?? ReportUnitSystems.Normalize(lab.ReportUnitSystem) ?? ReportUnitSystems.AsEntered);
+        var overridden = await _db.ResultHistory.AsNoTracking().Where(h => h.Action == "FLAG_OVERRIDDEN" && _db.OrderTests.Any(t => t.Id == h.OrderTestId && t.OrderId == orderId)).Select(h => h.OrderTestId).ToListAsync();
+        model.FlagOverridden = overridden.ToHashSet();
+        var parentCodes = model.Order.Tests.Select(t => t.Test?.ParentTestCode).Where(c => c != null).Distinct().ToList();
+        if (parentCodes.Count > 0)
+            model.GroupNames = await _db.Tests.AsNoTracking().Where(x => parentCodes.Contains(x.Code)).ToDictionaryAsync(x => x.Code, x => x.Name);
         if (!isPreliminary)
         {
             var versions = await ArchiveHeadersAsync(orderId);
@@ -171,6 +192,9 @@ public sealed class ReportService
         var tests = m.Order.Tests.Where(t => t.Status != OrderTestStatuses.Rejected);
         return m.Variant == "preliminary" ? tests.Where(t => t.ReleasedAt != null) : tests;
     }
+
+    /// <summary>FR-TND-026: методика результату — окремою позначкою після інших (розрахунок, розведення, повтор).</summary>
+    internal static string MethodMark(LabOrderTest t) => string.IsNullOrWhiteSpace(t.Result?.MethodCode) ? "" : "метод " + t.Result!.MethodCode;
 
     internal static string ResultMarks(LabOrderTest t)
     {
@@ -229,9 +253,35 @@ public sealed class ReportService
         return r.NumericValue.HasValue && lang != "en" ? val.Replace('.', ',') : val;
     }
 
-    public async Task<string> HtmlAsync(string orderId, string? host, string? variant = null, string? lang = null)
+    /// <summary>FR-GAP-051: показ числових результатів у обраній системі одиниць (SI / традиційні) за правилами перерахунку показника.</summary>
+    private async Task ApplyUnitSystemAsync(ReportModel m, string system)
     {
-        var m = await BuildModelAsync(orderId, host, variant, lang);
+        m.UnitSystem = system;
+        if (system == ReportUnitSystems.AsEntered) return;
+        var codes = m.Order.Tests.Select(t => t.TestCode).Distinct().ToList();
+        var rules = await _db.UnitConversions.AsNoTracking().Where(c => c.IsActive && codes.Contains(c.TestCode)).ToListAsync();
+        if (rules.Count == 0) return;
+        var units = await _db.Units.AsNoTracking().Where(u => u.RecordState != RecordStates.Deleted).ToListAsync();
+        foreach (var t in m.Order.Tests)
+        {
+            var r = t.Result;
+            if (r?.NumericValue == null) continue;
+            var c = UnitCatalog.ConvertForSystem(t.TestCode, r.NumericValue.Value, r.Unit ?? t.Test?.Unit, r.NormLow, r.NormHigh, system, units, rules);
+            if (c == null) continue;
+            var dp = t.Test?.DecimalPlaces ?? 2;
+            string F(double v) { var s = Math.Round(v, dp, MidpointRounding.AwayFromZero).ToString("0." + new string('#', Math.Max(dp, 1)), CultureInfo.InvariantCulture); return m.Lang == "en" ? s : s.Replace('.', ','); }
+            var reference = c.NormLow != null && c.NormHigh != null ? $"{F(c.NormLow.Value)} – {F(c.NormHigh.Value)}" : c.NormLow != null ? $"> {F(c.NormLow.Value)}" : c.NormHigh != null ? $"< {F(c.NormHigh.Value)}" : r.ReferenceDisplay;
+            m.Converted[t.Id] = (F(c.Value), c.Unit.Name, reference);
+        }
+    }
+
+    private static string ShownValue(ReportModel m, LabOrderTest t, LabTestResult? r, string val) => r != null && m.Converted.TryGetValue(t.Id, out var c) ? c.Value : val;
+    private static string? ShownUnit(ReportModel m, LabOrderTest t, LabTestResult? r) => r != null && m.Converted.TryGetValue(t.Id, out var c) ? c.Unit : r?.Unit ?? t.Test?.Unit;
+    private static string? ShownRef(ReportModel m, LabOrderTest t, LabTestResult? r) => r != null && m.Converted.TryGetValue(t.Id, out var c) ? c.Reference : r?.ReferenceDisplay;
+
+    public async Task<string> HtmlAsync(string orderId, string? host, string? variant = null, string? lang = null, string? units = null)
+    {
+        var m = await BuildModelAsync(orderId, host, variant, lang, units: units);
         return RenderHtml(m);
     }
 
@@ -265,19 +315,28 @@ public sealed class ReportService
         foreach (var grp in VisibleTests(m).OrderBy(t => t.DisplayOrder).GroupBy(t => GroupTitle(t, L)))
         {
             sb.Append($"<tr class=\"grp\"><td colspan=\"6\">{H(grp.Key)}</td></tr>");
+            string? lastParent = null;
             foreach (var t in grp)
             {
+                var parentCode = t.Test?.ParentTestCode;
+                if (parentCode != null && parentCode != lastParent)
+                    sb.Append($"<tr class=\"grp2\"><td colspan=\"6\" style=\"padding-left:10px\"><b>{H(m.GroupNames.GetValueOrDefault(parentCode, parentCode))}</b></td></tr>");
+                lastParent = parentCode;
                 var r = t.Result;
                 var val = FormatValue(t, L);
                 var cls = r?.Flag ?? "";
                 var prev = r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}) {(r.DeltaPercent.HasValue ? $"Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
                 var unverified = r != null && !OrderTestStatuses.VerifiedAny.Contains(t.Status) ? $" <span class=\"small\">{H(Tx(L, "unverified"))}</span>" : "";
-                sb.Append($"<tr><td>{H(TestTitle(t, L))}{ExternalMark(t)}{(t.IsReflex ? " <span class=\"small\">(reflex)</span>" : "")}</td><td class=\"{cls}\">{H(val)}{unverified}{(ResultMarks(t) is { Length: > 0 } mk ? $" <span class=\"small\">({H(mk)})</span>" : "")}</td><td>{H(r?.Unit ?? t.Test?.Unit)}</td><td>{H(r?.ReferenceDisplay)}</td><td class=\"{cls}\">{FlagLabel(r?.Flag ?? "", L)}</td><td class=\"small\">{H(prev)}</td></tr>");
+                sb.Append($"<tr><td{(parentCode != null ? " style=\"padding-left:22px\"" : "")}>{H(TestTitle(t, L))}{ExternalMark(t)}{(t.IsReflex ? " <span class=\"small\">(reflex)</span>" : "")}</td><td class=\"{cls}\">{H(ShownValue(m, t, r, val))}{unverified}{(ResultMarks(t) is { Length: > 0 } mk ? $" <span class=\"small\">({H(mk)})</span>" : "")}{(MethodMark(t) is { Length: > 0 } mm ? $" <span class=\"small\">[{H(mm)}]</span>" : "")}</td><td>{H(r?.Unit ?? t.Test?.Unit)}</td><td>{H(r?.ReferenceDisplay)}</td><td class=\"{cls}\">{FlagLabel(r?.Flag ?? "", L)}{(m.FlagOverridden.Contains(t.Id) ? $" <span class=\"small\">({H(Tx(L, "flagDoc"))})</span>" : "")}</td><td class=\"small\">{H(prev)}</td></tr>");
+                if (m.Interpretations.TryGetValue(t.Id, out var interp))
+                    sb.Append($"<tr class=\"interp\"><td colspan=\"6\"><span class=\"small\"><b>{H(Tx(L, "interp"))}:</b> {H(interp)}</span></td></tr>");
             }
         }
         sb.Append("</table>");
         foreach (var note in ExternalNotes(o, L)) sb.Append($"<p class=\"small\"><b>{H(note.Mark)}</b> {H(note.Text)}</p>");
         var comments = o.Tests.Where(t => PrintableComment(t, L) != null).ToList();
+        if (!string.IsNullOrWhiteSpace(m.OrderInterpretation))
+            sb.Append($"<div class=\"interp-order\" style=\"margin-top:8px;padding:6px 8px;border:1px solid #bbb;background:#fafafa\"><b>{H(Tx(L, "orderInterp"))}:</b><br>{H(m.OrderInterpretation).Replace("\n", "<br>")}</div>");
         if (comments.Count > 0)
         {
             sb.Append($"<p class=\"small\"><b>{H(Tx(L, "comments"))}:</b><br>");
@@ -295,9 +354,9 @@ public sealed class ReportService
     }
 
     /// <summary>PDF через QuestPDF (шрифт Lato з кирилицею вбудований у бібліотеку). Повертає null, якщо генерація недоступна.</summary>
-    public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null, string? pageSize = null, string? lang = null)
+    public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null, string? pageSize = null, string? lang = null, string? units = null)
     {
-        var m = await BuildModelAsync(orderId, host, variant, lang);
+        var m = await BuildModelAsync(orderId, host, variant, lang, units: units);
         return RenderPdf(m, pageSize);
     }
 
@@ -620,18 +679,22 @@ public sealed class ReportService
                         var color = isCrit ? "#b91c1c" : isAbn ? "#b45309" : "#212121";
                         var prev = r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}){(r.DeltaPercent.HasValue ? $" Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
                         IContainer Cell() => table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Background(isCrit ? "#fee2e2" : "#ffffff");
-                        Cell().Text(TestTitle(t, L) + ExternalMark(t) + (t.IsReflex ? " (reflex)" : ""));
+                        Cell().Text((t.Test?.ParentTestCode != null ? "    " + (m.GroupNames.GetValueOrDefault(t.Test.ParentTestCode, t.Test.ParentTestCode)) + ": " : "") + TestTitle(t, L) + ExternalMark(t) + (t.IsReflex ? " (reflex)" : ""));
                         var marks = ResultMarks(t);
-                        Cell().Text(txt => { txt.Span(val).FontColor(color).Bold(); if (marks.Length > 0) txt.Span(" (" + marks + ")").FontSize(7).FontColor("#555"); });
-                        Cell().Text(r?.Unit ?? t.Test?.Unit ?? "");
-                        Cell().Text(r?.ReferenceDisplay ?? "");
-                        Cell().Text(FlagLabel(r?.Flag ?? "", L)).FontColor(color).Bold();
+                        Cell().Text(txt => { txt.Span(ShownValue(m, t, r, val)).FontColor(color).Bold(); if (marks.Length > 0) txt.Span(" (" + marks + ")").FontSize(7).FontColor("#555"); if (MethodMark(t) is { Length: > 0 } mm) txt.Span(" [" + mm + "]").FontSize(7).FontColor("#555"); });
+                        Cell().Text(ShownUnit(m, t, r) ?? "");
+                        Cell().Text(ShownRef(m, t, r) ?? "");
+                        Cell().Text(FlagLabel(r?.Flag ?? "", L) + (m.FlagOverridden.Contains(t.Id) ? " (" + Tx(L, "flagDoc") + ")" : "")).FontColor(color).Bold();
                         Cell().Text(prev).FontSize(8);
+                        if (m.Interpretations.TryGetValue(t.Id, out var interp))
+                            table.Cell().ColumnSpan(6).Border(0.5f).BorderColor("#bbb").Padding(3).Text(txt => { txt.Span(Tx(L, "interp") + ": ").Bold().FontSize(8); txt.Span(interp).FontSize(8); });
                     }
                 }
             });
 
             foreach (var note in ExternalNotes(o, L)) col.Item().PaddingTop(4).Text($"{note.Mark} {note.Text}").FontSize(8).FontColor("#555");
+            if (!string.IsNullOrWhiteSpace(m.OrderInterpretation))
+                col.Item().PaddingTop(6).Border(0.5f).BorderColor("#bbb").Padding(4).Text(t => { t.Span(Tx(L, "orderInterp") + ": ").Bold(); t.Span(m.OrderInterpretation); });
             var doctors = o.Tests.Select(t => t.Result?.VerifiedById).Where(v => v != null).Distinct().Select(v => m.Employees.TryGetValue(v!, out var n) ? n : v!).ToList();
             var autoCount = o.Tests.Count(t => t.Result?.IsAutoVerified == true);
             col.Item().PaddingTop(12).Text(t => { t.Span(Tx(L, "physician") + ": ").Bold(); t.Span(doctors.Count > 0 ? string.Join(", ", doctors) : "—"); });

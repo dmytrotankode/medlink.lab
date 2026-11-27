@@ -65,6 +65,9 @@
             <q-tooltip v-if="autoReason">{{ autoReason }}</q-tooltip>
           </span>
           <q-btn data-guide-id="workstation-detail-history" flat color="grey-8" icon="history" label="Історія" no-caps @click="$emit('history', row)" />
+          <q-btn v-if="canInterpret && row.status !== 'REJECTED' && row.value !== null && row.value !== undefined" flat color="deep-purple-6" icon="flag" label="Прапорець" no-caps data-guide-id="workstation-detail-flag" data-testid="detailFlag" @click="$emit('flag', row)" />
+          <q-btn v-if="canInterpret" flat color="deep-purple-6" icon="rate_review" label="Інтерпретація" no-caps data-guide-id="workstation-detail-interpretation" data-testid="detailInterpretation" @click="$emit('interpret', row)" />
+          <q-btn v-if="canAnnul && ['VERIFIED', 'AUTO_VERIFIED'].includes(row.status)" flat color="negative" icon="block" label="Анулювати" no-caps data-guide-id="workstation-detail-annul" data-testid="detailAnnul" @click="$emit('annul', row)" />
         </div>
       </div>
     </div>
@@ -76,7 +79,7 @@ import OrderActionsBar from '../../../components/orders/OrderActionsBar.vue';
 import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber } from '../../../utils/format';
 import { resolveActions, allowedActionsOf } from '../../../utils/orderActions';
-import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesContext, AUTOVERIFY_OPERATION } from '../../../utils/resultRules';
+import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesContext, allows, AUTOVERIFY_OPERATION } from '../../../utils/resultRules';
 
 export default {
   name: 'WorklistDetail',
@@ -88,6 +91,8 @@ export default {
   computed: {
     rules () { return resultRulesContext(this.$store); },
     enterReason () { return this.row ? enterBlockReason(this.row, this.rules.rights) : ''; },
+    canInterpret () { return allows(this.rules.rights, 'ResultInterpretationWrite'); },
+    canAnnul () { return allows(this.rules.rights, 'ResultAnnul'); },
     verifyReason () {
       if (!this.row) return '';
       const byRight = verifyBlockReason(this.rules.rights, this.rules.roles, this.rules.clinic);

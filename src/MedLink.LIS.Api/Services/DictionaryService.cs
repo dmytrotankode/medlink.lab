@@ -149,11 +149,13 @@ public sealed partial class DictionaryService
                 var e = Deserialize<LabTestDefinition>(body);
                 e.Id = Guid.NewGuid().ToString();
                 if (string.IsNullOrWhiteSpace(e.Code) || string.IsNullOrWhiteSpace(e.Name)) throw new ValidationException("Код та назва тесту обов'язкові");
-                e.Code = e.Code.ToUpperInvariant();
+                e.Code = e.Code.Trim().ToUpperInvariant();
+                ValidateTestCode(e.Code);
                 await EnsureUniqueCode(() => _db.Tests.AnyAsync(x => x.Code == e.Code), e.Code);
                 if (!await _db.BiomaterialTypes.AnyAsync(b => b.Id == e.BiomaterialTypeId)) throw ValidationException.Field("biomaterialTypeId", "Біоматеріал не знайдено");
                 if (body.TryGetProperty("dropdownOptions", out var opts) && opts.ValueKind == JsonValueKind.Array) e.DropdownOptions = opts.EnumerateArray().Select(o => o.GetString() ?? "").ToList();
                 e.BiomaterialType = null; e.TubeType = null; e.Method = null;
+                await ValidateParentAsync(e);
                 await ValidateFormulaAsync(e);
                 await UnitCatalog.SyncTestAsync(_db, e, null, "");
                 _db.Tests.Add(e); entity = e; break;
@@ -243,6 +245,7 @@ public sealed partial class DictionaryService
         var existing = await GetTrackedAsync(name, id);
         var before = JsonSerializer.Serialize(existing, Json);
         var prevUnitId = (existing as LabTestDefinition)?.UnitId; var prevUnit = (existing as LabTestDefinition)?.Unit;
+        var prevResultType = (existing as LabTestDefinition)?.ResultType; var prevCode = (existing as LabTestDefinition)?.Code;
         // Патч: лише присутні властивості (без Id)
         var node = JsonNode.Parse(body.GetRawText())!.AsObject();
         node.Remove("id"); node.Remove("createdOn"); node.Remove("createdBy"); node.Remove("items"); node.Remove("dropdownOptions"); node.Remove("biomaterialType"); node.Remove("tubeType"); node.Remove("method"); node.Remove("organism"); node.Remove("antibiotic"); node.Remove("department"); node.Remove("fromUnit"); node.Remove("toUnit");
@@ -259,8 +262,28 @@ public sealed partial class DictionaryService
         if (Adapter(name) is { } uad) await uad.ValidateAsync(_db, existing, false);
         if (existing is LabTestDefinition td && body.TryGetProperty("dropdownOptions", out var opts) && opts.ValueKind == JsonValueKind.Array) td.DropdownOptions = opts.EnumerateArray().Select(o => o.GetString() ?? "").ToList();
         if (existing is LabTestDefinition tdu) await UnitCatalog.SyncTestAsync(_db, tdu, prevUnitId, prevUnit);
+        if (existing is LabTestDefinition tdc)
+        {
+            // FR-NRM-008: код — ^[A-Z0-9_\-]{1,32}$ і унікальний; зміна типу результату тесту, що вже має результати, — лише з підтвердженням
+            if (!string.Equals(prevCode, tdc.Code, StringComparison.Ordinal))
+            {
+                tdc.Code = (tdc.Code ?? "").Trim().ToUpperInvariant();
+                ValidateTestCode(tdc.Code);
+                if (await _db.Tests.AnyAsync(x => x.Code == tdc.Code && x.Id != tdc.Id)) throw new ConflictException($"Код '{tdc.Code}' вже існує");
+            }
+            if (!string.Equals(prevResultType, tdc.ResultType, StringComparison.Ordinal))
+            {
+                var withResults = await _db.OrderTests.CountAsync(t => t.TestId == tdc.Id && t.Result != null);
+                var confirmed = body.TryGetProperty("confirmResultTypeChange", out var conf) && conf.ValueKind == JsonValueKind.True;
+                if (withResults > 0 && !confirmed)
+                    throw new ConflictException($"Показник {tdc.Code} уже має {withResults} результат(ів). Зміна типу результату {prevResultType} → {tdc.ResultType} вплине на їх відображення й перевірку. Підтвердіть зміну (confirmResultTypeChange = true).")
+                    { Code = "RESULT_TYPE_CHANGE_CONFIRM" };
+                if (withResults > 0) _audit.Log("RESULT_TYPE_CHANGED", table, id, new { resultType = prevResultType }, new { tdc.ResultType, withResults }, $"Змінено тип результату показника {tdc.Code} з підтвердженням");
+            }
+        }
         if (existing is LabTestDefinition tdv)
         {
+            await ValidateParentAsync(tdv);
             await ValidateFormulaAsync(tdv);
             var oldFormula = JsonNode.Parse(before)?["formula"]?.GetValue<string>();
             if (!string.Equals(oldFormula ?? "", tdv.Formula ?? "", StringComparison.Ordinal))
@@ -284,6 +307,8 @@ public sealed partial class DictionaryService
         var realId = IdOf(existing);
         var adapter = Adapter(name);
         var deps = adapter != null ? await adapter.DependenciesAsync(_db, existing) : await DependencyCountAsync(name, existing);
+        // FR-NRM-006: показник із шарами норм, результатами або профілями фізично не видаляється — перелік залежностей і архівація (isActive=false)
+        var details = existing is LabTestDefinition tdd && deps > 0 ? await TestDependenciesAsync(tdd) : null;
         if (deps > 0 || adapter is { ArchiveOnly: true })
         {
             // Soft delete: isActive=false (та is_deleted для прихованих довідників)
@@ -292,7 +317,12 @@ public sealed partial class DictionaryService
             isActiveProp.SetValue(existing, false);
             _audit.Log("SOFT_DELETE", table, realId, null, new { isActive = false, dependencies = deps });
             await _db.SaveChangesAsync();
-            return new { id = realId, deleted = false, deactivated = true, dependencies = deps, message = deps > 0 ? $"Запис використовується ({deps}) — деактивовано (isActive=false)" : "Запис переведено в архів" };
+            return new
+            {
+                id = realId, deleted = false, deactivated = true, dependencies = deps, dependencyDetails = details,
+                message = details != null ? $"Показник використовується ({DependencyText(details)}) — видалення заборонене, деактивовано (isActive=false)"
+                    : deps > 0 ? $"Запис використовується ({deps}) — деактивовано (isActive=false)" : "Запис переведено в архів"
+            };
         }
         _db.Remove(existing);
         _audit.Log("DELETE", table, realId, existing, null);
@@ -355,6 +385,42 @@ public sealed partial class DictionaryService
         };
         return item ?? throw NotFoundException.For($"Запис довідника {name}", id);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex TestCodeRx = new(@"^[A-Z0-9_\-]{1,32}$");
+
+    /// <summary>FR-TND-027: два рівні — підпоказник не може сам бути групою, група не може бути підпоказником чи посилатися на себе; група не має формули/значення.</summary>
+    private async Task ValidateParentAsync(LabTestDefinition t)
+    {
+        if (string.IsNullOrWhiteSpace(t.ParentTestCode)) { t.ParentTestCode = null; return; }
+        t.ParentTestCode = t.ParentTestCode.Trim().ToUpperInvariant();
+        if (string.Equals(t.ParentTestCode, t.Code, StringComparison.OrdinalIgnoreCase)) throw ValidationException.Field("parentTestCode", "Показник не може бути групою для самого себе");
+        var parent = await _db.Tests.AsNoTracking().FirstOrDefaultAsync(x => x.Code == t.ParentTestCode && x.RecordState != RecordStates.Deleted)
+                     ?? throw ValidationException.Field("parentTestCode", $"Показника-групи «{t.ParentTestCode}» немає в довіднику");
+        if (!string.IsNullOrWhiteSpace(parent.ParentTestCode)) throw ValidationException.Field("parentTestCode", $"«{parent.Code}» сам є підпоказником — допускається лише два рівні");
+        if (await _db.Tests.AnyAsync(x => x.ParentTestCode == t.Code && x.Id != t.Id && x.RecordState != RecordStates.Deleted)) throw ValidationException.Field("parentTestCode", $"«{t.Code}» уже є групою з підпоказниками — допускається лише два рівні");
+    }
+
+    /// <summary>FR-NRM-008: код показника — латинські великі літери, цифри, «_» і «-», до 32 символів.</summary>
+    internal static void ValidateTestCode(string code)
+    {
+        if (!TestCodeRx.IsMatch(code ?? "")) throw ValidationException.Field("code", "Код показника: латинські великі літери, цифри, «_» або «-», від 1 до 32 символів (напр. GLU, HBA1C, K_SER)");
+    }
+
+    public sealed record TestDependencies(int Layers, int Results, int OrderTests, int Profiles);
+
+    private async Task<TestDependencies> TestDependenciesAsync(LabTestDefinition t)
+    {
+        using var organizationWide = _db.Division.RunAs(null);
+        return new TestDependencies(
+            await _db.ReferenceLayers.CountAsync(l => l.TestCode == t.Code),
+            await _db.OrderTests.CountAsync(o => o.TestId == t.Id && o.Result != null),
+            await _db.OrderTests.CountAsync(o => o.TestId == t.Id),
+            await _db.ProfileItems.CountAsync(i => i.TestId == t.Id));
+    }
+
+    private static string DependencyText(TestDependencies d) =>
+        string.Join(", ", new[] { d.Layers > 0 ? $"шарів норм: {d.Layers}" : null, d.Results > 0 ? $"результатів: {d.Results}" : null,
+            d.OrderTests > 0 ? $"призначень: {d.OrderTests}" : null, d.Profiles > 0 ? $"профілів: {d.Profiles}" : null }.Where(x => x != null));
 
     private async Task<int> DependencyCountAsync(string name, object e)
     {

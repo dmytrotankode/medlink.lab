@@ -37,6 +37,7 @@
       </q-btn-dropdown>
       <q-btn v-if="canReadResults" outline dense color="primary" icon="picture_as_pdf" label="PDF" :disable="!order" @click="$openApiFile($api.orderReportPdfUrl(order.id, reportVariant, reportLang))" />
       <q-btn outline dense color="primary" icon="assignment" label="Направлення" :disable="!order" @click="$openApiFile($api.orderReferralPdfUrl(order.id))" />
+      <q-btn v-if="canReadResults && canEnterResults" outline dense color="deep-purple-6" icon="calculate" label="Підрахунок формули" :disable="!order" data-guide-id="order-card-counter" data-testid="orderCounterOpen" @click="counterOpen = true" />
       <q-btn-dropdown data-guide-id="order-card-more" outline dense color="grey-8" icon="more_horiz" :disable="!order">
         <q-list dense>
           <q-item clickable v-close-popup @click="$openApiFile($api.orderBarcodesPdfUrl(order.id))"><q-item-section avatar><q-icon name="qr_code" /></q-item-section><q-item-section>Аркуш штрихкодів (PDF A4)</q-item-section></q-item>
@@ -179,28 +180,47 @@
             <div v-if="canReadResults" class="row items-center q-pa-sm q-gutter-sm">
               <q-btn dense outline color="green-8" icon="done_all" label="Верифікувати всі RESULTED" :disable="!resultedIds.length" @click="verifyBatch" data-testid="verifyBatch" />
               <q-btn dense outline color="teal-7" icon="verified" label="Автоверифікація" :disable="!resultedIds.length" @click="autoverify" />
+              <q-btn v-if="canEnterResults" dense unelevated color="primary" icon="keyboard" label="Ввести результати" :disable="!firstInlineTest" data-testid="enterAllInline" @click="startInline(firstInlineTest)">
+                <q-tooltip>{{ firstInlineTest ? 'Введення по черзі в рядках: Enter — зберегти, Tab — зберегти й перейти до наступного показника' : 'Немає показників, що очікують результату' }}</q-tooltip>
+              </q-btn>
               <q-space />
-              <span class="text-caption text-grey-7">Подвійний клік по рядку — редагування результату</span>
+              <span class="text-caption text-grey-7">Подвійний клік або ✎ — введення в рядку; Enter — зберегти; Tab — наступний; Esc — скасувати</span>
             </div>
             <q-table :data="tests" :columns="visibleTestColumns" row-key="id" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" no-data-label="Показників немає">
               <template v-slot:body="props">
-                <q-tr :props="props" :class="{ 'bg-red-1': isCritical(resultOf(props.row).flag) }" @dblclick="canReadResults && editResult(props.row)" :data-testid="`test-row-${props.row.testCode}`">
+                <q-tr :props="props" :class="{ 'bg-red-1': isCritical(resultOf(props.row).flag) }" @dblclick="onTestDblClick(props.row)" :data-testid="`test-row-${props.row.testCode}`">
                   <q-td key="testCode" :props="props">
                     <span class="text-weight-bold">{{ props.row.testCode }}</span>
                     <q-badge v-if="props.row.isReflex" color="purple-5" label="reflex" class="q-ml-xs" />
                   </q-td>
                   <q-td key="testName" :props="props">{{ props.row.testName }} <q-badge v-if="props.row.performerName" color="purple-5" :label="`→ ${props.row.performerName}`" data-testid="performerBadge"><q-tooltip>Виконує зовнішня лабораторія (send-out)</q-tooltip></q-badge></q-td>
                   <q-td key="sample" :props="props" class="mono">{{ sampleBarcode(props.row.sampleId) }}</q-td>
-                  <q-td v-if="canReadResults" key="value" :props="props" class="text-right">
-                    <span :class="flagCss(resultOf(props.row).flag)" class="text-weight-bold">{{ valueOf(props.row) }}</span>
-                    <span class="text-caption text-grey-7 q-ml-xs">{{ resultOf(props.row).unit }}</span>
+                  <q-td v-if="canReadResults" key="value" :props="props" class="text-right" @dblclick.stop="onTestDblClick(props.row)">
+                    <inline-result-input
+                      v-if="editingTestId === props.row.id"
+                      :key="'inline-' + props.row.id"
+                      :order-test-id="props.row.id"
+                      :initial="inlineInitial(props.row)"
+                      :dropdown="inlineKind(props.row) === 'DROPDOWN'"
+                      :text="inlineKind(props.row) === 'TEXT'"
+                      :options="inlineOptions(props.row)"
+                      :unit="inlineUnit(props.row)"
+                      :test-code="props.row.testCode"
+                      @saved="onInlineSaved(props.row, $event)"
+                      @cancel="editingTestId = null"
+                    />
+                    <template v-else>
+                      <span :class="flagCss(resultOf(props.row).flag)" class="text-weight-bold">{{ valueOf(props.row) }}</span>
+                      <span class="text-caption text-grey-7 q-ml-xs">{{ resultOf(props.row).unit }}</span>
+                    </template>
                   </q-td>
                   <q-td v-if="canReadResults" key="reference" :props="props">{{ referenceDisplay(resultOf(props.row)) || '—' }}</q-td>
                   <q-td v-if="canReadResults" key="flag" :props="props" class="text-center"><flag-marker :flag="resultOf(props.row).flag || 'NONE'" /></q-td>
                   <q-td v-if="canReadResults" key="delta" :props="props" class="text-right" :class="resultOf(props.row).deltaAlert ? 'text-orange-9 text-weight-bold' : ''">{{ resultOf(props.row).deltaPercent | pct }}</q-td>
                   <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /></q-td>
                   <q-td v-if="canReadResults" key="actions" :props="props" class="text-right no-wrap">
-                    <q-btn flat dense round size="sm" icon="edit_note" color="primary" @click="editResult(props.row)"><q-tooltip>Ввести / змінити результат</q-tooltip></q-btn>
+                    <q-btn flat dense round size="sm" icon="edit_note" color="primary" data-testid="inlineEdit" @click="canInline(props.row) ? startInline(props.row) : editResult(props.row)"><q-tooltip>Ввести / змінити результат у рядку</q-tooltip></q-btn>
+                    <q-btn flat dense round size="sm" icon="tune" color="primary" data-testid="editResultDialog" @click="editResult(props.row)"><q-tooltip>Розширене введення (коментар, розведення, одиниці)</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="how_to_reg" color="green-8" :disable="!['RESULTED', 'NEEDS_REVIEW'].includes(props.row.status)" @click="verifyResult(props.row)"><q-tooltip>Верифікувати</q-tooltip></q-btn>
                     <q-btn v-if="canReroute && ['PENDING', 'RERUN'].includes(props.row.status)" flat dense round size="sm" icon="alt_route" color="purple-6" data-testid="rerouteTest" @click="openAnalyzerReroute(props.row)"><q-tooltip>Перенаправити на інший прилад</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="replay" color="purple-6" @click="rerun(props.row)"><q-tooltip>Повтор (rerun)</q-tooltip></q-btn>
@@ -266,6 +286,7 @@
     <reject-sample-dialog v-model="rejectOpen" :samples="dialogSamples" @rejected="load" />
     <sample-edit-dialog v-model="sampleEditOpen" :sample="activeSample || {}" @saved="load" />
     <result-editor-dialog v-model="resultOpen" :row="activeRow" @saved="load" />
+    <differential-counter-dialog v-if="order" v-model="counterOpen" :order-id="order.id" :order-number="order.orderNumber" @saved="load" />
     <verify-result-dialog v-model="verifyOpen" :row="activeRow" @verified="load" />
     <rerun-dialog v-model="rerunOpen" :row="activeRow" @done="afterRerun" @failed="notifyError" />
     <edit-order-dialog v-model="editOpen" :order="order || {}" @saved="load" />
@@ -330,22 +351,30 @@ import RejectSampleDialog from '../../../components/samples/RejectSampleDialog.v
 import SampleEditDialog from '../../../components/samples/SampleEditDialog.vue';
 import ResultEditorDialog from '../../../components/results/ResultEditorDialog.vue';
 import VerifyResultDialog from '../../../components/results/VerifyResultDialog.vue';
+import DifferentialCounterDialog from '../../../components/results/DifferentialCounterDialog.vue';
+import InlineResultInput from '../../../components/results/InlineResultInput.vue';
 import EditOrderDialog from './EditOrderDialog.vue';
 import labelPrintMixin from '../../../mixins/labelPrintMixin';
 import reasonsMixin from '../../../mixins/reasonsMixin';
 import { resolveActions, askReason } from '../../../utils/orderActions';
 import { getOperationAccessLevel } from '../../../services/securityService';
+import { allows, enterBlockReason, ENTER_OPERATION, EDIT_OPERATION } from '../../../utils/resultRules';
 import { isCritical, flagMeta } from '../../../utils/statuses';
 import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirthDate, referenceDisplay } from '../../../utils/format';
+
+const ORDER_TABS = ['samples', 'tests', 'journal', 'process'];
+const CLOSED_TEST = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED', 'CANCELLED'];
 
 export default {
   name: 'OrderCard',
   mixins: [apiMixin, labelPrintMixin, reasonsMixin],
-  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, EditOrderDialog, OrderBilling, OrderItemsPanel, EhealthSubmitPanel },
+  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderItemsPanel, EhealthSubmitPanel },
   props: { id: { type: String, required: true } },
   data () {
     return {
       order: null,
+      counterOpen: false,
+      editingTestId: null,
       misLink: null,
       attachments: [],
       transitions: null,
@@ -379,7 +408,7 @@ export default {
         { name: 'tests', label: 'Дослідження', align: 'left' },
         { name: 'status', label: 'Статус', field: 'status', align: 'left' }
       ],
-      tab: 'tests',
+      tab: ORDER_TABS.includes(this.$route.query.tab) ? this.$route.query.tab : 'tests',
       acting: false,
       arOpen: false, arTest: null, arAnalyzerId: null, arReason: '', arOptions: [], arLoading: false,
       labelsOpen: false, labels: [], labelsLoading: false,
@@ -442,6 +471,9 @@ export default {
     canIssuePortalLink () { return getOperationAccessLevel(this.$store.state.context.rights, 'PortalLinkIssue') > 0; },
     canSeeEhealth () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
     canReroute () { return getOperationAccessLevel(this.$store.state.context.rights, 'OrderReroute') > 0; },
+    canEnterResults () { return allows(this.$store.state.context.rights, ENTER_OPERATION) || allows(this.$store.state.context.rights, EDIT_OPERATION); },
+    /** Перший показник без результату, який можна ввести в рядку (кнопка «Ввести результати») */
+    firstInlineTest () { return this.tests.find(t => this.canInline(t) && !this.hasResult(t)) || null; },
     movableTests () { return this.tests.filter(t => ['PENDING', 'RERUN'].includes(t.status) && !t.performerId); },
     visibleTestColumns () { return this.canReadResults ? this.testColumns : this.testColumns.filter(c => !['value', 'reference', 'flag', 'delta', 'actions'].includes(c.name)); }
   },
@@ -679,7 +711,49 @@ export default {
         this.$router.push({ name: 'lab-orders' });
       } catch (e) { this.notifyError(e); } finally { this.acting = false; }
     },
-    goWorkstation () { this.$router.push({ name: 'lab-workstation', query: { search: this.order.orderNumber } }); },
+    goWorkstation () { this.$router.push({ name: 'lab-workstation', query: { orderId: this.order.id, orderNumber: this.order.orderNumber } }); },
+    // ---- введення результатів у рядку вкладки «Показники»
+    testDef (t) { return (this.$store.getters['dictionaries/items']('tests') || []).find(d => d.code === t.testCode) || null; },
+    hasResult (t) { const r = this.resultOf(t); return (r.numericValue !== null && r.numericValue !== undefined) || !!r.stringValue || (r.value !== null && r.value !== undefined && r.value !== ''); },
+    /** У рядку вводимо, якщо профіль має право введення/зміни, направлення прийняте, показник не розрахунковий і не закритий */
+    canInline (t) {
+      if (!this.canReadResults || !t || t.isCalculated || CLOSED_TEST.includes(t.status)) return false;
+      return !enterBlockReason({ ...t, orderStatus: this.order && this.order.status, orderNumber: this.order && this.order.orderNumber }, this.$store.state.context.rights);
+    },
+    inlineKind (t) { const d = this.testDef(t); return t.resultType || (d && d.resultType) || 'NUMERIC'; },
+    inlineOptions (t) { const d = this.testDef(t); return t.dropdownOptions || (d && d.dropdownOptions) || ['Позитивний', 'Негативний', 'Сумнівний']; },
+    inlineUnit (t) { const d = this.testDef(t); return this.resultOf(t).unit || (d && (d.unit || d.unitName)) || ''; },
+    inlineInitial (t) { const r = this.resultOf(t); return r.numericValue !== null && r.numericValue !== undefined ? r.numericValue : (r.stringValue || ''); },
+    startInline (t) {
+      if (!t) return;
+      if (!this.canInline(t)) { this.editResult(t); return; }
+      this.tab = 'tests';
+      this.editingTestId = t.id;
+    },
+    onTestDblClick (t) {
+      if (!this.canReadResults) return;
+      if (this.canInline(t)) this.startInline(t);
+      else this.editResult(t);
+    },
+    /** Після збереження — свіжий стан направлення (статуси, прапорці, рефлекси); Tab — наступний показник, що чекає введення */
+    async onInlineSaved (t, { result, next }) {
+      this.editingTestId = null;
+      if (result && (result.flag === 'CRIT_LOW' || result.flag === 'CRIT_HIGH')) {
+        this.$q.notify({ type: 'negative', icon: 'warning', message: `КРИТИЧНЕ ЗНАЧЕННЯ: ${t.testName || t.testCode} — потрібен дзвінок лікарю`, timeout: 8000 });
+      }
+      await this.refreshOrder();
+      if (!next) return;
+      const list = this.tests;
+      const idx = list.findIndex(x => x.id === t.id);
+      const after = list.slice(idx + 1).concat(list.slice(0, Math.max(idx, 0)));
+      const nxt = after.find(x => this.canInline(x) && !this.hasResult(x));
+      if (nxt) this.startInline(nxt);
+      else this.$q.notify({ type: 'positive', message: 'Усі показники направлення мають результат' });
+    },
+    /** Лише направлення (без журналу, вкладень і аудиту) — швидке оновлення між введеннями */
+    async refreshOrder () {
+      try { const res = await this.$api.getOrder(this.id); if (res) this.order = res; } catch (e) { this.notifyError(e); }
+    },
     async copyPortalLink () {
       const link = await this.callApi(() => this.$api.portalLink(this.order.patientId), { silent: true, loading: false });
       if (!link) { this.$q.notify({ type: 'negative', message: 'Не вдалося отримати посилання' }); return; }

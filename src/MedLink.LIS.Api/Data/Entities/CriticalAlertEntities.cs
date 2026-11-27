@@ -21,6 +21,8 @@ public class LabCriticalAlert : TenantEntity
     public DateTime EscalateAt { get; set; }
     public DateTime? EscalatedAt { get; set; }
     [MaxLength(512)] public string? EscalatedToIds { get; set; }
+    /// <summary>Скільки ланок ланцюга ескалації (lab_critical_escalation_step) уже сповіщено (FR-GAP-020); 0 — жодної.</summary>
+    public int EscalationLevel { get; set; }
     public DateTime? AcknowledgedAt { get; set; }
     [MaxLength(64)] public string? PanicCallId { get; set; }
     [MaxLength(1024)] public string? Note { get; set; }

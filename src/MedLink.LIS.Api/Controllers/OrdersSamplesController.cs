@@ -88,7 +88,7 @@ public sealed class OrdersController : LisControllerBase
     [HttpGet("orders/{id}/report")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     [Produces("text/html")]
-    public async Task<IActionResult> Report(string id, [FromQuery] string? variant, [FromQuery] string? lang) => Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang), "text/html; charset=utf-8");
+    public async Task<IActionResult> Report(string id, [FromQuery] string? variant, [FromQuery] string? lang, [FromQuery] string? units = null) => Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang, units), "text/html; charset=utf-8");
 
     /// <summary>PDF-бланк (QuestPDF). Якщо PDF недоступний — HTML із заголовком X-MedLink-Pdf-Fallback.</summary>
     [HttpGet("orders/{id}/report.pdf")]

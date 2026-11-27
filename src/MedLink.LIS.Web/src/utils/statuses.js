@@ -56,7 +56,7 @@ export const FLAG = {
   HIGH: { label: 'Вище норми', color: 'warning', textColor: 'dark', short: 'H', css: 'val-abnormal' },
   CRIT_LOW: { label: 'Критично низько', color: 'negative', short: 'LL', css: 'val-critical' },
   CRIT_HIGH: { label: 'Критично високо', color: 'negative', short: 'HH', css: 'val-critical' },
-  ABNORMAL: { label: 'Патологія', color: 'warning', textColor: 'dark', short: 'A', css: 'val-abnormal' },
+  ABNORMAL: { label: 'Патологія', color: 'orange-8', short: 'A', css: 'val-abnormal' },
   NONE: { label: 'Не введено', color: 'grey-5', short: '—', css: 'val-empty' }
 };
 

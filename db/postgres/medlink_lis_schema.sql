@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-11-25. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-11-27. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -272,6 +272,7 @@ CREATE TABLE IF NOT EXISTS lab_analyzer_parameter_map (
     is_enabled boolean NOT NULL,
     linearity_high double precision,
     linearity_low double precision,
+    method_code varchar(64),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     offset double precision NOT NULL,
@@ -616,6 +617,29 @@ CREATE TABLE IF NOT EXISTS lab_connector_log (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_connector_log_tenant_id ON lab_connector_log (tenant_id);
 
+-- [ЛІС] lab_counting_template (LabCountingTemplate)
+CREATE TABLE IF NOT EXISTS lab_counting_template (
+    id uuid NOT NULL,
+    allowed_targets varchar(64) NOT NULL,
+    applies_to varchar(512),
+    cells_json text NOT NULL,
+    code varchar(64) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    default_target integer NOT NULL,
+    is_active boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    morphology_json text,
+    name varchar(256) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    sort_order integer NOT NULL,
+    tenant_id uuid NOT NULL,
+    wbc_test_code varchar(64),
+    CONSTRAINT pk_lab_counting_template PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_counting_template_tenant_id_code ON lab_counting_template (tenant_id, code);
+
 -- [ЛІС] lab_courier_checkpoint (LabCourierCheckpoint)
 CREATE TABLE IF NOT EXISTS lab_courier_checkpoint (
     id uuid NOT NULL,
@@ -690,6 +714,7 @@ CREATE TABLE IF NOT EXISTS lab_critical_alert (
     escalate_at timestamp without time zone NOT NULL,
     escalated_at timestamp without time zone,
     escalated_to_ids varchar(512),
+    escalation_level integer NOT NULL,
     flag varchar(16) NOT NULL,
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
@@ -709,6 +734,47 @@ CREATE INDEX IF NOT EXISTS ix_lab_critical_alert_doctor_employee_id ON lab_criti
 CREATE INDEX IF NOT EXISTS ix_lab_critical_alert_patient_id ON lab_critical_alert (patient_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_critical_alert_tenant_id_result_id ON lab_critical_alert (tenant_id, result_id);
 CREATE INDEX IF NOT EXISTS ix_lab_critical_alert_tenant_id_status_escalate_at ON lab_critical_alert (tenant_id, status, escalate_at);
+
+-- [ЛІС] lab_critical_escalation_step (LabCriticalEscalationStep)
+CREATE TABLE IF NOT EXISTS lab_critical_escalation_step (
+    id uuid NOT NULL,
+    after_minutes integer NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    employee_id uuid,
+    is_active boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    step_no integer NOT NULL,
+    tenant_id uuid NOT NULL,
+    title varchar(128) NOT NULL,
+    CONSTRAINT pk_lab_critical_escalation_step PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_critical_escalation_step_tenant_id_step_no ON lab_critical_escalation_step (tenant_id, step_no);
+
+-- [ЛІС] lab_critical_value (LabCriticalValue)
+CREATE TABLE IF NOT EXISTS lab_critical_value (
+    id uuid NOT NULL,
+    approved_at timestamp without time zone,
+    approved_by_id uuid,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    crit_high double precision,
+    crit_low double precision,
+    is_active boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(1000),
+    record_state integer NOT NULL DEFAULT 2,
+    review_due_at timestamp without time zone,
+    source varchar(256),
+    tenant_id uuid NOT NULL,
+    test_code varchar(64) NOT NULL,
+    unit varchar(64),
+    CONSTRAINT pk_lab_critical_value PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_critical_value_tenant_id_test_code_is_active ON lab_critical_value (tenant_id, test_code, is_active);
 
 -- [ЛІС] lab_culture_order (LabCultureOrder)
 CREATE TABLE IF NOT EXISTS lab_culture_order (
@@ -736,6 +802,30 @@ CREATE TABLE IF NOT EXISTS lab_culture_order (
 CREATE INDEX IF NOT EXISTS ix_lab_culture_order_order_id ON lab_culture_order (order_id);
 CREATE INDEX IF NOT EXISTS ix_lab_culture_order_order_test_id ON lab_culture_order (order_test_id);
 CREATE INDEX IF NOT EXISTS ix_lab_culture_order_tenant_id ON lab_culture_order (tenant_id);
+
+-- [ЛІС] lab_differential_count (LabDifferentialCount)
+CREATE TABLE IF NOT EXISTS lab_differential_count (
+    id uuid NOT NULL,
+    counted_at timestamp without time zone NOT NULL,
+    counted_by_id uuid,
+    counts_json text NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    is_current boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    morphology_comment varchar(2000),
+    order_id uuid NOT NULL,
+    order_test_id uuid,
+    record_state integer NOT NULL DEFAULT 2,
+    target integer NOT NULL,
+    template_code varchar(64) NOT NULL,
+    tenant_id uuid NOT NULL,
+    total integer NOT NULL,
+    wbc double precision,
+    CONSTRAINT pk_lab_differential_count PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_differential_count_tenant_id_order_id_template_code ON lab_differential_count (tenant_id, order_id, template_code);
 
 -- [ЛІС] lab_ehealth_exchange_log (LabEhealthExchangeLog)
 CREATE TABLE IF NOT EXISTS lab_ehealth_exchange_log (
@@ -991,6 +1081,31 @@ CREATE TABLE IF NOT EXISTS lab_ihc_reflex_rule (
     CONSTRAINT pk_lab_ihc_reflex_rule PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_ihc_reflex_rule_tenant_id ON lab_ihc_reflex_rule (tenant_id);
+
+-- [ЛІС] lab_interpretation_template (LabInterpretationTemplate)
+CREATE TABLE IF NOT EXISTS lab_interpretation_template (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    flag_condition varchar(8) NOT NULL,
+    is_active boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    second_flag_condition varchar(8),
+    second_test_code varchar(64),
+    second_value_from double precision,
+    second_value_to double precision,
+    sort_order integer NOT NULL,
+    tenant_id uuid NOT NULL,
+    test_code varchar(64) NOT NULL,
+    text varchar(4000) NOT NULL,
+    title varchar(256) NOT NULL,
+    value_from double precision,
+    value_to double precision,
+    CONSTRAINT pk_lab_interpretation_template PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_interpretation_template_tenant_id_test_code_is_active ON lab_interpretation_template (tenant_id, test_code, is_active);
 
 -- [ЛІС] lab_intervention_map (LabInterventionMap)
 CREATE TABLE IF NOT EXISTS lab_intervention_map (
@@ -1449,6 +1564,7 @@ CREATE TABLE IF NOT EXISTS lab_order_test (
     order_id uuid NOT NULL,
     order_item_id uuid,
     performer_id uuid,
+    planned_method_code varchar(64),
     profile_id uuid,
     record_state integer NOT NULL DEFAULT 2,
     reflex_from_test_id uuid,
@@ -2810,6 +2926,7 @@ CREATE TABLE IF NOT EXISTS lab_result_attempt (
     flag varchar(16) NOT NULL,
     is_accepted boolean NOT NULL,
     kind varchar(16) NOT NULL,
+    method_code varchar(64),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     numeric_value double precision,
@@ -2827,6 +2944,25 @@ CREATE TABLE IF NOT EXISTS lab_result_attempt (
 CREATE INDEX IF NOT EXISTS ix_lab_result_attempt_order_test_id ON lab_result_attempt (order_test_id);
 CREATE INDEX IF NOT EXISTS ix_lab_result_attempt_tenant_id ON lab_result_attempt (tenant_id);
 
+-- [ЛІС] lab_result_dictionary_item (LabResultDictionaryItem)
+CREATE TABLE IF NOT EXISTS lab_result_dictionary_item (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    is_abnormal boolean NOT NULL,
+    is_active boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    short_code varchar(16) NOT NULL,
+    sort_order integer NOT NULL,
+    tenant_id uuid NOT NULL,
+    test_code varchar(64) NOT NULL,
+    value varchar(256) NOT NULL,
+    CONSTRAINT pk_lab_result_dictionary_item PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_result_dictionary_item_tenant_id_test_code_short_code ON lab_result_dictionary_item (tenant_id, test_code, short_code);
+
 -- [ЛІС] lab_result_history (LabResultHistory)
 CREATE TABLE IF NOT EXISTS lab_result_history (
     id uuid NOT NULL,
@@ -2837,6 +2973,7 @@ CREATE TABLE IF NOT EXISTS lab_result_history (
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
     flag varchar(16),
+    method_code varchar(64),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     numeric_value double precision,
@@ -2850,6 +2987,28 @@ CREATE TABLE IF NOT EXISTS lab_result_history (
     CONSTRAINT pk_lab_result_history PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_result_history_tenant_id ON lab_result_history (tenant_id);
+
+-- [ЛІС] lab_result_interpretation (LabResultInterpretation)
+CREATE TABLE IF NOT EXISTS lab_result_interpretation (
+    id uuid NOT NULL,
+    author_id uuid,
+    authored_at timestamp without time zone NOT NULL,
+    changed_after_release boolean NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    is_current boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_id uuid NOT NULL,
+    order_test_id uuid,
+    record_state integer NOT NULL DEFAULT 2,
+    template_id uuid,
+    tenant_id uuid NOT NULL,
+    text varchar(4000) NOT NULL,
+    version integer NOT NULL,
+    CONSTRAINT pk_lab_result_interpretation PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_result_interpretation_tenant_id_order_id_order_test_id ON lab_result_interpretation (tenant_id, order_id, order_test_id);
 
 -- [ЛІС] lab_routing_log (LabRoutingLog)
 CREATE TABLE IF NOT EXISTS lab_routing_log (
@@ -3097,6 +3256,7 @@ CREATE TABLE IF NOT EXISTS lab_settings (
     cold_chain_max_c double precision NOT NULL,
     cold_chain_min_c double precision NOT NULL,
     competency_check_mode varchar(16) NOT NULL DEFAULT 'OFF',
+    competency_check_point varchar(16) NOT NULL DEFAULT 'VERIFY',
     conclusion_templates_enabled boolean NOT NULL,
     courier_max_transit_minutes integer NOT NULL,
     created_by uuid NOT NULL,
@@ -3143,6 +3303,7 @@ CREATE TABLE IF NOT EXISTS lab_settings (
     record_state integer NOT NULL DEFAULT 2,
     report_footer text,
     report_templates_json text NOT NULL,
+    report_unit_system varchar(16) NOT NULL DEFAULT 'AS_ENTERED',
     require_collect_checklist boolean NOT NULL,
     require_distribution_confirmation boolean NOT NULL,
     require_doctor_verification boolean NOT NULL,
@@ -3152,6 +3313,7 @@ CREATE TABLE IF NOT EXISTS lab_settings (
     rh_test_codes varchar(256) NOT NULL DEFAULT 'RH_FACTOR',
     routing_strategy varchar(24) NOT NULL DEFAULT 'PRIORITY_THEN_LOAD',
     simplified_process boolean NOT NULL,
+    tat_stage_norms_json text,
     tenant_id uuid NOT NULL,
     working_hours varchar(128),
     CONSTRAINT pk_lab_settings PRIMARY KEY (id)
@@ -3298,6 +3460,7 @@ CREATE INDEX IF NOT EXISTS ix_lab_susceptibility_result_tenant_id ON lab_suscept
 -- [ЛІС] lab_test_definition (LabTestDefinition)
 CREATE TABLE IF NOT EXISTS lab_test_definition (
     id uuid NOT NULL,
+    allow_free_text boolean NOT NULL,
     biomaterial_type_id integer NOT NULL,
     category varchar(64) NOT NULL,
     code varchar(64) NOT NULL,
@@ -3319,6 +3482,7 @@ CREATE TABLE IF NOT EXISTS lab_test_definition (
     modified_on timestamp without time zone,
     name varchar(256) NOT NULL,
     name_en varchar(256),
+    parent_test_code varchar(64),
     price numeric(18,2) NOT NULL,
     record_state integer NOT NULL DEFAULT 2,
     required_volume_ml double precision,
@@ -3392,6 +3556,9 @@ CREATE TABLE IF NOT EXISTS lab_test_result (
     id uuid NOT NULL,
     analyzer_flags varchar(64),
     analyzer_id uuid,
+    annul_reason varchar(512),
+    annulled_at timestamp without time zone,
+    annulled_by_id uuid,
     applied_layer_id uuid,
     applied_layer_name varchar(256),
     auto_verify_block_reason varchar(512),
@@ -3413,6 +3580,7 @@ CREATE TABLE IF NOT EXISTS lab_test_result (
     is_auto_verified boolean NOT NULL,
     is_calculated boolean NOT NULL,
     measured_at timestamp without time zone,
+    method_code varchar(64),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     norm_high double precision,
@@ -3658,6 +3826,22 @@ CREATE TABLE IF NOT EXISTS lab_unmatched_result (
     CONSTRAINT pk_lab_unmatched_result PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_unmatched_result_tenant_id ON lab_unmatched_result (tenant_id);
+
+-- [ЛІС] lab_user_preference (LabUserPreference)
+CREATE TABLE IF NOT EXISTS lab_user_preference (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    employee_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    pref_key varchar(64) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    value_json text NOT NULL,
+    CONSTRAINT pk_lab_user_preference PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_user_preference_tenant_id_employee_id_pref_key ON lab_user_preference (tenant_id, employee_id, pref_key);
 
 -- [ЛІС] lab_work_calendar (LabWorkCalendarDay)
 CREATE TABLE IF NOT EXISTS lab_work_calendar (

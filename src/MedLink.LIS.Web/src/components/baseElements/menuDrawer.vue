@@ -138,6 +138,7 @@ export default {
           items: [
             { name: 'pricing', label: 'Прайси та платники', icon: 'fas fa-file-invoice-dollar', to: { name: 'lab-pricing' } },
             { name: 'report-templates', label: 'Шаблони бланків', icon: 'fas fa-file-alt', to: { name: 'lab-report-templates' } },
+            { name: 'critical-values', label: 'Критичні значення', icon: 'fas fa-exclamation-triangle', to: { name: 'lab-critical-values' } },
             { name: 'conclusion-templates', label: 'Шаблони висновку', icon: 'fas fa-file-medical', to: { name: 'lab-conclusion-templates' } },
             { name: 'norms', label: 'Послуги та норми', icon: 'fas fa-sliders-h', to: { name: 'lab-norms' } },
             { name: 'sections', label: 'Підрозділи лабораторії', icon: 'fas fa-sitemap', to: { name: 'lab-sections' }, exact: true },

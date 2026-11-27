@@ -63,6 +63,7 @@ export default [
 
       // ----- Довідники -----
       lab('report-templates', 'lab-report-templates', 'Шаблони бланків результатів', () => import('pages/laboratory/ReportTemplatesPage.vue')),
+      lab('critical-values', 'lab-critical-values', 'Критичні значення', () => import('pages/laboratory/CriticalValuesPage.vue')),
       lab('conclusion-templates', 'lab-conclusion-templates', 'Шаблони висновку', () => import('pages/laboratory/ConclusionTemplatesPage.vue')),
       lab('pricing', 'lab-pricing', 'Прайси та платники', () => import('pages/laboratory/PricingPage.vue')),
       lab('norms', 'lab-norms', 'Довідник послуг та норми', () => import('pages/laboratory/norms/NormsCatalog.vue')),

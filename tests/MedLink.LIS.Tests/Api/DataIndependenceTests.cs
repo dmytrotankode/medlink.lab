@@ -67,12 +67,12 @@ public class DataIndependenceTests
     public void Permission_catalog_maps_every_operation_to_130_docx_form_codes()
     {
         var operations = ApplicationOperations.GetDeclaredOperations().Select(o => o.OperationName).ToList();
-        Assert.Equal(375, operations.Count);
-        Assert.Equal(375, PermissionCatalog.CodeByOperation.Count);
+        Assert.Equal(384, operations.Count);
+        Assert.Equal(384, PermissionCatalog.CodeByOperation.Count);
         Assert.All(operations, o => Assert.True(PermissionCatalog.CodeByOperation.ContainsKey(o), o));
         var permissions = PermissionCatalog.Permissions().ToList();
-        Assert.Equal(354, permissions.Count);
-        Assert.Equal(354, permissions.Select(p => p.Code).Distinct().Count());
+        Assert.Equal(363, permissions.Count);
+        Assert.Equal(363, permissions.Select(p => p.Code).Distinct().Count());
         Assert.All(permissions, p => Assert.Matches(new Regex("^[a-z_]+(\\.[a-z_]+)+$"), p.Code));
         Assert.All(permissions, p => Assert.InRange(p.Caption.Length, 1, 512));
         Assert.All(DocxCodes, c => Assert.Contains(c, permissions.Select(p => p.Code)));
@@ -88,10 +88,10 @@ public class DataIndependenceTests
             Assert.True(roleSets.Count == 1, $"{group.Key}: {string.Join(" / ", roleSets)}");
         });
         var rights = security.LabRoles.ToDictionary(r => r.Code, r => security.OperationsOf(r.Code).Select(o => PermissionCatalog.CodeByOperation[o]).ToHashSet());
-        Assert.Equal(349, rights["LAB_ADMIN"].Count);
-        Assert.Equal(189, rights["LAB_DOCTOR"].Count);
+        Assert.Equal(358, rights["LAB_ADMIN"].Count);
+        Assert.Equal(196, rights["LAB_DOCTOR"].Count);
         Assert.Equal(39, rights["PATHOLOGIST"].Count);
-        Assert.Equal(122, rights["LAB_TECHNICIAN"].Count);
+        Assert.Equal(123, rights["LAB_TECHNICIAN"].Count);
         Assert.Equal(27, rights["HISTOTECHNICIAN"].Count);
         Assert.Equal(83, rights["PHLEBOTOMIST"].Count);
         Assert.Equal(85, rights["SENIOR_NURSE"].Count);
@@ -100,7 +100,7 @@ public class DataIndependenceTests
         Assert.Equal(90, rights["REGISTRAR"].Count);
         Assert.Equal(16, rights["PATHOLOGY_REGISTRAR"].Count);
         Assert.Equal(29, rights["FINANCIER"].Count);
-        Assert.Equal(1094, rights.Values.Sum(r => r.Count));
+        Assert.Equal(1111, rights.Values.Sum(r => r.Count));
         Assert.Equal(security.OperationRoles[nameof(ApplicationOperations.ResultsRead)].OrderBy(r => r), security.OperationRoles[nameof(ApplicationOperations.OrderPrintReport)].OrderBy(r => r));
     }
 

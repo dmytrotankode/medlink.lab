@@ -102,12 +102,20 @@ public static class DtoMapper
     {
         var r = t.Result;
         var decimals = t.Test?.DecimalPlaces ?? 2;
+        var flagBadge = WorklistDisplay.Flag(r?.Flag ?? "NONE");
+        var statusBadge = WorklistDisplay.Status(t.Status);
+        var tat = t.Profile?.TurnaroundHours ?? WorklistDisplay.DefaultTurnaroundHours;
         return new WorklistRowDto
         {
+            FlagLabel = flagBadge.Label, FlagColor = flagBadge.Color, FlagIcon = flagBadge.Icon, FlagBlink = flagBadge.Blink,
+            StatusLabel = statusBadge.Label, StatusColor = statusBadge.Color, StatusIcon = statusBadge.Icon,
+            ReceivedAt = t.Sample?.ReceivedAt, TurnaroundHours = tat, IsOverdue = WorklistDisplay.IsOverdue(t.Sample?.ReceivedAt, tat, t.Status, DateTime.UtcNow),
+            OperatorComment = r?.OperatorComment, AnnulReason = t.Result?.AnnulReason,
             OrderTestId = t.Id, ResultId = r?.Id, OrderId = t.OrderId, OrderNumber = t.Order?.OrderNumber ?? "", Barcode = t.Sample?.Barcode,
             PatientId = t.Order?.PatientId ?? "", PatientName = t.Order?.Patient?.Caption ?? "", PatientAgeGender = AgeGender(t.Order?.Patient, t.Order?.OrderDatetime ?? DateTime.UtcNow),
             TestCode = t.TestCode, TestName = t.TestName,
             Value = r == null ? null : FormatValue(r.NumericValue, r.StringValue, decimals), NumericValue = r?.NumericValue, StringValue = r?.StringValue,
+            MethodCode = r?.MethodCode ?? t.PlannedMethodCode ?? t.Test?.MethodCode, PlannedMethodCode = t.PlannedMethodCode, GroupCode = t.Test?.ParentTestCode,
             Unit = r?.Unit ?? t.Test?.Unit, NormLow = r?.NormLow, NormHigh = r?.NormHigh, ReferenceDisplay = r?.ReferenceDisplay, Flag = r?.Flag ?? "NONE",
             DeltaPercent = r?.DeltaPercent, DeltaAlert = r?.DeltaAlert ?? false, Status = t.Status, OrderStatus = t.Order?.Status ?? "",
             AnalyzerId = r?.AnalyzerId ?? t.AssignedAnalyzerId, AnalyzerName = r?.Analyzer?.Name ?? t.AssignedAnalyzer?.Name,

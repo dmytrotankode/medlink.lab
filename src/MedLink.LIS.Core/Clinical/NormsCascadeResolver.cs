@@ -154,6 +154,8 @@ public static class NormsCascadeResolver
         foreach (var layer in ordered)
         {
             var (match, reason) = Evaluate(layer, ctx);
+            // FR-NRM-004: шар підходить, але вже обрано шар вищого пріоритету
+            if (match && winner != null) reason = $"Перекрито вищим пріоритетом: застосовано «{winner.NormName}» (пріоритет {winner.PriorityOrder})";
             trace.Add(new CascadeAuditStep
             {
                 LayerId = layer.Id,

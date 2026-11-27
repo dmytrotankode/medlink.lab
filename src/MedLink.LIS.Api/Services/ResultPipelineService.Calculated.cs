@@ -201,11 +201,11 @@ public sealed partial class ResultPipelineService
         {
             var r = await _db.Results.AsNoTracking().FirstOrDefaultAsync(x => x.OrderTestId == orderTestId);
             if (r != null)
-                return new List<object> { new { id = (string?)null, attemptNo = 1, kind = "INITIAL", r.NumericValue, r.StringValue, r.Unit, r.Flag, r.DilutionFactor, r.RawValue, r.OutOfLinearity, r.AnalyzerId, r.EnteredAt, isAccepted = true, supersededByRerun = false } };
+                return new List<object> { new { id = (string?)null, attemptNo = 1, kind = "INITIAL", r.NumericValue, r.StringValue, r.Unit, r.Flag, r.DilutionFactor, r.RawValue, r.OutOfLinearity, r.AnalyzerId, r.MethodCode, r.EnteredAt, isAccepted = true, supersededByRerun = false } };
         }
         return attempts.Select(a => (object)new
         {
-            a.Id, a.AttemptNo, a.Kind, a.NumericValue, a.StringValue, a.Unit, a.Flag, a.DilutionFactor, a.RawValue, a.OutOfLinearity, a.AnalyzerId, a.ReagentLotId, a.EnteredAt, a.EnteredById,
+            a.Id, a.AttemptNo, a.Kind, a.NumericValue, a.StringValue, a.Unit, a.Flag, a.DilutionFactor, a.RawValue, a.OutOfLinearity, a.AnalyzerId, a.ReagentLotId, a.MethodCode, a.EnteredAt, a.EnteredById,
             a.IsAccepted, a.SupersededByRerun, a.AcceptedById, a.AcceptedAt, a.Comment
         }).ToList();
     }
@@ -222,7 +222,7 @@ public sealed partial class ResultPipelineService
         return await ApplyAsync(new ResultEntry
         {
             OrderTestId = orderTestId, NumericValue = attempt.NumericValue, StringValue = attempt.StringValue, Unit = attempt.Unit, AnalyzerId = attempt.AnalyzerId,
-            DilutionFactor = attempt.DilutionFactor, ValueIsFinal = true, AcceptAttemptId = attemptId, Comment = $"Прийнято значення спроби №{attempt.AttemptNo}: {comment}"
+            DilutionFactor = attempt.DilutionFactor, ValueIsFinal = true, AcceptAttemptId = attemptId, MethodCode = attempt.MethodCode, MethodReason = "Прийнято спробу з її методикою", Comment = $"Прийнято значення спроби №{attempt.AttemptNo}: {comment}"
         });
     }
 }

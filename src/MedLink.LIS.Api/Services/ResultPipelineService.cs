@@ -22,6 +22,9 @@ public sealed class ResultEntry
     public string? StringValue { get; set; }
     public string? Unit { get; set; }
     public string? Comment { get; set; }
+    /// <summary>Методика вручну (FR-TND-026); якщо відрізняється від автовизначеної — потрібна причина.</summary>
+    public string? MethodCode { get; set; }
+    public string? MethodReason { get; set; }
     public string? ReportText { get; set; }
     public string? AnalyzerId { get; set; }
     public string? AnalyzerFlags { get; set; }
@@ -118,6 +121,8 @@ public sealed partial class ResultPipelineService
         var testAction = test.Status is OrderTestStatuses.Resulted or OrderTestStatuses.NeedsReview ? TestActions.EditResult : TestActions.EnterResult;
         policy.Ensure(LisEntities.OrderTest, testAction, test.Status, $"Тест {test.TestCode}");
         policy.Ensure(LisEntities.Order, OrderActions.EnterResult, order.Status, $"Замовлення {order.OrderNumber}");
+        // Допуски персоналу (FR-GAP-040): у точці ENTRY/BOTH ручне введення без чинного допуску заборонене; результати приладу й розрахунок — не перевіряються
+        if (!entry.IsSystem && !entry.IsCalculated) await CompetencyGate.EnsureCanEnterAsync(_db, _current.EmployeeId, test, entry.AnalyzerId ?? test.AssignedAnalyzerId, DateTime.UtcNow);
 
         // Значення
         double? numeric = entry.NumericValue;
@@ -128,6 +133,9 @@ public sealed partial class ResultPipelineService
         if (def.ResultType == "REPORT" && string.IsNullOrWhiteSpace(entry.ReportText) && string.IsNullOrWhiteSpace(text)) throw new ValidationException("Для патогістологічного/цитологічного дослідження вкажіть reportText (висновок)");
         if (def.ResultType == "REPORT" && string.IsNullOrEmpty(text)) text = entry.ReportText!.Length > 120 ? entry.ReportText.Substring(0, 117) + "..." : entry.ReportText;
         if (numeric == null && string.IsNullOrEmpty(text)) throw new ValidationException("Результат порожній: вкажіть numericValue або stringValue");
+        // Словник результатів (FR-TL-012): короткий код («сл», «н», «+») → значення; поза словником — лише якщо показник дозволяє вільний текст
+        var dictItem = numeric == null && !entry.IsCalculated ? await ResolveDictionaryAsync(def, text!) : null;
+        if (dictItem != null) text = dictItem.Value;
         if (def.ResultType == "DROPDOWN" && text != null && def.DropdownOptions.Count > 0 && !def.DropdownOptions.Contains(text, StringComparer.OrdinalIgnoreCase))
             throw ValidationException.Field("stringValue", $"Значення має бути одним із: {string.Join(", ", def.DropdownOptions)}");
         var analyzerId = entry.AnalyzerId ?? test.AssignedAnalyzerId;
@@ -167,15 +175,20 @@ public sealed partial class ResultPipelineService
         if (numeric.HasValue) numeric = Math.Round(numeric.Value, Math.Clamp(def.DecimalPlaces, 0, 6));
 
         var now = DateTime.UtcNow;
-        var ctx = BuildPatientContext(order, order.Patient, def);
+        var methodCode = await ResolveMethodAsync(entry, test, def, analyzerId);
+        var ctx = BuildPatientContext(order, order.Patient, def, methodCode);
 
         // Каскад норм
         var layers = await _db.ReferenceLayers.AsNoTracking().Where(l => l.TestCode == def.Code && l.IsActive).ToListAsync();
         var resolution = NormsCascadeResolver.Resolve(layers.Select(ToInput), ctx);
 
+        // Довідник критичних значень (FR-GAP-021): затверджений активний запис має пріоритет над crit-межами шарів норм
+        var (critLow, critHigh) = await CriticalLimitsAsync(def.Code, resolution.CritLow, resolution.CritHigh);
+
         // Прапорець
         string flag;
-        if (numeric.HasValue) flag = ResultFlagger.Flag(numeric.Value, resolution.NormLow, resolution.NormHigh, resolution.CritLow, resolution.CritHigh);
+        if (numeric.HasValue) flag = ResultFlagger.Flag(numeric.Value, resolution.NormLow, resolution.NormHigh, critLow, critHigh);
+        else if (dictItem != null) flag = dictItem.IsAbnormal ? ResultFlags.Abnormal : ResultFlags.Normal;
         else flag = ResultFlagger.FlagText(text, resolution.NormText ?? FallbackNormText(def));
 
         // Delta-check
@@ -233,7 +246,7 @@ public sealed partial class ResultPipelineService
         {
             var legacy = new LabResultAttempt
             {
-                OrderTestId = test.Id, AttemptNo = 1, Kind = "INITIAL", NumericValue = result.NumericValue, StringValue = result.StringValue, Unit = result.Unit, Flag = result.Flag,
+                OrderTestId = test.Id, AttemptNo = 1, Kind = "INITIAL", NumericValue = result.NumericValue, StringValue = result.StringValue, Unit = result.Unit, Flag = result.Flag, MethodCode = result.MethodCode,
                 DilutionFactor = result.DilutionFactor, RawValue = result.RawValue, OutOfLinearity = result.OutOfLinearity, AnalyzerId = result.AnalyzerId, ReagentLotId = result.ReagentLotId,
                 EnteredById = result.EnteredById, EnteredAt = result.EnteredAt, IsAccepted = true
             };
@@ -250,15 +263,17 @@ public sealed partial class ResultPipelineService
             _db.ResultHistory.Add(new LabResultHistory
             {
                 OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "SUPERSEDED", NumericValue = result.NumericValue,
-                StringValue = result.StringValue, Flag = result.Flag, ActorId = result.EnteredById, At = result.EnteredAt, SnapshotJson = Snapshot(result)
+                StringValue = result.StringValue, Flag = result.Flag, ActorId = result.EnteredById, At = result.EnteredAt, SnapshotJson = Snapshot(result), MethodCode = result.MethodCode
             });
             result.Version++;
         }
 
         result.NumericValue = numeric;
+        result.MethodCode = methodCode;
+        test.PlannedMethodCode = null;
         result.StringValue = numeric.HasValue ? null : text;
         result.Unit = entry.Unit ?? resolution.Unit ?? def.Unit;
-        result.NormLow = resolution.NormLow; result.NormHigh = resolution.NormHigh; result.CritLow = resolution.CritLow; result.CritHigh = resolution.CritHigh;
+        result.NormLow = resolution.NormLow; result.NormHigh = resolution.NormHigh; result.CritLow = critLow; result.CritHigh = critHigh;
         result.ReferenceDisplay = resolution.Found ? resolution.ReferenceDisplay : (entry.ReferenceText?.Trim() ?? "");
         result.Flag = flag;
         result.AppliedLayerId = resolution.WinningLayer?.Id;
@@ -327,14 +342,14 @@ public sealed partial class ResultPipelineService
                     OrderTestId = test.Id, AttemptNo = attempts.Count + 1, NumericValue = numeric, StringValue = result.StringValue, Unit = result.Unit, Flag = flag,
                     Kind = isNew ? "INITIAL" : dilution.HasValue ? (prev?.OutOfLinearity == true ? "AUTO_DILUTION" : "DILUTION") : "RERUN",
                     DilutionFactor = dilution, RawValue = rawValue, OutOfLinearity = outOfLinearity, AnalyzerId = analyzerId, EnteredById = result.EnteredById ?? (entry.IsSystem ? "SYSTEM:" + analyzerId : null),
-                    EnteredAt = now, IsAccepted = true, Comment = entry.Comment ?? linearityMsg
+                    EnteredAt = now, IsAccepted = true, Comment = entry.Comment ?? linearityMsg, MethodCode = methodCode
                 };
                 attempts.Add(att); _db.ResultAttempts.Add(att);
             }
             else
             {
                 var cur = attempts.FirstOrDefault(a => a.IsAccepted) ?? attempts.OrderBy(a => a.AttemptNo).Last();
-                cur.NumericValue = numeric; cur.StringValue = result.StringValue; cur.Unit = result.Unit; cur.Flag = flag; cur.DilutionFactor = dilution; cur.RawValue = rawValue; cur.OutOfLinearity = outOfLinearity;
+                cur.MethodCode = methodCode; cur.NumericValue = numeric; cur.StringValue = result.StringValue; cur.Unit = result.Unit; cur.Flag = flag; cur.DilutionFactor = dilution; cur.RawValue = rawValue; cur.OutOfLinearity = outOfLinearity;
             }
         }
 
@@ -389,7 +404,7 @@ public sealed partial class ResultPipelineService
         return row;
     }
 
-    internal static PatientContext BuildPatientContext(LabOrder order, OrdPatient? patient, LabTestDefinition def)
+    internal static PatientContext BuildPatientContext(LabOrder order, OrdPatient? patient, LabTestDefinition def, string? methodCode = null)
     {
         var at = order.OrderDatetime;
         return new PatientContext
@@ -397,7 +412,7 @@ public sealed partial class ResultPipelineService
             Gender = patient?.Gender ?? "U",
             AgeDays = patient?.Birthday.HasValue == true ? AgeUnits.AgeDays(patient.Birthday.Value, at) : 30 * 365.25,
             IsPregnant = order.IsPregnant, PregnancyWeek = order.PregnancyWeek, MenstrualPhase = order.MenstrualPhase, Icd10Code = order.Icd10Code,
-            MethodCode = def.MethodCode
+            MethodCode = methodCode ?? def.MethodCode
         };
     }
 
@@ -534,7 +549,7 @@ public sealed partial class ResultPipelineService
         return row;
     }
 
-    public async Task<WorklistRowDto> RerunAsync(string orderTestId, string? reason, double? dilutionFactor = null)
+    public async Task<WorklistRowDto> RerunAsync(string orderTestId, string? reason, double? dilutionFactor = null, string? methodCode = null)
     {
         var test = await LoadAsync(orderTestId);
         if (test.Test?.ResultType == "CALCULATED") throw new ConflictException($"Показник {test.TestCode} розрахунковий — повторіть вхідні показники, результат перерахується автоматично");
@@ -546,6 +561,13 @@ public sealed partial class ResultPipelineService
         test.RerunCount++;
         test.DilutionFactor = dilutionFactor is > 1 ? dilutionFactor : null;
         var note = string.IsNullOrWhiteSpace(reason) ? null : reason;
+        if (!string.IsNullOrWhiteSpace(methodCode))
+        {
+            var mc = await ValidateMethodAsync(methodCode);
+            if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Для повтору з іншою методикою вкажіть причину");
+            test.PlannedMethodCode = mc;
+            note = (note == null ? "" : note + ". ") + $"Методика повтору: {mc}";
+        }
         if (test.DilutionFactor.HasValue) note = (note == null ? "" : note + ". ") + $"Розведення 1:{test.DilutionFactor:0.##}";
         if (test.Result != null)
         {

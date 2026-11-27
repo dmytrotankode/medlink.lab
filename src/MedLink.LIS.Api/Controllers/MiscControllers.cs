@@ -108,6 +108,20 @@ public sealed class AnalyticsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.ReportsRead))]
     public async Task<IActionResult> Tat([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? profileId, [FromQuery] bool? cito) => Ok(await _analytics.TatAsync(from, to, profileId, cito));
 
+    /// <summary>Нормативи етапів TAT для waterfall дашборду (FR-TAT-006): {"order→collected": 15, ...}, хвилини або null.</summary>
+    [HttpGet("analytics/tat/norms")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
+    public async Task<IActionResult> TatNorms() => Ok(await _analytics.TatNormsAsync());
+
+    [HttpPut("analytics/tat/norms")]
+    [OperationRight(nameof(ApplicationOperations.LabSettingsUpdate))]
+    public async Task<IActionResult> SaveTatNorms([FromBody] Dictionary<string, int?> norms) => Ok(await _analytics.SaveTatNormsAsync(norms));
+
+    /// <summary>Статистика патологічних результатів (FR-TND-019): відхилення й критичні за показником, підрозділом, днем; groupBy=test|section|day|method.</summary>
+    [HttpGet("analytics/abnormal")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
+    public async Task<IActionResult> Abnormal([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string groupBy = "test") => Ok(await _analytics.AbnormalStatsAsync(from, to, groupBy));
+
     /// <summary>Обсяги: groupBy=profile|analyzer|employee|day|test|department.</summary>
     [HttpGet("analytics/volume")]
     [OperationRight(nameof(ApplicationOperations.ReportsRead))]

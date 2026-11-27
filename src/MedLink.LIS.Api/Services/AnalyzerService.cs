@@ -19,6 +19,7 @@ public sealed class AnalyzerParameterMapRequest
     public double? LinearityLow { get; set; }
     public double? LinearityHigh { get; set; }
     public double? AutoDilutionFactor { get; set; }
+    public string? MethodCode { get; set; }
 }
 
 public sealed class AnalyzerRequest
@@ -91,7 +92,7 @@ public sealed class AnalyzerService
         a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.BaudRate, a.Parity, a.DataBits, a.StopBits, a.FlowControl, a.FilePath, a.FilePollSec,
         a.AutoQueryOrders, a.IsActive, a.IsOnline, lastMessageAt, a.LastError, a.CreatedOn,
         isLockedOut = lockouts.Count > 0, activeLockouts = lockouts.Select(l => new { l.Id, l.TestCode, l.Reason, l.StartedAt }),
-        parameterMap = a.ParameterMap.OrderBy(m => m.AnalyzerCode).Select(m => new { m.Id, m.AnalyzerCode, m.TestCode, m.Factor, m.Offset, m.UnitOverride, m.LinearityLow, m.LinearityHigh, m.AutoDilutionFactor })
+        parameterMap = a.ParameterMap.OrderBy(m => m.AnalyzerCode).Select(m => new { m.Id, m.AnalyzerCode, m.TestCode, m.Factor, m.Offset, m.UnitOverride, m.LinearityLow, m.LinearityHigh, m.AutoDilutionFactor, m.MethodCode })
     };
 
     public async Task<object> CreateAsync(AnalyzerRequest req)
@@ -167,7 +168,7 @@ public sealed class AnalyzerService
         if (req.ParameterMap != null)
         {
             _db.AnalyzerParameters.RemoveRange(a.ParameterMap);
-            a.ParameterMap = req.ParameterMap.GroupBy(m => (m.AnalyzerCode.Trim().ToUpperInvariant(), m.TestCode.Trim())).Select(g => g.First()).Select(m => new LabAnalyzerParameterMap { AnalyzerId = a.Id, AnalyzerCode = m.AnalyzerCode.Trim(), TestCode = m.TestCode.Trim(), Factor = m.Factor, Offset = m.Offset, UnitOverride = m.UnitOverride, LinearityLow = m.LinearityLow, LinearityHigh = m.LinearityHigh, AutoDilutionFactor = m.AutoDilutionFactor }).ToList();
+            a.ParameterMap = req.ParameterMap.GroupBy(m => (m.AnalyzerCode.Trim().ToUpperInvariant(), m.TestCode.Trim())).Select(g => g.First()).Select(m => new LabAnalyzerParameterMap { AnalyzerId = a.Id, AnalyzerCode = m.AnalyzerCode.Trim(), TestCode = m.TestCode.Trim(), Factor = m.Factor, Offset = m.Offset, UnitOverride = m.UnitOverride, LinearityLow = m.LinearityLow, LinearityHigh = m.LinearityHigh, AutoDilutionFactor = m.AutoDilutionFactor, MethodCode = string.IsNullOrWhiteSpace(m.MethodCode) ? null : m.MethodCode.Trim().ToUpperInvariant() }).ToList();
         }
     }
 

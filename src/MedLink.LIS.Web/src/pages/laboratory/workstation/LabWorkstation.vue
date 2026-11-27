@@ -30,6 +30,20 @@
           <q-chip dense outline color="negative" icon="warning">Паніка {{ summary.panic || 0 }}</q-chip>
           <q-chip dense outline color="warning" text-color="dark" icon="rate_review">Лікар {{ summary.needsReview || 0 }}</q-chip>
         </div>
+        <div class="col-12 col-md-auto">
+          <q-btn-toggle
+            v-model="view"
+            data-guide-id="workstation-view"
+            data-testid="wsView"
+            dense no-caps unelevated
+            toggle-color="primary" color="grey-2" text-color="grey-9"
+            :options="[{ value: 'tests', label: 'Показники', icon: 'view_list' }, { value: 'orders', label: 'По направленнях', icon: 'folder_open' }]"
+            @input="saveView"
+          />
+        </div>
+      </div>
+      <div v-if="filters.orderId || filters.testCode" class="q-mt-xs">
+        <q-chip removable dense color="primary" text-color="white" icon="assignment" data-testid="wsOrderFilter" @remove="clearOrderFilter">Лише направлення {{ orderFilterLabel }}{{ filters.testCode ? ` · показник ${filters.testCode}` : '' }}</q-chip>
       </div>
     </div>
 
@@ -42,6 +56,7 @@
         :selected.sync="selected"
         :selected-id="selectedRow && selectedRow.orderTestId"
         height="50vh"
+        :group-by-order="view === 'orders'"
         @select="selectRow"
         @saved="onSaved"
         @verify="openVerify"
@@ -57,6 +72,8 @@
           <q-btn flat dense size="sm" color="green-8" icon="done_all" :label="`Верифікувати обрані (${selected.length})`" data-testid="wsVerifySelected" :disable="!!verifyReason" @click="verifySelected" />
           <q-tooltip v-if="verifyReason">{{ verifyReason }}</q-tooltip>
         </span>
+        <q-btn v-if="selected.length" flat dense size="sm" color="deep-purple-6" icon="edit_note" :label="`Встановити значення (${selected.length})`" :disable="!canBulk" data-guide-id="ws-bulk" data-testid="wsBulk" @click="bulkMode = 'bulk'; bulkOpen = true" />
+        <q-btn flat dense size="sm" color="deep-purple-6" icon="qr_code_scanner" label="Сканувати — ввести" :disable="!canBulk" data-guide-id="ws-scan" data-testid="wsScan" @click="bulkMode = 'scan'; bulkOpen = true" />
         <q-btn v-if="selected.length" flat dense size="sm" color="grey-8" icon="clear" label="Зняти вибір" @click="selected = []" />
       </div>
     </div>
@@ -69,6 +86,9 @@
       @verify="openVerify"
       @autoverify="autoverifyOne"
       @history="showHistory"
+      @interpret="interpretRow = $event; interpretOpen = true"
+      @flag="flagRow = $event; flagOpen = true"
+      @annul="annulRow"
       @open-order="openOrder"
       @order-action="onOrderAction"
     />
@@ -77,6 +97,9 @@
     <verify-result-dialog v-model="verifyOpen" :row="activeRow" @verified="load" />
     <rerun-dialog v-model="rerunOpen" :row="activeRow" @done="afterRerun" @failed="notifyError" />
     <batch-dialog v-model="batchOpen" :items="selected" @created="selected = []" />
+    <flag-override-dialog v-model="flagOpen" :row="flagRow" @saved="load" />
+    <interpretation-dialog v-model="interpretOpen" :row="interpretRow" @saved="load" />
+    <bulk-entry-dialog v-model="bulkOpen" :mode="bulkMode" :items="selected" @done="load" />
     <create-order-dialog v-model="createOpen" @created="onOrderCreated" />
     <confirm-dialog v-model="rejectOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} (${activeRow.barcode}) буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
     <confirm-dialog v-model="deleteOpen" title="Видалити результат" :message="`Запис результату ${activeRow.testCode} буде видалено; тест повернеться до PENDING.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDelete" />
@@ -98,6 +121,9 @@ import reasonsMixin from '../../../mixins/reasonsMixin';
 import WorklistTable from './WorklistTable.vue';
 import WorklistDetail from './WorklistDetail.vue';
 import BatchDialog from './BatchDialog.vue';
+import BulkEntryDialog from './BulkEntryDialog.vue';
+import InterpretationDialog from './InterpretationDialog.vue';
+import FlagOverrideDialog from './FlagOverrideDialog.vue';
 import ResultEditorDialog from '../../../components/results/ResultEditorDialog.vue';
 import VerifyResultDialog from '../../../components/results/VerifyResultDialog.vue';
 import CreateOrderDialog from '../orders/CreateOrderDialog.vue';
@@ -105,20 +131,37 @@ import { TEST_STATUS, FLAG, toOptions } from '../../../utils/statuses';
 import { askReason } from '../../../utils/orderActions';
 import { formatNumber, formatDateTime } from '../../../utils/format';
 import { enterBlockReason, verifyBlockReason, allows, resultRulesContext, AUTOVERIFY_OPERATION, RIGHT_HINT } from '../../../utils/resultRules';
+import { serializeView, parseView } from '../../../utils/worklistView';
+
+// Режим черги («Показники» | «По направленнях») запам'ятовується в браузері співробітника
+const VIEW_KEY = 'lis.workstation.view';
+function loadView () {
+  try { return localStorage.getItem(VIEW_KEY) === 'orders' ? 'orders' : 'tests'; } catch (e) { return 'tests'; }
+}
 
 export default {
   name: 'LabWorkstation',
   mixins: [apiMixin, reasonsMixin],
-  components: { WorklistTable, WorklistDetail, BatchDialog, ResultEditorDialog, VerifyResultDialog, CreateOrderDialog },
+  components: { FlagOverrideDialog, InterpretationDialog, BulkEntryDialog, WorklistTable, WorklistDetail, BatchDialog, ResultEditorDialog, VerifyResultDialog, CreateOrderDialog },
   data () {
     return {
       rows: [],
       total: 0,
       selected: [],
+      bulkOpen: false,
+      bulkMode: 'bulk',
+      interpretOpen: false,
+      interpretRow: null,
+      flagOpen: false,
+      flagRow: null,
       selectedRow: null,
       selectedOrder: null,
       activeRow: {},
-      filters: { search: '', status: null, analyzerId: null, flag: null, cito: false, sectionId: null },
+      viewReady: false,
+      persistTimer: null,
+      filters: { search: '', status: null, analyzerId: null, flag: null, cito: false, sectionId: null, orderId: null, testCode: null },
+      orderFilterLabel: '',
+      view: loadView(),
       sections: [],
       statusOptions: toOptions(TEST_STATUS),
       flagOptions: toOptions(FLAG),
@@ -138,6 +181,7 @@ export default {
     ...mapState('laboratory', ['summary', 'analyzers']),
     rules () { return resultRulesContext(this.$store); },
     canAutoverify () { return allows(this.rules.rights, AUTOVERIFY_OPERATION); },
+    canBulk () { return allows(this.rules.rights, 'ResultsBulkEnter'); },
     rightHint () { return RIGHT_HINT; },
     verifyReason () { return verifyBlockReason(this.rules.rights, this.rules.roles, this.rules.clinic); },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
@@ -149,9 +193,18 @@ export default {
     if (q.status) this.filters.status = q.status;
     if (q.flag) this.filters.flag = q.flag;
     if (q.sectionId) this.filters.sectionId = q.sectionId;
+    // ?orderId= — перехід з картки направлення («Відкрити на робочому столі») і з розрізів «Роботи за направленнями»
+    if (q.orderId) { this.filters.orderId = q.orderId; this.orderFilterLabel = q.orderNumber || ''; }
+    if (q.testCode) this.filters.testCode = q.testCode;
+    if (q.view === 'orders' || q.view === 'tests') this.view = q.view;
     this.$store.dispatch('dictionaries/load', 'tests');
     this.$api.sections().then(r => { this.sections = this.asList(r); }).catch(() => {});
-    this.load();
+    this.restoreView().then(() => { this.viewReady = true; this.load(); });
+  },
+  watch: {
+    // FR-WRK-009: режим і фільтри запам'ятовуються для користувача (me/preferences)
+    view () { this.persistView(); },
+    filters: { deep: true, handler () { this.persistView(); } }
   },
   methods: {
     async load () {
@@ -160,7 +213,9 @@ export default {
         analyzerId: this.filters.analyzerId,
         flag: this.filters.flag,
         cito: this.filters.cito ? true : null,
-        sectionId: this.filters.sectionId,
+        labSectionId: this.filters.sectionId,
+        orderId: this.filters.orderId,
+        testCode: this.filters.testCode,
         search: this.filters.search,
         page: 1,
         pageSize: 2000
@@ -240,6 +295,21 @@ export default {
         this.load();
       } catch (e) { this.notifyError(e); }
     },
+    /** FR-GAP-011: анулювання верифікованого результату з обов'язковою причиною; виданий бланк відкликається */
+    annulRow (row) {
+      this.$q.dialog({
+        title: `Анулювати результат ${row.testCode}`,
+        message: 'Результат буде відкликано з бланка, пацієнт його не побачить, в ЕМК піде подія. Вкажіть причину (мінімум 5 символів).',
+        prompt: { model: '', type: 'text', isValid: v => v.trim().length >= 5 }, cancel: true, persistent: true
+      }).onOk(async reason => {
+        try {
+          const res = await this.$api.annulResult(row.orderTestId, reason);
+          ((res && res.warnings) || []).forEach(m => this.$q.notify({ type: 'warning', message: m, timeout: 8000 }));
+          this.notifyOk('Результат анульовано');
+          this.load();
+        } catch (e) { this.notifyError(e); }
+      });
+    },
     async verifySelected () {
       try {
         const res = await this.$api.verifyBatch(this.selected.map(r => r.orderTestId));
@@ -253,7 +323,31 @@ export default {
       this.activeRow = row; this.historyOpen = true; this.history = [];
       try { this.history = this.asList(await this.$api.resultHistory(row.orderTestId)); } catch (e) { this.notifyError(e); }
     },
-    openOrder (row) { if (row.orderId) this.$router.push({ name: 'lab-order-card', params: { id: row.orderId } }); else this.$q.notify({ type: 'warning', message: 'Рядок не містить orderId' }); },
+    openOrder (row) { if (row.orderId) this.$router.push({ name: 'lab-order-card', params: { id: row.orderId }, query: { tab: 'tests' } }); else this.$q.notify({ type: 'warning', message: 'Не вдалося відкрити направлення: рядок не пов’язано із направленням' }); },
+    /** Відновлює збережений режим і фільтри, якщо екран відкрито без явних параметрів переходу */
+    async restoreView () {
+      const q = this.$route.query;
+      if (q.search || q.status || q.flag || q.sectionId || q.orderId || q.testCode || q.view) return;
+      try {
+        const pref = await this.$api.myPreference('work.view');
+        if (!pref || !pref.value) return;
+        const v = parseView(pref.value);
+        this.view = v.mode;
+        Object.assign(this.filters, v.filters);
+      } catch (e) { /* налаштування недоступні — працюємо зі значеннями за замовчуванням */ }
+    },
+    persistView () {
+      if (!this.viewReady) return;
+      clearTimeout(this.persistTimer);
+      this.persistTimer = setTimeout(() => { this.$api.setMyPreference('work.view', serializeView(this.view, this.filters)).catch(() => {}); }, 600);
+    },
+    saveView (v) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* сховище недоступне — режим не запам'ятовується */ } },
+    clearOrderFilter () {
+      this.filters.orderId = null; this.filters.testCode = null; this.orderFilterLabel = '';
+      const q = { ...this.$route.query }; delete q.orderId; delete q.orderNumber; delete q.testCode;
+      this.$router.replace({ query: q }).catch(() => {});
+      this.load();
+    },
     onOrderCreated (order) { this.load(); if (order && order.id) this.$router.push({ name: 'lab-order-card', params: { id: order.id }, query: { labels: 1 } }); },
     async onOrderAction ({ row, action }) {
       switch (action) {

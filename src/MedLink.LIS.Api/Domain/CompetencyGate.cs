@@ -17,20 +17,42 @@ public static class CompetencyModes
     };
 }
 
+/// <summary>Точка перевірки допуску (FR-GAP-040): VERIFY — верифікація (типово), ENTRY — ручне введення результату, BOTH — обидві.</summary>
+public static class CompetencyCheckPoints
+{
+    public const string Verify = "VERIFY", Entry = "ENTRY", Both = "BOTH";
+    public static readonly string[] All = { Verify, Entry, Both };
+    public static bool AtVerify(string? p) => (p ?? Verify).ToUpperInvariant() is Verify or Both;
+    public static bool AtEntry(string? p) => (p ?? Verify).ToUpperInvariant() is Entry or Both;
+    public static string Label(string? p) => (p ?? Verify).ToUpperInvariant() switch { Entry => "При введенні результату", Both => "При введенні й верифікації", _ => "При верифікації" };
+}
+
 public sealed record CompetencyVerdict(bool Allowed, string? Code, string? Message, List<object> Checked);
 
 public static class CompetencyGate
 {
     public static async Task EnsureCanVerifyAsync(LisDbContext db, string? employeeId, LabOrderTest test, string? analyzerId, DateTime now)
     {
+        var point = await db.Settings.AsNoTracking().Select(s => s.CompetencyCheckPoint).FirstOrDefaultAsync();
+        if (!CompetencyCheckPoints.AtVerify(point)) return;
         var v = await CheckAsync(db, employeeId, test.TestId, test.TestCode, analyzerId, now);
         if (!v.Allowed) throw new ConflictException(v.Message!) { Code = v.Code };
     }
 
-    public static async Task<CompetencyVerdict> CheckAsync(LisDbContext db, string? employeeId, string? testId, string testCode, string? analyzerId, DateTime now)
+    /// <summary>Ручне введення результату співробітником (FR-GAP-040, точка ENTRY/BOTH): без чинного допуску — 409, як і для верифікації.</summary>
+    public static async Task EnsureCanEnterAsync(LisDbContext db, string? employeeId, LabOrderTest test, string? analyzerId, DateTime now)
+    {
+        var point = await db.Settings.AsNoTracking().Select(s => s.CompetencyCheckPoint).FirstOrDefaultAsync();
+        if (!CompetencyCheckPoints.AtEntry(point)) return;
+        var v = await CheckAsync(db, employeeId, test.TestId, test.TestCode, analyzerId, now, entry: true);
+        if (!v.Allowed) throw new ConflictException(v.Message!) { Code = v.Code };
+    }
+
+    public static async Task<CompetencyVerdict> CheckAsync(LisDbContext db, string? employeeId, string? testId, string testCode, string? analyzerId, DateTime now, bool entry = false)
     {
         var mode = (await db.Settings.AsNoTracking().Select(s => s.CompetencyCheckMode).FirstOrDefaultAsync() ?? CompetencyModes.Off).ToUpperInvariant();
         if (mode == CompetencyModes.Off || string.IsNullOrWhiteSpace(employeeId)) return new CompetencyVerdict(true, null, null, new());
+        var action = entry ? "Введення результату неможливе" : "Верифікація неможлива";
 
         var sectionCode = string.IsNullOrEmpty(testId) ? null
             : await db.Tests.AsNoTracking().Where(t => t.Id == testId && t.LabSectionId != null).Select(t => t.LabSection!.Code).FirstOrDefaultAsync();
@@ -52,7 +74,7 @@ public static class CompetencyGate
             var timeZone = await db.Tenants.AsNoTracking().Where(t => t.Id == db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync();
             var why = string.Join("; ", bad.Select(b => !b.Row!.IsActive ? $"допуск до {b.Label} скасовано" : $"допуск до {b.Label} закінчився {b.Row.ValidUntil!.Value.ToLab(timeZone):dd.MM.yyyy}"));
             return new CompetencyVerdict(false, "COMPETENCY_EXPIRED",
-                $"Верифікація неможлива: {why}. Поновити допуск може завідувач або адміністратор лабораторії: «Якість і персонал» → «Допуски персоналу».", check);
+                $"{action}: {why}. Поновити допуск може завідувач або адміністратор лабораторії: «Якість і персонал» → «Допуски персоналу».", check);
         }
         if (mode == CompetencyModes.Strict)
         {
@@ -63,7 +85,7 @@ public static class CompetencyGate
             if (needAnalyzer.Kind != null && needAnalyzer.Row == null) missing.Add(needAnalyzer.Label);
             if (missing.Count > 0)
                 return new CompetencyVerdict(false, "COMPETENCY_REQUIRED",
-                    $"Верифікація неможлива: немає допуску до {string.Join(" і ", missing)}. Надати допуск може завідувач або адміністратор лабораторії: «Якість і персонал» → «Допуски персоналу».", check);
+                    $"{action}: немає допуску до {string.Join(" і ", missing)}. Надати допуск може завідувач або адміністратор лабораторії: «Якість і персонал» → «Допуски персоналу».", check);
         }
         return new CompetencyVerdict(true, null, null, check);
     }

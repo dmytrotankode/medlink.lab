@@ -90,6 +90,10 @@ public class LabTestDefinition : TenantEntity
     public int DeltaCheckHours { get; set; } = 72;
     public bool RequiresManualVerification { get; set; }
     public bool IsQcTracked { get; set; } = true;
+    /// <summary>Словник результатів (FR-TL-012): дозволено значення поза словником (вільний текст). Діє лише для показників зі словником.</summary>
+    public bool AllowFreeText { get; set; }
+    /// <summary>Дворівневі показники (FR-TND-027): код показника-групи, до якого належить підпоказник. Замовлення групи розгортається в підпоказники; група не має власного значення.</summary>
+    [MaxLength(64)] public string? ParentTestCode { get; set; }
     // --- Правила тари (FR-PRE-004) ---
     /// <summary>Тест завжди виконується з окремої пробірки (посів, стерильний контейнер тощо).</summary>
     public bool RequiresSeparateTube { get; set; }

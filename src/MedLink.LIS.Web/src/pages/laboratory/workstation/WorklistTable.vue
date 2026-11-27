@@ -1,8 +1,8 @@
 <template>
   <q-table
     ref="table"
-    :data="rows"
-    :columns="columns"
+    :data="displayRows"
+    :columns="tableColumns"
     row-key="orderTestId"
     dense
     flat
@@ -21,7 +21,29 @@
     data-testid="worklistTable"
   >
     <template v-slot:body="props">
-      <q-tr data-guide-id="workstation-row"
+      <!-- Режим «По направленнях»: заголовок групи — направлення, під ним його показники -->
+      <q-tr v-if="props.row._group" :key="props.row.orderTestId" class="wl-group-row" data-guide-id="workstation-group" :data-testid="`wl-group-${props.row.group.orderNumber || 'none'}`">
+        <q-td :colspan="tableColumns.length + 1" class="cursor-pointer" @click="toggleGroup(props.row.group)">
+          <div class="row items-center no-wrap q-gutter-x-sm">
+            <q-icon :name="collapsed[props.row.group.key] ? 'chevron_right' : 'expand_more'" size="20px" color="grey-8" />
+            <q-checkbox dense :value="groupSelectState(props.row.group)" toggle-indeterminate @click.native.stop @input="toggleGroupSelection(props.row.group)"><q-tooltip>Вибрати всі показники направлення</q-tooltip></q-checkbox>
+            <a href="#" class="text-primary text-weight-bold mono" @click.prevent.stop="$emit('open-order', props.row.group.rows[0])">{{ props.row.group.orderNumber || 'Без направлення' }}</a>
+            <q-badge v-if="props.row.group.isCito" color="deep-orange-6" label="CITO" />
+            <span class="text-weight-medium ellipsis" style="max-width: 260px">{{ props.row.group.patientName }}</span>
+            <span class="text-caption text-grey-7">{{ props.row.group.patientAgeGender }}</span>
+            <q-chip dense outline color="primary" icon="science" class="q-ma-none" data-testid="groupProgress">Результатів {{ props.row.group.resulted }} з {{ props.row.group.rows.length }}</q-chip>
+            <q-chip v-if="props.row.group.verified" dense outline color="green-8" icon="verified" class="q-ma-none">Верифіковано {{ props.row.group.verified }}</q-chip>
+            <q-chip v-if="props.row.group.critical" dense color="negative" text-color="white" icon="warning" class="q-ma-none">Критичні {{ props.row.group.critical }}</q-chip>
+            <q-space />
+            <span class="inline-block" @click.stop>
+              <q-btn flat dense size="sm" color="primary" icon="keyboard" label="Ввести по черзі" :disable="!firstEditable(props.row.group)" data-testid="groupEnter" @click="startEdit(firstEditable(props.row.group))" />
+              <q-tooltip>{{ firstEditable(props.row.group) ? 'Введення показників цього направлення по черзі: Enter — зберегти, Tab — наступний' : 'Немає показників, що очікують результату' }}</q-tooltip>
+            </span>
+            <q-btn flat dense size="sm" color="grey-8" icon="open_in_new" label="Картка" @click.stop="$emit('open-order', props.row.group.rows[0])"><q-tooltip>Картка направлення, вкладка «Показники»</q-tooltip></q-btn>
+          </div>
+        </q-td>
+      </q-tr>
+      <q-tr v-else data-guide-id="workstation-row"
         :props="props"
         :class="rowClass(props.row)"
         class="cursor-pointer"
@@ -86,6 +108,8 @@
             <span class="text-caption text-grey-7 q-ml-xs">{{ props.row.unit }}</span>
             <q-badge v-if="props.row.isCalculated" outline color="indigo-6" class="q-ml-xs" label="розрах." data-testid="badge-calc"><q-tooltip>Обчислено за формулою: {{ props.row.formula }}</q-tooltip></q-badge>
             <q-badge v-if="props.row.dilutionFactor > 1" outline color="deep-purple-6" class="q-ml-xs" :label="'1:' + props.row.dilutionFactor" data-testid="badge-dilution"><q-tooltip>Зразок розведено 1:{{ props.row.dilutionFactor }}; результат перераховано на вихідний зразок</q-tooltip></q-badge>
+            <q-badge v-if="props.row.groupCode" outline color="blue-grey-6" class="q-ml-xs" :label="props.row.groupCode" data-testid="badge-group"><q-tooltip>Підпоказник групи {{ props.row.groupCode }}</q-tooltip></q-badge>
+            <q-badge v-if="props.row.methodCode" outline color="teal-6" class="q-ml-xs" :label="props.row.methodCode" data-testid="badge-method"><q-tooltip>Методика результату</q-tooltip></q-badge>
             <q-badge v-if="props.row.rerunCount > 0 && !props.row.isCalculated" outline color="purple-6" class="q-ml-xs" label="повтор" data-testid="badge-rerun"><q-tooltip>Повторів: {{ props.row.rerunCount }}. Усі вимірювання збережено в історії</q-tooltip></q-badge>
             <q-badge v-if="props.row.status === 'RERUN' && props.row.plannedDilution > 1" color="deep-purple-6" class="q-ml-xs" :label="'повтор з розведенням 1:' + props.row.plannedDilution" />
             <q-badge v-if="props.row.outOfLinearity" color="orange-8" class="q-ml-xs" label="поза лінійністю"><q-tooltip>Значення вийшло за лінійний діапазон приладу</q-tooltip></q-badge>
@@ -97,7 +121,7 @@
           <span :class="props.row.deltaAlert ? 'text-orange-9 text-weight-bold' : 'text-grey-8'">{{ props.row.deltaPercent | pct }}</span>
           <q-icon v-if="props.row.deltaAlert" name="trending_up" color="orange-9" size="14px"><q-tooltip>Delta-check: попереднє {{ props.row.previousValue | num }} ({{ props.row.previousAt | datetime }})</q-tooltip></q-icon>
         </q-td>
-        <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /></q-td>
+        <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /><q-icon v-if="props.row.isOverdue" name="schedule" color="negative" size="16px" class="q-ml-xs" data-testid="rowOverdue"><q-tooltip>Прострочено: норма часу {{ props.row.turnaroundHours }} год від прийому</q-tooltip></q-icon></q-td>
         <q-td data-guide-id="workstation-row-actions" key="actions" :props="props" class="text-right no-wrap" @click.stop>
           <span v-for="a in rowActions(props.row)" :key="a.key" class="inline-block">
             <q-btn flat dense round size="sm" :icon="a.icon" :color="a.color" :disable="a.disabled" :aria-label="a.label" :data-testid="`row-${a.key}`" :to="a.to" @click="a.handler && a.handler()" />
@@ -112,6 +136,7 @@
 <script>
 import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber, parseDecimal } from '../../../utils/format';
+import { groupRowsByOrder, firstEditableRow, nextEmptyRow } from '../../../utils/worklistView';
 import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesContext, RERUN_OPERATION, REJECT_OPERATION, DELETE_OPERATION } from '../../../utils/resultRules';
 
 const CLOSED = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED'];
@@ -124,13 +149,16 @@ export default {
     loading: { type: Boolean, default: false },
     selected: { type: Array, default: () => [] },
     selectedId: { type: String, default: null },
-    height: { type: String, default: '52vh' }
+    height: { type: String, default: '52vh' },
+    /** Режим «По направленнях»: рядки згруповано за направленням (заголовок: пацієнт, терміновість, готовність) */
+    groupByOrder: { type: Boolean, default: false }
   },
   data () {
     return {
       editingId: null,
       editValue: '',
       saving: false,
+      collapsed: {},
       columns: [
         { name: 'barcode', label: 'Штрихкод', field: 'barcode', align: 'left', sortable: true },
         { name: 'orderNumber', label: '№ замовл.', field: 'orderNumber', align: 'left', sortable: true },
@@ -150,10 +178,26 @@ export default {
   computed: {
     selectedProxy: {
       get () { return this.selected; },
-      set (v) { this.$emit('update:selected', v); }
+      // заголовки груп не вибираються
+      set (v) { this.$emit('update:selected', (v || []).filter(r => !r._group)); }
     },
     tests () { return this.$store.getters['dictionaries/items']('tests'); },
-    rules () { return resultRulesContext(this.$store); }
+    rules () { return resultRulesContext(this.$store); },
+    groups () { return this.groupByOrder ? groupRowsByOrder(this.rows) : []; },
+    /** Рядки таблиці: у режимі груп — заголовок направлення + його показники (згорнута група — лише заголовок) */
+    displayRows () {
+      if (!this.groupByOrder) return this.rows;
+      const out = [];
+      this.groups.forEach(g => {
+        out.push({ _group: true, orderTestId: `grp:${g.key}`, group: g });
+        if (!this.collapsed[g.key]) out.push(...g.rows);
+      });
+      return out;
+    },
+    /** Порядок переходу Tab: як на екрані */
+    dataRows () { return this.groupByOrder ? this.groups.reduce((a, g) => a.concat(g.rows), []) : this.rows; },
+    /** У режимі «По направленнях» № направлення — у заголовку групи; сортування колонками вимкнено, щоб не розірвати групи */
+    tableColumns () { return this.groupByOrder ? this.columns.filter(c => c.name !== 'orderNumber').map(c => ({ ...c, sortable: false })) : this.columns; }
   },
   methods: {
     referenceDisplay,
@@ -175,6 +219,20 @@ export default {
         { key: 'sample', icon: 'biotech', color: 'teal-7', label: 'Обробка зразка', disabled: !row.barcode, reason: 'У показника немає штрихкоду проби', to: row.barcode ? { name: 'lab-sample-processing', params: { barcode: row.barcode } } : undefined }
       ];
     },
+    groupKey (row) { return row.orderId || `none:${row.orderNumber || ''}`; },
+    toggleGroup (g) { if (this.collapsed[g.key]) this.$delete(this.collapsed, g.key); else this.$set(this.collapsed, g.key, true); },
+    groupSelectState (g) {
+      const ids = new Set(this.selected.map(r => r.orderTestId));
+      const n = g.rows.filter(r => ids.has(r.orderTestId)).length;
+      return n === 0 ? false : (n === g.rows.length ? true : null);
+    },
+    toggleGroupSelection (g) {
+      const ids = new Set(g.rows.map(r => r.orderTestId));
+      const rest = this.selected.filter(r => !ids.has(r.orderTestId));
+      this.$emit('update:selected', this.groupSelectState(g) === true ? rest : rest.concat(g.rows));
+    },
+    /** Перший показник групи, що чекає результату й доступний для введення */
+    firstEditable (g) { return firstEditableRow(g, r => enterBlockReason(r, this.rules.rights)); },
     rowClass (row) {
       const cls = [];
       if (row.orderTestId === this.selectedId) cls.push('row-selected');
@@ -182,6 +240,7 @@ export default {
       else if (row.status === 'VERIFIED' || row.status === 'AUTO_VERIFIED') cls.push('row-status--closed');
       else if (row.status === 'REJECTED') cls.push('row-status--rejected');
       if (row.isCito) cls.push('row-status--cito');
+      if (row.isOverdue) cls.push('row-status--overdue');
       return cls.join(' ');
     },
     testDef (row) { return this.tests.find(t => t.code === row.testCode) || null; },
@@ -204,6 +263,7 @@ export default {
         this.$q.notify({ type: 'warning', message: reason, timeout: 5000 });
         return;
       }
+      if (this.groupByOrder && this.collapsed[this.groupKey(row)]) this.$delete(this.collapsed, this.groupKey(row));
       this.editingId = row.orderTestId;
       this.editValue = row.value === null || row.value === undefined ? '' : (isNaN(Number(row.value)) ? row.value : String(row.value).replace('.', ','));
       this.$emit('select', row);
@@ -234,8 +294,7 @@ export default {
         this.$emit('saved', { row, result: res });
         this.editingId = null;
         if (moveNext) {
-          const idx = this.rows.findIndex(r => r.orderTestId === row.orderTestId);
-          const next = this.rows.slice(idx + 1).find(r => !CLOSED.includes(r.status) && !enterBlockReason(r, this.rules.rights));
+          const next = nextEmptyRow(this.dataRows, row.orderTestId, r => enterBlockReason(r, this.rules.rights));
           if (next) this.startEdit(next);
         }
       } catch (e) {
@@ -266,4 +325,12 @@ export default {
     top 28px
   .value-cell
     min-width 150px
+  tr.row-status--overdue td
+    border-left 3px solid #c10015
+  // заголовок групи «По направленнях»
+  tr.wl-group-row td
+    background-color #eef3f8
+    border-top 2px solid #c9d6e3
+    padding-top 4px
+    padding-bottom 4px
 </style>

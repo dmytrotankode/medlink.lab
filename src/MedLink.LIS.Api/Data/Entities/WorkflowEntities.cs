@@ -213,6 +213,8 @@ public class LabOrderSample : TenantEntity
 public class LabOrderTest : TenantEntity
 {
     [MaxLength(64)] public string OrderId { get; set; } = "";
+    /// <summary>Методика, обрана для повторної постановки (FR-TND-026); застосовується до наступного результату.</summary>
+    [MaxLength(64)] public string? PlannedMethodCode { get; set; }
     [MaxLength(64)] public string? SampleId { get; set; }
     [MaxLength(64)] public string? ProfileId { get; set; }
     [MaxLength(64)] public string TestId { get; set; } = "";
@@ -252,6 +254,8 @@ public class LabOrderTest : TenantEntity
 public class LabTestResult : TenantEntity
 {
     [MaxLength(64)] public string OrderTestId { get; set; } = "";
+    /// <summary>Методика, якою отримано результат (FR-TND-026): автовизначена за приладом і показником або вибрана вручну.</summary>
+    [MaxLength(64)] public string? MethodCode { get; set; }
     public double? NumericValue { get; set; }
     [MaxLength(512)] public string? StringValue { get; set; }
     [MaxLength(64)] public string? Unit { get; set; }
@@ -294,6 +298,10 @@ public class LabTestResult : TenantEntity
     public double? RawValue { get; set; }
     public bool OutOfLinearity { get; set; }
     [MaxLength(64)] public string? ReagentLotId { get; set; }
+    /// <summary>Анулювання результату (FR-GAP-011, помилковий зразок): коли, хто, причина. Тест переходить у REJECTED, бланк відкликається.</summary>
+    public DateTime? AnnulledAt { get; set; }
+    [MaxLength(64)] public string? AnnulledById { get; set; }
+    [MaxLength(512)] public string? AnnulReason { get; set; }
     [MaxLength(64)] public string? ReagentLotNumber { get; set; }
     [MaxLength(512)] public string? CalibrationWarning { get; set; }
     [MaxLength(64)] public string? CalibrationId { get; set; }
@@ -306,6 +314,7 @@ public class LabTestResult : TenantEntity
 public class LabResultAttempt : TenantEntity
 {
     [MaxLength(64)] public string OrderTestId { get; set; } = "";
+    [MaxLength(64)] public string? MethodCode { get; set; }
     public int AttemptNo { get; set; }
     [MaxLength(16)] public string Kind { get; set; } = "INITIAL";
     public double? NumericValue { get; set; }
@@ -332,6 +341,7 @@ public class LabResultAttempt : TenantEntity
 public class LabResultHistory : TenantEntity
 {
     [MaxLength(64)] public string OrderTestId { get; set; } = "";
+    [MaxLength(64)] public string? MethodCode { get; set; }
     [MaxLength(64)] public string ResultId { get; set; } = "";
     public int Version { get; set; }
     /// <summary>ENTERED | CORRECTED | VERIFIED | AUTO_VERIFIED | REJECTED | REOPENED | RERUN</summary>

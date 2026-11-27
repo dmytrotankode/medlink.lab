@@ -32,6 +32,7 @@ export const ROUTE_OPERATIONS = {
   'lab-ehealth': 'EhealthSubmissionsRead',
   'lab-referrals': 'ReferralsRead',
   'lab-report-templates': 'ReportTemplatesRead',
+  'lab-critical-values': 'ResultsRead',
   'lab-blood-group-journal': 'BloodGroupJournalRead',
   'lab-work': 'ReportsRead',
   'lab-notifications': 'NotificationsRead',

@@ -61,13 +61,15 @@
           <template v-slot:append><flag-marker :flag="liveFlag" /></template>
         </q-input>
 
+        <q-select v-model="methodCode" :options="methodOptions" emit-value map-options clearable outlined dense class="q-mt-sm" label="Методика" :hint="autoMethod ? 'Автовизначена: ' + autoMethod : 'Автовизначення за показником і приладом'" data-guide-id="result-method" data-testid="resultMethod" />
+        <q-input v-if="methodChanged" v-model="methodReason" outlined dense label="Причина зміни методики *" class="q-mt-sm" data-testid="resultMethodReason" />
         <q-input v-model="comment" outlined dense autogrow label="Коментар оператора" class="q-mt-sm" data-testid="resultComment" />
         <div class="text-caption text-grey-6 q-mt-xs">Enter — зберегти, Esc — скасувати. Норма та прапорець розраховуються сервером за каскадом норм.</div>
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="primary" icon="save" label="Зберегти" :loading="saving" :disable="!canSave" data-testid="resultSave" @click="save" />
+        <q-btn color="primary" icon="save" label="Зберегти" :loading="saving" :disable="!canSave || !methodOk" data-testid="resultSave" @click="save" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -83,9 +85,11 @@ export default {
     row: { type: Object, default: () => ({}) }
   },
   data () {
-    return { numericInput: '', stringValue: null, comment: '', saving: false, error: '', report: { macroDescription: '', microDescription: '', conclusion: '', icd10Code: '', recommendation: '' } };
+    return { methodCode: null, methodReason: '', autoMethod: null, numericInput: '', stringValue: null, comment: '', saving: false, error: '', report: { macroDescription: '', microDescription: '', conclusion: '', icd10Code: '', recommendation: '' } };
   },
   computed: {
+    methodOptions () { return this.$store.getters['dictionaries/items']('method-types').map(m => ({ value: m.code, label: `${m.code} — ${m.name}` })); },
+    methodChanged () { return !!this.methodCode && this.methodCode !== (this.autoMethod || null); },
     isReport () {
       if (this.resultType === 'REPORT') return true;
       const cat = ((this.row.category || this.row.section || (this.testDef && this.testDef.category)) || '').toLowerCase();
@@ -128,7 +132,8 @@ export default {
       if (this.isReport) return !!(this.report.conclusion && this.report.conclusion.trim());
       if (this.isDropdown || this.isText) return !!(this.stringValue && String(this.stringValue).trim());
       return this.numericValue !== null;
-    }
+    },
+    methodOk () { return !this.methodChanged || (this.methodReason || '').trim().length >= 3; }
   },
   watch: {
     value (v) {
@@ -141,6 +146,8 @@ export default {
         const parsed = typeof rt === 'string' ? (() => { try { return JSON.parse(rt); } catch (e) { return { conclusion: rt }; } })() : (rt || {});
         this.report = { macroDescription: '', microDescription: '', conclusion: '', icd10Code: '', recommendation: '', ...parsed };
         this.$store.dispatch('dictionaries/load', 'tests');
+        this.$store.dispatch('dictionaries/load', 'method-types');
+        this.autoMethod = this.row.methodCode || null; this.methodCode = this.row.methodCode || null; this.methodReason = '';
       }
     }
   },
@@ -156,6 +163,7 @@ export default {
         body.stringValue = [r.macroDescription && `Макроскопічно: ${r.macroDescription}`, r.microDescription && `Мікроскопічно: ${r.microDescription}`, `Висновок: ${r.conclusion}`, r.icd10Code && `МКХ: ${r.icd10Code}`, r.recommendation && `Рекомендації: ${r.recommendation}`].filter(Boolean).join('\n');
       } else if (this.isDropdown || this.isText) body.stringValue = this.stringValue;
       else body.numericValue = this.numericValue;
+      if (this.methodChanged) { body.methodCode = this.methodCode; body.methodReason = this.methodReason; }
       try {
         const res = await this.$api.saveResult(this.row.orderTestId || this.row.id, body);
         this.$q.notify({ type: 'positive', message: 'Результат збережено' });

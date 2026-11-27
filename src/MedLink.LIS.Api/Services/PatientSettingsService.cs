@@ -123,6 +123,10 @@ public sealed class LabSettingsRequest
     public int? CalibrationWarnDays { get; set; }
     public Dictionary<string, bool>? Modules { get; set; }
     public bool? AcceptLongBarcodes { get; set; }
+    /// <summary>Точка перевірки допуску: VERIFY | ENTRY | BOTH (FR-GAP-040).</summary>
+    public string? CompetencyCheckPoint { get; set; }
+    /// <summary>Система одиниць на бланку: AS_ENTERED | SI | TRADITIONAL (FR-GAP-051).</summary>
+    public string? ReportUnitSystem { get; set; }
     public string? IdentificationScheme { get; set; }
     public bool? PreprintedBarcodes { get; set; }
     public int? CourierMaxTransitMinutes { get; set; }
@@ -222,6 +226,18 @@ public sealed class SettingsService
         if (req.RequireCollectChecklist.HasValue) s.RequireCollectChecklist = req.RequireCollectChecklist.Value;
         if (req.ProgressiveRelease.HasValue) s.ProgressiveRelease = req.ProgressiveRelease.Value;
         if (req.ConclusionTemplatesEnabled.HasValue) s.ConclusionTemplatesEnabled = req.ConclusionTemplatesEnabled.Value;
+        if (req.CompetencyCheckPoint != null)
+        {
+            var point = req.CompetencyCheckPoint.Trim().ToUpperInvariant();
+            if (!CompetencyCheckPoints.All.Contains(point)) throw ValidationException.Field("competencyCheckPoint", "Точка перевірки допуску: VERIFY (верифікація), ENTRY (введення результату) або BOTH");
+            s.CompetencyCheckPoint = point;
+        }
+        if (req.ReportUnitSystem != null)
+        {
+            var us = req.ReportUnitSystem.Trim().ToUpperInvariant();
+            if (!ReportUnitSystems.All.Contains(us)) throw ValidationException.Field("reportUnitSystem", "Система одиниць на бланку: AS_ENTERED (як введено), SI або TRADITIONAL");
+            s.ReportUnitSystem = us;
+        }
         if (req.MisOpenUrlTemplate != null) s.MisOpenUrlTemplate = MisOpenUrl.ValidateTemplate(req.MisOpenUrlTemplate);
         if (req.BloodGroupTestCodes != null) s.BloodGroupTestCodes = BloodGroupJournalService.NormalizeCodes(req.BloodGroupTestCodes, "bloodGroupTestCodes", "BLOOD_ABO");
         if (req.BloodGroupJournalOnlyVerified.HasValue) s.BloodGroupJournalOnlyVerified = req.BloodGroupJournalOnlyVerified.Value;
@@ -292,7 +308,7 @@ public sealed class SettingsService
     public static object ClinicRulesSnapshot(LabSettings s) => new
     {
         s.SimplifiedProcess, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification, s.ReagentWriteOff, s.RequireCollectChecklist, s.ProgressiveRelease, s.ConclusionTemplatesEnabled, modules = LabModules.Map(s), s.ResultPublishOn, s.ClinicProfile,
-        s.CriticalNotifyEnabled, s.CriticalEscalationMinutes, s.CompetencyCheckMode, s.IdentificationScheme, s.PreprintedBarcodes, s.PathDoubleSignTypes,
+        s.CriticalNotifyEnabled, s.CriticalEscalationMinutes, s.CompetencyCheckMode, s.CompetencyCheckPoint, s.ReportUnitSystem, s.IdentificationScheme, s.PreprintedBarcodes, s.PathDoubleSignTypes,
         s.BloodGroupTestCodes, s.RhTestCodes, s.BloodGroupJournalOnlyVerified, misOpenConfigured = !string.IsNullOrWhiteSpace(s.MisOpenUrlTemplate)
     };
 

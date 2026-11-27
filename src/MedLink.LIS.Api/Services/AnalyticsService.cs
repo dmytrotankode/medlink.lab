@@ -77,17 +77,107 @@ public sealed class AnalyticsService
             .Select(d => new { d.OrderId, d.OrderNumber, d.Cito, d.ProfileName, slaHours = d.SlaHours, totalMin = d.Tat.TotalMinutes, overMin = Math.Round(d.Tat.TotalMinutes!.Value - d.SlaHours * 60) }).ToList();
         var citoVals = data.Where(d => d.Cito && d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
         var routineVals = data.Where(d => !d.Cito && d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
+        // FR-TAT-006: плитки дашборду і нормативи етапів (waterfall)
+        var norms = await TatNormsAsync();
+        double? InSla(bool cito)
+        {
+            var done = data.Where(d => d.Cito == cito && d.Tat.TotalMinutes.HasValue).ToList();
+            return done.Count == 0 ? null : Math.Round(done.Count(d => d.Tat.TotalMinutes <= d.SlaHours * 60) * 100.0 / done.Count, 1);
+        }
+        var sampleStates = await _db.Samples.AsNoTracking().Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled).Select(x => x.Status).ToListAsync();
+        var resultedInPeriod = await _db.Results.AsNoTracking().CountAsync(r => r.EnteredAt >= f && r.EnteredAt <= t);
+        var shifts = Math.Max(1.0, (t - f).TotalHours / TatShiftHours);
+        var tiles = new
+        {
+            citoMedianMin = Round(TatCalculator.Median(citoVals)), citoInSlaPct = InSla(true), citoCompleted = citoVals.Count,
+            routineMedianMin = Round(TatCalculator.Median(routineVals)), routineInSlaPct = InSla(false), routineCompleted = routineVals.Count,
+            samples = sampleStates.Count, rejectedSamples = sampleStates.Count(x => x == SampleStatuses.Rejected),
+            rejectPct = sampleStates.Count == 0 ? (double?)null : Math.Round(sampleStates.Count(x => x == SampleStatuses.Rejected) * 100.0 / sampleStates.Count, 1),
+            testsResulted = resultedInPeriod, shiftHours = TatShiftHours, testsPerShift = Math.Round(resultedInPeriod / shifts, 1)
+        };
         return new
         {
             from = f, to = t, orders = data.Count, completed = totals.Count, medianMin = Round(TatCalculator.Median(totals)), p90Min = Round(TatCalculator.P90(totals)),
             cito = new { n = citoVals.Count, medianMin = Round(TatCalculator.Median(citoVals)), p90Min = Round(TatCalculator.P90(citoVals)) },
             routine = new { n = routineVals.Count, medianMin = Round(TatCalculator.Median(routineVals)), p90Min = Round(TatCalculator.P90(routineVals)) },
             stages, byProfile, slaViolations = violations.Count, slaViolationOrders = violations,
-            waterfall = TatCalculator.StageNames.Select(name => new { stage = name, medianMin = stages.First(s => s.name == name).medianMin })
+            tiles, norms,
+            waterfall = TatCalculator.StageNames.Select(name =>
+            {
+                var median = stages.First(s => s.name == name).medianMin;
+                var norm = norms.GetValueOrDefault(name);
+                return new { stage = name, label = TatStageLabels.GetValueOrDefault(name) ?? name, medianMin = median, normMin = norm, overNorm = norm != null && median != null && median > norm };
+            })
         };
     }
 
     private static double? Round(double? v) => v.HasValue ? Math.Round(v.Value, 1) : null;
+
+    /// <summary>Тривалість зміни для плитки «досліджень за зміну», год.</summary>
+    public const double TatShiftHours = 12;
+
+    /// <summary>Типові нормативи етапів (хв): забір ≤ 15, логістика ≤ 45, бракераж + аналіз ≤ 45 (15 + 30), верифікація ≤ 30; видача — без нормативу.</summary>
+    public static readonly IReadOnlyDictionary<string, int?> DefaultTatNorms = new Dictionary<string, int?>
+    {
+        ["order→collected"] = 15, ["collected→received"] = 45, ["received→resulted"] = 45, ["resulted→verified"] = 30, ["verified→released"] = null
+    };
+
+    public static readonly IReadOnlyDictionary<string, string> TatStageLabels = new Dictionary<string, string>
+    {
+        ["order→collected"] = "Забір", ["collected→received"] = "Логістика", ["received→resulted"] = "Бракераж і аналіз", ["resulted→verified"] = "Верифікація", ["verified→released"] = "Видача"
+    };
+
+    /// <summary>Нормативи етапів TAT лабораторії (lab_settings.tat_stage_norms_json), відсутні — типові.</summary>
+    public async Task<Dictionary<string, int?>> TatNormsAsync()
+    {
+        var json = await _db.Settings.AsNoTracking().Select(x => x.TatStageNormsJson).FirstOrDefaultAsync();
+        var custom = string.IsNullOrWhiteSpace(json) ? new Dictionary<string, int?>() : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int?>>(json) ?? new();
+        return DefaultTatNorms.ToDictionary(kv => kv.Key, kv => custom.TryGetValue(kv.Key, out var v) ? v : kv.Value);
+    }
+
+    /// <summary>Зміна нормативів етапів (хвилини 1…1440; null — без нормативу). Невідомий етап — 400.</summary>
+    public async Task<Dictionary<string, int?>> SaveTatNormsAsync(Dictionary<string, int?> norms)
+    {
+        _policy.Require(nameof(Data.Helpers.ApplicationOperations.LabSettingsUpdate));
+        foreach (var kv in norms ?? new())
+        {
+            if (!DefaultTatNorms.ContainsKey(kv.Key)) throw ValidationException.Field("norms", $"Невідомий етап «{kv.Key}». Етапи: {string.Join(", ", DefaultTatNorms.Keys)}");
+            if (kv.Value is < 1 or > 1440) throw ValidationException.Field("norms", $"Норматив етапу «{TatStageLabels[kv.Key]}» — від 1 до 1440 хв");
+        }
+        var settings = await _db.Settings.FirstOrDefaultAsync() ?? throw new ConflictException("Налаштування лабораторії не створено");
+        var merged = (await TatNormsAsync());
+        foreach (var kv in norms ?? new()) merged[kv.Key] = kv.Value;
+        settings.TatStageNormsJson = System.Text.Json.JsonSerializer.Serialize(merged);
+        await _db.SaveChangesAsync();
+        return merged;
+    }
+
+    /// <summary>
+    /// FR-TND-019: статистика патологічних результатів — частка відхилень і критичних значень за показником, підрозділом або днем;
+    /// groupBy=test|section|day|method. Лише результати з числовим або текстовим значенням за період.
+    /// </summary>
+    public async Task<object> AbnormalStatsAsync(DateTime? from, DateTime? to, string groupBy)
+    {
+        var f = from ?? DateTime.UtcNow.AddDays(-30); var t = to ?? DateTime.UtcNow;
+        if (to.HasValue && t.TimeOfDay == TimeSpan.Zero) t = t.Date.AddDays(1).AddTicks(-1);
+        var tests = await _db.OrderTests.AsNoTracking().Include(x => x.Result).Include(x => x.Test).ThenInclude(d => d!.LabSection)
+            .Where(x => x.Result != null && x.Result.EnteredAt >= f && x.Result.EnteredAt <= t && x.Status != OrderTestStatuses.Rejected && x.RecordState != RecordStates.Deleted).ToListAsync();
+        string Key(LabOrderTest x) => groupBy.ToLowerInvariant() switch
+        {
+            "section" => x.Test?.LabSection?.Name ?? "Без підрозділу",
+            "day" => x.Result!.EnteredAt.ToString("yyyy-MM-dd"),
+            "method" => x.Result!.MethodCode ?? x.Test?.MethodCode ?? "Не вказано",
+            _ => x.TestCode
+        };
+        bool Abn(string? fl) => fl is "LOW" or "HIGH" or "CRIT_LOW" or "CRIT_HIGH" or "ABNORMAL";
+        bool Crit(string? fl) => fl is "CRIT_LOW" or "CRIT_HIGH";
+        var rows = tests.GroupBy(Key).Select(g => new
+        {
+            key = g.Key, total = g.Count(), abnormal = g.Count(x => Abn(x.Result!.Flag)), critical = g.Count(x => Crit(x.Result!.Flag)),
+            abnormalPct = Math.Round(g.Count(x => Abn(x.Result!.Flag)) * 100.0 / g.Count(), 1), criticalPct = Math.Round(g.Count(x => Crit(x.Result!.Flag)) * 100.0 / g.Count(), 1)
+        }).OrderByDescending(r => r.abnormal).ThenBy(r => r.key).ToList();
+        return new { from = f, to = t, groupBy, total = tests.Count, abnormal = rows.Sum(r => r.abnormal), critical = rows.Sum(r => r.critical), items = rows };
+    }
 
     public async Task<object> VolumeAsync(DateTime? from, DateTime? to, string groupBy)
     {

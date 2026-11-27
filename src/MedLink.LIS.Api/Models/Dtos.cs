@@ -292,6 +292,27 @@ public sealed class WorklistRowDto
     public bool OutOfLinearity { get; set; }
     public string? ReagentLotNumber { get; set; }
     public string? SuggestSampleReject { get; set; }
+    // --- Відображення (FR-WS-009…012, FR-GAP-011) ---
+    public string FlagLabel { get; set; } = "";
+    public string FlagColor { get; set; } = "";
+    public string FlagIcon { get; set; } = "";
+    /// <summary>Критичне значення: мерехтіння 3 с при появі.</summary>
+    public bool FlagBlink { get; set; }
+    public string StatusLabel { get; set; } = "";
+    public string StatusColor { get; set; } = "";
+    public string StatusIcon { get; set; } = "";
+    /// <summary>Час приймання проби і норма часу профілю (год); прострочено — now − receivedAt > turnaroundHours, статус не термінальний.</summary>
+    public DateTime? ReceivedAt { get; set; }
+    public int TurnaroundHours { get; set; }
+    public bool IsOverdue { get; set; }
+    public string? OperatorComment { get; set; }
+    /// <summary>Причина анулювання результату (FR-GAP-011).</summary>
+    public string? AnnulReason { get; set; }
+    /// <summary>FR-TND-026: методика результату (або запланована для повтору, або показника за замовчуванням).</summary>
+    public string? MethodCode { get; set; }
+    public string? PlannedMethodCode { get; set; }
+    /// <summary>FR-TND-027: код показника-групи, якщо це підпоказник.</summary>
+    public string? GroupCode { get; set; }
     public List<string> Warnings { get; set; } = new();
     public List<AllowedActionDto> AllowedActions { get; set; } = new();
 }
@@ -430,12 +451,17 @@ public sealed class ResultInputRequest
     public string? AnalyzerId { get; set; }
     public double? DilutionFactor { get; set; }
     public bool ValueIsFinal { get; set; }
+    /// <summary>Методика вручну (FR-TND-026) і причина, якщо відрізняється від автовизначеної.</summary>
+    public string? MethodCode { get; set; }
+    public string? MethodReason { get; set; }
 }
 
 public sealed class RerunRequest
 {
     public string? Reason { get; set; }
     public double? DilutionFactor { get; set; }
+    /// <summary>Інша методика для повтору (FR-TND-026); потрібна причина.</summary>
+    public string? MethodCode { get; set; }
 }
 
 public sealed class AcceptAttemptRequest

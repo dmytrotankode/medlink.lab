@@ -126,4 +126,15 @@ public class NormsCascadeResolverTests
         Assert.Equal(7, AgeUnits.ToDays(7, "DAYS"));
         Assert.Equal(44, AgeUnits.AgeYears(new DateTime(1982, 4, 12), new DateTime(2026, 10, 7)));
     }
+
+    [Fact, Trait("TZ", "FR-NRM-004")]
+    public void Audit_trace_explains_why_a_matching_layer_was_overridden_and_why_others_do_not_apply()
+    {
+        var res = NormsCascadeResolver.Resolve(GluLayers(), new PatientContext { Gender = "F", AgeDays = Years(30), IsPregnant = true, PregnancyWeek = 20, MethodCode = "HEX_IFCC" });
+        var overridden = res.AuditTrace.Single(s => s.LayerId == "ADULT_F");
+        Assert.True(overridden.IsMatched);
+        Assert.Contains("Перекрито вищим пріоритетом", overridden.Reason);
+        Assert.Contains("Вагітні T2", overridden.Reason);
+        Assert.All(res.AuditTrace.Where(s => !s.IsMatched), s => Assert.False(string.IsNullOrWhiteSpace(s.Reason)));
+    }
 }

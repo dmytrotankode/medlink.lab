@@ -24,6 +24,16 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET health", "GET verify/{token}",
         // Тестовий вхід стенду (404 без Stand:LoginEnabled=true; навмисно бачить усі організації, лише для стенду) і публічна конфігурація входу.
         "GET api/stand/users", "POST api/stand/login", "GET api/auth/config", "GET api/auth/config.js",
+        // Робоче місце лаборанта й лікаря (потік bench): лічильник формули, словник результатів, інтерпретації, критичні значення, налаштування користувача.
+        "GET api/v1/lab/counting-templates", "POST api/v1/lab/counting-templates", "PUT api/v1/lab/counting-templates/{id}", "DELETE api/v1/lab/counting-templates/{id}", "POST api/v1/lab/counting-templates/{code}/replay",
+        "POST api/v1/lab/differential-counts", "GET api/v1/lab/orders/{orderId}/differential-counts", "GET api/v1/lab/result-dictionary", "GET api/v1/lab/result-dictionary/lookup", "POST api/v1/lab/result-dictionary",
+        "PUT api/v1/lab/result-dictionary/{id}", "DELETE api/v1/lab/result-dictionary/{id}", "PUT api/v1/lab/result-dictionary/free-text/{testCode}", "POST api/v1/lab/results/bulk", "GET api/v1/lab/results/scan",
+        "POST api/v1/lab/results/{orderTestId}/annul", "GET api/v1/lab/orders/{orderId}/test-groups", "PUT api/v1/lab/results/{orderTestId}/flag", "GET api/v1/lab/orders/{orderId}/interpretations", "PUT api/v1/lab/orders/{orderId}/interpretation",
+        "PUT api/v1/lab/results/{orderTestId}/interpretation", "GET api/v1/lab/results/{orderTestId}/interpretation-suggestions", "GET api/v1/lab/interpretation-templates", "POST api/v1/lab/interpretation-templates", "PUT api/v1/lab/interpretation-templates/{id}",
+        "DELETE api/v1/lab/interpretation-templates/{id}", "GET api/v1/lab/critical-values", "POST api/v1/lab/critical-values", "PUT api/v1/lab/critical-values/{id}", "DELETE api/v1/lab/critical-values/{id}",
+        "POST api/v1/lab/critical-values/{id}/approve", "POST api/v1/lab/critical-values/import-defaults", "GET api/v1/lab/critical-escalation-steps", "PUT api/v1/lab/critical-escalation-steps", "GET api/v1/lab/critical-alerts/report",
+        "GET api/v1/lab/me/preferences", "GET api/v1/lab/me/preferences/{key}", "PUT api/v1/lab/me/preferences/{key}", "DELETE api/v1/lab/me/preferences/{key}", "GET api/v1/lab/analytics/tat/norms",
+        "PUT api/v1/lab/analytics/tat/norms", "GET api/v1/lab/analytics/abnormal",
         "GET api/Account/logout", "POST api/Account/try-authenticate", "POST api/Account/authenticate", "GET api/Account/info", "GET api/Account/users", "GET api/Account/users/ext/{id}", "GET api/Account/userProfiles",
         "GET api/v1/lab/worklist", "GET api/v1/lab/worklist/summary", "POST api/v1/lab/worklist/autoverify", "GET api/v1/lab/worklist/batches", "POST api/v1/lab/worklist/batches", "PUT api/v1/lab/worklist/batches/{id}", "DELETE api/v1/lab/worklist/batches/{id}", "GET api/v1/lab/worklist/batches/{id}/print",
         "PUT api/v1/lab/results/{orderTestId}", "GET api/v1/lab/results/{orderTestId}", "POST api/v1/lab/results/{orderTestId}/verify", "POST api/v1/lab/results/verify-batch", "POST api/v1/lab/results/{orderTestId}/reject", "POST api/v1/lab/results/{orderTestId}/rerun", "POST api/v1/lab/results/{orderTestId}/reopen", "DELETE api/v1/lab/results/{orderTestId}", "POST api/v1/lab/results/{orderTestId}/assign-analyzer", "POST api/v1/lab/results/{orderTestId}/transition", "GET api/v1/lab/results/{orderTestId}/history", "GET api/v1/lab/results/{orderTestId}/calculation", "GET api/v1/lab/results/{orderTestId}/attempts", "POST api/v1/lab/results/{orderTestId}/accept-attempt", "POST api/v1/lab/orders/{orderId}/recalculate",
@@ -173,6 +183,12 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["patients/{id}"] = "SELECT patient_id FROM lab_order WHERE tenant_id = @a",
         ["orders/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a",
         ["orders/{orderId}"] = "SELECT order_id FROM lab_order_attachment WHERE tenant_id = @a",
+        ["counting-templates/{id}"] = "SELECT id FROM lab_counting_template WHERE tenant_id = @a",
+        ["counting-templates/{code}"] = "SELECT code FROM lab_counting_template WHERE tenant_id = @a",
+        ["critical-values/{id}"] = "SELECT id FROM lab_critical_value WHERE tenant_id = @a",
+        ["interpretation-templates/{id}"] = "SELECT id FROM lab_interpretation_template WHERE tenant_id = @a",
+        ["result-dictionary/{id}"] = "SELECT id FROM lab_result_dictionary_item WHERE tenant_id = @a",
+        ["free-text/{testCode}"] = "SELECT code FROM lab_test_definition WHERE tenant_id = @a",
         ["trend/{testCode}"] = "SELECT test_code FROM lab_order_test WHERE tenant_id = @a",
         ["analyzers/{id}"] = "SELECT analyzer_id FROM lab_analyzer_message WHERE tenant_id = @a",
         ["messages/{messageId}"] = "SELECT id FROM lab_analyzer_message WHERE tenant_id = @a",
@@ -252,7 +268,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -500,6 +516,10 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.Calibrations.Add(new LabCalibration { AnalyzerId = analyzer.Id, TestCode = orderTest.TestCode, CalibratorLot = "ISO-CAL-1", CalibratorName = "Ізоляція, калібратор", PerformedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), ValidUntil = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), NextDueAt = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), Comment = "Ізоляція, калібрування" });
             if (!await db.Sops.AnyAsync(s => s.TargetKind == "SCREEN")) db.Sops.Add(new LabSop { Code = "ISO-SOP-1", Title = "Ізоляція, СОП", Version = "1.0", Status = "ACTIVE", TargetKind = "SCREEN", TargetCode = "iso-screen", EffectiveFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
             if (!await db.ReagentConsumptions.AnyAsync(c => c.OrderTestId != null)) db.ReagentConsumptions.Add(new LabReagentConsumption { LotId = await db.ReagentLots.Select(l => l.Id).FirstAsync(), OrderTestId = orderTest.Id, TestCode = orderTest.TestCode, Units = 1, Kind = "AUTO" });
+            if (!await db.CountingTemplates.AnyAsync()) db.CountingTemplates.Add(new LabCountingTemplate { Code = "ISO-CNT", Name = "Ізоляція, шаблон підрахунку" });
+            if (!await db.CriticalValues.AnyAsync()) db.CriticalValues.Add(new LabCriticalValue { TestCode = orderTest.TestCode, CritLow = 1, CritHigh = 30 });
+            if (!await db.InterpretationTemplates.AnyAsync()) db.InterpretationTemplates.Add(new LabInterpretationTemplate { TestCode = orderTest.TestCode, Title = "Ізоляція, інтерпретація", Text = "Ізоляція, текст інтерпретації" });
+            if (!await db.ResultDictionary.AnyAsync()) db.ResultDictionary.Add(new LabResultDictionaryItem { TestCode = orderTest.TestCode, ShortCode = "ISO", Value = "Ізоляція, значення" });
             if (!await db.Competencies.AnyAsync())db.Competencies.Add(new LabStaffCompetency { EmployeeId = DemoDataSeeder.Technician, Kind = "TEST", TargetCode = orderTest.TestCode, Note = "Ізоляція, допуск" });
             if (!await db.OrderItems.AnyAsync())
             {
