@@ -94,7 +94,7 @@ const labApi = {
   orderTransitions: id => data(http.get(`/orders/${id}/transitions`)),
   /** Універсальний перехід статусу (REST-конвенція, якщо для дії немає окремого ендпоінта) */
   orderTransition: (id, action, body) => data(http.post(`/orders/${id}/transitions`, { action, ...(body || {}) })),
-  reopenOrder: id => data(http.post(`/orders/${id}/reopen`)),
+  reopenOrder: (id, reason) => data(http.post(`/orders/${id}/reopen`, { reason })),
   cancelOrder: (id, reason) => data(http.post(`/orders/${id}/cancel`, { reason })),
   releaseOrder: id => data(http.post(`/orders/${id}/release`)),
   /** variant: final | preliminary | cito (Q-10) */
@@ -170,7 +170,7 @@ const labApi = {
   rerunResult: (orderTestId, body) => data(http.post(`/results/${orderTestId}/rerun`, body || {})),
   resultAttempts: orderTestId => data(http.get(`/results/${orderTestId}/attempts`)),
   acceptResultAttempt: (orderTestId, attemptId, comment) => data(http.post(`/results/${orderTestId}/accept-attempt`, { attemptId, comment })),
-  reopenResult: orderTestId => data(http.post(`/results/${orderTestId}/reopen`)),
+  reopenResult: (orderTestId, reason) => data(http.post(`/results/${orderTestId}/reopen`, { reason })),
   resultHistory: orderTestId => data(http.get(`/results/${orderTestId}/history`)),
   resultCalculation: orderTestId => data(http.get(`/results/${orderTestId}/calculation`)),
   validateTestFormula: (code, formula) => data(http.post('/dictionaries/tests/validate-formula', { code, formula })),

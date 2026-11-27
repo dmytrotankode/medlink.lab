@@ -333,7 +333,7 @@ import VerifyResultDialog from '../../../components/results/VerifyResultDialog.v
 import EditOrderDialog from './EditOrderDialog.vue';
 import labelPrintMixin from '../../../mixins/labelPrintMixin';
 import reasonsMixin from '../../../mixins/reasonsMixin';
-import { resolveActions } from '../../../utils/orderActions';
+import { resolveActions, askReason } from '../../../utils/orderActions';
 import { getOperationAccessLevel } from '../../../services/securityService';
 import { isCritical, flagMeta } from '../../../utils/statuses';
 import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirthDate, referenceDisplay } from '../../../utils/format';
@@ -560,14 +560,17 @@ export default {
         case 'CANCEL':
           this.cancelOpen = true;
           break;
-        case 'REOPEN':
+        case 'REOPEN': {
+          const reason = await askReason(this.$q, 'Повернути замовлення в роботу?', 'Причина повернення фіксується в журналі аудиту.');
+          if (!reason) break;
           await this.runAction(async () => {
-            try { await this.$api.reopenOrder(this.order.id); } catch (e) {
-              if (e.apiStatus === 404 || e.apiStatus === 405) await this.$api.orderTransition(this.order.id, 'REOPEN');
+            try { await this.$api.reopenOrder(this.order.id, reason); } catch (e) {
+              if (e.apiStatus === 404 || e.apiStatus === 405) await this.$api.orderTransition(this.order.id, 'REOPEN', { reason });
               else throw e;
             }
           }, 'Замовлення повернуто в роботу');
           break;
+        }
         default:
           await this.runAction(() => this.$api.orderTransition(this.order.id, code), `Дію ${code} виконано`);
       }

@@ -431,6 +431,7 @@ public sealed class OrderService
     {
         var order = await LoadAsync(id);
         var rule = _policy.Ensure(LisEntities.Order, OrderActions.Reopen, order.Status, $"Замовлення {order.OrderNumber}");
+        if (string.IsNullOrWhiteSpace(comment)) throw ValidationException.Field("reason", "Вкажіть причину повернення замовлення в роботу");
         var before = order.Status;
         order.Status = rule.ToStatus!;
         order.CompletedAt = null;

@@ -106,6 +106,7 @@ public class CalculatedTestsApiTests
 
         await Problem(await tech.PostAsJsonAsync($"{Base}/results/{t[mch]}/rerun", new { reason = "контроль" }), HttpStatusCode.Conflict);
 
+        await Problem(await doctor.PostAsJsonAsync($"{Base}/results/{t["RBC"]}/reopen", new { }), HttpStatusCode.BadRequest);
         await Json(await doctor.PostAsJsonAsync($"{Base}/results/{t["RBC"]}/reopen", new { reason = "помилка" }));
         await Json(await doctor.DeleteAsync($"{Base}/results/{t["RBC"]}?reason=помилка"));
         var removed = await Row(tech, t[mch]);

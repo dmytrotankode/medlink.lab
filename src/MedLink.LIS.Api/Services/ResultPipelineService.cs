@@ -566,6 +566,7 @@ public sealed partial class ResultPipelineService
         _state.RecomputeReopen(order);
         _audit.Log("REOPEN", "lab_order_test", test.Id, new { status = before }, new { test.Status }, comment);
         await _db.SaveChangesAsync();
+        if (string.IsNullOrWhiteSpace(comment)) throw ValidationException.Field("reason", "Вкажіть причину повторного відкриття верифікованого результату");
         return await RowAsync(test.Id);
     }
 

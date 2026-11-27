@@ -52,3 +52,17 @@ export function resolveActions (order, transitions) {
   if (fromDto) return { actions: fromDto, source: 'api' };
   return { actions: fallbackActions(order), source: 'local' };
 }
+
+/** Діалог обов'язкової причини (повернення в роботу тощо). Повертає текст причини або null, якщо користувач скасував. */
+export function askReason ($q, title, message) {
+  return new Promise(resolve => {
+    $q.dialog({
+      title,
+      message,
+      prompt: { model: '', type: 'textarea', label: 'Причина', isValid: v => !!(v && v.trim()) },
+      ok: { label: 'Підтвердити' },
+      cancel: { label: 'Скасувати', flat: true },
+      persistent: true
+    }).onOk(v => resolve((v || '').trim())).onCancel(() => resolve(null));
+  });
+}

@@ -102,6 +102,7 @@ import ResultEditorDialog from '../../../components/results/ResultEditorDialog.v
 import VerifyResultDialog from '../../../components/results/VerifyResultDialog.vue';
 import CreateOrderDialog from '../orders/CreateOrderDialog.vue';
 import { TEST_STATUS, FLAG, toOptions } from '../../../utils/statuses';
+import { askReason } from '../../../utils/orderActions';
 import { formatNumber, formatDateTime } from '../../../utils/format';
 import { enterBlockReason, verifyBlockReason, allows, resultRulesContext, AUTOVERIFY_OPERATION, RIGHT_HINT } from '../../../utils/resultRules';
 
@@ -266,7 +267,11 @@ export default {
           break;
         case 'REOPEN':
           if (!row.orderId) return;
-          try { await this.$api.reopenOrder(row.orderId); this.notifyOk('Повернуто в роботу'); this.load(); } catch (e) { this.notifyError(e); }
+          {
+            const reason = await askReason(this.$q, 'Повернути замовлення в роботу?', 'Причина повернення фіксується в журналі аудиту.');
+            if (!reason) return;
+            try { await this.$api.reopenOrder(row.orderId, reason); this.notifyOk('Повернуто в роботу'); this.load(); } catch (e) { this.notifyError(e); }
+          }
           break;
         default: this.openOrder(row);
       }

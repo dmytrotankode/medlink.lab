@@ -113,6 +113,9 @@ public class ResultPublicationApiTests
     {
         var orderId = await ReleasedWithReferral();
         Assert.NotNull(await _f.Db(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.PublishedAt).SingleAsync()));
+        // Повернення в роботу без причини відхиляється, публікація не скидається.
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await _f.As(DemoDataSeeder.Admin).PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/reopen", new { reason = "  " })).StatusCode);
+        Assert.NotNull(await _f.Db(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.PublishedAt).SingleAsync()));
         await Json(await _f.As(DemoDataSeeder.Admin).PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/reopen", new { reason = "Повторна перевірка" }));
         var reopened = await _f.Db(db => db.Orders.Where(o => o.Id == orderId).Select(o => new { o.PublishedAt, o.PublishPending }).SingleAsync());
         Assert.Null(reopened.PublishedAt);
