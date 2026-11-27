@@ -82,9 +82,7 @@ public sealed class NotificationDispatcher
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
             tenantIds = onlyTenantId != null ? new List<string> { onlyTenantId } : await db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(x => x.Id).ToListAsync(ct), ct);
         }
-        var done = 0;
-        foreach (var tenantId in tenantIds) done += await RunTenantAsync(tenantId, t, ct);
-        return done;
+        return await Tenancy.TenantPass.SumAsync(tenantIds, _log, "сповіщення пацієнтам", tenantId => RunTenantAsync(tenantId, t, ct), onlyTenantId == null, ct);
     }
 
     private async Task<int> RunTenantAsync(string tenantId, DateTime t, CancellationToken ct)

@@ -35,15 +35,14 @@ public sealed class CriticalAlertEngine
                 var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
                 tenantIds = onlyTenantId != null ? new List<string> { onlyTenantId } : await db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(x => x.Id).ToListAsync(ct), ct);
             }
-            var total = new CriticalAlertRunResult(false, 0, 0, 0, 0, 0);
-            foreach (var tenantId in tenantIds)
-            {
-                using var scope = _scopes.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-                var r = await db.RunAsTenantAsync(tenantId, () => RunCoreAsync(db, ct), ct);
-                total = new CriticalAlertRunResult(total.Enabled || r.Enabled, total.Detected + r.Detected, total.DoctorNotifications + r.DoctorNotifications, total.Escalated + r.Escalated, total.Acknowledged + r.Acknowledged, total.Closed + r.Closed);
-            }
-            return total;
+            return await Tenancy.TenantPass.EachAsync(tenantIds, _log, "критичні результати", async tenantId =>
+                {
+                    using var scope = _scopes.CreateScope();
+                    var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+                    return await db.RunAsTenantAsync(tenantId, () => RunCoreAsync(db, ct), ct);
+                },
+                (total, r) => new CriticalAlertRunResult(total.Enabled || r.Enabled, total.Detected + r.Detected, total.DoctorNotifications + r.DoctorNotifications, total.Escalated + r.Escalated, total.Acknowledged + r.Acknowledged, total.Closed + r.Closed),
+                new CriticalAlertRunResult(false, 0, 0, 0, 0, 0), onlyTenantId == null, ct);
         }
         finally { _gate.Release(); }
     }

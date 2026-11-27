@@ -42,14 +42,15 @@ public sealed class RetentionCleanupService : BackgroundService
         var messages = 0;
         var logs = 0;
         var tenantIds = onlyTenantId != null ? new List<string> { onlyTenantId } : await db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct), ct);
-        foreach (var tenantId in tenantIds)
+        await Tenancy.TenantPass.SumAsync(tenantIds, _logger, "очищення журналів", async tenantId =>
         {
             await db.RunAsTenantAsync(tenantId, async () =>
             {
                 messages += messageDays > 0 ? await db.AnalyzerMessages.Where(m => m.ReceivedAt < now.AddDays(-messageDays)).ExecuteDeleteAsync(ct) : 0;
                 logs += logDays > 0 ? await db.ConnectorLogs.Where(l => l.At < now.AddDays(-logDays)).ExecuteDeleteAsync(ct) : 0;
             }, ct);
-        }
+            return 0;
+        }, onlyTenantId == null, ct);
         if (messages + logs > 0) _logger.LogInformation("Очищення журналів: видалено {Messages} повідомлень аналізаторів та {Logs} записів логів коннектора", messages, logs);
         return (messages, logs);
     }

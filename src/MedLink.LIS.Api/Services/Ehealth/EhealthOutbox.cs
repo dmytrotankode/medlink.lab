@@ -122,14 +122,12 @@ public sealed class EhealthOutboxEngine
 
     public async Task<int> RecoverStuckAsync(DateTime now, CancellationToken ct = default, string? onlyTenantId = null)
     {
-        var total = 0;
-        foreach (var tenantId in await TenantsAsync(onlyTenantId, ct))
+        return await Tenancy.TenantPass.SumAsync(await TenantsAsync(onlyTenantId, ct), _log, "відновлення черги ЕСОЗ", async tenantId =>
         {
             using var scope = _scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-            total += await db.RunAsTenantAsync(tenantId, () => RecoverTenantAsync(db, now, ct), ct);
-        }
-        return total;
+            return await db.RunAsTenantAsync(tenantId, () => RecoverTenantAsync(db, now, ct), ct);
+        }, onlyTenantId == null, ct);
     }
 
     private async Task<int> RecoverTenantAsync(LisDbContext db, DateTime now, CancellationToken ct)
@@ -147,9 +145,7 @@ public sealed class EhealthOutboxEngine
     public async Task<int> RunDueAsync(DateTime? now = null, CancellationToken ct = default, string? onlyTenantId = null)
     {
         var t = now ?? DateTime.UtcNow;
-        var done = 0;
-        foreach (var tenantId in await TenantsAsync(onlyTenantId, ct)) done += await RunTenantAsync(tenantId, t, ct);
-        return done;
+        return await Tenancy.TenantPass.SumAsync(await TenantsAsync(onlyTenantId, ct), _log, "черга ЕСОЗ", tenantId => RunTenantAsync(tenantId, t, ct), onlyTenantId == null, ct);
     }
 
     private async Task<int> RunTenantAsync(string tenantId, DateTime t, CancellationToken ct)
