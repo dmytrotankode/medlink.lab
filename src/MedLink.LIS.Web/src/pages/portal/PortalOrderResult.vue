@@ -79,7 +79,8 @@ export default {
   created () { this.load(); },
   methods: {
     isCritical, referenceDisplay,
-    res (t) { return t.result || t.lastResult || {}; },
+    // API порталу віддає значення, одиницю, прапорець і дельту прямо в рядку тесту (ProgressiveReleaseService.PortalOrder), без вкладеного result.
+    res (t) { return t.result || t.lastResult || { ...t, verificationComment: t.comment }; },
     visible (t) { return ['VERIFIED', 'AUTO_VERIFIED'].includes(t.status) || this.order.status === 'RELEASED'; },
     flagCss (f) { return flagMeta(f || 'NONE').css; },
     valueOf (t) {
