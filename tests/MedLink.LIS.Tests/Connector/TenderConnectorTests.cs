@@ -43,6 +43,7 @@ internal sealed class TndMonitor<T> : IOptionsMonitor<T>
 internal sealed class TndRig : IAsyncDisposable
 {
     public required string DataDir { get; init; }
+    public required string BufferDatabase { get; init; }
     public required ConnectorPaths Paths { get; init; }
     public required LisApiClient Api { get; init; }
     public required OfflineBuffer Buffer { get; init; }
@@ -53,6 +54,7 @@ internal sealed class TndRig : IAsyncDisposable
     public static async Task<TndRig> Create(LisApiFactory f, string apiKey)
     {
         var dataDir = Path.Combine(Path.GetTempPath(), "medlink-tnd-" + Guid.NewGuid().ToString("N"));
+        var bufferDatabase = TestDatabase.Create();
         var paths = new ConnectorPaths(dataDir);
         var options = new TndMonitor<ConnectorOptions>(new ConnectorOptions { Server = new ServerOptions { BaseUrl = "http://localhost", ApiKey = apiKey }, Local = new LocalOptions { DataDir = dataDir } });
         var handler = f.Server.CreateHandler();
@@ -65,16 +67,18 @@ internal sealed class TndRig : IAsyncDisposable
                 return c;
             }
         };
-        var buffer = new OfflineBuffer(paths, NullLogger<OfflineBuffer>.Instance);
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:OfflineBuffer"] = bufferDatabase }).Build();
+        var buffer = new OfflineBuffer(settings, new LocalPostgres(paths, NullLogger<LocalPostgres>.Instance), NullLogger<OfflineBuffer>.Instance);
         await buffer.InitializeAsync(CancellationToken.None);
         var status = new StatusState();
         var pipeline = new ResultPipeline(api, buffer, status, new RawTrafficLog(paths.LogsDir, 1, false), NullLogger<ResultPipeline>.Instance);
-        return new TndRig { DataDir = dataDir, Paths = paths, Api = api, Buffer = buffer, Status = status, Pipeline = pipeline, Options = options };
+        return new TndRig { DataDir = dataDir, BufferDatabase = bufferDatabase, Paths = paths, Api = api, Buffer = buffer, Status = status, Pipeline = pipeline, Options = options };
     }
 
     public ValueTask DisposeAsync()
     {
-        try { SqliteConnection.ClearAllPools(); Directory.Delete(DataDir, true); } catch { }
+        TestDatabase.Drop(BufferDatabase);
+        try { Directory.Delete(DataDir, true); } catch { }
         return ValueTask.CompletedTask;
     }
 }

@@ -10,7 +10,8 @@ const { defineConfig, devices } = require('@playwright/test');
 const mock = process.env.E2E_MOCK === '1';
 const baseURL = process.env.E2E_BASE || (mock ? 'http://localhost:8086' : 'http://localhost:5055');
 const testUsers = process.env.E2E_TEST_USERS ? JSON.parse(process.env.E2E_TEST_USERS) : null;
-const authority = (process.env.OIDC_AUTHORITY || 'https://localhost:5001').replace(/\/$/, '');
+const authority = (process.env.OIDC_AUTHORITY || 'https://id-test.medlink.healthcare').replace(/\/$/, '');
+const clientId = process.env.OIDC_CLIENTID || (/localhost:5001/i.test(authority) ? 'MisFront' : 'LabFront');
 const testSignIn = testUsers
   ? {
       extraHTTPHeaders: { 'X-Test-User': testUsers.LAB_ADMIN },
@@ -19,7 +20,7 @@ const testSignIn = testUsers
         origins: [{
           origin: new URL(baseURL).origin,
           localStorage: [
-            { name: `oidc.user:${authority}:MisFront`, value: JSON.stringify({ id_token: 'e2e', access_token: 'e2e', token_type: 'Bearer', scope: 'openid', profile: { sub: testUsers.LAB_ADMIN }, expires_at: Math.floor(Date.now() / 1000) + 24 * 3600 }) },
+            { name: `oidc.user:${authority}:${clientId}`, value: JSON.stringify({ id_token: 'e2e', access_token: 'e2e', token_type: 'Bearer', scope: 'openid', profile: { sub: testUsers.LAB_ADMIN }, expires_at: Math.floor(Date.now() / 1000) + 24 * 3600 }) },
             { name: 'marvel.authenticated', value: 'true' }
           ]
         }]

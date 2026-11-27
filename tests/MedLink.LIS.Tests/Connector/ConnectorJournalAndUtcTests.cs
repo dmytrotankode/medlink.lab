@@ -2,6 +2,7 @@
 // після збою між ACK і конвеєром запис відтворюється при запуску рівно один раз.
 // FR-CON-006: усі часи коннектора — UTC; час вимірювання береться з мітки приладу (з її зсувом), а не з годинника ПК.
 // Залізо не потрібне: сесії працюють на транспорті в пам'яті, буфер — тимчасовий файл SQLite коннектора.
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -16,7 +17,9 @@ using MedLink.LabConnector.Transport;
 using MedLink.LIS.Core.Contracts;
 using MedLink.LIS.Core.Protocols;
 using MedLink.LIS.Core.Protocols.Parsers;
+using MedLink.LIS.Tests.Api;
 using MedLink.LIS.Tests.Protocols;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -84,13 +87,18 @@ public class ConnectorJournalAndUtcTests
         public IDisposable? OnChange(Action<T, string?> listener) => null;
     }
 
+    /// <summary>База офлайн-буфера (PostgreSQL коннектора) для каталогу даних: повторне відкриття того ж каталогу = перезапуск коннектора.</summary>
+    private static readonly ConcurrentDictionary<string, string> BufferDatabases = new();
+
     private static (OfflineBuffer Buffer, ResultPipeline Pipeline, StatusState Status, string Dir) NewPipeline(string? dir = null)
     {
         dir ??= Path.Combine(Path.GetTempPath(), "medlink-journal-" + Guid.NewGuid().ToString("N"));
         var paths = new ConnectorPaths(dir);
         var options = new Monitor<ConnectorOptions>(new ConnectorOptions { Local = new LocalOptions { DataDir = dir } }); // сервер не налаштовано: результати лишаються в outbox
         var api = new LisApiClient(options, NullLogger<LisApiClient>.Instance);
-        var buffer = new OfflineBuffer(paths, NullLogger<OfflineBuffer>.Instance);
+        var bufferDatabase = BufferDatabases.GetOrAdd(dir, _ => TestDatabase.Create());
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:OfflineBuffer"] = bufferDatabase }).Build();
+        var buffer = new OfflineBuffer(settings, new LocalPostgres(paths, NullLogger<LocalPostgres>.Instance), NullLogger<OfflineBuffer>.Instance);
         buffer.InitializeAsync(CancellationToken.None).GetAwaiter().GetResult();
         var status = new StatusState();
         return (buffer, new ResultPipeline(api, buffer, status, new RawTrafficLog(paths.LogsDir, 1, false), NullLogger<ResultPipeline>.Instance), status, dir);
@@ -98,7 +106,8 @@ public class ConnectorJournalAndUtcTests
 
     private static void Cleanup(string dir)
     {
-        try { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(dir, true); } catch { }
+        if (BufferDatabases.TryRemove(dir, out var bufferDatabase)) TestDatabase.Drop(bufferDatabase);
+        try { Directory.Delete(dir, true); } catch { }
     }
 
     private const string Oru = "MSH|^~\\&|LabXpert|Mindray|||20261110101500||ORU^R01|42|P|2.3.1||||||UNICODE\rPID|1||^^^^MR\r" +
@@ -297,8 +306,8 @@ public class ConnectorJournalAndUtcTests
             Assert.Equal(DateTimeKind.Utc, journal.ReceivedAt.Kind);
             Assert.InRange(journal.ReceivedAt, start, DateTime.UtcNow.AddSeconds(1));
 
-            // у файлі — ISO 8601 з «Z» (не місцевий час ПК)
-            await using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(dir, "offline_buffer.db")}");
+            // у базі буфера — ISO 8601 з «Z» (не місцевий час ПК)
+            await using var conn = new Npgsql.NpgsqlConnection(BufferDatabases[dir]);
             await conn.OpenAsync();
             var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT created_at FROM outbox UNION ALL SELECT received_at FROM inbound_journal";

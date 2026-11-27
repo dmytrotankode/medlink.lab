@@ -57,7 +57,7 @@ public sealed class LocalOptions
     public string? ConnectorName { get; set; }
     /// <summary>Порт локальної сторінки статусу (http://localhost:{StatusPort}/).</summary>
     public int StatusPort { get; set; } = 5088;
-    /// <summary>Каталог даних (кеш конфігурації, офлайн-буфер, журнали). Відносний — від каталогу програми.</summary>
+    /// <summary>Каталог даних (кеш конфігурації, журнали). Відносний — від каталогу програми.</summary>
     public string DataDir { get; set; } = "data";
     public int HeartbeatIntervalSec { get; set; } = 30;
     /// <summary>Інтервал опитування /connector/orders/pending для приладів без режиму запиту (0 — вимкнено).</summary>

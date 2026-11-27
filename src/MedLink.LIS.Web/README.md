@@ -33,11 +33,11 @@ node tools/serve-dist.js 8085                       # без API: /api → 502 �
 - `src/boot/security-oidc.js` — `oidc-client` **1.7.1** (`UserManager`, `WebStorageStateStore(localStorage)`, тихе оновлення
   через refresh-токен або `statics/silent-renew.html`); `src/boot/oidc.js` — `$oidc`.
 - Налаштування — `config/envparser.js` (змінні збірки, перевизначаються змінними оточення з тими самими іменами):
-  `OIDC_AUTHORITY` (https://localhost:5001), `OIDC_CLIENTID` (`MisFront`), `OIDC_REDIRECT_URI` (`<origin>/callback`),
+  `OIDC_AUTHORITY` (https://id-test.medlink.healthcare), `OIDC_CLIENTID` (`LabFront`; `MisFront` для https://localhost:5001), `OIDC_REDIRECT_URI` (`<origin>/callback`),
   `OIDC_POST_LOGOUT_REDIRECT_URI`, `OIDC_RESPONSE_TYPE` (`code`), `OIDC_SCOPE`
   (`MisFrontScope IdentityApiScope MisApiScope openid offline_access`), `OIDC_SILENT_REDIREC_URI`, `OIDC_ISSUER` та endpoint-и,
   `API_BASE`, `ACCOUNT_API_BASE`; `LAB_DEV_PORT` (8085) і `LAB_ORIGIN` (dev — http://localhost:8085, збірка — http://localhost:5055).
-- `src/boot/axios.js` — `Authorization: Bearer <access_token>` (ключ `oidc.user:<issuer>:MisFront`) у кожному запиті `http` і `httpRoot`;
+- `src/boot/axios.js` — `Authorization: Bearer <access_token>` (ключ `oidc.user:<issuer>:<OIDC_CLIENTID>`) у кожному запиті `http` і `httpRoot`;
   401 із `X-Auth-Source: IdentityServer` → повторний вхід. Файли API (PDF, друк, XLSX, ZIP) — `this.$openApiFile(url)` (axios blob з токеном),
   а не `<a href>`.
 - Після входу `/callback` → `POST /api/account/try-authenticate/` (200 — профіль обрано; 300 — вибір профілю → `POST /api/account/authenticate/`).
@@ -45,7 +45,7 @@ node tools/serve-dist.js 8085                       # без API: /api → 502 �
   «Змінити профіль» (`GET /api/account/userProfiles`) і «Вийти» (`GET /api/account/logout/` + вихід на сервері ідентифікації).
 - Поточний співробітник — співробітник обраного профілю (`context.employeeId` = `info.employeeId`, `GET /context/me`).
   Заголовок `X-MedLink-Employee-Id` і перемикач «Працюю як…» скасовано. Без входу доступна лише `/verify/:token`.
-- Локальний сервер ідентифікації і тестовий користувач — кореневий `README.md`, розділ «Вхід користувачів локально».
+- Сервер ідентифікації і користувач для входу — кореневий `README.md`, розділ «Вхід користувачів».
 - E2E (`tests/e2e`, `tools/mock-api.js`) ще не мають кроку входу — див. відкриті питання.
 
 ## Структура

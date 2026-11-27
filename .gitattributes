@@ -5,7 +5,6 @@
 *.ps1 text eol=crlf
 *.iss text eol=crlf
 *.png binary
-*.db binary
 *.rar binary
 *.docx binary
 *.exe binary

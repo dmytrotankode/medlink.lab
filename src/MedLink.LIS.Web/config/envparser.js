@@ -2,7 +2,7 @@ module.exports = function (ctx) {
   const isDev = !!(ctx && ctx.dev);
   const devPort = Number(process.env.LAB_DEV_PORT) || 8085;
   const LAB_ORIGIN = (process.env.LAB_ORIGIN || (isDev ? `http://localhost:${devPort}` : 'http://localhost:5055')).replace(/\/$/, '');
-  const BASE_ID_URI = (process.env.OIDC_AUTHORITY || 'https://localhost:5001').replace(/\/$/, '');
+  const BASE_ID_URI = (process.env.OIDC_AUTHORITY || 'https://id-test.medlink.healthcare').replace(/\/$/, '');
   // Local laboratory identity keeps MisFront (second factor is off only in that container).
   // Shared identity uses LabFront so MisFront stays on KEP/TOTP.
   const defaultClientId = /localhost:5001/i.test(BASE_ID_URI) ? 'MisFront' : 'LabFront';

@@ -49,4 +49,43 @@
     </None>
   </ItemGroup>
 
+  <PropertyGroup>
+    <PostgresBinariesVersion>16.16.0</PostgresBinariesVersion>
+    <PostgresBinariesRid>$(RuntimeIdentifier)</PostgresBinariesRid>
+    <PostgresBinariesRid Condition="'$(PostgresBinariesRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</PostgresBinariesRid>
+    <PostgresBinariesPlatform Condition="'$(PostgresBinariesRid)' == 'win-x64'">windows-amd64</PostgresBinariesPlatform>
+    <PostgresBinariesPlatform Condition="'$(PostgresBinariesRid)' == 'linux-x64'">linux-amd64</PostgresBinariesPlatform>
+    <PostgresBinariesPlatform Condition="'$(PostgresBinariesRid)' == 'linux-arm64'">linux-arm64v8</PostgresBinariesPlatform>
+    <PostgresBinariesPlatform Condition="'$(PostgresBinariesRid)' == 'osx-x64'">darwin-amd64</PostgresBinariesPlatform>
+    <PostgresBinariesPlatform Condition="'$(PostgresBinariesRid)' == 'osx-arm64'">darwin-arm64v8</PostgresBinariesPlatform>
+  </PropertyGroup>
+
+  <Target Name="PreparePostgresBinaries" BeforeTargets="AssignTargetPaths" Condition="'$(PostgresBinariesPlatform)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <PostgresBinariesName>embedded-postgres-binaries-$(PostgresBinariesPlatform)-$(PostgresBinariesVersion)</PostgresBinariesName>
+      <PostgresBinariesUrl>https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-$(PostgresBinariesPlatform)/$(PostgresBinariesVersion)/$(PostgresBinariesName).jar</PostgresBinariesUrl>
+      <PostgresBinariesCache>$(BaseIntermediateOutputPath)pgsql/$(PostgresBinariesName)/</PostgresBinariesCache>
+      <PostgresBinariesExtracted>$(PostgresBinariesCache)extracted/</PostgresBinariesExtracted>
+    </PropertyGroup>
+    <DownloadFile Condition="!Exists('$(PostgresBinariesExtracted)bin')" SourceUrl="$(PostgresBinariesUrl)" DestinationFolder="$(PostgresBinariesCache)" Retries="3" />
+    <DownloadFile Condition="!Exists('$(PostgresBinariesExtracted)bin')" SourceUrl="$(PostgresBinariesUrl).sha512" DestinationFolder="$(PostgresBinariesCache)" Retries="3" />
+    <GetFileHash Condition="!Exists('$(PostgresBinariesExtracted)bin')" Files="$(PostgresBinariesCache)$(PostgresBinariesName).jar" Algorithm="SHA512">
+      <Output TaskParameter="Hash" PropertyName="PostgresBinariesHash" />
+    </GetFileHash>
+    <PropertyGroup Condition="!Exists('$(PostgresBinariesExtracted)bin')">
+      <PostgresBinariesExpectedHash>$([System.IO.File]::ReadAllText('$(PostgresBinariesCache)$(PostgresBinariesName).jar.sha512').Trim())</PostgresBinariesExpectedHash>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(PostgresBinariesExtracted)bin') and '$(PostgresBinariesHash.ToLowerInvariant())' != '$(PostgresBinariesExpectedHash.ToLowerInvariant())'" Text="Контрольна сума $(PostgresBinariesName).jar не збігається з Maven Central" />
+    <Unzip Condition="!Exists('$(PostgresBinariesExtracted)bin')" SourceFiles="$(PostgresBinariesCache)$(PostgresBinariesName).jar" DestinationFolder="$(PostgresBinariesCache)jar" />
+    <ItemGroup>
+      <PostgresBinariesArchive Include="$(PostgresBinariesCache)jar/*.txz" />
+    </ItemGroup>
+    <MakeDir Condition="!Exists('$(PostgresBinariesExtracted)bin')" Directories="$(PostgresBinariesExtracted)" />
+    <Exec Condition="!Exists('$(PostgresBinariesExtracted)bin')" Command="tar -xJf &quot;@(PostgresBinariesArchive)&quot; -C &quot;$(PostgresBinariesExtracted)&quot;" />
+    <ItemGroup>
+      <PostgresBinariesFile Include="$(PostgresBinariesExtracted)**/*" />
+      <None Include="@(PostgresBinariesFile)" Link="pgsql/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    </ItemGroup>
+  </Target>
+
 </Project>

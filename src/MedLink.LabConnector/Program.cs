@@ -81,7 +81,7 @@ public static class Program
             return 3;
         }
         using var _ = instanceGuard;
-        builder.WebHost.UseUrls($"http://localhost:{port}", $"http://127.0.0.1:{port}");
+        builder.WebHost.UseUrls($"http://localhost:{port}");
         builder.WebHost.ConfigureKestrel(k => k.AddServerHeader = false);
 
         builder.Logging.ClearProviders();
@@ -98,6 +98,8 @@ public static class Program
         builder.Services.AddSingleton<StatusState>();
         builder.Services.AddSingleton(sp => new RawTrafficLog(paths.LogsDir, local.LogRetentionDays, local.LogRawTraffic));
         builder.Services.AddSingleton<LisApiClient>();
+        builder.Services.AddSingleton<LocalPostgres>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<LocalPostgres>());
         builder.Services.AddSingleton<OfflineBuffer>();
         builder.Services.AddSingleton<ConfigStore>();
         builder.Services.AddSingleton<ResultPipeline>();

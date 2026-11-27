@@ -17,7 +17,8 @@ public sealed class ConnectorPaths
     public string LogsDir => Path.Combine(DataDir, "logs");
     public string LocalSettingsFile => Path.Combine(DataDir, "appsettings.local.json");
     public string ConfigCacheFile => Path.Combine(DataDir, "config.cache.json");
-    public string OfflineBufferFile => Path.Combine(DataDir, "offline_buffer.db");
+    public string PostgresDataDir => Path.Combine(DataDir, "pgdata");
+    public string PostgresBinDir => Path.Combine(AppContext.BaseDirectory, "pgsql", "bin");
     public string FileDropArchiveDirName => "processed";
 
     public void EnsureDirectories()
