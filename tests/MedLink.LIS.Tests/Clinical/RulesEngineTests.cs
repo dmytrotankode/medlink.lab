@@ -74,6 +74,14 @@ public class DeltaCheckEvaluatorTests
 public class AutoVerificationEngineTests
 {
     [Fact]
+    public void Sample_quality_defect_blocks_a_normal_result()
+    {
+        var d = AutoVerificationEngine.Evaluate(new AutoVerificationInput { Flag = "NORMAL", AnalyzerFlags = "N", SampleQualityDefect = "гемоліз" });
+        Assert.False(d.Approved);
+        Assert.Contains(d.BlockReasons, r => r.Contains("гемоліз"));
+    }
+
+    [Fact]
     public void Normal_clean_result_is_approved()
     {
         var d = AutoVerificationEngine.Evaluate(new AutoVerificationInput { Flag = "NORMAL", AnalyzerFlags = "N" });

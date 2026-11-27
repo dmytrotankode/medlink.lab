@@ -22,6 +22,9 @@ public sealed class ProgressiveReleaseService
     public async Task<bool> ReleaseVerifiedTestAsync(LabOrderTest test, LabOrder order)
     {
         if (test.ReleasedAt != null) return false;
+        // Критичне значення пацієнт бачить лише після зареєстрованого дзвінка лікарю з повторенням значення (read-back).
+        var result = test.Result;
+        if (result != null && Core.Clinical.ResultFlags.IsCritical(result.Flag) && !await HasConfirmedPanicCallAsync(_db, result.Id)) return false;
         if (!await _publication.ProgressiveAllowedAsync()) return false;
         var sectionId = test.Test?.LabSectionId ?? await _db.Tests.AsNoTracking().Where(t => t.Id == test.TestId).Select(t => t.LabSectionId).FirstOrDefaultAsync();
         var autoRelease = true;
@@ -37,6 +40,10 @@ public sealed class ProgressiveReleaseService
         await QueueNotificationAsync(order, test, now);
         return true;
     }
+
+    /// <summary>Дзвінок лікарю щодо критичного результату зареєстровано і лікар повторив значення (read-back).</summary>
+    public static Task<bool> HasConfirmedPanicCallAsync(LisDbContext db, string resultId) =>
+        db.PanicCalls.AsNoTracking().AnyAsync(p => p.ResultId == resultId && p.RecordState != RecordStates.Deleted && p.ReadbackConfirmed);
 
     private async Task QueueNotificationAsync(LabOrder order, LabOrderTest test, DateTime now)
     {

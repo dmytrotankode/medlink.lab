@@ -13,6 +13,8 @@ public sealed class AutoVerificationInput
     public bool HasActiveLockout { get; init; }
     public bool HasValue { get; init; } = true;
     public string? ImplausibleReason { get; init; }
+    /// <summary>Дефекти якості проби (гемоліз, ліпемія, іктеричність, згусток, недостатній об'єм) через кому; null — дефектів немає.</summary>
+    public string? SampleQualityDefect { get; init; }
 }
 
 public sealed class AutoVerificationDecision
@@ -26,7 +28,7 @@ public static class AutoVerificationEngine
 {
     /// <summary>
     /// AUTO_VERIFIED лише якщо одночасно: flag==NORMAL, прапорці приладу порожні або «N»,
-    /// deltaAlert==false, тест не вимагає ручної верифікації, немає активного lockout.
+    /// deltaAlert==false, тест не вимагає ручної верифікації, немає активного lockout і дефектів якості проби.
     /// Критичне значення завжди блокує.
     /// </summary>
     public static AutoVerificationDecision Evaluate(AutoVerificationInput input)
@@ -40,6 +42,7 @@ public static class AutoVerificationEngine
         if (input.RequiresManualVerification) reasons.Add(string.IsNullOrWhiteSpace(input.ManualVerificationReason) ? "Тест вимагає ручної верифікації" : input.ManualVerificationReason);
         if (input.HasActiveLockout) reasons.Add("Аналізатор заблоковано контролем якості");
         if (!string.IsNullOrEmpty(input.ImplausibleReason)) reasons.Add(input.ImplausibleReason);
+        if (!string.IsNullOrEmpty(input.SampleQualityDefect)) reasons.Add($"Якість проби: {input.SampleQualityDefect} — результат перевіряє лікар");
         return new AutoVerificationDecision { Approved = reasons.Count == 0, BlockReasons = reasons };
     }
 

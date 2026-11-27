@@ -189,6 +189,25 @@ public class ResultPipelineSafetyApiTests
     }
 
     [Fact]
+    public async Task Hemolyzed_sample_blocks_autoverification_of_a_normal_result()
+    {
+        var reg = _f.As(DemoDataSeeder.Registrar);
+        var nurse = _f.As(DemoDataSeeder.Nurse);
+        var tech = _f.As(DemoDataSeeder.Technician);
+        var admin = _f.As(DemoDataSeeder.Admin);
+        var tag = Tag();
+        var patient = await PatientAsync(reg, tag);
+        var (_, t, barcode) = await OrderAsync(reg, nurse, tech, patient, "GLU", "CREAT");
+        await Json(await admin.PutAsJsonAsync($"{Base}/samples/{barcode}", new { isHemolyzed = true }));
+
+        var glu = await Json(await Enter(tech, t["GLU"], 5.2));
+        Assert.NotEqual("AUTO_VERIFIED", S(glu["status"]));
+        Assert.Contains("гемоліз", S(glu["autoVerifyBlockReason"]));
+        var batch = await Json(await tech.PostAsJsonAsync($"{Base}/worklist/autoverify", new { orderTestIds = new[] { t["GLU"] } }));
+        Assert.Equal(0, batch["verified"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task Critical_result_needs_a_registered_call_and_two_verifiers_get_one_success_and_one_conflict()
     {
         var reg = _f.As(DemoDataSeeder.Registrar);
@@ -202,6 +221,9 @@ public class ResultPipelineSafetyApiTests
 
         var k = await Json(await Enter(tech, t["K"], 7.5));
         Assert.Equal("NEEDS_REVIEW", S(k["status"]));
+        await Problem(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія" }), HttpStatusCode.Conflict, "PANIC_CALL_REQUIRED");
+        // Дзвінок без повторення значення лікарем (read-back) не відкриває верифікацію.
+        await Json(await tech.PostAsJsonAsync($"{Base}/panic-calls", new { resultId = S(k["resultId"]), doctorName = "Лікар " + tag, phone = "+380501112233", readbackConfirmed = false }));
         await Problem(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія" }), HttpStatusCode.Conflict, "PANIC_CALL_REQUIRED");
         await Json(await tech.PostAsJsonAsync($"{Base}/panic-calls", new { resultId = S(k["resultId"]), doctorName = "Лікар " + tag, phone = "+380501112233", readbackConfirmed = true }));
         var verified = await Json(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія, лікаря повідомлено" }));

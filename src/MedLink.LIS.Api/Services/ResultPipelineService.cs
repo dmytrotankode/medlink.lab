@@ -220,7 +220,8 @@ public sealed partial class ResultPipelineService
                 : unverifiedInputs.Count > 0 ? UnverifiedInputsMessage(unverifiedInputs)
                 : "Призначено виконавця (спеціаліста) — результат верифікує лікар",
             HasActiveLockout = locked, HasValue = numeric.HasValue || !string.IsNullOrEmpty(text),
-            ImplausibleReason = implausible ?? calibWarning
+            ImplausibleReason = implausible ?? calibWarning,
+            SampleQualityDefect = SampleQualityDefects(test.Sample)
         });
 
         // Результат (одна версія на тест, попередні — в історії)
@@ -417,6 +418,19 @@ public sealed partial class ResultPipelineService
         r.IsAutoVerified, r.VerifiedById, r.VerifiedAt, r.VerificationComment, r.OperatorComment, r.EnteredById, r.EnteredAt, r.Version
     });
 
+    /// <summary>Дефекти якості проби, позначені при прийомі чи пізніше; null — дефектів немає.</summary>
+    internal static string? SampleQualityDefects(LabOrderSample? s)
+    {
+        if (s == null) return null;
+        var d = new List<string>();
+        if (s.IsHemolyzed) d.Add("гемоліз");
+        if (s.IsLipemic) d.Add("ліпемія");
+        if (s.IsIcteric) d.Add("іктеричність");
+        if (s.IsClotted) d.Add("згусток");
+        if (s.IsInsufficientVolume) d.Add("недостатній об'єм");
+        return d.Count == 0 ? null : string.Join(", ", d);
+    }
+
     // ------------------------------------------------------------------ verification & lifecycle
     public async Task<WorklistRowDto> VerifyAsync(string orderTestId, VerifyRequest req)
     {
@@ -425,7 +439,7 @@ public sealed partial class ResultPipelineService
         _policy.Ensure(LisEntities.OrderTest, TestActions.Verify, test.Status, $"Тест {test.TestCode}");
         if (ResultFlags.IsCritical(result.Flag) && string.IsNullOrWhiteSpace(req.Comment))
             throw ValidationException.Field("comment", $"Критичне значення {test.TestCode} ({result.Flag}): коментар лікаря обов'язковий");
-        if (ResultFlags.IsCritical(result.Flag) && !await _db.PanicCalls.AsNoTracking().AnyAsync(p => p.ResultId == result.Id && p.RecordState != RecordStates.Deleted))
+        if (ResultFlags.IsCritical(result.Flag) && !await ProgressiveReleaseService.HasConfirmedPanicCallAsync(_db, result.Id))
             throw new ConflictException($"Верифікація неможлива: для критичного результату ({test.TestCode}) не зареєстровано телефонний дзвінок лікарю. " +
                                         "Відкрийте екран «Валідація та критичні значення», натисніть «Дзвінок» біля критичного результату, вкажіть лікаря, телефон і підтвердіть повторення значення — після цього повторіть верифікацію.")
             { Code = "PANIC_CALL_REQUIRED" };
@@ -552,6 +566,7 @@ public sealed partial class ResultPipelineService
     {
         var test = await LoadAsync(orderTestId);
         var rule = _policy.Ensure(LisEntities.OrderTest, TestActions.Reopen, test.Status, $"Тест {test.TestCode}");
+        if (string.IsNullOrWhiteSpace(comment)) throw ValidationException.Field("reason", "Вкажіть причину повторного відкриття верифікованого результату");
         var order = test.Order!;
         if (order.Status == OrderStatuses.Released) throw new ConflictException($"Замовлення {order.OrderNumber} видано — спочатку поверніть замовлення в роботу (REOPEN)");
         var before = test.Status;
@@ -566,7 +581,6 @@ public sealed partial class ResultPipelineService
         _state.RecomputeReopen(order);
         _audit.Log("REOPEN", "lab_order_test", test.Id, new { status = before }, new { test.Status }, comment);
         await _db.SaveChangesAsync();
-        if (string.IsNullOrWhiteSpace(comment)) throw ValidationException.Field("reason", "Вкажіть причину повторного відкриття верифікованого результату");
         return await RowAsync(test.Id);
     }
 
@@ -658,7 +672,8 @@ public sealed partial class ResultPipelineService
                 ManualVerificationReason = (t.Test?.RequiresManualVerification ?? false) ? "Показник у довіднику вимагає ручної верифікації лікарем"
                     : unverifiedInputs.Count > 0 ? UnverifiedInputsMessage(unverifiedInputs) : "Призначено виконавця (спеціаліста) — результат верифікує лікар",
                 HasActiveLockout = locked, HasValue = r.NumericValue.HasValue || !string.IsNullOrEmpty(r.StringValue),
-                ImplausibleReason = implausible ?? (calib.IsProblem ? calib.Message : null)
+                ImplausibleReason = implausible ?? (calib.IsProblem ? calib.Message : null),
+                SampleQualityDefect = SampleQualityDefects(t.Sample)
             });
             if (decision.Approved)
             {
