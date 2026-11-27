@@ -270,6 +270,15 @@ public class AuthApiTests
     }
 
     [Fact]
+    public async Task Global_admin_from_identity_enters_without_the_organization_restriction()
+    {
+        var c = _f.AsIdentity(DemoDataSeeder.GlobalAdminIdentityUserId);
+        var result = await Json(await c.PostAsync("/api/account/try-authenticate/", null));
+        Assert.Equal(DemoDataSeeder.GlobalAdminEmployee, result["userProfileData"]!["userId"]!.GetValue<string>());
+        Assert.Equal(_f.ProfileId(LabRoles.Admin).ToString(), result["userProfileData"]!["profileId"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Identity_user_unknown_to_the_lab_cannot_select_profile()
     {
         var c = _f.AsIdentity("identity-user-without-person");
