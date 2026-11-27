@@ -110,6 +110,7 @@ builder.Services.AddScoped<TubePlanService>();
 builder.Services.AddScoped<OrgDictionaryService>();
 builder.Services.AddScoped<SendOutService>();
 MedLink.LIS.Api.Services.Ehealth.EhealthServiceCollectionExtensions.AddEhealthIntegration(builder);
+MedLink.LIS.Api.Services.MedLinkBridge.MedLinkBridgeServiceCollectionExtensions.AddMedLinkBridge(builder); // міст до МІС, вимкнено за замовчуванням (Lab:MedLink:Enabled)
 builder.Services.AddScoped<IEhealthReferralGateway, EhealthReferralGateway>();
 builder.Services.AddScoped<ReferralService>();
 builder.Services.AddScoped<BillingService>();

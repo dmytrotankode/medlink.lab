@@ -12,8 +12,10 @@ public sealed class PatientService
 {
     private readonly LisDbContext _db;
     private readonly IAuditService _audit;
+    private readonly MedLinkBridge.IMisRecords _records;
 
-    public PatientService(LisDbContext db, IAuditService audit) { _db = db; _audit = audit; }
+    // Створення, зміна й видалення пацієнтів — через IMisRecords: у режимі моста з МІС пацієнтів веде МІС (409, код MIS_OWNED).
+    public PatientService(LisDbContext db, IAuditService audit, MedLinkBridge.IMisRecords records) { _db = db; _audit = audit; _records = records; }
 
     public async Task<PagedResult<PatientDto>> SearchAsync(string? search, PagingQuery paging)
     {
@@ -46,8 +48,7 @@ public sealed class PatientService
     {
         if (string.IsNullOrWhiteSpace(req.LastName) || string.IsNullOrWhiteSpace(req.FirstName)) throw new ValidationException("Прізвище та ім'я обов'язкові");
         req.Gender = OrderService.NormalizeGender(req.Gender);
-        var p = MedLinkPeople.NewPatient(req, _db.CurrentTenantId);
-        _db.Patients.Add(p);
+        var p = _records.AddPatient(req);
         _audit.Log("CREATE", "ord_patient", p.Id, null, req);
         await _db.SaveChangesAsync();
         return DtoMapper.ToDto(p);
@@ -59,7 +60,7 @@ public sealed class PatientService
         var before = MedLinkPeople.ToDto(p);
         if (PersonalDataAccess.Level != PersonalDataLevel.Full || (req.TaxId?.Contains('*') ?? false)) req.TaxId = null;
         if (!string.IsNullOrWhiteSpace(req.Gender)) req.Gender = OrderService.NormalizeGender(req.Gender);
-        MedLinkPeople.Apply(p, req, isNew: false);
+        _records.UpdatePatient(p, req);
         _audit.Log("UPDATE", "ord_patient", p.Id, before, req);
         await _db.SaveChangesAsync();
         return DtoMapper.ToDto(p);
@@ -69,7 +70,7 @@ public sealed class PatientService
     {
         var p = await LoadAsync(id);
         if (await _db.Orders.AnyAsync(o => o.PatientId == id)) throw new ConflictException("Пацієнт має замовлення — видалення неможливе (картку деактивовано)");
-        _db.Patients.Remove(p);
+        await _records.RemovePatientAsync(p);
         _audit.Log("DELETE", "ord_patient", id, new { p.Caption }, null);
         await _db.SaveChangesAsync();
     }

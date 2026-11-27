@@ -137,8 +137,9 @@ public sealed class MisController : LisControllerBase
 
     [HttpPost("mis/referrals")]
     [OperationRight(nameof(ApplicationOperations.MisReferralCreate))]
-    public async Task<IActionResult> Create([FromBody] MisReferralRequest req, [FromServices] PathologyService pathology, [FromServices] IConfiguration cfg)
+    public async Task<IActionResult> Create([FromBody] MisReferralRequest req, [FromServices] PathologyService pathology, [FromServices] IConfiguration cfg, [FromServices] Services.MedLinkBridge.MedLinkSyncService medLink)
     {
+        await medLink.EnsurePatientAsync(req.PatientId ?? req.Pathology?.PatientId); // пацієнт із МІС (нічого не робить, поки міст вимкнено)
         // FR-MIS-028: планове/повторюване призначення — розклад і окреме замовлення на кожне виконання
         if (req.Schedule != null && !string.Equals(req.Type, "PATHOLOGY", StringComparison.OrdinalIgnoreCase))
             return StatusCode(201, await _referrals.CreateScheduledAsync(req, cfg.GetValue<int?>("Lab:Mis:ScheduleLeadHours") ?? 24));

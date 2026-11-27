@@ -3,13 +3,17 @@ using System.Security.Cryptography;
 using System.Text;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
+using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services;
 
 public sealed class OrderStateService
 {
     private readonly IConfiguration _config;
+    private readonly Data.LisDbContext? _db;
     public OrderStateService(IConfiguration config) => _config = config;
+    /// <summary>З контекстом БД — для події COLLECTED направлень МІС (за Lab:MedLink:Enabled=true).</summary>
+    public OrderStateService(IConfiguration config, Data.LisDbContext db) { _config = config; _db = db; }
 
     /// <summary>Після зміни статусів пробірок: NEW→COLLECTED, COLLECTED/IN_TRANSIT→RECEIVED, усі відбраковані → REJECTED.</summary>
     public void RecomputeFromSamples(LabOrder order)
@@ -23,12 +27,27 @@ public sealed class OrderStateService
             return;
         }
         if (order.Status == OrderStatuses.New && active.Any(s => s.Status != SampleStatuses.Pending))
+        {
             order.Status = OrderStatuses.Collected;
+            EmitCollected(order, active);
+        }
         if ((order.Status == OrderStatuses.Collected || order.Status == OrderStatuses.InTransit) &&
             active.Any(s => s.Status is SampleStatuses.Received or SampleStatuses.Processing or SampleStatuses.Stored))
             order.Status = OrderStatuses.Received;
         if (order.Status == OrderStatuses.Collected && active.All(s => s.Status == SampleStatuses.InTransit))
             order.Status = OrderStatuses.InTransit;
+    }
+
+    /// <summary>
+    /// Подія COLLECTED для МІС: матеріал направлення взято (один раз на замовлення, FR-MIS-026). Лише за Lab:MedLink:Enabled=true
+    /// і лише для замовлень із направлення МІС; доставку підписує HMAC (MisDelivery).
+    /// </summary>
+    private void EmitCollected(LabOrder order, List<LabOrderSample> active)
+    {
+        if (_db == null || order.MisReferralId == null || !_config.GetValue<bool>("Lab:MedLink:Enabled")) return;
+        if (_db.ChangeTracker.Entries<LabMisEventLog>().Any(e => e.Entity.OrderId == order.Id && e.Entity.Event == MisEvents.Collected)
+            || _db.MisEvents.AsNoTracking().Any(e => e.OrderId == order.Id && e.Event == MisEvents.Collected)) return;
+        MisReferralService.EmitFor(_db, order, MisEvents.Collected, new { order.OrderNumber, collectedAt = active.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min() ?? DateTime.UtcNow });
     }
 
     /// <summary>Перший результат → IN_PROGRESS.</summary>

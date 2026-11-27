@@ -24,6 +24,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET health", "GET verify/{token}",
         // Тестовий вхід стенду (404 без Stand:LoginEnabled=true; навмисно бачить усі організації, лише для стенду) і публічна конфігурація входу.
         "GET api/stand/users", "POST api/stand/login", "GET api/auth/config", "GET api/auth/config.js",
+        // Міст до МІС MedLink (вимкнено за замовчуванням: порожні списки, імпорт — 409).
+        "GET api/v1/lab/medlink/status", "GET api/v1/lab/medlink/patients", "POST api/v1/lab/medlink/patients/{cardId}/import", "GET api/v1/lab/medlink/departments",
         // Реєстрація й преаналітика (FR-GAP-055 дублікати, FR-REF-005 згоди на передачу даних).
         "POST api/v1/lab/orders/duplicate-check", "GET api/v1/lab/orders/{id}/consents", "POST api/v1/lab/orders/{id}/consents", "POST api/v1/lab/orders/{id}/consents/{consentId}/revoke",
         // Робоче місце лаборанта й лікаря (потік bench): лічильник формули, словник результатів, інтерпретації, критичні значення, налаштування користувача.
@@ -393,6 +395,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
     };
 
     private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
