@@ -120,6 +120,15 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/payers/{id}/credit", "GET api/v1/lab/performer-acts/{id}", "GET api/v1/lab/performer-acts/{id}/html", "GET api/v1/lab/partner-settlements",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
+        // Преаналітика-хвиля (пакет 3.5): пункти забору, PWA кур'єра, простій ЛІС, робочі штативи, офлайн-синхронізація, політика зберігання зразків; PWA-ресурси з кореня.
+        "GET pwa-sw.js", "GET pwa.webmanifest",
+        "GET api/v1/lab/collection-points", "GET api/v1/lab/collection-points/{id}", "PUT api/v1/lab/collection-points/{id}", "POST api/v1/lab/courier/scans", "GET api/v1/lab/courier/scans",
+        "GET api/v1/lab/downtime", "GET api/v1/lab/downtime/forms/{kind}", "GET api/v1/lab/downtime/reserve-ranges", "POST api/v1/lab/downtime/reserve-ranges", "POST api/v1/lab/downtime/reserve-ranges/{id}/close", "GET api/v1/lab/downtime/reserve-ranges/{id}/labels",
+        "GET api/v1/lab/downtime/incidents", "POST api/v1/lab/downtime/incidents", "PUT api/v1/lab/downtime/incidents/{id}", "GET api/v1/lab/downtime/incidents/{id}/reconciliation", "POST api/v1/lab/downtime/incidents/{id}/reconcile",
+        "GET api/v1/lab/work-racks", "GET api/v1/lab/work-racks/lookup", "GET api/v1/lab/work-racks/{id}", "GET api/v1/lab/work-racks/{id}/map", "POST api/v1/lab/work-racks", "PUT api/v1/lab/work-racks/{id}", "POST api/v1/lab/work-racks/{id}/place", "POST api/v1/lab/work-racks/{id}/release",
+        "POST api/v1/lab/downtime/offline-sync", "GET api/v1/lab/downtime/offline-sync", "GET api/v1/lab/downtime/offline-sync/summary", "GET api/v1/lab/downtime/offline-sync/{id}", "POST api/v1/lab/downtime/offline-sync/{id}/resolve",
+        "GET api/v1/lab/biobank/retention-policies", "POST api/v1/lab/biobank/retention-policies", "PUT api/v1/lab/biobank/retention-policies/{id}", "DELETE api/v1/lab/biobank/retention-policies/{id}", "GET api/v1/lab/biobank/disposal-due",
+        "POST api/v1/lab/biobank/disposal-acts", "GET api/v1/lab/biobank/disposal-acts", "GET api/v1/lab/biobank/disposal-acts/{id}", "GET api/v1/lab/biobank/disposal-acts/{id}/html",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
         "GET api/v1/lab/order-tests/{id}/analyzer-candidates", "POST api/v1/lab/orders/{id}/reroute", "POST api/v1/lab/routing/preview", "GET api/v1/lab/routing/log", "GET api/v1/lab/analyzers/{id}/queue", "PUT api/v1/lab/order-tests/{id}/analyzer", "POST api/v1/lab/analyzers/{id}/reroute",
         "GET api/v1/lab/mis-events", "GET api/v1/lab/mis-events/status", "POST api/v1/lab/mis-events/{id}/retry",
@@ -281,6 +290,13 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["manifests/{id}"] = "SELECT logistics_id FROM lab_sample_logistics_item WHERE tenant_id = @a",
         ["manifests/{id}/items/{itemId}"] = "SELECT id FROM lab_sample_logistics_item WHERE tenant_id = @a",
         ["routes/{id}"] = "SELECT id FROM lab_courier_route WHERE tenant_id = @a",
+        ["collection-points/{id}"] = "SELECT division_id FROM lab_collection_point_profile WHERE tenant_id = @a",
+        ["reserve-ranges/{id}"] = "SELECT id FROM lab_reserve_barcode_range WHERE tenant_id = @a",
+        ["incidents/{id}"] = "SELECT id FROM lab_downtime_incident WHERE tenant_id = @a",
+        ["work-racks/{id}"] = "SELECT id FROM lab_work_rack WHERE tenant_id = @a",
+        ["offline-sync/{id}"] = "SELECT id FROM lab_offline_sync WHERE tenant_id = @a",
+        ["retention-policies/{id}"] = "SELECT id FROM lab_sample_retention_policy WHERE tenant_id = @a",
+        ["disposal-acts/{id}"] = "SELECT id FROM lab_sample_disposal_act WHERE tenant_id = @a",
         ["container-types/{id}"] = "SELECT id FROM lab_transport_container_type WHERE tenant_id = @a",
         ["containers/by-barcode/{barcode}"] = "SELECT barcode FROM lab_transport_container WHERE tenant_id = @a",
         ["containers/{id}"] = "SELECT container_id FROM lab_transport_container_item WHERE tenant_id = @a",
@@ -376,7 +392,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -698,6 +714,15 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.PathBlocks.Add(pathBlock);
                 db.PathSlides.Add(new LabPathSlide { BlockId = pathBlock.Id, OrderId = pathOrder.Id, Code = "A1-1", Barcode = "PS90000001" });
             }
+            // Преаналітика-хвиля: по одному рядку на кожну нову таблицю.
+            var isoDivision = await db.Divisions.FirstAsync();
+            if (!await db.CollectionPointProfiles.AnyAsync()) db.CollectionPointProfiles.Add(new LabCollectionPointProfile { DivisionId = isoDivision.Id, Notes = "Ізоляція, профіль пункту" });
+            if (!await db.ReserveBarcodeRanges.AnyAsync()) db.ReserveBarcodeRanges.Add(new LabReserveBarcodeRange { DivisionId = isoDivision.Id, Prefix = "ISO", RangeFrom = 1, RangeTo = 10 });
+            if (!await db.DowntimeIncidents.AnyAsync()) db.DowntimeIncidents.Add(new LabDowntimeIncident { StartedAt = DateTime.UtcNow.AddHours(-2), Reason = "Ізоляція, простій" });
+            if (!await db.WorkRacks.AnyAsync()) db.WorkRacks.Add(new LabWorkRack { Code = "ISO-WR", Name = "Ізоляція, робочий штатив" });
+            if (!await db.OfflineSyncs.AnyAsync()) db.OfflineSyncs.Add(new LabOfflineSync { ClientId = "iso-client-1", Status = OfflineSyncStatuses.Conflict, ConflictCode = "OTHER", Message = "Ізоляція, конфлікт" });
+            if (!await db.RetentionPolicies.AnyAsync()) db.RetentionPolicies.Add(new LabSampleRetentionPolicy { RetentionDays = 30, Note = "Ізоляція, політика" });
+            if (!await db.DisposalActs.AnyAsync()) db.DisposalActs.Add(new LabSampleDisposalAct { Number = "АУ-ISO-1", Note = "Ізоляція, акт" });
             await db.SaveChangesAsync();
             if (!await db.PathIssues.AnyAsync())
             {

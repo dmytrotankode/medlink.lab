@@ -40,8 +40,10 @@ public static class NotifyRecipients
 {
     /// <summary>STAFF — проміжна ланка ланцюга ескалації критичного результату (напр. старша медсестра, FR-GAP-020).</summary>
     public const string Patient = "PATIENT", Doctor = "DOCTOR", Head = "HEAD", Staff = "STAFF";
-    public static bool IsStaff(string? t) => t is Doctor or Head or Staff;
-    public static string Label(string? t) => t switch { Doctor => "Лікар-направник", Head => "Завідувач КДЛ", Staff => "Ланка ескалації", _ => "Пацієнт" };
+    /// <summary>CLINIC — контакт клініки-направника з картки платника (id платника — у recipient_payer_id), FR-REF-004.</summary>
+    public const string Clinic = "CLINIC";
+    public static bool IsStaff(string? t) => t is Doctor or Head or Staff or Clinic;
+    public static string Label(string? t) => t switch { Doctor => "Лікар-направник", Head => "Завідувач КДЛ", Staff => "Ланка ескалації", Clinic => "Клініка-направник", _ => "Пацієнт" };
 }
 
 public static class NotifyTemplates

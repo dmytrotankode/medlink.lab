@@ -1,0 +1,1124 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "preanalytics-wave",
+      "caption": "Преаналітика: простій ЛІС, штативи, кур'єр, зберігання",
+      "icon": "assignment",
+      "sortOrder": 188
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.downtime.forms",
+      "folderCode": "preanalytics-wave",
+      "caption": "Друк паперових форм на випадок простою",
+      "description": "Порожні форми направлення й журналів друкуються заздалегідь і лежать на пункті забору.",
+      "icon": "print",
+      "startRoute": "/laboratory/downtime",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "PHLEBOTOMIST",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "простій",
+        "форми"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Форма направлення",
+          "body": "Натисніть «Направлення» — відкриється порожня форма для друку.",
+          "transcript": "Форма направлення. Натисніть «Направлення» — відкриється порожня форма для друку.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-form-referral",
+            "caption": "Кнопка «Направлення»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-form-referral\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Журнал реєстрації",
+          "body": "Так само друкуються журнал реєстрації та журнал результатів.",
+          "transcript": "Журнал реєстрації. Так само друкуються журнал реєстрації та журнал результатів.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-form-registration",
+            "caption": "Кнопка «Журнал реєстрації»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-form-registration\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.downtime.reserve-range",
+      "folderCode": "preanalytics-wave",
+      "caption": "Видача резервних штрихкодів пункту забору",
+      "description": "Пункт забору отримує діапазон штрихкодів на час простою; видача фіксується.",
+      "icon": "qr_code_2",
+      "startRoute": "/laboratory/downtime",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "простій",
+        "штрихкоди"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Резервні штрихкоди»",
+          "body": "Відкрийте вкладку.",
+          "transcript": "Вкладка «Резервні штрихкоди». Відкрийте вкладку.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-tab-ranges",
+            "caption": "Вкладка «Резервні штрихкоди»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-tab-ranges\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Пункт забору",
+          "body": "Оберіть пункт, який отримує діапазон.",
+          "transcript": "Пункт забору. Оберіть пункт, який отримує діапазон.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-range-point",
+            "caption": "Пункт забору",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-range-point\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Кількість",
+          "body": "Вкажіть кількість номерів у діапазоні.",
+          "transcript": "Кількість. Вкажіть кількість номерів у діапазоні.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-range-count",
+            "caption": "Кількість номерів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-range-count\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Видати",
+          "body": "Натисніть «Видати» — діапазон з'явиться в таблиці, наклейки друкуються кнопкою принтера.",
+          "transcript": "Видати. Натисніть «Видати» — діапазон з'явиться в таблиці, наклейки друкуються кнопкою принтера.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-range-issue",
+            "caption": "Кнопка «Видати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-range-issue\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.downtime.offline-sync",
+      "folderCode": "preanalytics-wave",
+      "caption": "Офлайн-реєстрація й синхронізація",
+      "description": "Реєстрації з резервними штрихкодами накопичуються на пристрої й надсилаються пакетом після відновлення зв'язку.",
+      "icon": "cloud_off",
+      "startRoute": "/laboratory/downtime",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "PHLEBOTOMIST",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "простій",
+        "офлайн"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Офлайн-реєстрація»",
+          "body": "Відкрийте вкладку.",
+          "transcript": "Вкладка «Офлайн-реєстрація». Відкрийте вкладку.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-tab-offline",
+            "caption": "Вкладка «Офлайн-реєстрація»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-tab-offline\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Пацієнт і дослідження",
+          "body": "Вкажіть ID пацієнта.",
+          "transcript": "Пацієнт і дослідження. Вкажіть ID пацієнта.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-offline-patient",
+            "caption": "ID пацієнта",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-offline-patient\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Резервні штрихкоди",
+          "body": "Введіть штрихкоди наклеєних пробірок.",
+          "transcript": "Резервні штрихкоди. Введіть штрихкоди наклеєних пробірок.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-offline-barcodes",
+            "caption": "Резервні штрихкоди",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-offline-barcodes\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Додати в чергу",
+          "body": "Запис збережеться в браузері.",
+          "transcript": "Додати в чергу. Запис збережеться в браузері.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-offline-add",
+            "caption": "Кнопка «Додати в чергу»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-offline-add\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Синхронізувати",
+          "body": "Коли зв'язок з'явиться, натисніть «Синхронізувати». Конфлікти потраплять у журнал нижче.",
+          "transcript": "Синхронізувати. Коли зв'язок з'явиться, натисніть «Синхронізувати». Конфлікти потраплять у журнал нижче.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-sync",
+            "caption": "Кнопка «Синхронізувати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-sync\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.downtime.reconcile",
+      "folderCode": "preanalytics-wave",
+      "caption": "Звірка після простою",
+      "description": "Інцидент простою, звірка результатів з буфера, замовлень заднім числом і запис у журнал невідповідностей.",
+      "icon": "fact_check",
+      "startRoute": "/laboratory/downtime",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "простій",
+        "звірка"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Після простою»",
+          "body": "Відкрийте вкладку.",
+          "transcript": "Вкладка «Після простою». Відкрийте вкладку.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-tab-after",
+            "caption": "Вкладка «Після простою»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-tab-after\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Початок простою",
+          "body": "Вкажіть, коли ЛІС стала недоступною.",
+          "transcript": "Початок простою. Вкажіть, коли ЛІС стала недоступною.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-incident-start",
+            "caption": "Початок простою",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-incident-start\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Відновлення",
+          "body": "Вкажіть, коли роботу відновлено.",
+          "transcript": "Відновлення. Вкажіть, коли роботу відновлено.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-incident-end",
+            "caption": "Кінець простою",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-incident-end\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Створити інцидент",
+          "body": "Натисніть «Створити», потім «Звірка» біля інциденту.",
+          "transcript": "Створити інцидент. Натисніть «Створити», потім «Звірка» біля інциденту.",
+          "route": "/laboratory/downtime",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.downtime-incident-add",
+            "caption": "Кнопка «Створити»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"downtime-incident-add\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.racks.place",
+      "folderCode": "preanalytics-wave",
+      "caption": "Розміщення проби у робочому штативі",
+      "description": "Штатив відділення або аналізатора: створення, розміщення проби в наступну вільну позицію, пошук і звільнення.",
+      "icon": "view_module",
+      "startRoute": "/laboratory/work-racks",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "штатив",
+        "сортування"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "input",
+          "title": "Код штатива",
+          "body": "Вкажіть код нового штатива.",
+          "transcript": "Код штатива. Вкажіть код нового штатива.",
+          "route": "/laboratory/work-racks",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.rack-code",
+            "caption": "Код штатива",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rack-code\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Розмір",
+          "body": "Вкажіть кількість позицій.",
+          "transcript": "Розмір. Вкажіть кількість позицій.",
+          "route": "/laboratory/work-racks",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.rack-size",
+            "caption": "Кількість позицій",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rack-size\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Створити",
+          "body": "Натисніть «Створити».",
+          "transcript": "Створити. Натисніть «Створити».",
+          "route": "/laboratory/work-racks",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.rack-create",
+            "caption": "Кнопка «Створити»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rack-create\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.courier.scan",
+      "folderCode": "preanalytics-wave",
+      "caption": "Сканування передач кур'єром",
+      "description": "Кур'єр скануює маніфест, контейнер або пробірку; подія зберігається з геоміткою й температурою, офлайн — у черзі.",
+      "icon": "qr_code_scanner",
+      "startRoute": "/laboratory/courier-scan",
+      "requiredRoles": [
+        "COURIER",
+        "PHLEBOTOMIST"
+      ],
+      "tags": [
+        "кур'єр",
+        "PWA"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 60,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "input",
+          "title": "Код",
+          "body": "Відскануйте або введіть штрихкод маніфесту, контейнера чи пробірки.",
+          "transcript": "Код. Відскануйте або введіть штрихкод маніфесту, контейнера чи пробірки.",
+          "route": "/laboratory/courier-scan",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.pwa-code",
+            "caption": "Поле коду",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pwa-code\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Дія",
+          "body": "Оберіть дію: забрав, зупинка або передав у лабораторію.",
+          "transcript": "Дія. Оберіть дію: забрав, зупинка або передав у лабораторію.",
+          "route": "/laboratory/courier-scan",
+          "highlight": "element",
+          "parentLevels": 1,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.pwa-action",
+            "caption": "Дія",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pwa-action\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Зафіксувати",
+          "body": "Натисніть «Зафіксувати». Без зв'язку подія лишиться в черзі й піде автоматично.",
+          "transcript": "Зафіксувати. Натисніть «Зафіксувати». Без зв'язку подія лишиться в черзі й піде автоматично.",
+          "route": "/laboratory/courier-scan",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.pwa-scan",
+            "caption": "Кнопка «Зафіксувати»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pwa-scan\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        }
+      ],
+      "requiredModule": "preanalytics"
+    },
+    {
+      "code": "lab.retention.disposal-acts",
+      "folderCode": "preanalytics-wave",
+      "caption": "Утилізація зразків: до дати, акти, друк",
+      "description": "Перегляд зразків із закінченим строком зберігання й формування та друк акта утилізації.",
+      "icon": "delete_sweep",
+      "startRoute": "/laboratory/biobank/retention",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "утилізація",
+        "біобанк",
+        "акт"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 70,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "input",
+          "title": "Станом на дату",
+          "body": "Вкажіть дату, на яку потрібно підібрати зразки.",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Станом на дату. Вкажіть дату, на яку потрібно підібрати зразки.",
+          "anchor": {
+            "code": "lab.w2.disposal-date",
+            "caption": "Дата утилізації",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"disposal-date\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "disposal-date"
+              },
+              "label": "Дата утилізації"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Зразки до утилізації",
+          "body": "Таблиця показує зразки з вичерпаним строком.",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Зразки до утилізації. Таблиця показує зразки з вичерпаним строком.",
+          "anchor": {
+            "code": "lab.w2.disposal-due-table",
+            "caption": "Таблиця зразків до утилізації",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"disposal-due-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "disposal-due-table"
+              },
+              "label": "Таблиця зразків до утилізації"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Акти утилізації»",
+          "body": "Відкрийте вкладку «Акти утилізації».",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладка «Акти утилізації». Відкрийте вкладку «Акти утилізації».",
+          "anchor": {
+            "code": "lab.w2.retention-tab-acts",
+            "caption": "Вкладка «Акти утилізації»",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"retention-tab-acts\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "retention-tab-acts"
+              },
+              "label": "Вкладка «Акти утилізації»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Акти",
+          "body": "Усі сформовані акти.",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Акти. Усі сформовані акти.",
+          "anchor": {
+            "code": "lab.w2.disposal-acts-table",
+            "caption": "Таблиця актів утилізації",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"disposal-acts-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"retention-tab-acts\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "disposal-acts-table"
+              },
+              "label": "Таблиця актів утилізації"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Друк",
+          "body": "Роздрукуйте акт для підпису комісії.",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Друк. Роздрукуйте акт для підпису комісії.",
+          "anchor": {
+            "code": "lab.w2.disposal-act-print",
+            "caption": "Кнопка «Друк»",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"disposal-act-print\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"retention-tab-acts\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "disposal-act-print"
+              },
+              "label": "Кнопка «Друк»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ],
+      "requiredModule": "biobank"
+    },
+    {
+      "code": "lab.retention.policy-edit",
+      "folderCode": "preanalytics-wave",
+      "caption": "Політика зберігання: підрозділ і строк у добах",
+      "description": "Налаштування строків зберігання зразків для підрозділів.",
+      "icon": "rule",
+      "startRoute": "/laboratory/biobank/retention",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "зберігання",
+        "політика"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 80,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка «Політики зберігання»",
+          "body": "Відкрийте вкладку «Політики зберігання».",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладка «Політики зберігання». Відкрийте вкладку «Політики зберігання».",
+          "anchor": {
+            "code": "lab.w2.retention-tab-policies",
+            "caption": "Вкладка «Політики зберігання»",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"retention-tab-policies\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "retention-tab-policies"
+              },
+              "label": "Вкладка «Політики зберігання»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Політики",
+          "body": "Без політики діє типовий строк 180 діб.",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Політики. Без політики діє типовий строк 180 діб.",
+          "anchor": {
+            "code": "lab.w2.retention-table",
+            "caption": "Таблиця політик зберігання",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"retention-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"retention-tab-policies\"]",
+                "weight": 50
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "retention-table"
+              },
+              "label": "Таблиця політик зберігання"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "select",
+          "title": "Підрозділ",
+          "body": "Оберіть підрозділ.",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Підрозділ. Оберіть підрозділ.",
+          "anchor": {
+            "code": "lab.w2.retention-section",
+            "caption": "Підрозділ політики",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"retention-section\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "retention-section"
+              },
+              "label": "Підрозділ політики"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "input",
+          "title": "Строк зберігання",
+          "body": "Вкажіть строк у добах.",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "365",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Строк зберігання. Вкажіть строк у добах.",
+          "anchor": {
+            "code": "lab.w2.retention-days",
+            "caption": "Строк зберігання",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"retention-days\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "retention-days"
+              },
+              "label": "Строк зберігання"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Зберегти",
+          "body": "Збережіть політику.",
+          "route": "/laboratory/biobank/retention",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Зберегти. Збережіть політику.",
+          "anchor": {
+            "code": "lab.w2.retention-save-btn",
+            "caption": "Кнопка збереження політики",
+            "routePattern": "/laboratory/biobank/retention",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"retention-save-btn\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "retention-save-btn"
+              },
+              "label": "Кнопка збереження політики"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ],
+      "requiredModule": "biobank"
+    }
+  ]
+}

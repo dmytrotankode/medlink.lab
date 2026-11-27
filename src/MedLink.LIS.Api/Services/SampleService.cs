@@ -96,6 +96,12 @@ public sealed class SampleService
         var clinic = await _db.Settings.AsNoTracking().FirstOrDefaultAsync();
         // FR-GAP-002 (ISO 15189 7.2.6): два ідентифікатори пацієнта — ПІБ + дата народження або документ; спосіб фіксується в пробі
         var idMethod = PatientIdentification.Verify(req.Checklist, sample.Order?.Patient, clinic?.RequireTwoPatientIdentifiers ?? false);
+        string? collectionPointId = null;
+        if (!string.IsNullOrWhiteSpace(req.CollectionPointId))
+        {
+            collectionPointId = req.CollectionPointId.Trim();
+            if (!await _db.Divisions.AsNoTracking().AnyAsync(d => d.Id == collectionPointId)) throw ValidationException.Field("collectionPointId", "Пункт забору не знайдено");
+        }
         if (clinic is { ModulePreanalytics: true })
         {
             if (!string.IsNullOrWhiteSpace(req.ExternalBarcode))
@@ -113,6 +119,8 @@ public sealed class SampleService
         sample.VolumeMl = req.VolumeMl;
         sample.CollectChecklistJson = req.Checklist == null ? null : JsonSerializer.Serialize(req.Checklist);
         sample.PatientIdMethod = idMethod;
+        // FR-PRE-001: пункт забору фіксується в пробі (з запиту забору або пункт реєстрації замовлення)
+        sample.CollectionPointId = collectionPointId ?? sample.CollectionPointId ?? sample.Order?.DepartmentId;
         _state.RecomputeFromSamples(sample.Order!);
         _audit.Log("COLLECT", "lab_order_sample", sample.Id, new { status = before }, new { sample.Status, sample.CollectedAt, req.Checklist });
         await _db.SaveChangesAsync();

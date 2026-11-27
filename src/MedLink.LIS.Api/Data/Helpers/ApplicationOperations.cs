@@ -1317,6 +1317,32 @@ public static class ApplicationOperations
 
     [Display(Name = "Платник: замовлення понад кредитний ліміт", Description = "Дозвіл створити замовлення понад кредитний ліміт платника в режимі BLOCK — із причиною (аудит)")]
     public static readonly string PayerCreditOverride = "Платник: замовлення понад кредитний ліміт";
+    [Display(Name = "Пункти забору: профіль", Description = "Пункти забору (FR-PRE-001): адреса, графік, відповідальна медсестра, маршрут кур'єра, типовий набір тари")]
+    public static readonly string CollectionPointEdit = "Пункти забору: профіль";
+
+    [Display(Name = "PWA кур'єра: синхронізація сканувань", Description = "Сканування передач кур'єром із геоміткою й температурою, офлайн-черга (FR-GAP-071)")]
+    public static readonly string CourierSync = "PWA кур'єра: синхронізація сканувань";
+
+    [Display(Name = "Простій: резервний пул штрихкодів", Description = "Видача пункту забору резервного діапазону штрихкодів на час простою ЛІС (FR-TL-023)")]
+    public static readonly string ReserveBarcodeIssue = "Простій: резервний пул штрихкодів";
+
+    [Display(Name = "Простій: замовлення заднім числом", Description = "Реєстрація замовлення за резервним штрихкодом із фактичним часом забору після простою (FR-TL-023)")]
+    public static readonly string DowntimeBackdatedEntry = "Простій: замовлення заднім числом";
+
+    [Display(Name = "Простій: звірка після відновлення", Description = "Екран «Після простою»: інцидент простою, позначка «звірено» і запис у CAPA (FR-TL-024)")]
+    public static readonly string DowntimeReconcile = "Простій: звірка після відновлення";
+
+    [Display(Name = "Робочі штативи", Description = "Штативи відділення й аналізатора: розміщення проб за позиціями, карта штатива, звільнення (FR-TND-025)")]
+    public static readonly string WorkRackManage = "Робочі штативи";
+
+    [Display(Name = "Офлайн-синхронізація пункту забору", Description = "Завантаження офлайн-реєстрацій пункту забору, розв'язання конфліктів синхронізації (FR-TND-006)")]
+    public static readonly string OfflineSyncManage = "Офлайн-синхронізація пункту забору";
+
+    [Display(Name = "Біобанк: політика зберігання зразків", Description = "Політика зберігання зразків за підрозділом і біоматеріалом: термін і температура (FR-GAP-050)")]
+    public static readonly string RetentionPolicyManage = "Біобанк: політика зберігання зразків";
+
+    [Display(Name = "Біобанк: акт утилізації зразків", Description = "Список «до утилізації» й акти утилізації зразків із простроченим строком зберігання (FR-GAP-050)")]
+    public static readonly string SampleDisposalAct = "Біобанк: акт утилізації зразків";
 
     static ApplicationOperations()
     {

@@ -152,6 +152,9 @@ public sealed class SampleDto
     public string? RejectReason { get; set; }
     /// <summary>Спосіб ідентифікації пацієнта при заборі (FR-GAP-002): NAME_DOB | NAME_DOCUMENT.</summary>
     public string? PatientIdMethod { get; set; }
+    /// <summary>Пункт забору (FR-PRE-001) і ознака резервного штрихкоду простою (FR-TL-023).</summary>
+    public string? CollectionPointId { get; set; }
+    public bool IsReserveBarcode { get; set; }
     public List<string> TestCodes { get; set; } = new();
     public string? OrderNumber { get; set; }
     public string? PatientName { get; set; }
@@ -161,6 +164,9 @@ public sealed class SampleDto
 
 public sealed class OrderDto
 {
+    /// <summary>Введено заднім числом після простою ЛІС (FR-TL-023).</summary>
+    public bool IsBackdated { get; set; }
+    public string? BackdatedReason { get; set; }
     /// <summary>Анонімне (кодоване) замовлення і код пацієнта (FR-GAP-004).</summary>
     public bool IsAnonymous { get; set; }
     public string? AnonymousCode { get; set; }
@@ -424,10 +430,22 @@ public sealed class OrderConsentRequest
     public string? DocumentRef { get; set; }
 }
 
+/// <summary>Реєстрація після простою (FR-TL-023): фактичний час забору і резервні штрихкоди, вже наклеєні на пробірки.</summary>
+public sealed class BackdatedEntryRequest
+{
+    /// <summary>Фактичний час забору (UTC), не пізніше за поточний.</summary>
+    public DateTime CollectedAt { get; set; }
+    /// <summary>Резервні штрихкоди в порядку пробірок плану (з виданого пункту діапазону).</summary>
+    public List<string> ReserveBarcodes { get; set; } = new();
+    public string? Reason { get; set; }
+}
+
 public sealed class CreateOrderRequest
 {
     /// <summary>Причина замовлення понад кредитний ліміт платника (FR-TL-027; потрібне право «Платник: замовлення понад кредитний ліміт»).</summary>
     public string? CreditLimitOverrideReason { get; set; }
+    /// <summary>Реєстрація заднім числом за резервними штрихкодами після простою ЛІС (FR-TL-023).</summary>
+    public BackdatedEntryRequest? Backdated { get; set; }
     /// <summary>Згоди пацієнта на передачу даних (FR-REF-005), фіксуються в замовленні.</summary>
     public List<OrderConsentRequest> Consents { get; set; } = new();
     public string? PatientId { get; set; }
@@ -516,6 +534,8 @@ public sealed class CollectSampleRequest
     public double? VolumeMl { get; set; }
     public DateTime? CollectedAt { get; set; }
     public string? ExternalBarcode { get; set; }
+    /// <summary>Пункт забору (tn_division), якщо відрізняється від пункту реєстрації замовлення (FR-PRE-001).</summary>
+    public string? CollectionPointId { get; set; }
 }
 
 public sealed class ReceiveSampleRequest

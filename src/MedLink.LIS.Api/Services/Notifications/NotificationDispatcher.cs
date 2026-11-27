@@ -43,6 +43,15 @@ public static class NotifyQueue
         return row;
     }
 
+    /// <summary>Сповіщення клініці-направнику (FR-REF-004): контакти беруться з картки платника, id платника — у recipient_payer_id.</summary>
+    public static async Task<LabPatientNotification?> EnqueueClinicAsync(LisDbContext db, string payerId, string patientId, string? orderId,
+        string channel, string templateCode, string text, string idempotencyKey, DateTime now)
+    {
+        var row = await EnqueueStaffAsync(db, NotifyRecipients.Clinic, null!, patientId, orderId, channel, templateCode, text, "", idempotencyKey, now);
+        if (row != null) row.RecipientPayerId = payerId;
+        return row;
+    }
+
     public static List<string> StaffChannels(CmnPerson? person)
     {
         var list = new List<string>();
@@ -177,10 +186,22 @@ public sealed class NotificationDispatcher
 
     private async Task DeliverStaffAsync(LisDbContext db, LabPatientNotification row, DateTime now, CancellationToken ct)
     {
-        var employee = row.RecipientEmployeeId == null ? null : await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == row.RecipientEmployeeId, ct);
-        if (employee == null) { Skip(row, NotifyReasons.EmployeeMissing); return; }
+        string? rawEmail, rawPhone;
+        if (row.RecipientType == NotifyRecipients.Clinic)
+        {
+            // клініка-направник (FR-REF-004): контакти з картки платника
+            var payer = row.RecipientPayerId == null ? null : await db.Payers.AsNoTracking().FirstOrDefaultAsync(p => p.Id == row.RecipientPayerId, ct);
+            if (payer == null) { Skip(row, NotifyReasons.EmployeeMissing); return; }
+            rawEmail = payer.Email; rawPhone = payer.Phone;
+        }
+        else
+        {
+            var employee = row.RecipientEmployeeId == null ? null : await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == row.RecipientEmployeeId, ct);
+            if (employee == null) { Skip(row, NotifyReasons.EmployeeMissing); return; }
+            rawEmail = employee.Person?.Email; rawPhone = employee.Person?.Phone;
+        }
         if (!_providers.TryGetValue(row.Channel, out var provider)) { Skip(row, NotifyReasons.Unsupported); return; }
-        var raw = row.Channel == NotifyChannels.Email ? employee.Person?.Email?.Trim() : employee.Person?.Phone;
+        var raw = row.Channel == NotifyChannels.Email ? rawEmail?.Trim() : rawPhone;
         var recipient = row.Channel == NotifyChannels.Email ? raw : (string.IsNullOrWhiteSpace(raw) ? null : NotifyMask.NormalizePhone(raw));
         if (string.IsNullOrWhiteSpace(recipient) || recipient == "+") { Skip(row, NotifyReasons.NoContact); return; }
         row.RecipientMasked = NotifyMask.Recipient(row.Channel, recipient);

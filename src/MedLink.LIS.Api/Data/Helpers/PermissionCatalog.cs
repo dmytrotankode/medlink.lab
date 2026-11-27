@@ -441,6 +441,15 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.OrderDiscountApply)] = "lab.order_discount_apply",
         [nameof(ApplicationOperations.OrderDiscountManual)] = "lab.order_discount_manual",
         [nameof(ApplicationOperations.PayerCreditOverride)] = "lab.payer_credit_override"
+        [nameof(ApplicationOperations.CollectionPointEdit)] = "lab.collection_point_edit",
+        [nameof(ApplicationOperations.CourierSync)] = "lab.courier_sync",
+        [nameof(ApplicationOperations.ReserveBarcodeIssue)] = "lab.reserve_barcode_issue",
+        [nameof(ApplicationOperations.DowntimeBackdatedEntry)] = "lab.downtime_backdated_entry",
+        [nameof(ApplicationOperations.DowntimeReconcile)] = "lab.downtime_reconcile",
+        [nameof(ApplicationOperations.WorkRackManage)] = "lab.work_rack_manage",
+        [nameof(ApplicationOperations.OfflineSyncManage)] = "lab.offline_sync_manage",
+        [nameof(ApplicationOperations.RetentionPolicyManage)] = "lab.retention_policy_manage",
+        [nameof(ApplicationOperations.SampleDisposalAct)] = "lab.sample_disposal_act"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

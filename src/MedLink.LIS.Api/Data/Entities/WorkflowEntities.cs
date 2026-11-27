@@ -76,6 +76,9 @@ public class LabOrder : TenantEntity
     public DateTime? AnonymousIssuedAt { get; set; }
     /// <summary>Згенерований PIN (лише в пам'яті — для відповіді на створення; не зберігається).</summary>
     [NotMapped] public string? IssuedPin { get; set; }
+    /// <summary>Введено заднім числом після простою ЛІС (FR-TL-023): фактичний час забору в пробах, позначка «введено після простою».</summary>
+    public bool IsBackdated { get; set; }
+    [MaxLength(512)] public string? BackdatedReason { get; set; }
     [MaxLength(64)] public string? EhealthReferralId { get; set; }
     public string? ClinicalNotes { get; set; }
     // Клінічний контекст для каскаду норм
@@ -230,6 +233,10 @@ public class LabOrderSample : TenantEntity
     public string? CollectChecklistJson { get; set; }
     /// <summary>Спосіб ідентифікації пацієнта при заборі (FR-GAP-002): NAME_DOB | NAME_DOCUMENT.</summary>
     [MaxLength(32)] public string? PatientIdMethod { get; set; }
+    /// <summary>Пункт забору (tn_division), де взято пробу (FR-PRE-001): з реєстрації або забору.</summary>
+    [MaxLength(64)] public string? CollectionPointId { get; set; }
+    /// <summary>Штрихкод із резервного пулу (FR-TL-023), наклеєний під час простою ЛІС.</summary>
+    public bool IsReserveBarcode { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
     [ForeignKey(nameof(TubeTypeId))] public LabTubeType? TubeType { get; set; }
@@ -466,5 +473,7 @@ public class LabPatientNotification : TenantEntity
     public DateTime? UpdatedAt { get; set; }
     [MaxLength(16)] public string RecipientType { get; set; } = "PATIENT";
     [MaxLength(64)] public string? RecipientEmployeeId { get; set; }
+    /// <summary>Платник-клініка (lab_payer) для отримувача CLINIC (FR-REF-004); окремо від співробітника, щоб не порушувати FK.</summary>
+    [MaxLength(64)] public string? RecipientPayerId { get; set; }
     [MaxLength(1000)] public string? MessageText { get; set; }
 }

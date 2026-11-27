@@ -71,6 +71,9 @@ public class LabCourierCheckpoint : TenantEntity
     public DateTime ScannedAt { get; set; } = DateTime.UtcNow;
     [MaxLength(64)] public string? ScannedById { get; set; }
     public double? Temperature { get; set; }
+    /// <summary>Геомітка (PWA кур'єра, FR-GAP-071).</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     [MaxLength(512)] public string? Note { get; set; }
 
     [ForeignKey(nameof(ManifestId))] public LabSampleLogistics? Manifest { get; set; }

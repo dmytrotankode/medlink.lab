@@ -47,6 +47,22 @@ public sealed class CriticalAlertEngine
         finally { _gate.Release(); }
     }
 
+    private static async Task QueueClinicAsync(LisDbContext db, string? payerId, string orderId, string patientId, string orderNumber, string resultId, string? panicPhone, DateTime now, LabCriticalAlert alert, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(payerId)) return;
+        var payer = await db.Payers.AsNoTracking().FirstOrDefaultAsync(p => p.Id == payerId && p.Kind == PayerKinds.Clinic, ct);
+        if (payer == null) return;
+        var channels = new List<string>();
+        if (!string.IsNullOrWhiteSpace(payer.Email)) channels.Add(NotifyChannels.Email);
+        if (!string.IsNullOrWhiteSpace(payer.Phone) && NotifyMask.NormalizePhone(payer.Phone).Length > 1) channels.Add(NotifyChannels.Sms);
+        if (channels.Count == 0) return;
+        var text = $"Лабораторія: критичний результат у направленні №{orderNumber}. Потрібен зв'язок із лабораторією{(string.IsNullOrWhiteSpace(panicPhone) ? "" : " за тел. " + panicPhone)}.";
+        foreach (var ch in channels)
+            await NotifyQueue.EnqueueClinicAsync(db, payer.Id, patientId, orderId, ch, NotifyTemplates.CriticalResult, text, $"crit:{resultId}:clinic:{ch}", now);
+        var audit = $"Сповіщення клініці {payer.Name}: {string.Join(",", channels)}";
+        alert.Note = string.IsNullOrEmpty(alert.Note) ? audit : alert.Note + "; " + audit;
+    }
+
     private async Task<CriticalAlertRunResult> RunCoreAsync(LisDbContext db, CancellationToken ct)
     {
         var now = Now;
@@ -63,7 +79,7 @@ public sealed class CriticalAlertEngine
             .Where(r => (r.Flag == ResultFlags.CritHigh || r.Flag == ResultFlags.CritLow) && r.EnteredAt >= since
                         && r.OrderTest!.Status != OrderTestStatuses.Rejected && r.OrderTest.Order!.Status != OrderStatuses.Cancelled
                         && !db.CriticalAlerts.Any(a => a.ResultId == r.Id))
-            .Select(r => new { r.Id, r.OrderTestId, r.Flag, r.OrderTest!.TestCode, r.OrderTest.OrderId, r.OrderTest.Order!.PatientId, r.OrderTest.Order.OrderNumber, r.OrderTest.Order.DoctorId, r.OrderTest.Order.ReferrerDoctorName })
+            .Select(r => new { r.Id, r.OrderTestId, r.Flag, r.OrderTest!.TestCode, r.OrderTest.OrderId, r.OrderTest.Order!.PatientId, r.OrderTest.Order.OrderNumber, r.OrderTest.Order.DoctorId, r.OrderTest.Order.ReferrerDoctorName, r.OrderTest.Order.PayerId })
             .Take(200).ToListAsync(ct);
         foreach (var r in fresh)
         {
@@ -83,6 +99,8 @@ public sealed class CriticalAlertEngine
                 acknowledged++;
                 continue;
             }
+            // FR-REF-004: клініка-направник (платник CLINIC) отримує сповіщення про критичне значення в чергу SMS/e-mail за контактами з картки платника
+            await QueueClinicAsync(db, r.PayerId, r.OrderId, r.PatientId, r.OrderNumber, r.Id, settings.PanicPhone, now, alert, ct);
             var doctor = r.DoctorId == null ? null : await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == r.DoctorId, ct);
             alert.DoctorEmployeeId = doctor?.Id;
             alert.DoctorName = doctor?.Caption ?? r.ReferrerDoctorName;

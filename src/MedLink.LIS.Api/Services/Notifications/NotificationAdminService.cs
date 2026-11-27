@@ -46,7 +46,7 @@ public sealed class NotificationAdminService
                 n.Id, n.PatientId, patientName = names.GetValueOrDefault(n.PatientId), n.OrderId, orderNumber = n.OrderId != null ? numbers.GetValueOrDefault(n.OrderId) : null,
                 n.Channel, channelLabel = NotifyChannels.Label(n.Channel), n.Status, statusLabel = NotifyStatuses.Label(n.Status),
                 templateCode = n.TemplateCode, templateLabel = NotifyTemplates.Label(n.TemplateCode),
-                n.RecipientType, recipientLabel = NotifyRecipients.Label(n.RecipientType), n.RecipientEmployeeId,
+                n.RecipientType, recipientLabel = NotifyRecipients.Label(n.RecipientType), n.RecipientEmployeeId, n.RecipientPayerId,
                 n.ReasonCode, reasonLabel = NotifyReasons.Label(n.ReasonCode), n.Attempts, n.NextAttemptAt, n.LastError, n.RecipientMasked, n.SentAt, n.CreatedOn,
                 canRetry = Retryable(n.Channel, n.Status)
             }),

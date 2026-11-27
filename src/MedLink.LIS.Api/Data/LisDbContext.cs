@@ -339,6 +339,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabOrderSample>().HasIndex(s => s.Barcode).IsUnique();
         mb.Entity<LabOrderSample>().HasIndex(s => s.OrderId);
         mb.Entity<LabOrderSample>().Property(s => s.IsColdChainViolated).HasDefaultValue(false);
+        ConfigurePreanalyticsWave(mb); // пакет 3.5: пункти забору, PWA кур'єра, резервні штрихкоди, простій, штативи, офлайн-синхронізація, політика зберігання
         mb.Entity<LabOrderTest>().HasIndex(t => t.OrderId);
         mb.Entity<LabOrderTest>().HasIndex(t => t.Status);
         mb.Entity<LabOrderTest>().HasIndex(t => t.TestCode);

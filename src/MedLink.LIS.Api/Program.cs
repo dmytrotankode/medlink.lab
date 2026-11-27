@@ -161,6 +161,12 @@ builder.Services.AddHostedService<ReportsWaveWorker>(); // автовідпра�
 builder.Services.AddSingleton<IMailInbox, ImapMailInbox>(); // пошта направлень: IMAP, РМК (FR-TND-020)
 builder.Services.AddScoped<MailCardService>();
 builder.Services.AddScoped<EhealthPartyService>(); // зіставлення лікарів/організацій ЄСОЗ, створення персони (FR-TND-037)
+builder.Services.AddScoped<CollectionPointService>(); // пункти забору, FR-PRE-001
+builder.Services.AddScoped<CourierService>(); // PWA кур'єра, FR-GAP-071
+builder.Services.AddScoped<DowntimeService>(); // простій ЛІС, резервні штрихкоди, звірка, FR-TL-022…024
+builder.Services.AddScoped<WorkRackService>(); // робочі штативи, FR-TND-025
+builder.Services.AddScoped<OfflineSyncService>(); // офлайн-синхронізація пункту забору, FR-TND-006
+builder.Services.AddScoped<RetentionService>(); // політика зберігання зразків, «до утилізації», акти утилізації, FR-GAP-050
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();
@@ -288,6 +294,16 @@ app.MapGet("/verify/{token}", async (string token, OrderService orders) =>
                "</div></body></html>";
     return Results.Content(html, "text/html; charset=utf-8", statusCode: ok ? 200 : 404);
 });
+
+// PWA (FR-TND-006, FR-GAP-071): service worker з кешем оболонки застосунку й маніфест; віддаються з кореня (область дії — увесь застосунок).
+app.MapGet("/pwa-sw.js", (HttpContext ctx) =>
+{
+    ctx.Response.Headers.CacheControl = "no-cache";
+    ctx.Response.Headers["Service-Worker-Allowed"] = (ctx.Request.PathBase.HasValue ? ctx.Request.PathBase.Value : "") + "/";
+    return Results.Content(MedLink.LIS.Api.Infrastructure.PwaAssets.ServiceWorker, "application/javascript; charset=utf-8");
+}).AllowAnonymous();
+app.MapGet("/pwa.webmanifest", (HttpContext ctx) =>
+    Results.Content(MedLink.LIS.Api.Infrastructure.PwaAssets.Manifest(ctx.Request.PathBase.HasValue ? ctx.Request.PathBase.Value! : ""), "application/manifest+json; charset=utf-8")).AllowAnonymous();
 
 // SPA fallback: усе, що не /api, не /swagger і не файл → wwwroot/index.html; невідомі /api → 404 ProblemDetails
 app.MapFallback(async ctx =>

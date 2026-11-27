@@ -276,10 +276,47 @@ public sealed class OrderService
         // FR-TL-027: кредитний ліміт платника (WARN — попередження у відповіді, BLOCK — 409 CREDIT_LIMIT_EXCEEDED без дозволу)
         var creditWarning = await _billing.CheckCreditLimitAsync(order, req.CreditLimitOverrideReason);
         if (creditWarning != null) _planWarnings.Add(creditWarning);
+        if (req.Backdated != null) await ApplyBackdatedAsync(order, req.Backdated);
         await ApplySimplifiedProcessAsync(order);
         OrderConsentService.AddFromRequest(_db, _policy, _audit, _current, order, req.Consents);
         _audit.Log("CREATE", "lab_order", order.Id, null, new { order.OrderNumber, order.PatientId, tests = order.Tests.Select(t => t.TestCode), samples = order.Samples.Select(s => s.Barcode) });
         return order;
+    }
+
+    /// <summary>
+    /// Реєстрація після простою ЛІС (FR-TL-023): пробірки плану отримують уже наклеєні резервні штрихкоди (з виданого пункту діапазону),
+    /// статус «взято» з фактичним часом забору; замовлення позначається «введено заднім числом» (аудит BACKDATED_ENTRY).
+    /// </summary>
+    private async Task ApplyBackdatedAsync(LabOrder order, BackdatedEntryRequest req)
+    {
+        _policy.Require(nameof(ApplicationOperations.DowntimeBackdatedEntry));
+        var now = DateTime.UtcNow;
+        var collectedAt = req.CollectedAt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(req.CollectedAt, DateTimeKind.Utc) : req.CollectedAt.ToUniversalTime();
+        if (collectedAt > now.AddMinutes(5)) throw ValidationException.Field("backdated.collectedAt", "Фактичний час забору не може бути в майбутньому");
+        if (collectedAt < now.AddDays(-30)) throw ValidationException.Field("backdated.collectedAt", "Введення заднім числом — не більше 30 діб після забору");
+        var barcodes = req.ReserveBarcodes.Select(b => (b ?? "").Trim()).ToList();
+        var samples = order.Samples.Where(s => s.Status == SampleStatuses.Pending).OrderBy(s => s.GroupNumb).ToList();
+        if (barcodes.Count != samples.Count)
+            throw ValidationException.Field("backdated.reserveBarcodes", $"План пробірок: {samples.Count}, резервних штрихкодів: {barcodes.Count} — відскануйте штрихкод кожної взятої пробірки");
+        if (barcodes.Distinct(StringComparer.OrdinalIgnoreCase).Count() != barcodes.Count) throw ValidationException.Field("backdated.reserveBarcodes", "Резервні штрихкоди повторюються");
+        for (var i = 0; i < samples.Count; i++)
+        {
+            var range = await ReserveBarcodePool.ResolveAsync(_db, barcodes[i]);
+            if (order.DepartmentId != null && range.DivisionId != order.DepartmentId)
+                throw new ConflictException($"Штрихкод {barcodes[i]} видано іншому пункту забору") { Code = "RESERVE_BARCODE_OTHER_POINT" };
+            var s = samples[i];
+            s.Barcode = barcodes[i];
+            s.IsReserveBarcode = true;
+            s.Status = SampleStatuses.Collected;
+            s.CollectedAt = collectedAt;
+            s.CollectedById = _current.EmployeeId;
+            s.CollectionPointId = range.DivisionId;
+        }
+        if (order.OrderDatetime > collectedAt) order.OrderDatetime = collectedAt;
+        order.IsBackdated = true;
+        order.BackdatedReason = string.IsNullOrWhiteSpace(req.Reason) ? "Введено після простою ЛІС" : req.Reason.Trim();
+        _state.RecomputeFromSamples(order);
+        _audit.Log("BACKDATED_ENTRY", "lab_order", order.Id, null, new { collectedAt, enteredAt = now, barcodes, order.BackdatedReason });
     }
 
     private async Task ApplySimplifiedProcessAsync(LabOrder order)
@@ -323,6 +360,9 @@ public sealed class OrderService
         if (toAdd.Count == 0) return created;
         var plan = await _tubes.BuildAsync(toAdd, order);
         _planWarnings.AddRange(plan.Warnings);
+        // FR-PRE-001: пункт забору, обраний при реєстрації (підрозділ виду COLLECTION_POINT), фіксується в пробі
+        var collectionPointId = order.DepartmentId == null ? null
+            : await _db.Divisions.AsNoTracking().Where(d => d.Id == order.DepartmentId && d.Type == DivisionTypes.CollectionPoint).Select(d => d.Id).FirstOrDefaultAsync();
         var sampleByTest = new Dictionary<string, string>();
         foreach (var tube in plan.Tubes.Where(t => t.NewTests.Count > 0))
         {
@@ -332,7 +372,7 @@ public sealed class OrderService
                 sample = new LabOrderSample
                 {
                     OrderId = order.Id, Barcode = await _numerators.NextSampleBarcodeAsync(order), TubeTypeId = tube.TubeTypeId, BiomaterialTypeId = tube.BiomaterialTypeId,
-                    GroupNumb = order.Samples.Count + 1, Status = SampleStatuses.Pending,
+                    GroupNumb = order.Samples.Count + 1, Status = SampleStatuses.Pending, CollectionPointId = collectionPointId,
                     PlanReasons = tube.Reasons.Count == 0 ? null : string.Join(",", tube.Reasons)
                 };
                 order.Samples.Add(sample);
