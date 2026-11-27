@@ -117,7 +117,7 @@ public sealed class AnalyticsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.LabSettingsUpdate))]
     public async Task<IActionResult> SaveTatNorms([FromBody] Dictionary<string, int?> norms) => Ok(await _analytics.SaveTatNormsAsync(norms));
 
-    /// <summary>Статистика патологічних результатів (FR-TND-019): відхилення й критичні за показником, підрозділом, днем; groupBy=test|section|day|method.</summary>
+    /// <summary>Статистика патологічних результатів (FR-TND-019): відхилення й критичні за показником, підрозділом, днем; groupBy=test|section|day|method|payer.</summary>
     [HttpGet("analytics/abnormal")]
     [OperationRight(nameof(ApplicationOperations.ReportsRead))]
     public async Task<IActionResult> Abnormal([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string groupBy = "test") => Ok(await _analytics.AbnormalStatsAsync(from, to, groupBy));
@@ -126,6 +126,11 @@ public sealed class AnalyticsController : LisControllerBase
     [HttpGet("analytics/volume")]
     [OperationRight(nameof(ApplicationOperations.ReportsRead))]
     public async Task<IActionResult> Volume([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string groupBy = "profile") => Ok(await _analytics.VolumeAsync(from, to, groupBy));
+
+    /// <summary>Зведення по філіях/відділеннях організації: замовлення, показники, видані, CITO, виторг (FR-GAP-075).</summary>
+    [HttpGet("analytics/branches")]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
+    public async Task<IActionResult> Branches([FromQuery] DateTime? from, [FromQuery] DateTime? to) => Ok(await _analytics.BranchesAsync(from, to));
 
     /// <summary>Експорт XLSX: report=orders|tat|volume|qc.</summary>
     [HttpGet("analytics/export.xlsx")]

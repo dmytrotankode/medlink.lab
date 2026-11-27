@@ -40,6 +40,23 @@ public sealed class ReportTemplateService
 
     public async Task<object> GetAsync(string id) => Dto(await FindAsync(id));
 
+    /// <summary>FR-TL-020: версія, за якою вже випущено бланки (архів зберігає TemplateId/TemplateVersion), незмінна — зміни роблять новою версією.</summary>
+    private async Task EnsureNotUsedAsync(LabReportTemplate t)
+    {
+        var used = await _db.ReportArchive.AsNoTracking().CountAsync(a => a.TemplateId == t.Id);
+        if (used > 0) throw new ConflictException($"За версією {t.Version} уже випущено {used} бланк(ів): вона незмінна. Створіть нову версію й активуйте її.") { Code = "TEMPLATE_IN_USE" };
+    }
+
+    /// <summary>Журнал версії шаблону (FR-TL-020): скільки бланків випущено за цією версією й коли, історія змін з аудиту.</summary>
+    public async Task<object> HistoryAsync(string id)
+    {
+        var t = await FindAsync(id);
+        var used = await _db.ReportArchive.AsNoTracking().Where(a => a.TemplateId == t.Id).Select(a => a.CreatedOn).ToListAsync();
+        var audit = await _db.AuditLog.AsNoTracking().Where(a => a.EntityId == t.Id && a.Entity == "lab_report_template").OrderByDescending(a => a.At).Take(50)
+            .Select(a => new { a.Action, a.At, a.UserName }).ToListAsync();
+        return new { t.Id, t.Variant, t.Version, t.IsActive, issued = used.Count, firstIssuedAt = used.Count == 0 ? (DateTime?)null : used.Min(), lastIssuedAt = used.Count == 0 ? (DateTime?)null : used.Max(), editable = used.Count == 0, audit };
+    }
+
     private async Task<LabReportTemplate> FindAsync(string id) =>
         await _db.ReportTemplates.FirstOrDefaultAsync(t => t.Id == id && t.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Шаблон бланка", id);
 
@@ -83,6 +100,7 @@ public sealed class ReportTemplateService
     public async Task<object> UpdateAsync(string id, ReportTemplateRequest req)
     {
         var t = await FindAsync(id);
+        await EnsureNotUsedAsync(t);
         var before = Dto(t);
         if (req.Name != null) t.Name = req.Name.Trim();
         if (req.Title != null) t.Title = string.IsNullOrWhiteSpace(req.Title) ? null : req.Title.Trim();
@@ -110,6 +128,7 @@ public sealed class ReportTemplateService
     {
         var t = await FindAsync(id);
         if (t.IsActive) throw new ConflictException("Активну версію видалити не можна: спершу активуйте іншу");
+        await EnsureNotUsedAsync(t);
         _db.ReportTemplates.Remove(t);
         _audit.Log("DELETE", "lab_report_template", t.Id, new { t.Variant, t.Version }, null);
         await _db.SaveChangesAsync();

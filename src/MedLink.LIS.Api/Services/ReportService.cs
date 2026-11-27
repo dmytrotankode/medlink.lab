@@ -17,7 +17,7 @@ using QuestPDF.Infrastructure;
 
 namespace MedLink.LIS.Api.Services;
 
-public sealed class ReportService
+public sealed partial class ReportService
 {
     private readonly LisDbContext _db;
     private readonly OrderService _orders;
@@ -143,7 +143,7 @@ public sealed class ReportService
         LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync());
 
     private async Task<ReportModel> BuildModelAsync(string orderId, string? host, string? variant = null, string? lang = null, int? archivingVersion = null, string? archivingReason = null, string? units = null,
-        bool includeConfidential = false, bool confidentialAuthorized = false)
+        bool includeConfidential = false, bool confidentialAuthorized = false, string? templateId = null)
     {
         // FR-GAP-004: значення конфіденційних тестів — лише на явний запит із правом; confidentialAuthorized — видача кодованого результату за кодом і PIN
         if (includeConfidential && !confidentialAuthorized) _policy.Require(nameof(ApplicationOperations.ConfidentialResultsRead));
@@ -159,7 +159,10 @@ public sealed class ReportService
         var url = $"{baseUrl}/verify/{token}";
         var v = NormalizeVariant(variant);
         var templates = lab.ReportTemplates;
-        var tpl = await _db.ReportTemplates.AsNoTracking().FirstOrDefaultAsync(x => x.Variant == v && x.IsActive && x.RecordState != RecordStates.Deleted);
+        // FR-TL-020: бланк у вказаній версії шаблону (відтворення архівної копії) або в активній версії варіанта
+        var tpl = templateId != null
+            ? await _db.ReportTemplates.AsNoTracking().FirstOrDefaultAsync(x => x.Id == templateId) ?? throw NotFoundException.For("Версія шаблону бланка", templateId)
+            : await _db.ReportTemplates.AsNoTracking().FirstOrDefaultAsync(x => x.Variant == v && x.IsActive && x.RecordState != RecordStates.Deleted);
         if (templates.TryGetValue(v, out var enabled) && !enabled) throw new ConflictException($"Шаблон бланка «{v}» вимкнено в налаштуваннях лабораторії");
         var allVerified = order.Tests.Where(t => t.Status != OrderTestStatuses.Rejected).All(t => OrderTestStatuses.VerifiedAny.Contains(t.Status));
         var isPreliminary = v == "preliminary" || !allVerified || order.Status != OrderStatuses.Released;
@@ -288,9 +291,9 @@ public sealed class ReportService
     private static string? ShownUnit(ReportModel m, LabOrderTest t, LabTestResult? r) => r != null && m.Converted.TryGetValue(t.Id, out var c) ? c.Unit : r?.Unit ?? t.Test?.Unit;
     private static string? ShownRef(ReportModel m, LabOrderTest t, LabTestResult? r) => r != null && m.Converted.TryGetValue(t.Id, out var c) ? c.Reference : r?.ReferenceDisplay;
 
-    public async Task<string> HtmlAsync(string orderId, string? host, string? variant = null, string? lang = null, string? units = null, bool includeConfidential = false)
+    public async Task<string> HtmlAsync(string orderId, string? host, string? variant = null, string? lang = null, string? units = null, bool includeConfidential = false, string? templateId = null)
     {
-        var m = await BuildModelAsync(orderId, host, variant, lang, units: units, includeConfidential: includeConfidential);
+        var m = await BuildModelAsync(orderId, host, variant, lang, units: units, includeConfidential: includeConfidential, templateId: templateId);
         return RenderHtml(m);
     }
 
@@ -376,9 +379,9 @@ public sealed class ReportService
     }
 
     /// <summary>PDF через QuestPDF (шрифт Lato з кирилицею вбудований у бібліотеку). Повертає null, якщо генерація недоступна.</summary>
-    public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null, string? pageSize = null, string? lang = null, string? units = null, bool includeConfidential = false)
+    public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null, string? pageSize = null, string? lang = null, string? units = null, bool includeConfidential = false, string? templateId = null, bool confidentialAuthorized = false)
     {
-        var m = await BuildModelAsync(orderId, host, variant, lang, units: units, includeConfidential: includeConfidential);
+        var m = await BuildModelAsync(orderId, host, variant, lang, units: units, includeConfidential: includeConfidential, templateId: templateId, confidentialAuthorized: confidentialAuthorized);
         return RenderPdf(m, pageSize);
     }
 
@@ -386,30 +389,35 @@ public sealed class ReportService
     {
         try
         {
-            var L1 = m.Lang == "both" ? "en" : m.Lang;
-            var isA5 = (pageSize ?? "").Trim().Equals("A5", StringComparison.OrdinalIgnoreCase)
-                       || (m.Templates.TryGetValue("pageSizeA5", out var a5) && a5);
-
-            var doc = Document.Create(container =>
-            {
-                container.Page(page =>
-                {
-                    page.Size(isA5 ? PageSizes.A5 : PageSizes.A4);
-                    page.Margin(isA5 ? 10 : 15, Unit.Millimetre);
-                    page.DefaultTextStyle(x => x.FontSize(isA5 ? 8f : 9.5f).FontFamily("Lato"));
-                    if (m.IsPreliminary) page.Background().AlignCenter().AlignMiddle().Rotate(-25).Text(Tx(L1, "prelimWm")).FontSize(isA5 ? 54 : 72).Bold().FontColor("#F5D0D0");
-                    page.Header().Element(c => ComposeHeader(c, m));
-                    page.Content().Element(c => ComposeContent(c, m));
-                    page.Footer().AlignCenter().Text(t => { t.Span(Tx(L1, "page") + " "); t.CurrentPageNumber(); t.Span(" " + Tx(L1, "of") + " "); t.TotalPages(); });
-                });
-            });
-            return doc.GeneratePdf();
+            return BuildDocument(m, pageSize).GeneratePdf();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Генерація PDF недоступна (QuestPDF/Skia)");
             return null;
         }
+    }
+
+    /// <summary>Документ QuestPDF бланка: з нього формуються PDF і растрові формати (JPEG/PNG, FR-TND-008).</summary>
+    private static Document BuildDocument(ReportModel m, string? pageSize = null)
+    {
+        var L1 = m.Lang == "both" ? "en" : m.Lang;
+        var isA5 = (pageSize ?? "").Trim().Equals("A5", StringComparison.OrdinalIgnoreCase)
+                   || (m.Templates.TryGetValue("pageSizeA5", out var a5) && a5);
+
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(isA5 ? PageSizes.A5 : PageSizes.A4);
+                page.Margin(isA5 ? 10 : 15, Unit.Millimetre);
+                page.DefaultTextStyle(x => x.FontSize(isA5 ? 8f : 9.5f).FontFamily("Lato"));
+                if (m.IsPreliminary) page.Background().AlignCenter().AlignMiddle().Rotate(-25).Text(Tx(L1, "prelimWm")).FontSize(isA5 ? 54 : 72).Bold().FontColor("#F5D0D0");
+                page.Header().Element(c => ComposeHeader(c, m));
+                page.Content().Element(c => ComposeContent(c, m));
+                page.Footer().AlignCenter().Text(t => { t.Span(Tx(L1, "page") + " "); t.CurrentPageNumber(); t.Span(" " + Tx(L1, "of") + " "); t.TotalPages(); });
+            });
+        });
     }
 
     public async Task<string> ReferralHtmlAsync(string orderId, string? host)
@@ -748,7 +756,8 @@ public sealed class ReportService
         {
             OrderId = orderId, VersionNo = version, Kind = version == 1 ? "ISSUED" : "AMENDED", Language = m.Lang, Variant = "final",
             AmendsVersionNo = version > 1 ? version - 1 : null, AmendReason = version > 1 ? reason!.Trim() : null,
-            Html = html, Pdf = pdf, ContentHash = Sha256(pdf ?? Encoding.UTF8.GetBytes(html)), IssuedById = _current.EmployeeId
+            Html = html, Pdf = pdf, ContentHash = Sha256(pdf ?? Encoding.UTF8.GetBytes(html)), IssuedById = _current.EmployeeId,
+            TemplateId = m.Tpl?.Id, TemplateVersion = m.Tpl?.Version
         };
         _db.ReportArchive.Add(entry);
         _audit.Log(version == 1 ? "ARCHIVE_REPORT" : "ARCHIVE_REPORT_AMENDED", "lab_report_archive", entry.Id, null, new { orderId, version, entry.ContentHash, entry.Kind }, entry.AmendReason);
@@ -759,13 +768,13 @@ public sealed class ReportService
     public async Task<List<object>> ArchiveListAsync(string orderId)
     {
         var items = await _db.ReportArchive.AsNoTracking().Where(a => a.OrderId == orderId).OrderBy(a => a.VersionNo)
-            .Select(a => new { a.Id, a.VersionNo, a.Kind, a.Language, a.Variant, a.AmendsVersionNo, a.AmendReason, a.ContentHash, HasPdf = a.Pdf != null, a.CreatedOn, a.IssuedById, a.DuplicatesPrinted }).ToListAsync();
+            .Select(a => new { a.Id, a.VersionNo, a.Kind, a.Language, a.Variant, a.AmendsVersionNo, a.AmendReason, a.ContentHash, HasPdf = a.Pdf != null, a.CreatedOn, a.IssuedById, a.DuplicatesPrinted, a.TemplateId, a.TemplateVersion }).ToListAsync();
         var emp = await _db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
         var max = items.Count == 0 ? 0 : items.Max(x => x.VersionNo);
         return items.Select(a => (object)new
         {
             a.Id, a.VersionNo, a.Kind, a.Language, a.Variant, a.AmendsVersionNo, a.AmendReason, a.ContentHash, hasPdf = a.HasPdf, issuedAt = a.CreatedOn,
-            issuedBy = a.IssuedById != null && emp.TryGetValue(a.IssuedById, out var n) ? n : null, a.DuplicatesPrinted, isCurrent = a.VersionNo == max
+            issuedBy = a.IssuedById != null && emp.TryGetValue(a.IssuedById, out var n) ? n : null, a.DuplicatesPrinted, isCurrent = a.VersionNo == max, a.TemplateId, a.TemplateVersion
         }).ToList();
     }
 

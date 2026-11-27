@@ -121,6 +121,8 @@ export default {
             { name: 'micro-tools', label: 'Мікробіологія: правила й статистика', icon: 'fas fa-chart-bar', to: { name: 'lab-micro-tools' } },
             { name: 'tat', label: 'Аналітика TAT', icon: 'fas fa-chart-pie', to: { name: 'lab-analytics-tat' } },
             { name: 'reports', label: 'Звіти лабораторії', icon: 'fas fa-file-alt', to: { name: 'lab-reports' } },
+            { name: 'report-tools', label: 'Видача й автоматизація звітів', icon: 'fas fa-paper-plane', to: { name: 'lab-report-tools' } },
+            { name: 'documents', label: 'Документи лабораторії', icon: 'fas fa-file-word', to: { name: 'lab-documents' } },
             { name: 'blood-group-journal', label: 'Журнал групи крові і резус', icon: 'fas fa-tint', to: { name: 'lab-blood-group-journal' } },
             { name: 'ehealth', label: 'Відправка в ЄСОЗ', icon: 'fas fa-cloud-upload-alt', to: { name: 'lab-ehealth' } },
             { name: 'notifications', label: 'Сповіщення', icon: 'fas fa-bell', to: { name: 'lab-notifications' } }

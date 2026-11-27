@@ -313,6 +313,15 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabAssayProtocol> AssayProtocols => Set<LabAssayProtocol>();
     public DbSet<LabPlateRun> PlateRuns => Set<LabPlateRun>();
     public DbSet<LabPlateWell> PlateWells => Set<LabPlateWell>();
+    // --- звіти й документи (пакет 3.4): пакетна видача й доставка бланків, конструктор звітів, розсилки, етикетки, документи ---
+    public DbSet<LabReportDelivery> ReportDeliveries => Set<LabReportDelivery>();
+    public DbSet<LabReportDeliverySetting> ReportDeliverySettings => Set<LabReportDeliverySetting>();
+    public DbSet<LabReportHandoverAct> ReportHandoverActs => Set<LabReportHandoverAct>();
+    public DbSet<LabReportDefinition> ReportDefinitions => Set<LabReportDefinition>();
+    public DbSet<LabReportSchedule> ReportSchedules => Set<LabReportSchedule>();
+    public DbSet<LabLabelTemplate> LabelTemplates => Set<LabLabelTemplate>();
+    public DbSet<LabDocument> Documents => Set<LabDocument>();
+    public DbSet<LabDocumentVersion> DocumentVersions => Set<LabDocumentVersion>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -383,6 +392,15 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabAssayProtocol>().HasIndex(x => x.Code);
         mb.Entity<LabPlateRun>().HasIndex(x => x.Number);
         mb.Entity<LabPlateWell>().HasIndex(x => new { x.RunId, x.Well });
+        // звіти й документи: доставка за замовленням/каналом і чергою повторів; налаштування — одне на контрагента; номер акта унікальний
+        mb.Entity<LabReportDelivery>().HasIndex(d => new { d.OrderId, d.Channel });
+        mb.Entity<LabReportDelivery>().HasIndex(d => new { d.Status, d.NextAttemptAt });
+        mb.Entity<LabReportDeliverySetting>().HasIndex(d => new { d.TargetType, d.TargetId }).IsUnique();
+        mb.Entity<LabReportHandoverAct>().HasIndex(a => a.Number).IsUnique();
+        mb.Entity<LabReportSchedule>().HasIndex(r => r.NextRunAt);
+        mb.Entity<LabLabelTemplate>().HasIndex(t => t.DivisionId);
+        mb.Entity<LabDocument>().HasIndex(d => d.Category);
+        mb.Entity<LabDocumentVersion>().HasIndex(v => new { v.DocumentId, v.VersionNo }).IsUnique();
         // нові обов'язкові колонки існуючих таблиць мікробіології (пакет 3.3): значення для наявних рядків — у БД
         mb.Entity<LabCultureOrder>().Property(c => c.HospitalAcquiredAuto).HasDefaultValue(true).HasSentinel(true);
         mb.Entity<LabSusceptibilityResult>().Property(s => s.IsAtu).HasDefaultValue(false);

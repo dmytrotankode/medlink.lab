@@ -55,6 +55,9 @@ export const ROUTE_OPERATIONS = {
   'lab-work': 'ReportsRead',
   'lab-notifications': 'NotificationsRead',
   'lab-reports': 'ReportsRead',
+  // Звіти й документи (пакет 3.4)
+  'lab-report-tools': ['ReportBatchIssue', 'ReportDeliverySettings', 'ReportSchedules', 'LabelTemplates', 'ReportsRead'],
+  'lab-documents': ['DocumentsEdit', 'ReportTemplatesRead'],
   'lab-conclusion-templates': 'ConclusionTemplatesRead',
   'lab-finance': ['PreauthRead', 'CashRead', 'FinanceReportsRead', 'PerformerSettlementsRead'],
   'lab-courier-routes': ['PreanalyticsRead', 'CourierCheckpointScan', 'ManifestRouteAssign'],

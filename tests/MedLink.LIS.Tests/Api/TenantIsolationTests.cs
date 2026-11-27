@@ -184,6 +184,13 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "POST api/v1/lab/pathology/incoming/{id}/query-answer", "GET api/v1/lab/pathology/cases/{id}/labels.pdf", "GET api/v1/lab/pathology/reagent-lots", "POST api/v1/lab/pathology/slides/{id}/reagent",
         "GET api/v1/lab/pathology/archive/tasks", "POST api/v1/lab/pathology/archive/tasks/{id}/close", "PUT api/v1/lab/pathology/icdo", "DELETE api/v1/lab/pathology/icdo/{axis}/{code}",
         "POST api/v1/lab/pathology/slides/{id}/wsi/image", "GET api/v1/lab/pathology/slides/{id}/wsi/image", "DELETE api/v1/lab/pathology/slides/{id}/wsi/image",
+        // Звіти й документи (пакет 3.4): пакетна видача, доставка, конструктор, розклад, етикетки, документи, вивантаження пацієнта, філії.
+        "GET api/v1/lab/report-batch/candidates", "POST api/v1/lab/report-batch/print", "GET api/v1/lab/report-deliveries", "GET api/v1/lab/report-delivery-settings", "POST api/v1/lab/report-delivery-settings", "PUT api/v1/lab/report-delivery-settings/{id}", "DELETE api/v1/lab/report-delivery-settings/{id}", "POST api/v1/lab/report-deliveries/run", "POST api/v1/lab/report-handover-acts", "GET api/v1/lab/report-handover-acts", "GET api/v1/lab/report-handover-acts/{id}/pdf", "GET api/v1/lab/orders/{id}/print-log",
+        "GET api/v1/lab/report-designer/datasets", "GET api/v1/lab/report-designer/reports", "GET api/v1/lab/report-designer/reports/{id}", "POST api/v1/lab/report-designer/reports", "PUT api/v1/lab/report-designer/reports/{id}", "DELETE api/v1/lab/report-designer/reports/{id}", "GET api/v1/lab/report-designer/reports/{id}/run", "POST api/v1/lab/report-designer/reports/{id}/run",
+        "GET api/v1/lab/report-schedules", "POST api/v1/lab/report-schedules", "PUT api/v1/lab/report-schedules/{id}", "DELETE api/v1/lab/report-schedules/{id}", "POST api/v1/lab/report-schedules/{id}/run", "GET api/v1/lab/report-schedules/{id}/preview",
+        "GET api/v1/lab/label-templates/fields", "GET api/v1/lab/label-templates", "GET api/v1/lab/label-templates/{id}", "POST api/v1/lab/label-templates", "PUT api/v1/lab/label-templates/{id}", "DELETE api/v1/lab/label-templates/{id}", "GET api/v1/lab/label-templates/{id}/preview.pdf", "POST api/v1/lab/label-templates/preview.pdf", "POST api/v1/lab/label-templates/preview.code",
+        "GET api/v1/lab/documents", "POST api/v1/lab/documents", "GET api/v1/lab/documents/{id}/editor", "PUT api/v1/lab/documents/{id}", "GET api/v1/lab/documents/{id}/versions", "POST api/v1/lab/documents/{id}/versions/{version:int}/restore", "GET api/v1/lab/documents/{id}/file", "DELETE api/v1/lab/documents/{id}",
+        "GET api/v1/lab/patients/{id}/export", "GET api/v1/lab/report-templates/{id}/history", "GET api/v1/lab/orders/{id}/report/file", "GET api/v1/lab/analytics/branches",
         "GET api/v1/guide/apps/{appCode}/catalog", "GET api/v1/guide/scenarios/{id}/play", "GET api/v1/guide/media/{id}", "GET api/v1/guide/presentations", "GET api/v1/guide/presentations/{code}/{kind}",
         "POST api/v1/guide/progress", "GET api/v1/guide/progress/me", "POST api/v1/guide/anchor-reports", "POST api/v1/guide/apps", "GET api/v1/guide/apps/{appCode}/tree",
         "POST api/v1/guide/folders", "PUT api/v1/guide/folders/{id}", "DELETE api/v1/guide/folders/{id}", "POST api/v1/guide/folders/{id}/move",
@@ -320,6 +327,13 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["expert-rules/{id}"] = "SELECT id FROM lab_micro_expert_rule WHERE tenant_id = @a",
         ["code-maps/{id}"] = "SELECT id FROM lab_micro_code_map WHERE tenant_id = @a",
         ["instrument-profiles/{id}"] = "SELECT id FROM lab_micro_instrument_profile WHERE tenant_id = @a",
+        ["report-delivery-settings/{id}"] = "SELECT id FROM lab_report_delivery_setting WHERE tenant_id = @a",
+        ["report-handover-acts/{id}"] = "SELECT id FROM lab_report_handover_act WHERE tenant_id = @a",
+        ["report-designer/reports/{id}"] = "SELECT id FROM lab_report_definition WHERE tenant_id = @a",
+        ["report-schedules/{id}"] = "SELECT id FROM lab_report_schedule WHERE tenant_id = @a",
+        ["label-templates/{id}"] = "SELECT id FROM lab_label_template WHERE tenant_id = @a",
+        ["documents/{id}"] = "SELECT id FROM lab_document WHERE tenant_id = @a",
+        ["versions/{version:int}"] = "SELECT version_no::text FROM lab_document_version WHERE tenant_id = @a",
         ["plate-assays/protocols/{id}"] = "SELECT id FROM lab_assay_protocol WHERE tenant_id = @a",
         ["plate-assays/runs/{id}"] = "SELECT id FROM lab_plate_run WHERE tenant_id = @a",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
@@ -776,6 +790,17 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 var protocol = new LabAssayProtocol { Code = "ISO-PCR", Name = "Протокол ізоляції" };
                 db.AssayProtocols.Add(protocol);
                 db.PlateRuns.Add(new LabPlateRun { Number = "PCR-ISO-1", ProtocolId = protocol.Id });
+            }
+            if (!await db.ReportDeliverySettings.AnyAsync()) db.ReportDeliverySettings.Add(new LabReportDeliverySetting { TargetType = "CLIENT", TargetId = "ISO-CLIENT", Channel = ReportDeliveryChannels.Portal });
+            if (!await db.ReportHandoverActs.AnyAsync()) db.ReportHandoverActs.Add(new LabReportHandoverAct { Number = "ISO-ACT-1", RecipientName = "Ізоляція, одержувач", OrdersCount = 0, Sha256 = new string('a', 64), Pdf = Encoding.ASCII.GetBytes("%PDF-1.4") });
+            if (!await db.ReportDefinitions.AnyAsync()) db.ReportDefinitions.Add(new LabReportDefinition { Name = "Ізоляція, звіт", Dataset = "tests" });
+            if (!await db.ReportSchedules.AnyAsync()) db.ReportSchedules.Add(new LabReportSchedule { Name = "Ізоляція, розклад", ReportType = "tat" });
+            if (!await db.LabelTemplates.AnyAsync()) db.LabelTemplates.Add(new LabLabelTemplate { Name = "Ізоляція, етикетка" });
+            if (!await db.Documents.AnyAsync())
+            {
+                var document = new LabDocument { Name = "Ізоляція, документ", Kind = "DOCX", Category = "OTHER" };
+                db.Documents.Add(document);
+                db.DocumentVersions.Add(new LabDocumentVersion { DocumentId = document.Id, VersionNo = 1, Content = new byte[] { 1, 2, 3 }, Sha256 = new string('b', 64), SizeBytes = 3 });
             }
             await db.SaveChangesAsync();
         });

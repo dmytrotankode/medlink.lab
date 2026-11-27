@@ -150,6 +150,14 @@ builder.Services.AddScoped<MicrobiologyExtService>(); // WHONET, експерт�
 builder.Services.AddScoped<BacteriologyStatsService>(); // статистика бактеріологічних результатів (FR-TND-019)
 builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
 builder.Services.AddScoped<PlateAssayService>(); // ПЛР/ІФА: протоколи, серії, інтерпретація (FR-TL-031/032)
+builder.Services.AddScoped<ReportBatchService>(); // пакетний друк бланків, журнал доставки, автовідправка, акти передачі (FR-GAP-070.x)
+builder.Services.AddScoped<ReportDesignerService>(); // конструктор звітів (FR-TL-019)
+builder.Services.AddScoped<ReportScheduleService>(); // збережені варіанти й розсилка звітів за розкладом (FR-RPT-014)
+builder.Services.AddScoped<LabelTemplateService>(); // конфігуратор етикеток (FR-TL-021)
+builder.Services.AddScoped<DocumentStoreService>(); // редактор документів DOCX/RTF/XLSX з версіями (FR-TND-009)
+builder.Services.AddScoped<PatientExportService>(); // вивантаження даних пацієнта (FR-GAP-073)
+builder.Services.AddSingleton<ReportMailer>();
+builder.Services.AddHostedService<ReportsWaveWorker>(); // автовідправка бланків і розсилка звітів за розкладом — по кожній організації окремо
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();

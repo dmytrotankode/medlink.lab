@@ -164,16 +164,18 @@ public sealed class AnalyticsService
 
     /// <summary>
     /// FR-TND-019: статистика патологічних результатів — частка відхилень і критичних значень за показником, підрозділом або днем;
-    /// groupBy=test|section|day|method. Лише результати з числовим або текстовим значенням за період.
+    /// groupBy=test|section|day|method|payer (контрагент/платник направлення). Лише результати з числовим або текстовим значенням за період.
     /// </summary>
     public async Task<object> AbnormalStatsAsync(DateTime? from, DateTime? to, string groupBy)
     {
         var f = from ?? DateTime.UtcNow.AddDays(-30); var t = to ?? DateTime.UtcNow;
         if (to.HasValue && t.TimeOfDay == TimeSpan.Zero) t = t.Date.AddDays(1).AddTicks(-1);
-        var tests = await _db.OrderTests.AsNoTracking().Include(x => x.Result).Include(x => x.Test).ThenInclude(d => d!.LabSection)
+        var tests = await _db.OrderTests.AsNoTracking().Include(x => x.Result).Include(x => x.Test).ThenInclude(d => d!.LabSection).Include(x => x.Order)
             .Where(x => x.Result != null && x.Result.EnteredAt >= f && x.Result.EnteredAt <= t && x.Status != OrderTestStatuses.Rejected && x.RecordState != RecordStates.Deleted).ToListAsync();
+        var payers = groupBy.Equals("payer", StringComparison.OrdinalIgnoreCase) ? await _db.Payers.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name) : new Dictionary<string, string>();
         string Key(LabOrderTest x) => groupBy.ToLowerInvariant() switch
         {
+            "payer" => x.Order?.PayerId != null && payers.TryGetValue(x.Order.PayerId, out var pn) ? pn : "Без контрагента (пацієнти)",
             "section" => x.Test?.LabSection?.Name ?? "Без підрозділу",
             "day" => x.Result!.EnteredAt.ToString("yyyy-MM-dd"),
             "method" => x.Result!.MethodCode ?? x.Test?.MethodCode ?? "Не вказано",
@@ -187,6 +189,47 @@ public sealed class AnalyticsService
             abnormalPct = Math.Round(g.Count(x => Abn(x.Result!.Flag)) * 100.0 / g.Count(), 1), criticalPct = Math.Round(g.Count(x => Crit(x.Result!.Flag)) * 100.0 / g.Count(), 1)
         }).OrderByDescending(r => r.abnormal).ThenBy(r => r.key).ToList();
         return new { from = f, to = t, groupBy, total = tests.Count, abnormal = rows.Sum(r => r.abnormal), critical = rows.Sum(r => r.critical), items = rows };
+    }
+
+    /// <summary>
+    /// Зведення по філіях/відділеннях організації (FR-GAP-075): кожна філія — відділення (tn_division) тієї ж організації; дані інших організацій
+    /// недоступні за RLS, а обмеження відділень профілю працюють через фільтр замовлень. Рядки: замовлення, показники, результати, видані, CITO, виторг.
+    /// </summary>
+    public async Task<object> BranchesAsync(DateTime? from, DateTime? to)
+    {
+        var f = from ?? DateTime.UtcNow.AddDays(-30); var t = to ?? DateTime.UtcNow;
+        if (to.HasValue && t.TimeOfDay == TimeSpan.Zero) t = t.Date.AddDays(1).AddTicks(-1);
+        var divisions = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Id, d => new { d.Name, d.Code, d.IsActive });
+        var orders = await _db.Orders.AsNoTracking().Where(o => o.OrderDatetime >= f && o.OrderDatetime <= t && o.Status != OrderStatuses.Cancelled)
+            .Select(o => new { o.Id, o.DepartmentId, o.IsUrgentCito, o.TotalPrice, o.ReleasedAt }).ToListAsync();
+        var orderIds = orders.Select(o => o.Id).ToList();
+        var tests = (await _db.OrderTests.AsNoTracking().Where(x => orderIds.Contains(x.OrderId)).Select(x => new { x.OrderId, HasResult = x.Result != null }).ToListAsync())
+            .GroupBy(x => x.OrderId).ToDictionary(g => g.Key, g => new { Count = g.Count(), Resulted = g.Count(x => x.HasResult) });
+        var rows = orders.GroupBy(o => o.DepartmentId ?? "").Select(g =>
+        {
+            divisions.TryGetValue(g.Key, out var d);
+            return new
+            {
+                divisionId = g.Key == "" ? null : g.Key,
+                name = d?.Name ?? "Без відділення",
+                code = d?.Code,
+                orders = g.Count(),
+                tests = g.Sum(o => tests.TryGetValue(o.Id, out var x) ? x.Count : 0),
+                resulted = g.Sum(o => tests.TryGetValue(o.Id, out var x) ? x.Resulted : 0),
+                released = g.Count(o => o.ReleasedAt != null),
+                cito = g.Count(o => o.IsUrgentCito),
+                revenue = g.Sum(o => o.TotalPrice)
+            };
+        }).OrderByDescending(r => r.orders).ToList();
+        // відділення без замовлень за період теж показуємо (нулі) — щоб бачити всі філії організації
+        var withZero = rows.Concat(divisions.Where(d => d.Value.IsActive && rows.All(r => r.divisionId != d.Key))
+            .Select(d => new { divisionId = (string?)d.Key, name = d.Value.Name, code = (string?)d.Value.Code, orders = 0, tests = 0, resulted = 0, released = 0, cito = 0, revenue = 0m })).ToList();
+        return new
+        {
+            from = f, to = t,
+            rows = withZero,
+            totals = new { orders = rows.Sum(r => r.orders), tests = rows.Sum(r => r.tests), resulted = rows.Sum(r => r.resulted), released = rows.Sum(r => r.released), cito = rows.Sum(r => r.cito), revenue = rows.Sum(r => r.revenue) }
+        };
     }
 
     public async Task<object> VolumeAsync(DateTime? from, DateTime? to, string groupBy)

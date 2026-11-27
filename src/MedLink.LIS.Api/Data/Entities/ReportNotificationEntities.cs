@@ -32,6 +32,9 @@ public class LabReportArchive : TenantEntity
     public byte[]? Pdf { get; set; }
     [MaxLength(64)] public string? IssuedById { get; set; }
     public int DuplicatesPrinted { get; set; }
+    /// <summary>FR-TL-020: версія шаблону бланка (lab_report_template), за якою сформовано копію; використана версія незмінна.</summary>
+    [MaxLength(64)] public string? TemplateId { get; set; }
+    public int? TemplateVersion { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
 }

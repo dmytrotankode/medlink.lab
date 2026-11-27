@@ -69,6 +69,8 @@ export default [
       lab('plate-assays', 'lab-plate-assays', 'ПЛР та ІФА', () => import('pages/laboratory/plate/PlateAssayPage.vue')),
       lab('microbiology/:id', 'lab-culture-card', 'Картка посіву', () => import('pages/laboratory/microbiology/CultureCard.vue'), { props: true }),
       lab('analytics-tat', 'lab-analytics-tat', 'Аналітика TAT', () => import('pages/laboratory/LabAnalyticsTat.vue')),
+      lab('report-tools', 'lab-report-tools', 'Видача й автоматизація звітів', () => import('pages/laboratory/reports/ReportToolsPage.vue')),
+      lab('documents', 'lab-documents', 'Документи лабораторії', () => import('pages/laboratory/reports/DocumentsPage.vue')),
       lab('finance', 'lab-finance', 'Фінанси і взаєморозрахунки', () => import('pages/laboratory/finance/FinancePage.vue')),
 
       // ----- Довідники -----

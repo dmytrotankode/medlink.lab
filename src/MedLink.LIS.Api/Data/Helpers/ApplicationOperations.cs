@@ -875,6 +875,27 @@ public static class ApplicationOperations
     [Display(Name = "ПЛР/ІФА: серії", Description = "Імпорт файлу ампліфікатора / рідера, розрахунок серії і перенесення результатів")]
     public static readonly string PlateAssayRun = "ПЛР/ІФА: серії";
 
+    [Display(Name = "Видача бланків пакетом", Description = "Друк бланків пакетом за пунктом, лікарем, організацією; акти передачі бланків; журнал доставки")]
+    public static readonly string ReportBatchIssue = "Видача бланків пакетом";
+
+    [Display(Name = "Автоматична відправка бланків: налаштування", Description = "Канал, режим і формат автоматичної відправки бланків замовнику; ручний запуск проходу")]
+    public static readonly string ReportDeliverySettings = "Автоматична відправка бланків: налаштування";
+
+    [Display(Name = "Конструктор звітів", Description = "Створення й зміна звітів конструктора (набір даних, колонки, фільтри, групування, ролі)")]
+    public static readonly string ReportDesigner = "Конструктор звітів";
+
+    [Display(Name = "Збережені звіти й розсилка за розкладом", Description = "Збереження варіантів параметрів звітів і розсилка звіту на e-mail за розкладом")]
+    public static readonly string ReportSchedules = "Збережені звіти й розсилка за розкладом";
+
+    [Display(Name = "Шаблони етикеток", Description = "Конфігуратор етикеток: розмір, поля, штрихкод, прив'язка до пункту забору і принтера")]
+    public static readonly string LabelTemplates = "Шаблони етикеток";
+
+    [Display(Name = "Редактор документів", Description = "Створення й редагування документів лабораторії (шаблони бланків, СОП, акти) у вбудованому редакторі DOCX/RTF/XLSX")]
+    public static readonly string DocumentsEdit = "Редактор документів";
+
+    [Display(Name = "Експорт усіх даних пацієнта", Description = "Вивантаження всіх даних пацієнта в машиночитному форматі (портативність, FR-GAP-073)")]
+    public static readonly string PatientDataExport = "Експорт усіх даних пацієнта";
+
     [Display(Name = "Перегляд дублікатів пацієнтів", Description = "Перегляд дублікатів пацієнтів")]
     public static readonly string PatientDuplicatesRead = "Перегляд дублікатів пацієнтів";
 

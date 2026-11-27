@@ -25,6 +25,8 @@ public sealed class LabelDto
     public DateTime? CollectedAt { get; set; }
     public string? Symbology { get; set; }
     public List<string> TestCodes { get; set; } = new();
+    /// <summary>CITO: термінове замовлення (позначка на етикетці, FR-TL-021).</summary>
+    public bool IsCito { get; set; }
 }
 
 public sealed class SampleService
@@ -304,7 +306,8 @@ public sealed class SampleService
             ReferralNumber = referralNumber,
             CollectedAt = sample.CollectedAt,
             Symbology = sym,
-            TestCodes = sample.Order?.Tests.Where(t => t.SampleId == sample.Id).Select(t => t.TestCode).ToList() ?? new()
+            TestCodes = sample.Order?.Tests.Where(t => t.SampleId == sample.Id).Select(t => t.TestCode).ToList() ?? new(),
+            IsCito = sample.Order?.IsUrgentCito ?? false
         };
     }
 

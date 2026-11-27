@@ -987,6 +987,46 @@ CREATE TABLE IF NOT EXISTS lab_dispatch_settings (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_dispatch_settings_tenant_id ON lab_dispatch_settings (tenant_id);
 
+-- [ЛІС] lab_document (LabDocument)
+CREATE TABLE IF NOT EXISTS lab_document (
+    id uuid NOT NULL,
+    category varchar(16) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    current_version integer NOT NULL,
+    description varchar(1024),
+    kind varchar(8) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    owner_id uuid,
+    record_state integer NOT NULL DEFAULT 2,
+    roles varchar(512),
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_document PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_document_tenant_id_category ON lab_document (tenant_id, category);
+
+-- [ЛІС] lab_document_version (LabDocumentVersion)
+CREATE TABLE IF NOT EXISTS lab_document_version (
+    id uuid NOT NULL,
+    comment varchar(512),
+    content bytea NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    document_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    saved_by_id uuid,
+    sha256 varchar(64) NOT NULL,
+    size_bytes bigint NOT NULL,
+    tenant_id uuid NOT NULL,
+    version_no integer NOT NULL,
+    CONSTRAINT pk_lab_document_version PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_document_version_tenant_id_document_id_version_no ON lab_document_version (tenant_id, document_id, version_no);
+
 -- [ЛІС] lab_ehealth_exchange_log (LabEhealthExchangeLog)
 CREATE TABLE IF NOT EXISTS lab_ehealth_exchange_log (
     id uuid NOT NULL,
@@ -1703,6 +1743,29 @@ CREATE TABLE IF NOT EXISTS lab_isolate (
 CREATE INDEX IF NOT EXISTS ix_lab_isolate_culture_order_id ON lab_isolate (culture_order_id);
 CREATE INDEX IF NOT EXISTS ix_lab_isolate_organism_id ON lab_isolate (organism_id);
 CREATE INDEX IF NOT EXISTS ix_lab_isolate_tenant_id ON lab_isolate (tenant_id);
+
+-- [ЛІС] lab_label_template (LabLabelTemplate)
+CREATE TABLE IF NOT EXISTS lab_label_template (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    division_id uuid,
+    dpi integer NOT NULL,
+    fields_json text NOT NULL,
+    height_mm double precision NOT NULL,
+    is_active boolean NOT NULL,
+    is_default boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(128) NOT NULL,
+    printer_language varchar(8) NOT NULL,
+    printer_name varchar(128),
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    width_mm double precision NOT NULL,
+    CONSTRAINT pk_lab_label_template PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_label_template_tenant_id_division_id ON lab_label_template (tenant_id, division_id);
 
 -- [ЛІС] lab_method_type (LabMethodType)
 CREATE TABLE IF NOT EXISTS lab_method_type (
@@ -3856,6 +3919,8 @@ CREATE TABLE IF NOT EXISTS lab_report_archive (
     order_id uuid NOT NULL,
     pdf bytea,
     record_state integer NOT NULL DEFAULT 2,
+    template_id uuid,
+    template_version integer,
     tenant_id uuid NOT NULL,
     variant varchar(16) NOT NULL,
     version_no integer NOT NULL,
@@ -3889,6 +3954,99 @@ CREATE INDEX IF NOT EXISTS ix_lab_report_conclusion_tenant_id_interpreter_employ
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_report_conclusion_tenant_id_order_id ON lab_report_conclusion (tenant_id, order_id);
 CREATE INDEX IF NOT EXISTS ix_lab_report_conclusion_tenant_id_performer_employee_id ON lab_report_conclusion (tenant_id, performer_employee_id);
 
+-- [ЛІС] lab_report_definition (LabReportDefinition)
+CREATE TABLE IF NOT EXISTS lab_report_definition (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    dataset varchar(32) NOT NULL,
+    definition_json text NOT NULL,
+    description varchar(1024),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    owner_id uuid,
+    record_state integer NOT NULL DEFAULT 2,
+    roles varchar(512),
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_report_definition PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_report_definition_tenant_id ON lab_report_definition (tenant_id);
+
+-- [ЛІС] lab_report_delivery (LabReportDelivery)
+CREATE TABLE IF NOT EXISTS lab_report_delivery (
+    id uuid NOT NULL,
+    attempts integer NOT NULL,
+    batch_id uuid,
+    by_employee_id uuid,
+    channel varchar(16) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    last_error varchar(1024),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    next_attempt_at timestamp without time zone,
+    order_id uuid NOT NULL,
+    recipient_masked varchar(128),
+    record_state integer NOT NULL DEFAULT 2,
+    sent_at timestamp without time zone,
+    setting_id uuid,
+    status varchar(16) NOT NULL,
+    target_id uuid,
+    target_type varchar(16),
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_report_delivery PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_report_delivery_tenant_id_order_id_channel ON lab_report_delivery (tenant_id, order_id, channel);
+CREATE INDEX IF NOT EXISTS ix_lab_report_delivery_tenant_id_status_next_attempt_at ON lab_report_delivery (tenant_id, status, next_attempt_at);
+
+-- [ЛІС] lab_report_delivery_setting (LabReportDeliverySetting)
+CREATE TABLE IF NOT EXISTS lab_report_delivery_setting (
+    id uuid NOT NULL,
+    at_time varchar(8),
+    channel varchar(16) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    email varchar(256),
+    every_hours integer NOT NULL,
+    format varchar(16) NOT NULL,
+    is_active boolean NOT NULL,
+    last_run_at timestamp without time zone,
+    mode varchar(16) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    target_id uuid NOT NULL,
+    target_type varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    webhook_url varchar(512),
+    CONSTRAINT pk_lab_report_delivery_setting PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_report_delivery_setting_tenant_id_target_type_target_id ON lab_report_delivery_setting (tenant_id, target_type, target_id);
+
+-- [ЛІС] lab_report_handover_act (LabReportHandoverAct)
+CREATE TABLE IF NOT EXISTS lab_report_handover_act (
+    id uuid NOT NULL,
+    act_date timestamp without time zone NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    handed_by_id uuid,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    number varchar(32) NOT NULL,
+    order_ids_json text NOT NULL,
+    orders_count integer NOT NULL,
+    payer_id uuid,
+    pdf bytea,
+    recipient_name varchar(256) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    sha256 varchar(64) NOT NULL,
+    sheets integer NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_report_handover_act PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_report_handover_act_tenant_id_number ON lab_report_handover_act (tenant_id, number);
+
 -- [ЛІС] lab_report_run (LabReportRun)
 CREATE TABLE IF NOT EXISTS lab_report_run (
     id uuid NOT NULL,
@@ -3909,6 +4067,33 @@ CREATE TABLE IF NOT EXISTS lab_report_run (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_report_run_patient_id ON lab_report_run (patient_id);
 CREATE INDEX IF NOT EXISTS ix_lab_report_run_tenant_id_run_at ON lab_report_run (tenant_id, run_at);
+
+-- [ЛІС] lab_report_schedule (LabReportSchedule)
+CREATE TABLE IF NOT EXISTS lab_report_schedule (
+    id uuid NOT NULL,
+    at_time varchar(8) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    day_of_month integer,
+    day_of_week integer,
+    emails varchar(1024),
+    format varchar(8) NOT NULL,
+    frequency varchar(16) NOT NULL,
+    last_error varchar(1024),
+    last_run_at timestamp without time zone,
+    last_status varchar(16),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    next_run_at timestamp without time zone,
+    owner_id uuid,
+    params_json text NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    report_type varchar(96) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_report_schedule PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_report_schedule_tenant_id_next_run_at ON lab_report_schedule (tenant_id, next_run_at);
 
 -- [ЛІС] lab_report_template (LabReportTemplate)
 CREATE TABLE IF NOT EXISTS lab_report_template (

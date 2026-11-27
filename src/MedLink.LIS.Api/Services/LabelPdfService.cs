@@ -58,14 +58,14 @@ public sealed class LabelPdfService
         {
             col.Item().Row(r =>
             {
-                r.RelativeItem().Text(ShortenName(l.PatientName)).Bold().FontSize(6f);
+                r.RelativeItem().Text(ShortenName(l.PatientName)).Bold().FontSize(6f).ClampLines(1);
                 var dt = l.CollectedAt?.ToString("dd.MM.yy") ?? DateTime.Now.ToString("dd.MM.yy");
                 r.AutoItem().Text(dt).FontSize(5f);
             });
 
             col.Item().Row(r =>
             {
-                r.RelativeItem().Text(l.Tube).FontSize(5f);
+                r.RelativeItem().Text(l.Tube).FontSize(5f).ClampLines(1);
                 if (!string.IsNullOrEmpty(l.ReferralNumber))
                     r.AutoItem().Text($"Н:{l.ReferralNumber}").FontSize(5f);
                 else if (!string.IsNullOrEmpty(l.OrderNumber))
@@ -77,7 +77,7 @@ public sealed class LabelPdfService
 
             col.Item().Row(r =>
             {
-                r.RelativeItem().Text(l.Barcode).Bold().FontSize(6.5f);
+                r.RelativeItem().Text(l.Barcode).Bold().FontSize(6.5f).ClampLines(1);
                 if (l.TestCodes.Count > 0)
                 {
                     var codes = string.Join(",", l.TestCodes.Take(3));
@@ -105,7 +105,7 @@ public sealed class LabelPdfService
                 var refStr = !string.IsNullOrEmpty(l.ReferralNumber) ? $"Напр:{l.ReferralNumber}" : "";
                 var meta = string.Join("  ", new[] { birth, order, refStr }.Where(s => !string.IsNullOrEmpty(s)));
 
-                r.RelativeItem().Text(meta).FontSize(5.5f);
+                r.RelativeItem().Text(meta).FontSize(5.5f).ClampLines(1);
                 r.AutoItem().Text(l.Tube).Bold().FontSize(6f);
             });
 

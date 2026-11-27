@@ -1,0 +1,618 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "reports_docs",
+      "caption": "Звіти й документи",
+      "icon": "description",
+      "sortOrder": 80
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.reports.batch",
+      "folderCode": "reports_docs",
+      "caption": "Пакетна видача бланків і акт передачі",
+      "description": "Відбір замовлень, друк одним PDF чи ZIP з титульним аркушем, акт передачі кур'єру. Кожен друк пишеться в журнал.",
+      "icon": "print",
+      "startRoute": "/laboratory/report-tools",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "REGISTRAR"
+      ],
+      "tags": [
+        "звіти",
+        "друк",
+        "видача"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Видача й автоматизація",
+          "body": "Вкладки екрана: пакетна видача, автовідправка, конструктор звітів, розсилки, етикетки.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Видача й автоматизація. Вкладки екрана: пакетна видача, автовідправка, конструктор звітів, розсилки, етикетки.",
+          "anchor": {
+            "code": "lab.x.rep.batch.tabs",
+            "caption": "Видача й автоматизація",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rt-tabs\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Видача й автоматизація",
+              "attrs": {
+                "data-guide-id": "rt-tabs"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Відбір замовлень",
+          "body": "Задайте період, платника й стан «не друковано».",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відбір замовлень. Задайте період, платника й стан «не друковано».",
+          "anchor": {
+            "code": "lab.x.rep.batch.filter",
+            "caption": "Відбір замовлень",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bi-state\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Відбір замовлень",
+              "attrs": {
+                "data-guide-id": "bi-state"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Кандидати на видачу",
+          "body": "Позначте потрібні замовлення; готові бланки тільки зі статусом «Видано».",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Кандидати на видачу. Позначте потрібні замовлення; готові бланки тільки зі статусом «Видано».",
+          "anchor": {
+            "code": "lab.x.rep.batch.table",
+            "caption": "Кандидати на видачу",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bi-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Кандидати на видачу",
+              "attrs": {
+                "data-guide-id": "bi-table"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Друк одним PDF",
+          "body": "Один файл з титульним аркушем і всіма бланками.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Друк одним PDF. Один файл з титульним аркушем і всіма бланками.",
+          "anchor": {
+            "code": "lab.x.rep.batch.pdf",
+            "caption": "Друк одним PDF",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bi-print-pdf\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Друк одним PDF",
+              "attrs": {
+                "data-guide-id": "bi-print-pdf"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Акт передачі",
+          "body": "Сформуйте акт передачі з переліком замовлень і підписами.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Акт передачі. Сформуйте акт передачі з переліком замовлень і підписами.",
+          "anchor": {
+            "code": "lab.x.rep.batch.handover",
+            "caption": "Акт передачі",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"bi-handover\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Акт передачі",
+              "attrs": {
+                "data-guide-id": "bi-handover"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.reports.designer",
+      "folderCode": "reports_docs",
+      "caption": "Конструктор звітів і розсилка за розкладом",
+      "description": "Збережений звіт з групуванням і агрегатами, експорт у PDF/XLSX/DOCX та розсилка поштою за розкладом.",
+      "icon": "insights",
+      "startRoute": "/laboratory/report-tools",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "звіти",
+        "конструктор",
+        "розклад"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Конструктор",
+          "body": "Відкрийте вкладку конструктора звітів.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Конструктор. Відкрийте вкладку конструктора звітів.",
+          "anchor": {
+            "code": "lab.x.rep.designer.tab",
+            "caption": "Конструктор",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rt-tab-designer\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Конструктор",
+              "attrs": {
+                "data-guide-id": "rt-tab-designer"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Новий звіт",
+          "body": "Оберіть набір даних, колонки, групування й агрегати.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Новий звіт. Оберіть набір даних, колонки, групування й агрегати.",
+          "anchor": {
+            "code": "lab.x.rep.designer.add",
+            "caption": "Новий звіт",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rd-add\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Новий звіт",
+              "attrs": {
+                "data-guide-id": "rd-add"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Розклад розсилки",
+          "body": "На вкладці розкладу задайте періодичність, час і адреси отримувачів.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Розклад розсилки. На вкладці розкладу задайте періодичність, час і адреси отримувачів.",
+          "anchor": {
+            "code": "lab.x.rep.designer.schedule",
+            "caption": "Розклад розсилки",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rt-tab-schedules\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Розклад розсилки",
+              "attrs": {
+                "data-guide-id": "rt-tab-schedules"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.reports.labels",
+      "folderCode": "reports_docs",
+      "caption": "Шаблон етикетки пробірки",
+      "description": "Розмір, поля, штрихкод; перегляд PDF і код ZPL/EPL.",
+      "icon": "label",
+      "startRoute": "/laboratory/report-tools",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "етикетки",
+        "принтер"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Етикетки",
+          "body": "Відкрийте конфігуратор етикеток.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Етикетки. Відкрийте конфігуратор етикеток.",
+          "anchor": {
+            "code": "lab.x.rep.labels.tab",
+            "caption": "Етикетки",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"rt-tab-labels\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Етикетки",
+              "attrs": {
+                "data-guide-id": "rt-tab-labels"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Новий шаблон",
+          "body": "Створіть шаблон: розмір, мова принтера, розташування полів.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Новий шаблон. Створіть шаблон: розмір, мова принтера, розташування полів.",
+          "anchor": {
+            "code": "lab.x.rep.labels.add",
+            "caption": "Новий шаблон",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ld-add\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Новий шаблон",
+              "attrs": {
+                "data-guide-id": "ld-add"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Перегляд",
+          "body": "Перегляньте PDF чи код принтера перед збереженням.",
+          "route": "/laboratory/report-tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перегляд. Перегляньте PDF чи код принтера перед збереженням.",
+          "anchor": {
+            "code": "lab.x.rep.labels.preview",
+            "caption": "Перегляд",
+            "routePattern": "/laboratory/report-tools",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"ld-preview\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Перегляд",
+              "attrs": {
+                "data-guide-id": "ld-preview"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.documents.editor",
+      "folderCode": "reports_docs",
+      "caption": "Документи лабораторії: редактор і версії",
+      "description": "DOCX/RTF/XLSX з версіями, перевіркою конфлікту та відновленням.",
+      "icon": "article",
+      "startRoute": "/laboratory/documents",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "документи",
+        "версії"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Список документів",
+          "body": "Документи за категоріями; відкрийте потрібний.",
+          "route": "/laboratory/documents",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Список документів. Документи за категоріями; відкрийте потрібний.",
+          "anchor": {
+            "code": "lab.x.rep.docs.list",
+            "caption": "Список документів",
+            "routePattern": "/laboratory/documents",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"doc-list\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Список документів",
+              "attrs": {
+                "data-guide-id": "doc-list"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Створити документ",
+          "body": "Порожній документ або завантаження DOCX/XLSX/RTF.",
+          "route": "/laboratory/documents",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Створити документ. Порожній документ або завантаження DOCX/XLSX/RTF.",
+          "anchor": {
+            "code": "lab.x.rep.docs.create",
+            "caption": "Створити документ",
+            "routePattern": "/laboratory/documents",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"doc-create\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Створити документ",
+              "attrs": {
+                "data-guide-id": "doc-create"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Збереження версії",
+          "body": "Кожне збереження — нова версія; при конфлікті редактор попросить оновити.",
+          "route": "/laboratory/documents",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Збереження версії. Кожне збереження — нова версія; при конфлікті редактор попросить оновити.",
+          "anchor": {
+            "code": "lab.x.rep.docs.save",
+            "caption": "Збереження версії",
+            "routePattern": "/laboratory/documents",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"doc-save\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Збереження версії",
+              "attrs": {
+                "data-guide-id": "doc-save"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Версії",
+          "body": "Відновіть попередню версію — вона збережеться як нова.",
+          "route": "/laboratory/documents",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Версії. Відновіть попередню версію — вона збережеться як нова.",
+          "anchor": {
+            "code": "lab.x.rep.docs.versions",
+            "caption": "Версії",
+            "routePattern": "/laboratory/documents",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"doc-versions\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Версії",
+              "attrs": {
+                "data-guide-id": "doc-versions"
+              }
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        }
+      ]
+    }
+  ]
+}

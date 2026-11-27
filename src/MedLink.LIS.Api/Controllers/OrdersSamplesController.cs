@@ -5,6 +5,7 @@ using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Controllers;
 
@@ -84,24 +85,44 @@ public sealed class OrdersController : LisControllerBase
     [HttpPost("orders/{id}/reopen")]
     public async Task<IActionResult> Reopen(string id, [FromBody] ReasonRequest? req) => Ok(await _orders.ReopenAsync(id, req?.Reason));
 
-    /// <summary>HTML-бланк A4. ?variant=final|preliminary|cito.</summary>
+    /// <summary>HTML-бланк A4. ?variant=final|preliminary|cito; templateId — версія шаблону бланка (FR-TL-020); друк фіксується в журналі доступу (FR-GAP-005).</summary>
     [HttpGet("orders/{id}/report")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     [Produces("text/html")]
-    public async Task<IActionResult> Report(string id, [FromQuery] string? variant, [FromQuery] string? lang, [FromQuery] string? units = null, [FromQuery] bool includeConfidential = false) => Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang, units, includeConfidential), "text/html; charset=utf-8");
+    public async Task<IActionResult> Report(string id, [FromQuery] string? variant, [FromQuery] string? lang, [FromQuery] string? units = null, [FromQuery] bool includeConfidential = false, [FromQuery] string? templateId = null)
+    {
+        var html = await _reports.HtmlAsync(id, Request.Host.Value, variant, lang, units, includeConfidential, templateId);
+        await HttpContext.RequestServices.GetRequiredService<IAuditService>().LogAccessAsync(Data.Entities.ResultAccessActions.Print, "report", id);
+        return Content(html, "text/html; charset=utf-8");
+    }
 
     /// <summary>PDF-бланк (QuestPDF). Якщо PDF недоступний — HTML із заголовком X-MedLink-Pdf-Fallback.</summary>
     [HttpGet("orders/{id}/report.pdf")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
-    public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant, [FromQuery] string? pageSize, [FromQuery] string? lang, [FromQuery] bool includeConfidential = false)
+    public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant, [FromQuery] string? pageSize, [FromQuery] string? lang, [FromQuery] bool includeConfidential = false, [FromQuery] string? templateId = null)
     {
-        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize, lang, includeConfidential: includeConfidential);
+        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize, lang, includeConfidential: includeConfidential, templateId: templateId);
+        await HttpContext.RequestServices.GetRequiredService<IAuditService>().LogAccessAsync(Data.Entities.ResultAccessActions.Print, "report.pdf", id);
         if (pdf == null)
         {
             Response.Headers["X-MedLink-Pdf-Fallback"] = "html";
             return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang, includeConfidential: includeConfidential), "text/html; charset=utf-8");
         }
         return File(pdf, "application/pdf", $"report-{id}.pdf");
+    }
+
+    /// <summary>
+    /// Бланк в іншому форматі (FR-TND-008, FR-TND-041): format=pdf|html|docx|rtf|odt|ods|xlsx|xls|doc|csv|dbf|jpeg|png (jpg→jpeg). codePage=866|1251 — лише для DBF.
+    /// Друк фіксується в журналі доступу з каналом = форматом.
+    /// </summary>
+    [HttpGet("orders/{id}/report/file")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public async Task<IActionResult> ReportFile(string id, [FromQuery] string format = "pdf", [FromQuery] string? variant = null, [FromQuery] string? lang = null, [FromQuery] string? pageSize = null,
+        [FromQuery] bool includeConfidential = false, [FromQuery] string? templateId = null, [FromQuery] int? codePage = null)
+    {
+        var o = await _reports.BlankFileAsync(id, Request.Host.Value, format, variant, lang, includeConfidential, templateId, pageSize, codePage);
+        await HttpContext.RequestServices.GetRequiredService<IAuditService>().LogAccessAsync(Data.Entities.ResultAccessActions.Print, "report." + o.Extension, id);
+        return File(o.Content, o.ContentType, $"report-{id}.{o.Extension}");
     }
 
     [HttpGet("orders/{id}/report/archive")]
@@ -167,13 +188,32 @@ public sealed class OrdersController : LisControllerBase
     /// <summary>Етикетки всіх пробірок замовлення (ZPL + SVG).</summary>
     [HttpGet("orders/{id}/labels")]
     [OperationRight(nameof(ApplicationOperations.OrderPrintLabels))]
-    public async Task<IActionResult> Labels(string id) => Ok(await _samples.LabelsForOrderAsync(id));
+    public async Task<IActionResult> Labels(string id, [FromQuery] string? templateId = null, [FromQuery] string? printer = null)
+    {
+        var labels = await _samples.LabelsForOrderAsync(id);
+        // FR-TL-021: шаблон етикетки (явний, за принтером або типовий для пункту забору) задає ZPL/EPL для термопринтера
+        var tpl = await ResolveLabelTemplateAsync(id, templateId, printer);
+        if (tpl != null) foreach (var l in labels) l.Zpl = LabelTemplateService.Printer(tpl, l);
+        return Ok(labels);
+    }
+
+    private async Task<Data.Entities.LabLabelTemplate?> ResolveLabelTemplateAsync(string orderId, string? templateId, string? printer)
+    {
+        var sp = HttpContext.RequestServices;
+        var division = await sp.GetRequiredService<Data.LisDbContext>().Orders.AsNoTracking().Where(o => o.Id == orderId).Select(o => o.DepartmentId).FirstOrDefaultAsync();
+        return await sp.GetRequiredService<LabelTemplateService>().ResolveAsync(templateId, division, printer);
+    }
 
     /// <summary>PDF-етикетки пробірок замовлення (30x20, 50x25, або a4 сітка).</summary>
     [HttpGet("orders/{id}/labels.pdf")]
     [OperationRight(nameof(ApplicationOperations.OrderPrintLabels))]
-    public async Task<IActionResult> LabelsPdf(string id, [FromQuery] string? size)
-        => File(await _samples.LabelsPdfForOrderAsync(id, size), "application/pdf", $"labels-{id}.pdf");
+    public async Task<IActionResult> LabelsPdf(string id, [FromQuery] string? size, [FromQuery] string? templateId = null, [FromQuery] string? printer = null)
+    {
+        // явний size має пріоритет над типовим шаблоном пункту; templateId — завжди
+        var tpl = string.IsNullOrWhiteSpace(size) || !string.IsNullOrWhiteSpace(templateId) ? await ResolveLabelTemplateAsync(id, templateId, printer) : null;
+        if (tpl != null) return File(LabelTemplateService.Pdf(tpl, await _samples.LabelsForOrderAsync(id)), "application/pdf", $"labels-{id}.pdf");
+        return File(await _samples.LabelsPdfForOrderAsync(id, size), "application/pdf", $"labels-{id}.pdf");
+    }
 
     [HttpGet("orders/{id}/journal-entries")]
     [OperationRight(nameof(ApplicationOperations.OrdersRead))]

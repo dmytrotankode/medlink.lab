@@ -6,7 +6,7 @@ namespace MedLink.LIS.Api.Services;
 
 public sealed partial class WorkReportsService
 {
-    private static readonly string[] ManagementTypes = { "workload", "departments", "critical", "cito", "rejections", "management" };
+    private static readonly string[] ManagementTypes = { "workload", "departments", "critical", "cito", "rejections", "management", "critical-notify", "quality-finance", "nszu", "moh-volume", "moh-period", "moh-payer" };
     private const string NoDepartment = "Амбулаторно (без відділення)";
     private const string NoService = "Окремі показники";
     private static readonly string[] AbnormalFlags = { ResultFlags.Low, ResultFlags.High, ResultFlags.CritLow, ResultFlags.CritHigh, ResultFlags.Abnormal };
@@ -47,6 +47,10 @@ public sealed partial class WorkReportsService
         "departments" => await DepartmentsAsync(f),
         "critical" => await CriticalAsync(f),
         "cito" => await CitoAsync(f),
+        "critical-notify" => await CriticalNotifyAsync(f),
+        "quality-finance" => await QualityFinanceAsync(f),
+        "nszu" => await NszuAsync(f),
+        "moh-volume" or "moh-period" or "moh-payer" => await MohAsync(type, f),
         "rejections" => await RejectionsAsync(f),
         _ => await ManagementSummaryAsync(f)
     };

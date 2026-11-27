@@ -33,7 +33,9 @@ public sealed partial class WorkReportsService
     private readonly IAuditService _audit;
 
     private readonly AccessControlService _access;
-    public WorkReportsService(LisDbContext db, RoutingService routing, ICurrentEmployee current, IAuditService audit, AccessControlService access) { _db = db; _routing = routing; _current = current; _audit = audit; _access = access; }
+    private readonly IRolePolicy _policy;
+    public WorkReportsService(LisDbContext db, RoutingService routing, ICurrentEmployee current, IAuditService audit, AccessControlService access, IRolePolicy policy)
+    { _db = db; _routing = routing; _current = current; _audit = audit; _access = access; _policy = policy; }
 
     public static string ViewStatus(LabOrderTest t) =>
         t.Status == OrderTestStatuses.Rejected ? "rej"
@@ -248,7 +250,13 @@ public sealed partial class WorkReportsService
         ("indicators", "Використання показників у послугах", "R1.2"), ("tat", "Терміни виконання за дослідженнями й аналізаторами", "R1.2"), ("distribution", "Розподіл і перенаправлення", "R1.2"),
         ("unperformed", "Невиконані показники", "R1.2"), ("packages", "Пакети послуг", "R1.2"),
         ("workload", "Навантаження: секції та послуги", "R1.3"), ("departments", "Навантаження: відділення-замовники", "R1.3"), ("critical", "Критичні значення", "R1.3"),
-        ("cito", "Термінові (CITO) за місяцями", "R1.3"), ("rejections", "Відмови та відхилення зразків", "R1.3"), ("management", "Зведення для керівництва", "R1.3")
+        ("cito", "Термінові (CITO) за місяцями", "R1.3"), ("rejections", "Відмови та відхилення зразків", "R1.3"), ("management", "Зведення для керівництва", "R1.3"),
+        ("critical-notify", "Критичні значення: час до повідомлення та ескалації за відділеннями", "W-reports"),
+        ("quality-finance", "Якість і виручка з порівнянням із попереднім місяцем", "W-reports"),
+        ("nszu", "Звітність НСЗУ за пакетами медичних гарантій", "W-reports"),
+        ("moh-volume", "Форма МОЗ-Л1: обсяги лабораторних досліджень за підрозділами та групами показників", "W3"),
+        ("moh-period", "Форма МОЗ-Л2: лабораторні дослідження за період (помісячно, за підрозділами)", "W3"),
+        ("moh-payer", "Форма МОЗ-Л3: зведення за контрагентом", "W3")
     };
 
     private static readonly Dictionary<string, string> Descriptions = new()
@@ -259,7 +267,13 @@ public sealed partial class WorkReportsService
         ["unperformed"] = "Показники, що ще не виконано", ["packages"] = "Склад і виконання пакетів послуг",
         ["workload"] = "Скільки направлень і показників по кожній секції та послузі", ["departments"] = "Звідки надходять направлення: відділення, частка термінових",
         ["critical"] = "Показники з критичними результатами і чи повідомлено лікаря", ["cito"] = "Частка термінових і час їх виконання по місяцях",
-        ["rejections"] = "Відхилені проби й скасовані направлення за причинами", ["management"] = "Ключові показники лабораторії по місяцях і за період"
+        ["rejections"] = "Відхилені проби й скасовані направлення за причинами", ["management"] = "Ключові показники лабораторії по місяцях і за період",
+        ["critical-notify"] = "Скільки хвилин минає від критичного значення до повідомлення лікаря; ескалації за відділеннями",
+        ["quality-finance"] = "Контроль якості та виручка за період у порівнянні з попереднім місяцем",
+        ["nszu"] = "Направлення за пакетами МГ для звітності перед НСЗУ",
+        ["moh-volume"] = "Типова форма зовнішньої звітності: обсяги досліджень за підрозділами й групами показників",
+        ["moh-period"] = "Типова форма зовнішньої звітності: показники за період помісячно та за підрозділами",
+        ["moh-payer"] = "Типова форма зовнішньої звітності: зведення за контрагентом (платником)"
     };
 
     /// <summary>Каталог звітів; звіти, закриті правами доступу (FR-TND-014), співробітнику не показуються.</summary>
@@ -309,9 +323,11 @@ public sealed partial class WorkReportsService
         f.To ??= DateTime.UtcNow;
         if (ManagementTypes.Contains(type))
         {
+            _zone = LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync());
             var mt = await BuildManagementAsync(type, f);
             mt.Type = type;
             mt.Title = Catalog.First(c => c.Type == type).Title + $" · {f.From:dd.MM.yyyy}–{f.To:dd.MM.yyyy}";
+            await DeIdentifyAsync(mt);
             await LogRunAsync(type, f, format, mt.Rows.Count);
             return mt;
         }
@@ -331,8 +347,29 @@ public sealed partial class WorkReportsService
         };
         table.Type = type;
         table.Title = Catalog.First(c => c.Type == type).Title + $" · {f.From:dd.MM.yyyy}–{f.To:dd.MM.yyyy}";
+        await DeIdentifyAsync(table);
         await LogRunAsync(type, f, format, table.Rows.Count);
         return table;
+    }
+
+    /// <summary>
+    /// FR-GAP-004.7: у звітах обсягів, термінів і фінансів для ролей без права ConfidentialResultsRead конфіденційні дослідження показуються знеособлено
+    /// («Конфіденційне дослідження»), а не за кодом і назвою; кількості й суми в агрегатах зберігаються.
+    /// </summary>
+    private async Task DeIdentifyAsync(ReportTable t)
+    {
+        if (_policy.Can(nameof(Data.Helpers.ApplicationOperations.ConfidentialResultsRead))) return;
+        var conf = await _db.Tests.AsNoTracking().Where(d => d.IsConfidential).Select(d => new { d.Code, d.Name }).ToListAsync();
+        var profiles = await _db.Profiles.AsNoTracking().Where(p => p.IsConfidential).Select(p => p.Name).ToListAsync();
+        if (conf.Count == 0 && profiles.Count == 0) return;
+        var codes = conf.Select(c => c.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = conf.Select(c => c.Name).Concat(profiles).Where(n => !string.IsNullOrWhiteSpace(n)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var hit = false;
+        foreach (var r in t.Rows)
+            foreach (var k in r.Keys.ToList())
+                if (r[k] is string sv && (codes.Contains(sv) || names.Contains(sv) || names.Any(n => sv.StartsWith(n + " ", StringComparison.OrdinalIgnoreCase))))
+                { r[k] = codes.Contains(sv) ? "***" : "Конфіденційне дослідження"; hit = true; }
+        if (hit) t.Note = (t.Note == null ? "" : t.Note + ". ") + "Конфіденційні дослідження знеособлено (немає права на перегляд).";
     }
 
     internal static double LockoutHours(IEnumerable<LabAnalyzerLockout> lockouts, string analyzerId, WorkFilter f)

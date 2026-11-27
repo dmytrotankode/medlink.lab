@@ -18,6 +18,11 @@ public sealed class ReportTemplatesController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.ReportTemplatesRead))]
     public async Task<IActionResult> Get(string id) => Ok(await _svc.GetAsync(id));
 
+    /// <summary>Журнал версії шаблону бланка (FR-TL-020): скільки бланків випущено, чи можна редагувати, історія змін.</summary>
+    [HttpGet("report-templates/{id}/history")]
+    [OperationRight(nameof(ApplicationOperations.ReportTemplatesRead))]
+    public async Task<IActionResult> History(string id) => Ok(await _svc.HistoryAsync(id));
+
     [HttpPost("report-templates")]
     [OperationRight(nameof(ApplicationOperations.ReportTemplateCreate))]
     public async Task<IActionResult> Create([FromBody] ReportTemplateRequest req) => StatusCode(201, await _svc.CreateAsync(req));

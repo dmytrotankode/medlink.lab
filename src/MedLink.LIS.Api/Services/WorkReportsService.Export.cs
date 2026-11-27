@@ -72,7 +72,10 @@ public sealed partial class WorkReportsService
         return ms.ToArray();
     }
 
-    public static byte[] Pdf(ReportTable t)
+    public static byte[] Pdf(ReportTable t) => BuildPdfDocument(t).GeneratePdf();
+
+    /// <summary>Документ QuestPDF таблиці звіту: з нього формуються PDF і растрові формати (JPEG/PNG, FR-TND-008).</summary>
+    public static Document BuildPdfDocument(ReportTable t)
     {
         QuestPDF.Settings.License = LicenseType.Community;
         QuestPDF.Settings.CheckIfAllTextGlyphsAreAvailable = false;
@@ -99,6 +102,6 @@ public sealed partial class WorkReportsService
                 if (!string.IsNullOrWhiteSpace(t.Note)) body.Item().PaddingTop(6).Text(t.Note).FontSize(8).FontColor("#6B7785");
             });
             page.Footer().AlignRight().Text(x => { x.Span("MedLink ЛІС · сторінка "); x.CurrentPageNumber(); });
-        })).GeneratePdf();
+        }));
     }
 }

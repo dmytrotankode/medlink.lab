@@ -797,7 +797,49 @@ const labApi = {
   plateRuns: kind => data(http.get('/plate-assays/runs', { params: clean({ kind }) })),
   plateRun: id => data(http.get(`/plate-assays/runs/${id}`)),
   plateImport: body => data(http.post('/plate-assays/runs', body)),
-  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`))
+  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`)),
+
+  // Пакетна видача, автовідправка, акти передачі, журнал друку (FR-TND-018/029/030)
+  batchCandidates: params => data(http.get('/report-batch/candidates', { params: clean(params) })),
+  batchPrint: body => http.post('/report-batch/print', body, { responseType: 'blob' }),
+  reportDeliveries: params => data(http.get('/report-deliveries', { params: clean(params) })),
+  deliverySettings: () => data(http.get('/report-delivery-settings')),
+  saveDeliverySetting: (id, body) => data(id ? http.put(`/report-delivery-settings/${id}`, body) : http.post('/report-delivery-settings', body)),
+  deleteDeliverySetting: id => data(http.delete(`/report-delivery-settings/${id}`)),
+  runDeliveries: () => data(http.post('/report-deliveries/run')),
+  createHandoverAct: body => data(http.post('/report-handover-acts', body)),
+  handoverActs: params => data(http.get('/report-handover-acts', { params: clean(params) })),
+  handoverActPdf: id => http.get(`/report-handover-acts/${id}/pdf`, { responseType: 'blob' }).then(r => r.data),
+  orderPrintLog: id => data(http.get(`/orders/${id}/print-log`)),
+  orderReportFile: (id, format, params = {}) => http.get(`/orders/${id}/report/file`, { params: clean({ format, ...params }), responseType: 'blob' }).then(r => r.data),
+  // Конструктор звітів і розклад (FR-RPT-009/010)
+  designerDatasets: () => data(http.get('/report-designer/datasets')),
+  designerReports: () => data(http.get('/report-designer/reports')),
+  designerSave: (id, body) => data(id ? http.put(`/report-designer/reports/${id}`, body) : http.post('/report-designer/reports', body)),
+  designerDelete: id => data(http.delete(`/report-designer/reports/${id}`)),
+  designerRun: (id, params, format) => format && format !== 'json'
+    ? http.get(`/report-designer/reports/${id}/run`, { params: clean({ ...params, format }), responseType: 'blob' }).then(r => r.data)
+    : data(http.get(`/report-designer/reports/${id}/run`, { params: clean(params) })),
+  reportSchedules: () => data(http.get('/report-schedules')),
+  saveReportSchedule: (id, body) => data(id ? http.put(`/report-schedules/${id}`, body) : http.post('/report-schedules', body)),
+  deleteReportSchedule: id => data(http.delete(`/report-schedules/${id}`)),
+  runReportSchedule: id => data(http.post(`/report-schedules/${id}/run`)),
+  // Конфігуратор етикеток (FR-PRN-004)
+  labelFields: () => data(http.get('/label-templates/fields')),
+  labelTemplates: () => data(http.get('/label-templates')),
+  saveLabelTemplate: (id, body) => data(id ? http.put(`/label-templates/${id}`, body) : http.post('/label-templates', body)),
+  deleteLabelTemplate: id => data(http.delete(`/label-templates/${id}`)),
+  labelPreviewPdf: body => http.post('/label-templates/preview.pdf', body, { responseType: 'blob' }).then(r => r.data),
+  labelPreviewCode: body => data(http.post('/label-templates/preview.code', body, { responseType: 'text' })),
+  // Редактор документів DOCX/RTF/XLSX (FR-TND-009)
+  documents: category => data(http.get('/documents', { params: clean({ category }) })),
+  documentCreate: (form) => data(http.post('/documents', form)),
+  documentEditor: (id, version) => data(http.get(`/documents/${id}/editor`, { params: clean({ version }) })),
+  documentSave: (id, body) => data(http.put(`/documents/${id}`, body)),
+  documentVersions: id => data(http.get(`/documents/${id}/versions`)),
+  documentRestore: (id, version) => data(http.post(`/documents/${id}/versions/${version}/restore`)),
+  documentFile: (id, version, format) => http.get(`/documents/${id}/file`, { params: clean({ version, format }), responseType: 'blob' }).then(r => r.data),
+  documentDelete: id => data(http.delete(`/documents/${id}`))
 };
 
 export default labApi;

@@ -36,6 +36,8 @@
           </span>
           <span class="inline-block">
             <q-btn flat dense color="primary" icon="picture_as_pdf" label="Завантажити PDF" :disable="!canExport" @click="$openApiFile(fileUrl('pdf'))" />
+            <q-btn flat dense color="primary" icon="description" label="XLS" :disable="!canExport" @click="$openApiFile(fileUrl('xls'))" />
+            <q-btn flat dense color="primary" icon="article" label="DOC" :disable="!canExport" @click="$openApiFile(fileUrl('doc'))" />
             <q-tooltip v-if="!canExport">{{ exportHint }}</q-tooltip>
           </span>
         </div>

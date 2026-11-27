@@ -54,14 +54,10 @@ public sealed class WorkReportsController : LisControllerBase
 
     [HttpGet("reports/{type}")]
     [OperationRight(nameof(ApplicationOperations.ReportsRead))]
-    public async Task<IActionResult> Report(string type, [FromQuery] WorkFilter f, [FromQuery] string format = "json")
+    public async Task<IActionResult> Report(string type, [FromQuery] WorkFilter f, [FromQuery] string format = "json", [FromQuery] int? codePage = null)
     {
         var table = await _svc.BuildAsync(type, f, format);
-        return format.ToLowerInvariant() switch
-        {
-            "xlsx" => File(WorkReportsService.Xlsx(table), XlsxType, $"report-{type}.xlsx"),
-            "pdf" => File(WorkReportsService.Pdf(table), "application/pdf", $"report-{type}.pdf"),
-            _ => Ok(table)
-        };
+        // FR-TND-008: json | pdf | xlsx | csv | html | docx | rtf | odt | ods | jpeg | png | dbf | xls | doc; codePage=866|1251 — лише для DBF
+        return TableResult(table, format, $"report-{type}", codePage);
     }
 }
