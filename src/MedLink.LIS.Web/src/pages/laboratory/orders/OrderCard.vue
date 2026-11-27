@@ -327,6 +327,7 @@
           <div class="text-subtitle1">Історія версій результату {{ activeRow.testCode }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup />
         </q-card-section>
         <q-card-section>
+          <div v-if="activeRow.analysisStartedAt" class="text-body2 q-mb-sm" data-guide-id="analysis-start-line">Початок аналітичного процесу: <b>{{ activeRow.analysisStartedAt | datetime }}</b> <span class="text-grey-7">({{ activeRow.analysisStartSource === 'INSTRUMENT' ? 'за повідомленням приладу' : 'момент передачі завдання приладу' }})</span></div>
           <q-table :data="history" :columns="historyColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="version" no-data-label="Історії немає">
             <template v-slot:body-cell-enteredAt="props"><q-td :props="props">{{ props.row.enteredAt || props.row.at | datetime }}</q-td></template>
           </q-table>
@@ -552,7 +553,7 @@ export default {
     },
     rowForTest (t) {
       const r = this.resultOf(t);
-      return { ...r, orderTestId: t.id, testCode: t.testCode, testName: t.testName, status: t.status, patientName: this.patientName, barcode: this.sampleBarcode(t.sampleId), value: r.numericValue !== undefined && r.numericValue !== null ? r.numericValue : r.stringValue };
+      return { ...r, analysisStartedAt: t.analysisStartedAt, analysisStartSource: t.analysisStartSource, orderTestId: t.id, testCode: t.testCode, testName: t.testName, status: t.status, patientName: this.patientName, barcode: this.sampleBarcode(t.sampleId), value: r.numericValue !== undefined && r.numericValue !== null ? r.numericValue : r.stringValue };
     },
     sampleBarcode (sampleId) {
       const s = this.samples.find(x => x.id === sampleId);

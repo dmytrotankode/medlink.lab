@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS lab_analyzer (
     created_on timestamp without time zone NOT NULL,
     data_bits integer NOT NULL,
     department_id uuid,
+    driver_config_json text,
     file_path varchar(512),
     file_poll_sec integer NOT NULL,
     flow_control varchar(16) NOT NULL,
@@ -591,6 +592,8 @@ CREATE TABLE IF NOT EXISTS lab_connector_installation (
     registered_at timestamp without time zone,
     status varchar(16) NOT NULL,
     tenant_id uuid NOT NULL,
+    update_status varchar(512),
+    update_status_at timestamp without time zone,
     uptime_sec bigint NOT NULL,
     version varchar(64),
     CONSTRAINT pk_lab_connector_installation PRIMARY KEY (id)
@@ -1575,6 +1578,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_order_sample_tenant_id_external_barcode
 -- [ЛІС] lab_order_test (LabOrderTest)
 CREATE TABLE IF NOT EXISTS lab_order_test (
     id uuid NOT NULL,
+    analysis_start_source varchar(16),
+    analysis_started_at timestamp without time zone,
     assigned_analyzer_id uuid,
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,

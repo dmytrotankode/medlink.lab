@@ -24,7 +24,7 @@
         </div>
 
         <div class="section-title q-mt-md">Підключення</div>
-        <q-btn-toggle v-model="form.connectionMode" spread no-caps unelevated toggle-color="primary" :options="[{ value: 'TCP', label: 'TCP/IP' }, { value: 'COM', label: 'COM (RS-232)' }, { value: 'FILE', label: 'Файл / папка' }]" class="q-mb-sm" data-testid="anMode" />
+        <q-btn-toggle v-model="form.connectionMode" spread no-caps unelevated toggle-color="primary" :options="[{ value: 'TCP', label: 'TCP/IP' }, { value: 'COM', label: 'COM (RS-232)' }, { value: 'FILE', label: 'Файл / папка' }, { value: 'DB', label: 'База даних (ODBC)' }]" class="q-mb-sm" data-testid="anMode" data-guide-id="analyzers-mode" />
         <div v-if="form.connectionMode === 'TCP'" class="row q-col-gutter-sm">
           <div class="col-5"><q-input v-model="form.tcpHost" outlined dense label="Хост / IP" data-testid="anHost" /></div>
           <div class="col-3"><q-input v-model.number="form.tcpPort" outlined dense type="number" label="Порт" data-testid="anPort" /></div>
@@ -38,10 +38,32 @@
           <div class="col-2"><q-select v-model="form.stopBits" outlined dense label="Стоп-біти" :options="['One', 'OneAndHalf', 'Two']" /></div>
           <div class="col-2"><q-select v-model="form.flowControl" outlined dense label="Flow control" :options="['None', 'XonXoff', 'Hardware']" /></div>
         </div>
-        <div v-else class="row q-col-gutter-sm">
+        <div v-else-if="form.connectionMode === 'FILE'" class="row q-col-gutter-sm">
           <div class="col-8"><q-input v-model="form.filePath" outlined dense label="Шлях до папки / файлу обміну" /></div>
           <div class="col-4"><q-input v-model.number="form.filePollSec" outlined dense type="number" label="Опитування, с" /></div>
         </div>
+        <div v-else data-guide-id="analyzers-dbpoll" class="row q-col-gutter-sm">
+          <div class="col-3"><q-select v-model="form.dbPoll.provider" outlined dense label="Драйвер БД" :options="['odbc', 'npgsql', 'sqlite']" data-testid="anDbProvider" /></div>
+          <div class="col-6"><q-input v-model="form.dbPoll.connectionString" outlined dense label="Рядок підключення (DSN=…;UID=…;Pwd=…)" hint="Пароль після збереження ховається (Pwd=***)" data-testid="anDbConn" /></div>
+          <div class="col-3"><q-input v-model.number="form.dbPoll.pollSec" outlined dense type="number" label="Опитування, с" /></div>
+          <div class="col-12"><q-input v-model="form.dbPoll.resultsQuery" outlined dense type="textarea" autogrow label="SQL результатів" hint="Колонки: id, barcode, code, value; за потреби unit, flags, measured_at, started_at. @lastId — водяний знак" data-testid="anDbQuery" /></div>
+          <div class="col-6"><q-input v-model="form.dbPoll.markReadSql" outlined dense label="SQL «позначити прочитаним» (необов'язково)" hint="UPDATE … WHERE id = @id" /></div>
+          <div class="col-6"><q-input v-model="form.dbPoll.tasksInsertSql" outlined dense label="SQL запису завдання (необов'язково)" hint="INSERT … (@barcode, @test_code, @analyzer_code, @priority)" /></div>
+        </div>
+
+        <q-expansion-item data-guide-id="analyzers-scanner" dense class="q-mt-md medlink-card" icon="qr_code_scanner" label="Сканер штрихкодів на ПК коннектора (для приладів без зчитувача)" header-class="text-weight-bold">
+          <div class="row q-col-gutter-sm q-pa-sm items-center">
+            <div class="col-12"><q-toggle v-model="scannerEnabled" label="Прилад без власного зчитувача: пробірки скануються на ПК коннектора, прилад отримує завдання за позицією" /></div>
+            <template v-if="scannerEnabled">
+              <div class="col-3"><q-select v-model="form.scanner.mode" outlined dense label="Сканер" :options="[{ value: 'COM', label: 'COM-порт' }, { value: 'HID', label: 'HID (клавіатурний, сторінка /scan)' }]" emit-value map-options /></div>
+              <div v-if="form.scanner.mode === 'COM'" class="col-2"><q-input v-model="form.scanner.comPort" outlined dense label="Порт (COM4)" /></div>
+              <div v-if="form.scanner.mode === 'COM'" class="col-2"><q-input v-model.number="form.scanner.baudRate" outlined dense type="number" label="Швидкість" /></div>
+              <div class="col-2"><q-input v-model.number="form.scanner.firstPosition" outlined dense type="number" label="Перша позиція" /></div>
+              <div class="col-2"><q-input v-model.number="form.scanner.maxPositions" outlined dense type="number" label="Позицій у стійці" /></div>
+              <div class="col-3"><q-input v-model="form.scanner.sampleIdFormat" outlined dense label="Ідентифікатор проби" hint="{pos} — позиція, {seq} — номер" /></div>
+            </template>
+          </div>
+        </q-expansion-item>
 
         <q-expansion-item data-guide-id="analyzers-advanced" dense class="q-mt-md medlink-card" icon="tune" label="Рамкування та протокол (розширено)" header-class="text-weight-bold">
           <div class="row q-col-gutter-sm q-pa-sm">
@@ -87,7 +109,7 @@
 export default {
   name: 'AnalyzerFormDialog',
   props: { value: Boolean, analyzer: { type: Object, default: null }, connectors: { type: Array, default: () => [] } },
-  data () { return { form: this.empty(), saving: false, error: '', typeFilter: '', testFilter: '' }; },
+  data () { return { form: this.empty(), scannerEnabled: false, saving: false, error: '', typeFilter: '', testFilter: '' }; },
   computed: {
     types () { return this.$store.getters['dictionaries/items']('analyzer-types'); },
     typeOptions () { const f = this.typeFilter.toLowerCase(); return this.types.filter(t => t.isActive !== false).filter(t => !f || `${t.code} ${t.name} ${t.manufacturer}`.toLowerCase().includes(f)).map(t => ({ value: t.id, label: `${t.name} (${t.code})`, item: t })); },
@@ -102,19 +124,23 @@ export default {
       if (v) {
         this.error = '';
         const a = this.analyzer;
-        this.form = a ? { ...this.empty(), ...JSON.parse(JSON.stringify(a)), parameterMap: (a.parameterMap || []).map(p => ({ ...p })) } : this.empty();
+        const base = this.empty();
+        this.scannerEnabled = !!(a && a.scanner);
+        this.form = a ? { ...base, ...JSON.parse(JSON.stringify(a)), dbPoll: { ...base.dbPoll, ...(a.dbPoll || {}) }, scanner: { ...base.scanner, ...(a.scanner || {}) }, parameterMap: (a.parameterMap || []).map(p => ({ ...p })) } : this.empty();
         this.$store.dispatch('dictionaries/loadMany', ['analyzer-types', 'departments', 'tests']);
       }
     }
   },
   methods: {
-    empty () { return { id: null, code: '', name: '', analyzerTypeId: null, connectorId: null, departmentId: null, connectionMode: 'TCP', tcpHost: '', tcpPort: 5100, isTcpServer: true, comPort: 'COM1', baudRate: 9600, parity: 'None', dataBits: 8, stopBits: 'One', flowControl: 'None', filePath: '', filePollSec: 10, autoQueryOrders: true, isActive: true, bopBase64: '', eopBase64: '', sleepMs: null, maxFrameLen: null, checksum: true, ackAfterRecord: true, orderTemplate: '', parameterMap: [] }; },
+    empty () { return { id: null, code: '', name: '', analyzerTypeId: null, connectorId: null, departmentId: null, connectionMode: 'TCP', tcpHost: '', tcpPort: 5100, isTcpServer: true, comPort: 'COM1', baudRate: 9600, parity: 'None', dataBits: 8, stopBits: 'One', flowControl: 'None', filePath: '', filePollSec: 10, dbPoll: { provider: 'odbc', connectionString: '', pollSec: 10, resultsQuery: '', markReadSql: '', tasksInsertSql: '', batchSize: 200, columns: {} }, scanner: { mode: 'COM', comPort: 'COM4', baudRate: 9600, firstPosition: 1, maxPositions: 10, sampleIdFormat: '{pos}' }, autoQueryOrders: true, isActive: true, bopBase64: '', eopBase64: '', sleepMs: null, maxFrameLen: null, checksum: true, ackAfterRecord: true, orderTemplate: '', parameterMap: [] }; },
     typeDefault (k) { return this.selectedType ? (this.selectedType[k] || '') : ''; },
     filterTypes (val, update) { update(() => { this.typeFilter = val || ''; }); },
     filterTests (val, update) { update(() => { this.testFilter = val || ''; }); },
     async save () {
       this.saving = true; this.error = '';
       const body = { ...this.form, protocol: this.protocol !== '—' ? this.protocol : null, parameterMap: this.form.parameterMap.filter(p => p.analyzerCode && p.testCode).map(p => ({ ...p, unitOverride: p.unitOverride || null })) };
+      if (body.connectionMode === 'DB') { ['markReadSql', 'tasksInsertSql'].forEach(k => { if (!body.dbPoll[k]) body.dbPoll[k] = null; }); } else delete body.dbPoll;
+      if (!this.scannerEnabled) body.scanner = null;
       ['bopBase64', 'eopBase64', 'orderTemplate', 'tcpHost', 'comPort', 'filePath'].forEach(k => { if (body[k] === '') body[k] = null; });
       const id = body.id; delete body.id; delete body.isOnline; delete body.lastMessageAt; delete body.lastError;
       try {

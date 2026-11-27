@@ -1,0 +1,328 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "connector-tnd",
+      "caption": "Коннектор: БД приладу, сканер, оновлення",
+      "icon": "settings_ethernet",
+      "sortOrder": 470
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.tnd.db-driver",
+      "folderCode": "connector-tnd",
+      "caption": "Прилад через базу даних (ODBC)",
+      "description": "Підключення приладу, що обмінюється з ЛІС через БД своєї програми: рядок підключення, SQL результатів, позначення прочитаного, запис завдань.",
+      "icon": "storage",
+      "startRoute": "/laboratory/analyzers",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "коннектор",
+        "ODBC",
+        "база даних",
+        "прилад"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте картку аналізатора",
+          "body": "Натисніть «Змінити» біля потрібного аналізатора (або створіть новий).",
+          "route": "/laboratory/analyzers",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відкрийте картку аналізатора. Натисніть «Змінити» біля потрібного аналізатора (або створіть новий).",
+          "anchor": {
+            "code": "lab.x.tnd.analyzer-edit",
+            "caption": "Кнопка: Змінити аналізатор",
+            "routePattern": "/laboratory/analyzers",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"analyzers-edit\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Кнопка: Змінити аналізатор"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Режим «База даних (ODBC)»",
+          "body": "Оберіть режим підключення «База даних (ODBC)». Вкажіть драйвер (odbc, npgsql або sqlite), рядок підключення (пароль після збереження ховається), SQL результатів із колонками id, barcode, code, value, а також за потреби SQL «позначити прочитаним» (UPDATE … WHERE id = @id) і SQL запису завдання. Без SQL позначення коннектор запам'ятовує останній оброблений запис сам — результати не дублюються.",
+          "route": "/laboratory/analyzers",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Режим «База даних (ODBC)». Оберіть режим підключення «База даних (ODBC)». Вкажіть драйвер (odbc, npgsql або sqlite), рядок підключення (пароль після збереження ховається), SQL результатів із колонками id, barcode, code, value, а також за потреби SQL «позначити прочитаним» (UPDATE … WHERE id = @id) і SQL запису завдання. Без SQL позначення коннектор запам'ятовує останній оброблений запис сам — результати не дублюються.",
+          "anchor": {
+            "code": "lab.x.tnd.mode",
+            "caption": "Перемикач режиму підключення",
+            "routePattern": "/laboratory/analyzers",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"analyzers-mode\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Перемикач режиму підключення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.tnd.scanner",
+      "folderCode": "connector-tnd",
+      "caption": "Сканер штрихкодів для приладу без зчитувача",
+      "description": "Налаштування сканера на ПК коннектора: пробірки сканують, прилад отримує завдання за позицією стійки, результати повертаються до правильних проб.",
+      "icon": "qr_code_scanner",
+      "startRoute": "/laboratory/analyzers",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "коннектор",
+        "сканер",
+        "штрихкод",
+        "позиція"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрийте картку аналізатора",
+          "body": "Натисніть «Змінити» біля аналізатора без власного зчитувача штрихкодів.",
+          "route": "/laboratory/analyzers",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відкрийте картку аналізатора. Натисніть «Змінити» біля аналізатора без власного зчитувача штрихкодів.",
+          "anchor": {
+            "code": "lab.x.tnd.analyzer-edit",
+            "caption": "Кнопка: Змінити аналізатор",
+            "routePattern": "/laboratory/analyzers",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"analyzers-edit\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Кнопка: Змінити аналізатор"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Розділ «Сканер штрихкодів»",
+          "body": "Розгорніть розділ, увімкніть перемикач і оберіть сканер: COM-порт або HID («клавіатурний», вводиться на сторінці http://localhost:5088/scan коннектора). Задайте першу позицію, кількість позицій у стійці й вигляд ідентифікатора проби, який побачить прилад. Скан пробірки призначає наступну позицію й відправляє приладу завдання; результати за позицією потрапляють до відсканованої пробірки.",
+          "route": "/laboratory/analyzers",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Розділ «Сканер штрихкодів». Розгорніть розділ, увімкніть перемикач і оберіть сканер: COM-порт або HID («клавіатурний», вводиться на сторінці http://localhost:5088/scan коннектора). Задайте першу позицію, кількість позицій у стійці й вигляд ідентифікатора проби, який побачить прилад. Скан пробірки призначає наступну позицію й відправляє приладу завдання; результати за позицією потрапляють до відсканованої пробірки.",
+          "anchor": {
+            "code": "lab.x.tnd.scanner",
+            "caption": "Розділ: Сканер штрихкодів",
+            "routePattern": "/laboratory/analyzers",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"analyzers-scanner\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Розділ: Сканер штрихкодів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.tnd.connector-update",
+      "folderCode": "connector-tnd",
+      "caption": "Оновлення коннектора через Інтернет",
+      "description": "Як побачити версію коннектора, доступну нову версію та результат останнього автооновлення.",
+      "icon": "system_update",
+      "startRoute": "/laboratory/analyzers",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "коннектор",
+        "оновлення",
+        "версія"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Версія коннектора в таблиці",
+          "body": "У таблиці коннекторів колонка «Версія» показує встановлену версію й, якщо на сервері є новіша, позначку «доступна X.Y.Z». Коннектор сам завантажує пакет із каналу оновлень, перевіряє підпис і суму, замінює файли й відкочується, якщо щось пішло не так.",
+          "route": "/laboratory/analyzers",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Версія коннектора в таблиці. У таблиці коннекторів колонка «Версія» показує встановлену версію й, якщо на сервері є новіша, позначку «доступна X.Y.Z». Коннектор сам завантажує пакет із каналу оновлень, перевіряє підпис і суму, замінює файли й відкочується, якщо щось пішло не так.",
+          "anchor": {
+            "code": "lab.x.tnd.connectors-table",
+            "caption": "Таблиця коннекторів",
+            "routePattern": "/laboratory/analyzers",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"analyzers-connectors\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Таблиця коннекторів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте картку коннектора",
+          "body": "Натисніть «Картка» біля коннектора: там видно версію, доступну нову версію й результат останнього оновлення (OK, відкат або відхилений пакет).",
+          "route": "/laboratory/analyzers",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відкрийте картку коннектора. Натисніть «Картка» біля коннектора: там видно версію, доступну нову версію й результат останнього оновлення (OK, відкат або відхилений пакет).",
+          "anchor": {
+            "code": "lab.x.tnd.connector-card",
+            "caption": "Кнопка: Картка коннектора",
+            "routePattern": "/laboratory/analyzers",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"analyzers-ico-card\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Кнопка: Картка коннектора"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.tnd.analysis-start",
+      "folderCode": "connector-tnd",
+      "caption": "Початок аналітичного процесу і етап «аналітика» в TAT",
+      "description": "Де видно час початку аналізу тесту та як він впливає на статистику термінів виконання.",
+      "icon": "timer",
+      "startRoute": "/laboratory/analytics-tat",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "TAT",
+        "аналітика",
+        "прилад",
+        "час початку"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Етапи виконання",
+          "body": "Час початку аналітичного процесу береться з повідомлення приладу або фіксується в момент передачі завдання приладу; його видно в історії тесту (картка направлення → «Історія версій»). Окремий рядок «Аналітика (прилад)» показує медіану й 90-й процентиль від початку аналізу до результату.",
+          "route": "/laboratory/analytics-tat",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Етапи виконання. Час початку аналітичного процесу береться з повідомлення приладу або фіксується в момент передачі завдання приладу; його видно в історії тесту (картка направлення → «Історія версій»). Окремий рядок «Аналітика (прилад)» показує медіану й 90-й процентиль від початку аналізу до результату.",
+          "anchor": {
+            "code": "lab.x.tnd.tat-waterfall",
+            "caption": "Етапи виконання (медіана)",
+            "routePattern": "/laboratory/analytics-tat",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"tat-waterfall\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Етапи виконання (медіана)"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        }
+      ]
+    }
+  ]
+}

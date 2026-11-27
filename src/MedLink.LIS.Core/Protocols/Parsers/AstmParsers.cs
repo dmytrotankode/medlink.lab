@@ -267,7 +267,7 @@ public class AstmGenericParser : IAnalyzerMessageParser
         var unit = Unit(r);
         var flags = Flags(r);
         var reference = r.Field(6).Trim();
-        var measuredAt = AstmParseHelpers.ParseTimestamp(AstmParseHelpers.FirstNonEmpty(r.Field(13), r.Field(12)));
+        var measuredAt = Hl7Parser.ParseInstantUtc(AstmParseHelpers.FirstNonEmpty(r.Field(13), r.Field(12)));
         result.AddResult(barcode, code, value, unit, flags, reference, measuredAt, AlternateCode(r, code));
     }
 
@@ -394,7 +394,7 @@ public sealed class AstmBioKselParser : AstmGenericParser
                     if (barcode.Length == 0) barcode = PatientBarcodeFallback(currentP);
                     if (barcode.Length > 0 && !result.Barcodes.Contains(barcode)) result.Barcodes.Add(barcode);
                     var code = $"{r.Field(2).Trim()}-{AstmParseHelpers.DefaultCode(r.Field(3))}";
-                    result.AddResult(barcode, code, r.Field(4), r.Field(5), r.Field(7), r.Field(6), AstmParseHelpers.ParseTimestamp(r.Field(13)));
+                    result.AddResult(barcode, code, r.Field(4), r.Field(5), r.Field(7), r.Field(6), Hl7Parser.ParseInstantUtc(r.Field(13)));
                     break;
             }
         }
@@ -483,7 +483,7 @@ public sealed class AstmHumaStarParser : AstmGenericParser
                     if (barcode.Length > 0 && !result.Barcodes.Contains(barcode)) result.Barcodes.Add(barcode);
                     var code = r.Field(3).Trim();
                     var value = AstmParseHelpers.FirstNonEmpty(r.Field(8), r.Field(4));
-                    result.AddResult(barcode, code, value, r.Field(5), r.Field(7), r.Field(6), AstmParseHelpers.ParseTimestamp(r.Field(13)));
+                    result.AddResult(barcode, code, value, r.Field(5), r.Field(7), r.Field(6), Hl7Parser.ParseInstantUtc(r.Field(13)));
                     break;
             }
         }

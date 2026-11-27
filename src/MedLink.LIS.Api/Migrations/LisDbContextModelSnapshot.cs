@@ -2057,6 +2057,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("department_id");
 
+                    b.Property<string>("DriverConfigJson")
+                        .HasColumnType("text")
+                        .HasColumnName("driver_config_json");
+
                     b.Property<string>("FilePath")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
@@ -3693,6 +3697,15 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<string>("UpdateStatus")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("update_status");
+
+                    b.Property<DateTime?>("UpdateStatusAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("update_status_at");
 
                     b.Property<long>("UptimeSec")
                         .HasColumnType("bigint")
@@ -7702,6 +7715,15 @@ namespace MedLink.LIS.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("id");
+
+                    b.Property<string>("AnalysisStartSource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("analysis_start_source");
+
+                    b.Property<DateTime?>("AnalysisStartedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("analysis_started_at");
 
                     b.Property<string>("AssignedAnalyzerId")
                         .HasMaxLength(64)

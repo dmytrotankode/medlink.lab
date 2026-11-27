@@ -87,6 +87,10 @@ public sealed class OrderTestDto
     public DateTime? ReleasedAt { get; set; }
     /// <summary>Планова дата готовності позиції (FR-TND-022).</summary>
     public DateTime? PlannedReadyAt { get; set; }
+    /// <summary>FR-TND-034: початок аналітичного процесу (час із повідомлення приладу або момент передачі завдання приладу).</summary>
+    public DateTime? AnalysisStartedAt { get; set; }
+    /// <summary>INSTRUMENT | DISPATCH</summary>
+    public string? AnalysisStartSource { get; set; }
     public string? LabSectionId { get; set; }
     public string? LabSectionName { get; set; }
     /// <summary>Зовнішня лабораторія-виконавець (null — власна лабораторія).</summary>
@@ -285,6 +289,9 @@ public sealed class WorklistRowDto
     public string? CalibrationWarning { get; set; }
     public DateTime? EnteredAt { get; set; }
     public DateTime? VerifiedAt { get; set; }
+    /// <summary>FR-TND-034: початок аналітичного процесу.</summary>
+    public DateTime? AnalysisStartedAt { get; set; }
+    public string? AnalysisStartSource { get; set; }
     public DateTime OrderDatetime { get; set; }
     public string? RoutingStatus { get; set; }
     public string? RoutedBy { get; set; }

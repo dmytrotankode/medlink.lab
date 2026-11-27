@@ -107,6 +107,7 @@
       <q-card style="min-width: 640px; max-width: 96vw">
         <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1">Історія результату {{ activeRow.testCode }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section>
+          <div v-if="activeRow.analysisStartedAt" class="text-body2 q-mb-sm" data-guide-id="analysis-start-line">Початок аналітичного процесу: <b>{{ activeRow.analysisStartedAt | datetime }}</b> <span class="text-grey-7">({{ activeRow.analysisStartSource === 'INSTRUMENT' ? 'за повідомленням приладу' : 'момент передачі завдання приладу' }})</span></div>
           <q-table :data="history" :columns="historyColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="version" no-data-label="Історії немає" />
         </q-card-section>
       </q-card>

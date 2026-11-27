@@ -1,6 +1,6 @@
 // =============================================================================
 // MedLink LIS Analyzer Connector — сесія HL7 v2 поверх MLLP (VT … FS CR).
-// ACK (MSA|AA) на кожне повідомлення; розпізнавання повідомлень без MLLP-обгортки
+// ACK (MSA|AA) на кожне повідомлення — після запису в журнал прийому (FR-CON-001); розпізнавання повідомлень без MLLP-обгортки
 // за «MSH|» та кінцем CR FS CR або таймером тиші (як Timer1 у legacy); ENQ → ACK.
 // Запити QRY^Q02 (Mindray BS-240) → замовлення QCK^Q02 + DSR^Q03.
 // Copyright (c) 2026 ТОВ "МедЛінк" (MedLink LLC)
@@ -84,9 +84,11 @@ public sealed class Hl7MllpSession : SessionBase
     private async Task HandleHl7Async(string text, CancellationToken ct)
     {
         var msg = Hl7Parser.Parse(text);
-        // ACK одразу (крім відповідей ACK та власних відповідей на запити)
+        long? journalId = null;
+        // FR-CON-001: спершу запис у журнал прийому (офлайн-буфер), лише потім ACK (крім відповідей ACK та власних відповідей на запити)
         if (msg.Msh != null && msg.MessageCode != "ACK" && !msg.Has("MSA"))
         {
+            journalId = await JournalAsync(text, ct);
             try
             {
                 var ack = IsMindrayLegacy ? Hl7AckBuilder.BuildMindrayLegacyAck(DateTime.Now, msg.MessageType, msg.MessageControlId.Length > 0 ? msg.MessageControlId : "1")
@@ -96,7 +98,7 @@ public sealed class Hl7MllpSession : SessionBase
             catch (Exception ex) { Logger.LogWarning("[{Code}] не вдалося відправити HL7 ACK: {Error}", Config.Code, ex.Message); }
         }
         // Запити QRY^Q02 обробляються в HandleInbound → HandleQuery (парсер повертає Kind=Query)
-        _ = Task.Run(() => HandleInboundAsync(text, ct), ct);
+        _ = Task.Run(() => HandleInboundAsync(text, ct, journalId), ct);
     }
 
     private bool IsMindrayLegacy => string.Equals(Config.TypeCode?.Replace(" ", ""), "MINDRAYBS30", StringComparison.OrdinalIgnoreCase);

@@ -68,7 +68,8 @@ public sealed class AstmSession : SessionBase
             {
                 // Віддаємо те, що встигли прийняти — краще часткові результати, ніж нічого
                 var partial = AstmFrameCodec.AssembleMessage(_frames);
-                _ = Task.Run(() => HandleInboundAsync(partial, ct), ct);
+                var partialJournal = _journalId;
+                _ = Task.Run(async () => await HandleInboundAsync(partial, ct, partialJournal ?? await JournalAsync(partial, ct)), ct);
             }
             ResetReceive();
             _state = State.Idle;
@@ -81,7 +82,7 @@ public sealed class AstmSession : SessionBase
             if (text.Trim('\0', ' ', '\r', '\n').Length > 0)
             {
                 Logger.LogInformation("[{Code}] отримано нефреймований текст ({Len} символів) — обробка за таймером", Config.Code, text.Length);
-                _ = Task.Run(() => HandleInboundAsync(text, ct), ct);
+                _ = Task.Run(async () => await HandleInboundAsync(text, ct, await JournalAsync(text, ct)), ct);
             }
         }
         return Task.CompletedTask;
@@ -175,6 +176,7 @@ public sealed class AstmSession : SessionBase
         _lastFrameNo = -1;
         _nakCount = 0;
         _loose.Clear();
+        _journalId = null;
     }
 
     private async Task OnFrameCompleteAsync(CancellationToken ct)
@@ -205,9 +207,18 @@ public sealed class AstmSession : SessionBase
         _lastFrameNo = frame.Number;
         _expectedFrame = AstmFrameCodec.NextFrameNumber(frame.Number >= 0 ? frame.Number : _expectedFrame);
         _nakCount = 0;
+        // FR-CON-001: останній кадр повідомлення (запис-термінатор L) підтверджуємо лише після запису повідомлення в журнал прийому
+        if (frame.IsLast && _journalId == null && IsTerminatorFrame(frame.Content))
+            _journalId = await JournalAsync(AstmFrameCodec.AssembleMessage(_frames), ct);
         if (SleepMs > 0 && SleepMs < 50) await Task.Delay(SleepMs, ct);
         await SendControlAsync(AstmControl.ACK, ct);
     }
+
+    private long? _journalId;
+
+    /// <summary>Кадр містить запис-термінатор ASTM «L|…» — після нього прилад надсилає лише EOT.</summary>
+    private static bool IsTerminatorFrame(string content)
+        => content.Split('\r', '\n').Any(line => line.Length > 1 && (line[0] == 'L' || line[0] == 'l') && line[1] == '|');
 
     private Task OnEotAsync(CancellationToken ct)
     {
@@ -215,13 +226,15 @@ public sealed class AstmSession : SessionBase
         if (_state != State.Receiving) return Task.CompletedTask;
         var message = AstmFrameCodec.AssembleMessage(_frames);
         int frames = _frames.Count;
+        var journalId = _journalId;
         ResetReceive();
         _state = State.Idle;
         Logger.LogInformation("[{Code}] EOT: прийнято повідомлення ({Frames} кадрів, {Len} символів)", Config.Code, frames, message.Length);
         if (message.Length > 0)
         {
-            // Обробка поза циклом, щоб приймання ACK/NAK вихідної сесії не блокувалося
-            _ = Task.Run(() => HandleInboundAsync(message, ct), ct);
+            // Обробка поза циклом, щоб приймання ACK/NAK вихідної сесії не блокувалося.
+            // Повідомлення без запису L журналюється тут (перед обробкою), якщо його не записано до ACK останнього кадру.
+            _ = Task.Run(async () => await HandleInboundAsync(message, ct, journalId ?? await JournalAsync(message, ct)), ct);
         }
         return Task.CompletedTask;
     }

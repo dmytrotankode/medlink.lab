@@ -119,6 +119,36 @@ public sealed class LisApiClient
     public Task<List<AnalyzerOrderDto>> GetPendingOrdersAsync(string analyzerId, CancellationToken ct)
         => Track(async () => await Client.GetFromJsonAsync<List<AnalyzerOrderDto>>($"connector/orders/pending?analyzerId={Uri.EscapeDataString(analyzerId)}", Json, ct) ?? new List<AnalyzerOrderDto>());
 
+    /// <summary>FR-TND-034: завдання передано приладу (початок аналітичного процесу).</summary>
+    public Task PostDispatchedAsync(AnalyzerOrderDispatchedDto dto, CancellationToken ct)
+        => Track(async () =>
+        {
+            using var resp = await Client.PostAsJsonAsync("connector/orders/dispatched", dto, Json, ct);
+            await EnsureSuccess(resp, ct);
+            return true;
+        });
+
+    /// <summary>FR-TND-035: маніфест останнього пакета каналу оновлень; null — канал порожній (204).</summary>
+    public Task<ConnectorUpdateManifestDto?> GetUpdateManifestAsync(CancellationToken ct)
+        => Track(async () =>
+        {
+            using var resp = await Client.GetAsync("connector/update/latest", ct);
+            if (resp.StatusCode == HttpStatusCode.NoContent) return null;
+            await EnsureSuccess(resp, ct);
+            return await resp.Content.ReadFromJsonAsync<ConnectorUpdateManifestDto>(Json, ct);
+        });
+
+    /// <summary>FR-TND-035: завантаження пакета оновлення у файл.</summary>
+    public Task DownloadUpdateAsync(ConnectorUpdateManifestDto m, string destPath, CancellationToken ct)
+        => Track(async () =>
+        {
+            using var resp = await Client.GetAsync($"connector/update/package/{Uri.EscapeDataString(m.Version)}/{Uri.EscapeDataString(m.FileName)}", HttpCompletionOption.ResponseHeadersRead, ct);
+            await EnsureSuccess(resp, ct);
+            await using var fs = File.Create(destPath);
+            await resp.Content.CopyToAsync(fs, ct);
+            return true;
+        });
+
     // ---------- результати / журнал ----------
 
     public Task<AnalyzerResultsAcceptedDto?> PostResultsAsync(AnalyzerResultsBatchDto batch, CancellationToken ct)

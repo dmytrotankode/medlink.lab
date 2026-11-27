@@ -111,7 +111,8 @@
         <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">{{ activeConnector && activeConnector.name }}</div><q-space /><status-chip v-if="activeConnector" :value="activeConnector.status" type="connector" /><q-btn flat round dense icon="close" v-close-popup class="q-ml-sm" /></q-card-section>
         <q-card-section v-if="activeConnector">
           <div class="row q-col-gutter-sm text-body2">
-            <div class="col-6">Хост: <b>{{ activeConnector.hostName || '—' }}</b> · версія {{ activeConnector.version || '—' }}<q-badge v-if="activeConnector.versionOutdated" color="negative" class="q-ml-sm" label="Застаріла версія" /></div>
+            <div class="col-6">Хост: <b>{{ activeConnector.hostName || '—' }}</b> · версія {{ activeConnector.version || '—' }}<q-badge v-if="activeConnector.versionOutdated" color="negative" class="q-ml-sm" label="Застаріла версія" /><q-badge v-if="activeConnector.updateAvailable" color="info" class="q-ml-sm" :label="'Доступна ' + activeConnector.latestVersion" data-guide-id="connector-update-available" /></div>
+            <div v-if="activeConnector.updateStatus" class="col-12 text-caption" data-guide-id="connector-update-status">Останнє оновлення: <b>{{ activeConnector.updateStatus }}</b> · {{ activeConnector.updateStatusAt | datetime }}</div>
             <div v-if="activeConnector.versionOutdated" class="col-12 text-negative">{{ activeConnector.versionWarning }}</div>
             <div class="col-6">Heartbeat: {{ activeConnector.lastHeartbeatAt | datetime }} · буфер: <b>{{ activeConnector.bufferedCount || 0 }}</b></div>
             <div class="col-12">Аналізатори: {{ analyzers.filter(a => a.connectorId === activeConnector.id).map(a => a.name).join(', ') || '—' }}</div>
@@ -227,7 +228,7 @@ export default {
       connectorColumns: [
         { name: 'name', label: 'Назва', field: 'name', align: 'left' },
         { name: 'hostName', label: 'Хост', field: r => r.hostName || '—', align: 'left' },
-        { name: 'version', label: 'Версія', field: r => (r.version || '—') + (r.versionOutdated ? ' (застаріла, потрібна ' + r.minVersion + '+)' : ''), align: 'left' },
+        { name: 'version', label: 'Версія', field: r => (r.version || '—') + (r.versionOutdated ? ' (застаріла, потрібна ' + r.minVersion + '+)' : (r.updateAvailable ? ' (доступна ' + r.latestVersion + ')' : '')), align: 'left', classes: r => r.versionOutdated ? 'text-negative' : '' },
         { name: 'status', label: 'Статус', field: 'status', align: 'left' },
         { name: 'lastHeartbeatAt', label: 'Heartbeat', field: 'lastHeartbeatAt', align: 'left' },
         { name: 'bufferedCount', label: 'Буфер', field: r => r.bufferedCount || 0, align: 'center' },
@@ -295,6 +296,7 @@ export default {
         return host && a.tcpPort ? `TCP/IP: ${host} : ${a.tcpPort}` : 'Підключення не налаштовано';
       }
       if (a.connectionMode === 'COM') return a.comPort ? `COM-порт ${a.comPort}, ${a.baudRate} бод` : 'Підключення не налаштовано';
+      if (a.connectionMode === 'DB') return a.dbPoll ? `База даних приладу (${a.dbPoll.provider}), опитування ${a.dbPoll.pollSec} с` : 'Підключення не налаштовано';
       return a.filePath ? `Файл: ${a.filePath}` : 'Підключення не налаштовано';
     },
     async load () {

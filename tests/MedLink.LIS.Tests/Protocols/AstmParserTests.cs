@@ -54,7 +54,7 @@ public class AstmParserTests
         Assert.Equal("uIU/mL", parsed.Results[0].Unit);
         Assert.Equal("N", parsed.Results[0].Flags);
         Assert.Equal("0.4^4.0", parsed.Results[0].ReferenceText);
-        Assert.Equal(new DateTime(2026, 10, 6, 15, 40, 12), parsed.Results[0].MeasuredAt);
+        Assert.Equal(new DateTime(2026, 10, 6, 15, 40, 12, DateTimeKind.Local).ToUniversalTime(), parsed.Results[0].MeasuredAt); // FR-CON-006: UTC
         Assert.Equal("FT4", parsed.Results[1].AnalyzerCode);
         Assert.NotNull(parsed.Patient);
         Assert.Equal("Коваленко", parsed.Patient!.LastName);

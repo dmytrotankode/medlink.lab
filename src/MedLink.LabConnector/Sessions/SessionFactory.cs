@@ -9,9 +9,14 @@ namespace MedLink.LabConnector.Sessions;
 
 public static class SessionFactory
 {
+    /// <summary>Каталог локального стану драйверів (задається при старті хоста: ConnectorPaths.DataDir).</summary>
+    public static string? StateDir { get; set; }
+
     public static IAnalyzerSession Create(AnalyzerConfigDto cfg, ITransport transport, IOrderSource orders, IInboundSink sink, SessionOptions options, ILogger logger)
     {
         var protocol = (cfg.Protocol ?? "ASTM").Trim().ToUpperInvariant();
+        if (string.Equals(cfg.Connection?.Mode, "DB", StringComparison.OrdinalIgnoreCase))
+            return new DbPolling.DbPollingSession(cfg, orders, sink, StateDir, logger);
         return protocol switch
         {
             "HL7" => new Hl7MllpSession(cfg, transport, orders, sink, options, logger),

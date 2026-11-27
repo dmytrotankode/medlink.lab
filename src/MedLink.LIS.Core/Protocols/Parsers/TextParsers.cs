@@ -457,7 +457,7 @@ public sealed class ApotiParser : TextParserBase
         barcode = HocoBarcode.Truncate(barcode, 8, cfg.KeepFullBarcode);
         result.Kind = InboundMessageKind.Results;
         result.Barcodes.Add(barcode);
-        var measured = f.Length > 11 ? Hl7Parser.ParseTimestamp(f[11].Trim()) : null;
+        var measured = f.Length > 11 ? Hl7Parser.ParseInstantUtc(f[11].Trim()) : null;
         var reference = f.Length > 7 && f[6].Trim().Length > 0 ? $"{f[6].Trim()}-{f[7].Trim()}" : null;
         result.AddResult(barcode, f[3].Trim(), f[8].Trim(), f[9].Trim(), f.Length > 10 ? f[10].Trim() : null, reference, measured);
     }

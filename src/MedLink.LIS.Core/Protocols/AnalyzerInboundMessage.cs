@@ -94,8 +94,18 @@ public sealed class AnalyzerInboundMessage
             Unit = unit,
             Flags = string.IsNullOrWhiteSpace(flags) ? null : AnalyzerTextRepair.FixDoubleUtf8(flags.Trim()),
             ReferenceText = string.IsNullOrWhiteSpace(referenceText) ? null : AnalyzerTextRepair.FixDoubleUtf8(referenceText.Trim()),
-            MeasuredAt = measuredAt,
+            MeasuredAt = ToUtc(measuredAt),
         });
+    }
+
+    /// <summary>FR-CON-006: час вимірювання — лише UTC; мітка без зони вважається місцевим часом ПК коннектора.</summary>
+    public static DateTime? ToUtc(DateTime? value)
+    {
+        if (value is not { } v) return null;
+        if (v.Kind == DateTimeKind.Utc) return v;
+        if (v.Kind == DateTimeKind.Local) return v.ToUniversalTime();
+        try { return TimeZoneInfo.ConvertTimeToUtc(v, TimeZoneInfo.Local); }
+        catch (ArgumentException) { return DateTime.SpecifyKind(v - TimeZoneInfo.Local.GetUtcOffset(v), DateTimeKind.Utc); }
     }
 
     private static string? AlternateOrNull(string code, string? alternate)

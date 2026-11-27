@@ -45,6 +45,10 @@ public sealed class AnalyzerConfigDto
     /// <summary>Ключ побудовника замовлення (IAnalyzerOrderBuilder), напр. COBAS411, SYSMEX_XN, MINDRAY_HL7.</summary>
     public string OrderTemplate { get; set; } = "ASTM_GENERIC";
     public bool KeepFullBarcode { get; set; }
+    /// <summary>FR-TND-032: параметри драйвера «База даних» (Connection.Mode = DB).</summary>
+    public AnalyzerDbPollDto? DbPoll { get; set; }
+    /// <summary>FR-TND-033: сканер штрихкодів на ПК коннектора для приладів без власного зчитувача.</summary>
+    public AnalyzerScannerDto? Scanner { get; set; }
     public List<AnalyzerParameterMapDto> ParameterMap { get; set; } = new();
 }
 
@@ -66,6 +70,45 @@ public sealed class AnalyzerConnectionDto
     public string FlowControl { get; set; } = "None";
     public string? FilePath { get; set; }
     public int FilePollSec { get; set; } = 10;
+}
+
+/// <summary>
+/// FR-TND-032. Драйвер «База даних»: коннектор опитує таблицю результатів у БД програми приладу (ODBC або нативний драйвер),
+/// пише завдання в таблицю завдань, мапить колонки (alias-и в запиті) і позначає прочитане (UPDATE або водяний знак).
+/// </summary>
+public sealed class AnalyzerDbPollDto
+{
+    /// <summary>odbc | sqlite | npgsql (нативні драйвери додаються за потреби).</summary>
+    public string Provider { get; set; } = "odbc";
+    public string ConnectionString { get; set; } = "";
+    public int PollSec { get; set; } = 10;
+    /// <summary>
+    /// SELECT результатів. Обов'язкові колонки (alias): id, barcode, code, value; необов'язкові: unit, flags, measured_at, started_at.
+    /// Параметр @lastId — водяний знак (останній оброблений id) для режиму без позначення прочитаного.
+    /// </summary>
+    public string ResultsQuery { get; set; } = "";
+    /// <summary>Назви колонок результату (якщо не збігаються з alias-ами за замовчуванням). Ключі: id, barcode, code, value, unit, flags, measured_at, started_at.</summary>
+    public Dictionary<string, string> Columns { get; set; } = new();
+    /// <summary>UPDATE «позначити прочитаним» з параметром @id. Порожньо — використовується водяний знак у локальному стані коннектора.</summary>
+    public string? MarkReadSql { get; set; }
+    /// <summary>INSERT завдання (по одному на тест) з параметрами @barcode, @order_number, @test_code, @analyzer_code, @priority, @patient_name, @sample_type. Порожньо — завдання не пишуться.</summary>
+    public string? TasksInsertSql { get; set; }
+    public int BatchSize { get; set; } = 200;
+}
+
+/// <summary>FR-TND-033. Сканер штрихкодів (COM або HID-«клавіатурний» через сторінку статусу коннектора).</summary>
+public sealed class AnalyzerScannerDto
+{
+    /// <summary>COM | HID</summary>
+    public string Mode { get; set; } = "COM";
+    public string? ComPort { get; set; }
+    public int BaudRate { get; set; } = 9600;
+    /// <summary>Перша позиція стійки (зазвичай 1).</summary>
+    public int FirstPosition { get; set; } = 1;
+    /// <summary>Кількість позицій у стійці; після останньої нумерація починається спочатку.</summary>
+    public int MaxPositions { get; set; } = 10;
+    /// <summary>Шаблон «ідентифікатора проби» для приладу: {pos} — позиція, {seq} — наскрізний номер.</summary>
+    public string SampleIdFormat { get; set; } = "{pos}";
 }
 
 public sealed class AnalyzerFramingDto
@@ -94,6 +137,8 @@ public sealed class ConnectorHeartbeatRequest
     public string? Version { get; set; }
     public long UptimeSec { get; set; }
     public int BufferedCount { get; set; }
+    /// <summary>FR-TND-035: результат останнього автооновлення (OK/ROLLED_BACK:…/REJECTED:…), показується на екрані коннекторів.</summary>
+    public string? UpdateStatus { get; set; }
     public List<AnalyzerHeartbeatDto> Analyzers { get; set; } = new();
 }
 
@@ -112,12 +157,16 @@ public sealed class ConnectorHeartbeatResponse
     public string? MinVersion { get; set; }
     public bool VersionOutdated { get; set; }
     public string? Warning { get; set; }
+    /// <summary>FR-TND-035: остання версія в каналі оновлень сервера (null — канал порожній).</summary>
+    public string? LatestVersion { get; set; }
+    /// <summary>true — у каналі є новіша версія, ніж у коннектора.</summary>
+    public bool UpdateAvailable { get; set; }
     public List<ConnectorCommandDto> Commands { get; set; } = new();
 }
 
 public sealed class ConnectorCommandDto
 {
-    /// <summary>RELOAD_CONFIG | RESTART | SEND_TEST_MESSAGE</summary>
+    /// <summary>RELOAD_CONFIG | RESTART | SEND_TEST_MESSAGE | UPDATE (FR-TND-035)</summary>
     public string Type { get; set; } = "";
     public string? Payload { get; set; }
 }
@@ -171,6 +220,8 @@ public sealed class AnalyzerResultItemDto
     public string? Unit { get; set; }
     public string? Flags { get; set; }
     public DateTime? MeasuredAt { get; set; }
+    /// <summary>FR-TND-034: час початку аналітичного процесу з повідомлення приладу (якщо протокол його передає).</summary>
+    public DateTime? StartedAt { get; set; }
     public string? ReferenceText { get; set; }
     public string? QcLotNumber { get; set; }
 }
@@ -216,4 +267,26 @@ public sealed class ConnectorLogEntryDto
     public string Level { get; set; } = "Information";
     public string Message { get; set; } = "";
     public string? AnalyzerId { get; set; }
+}
+
+/// <summary>FR-TND-034: коннектор повідомляє, що завдання передано приладу (початок аналітичного процесу).</summary>
+public sealed class AnalyzerOrderDispatchedDto
+{
+    public string AnalyzerId { get; set; } = "";
+    public DateTime DispatchedAt { get; set; }
+    public List<string> Barcodes { get; set; } = new();
+}
+
+/// <summary>FR-TND-035: маніфест пакета в каналі оновлень сервера.</summary>
+public sealed class ConnectorUpdateManifestDto
+{
+    public string Version { get; set; } = "";
+    /// <summary>Ім'я файлу пакета (zip) у каналі.</summary>
+    public string FileName { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    /// <summary>Підпис RSA-SHA256 (base64) над рядком «version|sha256».</summary>
+    public string Signature { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public string? Notes { get; set; }
+    public DateTime PublishedAt { get; set; }
 }

@@ -19,6 +19,8 @@ public interface IOrderSource
 {
     Task<AnalyzerOrderDto?> GetByBarcodeAsync(string barcode, AnalyzerConfigDto cfg, CancellationToken ct);
     Task<IReadOnlyList<AnalyzerOrderDto>> GetPendingAsync(AnalyzerConfigDto cfg, CancellationToken ct);
+    /// <summary>FR-TND-034: завдання передано приладу (початок аналітичного процесу). Типово нічого не робить (заглушки тестів).</summary>
+    Task OnDispatchedAsync(AnalyzerConfigDto cfg, IReadOnlyList<string> barcodes, DateTime at, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>Приймач вхідних повідомлень/подій сесії (конвеєр результатів, журнал, статус).</summary>
@@ -32,6 +34,13 @@ public interface IInboundSink
     void OnConnection(AnalyzerConfigDto cfg, bool connected);
     /// <summary>Низькорівневий трафік (байти) — лише для файлів raw-*.log.</summary>
     void OnRawTraffic(AnalyzerConfigDto cfg, string direction, string raw);
+    /// <summary>
+    /// FR-CON-001: зберегти повне повідомлення приладу в журнал прийому (офлайн-буфер) ДО підтвердження приладу.
+    /// Повертає id запису журналу (null — журнал не ведеться, напр. у тестових приймачах).
+    /// </summary>
+    Task<long?> JournalInboundAsync(AnalyzerConfigDto cfg, string raw, CancellationToken ct) => Task.FromResult<long?>(null);
+    /// <summary>Повідомлення передано в конвеєр (результати вже в outbox) — запис журналу прийому більше не потрібен.</summary>
+    Task CompleteInboundAsync(long journalId, CancellationToken ct) => Task.CompletedTask;
 }
 
 public sealed class SessionOptions
@@ -148,14 +157,36 @@ public abstract class SessionBase : IAnalyzerSession
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
     }
 
+    /// <summary>
+    /// FR-CON-001: запис повідомлення в журнал прийому перед ACK приладу. Збій запису журналюється (повідомлення все одно
+    /// обробляється далі), щоб прилад не завис на повторах; null — журнал не ведеться або запис не вдався.
+    /// </summary>
+    protected async Task<long?> JournalAsync(string raw, CancellationToken ct)
+    {
+        try { return await Sink.JournalInboundAsync(Config, raw, ct); }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "[{Code}] не вдалося записати повідомлення в журнал прийому перед ACK", Config.Code);
+            Sink.OnError(Config, "Журнал прийому недоступний: " + ex.Message);
+            return null;
+        }
+    }
+
     /// <summary>Повна обробка вхідного повідомлення: парсинг → конвеєр → негайна відповідь → замовлення на запит.</summary>
-    protected async Task HandleInboundAsync(string raw, CancellationToken ct)
+    protected async Task HandleInboundAsync(string raw, CancellationToken ct, long? journalId = null)
     {
         AnalyzerInboundMessage parsed;
         try { parsed = Parser.Parse(Config, raw); }
         catch (Exception ex) { parsed = AnalyzerInboundMessage.Other(raw, "Парсер кинув виключення: " + ex.Message); }
-        try { await Sink.OnInboundAsync(Config, raw, parsed, ct); }
+        var delivered = false;
+        try { await Sink.OnInboundAsync(Config, raw, parsed, ct); delivered = true; }
         catch (Exception ex) { Logger.LogError(ex, "[{Code}] помилка конвеєра результатів", Config.Code); }
+        // запис журналу прийому видаляємо лише після того, як конвеєр поклав результати в outbox
+        if (delivered && journalId is { } jid)
+        {
+            try { await Sink.CompleteInboundAsync(jid, CancellationToken.None); }
+            catch (Exception ex) { Logger.LogWarning("[{Code}] не вдалося закрити запис журналу прийому {Id}: {Error}", Config.Code, jid, ex.Message); }
+        }
 
         if (!string.IsNullOrEmpty(parsed.ImmediateReply))
         {
@@ -201,6 +232,7 @@ public abstract class SessionBase : IAnalyzerSession
             Logger.LogInformation("[{Code}] знайдено замовлень: {Count} ({Barcodes}); відправляємо приладу", Config.Code, found.Count, string.Join(",", found.Select(f => f.Barcode)));
             var messages = OrderBuilder.BuildBatch(found, Config, DateTime.Now, ctx);
             foreach (var m in messages) await SendOutboundAsync(m, OrderBuilder.Output, ct);
+            await NotifyDispatchedAsync(found, ct);
         }
         foreach (var barcode in missing)
         {
@@ -218,6 +250,14 @@ public abstract class SessionBase : IAnalyzerSession
         var ctx = new OrderBuildContext { SequenceNumber = Interlocked.Increment(ref _sampleSeq), SendNoOrderReply = Options.SendNoOrderReply };
         var messages = OrderBuilder.BuildBatch(orders, Config, DateTime.Now, ctx);
         foreach (var m in messages) await SendOutboundAsync(m, OrderBuilder.Output, ct);
+        await NotifyDispatchedAsync(orders, ct);
+    }
+
+    /// <summary>FR-TND-034: фіксує момент передачі завдання приладу на сервері (початок аналітичного процесу).</summary>
+    private async Task NotifyDispatchedAsync(IReadOnlyList<AnalyzerOrderDto> sent, CancellationToken ct)
+    {
+        try { await Orders.OnDispatchedAsync(Config, sent.Select(o => o.Barcode).ToList(), DateTime.UtcNow, ct); }
+        catch (Exception ex) { Logger.LogWarning("[{Code}] не вдалося повідомити сервер про передачу завдань: {Error}", Config.Code, ex.Message); }
     }
 
     /// <summary>Відправлення побудованих записів у протокольно-залежний спосіб.</summary>

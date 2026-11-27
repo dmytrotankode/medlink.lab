@@ -1,6 +1,9 @@
 // =============================================================================
-// MedLink LIS Analyzer Connector — офлайн-буфер (SQLite) для результатів та журналу
-// обміну, які не вдалося відправити на сервер (store-and-forward).
+// MedLink LIS Analyzer Connector — офлайн-буфер (SQLite, data/offline_buffer.db) для результатів
+// та журналу обміну (store-and-forward, FR-CON-001/002). Результати записуються сюди ДО спроби
+// відправки (write-ahead) і видаляються лише після HTTP 2xx. Стани: pending (черга FIFO),
+// failed (сервер відхилив 4xx — не повторюється, показується на сторінці статусу).
+// Таблиця inbound_journal — журнал прийому: повідомлення приладу записується ДО ACK приладу (FR-CON-001).
 // Copyright (c) 2026 ТОВ "МедЛінк" (MedLink LLC)
 // =============================================================================
 using MedLink.LabConnector.Configuration;
@@ -19,6 +22,15 @@ public sealed class BufferedItem
     public int RetryCount { get; set; }
     public string? LastError { get; set; }
     public string Status { get; set; } = OfflineBuffer.Pending;
+}
+
+/// <summary>Запис журналу прийому: «сире» повідомлення приладу, отримане до ACK.</summary>
+public sealed class InboundJournalItem
+{
+    public long Id { get; set; }
+    public string AnalyzerId { get; set; } = "";
+    public string RawText { get; set; } = "";
+    public DateTime ReceivedAt { get; set; }
 }
 
 public sealed class OfflineBuffer
@@ -63,11 +75,18 @@ public sealed class OfflineBuffer
                     retry_count INTEGER NOT NULL DEFAULT 0,
                     last_error TEXT NULL
                 );
-                CREATE INDEX IF NOT EXISTS idx_outbox_created ON outbox(created_at);";
+                CREATE INDEX IF NOT EXISTS idx_outbox_created ON outbox(created_at);
+                CREATE TABLE IF NOT EXISTS inbound_journal (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    analyzer_id TEXT NOT NULL DEFAULT '',
+                    raw_text TEXT NOT NULL,
+                    received_at TEXT NOT NULL
+                );";
             await cmd.ExecuteNonQueryAsync(ct);
             await AddColumnIfMissingAsync(conn, "status", "TEXT NOT NULL DEFAULT 'pending'", ct);
             await AddColumnIfMissingAsync(conn, "next_attempt_at", "TEXT NULL", ct);
             await RecountAsync(conn, ct);
+            await RecountInboundAsync(conn, ct);
             _logger.LogInformation("Офлайн-буфер ініціалізовано: {File}, у черзі: {Count}, відхилено сервером: {Failed}", conn.DataSource, _count, _failed);
         }
         finally { _gate.Release(); }
@@ -214,6 +233,84 @@ public sealed class OfflineBuffer
             return n;
         }
         finally { _gate.Release(); }
+    }
+
+    // ------------------------------------------------------------ журнал прийому (FR-CON-001)
+
+    /// <summary>Кількість прийнятих від приладів повідомлень, ще не переданих у конвеєр результатів.</summary>
+    public int InboundCount => _inbound;
+    private volatile int _inbound;
+
+    /// <summary>
+    /// FR-CON-001: повне повідомлення приладу записується в журнал прийому ДО підтвердження (ACK) приладу.
+    /// Після того як конвеєр поклав результати в outbox, запис видаляється (CompleteInboundAsync);
+    /// якщо процес упав між ACK і конвеєром — запис лишається і обробляється при наступному запуску.
+    /// Час — UTC (FR-CON-006).
+    /// </summary>
+    public async Task<long> JournalInboundAsync(string analyzerId, string raw, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync(ct);
+            var cmd = conn.CreateCommand();
+            cmd.CommandText = "INSERT INTO inbound_journal(analyzer_id, raw_text, received_at) VALUES(@a, @r, @t); SELECT last_insert_rowid();";
+            cmd.Parameters.AddWithValue("@a", analyzerId ?? "");
+            cmd.Parameters.AddWithValue("@r", raw);
+            cmd.Parameters.AddWithValue("@t", DateTime.UtcNow.ToString("o"));
+            var id = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+            await RecountInboundAsync(conn, ct);
+            return id;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task CompleteInboundAsync(long id, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync(ct);
+            var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM inbound_journal WHERE id = @id";
+            cmd.Parameters.AddWithValue("@id", id);
+            await cmd.ExecuteNonQueryAsync(ct);
+            await RecountInboundAsync(conn, ct);
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>Повідомлення, прийняті (і підтверджені приладу), але не оброблені конвеєром — FIFO.</summary>
+    public async Task<List<InboundJournalItem>> PendingInboundAsync(int limit, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync(ct);
+            var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT id, analyzer_id, raw_text, received_at FROM inbound_journal ORDER BY id LIMIT @l";
+            cmd.Parameters.AddWithValue("@l", limit);
+            var list = new List<InboundJournalItem>();
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+                list.Add(new InboundJournalItem
+                {
+                    Id = r.GetInt64(0), AnalyzerId = r.GetString(1), RawText = r.GetString(2),
+                    ReceivedAt = DateTime.TryParse(r.GetString(3), null, System.Globalization.DateTimeStyles.RoundtripKind, out var dt) ? dt.ToUniversalTime() : DateTime.UtcNow,
+                });
+            return list;
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task RecountInboundAsync(SqliteConnection conn, CancellationToken ct)
+    {
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM inbound_journal";
+        _inbound = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
     private static string? Short(string? error) => error == null ? null : error.Length > 500 ? error[..500] : error;

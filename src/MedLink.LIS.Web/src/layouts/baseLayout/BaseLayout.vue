@@ -41,8 +41,8 @@
         <!-- Індикатор шлюзу аналізаторів -->
         <router-link :to="{ name: 'lab-analyzers' }" class="header-chip gt-sm q-mr-sm" :class="gatewayClass" style="text-decoration: none" data-testid="headerGateway">
           <q-icon :name="gatewayOnline > 0 ? 'wifi' : 'wifi_off'" size="15px" />
-          <span>Шлюз: {{ gatewayLabel }}</span>
-          <q-tooltip>Коннектори онлайн {{ gatewayOnline }} з {{ gatewayTotal }}; аналізаторів онлайн {{ analyzersOnline }}</q-tooltip>
+          <span data-guide-id="header-gateway-badge">Шлюз аналізаторів: {{ gatewayLabel }}</span>
+          <q-tooltip>Шлюз аналізаторів: приладів на зв'язку {{ gatewayOnline }} з {{ gatewayTotal }} активних; коннекторів онлайн {{ gatewayConnectorsOnline }} з {{ gatewayConnectorsTotal }}</q-tooltip>
         </router-link>
 
         <!-- Паніка -->
@@ -141,7 +141,7 @@ export default {
   },
   computed: {
     ...mapState('laboratory', ['apiOffline']),
-    ...mapGetters('laboratory', ['panicCount', 'gatewayOnline', 'gatewayTotal', 'analyzersOnline', 'lockoutCount']),
+    ...mapGetters('laboratory', ['panicCount', 'gatewayOnline', 'gatewayTotal', 'gatewayConnectorsOnline', 'gatewayConnectorsTotal', 'lockoutCount']),
     ...mapGetters('context', ['labName', 'currentRoleLabel', 'organizationName']),
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     canSeeEhealthSession () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
@@ -153,7 +153,7 @@ export default {
     gatewayLabel () {
       if (this.apiOffline) return 'немає зв’язку';
       if (!this.gatewayTotal) return 'не налаштовано';
-      return `онлайн ${this.gatewayOnline}/${this.gatewayTotal}`;
+      return `Онлайн (${this.gatewayOnline}/${this.gatewayTotal})`;
     },
     gatewayClass () {
       if (this.apiOffline || (!this.gatewayOnline && this.gatewayTotal)) return 'header-chip--bad';

@@ -40,6 +40,11 @@ public static class Commands
           install-service [--data-dir DIR]     Зареєструвати службу (Windows: sc.exe; Linux: systemd unit)
           uninstall-service                    Видалити службу
           list-profiles [--json]               Перелік профілів типів аналізаторів (parserKind / orderTemplate)
+          gen-update-key --out DIR             Нова пара ключів RSA для підпису пакетів оновлення (update-private.pem / update-public.pem)
+          sign-package --zip FILE --version X.Y.Z --key private.pem [--out DIR]
+                                               Підписати пакет оновлення й створити manifest.json для каналу оновлень сервера
+          rollback-update [--data-dir DIR] [--install-dir DIR]
+                                               Відкотити останнє оновлення з резервної копії (data/update/backup)
           version | help
 
         Змінна оточення MEDLINK_CONNECTOR_DATA задає каталог даних (за замовчуванням ./data біля програми).

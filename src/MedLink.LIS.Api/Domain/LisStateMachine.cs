@@ -261,3 +261,9 @@ public static class LisStateMachine
 
 public sealed record AllowedActionDto(string Action, string Label, string? ToStatus);
 public sealed record TransitionDto(string Action, string Label, string[] FromStatuses, string? ToStatus, string Operation);
+
+/// <summary>FR-TND-034: джерело часу початку аналітичного процесу (lab_order_test.analysis_start_source).</summary>
+public static class AnalysisStartSources
+{
+    public const string Instrument = "INSTRUMENT", Dispatch = "DISPATCH";
+}

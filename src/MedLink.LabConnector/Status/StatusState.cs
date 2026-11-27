@@ -53,6 +53,8 @@ public sealed class StatusSnapshot
     public string Product { get; set; } = "MedLink LIS Analyzer Connector";
     public string Version { get; set; } = "";
     public string? VersionWarning { get; set; }
+    /// <summary>FR-TND-035: результат останнього автооновлення (OK / ROLLED_BACK / REJECTED …) — іде в heartbeat.</summary>
+    public string? UpdateStatus { get; set; }
     public string ConnectorId { get; set; } = "";
     public string? ConnectorName { get; set; }
     public string HostName { get; set; } = "";
@@ -86,7 +88,13 @@ public sealed class StatusState
     public string? LastServerError { get; set; }
     public int BufferedCount { get; set; }
     public int BufferFailedCount { get; set; }
+    /// <summary>Повідомлення в журналі прийому, ще не передані в конвеєр (FR-CON-001).</summary>
+    public int InboundPendingCount { get; set; }
     public string? VersionWarning { get; set; }
+    /// <summary>FR-TND-035: результат останнього автооновлення (OK / ROLLED_BACK / REJECTED …) — іде в heartbeat.</summary>
+    public string? UpdateStatus { get; set; }
+    /// <summary>FR-TND-035: сервер надіслав команду UPDATE — перевірити канал оновлень негайно.</summary>
+    public volatile bool UpdateRequested;
 
     public IReadOnlyCollection<AnalyzerStatus> Analyzers => _analyzers.Values.Select(a => a.Clone()).OrderBy(a => a.Name).ToList();
 

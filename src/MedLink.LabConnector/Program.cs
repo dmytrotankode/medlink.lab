@@ -33,6 +33,10 @@ public static class Program
                 case "install-service": return Commands.InstallService(cli);
                 case "uninstall-service": return Commands.UninstallService(cli);
                 case "list-profiles": return Commands.ListProfiles(cli);
+                case "apply-update": return await Update.UpdateService.RunApplyAsync(cli);
+                case "rollback-update": return Update.UpdateCommands.Rollback(cli);
+                case "sign-package": return Update.UpdateCommands.SignPackage(cli);
+                case "gen-update-key": return Update.UpdateCommands.GenerateKey(cli);
                 case "version": Console.WriteLine($"MedLink LIS Analyzer Connector {ConnectorInfo.Version}"); return 0;
                 case "help": case "--help": case "-h": Commands.PrintHelp(); return 0;
                 default:
@@ -52,6 +56,7 @@ public static class Program
     {
         var paths = ConnectorPaths.FromEnvironment(cli.Get("data-dir"));
         paths.EnsureDirectories();
+        Sessions.SessionFactory.StateDir = paths.DataDir;
 
         var options = new WebApplicationOptions
         {
@@ -101,6 +106,12 @@ public static class Program
         builder.Services.AddHostedService<BufferRetryService>();
         builder.Services.AddHostedService<HeartbeatService>();
         builder.Services.AddHostedService<PendingOrdersService>();
+        builder.Services.Configure<Update.UpdateOptions>(builder.Configuration.GetSection("Update"));
+        builder.Services.AddSingleton<Update.ConnectorUpdater>();
+        builder.Services.AddHostedService<Update.UpdateService>();
+        builder.Services.AddSingleton(new Scanner.RackPositionMap(Path.Combine(paths.DataDir, "scanner_racks.json")));
+        builder.Services.AddSingleton<Scanner.ScannerService>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<Scanner.ScannerService>());
         builder.Services.AddSingleton<Printing.LabelPrintService>();
         // SPA ЛІС (інший хост) звертається до localhost:5088 для друку етикеток — дозволяємо будь-яке походження
         builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
@@ -109,6 +120,7 @@ public static class Program
         app.UseCors();
         StatusEndpoints.Map(app);
         Printing.PrintEndpoints.Map(app);
+        Scanner.ScannerEndpoints.Map(app);
 
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MedLink.LabConnector");
         var opts = app.Services.GetRequiredService<IOptionsMonitor<ConnectorOptions>>().CurrentValue;

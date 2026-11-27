@@ -654,7 +654,10 @@ public sealed partial class ResultPipelineService
     {
         var test = await LoadAsync(orderTestId);
         var rule = _policy.Ensure(LisEntities.OrderTest, TestActions.StartAnalysis, test.Status, $"Тест {test.TestCode}");
+        var wasRerun = test.Status == OrderTestStatuses.Rerun;
         test.Status = rule.ToStatus!;
+        // FR-TND-034: ручна передача на аналізатор — теж початок аналітичного процесу (якщо ще не зафіксований коннектором)
+        if (test.AnalysisStartedAt == null || wasRerun) { test.AnalysisStartedAt = DateTime.UtcNow; test.AnalysisStartSource = AnalysisStartSources.Dispatch; }
         _audit.Log("START_ANALYSIS", "lab_order_test", test.Id, null, new { test.Status });
         await _db.SaveChangesAsync();
         return await RowAsync(test.Id);

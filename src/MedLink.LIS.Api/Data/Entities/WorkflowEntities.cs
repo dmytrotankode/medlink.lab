@@ -244,6 +244,10 @@ public class LabOrderTest : TenantEntity
     public DateTime? EnqueuedOn { get; set; }
     [MaxLength(64)] public string? DistributedById { get; set; }
     public DateTime? DistributedAt { get; set; }
+    /// <summary>FR-TND-034: початок аналітичного процесу — час із повідомлення приладу або момент передачі завдання приладу.</summary>
+    public DateTime? AnalysisStartedAt { get; set; }
+    /// <summary>INSTRUMENT (час із повідомлення приладу) | DISPATCH (момент передачі завдання приладу).</summary>
+    [MaxLength(16)] public string? AnalysisStartSource { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
     [ForeignKey(nameof(SampleId))] public LabOrderSample? Sample { get; set; }

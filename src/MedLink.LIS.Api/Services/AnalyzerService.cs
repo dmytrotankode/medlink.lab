@@ -41,6 +41,10 @@ public sealed class AnalyzerRequest
     public string FlowControl { get; set; } = "None";
     public string? FilePath { get; set; }
     public int FilePollSec { get; set; } = 10;
+    /// <summary>FR-TND-032: драйвер «База даних» (connectionMode = DB).</summary>
+    public AnalyzerDbPollDto? DbPoll { get; set; }
+    /// <summary>FR-TND-033: сканер штрихкодів на ПК коннектора.</summary>
+    public AnalyzerScannerDto? Scanner { get; set; }
     public bool AutoQueryOrders { get; set; } = true;
     public bool IsActive { get; set; } = true;
     public List<AnalyzerParameterMapRequest>? ParameterMap { get; set; }
@@ -85,11 +89,20 @@ public sealed class AnalyzerService
 
     public async Task<LabAnalyzer> LoadAsync(string id) => await Query().FirstOrDefaultAsync(a => a.Id == id && a.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Аналізатор", id);
 
+    private static AnalyzerDbPollDto? MaskedDbPoll(string? json)
+    {
+        var db = AnalyzerDriverConfig.Parse(json).DbPoll;
+        if (db == null) return null;
+        db.ConnectionString = AnalyzerDriverConfig.MaskSecrets(db.ConnectionString);
+        return db;
+    }
+
     private static object ToDto(LabAnalyzer a, List<LabAnalyzerLockout> lockouts, DateTime? lastMessageAt) => new
     {
         a.Id, a.Code, a.Name, a.AnalyzerTypeId, analyzerTypeCode = a.AnalyzerType?.Code, analyzerTypeName = a.AnalyzerType?.Name, category = a.AnalyzerType?.Category, protocol = a.AnalyzerType?.ExchType,
         orderTemplate = a.AnalyzerType?.OrderTemplate, a.ConnectorId, connectorName = a.Connector?.Name, a.DepartmentId, departmentName = a.Department?.Name,
         a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.BaudRate, a.Parity, a.DataBits, a.StopBits, a.FlowControl, a.FilePath, a.FilePollSec,
+        dbPoll = MaskedDbPoll(a.DriverConfigJson), scanner = AnalyzerDriverConfig.Parse(a.DriverConfigJson).Scanner,
         a.AutoQueryOrders, a.IsActive, a.IsOnline, lastMessageAt, a.LastError, a.CreatedOn,
         isLockedOut = lockouts.Count > 0, activeLockouts = lockouts.Select(l => new { l.Id, l.TestCode, l.Reason, l.StartedAt }),
         parameterMap = a.ParameterMap.OrderBy(m => m.AnalyzerCode).Select(m => new { m.Id, m.AnalyzerCode, m.TestCode, m.Factor, m.Offset, m.UnitOverride, m.LinearityLow, m.LinearityHigh, m.AutoDilutionFactor, m.MethodCode })
@@ -140,7 +153,20 @@ public sealed class AnalyzerService
         if (!await _db.AnalyzerTypes.AnyAsync(t => t.Id == req.AnalyzerTypeId)) throw ValidationException.Field("analyzerTypeId", "Тип аналізатора не знайдено");
         if (req.ConnectorId != null && !await _db.Connectors.AnyAsync(c => c.Id == req.ConnectorId)) throw ValidationException.Field("connectorId", "Коннектор не знайдено");
         if (req.DepartmentId != null && !await _db.Divisions.AnyAsync(d => d.Id == req.DepartmentId)) throw ValidationException.Field("departmentId", "Підрозділ не знайдено");
-        if (!new[] { "TCP", "COM", "FILE" }.Contains(req.ConnectionMode)) throw ValidationException.Field("connectionMode", "Режим: TCP | COM | FILE");
+        if (!new[] { "TCP", "COM", "FILE", "DB" }.Contains(req.ConnectionMode)) throw ValidationException.Field("connectionMode", "Режим: TCP | COM | FILE | DB");
+        if (req.ConnectionMode == "DB")
+        {
+            if (req.DbPoll == null || string.IsNullOrWhiteSpace(req.DbPoll.ConnectionString)) throw ValidationException.Field("dbPoll", "Вкажіть рядок підключення до БД приладу");
+            if (string.IsNullOrWhiteSpace(req.DbPoll.ResultsQuery)) throw ValidationException.Field("dbPoll", "Вкажіть SQL-запит результатів (колонки id, barcode, code, value)");
+            if (!new[] { "odbc", "sqlite", "npgsql" }.Contains((req.DbPoll.Provider ?? "").ToLowerInvariant())) throw ValidationException.Field("dbPoll", "Драйвер БД: odbc | sqlite | npgsql");
+            if (req.DbPoll.PollSec < 2) throw ValidationException.Field("dbPoll", "Інтервал опитування — не менше 2 с");
+        }
+        if (req.Scanner != null)
+        {
+            if (!new[] { "COM", "HID" }.Contains((req.Scanner.Mode ?? "").ToUpperInvariant())) throw ValidationException.Field("scanner", "Режим сканера: COM | HID");
+            if (req.Scanner.Mode!.ToUpperInvariant() == "COM" && string.IsNullOrWhiteSpace(req.Scanner.ComPort)) throw ValidationException.Field("scanner", "Вкажіть COM-порт сканера");
+            if (req.Scanner.MaxPositions < 1 || req.Scanner.MaxPositions > 500) throw ValidationException.Field("scanner", "Кількість позицій стійки: 1–500");
+        }
         if (req.ConnectionMode == "TCP" && (req.TcpPort is null or <= 0)) throw ValidationException.Field("tcpPort", "Вкажіть TCP-порт");
         if (req.ConnectionMode == "COM" && string.IsNullOrWhiteSpace(req.ComPort)) throw ValidationException.Field("comPort", "Вкажіть COM-порт");
         if (req.ConnectionMode == "FILE" && string.IsNullOrWhiteSpace(req.FilePath)) throw ValidationException.Field("filePath", "Вкажіть шлях до каталогу файлів");
@@ -164,6 +190,9 @@ public sealed class AnalyzerService
         a.Code = req.Code.Trim(); a.Name = req.Name.Trim(); a.AnalyzerTypeId = req.AnalyzerTypeId; a.ConnectorId = req.ConnectorId; a.DepartmentId = req.DepartmentId;
         a.ConnectionMode = req.ConnectionMode; a.TcpHost = req.TcpHost; a.TcpPort = req.TcpPort; a.IsTcpServer = req.IsTcpServer; a.ComPort = req.ComPort; a.BaudRate = req.BaudRate;
         a.Parity = req.Parity; a.DataBits = req.DataBits; a.StopBits = req.StopBits; a.FlowControl = req.FlowControl; a.FilePath = req.FilePath; a.FilePollSec = req.FilePollSec;
+        var oldDriver = AnalyzerDriverConfig.Parse(a.DriverConfigJson);
+        if (req.ConnectionMode == "DB" && req.DbPoll != null) req.DbPoll.ConnectionString = AnalyzerDriverConfig.RestoreSecrets(req.DbPoll.ConnectionString, oldDriver.DbPoll?.ConnectionString);
+        a.DriverConfigJson = new AnalyzerDriverConfig { DbPoll = req.ConnectionMode == "DB" ? req.DbPoll : null, Scanner = req.Scanner }.ToJson();
         a.AutoQueryOrders = req.AutoQueryOrders; a.IsActive = req.IsActive;
         if (req.ParameterMap != null)
         {

@@ -203,6 +203,29 @@ public static class Hl7Parser
         string[] formats = { "yyyyMMddHHmmssffff", "yyyyMMddHHmmssfff", "yyyyMMddHHmmssff", "yyyyMMddHHmmssf", "yyyyMMddHHmmss", "yyyyMMddHHmm", "yyyyMMddHH", "yyyyMMdd", "yyyyMM", "yyyy" };
         return DateTime.TryParseExact(s, formats, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var dt) ? dt : null;
     }
+
+    /// <summary>
+    /// FR-CON-006: мітка часу вимірювання приладу (HL7 TS / ASTM yyyyMMddHHmmss[±zzzz]) як момент UTC.
+    /// Зсув у мітці (+0200) має пріоритет; без зсуву годинник приладу вважається місцевим часом ПК коннектора
+    /// (прилад і ПК — в одній лабораторії) і переводиться в UTC. Поточний час ПК замість мітки приладу не підставляється.
+    /// </summary>
+    public static DateTime? ParseInstantUtc(string? ts) => ParseInstantUtc(ts, TimeZoneInfo.Local);
+
+    public static DateTime? ParseInstantUtc(string? ts, TimeZoneInfo instrumentZone)
+    {
+        var local = ParseTimestamp(ts);
+        if (local == null) return null;
+        var wall = DateTime.SpecifyKind(local.Value, DateTimeKind.Unspecified);
+        var s = ts!.Trim();
+        int sign = s.Length > 8 ? s.IndexOfAny(new[] { '+', '-' }, 8) : -1;
+        if (sign > 0 && s.Length >= sign + 5 && int.TryParse(s.AsSpan(sign + 1, 2), out var hh) && int.TryParse(s.AsSpan(sign + 3, 2), out var mm))
+        {
+            var offset = new TimeSpan(hh, mm, 0) * (s[sign] == '-' ? -1 : 1);
+            return DateTime.SpecifyKind(wall - offset, DateTimeKind.Utc);
+        }
+        try { return TimeZoneInfo.ConvertTimeToUtc(wall, instrumentZone); }
+        catch (ArgumentException) { return DateTime.SpecifyKind(wall - instrumentZone.GetUtcOffset(wall), DateTimeKind.Utc); } // неіснуючий час переходу на літній
+    }
 }
 
 /// <summary>MLLP: &lt;VT&gt; повідомлення &lt;FS&gt;&lt;CR&gt;.</summary>

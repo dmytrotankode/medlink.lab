@@ -25,6 +25,9 @@ public class LabConnectorInstallation : TenantEntity
     public int ConfigVersion { get; set; } = 1;
     public int PollIntervalSec { get; set; } = 30;
     public int HeartbeatIntervalSec { get; set; } = 30;
+    /// <summary>FR-TND-035: результат останнього автооновлення коннектора (OK / ROLLED_BACK / REJECTED …).</summary>
+    [MaxLength(512)] public string? UpdateStatus { get; set; }
+    public DateTime? UpdateStatusAt { get; set; }
 
     public List<LabAnalyzer> Analyzers { get; set; } = new();
 }
@@ -53,6 +56,8 @@ public class LabAnalyzer : TenantEntity
     [MaxLength(16)] public string FlowControl { get; set; } = "None";
     [MaxLength(512)] public string? FilePath { get; set; }
     public int FilePollSec { get; set; } = 10;
+    /// <summary>FR-TND-032/033: JSON { dbPoll: AnalyzerDbPollDto, scanner: AnalyzerScannerDto } для драйверів коннектора.</summary>
+    public string? DriverConfigJson { get; set; }
     public bool AutoQueryOrders { get; set; } = true;
     public bool IsActive { get; set; } = true;
     public bool IsOnline { get; set; }

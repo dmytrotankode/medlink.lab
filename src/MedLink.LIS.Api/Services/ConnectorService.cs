@@ -55,6 +55,39 @@ public sealed class ConnectorService
         return c == null || c.Status == LisStateMachine.ConnectorDisabled ? null : c;
     }
 
+    // ------------------------------------------------------------------ стан шлюзу (FR-GW-009, FR-GAP-074)
+
+    /// <summary>Коннектор на зв'язку: стан ACTIVE і heartbeat не старший за три інтервали.</summary>
+    public static bool IsConnectorOnline(string status, DateTime? lastHeartbeatAt, int heartbeatIntervalSec, DateTime nowUtc)
+        => status == LisStateMachine.ConnectorActive && lastHeartbeatAt.HasValue
+           && (nowUtc - lastHeartbeatAt.Value).TotalSeconds < Math.Max(10, heartbeatIntervalSec) * 3;
+
+    /// <summary>
+    /// Бейдж шапки «Шлюз аналізаторів: Онлайн (N/M)»: M — активні прилади (увімкнені, в експлуатації, не «ручна постановка»),
+    /// N — з них ті, що на зв'язку (прилад підключений за останнім heartbeat і його коннектор на зв'язку).
+    /// </summary>
+    public async Task<GatewayStatus> GatewayStatusAsync()
+    {
+        var now = DateTime.UtcNow;
+        var connectors = await _db.Connectors.AsNoTracking().Where(c => c.RecordState != RecordStates.Deleted)
+            .Select(c => new { c.Id, c.Name, c.Status, c.LastHeartbeatAt, c.HeartbeatIntervalSec, c.BufferedCount }).ToListAsync();
+        var analyzers = await _db.Analyzers.AsNoTracking().Where(a => a.RecordState != RecordStates.Deleted)
+            .Select(a => new { a.Id, a.Code, a.Name, a.ConnectorId, a.IsActive, a.IsOnline, a.Kind, a.ServiceStatus, a.OfflineSince, a.LastMessageAt, a.LastError }).ToListAsync();
+        var conn = connectors.Select(c => new GatewayConnector(c.Id, c.Name, c.Status, IsConnectorOnline(c.Status, c.LastHeartbeatAt, c.HeartbeatIntervalSec, now),
+            c.LastHeartbeatAt, c.LastHeartbeatAt.HasValue ? (long)(now - c.LastHeartbeatAt.Value).TotalSeconds : null, c.BufferedCount, c.HeartbeatIntervalSec)).ToList();
+        var online = conn.Where(c => c.IsOnline).Select(c => c.Id).ToHashSet();
+        var list = analyzers.Select(a =>
+        {
+            var active = a.IsActive && a.Kind != AnalyzerKinds.Manual && a.ServiceStatus == AnalyzerServiceStatuses.Active;
+            return new GatewayAnalyzer(a.Id, a.Code, a.Name, a.ConnectorId, active, active && a.IsOnline && a.ConnectorId != null && online.Contains(a.ConnectorId), a.OfflineSince, a.LastMessageAt, a.LastError);
+        }).ToList();
+        var activeCount = list.Count(a => a.IsActive);
+        var onlineCount = list.Count(a => a.IsOnline);
+        return new GatewayStatus(onlineCount, activeCount, conn.Count(c => c.IsOnline), conn.Count(c => c.Status != LisStateMachine.ConnectorDisabled),
+            activeCount == 0 ? "Шлюз аналізаторів: не налаштовано" : $"Шлюз аналізаторів: Онлайн ({onlineCount}/{activeCount})",
+            activeCount == 0 ? "NONE" : onlineCount == activeCount ? "OK" : onlineCount == 0 ? "DOWN" : "PARTIAL", now, conn, list);
+    }
+
     // ------------------------------------------------------------------ admin CRUD
     public async Task<List<object>> ListAsync()
     {
@@ -71,6 +104,8 @@ public sealed class ConnectorService
     {
         c.Id, c.Name, c.HostName, c.OsDescription, c.Version, c.Status,
         installKey = revealInstallKey ? c.InstallKey : null, c.InstallKeyUsed, hasApiKey = c.ApiKeyHash != null,
+        latestVersion = ConnectorUpdateChannel.Latest(_config)?.Version, updateAvailable = ConnectorUpdateChannel.IsNewer(ConnectorUpdateChannel.Latest(_config)?.Version, c.Version),
+        c.UpdateStatus, c.UpdateStatusAt,
         minVersion = MinVersion(), versionOutdated = IsOutdated(c.Version), versionWarning = VersionWarning(c.Version),
         c.LastHeartbeatAt, c.RegisteredAt, c.BufferedCount, c.UptimeSec, c.ConfigVersion, c.PollIntervalSec, c.HeartbeatIntervalSec, c.CreatedOn,
         isOnline = c.LastHeartbeatAt.HasValue && (DateTime.UtcNow - c.LastHeartbeatAt.Value).TotalSeconds < c.HeartbeatIntervalSec * 3,
@@ -183,6 +218,11 @@ public sealed class ConnectorService
         await _db.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// FR-GW-010: архів для ПК лабораторії — appsettings.json у форматі коннектора (Server.BaseUrl, Server.InstallKey, Local.ConnectorName),
+    /// README_UA.md з інструкцією, скрипти встановлення.
+    /// apiKey в архіві немає ніколи: його видає сервер лише при реєстрації (команда setup).
+    /// </summary>
     public async Task<byte[]> DownloadZipAsync(string id, string serverUrl)
     {
         var c = await LoadAsync(id);
@@ -191,11 +231,12 @@ public sealed class ConnectorService
         {
             var settings = System.Text.Json.JsonSerializer.Serialize(new
             {
-                Server = new { Url = serverUrl, InstallKey = c.InstallKey, ConnectorName = c.Name, PollIntervalSec = c.PollIntervalSec, HeartbeatIntervalSec = c.HeartbeatIntervalSec },
-                Connector = new { ApiKey = (string?)null, DataDirectory = "data", StatusPort = 5088 }
-            }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-            await WriteEntryAsync(zip, "appsettings.local.json", settings);
-            await WriteEntryAsync(zip, "README_UA.txt", ReadmeText(c, serverUrl));
+                Server = new { BaseUrl = serverUrl, InstallKey = c.InstallKey, ConnectorId = c.Id, TimeoutSec = 30, AllowInvalidCertificate = false },
+                Local = new { ConnectorName = c.Name, StatusPort = 5088, DataDir = "data", HeartbeatIntervalSec = c.HeartbeatIntervalSec, PendingOrdersPollSec = c.PollIntervalSec },
+                Analyzers = Array.Empty<object>()
+            }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            await WriteEntryAsync(zip, "appsettings.json", settings);
+            await WriteEntryAsync(zip, "README_UA.md", ReadmeText(c, serverUrl));
             await WriteEntryAsync(zip, "install-windows.cmd",
                 $"@echo off\r\nREM MedLink LabConnector — реєстрація та встановлення служби Windows\r\nMedLink.LabConnector.exe setup --server {serverUrl} --install-key {c.InstallKey} --name \"{c.Name}\"\r\nMedLink.LabConnector.exe install-service\r\nsc start MedLinkLabConnector\r\n");
             await WriteEntryAsync(zip, "install-linux.sh",
@@ -213,37 +254,38 @@ public sealed class ConnectorService
     }
 
     private static string ReadmeText(LabConnectorInstallation c, string serverUrl) =>
-$@"MedLink LabConnector — інструкція з встановлення (інсталяція «{c.Name}»)
-=====================================================================
+$@"# MedLink LabConnector — встановлення (інсталяція «{c.Name}»)
 
-Сервер ЛІС:      {serverUrl}
-Ключ інсталяції: {c.InstallKey}   (одноразовий — після реєстрації стає недійсним)
+| Параметр | Значення |
+|---|---|
+| Сервер ЛІС (`Server.BaseUrl`) | {serverUrl} |
+| Ключ інсталяції (`Server.InstallKey`) | `{c.InstallKey}` — одноразовий, після реєстрації стає недійсним |
+| Назва інсталяції (`Local.ConnectorName`) | {c.Name} |
 
-1. Розпакуйте архів у каталог поруч із виконуваним файлом MedLink.LabConnector
-   (self-contained збірка з installers/labconnector або артефакт publish).
-   Файл appsettings.local.json з цього архіву вже містить адресу сервера та ключ.
+## 1. Розпакування
 
-2. Реєстрація (виконати один раз, потрібен доступ до сервера):
-   MedLink.LabConnector setup --server {serverUrl} --install-key {c.InstallKey} --name ""{c.Name}""
-   Команда отримає apiKey і збереже його в appsettings.local.json.
+Розпакуйте архів у каталог програми коннектора (поруч із `MedLink.LabConnector(.exe)`).
+`appsettings.json` з архіву вже містить адресу сервера, ключ інсталяції та назву. Ключа API в архіві немає.
 
-3. Windows (служба):
-   - запустіть install-windows.cmd від імені адміністратора, або
-   - MedLink.LabConnector install-service  →  sc start MedLinkLabConnector
-   Інсталятор Inno Setup: installers/labconnector/MedLink_LabConnector_Setup.iss
+## 2. Реєстрація (один раз, потрібен доступ до сервера)
 
-4. Linux (systemd):
-   - chmod +x install-linux.sh && sudo ./install-linux.sh
-   - або: sudo ./MedLink.LabConnector install-service && sudo systemctl enable --now medlink-labconnector
+```
+MedLink.LabConnector setup --server {serverUrl} --install-key {c.InstallKey} --name ""{c.Name}""
+```
 
-5. Перевірка:
-   - локальна сторінка статусу: http://localhost:5088/ (GET /status.json)
-   - у ЛІС: Аналізатори → Коннектори → «{c.Name}» має статус ACTIVE і свіжий heartbeat.
-   - тест парсера: MedLink.LabConnector test --analyzer SYSMEX_XN1000 --file sample.txt
+Команда отримає ключ API від сервера і збереже його в `data/appsettings.local.json`.
 
-Мережа: для TCP-серверних приладів відкрийте вхідні порти (напр. 5100 для Sysmex XN),
-для TCP-клієнтів — доступ до IP приладу. Для COM — права на /dev/ttyS* (Linux, група dialout).
-Офлайн: результати буферизуються у data/offline_buffer.db і досилаються при відновленні зв'язку.
+## 3. Служба
+
+- Windows: `install-windows.cmd` від імені адміністратора (або `MedLink.LabConnector install-service`, потім `sc start MedLinkLabConnector`).
+- Linux: `chmod +x install-linux.sh && sudo ./install-linux.sh`.
+
+## 4. Перевірка
+
+- Сторінка статусу: http://localhost:5088/ (`GET /status.json`).
+- У ЛІС: Аналізатори → Коннектори → «{c.Name}» має стан ACTIVE і свіжий heartbeat; у шапці — «Шлюз аналізаторів: Онлайн (N/M)».
+
+Офлайн: повідомлення приладів записуються в `data/offline_buffer.db` до підтвердження приладу і досилаються на сервер після відновлення зв'язку.
 ";
 
     // ------------------------------------------------------------------ connector protocol
@@ -292,6 +334,7 @@ $@"MedLink LabConnector — інструкція з встановлення (і
                     BopBase64 = a.AnalyzerType?.BopBase64, EopBase64 = a.AnalyzerType?.EopBase64, Checksum = a.AnalyzerType?.ControlSum ?? true,
                     SleepMs = a.AnalyzerType?.SleepMs ?? 100, MaxFrameLen = 240, AckAfterRecord = true
                 },
+                DbPoll = AnalyzerDriverConfig.Parse(a.DriverConfigJson).DbPoll, Scanner = AnalyzerDriverConfig.Parse(a.DriverConfigJson).Scanner,
                 AutoQueryOrders = a.AutoQueryOrders, KeepFullBarcode = keepFullBarcode, OrderTemplate = a.AnalyzerType?.OrderTemplate ?? "ASTM_GENERIC",
                 ParameterMap = a.ParameterMap.Select(m => new AnalyzerParameterMapDto { AnalyzerCode = m.AnalyzerCode, TestCode = m.TestCode, Factor = m.Factor, Offset = m.Offset, UnitOverride = m.UnitOverride }).ToList()
             }).ToList()
@@ -302,6 +345,8 @@ $@"MedLink LabConnector — інструкція з встановлення (і
     {
         var now = DateTime.UtcNow;
         c.LastHeartbeatAt = now; c.Version = req.Version ?? c.Version; c.UptimeSec = req.UptimeSec; c.BufferedCount = req.BufferedCount;
+        if (!string.IsNullOrWhiteSpace(req.UpdateStatus) && req.UpdateStatus != c.UpdateStatus) { c.UpdateStatus = req.UpdateStatus.Length > 500 ? req.UpdateStatus[..500] : req.UpdateStatus; c.UpdateStatusAt = now; }
+        var latest = ConnectorUpdateChannel.Latest(_config);
         if (c.Status == LisStateMachine.ConnectorOffline) c.Status = LisStateMachine.ConnectorActive;
         var ids = req.Analyzers.Select(a => a.AnalyzerId).ToList();
         var analyzers = await _db.Analyzers.Where(a => ids.Contains(a.Id)).ToListAsync();
@@ -316,7 +361,8 @@ $@"MedLink LabConnector — інструкція з встановлення (і
         var commands = await _db.ConnectorCommands.Where(x => x.ConnectorId == c.Id && !x.IsDelivered).OrderBy(x => x.CreatedOn).ToListAsync();
         foreach (var cmd in commands) { cmd.IsDelivered = true; cmd.DeliveredAt = now; }
         await _db.SaveChangesAsync();
-        return new ConnectorHeartbeatResponse { ServerTimeUtc = now, ConfigVersion = c.ConfigVersion, MinVersion = MinVersion(), VersionOutdated = IsOutdated(c.Version), Warning = VersionWarning(c.Version), Commands = commands.Select(x => new ConnectorCommandDto { Type = x.Type, Payload = x.Payload }).ToList() };
+        return new ConnectorHeartbeatResponse { ServerTimeUtc = now, ConfigVersion = c.ConfigVersion, MinVersion = MinVersion(), VersionOutdated = IsOutdated(c.Version), Warning = VersionWarning(c.Version),
+            LatestVersion = latest?.Version, UpdateAvailable = latest != null && ConnectorUpdateChannel.IsNewer(latest.Version, c.Version), Commands = commands.Select(x => new ConnectorCommandDto { Type = x.Type, Payload = x.Payload }).ToList() };
     }
 
     public async Task<AnalyzerOrderDto?> OrderByBarcodeAsync(LabConnectorInstallation c, string barcode, string? analyzerId)
@@ -372,6 +418,35 @@ $@"MedLink LabConnector — інструкція з встановлення (і
         if (n.Contains("кров")) return "Blood";
         if (n.Contains("лікв")) return "CSF";
         return "Other";
+    }
+
+    /// <summary>
+    /// FR-TND-034: коннектор передав завдання приладу — це початок аналітичного процесу для тестів проби, що чекають на цьому приладі.
+    /// Час із повідомлення приладу (див. AcceptResultsAsync) пізніше має пріоритет; для повтору (RERUN) час перезаписується.
+    /// </summary>
+    public async Task<object> MarkDispatchedAsync(LabConnectorInstallation c, AnalyzerOrderDispatchedDto dto)
+    {
+        var analyzer = await _db.Analyzers.Include(a => a.ParameterMap).FirstOrDefaultAsync(a => a.Id == dto.AnalyzerId)
+                       ?? throw new ValidationException($"Аналізатор {dto.AnalyzerId} не знайдено");
+        if (analyzer.ConnectorId != null && analyzer.ConnectorId != c.Id) throw new ForbiddenConnectorException("Аналізатор належить іншій інсталяції коннектора");
+        var at = dto.DispatchedAt == default ? DateTime.UtcNow : dto.DispatchedAt.ToUniversalTime();
+        var mapped = analyzer.ParameterMap.Select(m => m.TestCode).ToHashSet();
+        int marked = 0;
+        foreach (var barcode in dto.Barcodes.Where(b => !string.IsNullOrWhiteSpace(b)).Distinct())
+        {
+            var sample = await _db.Samples.AsNoTracking().FirstOrDefaultAsync(s => s.Barcode == barcode);
+            if (sample == null) continue;
+            var tests = await _db.OrderTests.Where(t => t.SampleId == sample.Id
+                && (t.Status == OrderTestStatuses.Pending || t.Status == OrderTestStatuses.InAnalysis || t.Status == OrderTestStatuses.Rerun)
+                && (t.AssignedAnalyzerId == null || t.AssignedAnalyzerId == analyzer.Id)).ToListAsync();
+            foreach (var t in tests.Where(t => mapped.Count == 0 || mapped.Contains(t.TestCode)))
+            {
+                if (t.AnalysisStartedAt != null && t.Status != OrderTestStatuses.Rerun) continue;
+                t.AnalysisStartedAt = at; t.AnalysisStartSource = AnalysisStartSources.Dispatch; marked++;
+            }
+        }
+        await _db.SaveChangesAsync();
+        return new { marked, at };
     }
 
     public async Task<AnalyzerResultsAcceptedDto> AcceptResultsAsync(LabConnectorInstallation c, AnalyzerResultsBatchDto batch)
@@ -452,6 +527,8 @@ $@"MedLink LabConnector — інструкція з встановлення (і
                     ValueIsFinal = true, AboveRange = numeric.HasValue && (item.Value ?? "").TrimStart().StartsWith('>')
                 });
                 response.Matched++; response.Created.Add(row.OrderTestId);
+                // FR-TND-034: час початку аналітичного процесу з повідомлення приладу має пріоритет над часом передачі завдання
+                if (item.StartedAt.HasValue) { test.AnalysisStartedAt = item.StartedAt.Value; test.AnalysisStartSource = AnalysisStartSources.Instrument; }
             }
             catch (LisException ex) { await StoreUnmatched(analyzer, batch, item, response, ex.Message); }
         }
@@ -542,3 +619,11 @@ $@"MedLink LabConnector — інструкція з встановлення (і
         await _db.SaveChangesAsync();
     }
 }
+
+/// <summary>Стан шлюзу аналізаторів поточної організації (FR-GW-009).</summary>
+public sealed record GatewayStatus(int AnalyzersOnline, int AnalyzersActive, int ConnectorsOnline, int ConnectorsTotal, string Label, string Level, DateTime CheckedAt,
+    List<GatewayConnector> Connectors, List<GatewayAnalyzer> Analyzers);
+
+public sealed record GatewayConnector(string Id, string Name, string Status, bool IsOnline, DateTime? LastHeartbeatAt, long? HeartbeatAgeSec, int BufferedCount, int HeartbeatIntervalSec);
+
+public sealed record GatewayAnalyzer(string Id, string Code, string Name, string? ConnectorId, bool IsActive, bool IsOnline, DateTime? OfflineSince, DateTime? LastMessageAt, string? LastError);

@@ -38,7 +38,7 @@ public class Hl7Tests
         Assert.Equal("mmol/L", parsed.Results[0].Unit);
         Assert.Equal("4.1-5.9", parsed.Results[0].ReferenceText);
         Assert.Equal("N", parsed.Results[0].Flags);
-        Assert.Equal(new DateTime(2026, 10, 6, 15, 52, 0), parsed.Results[0].MeasuredAt);
+        Assert.Equal(new DateTime(2026, 10, 6, 15, 52, 0, DateTimeKind.Local).ToUniversalTime(), parsed.Results[0].MeasuredAt); // FR-CON-006: UTC
         Assert.Equal("Коваленко", parsed.Patient!.LastName);
         Assert.Equal("MSG009841", parsed.MessageControlId);
     }

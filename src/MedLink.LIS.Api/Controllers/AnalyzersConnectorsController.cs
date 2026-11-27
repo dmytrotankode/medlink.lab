@@ -61,6 +61,15 @@ public sealed class ConnectorsController : LisControllerBase
     [HttpGet("connectors")]
     public async Task<IActionResult> List() => Ok(await _connectors.ListAsync());
 
+    /// <summary>FR-GW-009: бейдж шапки «Шлюз аналізаторів: Онлайн (N/M)» — прилади на зв'язку / активні прилади.</summary>
+    [HttpGet("gateway/status")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public async Task<IActionResult> GatewayStatus()
+    {
+        var s = await _connectors.GatewayStatusAsync();
+        return Ok(new { s.AnalyzersOnline, s.AnalyzersActive, s.ConnectorsOnline, s.ConnectorsTotal, s.Label, s.Level, s.CheckedAt });
+    }
+
     [HttpGet("connectors/{id}")]
     public async Task<IActionResult> Get(string id) => Ok(await _connectors.GetAsync(id));
 
@@ -92,7 +101,7 @@ public sealed class ConnectorsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.ConnectorCommand))]
     public async Task<IActionResult> Command(string id, [FromBody] ConnectorCommandDto cmd) { await _connectors.QueueCommandAsync(id, cmd.Type, cmd.Payload); return Accepted(); }
 
-    /// <summary>ZIP: appsettings.local.json (URL сервера, install key), README_UA.txt, скрипти встановлення.</summary>
+    /// <summary>ZIP (FR-GW-010): appsettings.json у форматі коннектора (Server.BaseUrl, Server.InstallKey, Local.ConnectorName), README_UA.md, скрипти встановлення; без apiKey.</summary>
     [HttpGet("connectors/{id}/download")]
     public async Task<IActionResult> Download(string id)
     {
@@ -111,7 +120,8 @@ public sealed class ConnectorsController : LisControllerBase
 public sealed class ConnectorApiController : LisControllerBase
 {
     private readonly ConnectorService _connectors;
-    public ConnectorApiController(ConnectorService connectors) => _connectors = connectors;
+    private readonly IConfiguration _config;
+    public ConnectorApiController(ConnectorService connectors, IConfiguration config) { _connectors = connectors; _config = config; }
 
     [HttpPost("connector/register")]
     [AllowWithoutApiKey]
@@ -129,6 +139,22 @@ public sealed class ConnectorApiController : LisControllerBase
 
     [HttpGet("connector/orders/pending")]
     public async Task<IActionResult> Pending([FromQuery] string? analyzerId) => Ok(await _connectors.PendingOrdersAsync(HttpContext.CurrentConnector(), analyzerId));
+
+    /// <summary>FR-TND-034: завдання передано приладу (початок аналітичного процесу).</summary>
+    [HttpPost("connector/orders/dispatched")]
+    public async Task<IActionResult> Dispatched([FromBody] AnalyzerOrderDispatchedDto dto) => Ok(await _connectors.MarkDispatchedAsync(HttpContext.CurrentConnector(), dto));
+
+    /// <summary>FR-TND-035: маніфест останнього пакета в каналі оновлень (204 — канал порожній).</summary>
+    [HttpGet("connector/update/latest")]
+    public IActionResult UpdateLatest() { var m = ConnectorUpdateChannel.Latest(_config); return m == null ? NoContent() : Ok(m); }
+
+    /// <summary>FR-TND-035: завантаження пакета оновлення.</summary>
+    [HttpGet("connector/update/package/{version}/{fileName}")]
+    public IActionResult UpdatePackage(string version, string fileName)
+    {
+        var path = ConnectorUpdateChannel.PackagePath(_config, version, fileName);
+        return path == null ? throw NotFoundException.For("Пакет оновлення", $"{version}/{fileName}") : PhysicalFile(path, "application/zip", fileName);
+    }
 
     /// <summary>Результати з приладу — той самий конвеєр, що й ручне введення; невідомі → unmatched.</summary>
     [HttpPost("connector/results")]

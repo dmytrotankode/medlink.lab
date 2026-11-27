@@ -26,6 +26,9 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
     private readonly RawTrafficLog _rawLog;
     private readonly ILogger<ResultPipeline> _logger;
 
+    /// <summary>FR-TND-033: зіставлення результатів, що прийшли за позицією стійки, зі штрихкодом відсканованої пробірки.</summary>
+    public Scanner.IBarcodeResolver? BarcodeResolver { get; set; }
+
     public ResultPipeline(LisApiClient api, OfflineBuffer buffer, StatusState status, RawTrafficLog rawLog, ILogger<ResultPipeline> logger)
     {
         _api = api;
@@ -47,6 +50,19 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
     {
         if (!_api.IsConfigured) return Array.Empty<AnalyzerOrderDto>();
         return await _api.GetPendingOrdersAsync(cfg.AnalyzerId, ct);
+    }
+
+    /// <summary>FR-TND-034: повідомляє сервер про передачу завдань приладу; при недоступному сервері — через офлайн-буфер.</summary>
+    public async Task OnDispatchedAsync(AnalyzerConfigDto cfg, IReadOnlyList<string> barcodes, DateTime at, CancellationToken ct)
+    {
+        if (barcodes.Count == 0 || !_api.IsConfigured) return;
+        var dto = new AnalyzerOrderDispatchedDto { AnalyzerId = cfg.AnalyzerId, DispatchedAt = at, Barcodes = barcodes.ToList() };
+        try { await _api.PostDispatchedAsync(dto, ct); }
+        catch (Exception ex)
+        {
+            await _buffer.EnqueueAsync("dispatch", "connector/orders/dispatched", cfg.AnalyzerId, JsonSerializer.Serialize(dto, LisApiClient.Json), ex.Message, CancellationToken.None);
+            _status.BufferedCount = _buffer.Count;
+        }
     }
 
     // ------------------------------------------------------------ IInboundSink
@@ -74,7 +90,25 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
         _ = PostMessageOrBufferAsync(cfg, log, ct);
 
         if (parsed.Kind == InboundMessageKind.Results && parsed.Results.Count > 0)
+        {
+            ResolveByPosition(cfg, parsed);
             await PostResultsAsync(cfg, parsed, ct);
+        }
+    }
+
+    /// <summary>FR-TND-033: прилад без зчитувача повертає ідентифікатор позиції замість штрихкоду — підставляємо штрихкод пробірки зі стійки.</summary>
+    private void ResolveByPosition(AnalyzerConfigDto cfg, AnalyzerInboundMessage parsed)
+    {
+        if (cfg.Scanner == null || BarcodeResolver == null) return;
+        foreach (var r in parsed.Results)
+        {
+            var token = string.IsNullOrWhiteSpace(r.Barcode) ? parsed.SamplePosition : r.Barcode;
+            if (token != null && BarcodeResolver.TryResolve(cfg.AnalyzerId, token, out var barcode))
+            {
+                _logger.LogInformation("[{Code}] результат за позицією {Token} → штрихкод {Barcode}", cfg.Code, token, barcode);
+                r.Barcode = barcode;
+            }
+        }
     }
 
     public void OnOutbound(AnalyzerConfigDto cfg, string raw, string? note = null)
@@ -100,6 +134,51 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
 
     public void OnRawTraffic(AnalyzerConfigDto cfg, string direction, string raw) => _rawLog.Write(cfg.Code, direction, raw);
 
+    // ------------------------------------------------------------ журнал прийому (FR-CON-001)
+
+    public async Task<long?> JournalInboundAsync(AnalyzerConfigDto cfg, string raw, CancellationToken ct)
+    {
+        var id = await _buffer.JournalInboundAsync(cfg.AnalyzerId, raw, ct);
+        _status.InboundPendingCount = _buffer.InboundCount;
+        return id;
+    }
+
+    public async Task CompleteInboundAsync(long journalId, CancellationToken ct)
+    {
+        await _buffer.CompleteInboundAsync(journalId, ct);
+        _status.InboundPendingCount = _buffer.InboundCount;
+    }
+
+    /// <summary>
+    /// Після перезапуску: повідомлення, які прилад уже отримав ACK, але конвеєр не встиг обробити (збій між ACK і записом
+    /// результатів), розбираються і передаються в конвеєр повторно. Запити (QRY) не відтворюються — вони застаріли.
+    /// Повертає кількість відтворених повідомлень.
+    /// </summary>
+    public async Task<int> ReplayJournalAsync(Func<string, AnalyzerConfigDto?> configFor, CancellationToken ct)
+    {
+        var done = 0;
+        foreach (var item in await _buffer.PendingInboundAsync(500, ct))
+        {
+            var cfg = configFor(item.AnalyzerId);
+            if (cfg == null)
+            {
+                _logger.LogWarning("Журнал прийому: аналізатор {AnalyzerId} відсутній у конфігурації — запис {Id} лишається", item.AnalyzerId, item.Id);
+                continue;
+            }
+            AnalyzerInboundMessage parsed;
+            try { parsed = MedLink.LIS.Core.Protocols.Parsers.ParserFactory.ForConfig(cfg).Parse(cfg, item.RawText); }
+            catch (Exception ex) { parsed = AnalyzerInboundMessage.Other(item.RawText, "Парсер кинув виключення: " + ex.Message); }
+            if (parsed.Kind == InboundMessageKind.Results)
+            {
+                await OnInboundAsync(cfg, item.RawText, parsed, ct);
+                done++;
+            }
+            await CompleteInboundAsync(item.Id, ct);
+        }
+        if (done > 0) _logger.LogWarning("Журнал прийому: відтворено {Count} повідомлень, прийнятих до збою", done);
+        return done;
+    }
+
     // ------------------------------------------------------------ результати
 
     /// <summary>Будує пакет результатів із мапінгом параметрів.</summary>
@@ -118,6 +197,7 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
                 Unit = r.Unit,
                 Flags = r.Flags,
                 MeasuredAt = r.MeasuredAt,
+                StartedAt = r.StartedAt,
                 ReferenceText = r.ReferenceText,
                 QcLotNumber = r.QcLotNumber,
             };

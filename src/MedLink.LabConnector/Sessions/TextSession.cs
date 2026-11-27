@@ -56,7 +56,9 @@ public sealed class TextSession : SessionBase
         // Для RAPID парсеру потрібні STX/ETX (CRC) — відновлюємо обгортку bop/eop
         if (_framer.HasBop || _framer.HasEop)
             text = Encoding.GetString(_framer.Bop) + text + Encoding.GetString(_framer.Eop);
-        await HandleInboundAsync(text, ct);
+        // FR-CON-001: журнал прийому до обробки; ACK пакета (AfterInboundAsync) — лише після конвеєра
+        var journalId = await JournalAsync(text, ct);
+        await HandleInboundAsync(text, ct, journalId);
     }
 
     protected override async Task AfterInboundAsync(AnalyzerInboundMessage parsed, CancellationToken ct)

@@ -43,6 +43,7 @@
                 <div class="tat-bar" :style="{ width: widthPct(s) + '%', background: stageColor(i) }">{{ s.medianMin | minutes }}</div>
               </div>
             </div>
+            <div v-if="tat && tat.analytics && tat.analytics.n" class="row items-center q-mt-sm" data-guide-id="tat-analytics-stage"><div class="col-4 text-caption text-grey-8">Аналітика (прилад)</div><div class="col-8 text-caption"><b>{{ tat.analytics.medianMin | minutes }}</b> <span class="text-grey-6">медіана від початку аналітичного процесу до результату, 90-й процентиль {{ tat.analytics.p90Min | minutes }}, проб: {{ tat.analytics.n }}</span></div></div>
             <div class="row items-center q-mt-sm"><div class="col-4 text-caption text-weight-bold">Разом</div><div class="col-8 text-caption">{{ totalStages | minutes }} <span class="text-grey-6">(сума медіан етапів)</span></div></div>
           </div>
           <empty-state v-else title="Етапи TAT відсутні" icon="timer_off" hint="Потрібні замовлення з повним циклом за період" />

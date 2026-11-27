@@ -9,6 +9,8 @@ public sealed class TatTimestamps
     public DateTime? CollectedAt { get; init; }
     public DateTime? ReceivedAt { get; init; }
     public DateTime? ResultedAt { get; init; }
+    /// <summary>FR-TND-034: початок аналітичного процесу (з повідомлення приладу або передачі завдання приладу).</summary>
+    public DateTime? AnalysisStartedAt { get; init; }
     public DateTime? VerifiedAt { get; init; }
     public DateTime? ReleasedAt { get; init; }
 }
@@ -24,6 +26,8 @@ public sealed class TatBreakdown
     public List<TatStage> Stages { get; init; } = new();
     /// <summary>Хвилини від замовлення до верифікації (або видачі, якщо є).</summary>
     public double? TotalMinutes { get; init; }
+    /// <summary>FR-TND-034: етап «аналітика» — від початку аналітичного процесу до результату (null, якщо початок невідомий).</summary>
+    public double? AnalyticsMinutes { get; init; }
 }
 
 public static class TatCalculator
@@ -41,7 +45,7 @@ public static class TatCalculator
             new() { Name = StageNames[4], Minutes = Diff(t.VerifiedAt, t.ReleasedAt) },
         };
         var end = t.ReleasedAt ?? t.VerifiedAt;
-        return new TatBreakdown { Stages = stages, TotalMinutes = Diff(t.OrderedAt, end) };
+        return new TatBreakdown { Stages = stages, TotalMinutes = Diff(t.OrderedAt, end), AnalyticsMinutes = Diff(t.AnalysisStartedAt, t.ResultedAt) };
     }
 
     private static double? Diff(DateTime? from, DateTime? to)

@@ -54,7 +54,7 @@ public static class DtoMapper
             Status = t.Status, AssignedAnalyzerId = t.AssignedAnalyzerId, AnalyzerName = t.AssignedAnalyzer?.Name ?? (canReadResults ? t.Result?.Analyzer?.Name : null),
             IsReflex = canReadResults && t.IsReflex, ReflexFromTestId = canReadResults ? t.ReflexFromTestId : null,
             ReflexNeedsConfirmation = canReadResults && t.ReflexNeedsConfirmation, RejectReason = canReadResults ? t.RejectReason : null,
-            DisplayOrder = t.DisplayOrder, ReleasedAt = t.ReleasedAt, PlannedReadyAt = t.PlannedReadyAt, LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name,
+            DisplayOrder = t.DisplayOrder, ReleasedAt = t.ReleasedAt, PlannedReadyAt = t.PlannedReadyAt, AnalysisStartedAt = t.AnalysisStartedAt, AnalysisStartSource = t.AnalysisStartSource, LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name,
             PerformerId = t.PerformerId, PerformerName = t.Performer?.Name, OrderItemId = t.OrderItemId, RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy,
             Result = t.Result == null || !canReadResults ? null : ToDto(t.Result, t.Test?.DecimalPlaces ?? 2),
             AllowedActions = policy.AllowedActions(LisEntities.OrderTest, t.Status)
@@ -121,7 +121,7 @@ public static class DtoMapper
             AnalyzerId = r?.AnalyzerId ?? t.AssignedAnalyzerId, AnalyzerName = r?.Analyzer?.Name ?? t.AssignedAnalyzer?.Name,
             LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name, JournalNumber = journalNumber, ReleasedAt = t.ReleasedAt,
             IsCito = t.Order?.IsUrgentCito ?? false, IsAutoVerified = r?.IsAutoVerified ?? false, IsLockedOut = isLockedOut, IsReflex = t.IsReflex,
-            AutoVerifyBlockReason = r?.AutoVerifyBlockReason, CalibrationWarning = r?.CalibrationWarning, EnteredAt = r?.EnteredAt, VerifiedAt = r?.VerifiedAt, OrderDatetime = t.Order?.OrderDatetime ?? DateTime.UtcNow,
+            AutoVerifyBlockReason = r?.AutoVerifyBlockReason, CalibrationWarning = r?.CalibrationWarning, EnteredAt = r?.EnteredAt, VerifiedAt = r?.VerifiedAt, AnalysisStartedAt = t.AnalysisStartedAt, AnalysisStartSource = t.AnalysisStartSource, OrderDatetime = t.Order?.OrderDatetime ?? DateTime.UtcNow,
             RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy, Source = t.Order == null ? null : ReferralSources.Of(t.Order), RequestingDepartment = t.Order?.RequestingDepartmentName,
             Bed = t.Order == null ? null : RoutingService.Bed(t.Order), PackageCode = t.Order?.PackageCode,
             IsCalculated = t.Test?.ResultType == "CALCULATED", Formula = t.Test?.ResultType == "CALCULATED" ? t.Test.Formula : null, RerunCount = t.RerunCount,

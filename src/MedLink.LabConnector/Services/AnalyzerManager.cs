@@ -53,6 +53,9 @@ public sealed class AnalyzerManager : IHostedService
         await _config.InitializeAsync(cancellationToken);
         _config.ConfigChanged += OnConfigChanged;
         await ApplyConfigAsync(_cts.Token);
+        // FR-CON-001: повідомлення, підтверджені приладу до збою, але не передані в конвеєр
+        try { await _pipeline.ReplayJournalAsync(id => _config.Current.Analyzers.FirstOrDefault(a => a.AnalyzerId == id), _cts.Token); }
+        catch (Exception ex) { _logger.LogError(ex, "Не вдалося відтворити журнал прийому"); }
     }
 
     private void OnConfigChanged()

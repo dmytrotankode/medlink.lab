@@ -57,6 +57,7 @@ public sealed class AnalyticsService
                 CollectedAt = o.Samples.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min(),
                 ReceivedAt = o.Samples.Where(s => s.ReceivedAt != null).Select(s => s.ReceivedAt).Min(),
                 ResultedAt = results.Count == 0 ? null : results.Max(r => r.EnteredAt),
+                AnalysisStartedAt = o.Tests.Where(t => t.AnalysisStartedAt != null).Select(t => t.AnalysisStartedAt).Min(),
                 VerifiedAt = results.Any(r => r.VerifiedAt != null) ? results.Where(r => r.VerifiedAt != null).Max(r => r.VerifiedAt) : null,
                 ReleasedAt = o.ReleasedAt
             });
@@ -69,6 +70,7 @@ public sealed class AnalyticsService
     {
         var f = from ?? DateTime.UtcNow.AddDays(-30); var t = to ?? DateTime.UtcNow;
         var data = await CollectAsync(f, t, profileId, cito);
+        var analyticsVals = data.Where(d => d.Tat.AnalyticsMinutes.HasValue).Select(d => d.Tat.AnalyticsMinutes!.Value).ToList();
         var totals = data.Where(d => d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
         var stages = TatCalculator.StageNames.Select(name =>
         {
@@ -105,6 +107,7 @@ public sealed class AnalyticsService
         return new
         {
             from = f, to = t, orders = data.Count, completed = totals.Count, medianMin = Round(TatCalculator.Median(totals)), p90Min = Round(TatCalculator.P90(totals)),
+            analytics = new { stage = "started→resulted", n = analyticsVals.Count, medianMin = Round(TatCalculator.Median(analyticsVals)), p90Min = Round(TatCalculator.P90(analyticsVals)) },
             cito = new { n = citoVals.Count, medianMin = Round(TatCalculator.Median(citoVals)), p90Min = Round(TatCalculator.P90(citoVals)) },
             routine = new { n = routineVals.Count, medianMin = Round(TatCalculator.Median(routineVals)), p90Min = Round(TatCalculator.P90(routineVals)) },
             stages, byProfile, slaViolations = violations.Count, slaViolationOrders = violations,

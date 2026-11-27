@@ -339,6 +339,8 @@ const labApi = {
   performerEvaluations: params => data(http.get('/performer-evaluations', { params: clean(params) })),
   savePerformerEvaluation: body => data(http.post('/performer-evaluations', body)),
   getConnectors: () => data(http.get('/connectors')),
+  // FR-GW-009: «Шлюз аналізаторів: Онлайн (N/M)» — прилади на зв'язку / активні
+  gatewayStatus: () => data(http.get('/gateway/status')),
   getConnector: id => data(http.get(`/connectors/${id}`)),
   createConnector: name => data(http.post('/connectors', { name })),
   disableConnector: id => data(http.post(`/connectors/${id}/disable`)),

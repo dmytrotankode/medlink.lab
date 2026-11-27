@@ -47,6 +47,7 @@ public sealed class HeartbeatService : BackgroundService
                         Version = ConnectorInfo.Version,
                         UptimeSec = (long)(DateTime.UtcNow - ConnectorInfo.StartedAtUtc).TotalSeconds,
                         BufferedCount = _buffer.Count,
+                        UpdateStatus = _status.UpdateStatus,
                         Analyzers = _status.ToHeartbeat(),
                     };
                     var resp = await _api.HeartbeatAsync(req, stoppingToken);
@@ -97,6 +98,10 @@ public sealed class HeartbeatService : BackgroundService
                 case "RESTART":
                     _logger.LogWarning("RESTART: зупиняємо службу (менеджер служб перезапустить її)");
                     _lifetime.StopApplication();
+                    break;
+                case "UPDATE":
+                    _logger.LogInformation("UPDATE: запит перевірки каналу оновлень");
+                    _status.UpdateRequested = true;
                     break;
                 case "SEND_TEST_MESSAGE":
                     _logger.LogInformation("SEND_TEST_MESSAGE: {Result}", await _manager.SendTestMessageAsync(cmd.Payload, ct));
