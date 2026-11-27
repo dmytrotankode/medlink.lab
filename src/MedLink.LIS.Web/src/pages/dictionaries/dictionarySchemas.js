@@ -68,6 +68,7 @@ export const DICTIONARIES = {
       { name: 'price', label: 'Ціна, грн', type: 'decimal', col: 3 },
       { name: 'dropdownOptions', label: 'Варіанти (DROPDOWN)', type: 'chips', col: 6, showIf: f => f.resultType === 'DROPDOWN' },
       { name: 'formula', label: 'Формула (CALCULATED)', type: 'text', col: 6, showIf: f => f.resultType === 'CALCULATED', hint: 'Коди показників, + − * / ^, дужки; ROUND(x; 2), MIN, MAX, ABS, SQRT, POW; вік — AGE, стать — MALE / FEMALE. Десяткова крапка. Напр.: ROUND(CHOL - HDL - TG / 2.2; 2)' },
+      { name: 'labSectionId', label: 'Підрозділ лабораторії', type: 'dict', dict: 'sections', required: true, col: 6, hint: 'Обов’язковий: за підрозділом визначаються журнал, допуски та маршрутизація' },
       { name: 'biomaterialTypeId', label: 'Біоматеріал', type: 'dict', dict: 'biomaterials', col: 6 },
       { name: 'methodId', label: 'Методика', type: 'dict', dict: 'method-types', col: 6 },
       { name: 'tubeTypeId', label: 'Тара (пробірка/контейнер)', type: 'dict', dict: 'tube-types', col: 6 },
@@ -80,6 +81,8 @@ export const DICTIONARIES = {
       { name: 'deltaCheckHours', label: 'Delta-check, год', type: 'number', col: 3, default: 72 },
       { name: 'requiresManualVerification', label: 'Потребує ручної верифікації', type: 'toggle', col: 3 },
       { name: 'isQcTracked', label: 'Під ВКЯ', type: 'toggle', col: 3 },
+      { name: 'executionWeekdays', label: 'Дні постановки (1 пн … 7 нд, через кому)', type: 'text', col: 4, guideId: 'dicttests-weekdays', hint: 'Напр. 2 — щовівторка; порожньо — щодня. Впливає на планову дату готовності' },
+      { name: 'turnaroundHours', label: 'Строк виконання, год', type: 'number', col: 3, guideId: 'dicttests-tat', hint: 'Для планової дати готовності; порожньо — 24 год' },
       active]
   },
   profiles: {

@@ -14,6 +14,16 @@ public sealed record FlowOrder(string OrderId, string PatientId, List<string> Ba
 
 public static class LabFlow
 {
+    /// <summary>FR-SEC-002: підрозділ лабораторії для нового показника — перший підрозділ організації клієнта (null — підрозділів ще немає).</summary>
+    public static async Task<string?> SectionIdAsync(HttpClient c)
+    {
+        var r = await c.GetAsync("/api/v1/lab/sections");
+        if (!r.IsSuccessStatusCode) return null;
+        var node = JsonNode.Parse(await r.Content.ReadAsStringAsync());
+        var items = node as JsonArray ?? node?["items"] as JsonArray;
+        return items?.FirstOrDefault()?["id"]?.GetValue<string>();
+    }
+
     public static async Task<JsonNode> Json(HttpResponseMessage r)
     {
         var text = await r.Content.ReadAsStringAsync();

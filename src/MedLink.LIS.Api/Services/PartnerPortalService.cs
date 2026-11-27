@@ -186,6 +186,8 @@ public sealed class PartnerPortalService
     {
         var order = await OrdersOf(a).AsNoTracking().Select(o => o.Id).FirstOrDefaultAsync(o => o == id) ?? throw NotFoundException.For("Замовлення", id);
         var full = await _orders.FullQuery().AsNoTracking().FirstAsync(o => o.Id == order);
+        // FR-REF-005: дані замовлення клініці-направнику — лише за згодою пацієнта (якщо клініка вимагає згоду)
+        await OrderConsentService.EnsureAsync(_db, full.Id, full.OrderNumber, ConsentRecipients.Clinic);
         var node = JsonSerializer.SerializeToNode(ProgressiveReleaseService.PortalOrder(full, includeTests: true), NodeOptions)!.AsObject();
         node["patientName"] = full.Patient?.Caption;
         node["birthDate"] = full.Patient?.Birthday;
@@ -198,6 +200,7 @@ public sealed class PartnerPortalService
         var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && (a.Kind == PartnerKinds.Doctor ? o.DoctorId == a.SubjectId : o.PayerId == a.SubjectId))
             ?? throw NotFoundException.For("Замовлення", id);
         if (!order.Tests.Any(t => t.ReleasedAt != null)) throw new ConflictException("Результати ще не видано");
+        await OrderConsentService.EnsureAsync(_db, order.Id, order.OrderNumber, ConsentRecipients.Clinic);
         var variant = ResultPublicationService.IsPublished(order) ? "final" : "preliminary";
         _audit.Log("PARTNER_REPORT", "lab_order", order.Id, null, new { a.Kind, a.SubjectName });
         await _db.SaveChangesAsync();

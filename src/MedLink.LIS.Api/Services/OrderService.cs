@@ -1,6 +1,7 @@
 // Замовлення: створення з автопідбором пробірок, редагування, тести, скасування, видача, переходи
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
@@ -21,6 +22,8 @@ public sealed class OrderService
     private readonly BillingService _billing;
     private readonly RoutingService _routing;
     private readonly ResultPublicationService _publication;
+    /// <summary>Попередження плану пробірок за поточний запит (дозамовлення на взяту пробірку, FR-GAP-054).</summary>
+    private readonly List<string> _planWarnings = new();
 
     public OrderService(LisDbContext db, INumeratorService numerators, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, TubePlanService tubes, ReferralService referrals, BillingService billing, RoutingService routing, ResultPublicationService publication)
     {
@@ -138,8 +141,42 @@ public sealed class OrderService
     public async Task<OrderDto> CreateAsync(CreateOrderRequest req)
     {
         var order = await BuildOrderAsync(req);
+        // FR-GAP-055: дублікати призначень у будь-якого платника — попередження (не блокує), факт показу пишеться в аудит
+        var duplicates = await DuplicatesAsync(order.PatientId, order.Tests.Select(t => t.TestCode), order.Id, null);
+        if (duplicates.Count > 0) _audit.Log("DUPLICATE_WARNING", "lab_order", order.Id, null, duplicates.Select(d => new { d.TestCode, d.OrderNumber }));
         await _db.SaveChangesAsync();
-        return await GetAsync(order.Id);
+        var dto = await GetAsync(order.Id);
+        dto.DuplicateWarnings = duplicates;
+        dto.Warnings.AddRange(_planWarnings.Distinct());
+        return dto;
+    }
+
+    // ------------------------------------------------------------------ FR-GAP-055: дублікати призначень
+    /// <summary>Перевірка перед створенням: ті самі тести пацієнту в інших (не скасованих) замовленнях за вікно (доба / тиждень).</summary>
+    public async Task<List<DuplicateOrderTestDto>> CheckDuplicatesAsync(DuplicateCheckRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.PatientId)) throw ValidationException.Field("patientId", "Вкажіть пацієнта");
+        if (req.WindowHours is < 1 or > 24 * 90) throw ValidationException.Field("windowHours", "Вікно перевірки: 1…2160 год");
+        var (tests, _, _) = await _tubes.ResolveAsync(req.ProfileIds, req.TestIds, new HashSet<string>());
+        return await DuplicatesAsync(req.PatientId, tests.Select(t => t.Test.Code), req.ExcludeOrderId, req.WindowHours);
+    }
+
+    internal async Task<List<DuplicateOrderTestDto>> DuplicatesAsync(string patientId, IEnumerable<string> testCodes, string? excludeOrderId, int? windowHours)
+    {
+        var codes = testCodes.Distinct().ToList();
+        var hours = windowHours ?? await _db.Settings.AsNoTracking().Select(s => s.DuplicateOrderWindowHours).FirstOrDefaultAsync();
+        if (codes.Count == 0 || hours <= 0) return new();
+        var since = DateTime.UtcNow.AddHours(-hours);
+        var rows = await _db.OrderTests.AsNoTracking()
+            .Where(t => codes.Contains(t.TestCode) && t.Status != OrderTestStatuses.Rejected && t.Order!.PatientId == patientId && t.OrderId != excludeOrderId
+                        && t.Order.RecordState != RecordStates.Deleted && t.Order.Status != OrderStatuses.Cancelled && t.Order.OrderDatetime >= since)
+            .Select(t => new { t.TestCode, t.TestName, t.OrderId, t.Order!.OrderNumber, t.Order.OrderDatetime, OrderStatus = t.Order.Status, t.Status, PayerKind = t.Order.Payer == null ? null : t.Order.Payer.Kind })
+            .OrderByDescending(t => t.OrderDatetime).ToListAsync();
+        return rows.Select(r => new DuplicateOrderTestDto
+        {
+            TestCode = r.TestCode, TestName = r.TestName, OrderId = r.OrderId, OrderNumber = r.OrderNumber, OrderDatetime = r.OrderDatetime, OrderStatus = r.OrderStatus, TestStatus = r.Status, PayerKind = r.PayerKind,
+            Message = $"{r.TestName} ({r.TestCode}) уже призначено в замовленні №{r.OrderNumber} від {r.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm} — можлива повторна оплата"
+        }).ToList();
     }
 
     public async Task<List<OrderDto>> CreateBatchAsync(List<CreateOrderRequest> reqs)
@@ -206,6 +243,7 @@ public sealed class OrderService
         await _billing.ApplyPayerAsync(order, req.PayerId, req.PatientInsuranceId, req.AuthorizationNumber);
         await _billing.RecalculateAsync(order);
         await ApplySimplifiedProcessAsync(order);
+        OrderConsentService.AddFromRequest(_db, _policy, _audit, _current, order, req.Consents);
         _audit.Log("CREATE", "lab_order", order.Id, null, new { order.OrderNumber, order.PatientId, tests = order.Tests.Select(t => t.TestCode), samples = order.Samples.Select(s => s.Barcode) });
         return order;
     }
@@ -250,6 +288,7 @@ public sealed class OrderService
         var created = new List<LabOrderTest>();
         if (toAdd.Count == 0) return created;
         var plan = await _tubes.BuildAsync(toAdd, order);
+        _planWarnings.AddRange(plan.Warnings);
         var sampleByTest = new Dictionary<string, string>();
         foreach (var tube in plan.Tubes.Where(t => t.NewTests.Count > 0))
         {
@@ -268,6 +307,7 @@ public sealed class OrderService
         }
 
         var displayOrder = order.Tests.Count == 0 ? 0 : order.Tests.Max(t => t.DisplayOrder);
+        var calendar = await ReadyDatePlanner.LoadContextAsync(_db);
         foreach (var sel in toAdd)
         {
             var test = _db.Entry(sel.Test).State == EntityState.Detached ? await _db.Tests.FindAsync(sel.Test.Id) ?? sel.Test : sel.Test;
@@ -278,6 +318,7 @@ public sealed class OrderService
             };
             order.Tests.Add(t);
             created.Add(t);
+            await ReadyDatePlanner.RecomputeAsync(_db, t, order, null, calendar); // FR-TND-022
         }
         return created;
     }
@@ -324,8 +365,20 @@ public sealed class OrderService
         await _billing.RecalculateAsync(order);
         _state.RecomputeReopen(order);
         _audit.Log("ADD_TESTS", "lab_order", order.Id, beforeCodes, order.Tests.Select(t => t.TestCode));
+        // FR-GAP-054: дозамовлення на взяту пробірку — у якій пробірці виконується кожен доданий тест і чи потрібен новий забір (аудит ADD_ON)
+        var collected = order.Samples.Where(s => s.CollectedAt != null).Select(s => s.Id).ToHashSet();
+        if (collected.Count > 0)
+            _audit.Log("ADD_ON", "lab_order", order.Id, null, new
+            {
+                tests = added.Select(t => new { t.TestCode, barcode = order.Samples.First(s => s.Id == t.SampleId).Barcode, inCollectedSample = collected.Contains(t.SampleId!) }),
+                warnings = _planWarnings.Distinct()
+            });
+        var duplicates = await DuplicatesAsync(order.PatientId, added.Select(t => t.TestCode), order.Id, null);
         await _db.SaveChangesAsync();
-        return await GetAsync(id);
+        var dto = await GetAsync(id);
+        dto.Warnings.AddRange(_planWarnings.Distinct());
+        dto.DuplicateWarnings = duplicates;
+        return dto;
     }
 
     public async Task<OrderDto> RemoveTestAsync(string orderId, string orderTestId)

@@ -28,7 +28,8 @@ public sealed class TubePlanService
         [TubePlanReasons.VolumeSplit] = "Розділено: перевищено корисний об'єм пробірки",
         [TubePlanReasons.TestLimitSplit] = "Розділено: перевищено ліміт тестів на пробірку",
         [TubePlanReasons.CompatibilityGroup] = "Окрема група сумісності тестів",
-        [TubePlanReasons.OverCapacity] = "Тест потребує більше матеріалу, ніж вміщує тара"
+        [TubePlanReasons.OverCapacity] = "Тест потребує більше матеріалу, ніж вміщує тара",
+        [TubePlanReasons.AnalyzerSplit] = "Окрема пробірка: показники послуги виконуються на іншому приладі"
     };
 
     /// <summary>Корисний об'єм тари для контролю об'єднання; null — не контролюється.</summary>
@@ -85,14 +86,44 @@ public sealed class TubePlanService
             Id = t.Id, OrderOfDrawIndex = t.OrderOfDrawIndex, CapacityMl = CapacityOf(t), MaxTestsPerTube = t.MaxTestsPerTube
         });
         var existing = new List<TubePlanExistingTube>();
+        var addOnWarnings = new List<string>();
         if (order != null)
+        {
+            var stability = await _db.BiomaterialTypes.AsNoTracking().ToDictionaryAsync(b => b.Id, b => (b.StabilityHours, b.Name));
+            var now = DateTime.UtcNow;
             foreach (var s in order.Samples.Where(s => s.ParentSampleId == null && s.Status != SampleStatuses.Rejected && s.Status != SampleStatuses.Disposed).OrderBy(s => s.GroupNumb))
+            {
+                // FR-GAP-054: дозамовлення на вже взяту пробірку — перевірка стабільності біоматеріалу й залишку об'єму
+                var closed = false;
+                if (s.CollectedAt.HasValue && stability.TryGetValue(s.BiomaterialTypeId, out var st) && st.StabilityHours > 0)
+                {
+                    var age = now - s.CollectedAt.Value;
+                    if (age.TotalHours > st.StabilityHours)
+                    {
+                        closed = true;
+                        if (tests.Any(t => t.Test.BiomaterialTypeId == s.BiomaterialTypeId && t.TubeTypeId == s.TubeTypeId))
+                            addOnWarnings.Add($"Пробірка {s.Barcode}: з моменту забору минуло {(int)age.TotalHours} год при стабільності «{st.Name}» {st.StabilityHours} год — дозамовлені тести потребують нового забору");
+                    }
+                }
+                var collectedVolume = s.CollectedAt.HasValue && s.VolumeMl is > 0 ? s.VolumeMl : null;
                 existing.Add(new TubePlanExistingTube
                 {
-                    SampleId = s.Id, BiomaterialTypeId = s.BiomaterialTypeId, TubeTypeId = s.TubeTypeId, GroupNumb = s.GroupNumb,
-                    Tests = order.Tests.Where(t => t.SampleId == s.Id && t.Test != null).Select(t => ToPlanTest(t.Test!, s.TubeTypeId, t.Performer?.Code ?? (t.PerformerId == null ? null : "EXT"))).ToList()
+                    SampleId = s.Id, BiomaterialTypeId = s.BiomaterialTypeId, TubeTypeId = s.TubeTypeId, GroupNumb = s.GroupNumb, ClosedForAddOn = closed, ActualVolumeMl = collectedVolume,
+                    Tests = order.Tests.Where(t => t.SampleId == s.Id && t.Test != null && t.Status != OrderTestStatuses.Rejected).Select(t => ToPlanTest(t.Test!, s.TubeTypeId, t.Performer?.Code ?? (t.PerformerId == null ? null : "EXT"))).ToList()
                 });
-        return TubePlanner.Plan(tests.Select(t => ToPlanTest(t.Test, t.TubeTypeId, t.PerformerCode)), types, existing);
+            }
+        }
+        var plan = TubePlanner.Plan(tests.Select(t => ToPlanTest(t.Test, t.TubeTypeId, t.PerformerCode)), types, existing);
+        // залишку об'єму взятої пробірки не вистачає — тест пішов у нову пробірку (VOLUME_SPLIT поруч із наявною пробіркою того ж типу)
+        if (order != null)
+            foreach (var tube in plan.Tubes.Where(t => t.ExistingSampleId == null && t.Reasons.Contains(TubePlanReasons.VolumeSplit)))
+                foreach (var ex in existing.Where(e => e.ActualVolumeMl.HasValue && !e.ClosedForAddOn && e.BiomaterialTypeId == tube.BiomaterialTypeId && e.TubeTypeId == tube.TubeTypeId))
+                {
+                    var bc = order.Samples.First(x => x.Id == ex.SampleId).Barcode;
+                    addOnWarnings.Add($"Пробірка {bc}: залишку матеріалу ({ex.ActualVolumeMl:0.##} мл, використано {ex.Tests.Sum(x => x.RequiredVolumeMl ?? 0):0.##} мл) не вистачає для {string.Join(", ", tube.NewTests.Select(x => x.Code))} — потрібен новий забір");
+                }
+        plan.Warnings.AddRange(addOnWarnings.Distinct());
+        return plan;
     }
 
     public async Task<TubePlanDto> PreviewAsync(TubePlanRequest req)

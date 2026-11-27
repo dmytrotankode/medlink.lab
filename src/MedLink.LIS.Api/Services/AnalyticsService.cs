@@ -29,7 +29,14 @@ public sealed class AnalyticsService
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    private sealed record OrderTat(string OrderId, string OrderNumber, bool Cito, string? ProfileId, string? ProfileName, int SlaHours, TatBreakdown Tat);
+    /// <summary>SLA CITO-замовлення (FR-REG-004): 45 хв від замовлення до видачі.</summary>
+    public const int CitoSlaMinutes = 45;
+
+    private sealed record OrderTat(string OrderId, string OrderNumber, bool Cito, string? ProfileId, string? ProfileName, int SlaHours, TatBreakdown Tat)
+    {
+        /// <summary>Норма часу, хв: CITO — 45 хв, інакше строк профілю (turnaround_hours).</summary>
+        public int SlaMinutes => Cito ? CitoSlaMinutes : SlaHours * 60;
+    }
 
     private async Task<List<OrderTat>> CollectAsync(DateTime from, DateTime to, string? profileId, bool? cito)
     {
@@ -53,7 +60,7 @@ public sealed class AnalyticsService
                 VerifiedAt = results.Any(r => r.VerifiedAt != null) ? results.Where(r => r.VerifiedAt != null).Max(r => r.VerifiedAt) : null,
                 ReleasedAt = o.ReleasedAt
             });
-            list.Add(new OrderTat(o.Id, o.OrderNumber, o.IsUrgentCito, main?.Id, main?.Name, o.IsUrgentCito ? Math.Min(main?.TurnaroundHours ?? 2, 2) : main?.TurnaroundHours ?? 24, tat));
+            list.Add(new OrderTat(o.Id, o.OrderNumber, o.IsUrgentCito, main?.Id, main?.Name, o.IsUrgentCito ? 1 : main?.TurnaroundHours ?? 24, tat));
         }
         return list;
     }
@@ -68,13 +75,13 @@ public sealed class AnalyticsService
             var vals = data.Select(d => d.Tat.Stages.First(s => s.Name == name).Minutes).Where(m => m.HasValue).Select(m => m!.Value).ToList();
             return new { name, medianMin = Round(TatCalculator.Median(vals)), p90Min = Round(TatCalculator.P90(vals)), n = vals.Count };
         }).ToList();
-        var byProfile = data.Where(d => d.ProfileName != null).GroupBy(d => new { d.ProfileId, d.ProfileName, d.SlaHours }).Select(g =>
+        var byProfile = data.Where(d => d.ProfileName != null).GroupBy(d => new { d.ProfileId, d.ProfileName, d.SlaHours, d.SlaMinutes }).Select(g =>
         {
             var vals = g.Where(d => d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
-            return new { profileId = g.Key.ProfileId, profileName = g.Key.ProfileName, slaHours = g.Key.SlaHours, n = g.Count(), completed = vals.Count, medianMin = Round(TatCalculator.Median(vals)), p90Min = Round(TatCalculator.P90(vals)), slaViolations = vals.Count(v => v > g.Key.SlaHours * 60) };
+            return new { profileId = g.Key.ProfileId, profileName = g.Key.ProfileName, slaHours = g.Key.SlaHours, slaMinutes = g.Key.SlaMinutes, n = g.Count(), completed = vals.Count, medianMin = Round(TatCalculator.Median(vals)), p90Min = Round(TatCalculator.P90(vals)), slaViolations = vals.Count(v => v > g.Key.SlaMinutes) };
         }).OrderBy(x => x.profileName).ToList();
-        var violations = data.Where(d => d.Tat.TotalMinutes.HasValue && d.Tat.TotalMinutes > d.SlaHours * 60)
-            .Select(d => new { d.OrderId, d.OrderNumber, d.Cito, d.ProfileName, slaHours = d.SlaHours, totalMin = d.Tat.TotalMinutes, overMin = Math.Round(d.Tat.TotalMinutes!.Value - d.SlaHours * 60) }).ToList();
+        var violations = data.Where(d => d.Tat.TotalMinutes.HasValue && d.Tat.TotalMinutes > d.SlaMinutes)
+            .Select(d => new { d.OrderId, d.OrderNumber, d.Cito, d.ProfileName, slaHours = d.SlaHours, slaMinutes = d.SlaMinutes, totalMin = d.Tat.TotalMinutes, overMin = Math.Round(d.Tat.TotalMinutes!.Value - d.SlaMinutes) }).ToList();
         var citoVals = data.Where(d => d.Cito && d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
         var routineVals = data.Where(d => !d.Cito && d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
         // FR-TAT-006: плитки дашборду і нормативи етапів (waterfall)
@@ -82,7 +89,7 @@ public sealed class AnalyticsService
         double? InSla(bool cito)
         {
             var done = data.Where(d => d.Cito == cito && d.Tat.TotalMinutes.HasValue).ToList();
-            return done.Count == 0 ? null : Math.Round(done.Count(d => d.Tat.TotalMinutes <= d.SlaHours * 60) * 100.0 / done.Count, 1);
+            return done.Count == 0 ? null : Math.Round(done.Count(d => d.Tat.TotalMinutes <= d.SlaMinutes) * 100.0 / done.Count, 1);
         }
         var sampleStates = await _db.Samples.AsNoTracking().Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled).Select(x => x.Status).ToListAsync();
         var resultedInPeriod = await _db.Results.AsNoTracking().CountAsync(r => r.EnteredAt >= f && r.EnteredAt <= t);
@@ -234,7 +241,7 @@ public sealed class AnalyticsService
                     ws.Cell(row, c++).Value = d.OrderNumber; ws.Cell(row, c++).Value = d.Cito ? "Так" : ""; ws.Cell(row, c++).Value = d.ProfileName ?? ""; ws.Cell(row, c++).Value = d.SlaHours;
                     foreach (var s in d.Tat.Stages) { if (s.Minutes.HasValue) ws.Cell(row, c).Value = s.Minutes.Value; c++; }
                     if (d.Tat.TotalMinutes.HasValue) ws.Cell(row, c).Value = d.Tat.TotalMinutes.Value; c++;
-                    ws.Cell(row, c).Value = d.Tat.TotalMinutes > d.SlaHours * 60 ? "Так" : "";
+                    ws.Cell(row, c).Value = d.Tat.TotalMinutes > d.SlaMinutes ? "Так" : "";
                     row++;
                 }
                 break;

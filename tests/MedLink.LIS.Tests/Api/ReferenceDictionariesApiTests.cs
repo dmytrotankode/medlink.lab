@@ -72,6 +72,7 @@ public class ReferenceDictionariesApiTests
         body["tubeTypeId"] = (await Json(await admin.GetAsync($"{Dict}/tube-types?pageSize=1")))["items"]![0]!["id"]!.GetValue<int>();
         body["category"] = "BIOCHEM";
         body["price"] = 100.0;
+        body["labSectionId"] ??= await LabFlow.SectionIdAsync(admin); // FR-SEC-002
         return await Json(await admin.PostAsJsonAsync($"{Dict}/tests", body));
     }
 

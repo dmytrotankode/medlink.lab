@@ -165,7 +165,7 @@ public class MisEventsApiTests
     {
         var admin = Admin;
         await Json(await admin.PostAsJsonAsync($"{Dict}/tests", new
-        {
+        { labSectionId = "05ec0000-0000-0000-0000-000000000001",
             code = "G25EGLU", name = "Глюкоза G25E", unit = "ммоль/л", category = "BIOCHEM", price = 50.0,
             biomaterialTypeId = (await Json(await admin.GetAsync($"{Dict}/biomaterials?pageSize=1")))["items"]![0]!["id"]!.GetValue<int>(),
             tubeTypeId = (await Json(await admin.GetAsync($"{Dict}/tube-types?pageSize=1")))["items"]![0]!["id"]!.GetValue<int>()

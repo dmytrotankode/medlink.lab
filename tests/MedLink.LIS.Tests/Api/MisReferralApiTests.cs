@@ -72,7 +72,7 @@ public class MisReferralApiTests
     {
         var biomaterial = (await Json(await admin.GetAsync($"{Dict}/biomaterials?pageSize=1")))["items"]![0]!["id"]!.GetValue<int>();
         var tube = (await Json(await admin.GetAsync($"{Dict}/tube-types?pageSize=1")))["items"]![0]!["id"]!.GetValue<int>();
-        await Json(await admin.PostAsJsonAsync($"{Dict}/tests", new { code, name, unit = "г/л", biomaterialTypeId = biomaterial, tubeTypeId = tube, category = "HEMATOLOGY", price = 90.0 }));
+        await Json(await admin.PostAsJsonAsync($"{Dict}/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name, unit = "г/л", biomaterialTypeId = biomaterial, tubeTypeId = tube, category = "HEMATOLOGY", price = 90.0 }));
     }
 
     private static async Task<string> CreateAnalyzerAsync(HttpClient admin, string code, int tcpPort, params (string AnalyzerCode, string TestCode)[] map)
@@ -178,6 +178,38 @@ public class MisReferralApiTests
         Assert.Equal("Скасовано", S(cancelled["misStatus"]));
         Assert.All(cancelled["items"]!.AsArray(), i => Assert.Equal("CANCELLED", S(i!["status"])));
         Assert.Contains(cancelled["events"]!.AsArray(), e => S(e!["event"]) == MisEvents.Cancelled && S(e["status"]) == "QUEUED");
+    }
+
+    /// <summary>FR-DST-006: показники однієї послуги на різних приладах — окрема пробірка, доки тару не забрано; повернення на один прилад прибирає її.</summary>
+    [Fact]
+    public async Task Distribution_split_between_analyzers_adds_a_tube_and_returning_merges_it()
+    {
+        var s = await SetupAsync("G25X", 6261, "0c250000-0000-4000-8000-00000000029");
+        var created = await Json(await Refer(Doctor, new
+        {
+            misReferralId = "0c250000-0000-4000-8000-000000000301", context = "INPATIENT", patientId = s.PatientId, doctorId = DemoDataSeeder.Doctor,
+            department = "Хірургія", ward = "3", bed = "2", items = new[] { Item(s.Iv1, s.TestA, s.TestB) }
+        }));
+        var orderId = S(created["orderId"]);
+        Task<int> Tubes() => ReadInTenantAsync(_f.TenantId, db => db.Samples.CountAsync(x => x.OrderId == orderId));
+        Task<bool> HasSplitTube() => ReadInTenantAsync(_f.TenantId, db => db.Samples.AnyAsync(x => x.OrderId == orderId && x.PlanReasons != null && x.PlanReasons.Contains("ANALYZER_SPLIT")));
+        var before = await Tubes();
+        var hgb = S(Tests(created).First(t => S(t["code"]) == s.TestA)["orderTestId"]);
+
+        var changed = await Json(await Technician.PutAsJsonAsync($"{Lab}/distribution/{orderId}", new[] { new { orderTestId = hgb, analyzerId = s.Analyzer2, reason = "Експрес" } }));
+        var item = changed["items"]![0]!;
+        Assert.True(item["split"]!.GetValue<bool>());
+        Assert.False(item["aliquotRequired"]!.GetValue<bool>());
+        Assert.Equal(before + 1, await Tubes());
+        Assert.True(await HasSplitTube());
+        Assert.Equal(1, changed["tubePlan"]!["splitTubes"]!.GetValue<int>());
+
+        var auto = await Json(await Technician.PostAsync($"{Lab}/distribution/{orderId}/auto", null));
+        Assert.False(auto["items"]![0]!["split"]!.GetValue<bool>());
+        Assert.Equal(before, await Tubes());
+        Assert.False(await HasSplitTube());
+        Assert.Equal(0, auto["tubePlan"]!["splitTubes"]!.GetValue<int>());
+        Assert.NotEmpty((await Json(await Admin.GetAsync($"{Lab}/audit?action=TUBE_PLAN_MERGE&pageSize=5")))["items"]!.AsArray());
     }
 
     [Fact]

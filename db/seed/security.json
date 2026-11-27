@@ -270,6 +270,7 @@
     "CriticalValueApprove": ["LAB_ADMIN"],
     "CriticalEscalationManage": ["LAB_ADMIN"],
     "ResultAnnul": ["LAB_ADMIN", "LAB_DOCTOR"],
+    "OrderConsentManage": ["LAB_ADMIN", "LAB_DOCTOR", "PHLEBOTOMIST", "REGISTRAR"],
     "PatientDuplicatesRead": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "PHLEBOTOMIST", "SENIOR_NURSE", "REGISTRAR"],
     "PatientConsentsRead": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "PHLEBOTOMIST", "SENIOR_NURSE", "REGISTRAR"],
     "PatientConsentSet": ["LAB_ADMIN", "PHLEBOTOMIST", "SENIOR_NURSE", "REGISTRAR"],

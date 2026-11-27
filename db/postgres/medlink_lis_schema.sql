@@ -1427,6 +1427,30 @@ CREATE INDEX IF NOT EXISTS ix_lab_order_charge_order_id ON lab_order_charge (ord
 CREATE INDEX IF NOT EXISTS ix_lab_order_charge_payer_id ON lab_order_charge (payer_id);
 CREATE INDEX IF NOT EXISTS ix_lab_order_charge_tenant_id ON lab_order_charge (tenant_id);
 
+-- [ЛІС] lab_order_consent (LabOrderConsent)
+CREATE TABLE IF NOT EXISTS lab_order_consent (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    document_ref varchar(128),
+    granted boolean NOT NULL,
+    method varchar(16) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_id uuid NOT NULL,
+    recipient_kind varchar(16) NOT NULL,
+    recipient_name varchar(256),
+    record_state integer NOT NULL DEFAULT 2,
+    recorded_at timestamp without time zone NOT NULL,
+    recorded_by_id uuid,
+    revoked_at timestamp without time zone,
+    revoked_by_id uuid,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_order_consent PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_order_consent_order_id ON lab_order_consent (order_id);
+CREATE INDEX IF NOT EXISTS ix_lab_order_consent_tenant_id_order_id_recipient_kind ON lab_order_consent (tenant_id, order_id, recipient_kind);
+
 -- [ЛІС] lab_order_favorite (LabOrderFavorite)
 CREATE TABLE IF NOT EXISTS lab_order_favorite (
     id uuid NOT NULL,
@@ -1527,6 +1551,7 @@ CREATE TABLE IF NOT EXISTS lab_order_sample (
     modified_on timestamp without time zone,
     order_id uuid NOT NULL,
     parent_sample_id uuid,
+    patient_id_method varchar(32),
     plan_reasons varchar(128),
     received_at timestamp without time zone,
     received_by_id uuid,
@@ -1565,6 +1590,7 @@ CREATE TABLE IF NOT EXISTS lab_order_test (
     order_item_id uuid,
     performer_id uuid,
     planned_method_code varchar(64),
+    planned_ready_at timestamp without time zone,
     profile_id uuid,
     record_state integer NOT NULL DEFAULT 2,
     reflex_from_test_id uuid,
@@ -3266,6 +3292,7 @@ CREATE TABLE IF NOT EXISTS lab_settings (
     critical_notify_enabled boolean NOT NULL,
     director_name varchar(256),
     distribution_target_minutes integer NOT NULL,
+    duplicate_order_window_hours integer NOT NULL,
     ehealth_session_idle_minutes integer NOT NULL,
     ehealth_session_ttl_minutes integer NOT NULL,
     ehealth_submit_inpatient boolean NOT NULL,
@@ -3307,6 +3334,8 @@ CREATE TABLE IF NOT EXISTS lab_settings (
     require_collect_checklist boolean NOT NULL,
     require_distribution_confirmation boolean NOT NULL,
     require_doctor_verification boolean NOT NULL,
+    require_transfer_consent boolean NOT NULL,
+    require_two_patient_identifiers boolean NOT NULL,
     reroute_on_offline_minutes integer NOT NULL,
     result_accept_window_days integer NOT NULL,
     result_publish_on varchar(16) NOT NULL DEFAULT 'RELEASED',
@@ -3470,6 +3499,7 @@ CREATE TABLE IF NOT EXISTS lab_test_definition (
     delta_check_hours integer NOT NULL,
     delta_check_max_pct double precision,
     dropdown_options_json text,
+    execution_weekdays varchar(32),
     formula text,
     is_active boolean NOT NULL,
     is_qc_tracked boolean NOT NULL,
@@ -3493,6 +3523,7 @@ CREATE TABLE IF NOT EXISTS lab_test_definition (
     tenant_id uuid NOT NULL,
     tube_compatibility_group varchar(32),
     tube_type_id integer,
+    turnaround_hours integer,
     unit varchar(64) NOT NULL,
     unit_id integer,
     CONSTRAINT pk_lab_test_definition PRIMARY KEY (id)
@@ -4122,6 +4153,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_o
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_attachment_order_id') THEN ALTER TABLE lab_order_attachment ADD CONSTRAINT fk_lab_order_attachment_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_charge_order_id') THEN ALTER TABLE lab_order_charge ADD CONSTRAINT fk_lab_order_charge_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_charge_payer_id') THEN ALTER TABLE lab_order_charge ADD CONSTRAINT fk_lab_order_charge_payer_id FOREIGN KEY (payer_id) REFERENCES lab_payer (id) ON DELETE CASCADE; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_consent_order_id') THEN ALTER TABLE lab_order_consent ADD CONSTRAINT fk_lab_order_consent_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_item_intervention_id') THEN ALTER TABLE lab_order_item ADD CONSTRAINT fk_lab_order_item_intervention_id FOREIGN KEY (intervention_id) REFERENCES lab_ehealth_intervention (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_item_order_id') THEN ALTER TABLE lab_order_item ADD CONSTRAINT fk_lab_order_item_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_order_item_profile_id') THEN ALTER TABLE lab_order_item ADD CONSTRAINT fk_lab_order_item_profile_id FOREIGN KEY (profile_id) REFERENCES lab_test_profile (id); END IF; END $$;

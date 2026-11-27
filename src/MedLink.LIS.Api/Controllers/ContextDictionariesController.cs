@@ -39,7 +39,7 @@ public sealed class ContextController : LisControllerBase
             organization,
             requestedEmployeeId = _current.EmployeeId, isResolved = _current.IsResolved,
             lab = lab == null ? null : new { lab.Name, lab.Edrpou, lab.Address, lab.Phone, lab.Email, lab.LicenseNumber, lab.DirectorName, lab.WorkingHours, lab.PanicPhone },
-            clinic = new { modules = LabModules.Map(rules), rules.RequireDoctorVerification, rules.LockClosedOrders, rules.SimplifiedProcess, rules.ResultAcceptWindowDays, rules.ReagentWriteOff, rules.RequireCollectChecklist, rules.ClinicProfile, misOpenEnabled = !string.IsNullOrWhiteSpace(rules.MisOpenUrlTemplate) },
+            clinic = new { modules = LabModules.Map(rules), rules.RequireDoctorVerification, rules.LockClosedOrders, rules.SimplifiedProcess, rules.ResultAcceptWindowDays, rules.ReagentWriteOff, rules.RequireCollectChecklist, rules.RequireTwoPatientIdentifiers, rules.RequireTransferConsent, rules.DuplicateOrderWindowHours, rules.ClinicProfile, misOpenEnabled = !string.IsNullOrWhiteSpace(rules.MisOpenUrlTemplate) },
             shellHints = ShellHintsEnabled(),
             roles = LabRoles.All, assignableRoles = _org.AssignableRoles(), stateMachine = new { order = LisStateMachine.Describe(LisEntities.Order), sample = LisStateMachine.Describe(LisEntities.Sample), orderTest = LisStateMachine.Describe(LisEntities.OrderTest), manifest = LisStateMachine.Describe(LisEntities.Manifest), culture = LisStateMachine.Describe(LisEntities.Culture), connector = LisStateMachine.Describe(LisEntities.Connector) }
         });
@@ -81,7 +81,15 @@ public sealed class DictionariesController : LisControllerBase
 
     /// <summary>Матриця замовлення: тести/профілі за секціями та категоріями (для чекбокс-сітки).</summary>
     [HttpGet("dictionaries/order-matrix")]
-    public async Task<IActionResult> OrderMatrix([FromQuery] bool includeInactive = false) => Ok(await _matrix.MatrixAsync(includeInactive));
+    public async Task<IActionResult> OrderMatrix([FromQuery] bool includeInactive = false, [FromQuery] string? patientId = null)
+    {
+        var matrix = await _matrix.MatrixAsync(includeInactive);
+        if (string.IsNullOrWhiteSpace(patientId)) return Ok(matrix);
+        // FR-REG-033: вбудований режим із картки пацієнта МІС — матриця одразу з пацієнтом і тестами, вже призначеними за вікно дублікатів
+        var node = System.Text.Json.JsonSerializer.SerializeToNode(matrix, JsonDefaults.Options)!.AsObject();
+        node["patientContext"] = System.Text.Json.JsonSerializer.SerializeToNode(await _matrix.PatientContextAsync(patientId.Trim()), JsonDefaults.Options);
+        return Ok(node);
+    }
 
     [HttpGet("dictionaries/order-matrix/favorites")]
     public async Task<IActionResult> Favorites([FromQuery] string? employeeId) => Ok(await _matrix.FavoritesAsync(employeeId));

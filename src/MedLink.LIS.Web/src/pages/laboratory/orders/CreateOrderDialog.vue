@@ -90,6 +90,13 @@
             <div class="col-12">
               <q-input v-model="form.clinicalNotes" outlined dense autogrow label="Клінічні дані / діагноз (МКХ-10), коментар" />
             </div>
+            <div v-if="canConsent" class="col-12" data-testid="createOrderConsents">
+              <div class="text-caption text-grey-8">Згода пацієнта на передачу даних</div>
+              <div class="row items-center q-gutter-sm">
+                <q-option-group v-model="consentKinds" :options="consentOptions" type="checkbox" inline dense />
+                <q-select v-if="consentKinds.length" v-model="consentMethod" :options="consentMethods" emit-value map-options outlined dense label="Спосіб" style="min-width: 160px" />
+              </div>
+            </div>
           </div>
 
           <!-- Послуги -->
@@ -204,6 +211,8 @@ import PatientSelect from '../../../components/common/PatientSelect.vue';
 import OrderMatrix from '../../../components/orders/OrderMatrix.vue';
 import TubePlanList from '../../../components/samples/TubePlanList.vue';
 import { patientDisplay, genderLabel, ageFromBirthDate } from '../../../utils/format';
+import { allows } from '../../../utils/resultRules';
+import { notifyOrderWarnings } from '../../../utils/orderWarnings';
 
 const emptyPaper = () => ({ number: '', date: '', requesterLegalEntityName: '', requesterLegalEntityEdrpou: '', requesterEmployeeName: '' });
 const emptyForm = () => ({
@@ -251,6 +260,10 @@ export default {
       policyId: null,
       newPolicy: { number: '', validTo: '' },
       authorizationNumber: '',
+      consentKinds: [],
+      consentMethod: 'WRITTEN',
+      consentOptions: [{ label: 'Клініка-направник', value: 'CLINIC' }, { label: 'Страхова', value: 'INSURER' }, { label: 'Зовнішня лабораторія', value: 'EXTERNAL_LAB' }],
+      consentMethods: [{ label: 'Письмова', value: 'WRITTEN' }, { label: 'Електронна', value: 'ELECTRONIC' }, { label: 'Усна', value: 'VERBAL' }],
       quote: null,
       quoteTimer: null,
       plan: null,
@@ -261,6 +274,7 @@ export default {
     };
   },
   computed: {
+    canConsent () { return allows(this.$store.state.context.rights, 'OrderConsentManage'); },
     profiles () { return this.$store.getters['dictionaries/items']('profiles').filter(p => p.isActive !== false); },
     tests () { return this.$store.getters['dictionaries/items']('tests').filter(t => t.isActive !== false); },
     biomaterials () { return this.$store.getters['dictionaries/items']('biomaterials'); },
@@ -406,6 +420,7 @@ export default {
     reset () {
       this.payerId = 'AUTO';
       this.policies = []; this.policyId = null; this.authorizationNumber = ''; this.quote = null;
+      this.consentKinds = []; this.consentMethod = 'WRITTEN';
       this.loadPayers();
       this.ehealthNumber = '';
       this.referralInfo = null;
@@ -444,7 +459,8 @@ export default {
         clinicalNotes: this.form.clinicalNotes || null,
         payerId: this.payerId && this.payerId !== 'AUTO' ? this.payerId : null,
         patientInsuranceId: this.selectedPayer && this.selectedPayer.requiresPolicy ? this.policyId : null,
-        authorizationNumber: this.authorizationNumber || null
+        authorizationNumber: this.authorizationNumber || null,
+        consents: this.canConsent && this.consentKinds.length ? this.consentKinds.map(k => ({ recipientKind: k, granted: true, method: this.consentMethod })) : null
       };
       ['referrerOrganizationName', 'referrerOrganizationEdrpou', 'referrerDoctorName', 'referrerNumber'].forEach(k => { if (this.form.referralType !== 'EXTERNAL_CLINIC' || !body[k]) body[k] = null; });
       if (this.newPatientMode) body.newPatient = { ...this.newPatient };
@@ -452,6 +468,7 @@ export default {
       try {
         const order = await this.$api.createOrder(body);
         this.$q.notify({ type: 'positive', message: `Замовлення ${order.orderNumber || ''} створено` });
+        notifyOrderWarnings(this.$q, order);
         this.$emit('created', order);
         this.$emit('input', false);
       } catch (e) {

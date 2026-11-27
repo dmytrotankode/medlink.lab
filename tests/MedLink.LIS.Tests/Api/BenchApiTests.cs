@@ -30,7 +30,7 @@ public class BenchApiTests
     private async Task<string> NewTest(string prefix, string resultType = "NUMERIC", int decimals = 1, double low = 0, double high = 100, double? critHigh = null, string unit = "%", bool manual = false)
     {
         var code = prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-        await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code, name = "Показник " + code, unit = resultType == "NUMERIC" ? unit : "", biomaterialTypeId = 4, category = "BIOCHEM", decimalPlaces = decimals, resultType, requiresManualVerification = manual }));
+        await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name = "Показник " + code, unit = resultType == "NUMERIC" ? unit : "", biomaterialTypeId = 4, category = "BIOCHEM", decimalPlaces = decimals, resultType, requiresManualVerification = manual }));
         if (resultType == "NUMERIC")
             await Json(await Admin.PostAsJsonAsync($"{Base}/norms/combinations", new { testCode = code, layerType = "BASELINE", normName = "Тестова норма", normLow = low, normHigh = high, critHigh }));
         return code;
@@ -572,7 +572,7 @@ public class BenchApiTests
         await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/method-types", new { code = m1, name = "Методика A" }));
         await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/method-types", new { code = m2, name = "Методика B" }));
         var code = "MET" + Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
-        await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code, name = "Показник " + code, unit = "од", biomaterialTypeId = 4, category = "BIOCHEM", decimalPlaces = 1, methodCode = m1, requiresManualVerification = true }));
+        await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name = "Показник " + code, unit = "од", biomaterialTypeId = 4, category = "BIOCHEM", decimalPlaces = 1, methodCode = m1, requiresManualVerification = true }));
         await Json(await Admin.PostAsJsonAsync($"{Base}/norms/combinations", new { testCode = code, layerType = "BASELINE", normName = "Тестова норма", normLow = 0.0, normHigh = 10.0 }));
         var o = await ReceivedOrder(_f, new[] { code });
         var id = o.Test(code);
@@ -611,17 +611,17 @@ public class BenchApiTests
     public async Task Two_level_test_group_expands_to_subtests_derives_group_status_and_shows_hierarchy_on_report()
     {
         var parent = "GRP" + Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
-        await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = parent, name = "Мікроскопія осаду", unit = "", biomaterialTypeId = 4, category = "BIOCHEM", resultType = "TEXT" }));
+        await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = parent, name = "Мікроскопія осаду", unit = "", biomaterialTypeId = 4, category = "BIOCHEM", resultType = "TEXT" }));
         var kids = new List<string>();
         for (var i = 1; i <= 5; i++)
         {
             var code = $"{parent}{i}";
             kids.Add(code);
-            await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code, name = $"Підпоказник {i}", unit = "у п/з", biomaterialTypeId = 4, category = "BIOCHEM", decimalPlaces = 0, parentTestCode = parent, requiresManualVerification = true }));
+            await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name = $"Підпоказник {i}", unit = "у п/з", biomaterialTypeId = 4, category = "BIOCHEM", decimalPlaces = 0, parentTestCode = parent, requiresManualVerification = true }));
         }
         // валідація: два рівні
-        await Problem(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = parent + "X", name = "Онук", unit = "", biomaterialTypeId = 4, category = "BIOCHEM", parentTestCode = kids[0] }), HttpStatusCode.BadRequest);
-        await Problem(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = parent + "Y", name = "Сирота", unit = "", biomaterialTypeId = 4, category = "BIOCHEM", parentTestCode = "NO_SUCH_GROUP" }), HttpStatusCode.BadRequest);
+        await Problem(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = parent + "X", name = "Онук", unit = "", biomaterialTypeId = 4, category = "BIOCHEM", parentTestCode = kids[0] }), HttpStatusCode.BadRequest);
+        await Problem(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = parent + "Y", name = "Сирота", unit = "", biomaterialTypeId = 4, category = "BIOCHEM", parentTestCode = "NO_SUCH_GROUP" }), HttpStatusCode.BadRequest);
 
         // замовлення групи розгортається в п'ять підпоказників
         var o = await ReceivedOrder(_f, new[] { parent });

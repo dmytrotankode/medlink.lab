@@ -174,7 +174,7 @@ public class DepartmentRestrictionTests : IClassFixture<LisApiFactory>
         var other = (await OrdersOfAsync(_f.DivisionId(DemoDataSeeder.CollectionPointCode))).First();
         var otherSample = (await OwnerColumnAsync($"SELECT id FROM lab_order_sample WHERE order_id = '{other}' ORDER BY id")).First();
         var code = "ZZ_DEP_" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-        var testId = (await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/tests", new { code, name = "Тест іншого підрозділу", unit = "од", biomaterialTypeId = 4, tubeTypeId = 7, category = "BIOCHEM" })))["id"]!.GetValue<string>();
+        var testId = (await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name = "Тест іншого підрозділу", unit = "од", biomaterialTypeId = 4, tubeTypeId = 7, category = "BIOCHEM" })))["id"]!.GetValue<string>();
         var rackId = (await Json(await admin.PostAsJsonAsync("/api/v1/lab/biobank/racks", new { code = "R-" + code, name = "Штатив іншого підрозділу", temperatureCelsius = -20, rowsCount = 2, colsCount = 2, isActive = true })))["id"]!.GetValue<string>();
         var orderTestId = Guid.NewGuid().ToString();
         using (var scope = _f.Services.CreateScope())

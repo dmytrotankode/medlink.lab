@@ -85,6 +85,8 @@ public sealed class OrderTestDto
     public string? RejectReason { get; set; }
     public int DisplayOrder { get; set; }
     public DateTime? ReleasedAt { get; set; }
+    /// <summary>Планова дата готовності позиції (FR-TND-022).</summary>
+    public DateTime? PlannedReadyAt { get; set; }
     public string? LabSectionId { get; set; }
     public string? LabSectionName { get; set; }
     /// <summary>Зовнішня лабораторія-виконавець (null — власна лабораторія).</summary>
@@ -134,6 +136,8 @@ public sealed class SampleDto
     public bool IsClotted { get; set; }
     public bool IsInsufficientVolume { get; set; }
     public string? RejectReason { get; set; }
+    /// <summary>Спосіб ідентифікації пацієнта при заборі (FR-GAP-002): NAME_DOB | NAME_DOCUMENT.</summary>
+    public string? PatientIdMethod { get; set; }
     public List<string> TestCodes { get; set; } = new();
     public string? OrderNumber { get; set; }
     public string? PatientName { get; set; }
@@ -143,6 +147,10 @@ public sealed class SampleDto
 
 public sealed class OrderDto
 {
+    /// <summary>Попередження після дії (дозамовлення на взяту пробірку, FR-GAP-054): потрібен новий забір тощо.</summary>
+    public List<string> Warnings { get; set; } = new();
+    /// <summary>Дублікати призначень (FR-GAP-055): ті самі тести пацієнту в інших замовленнях за вікно перевірки.</summary>
+    public List<DuplicateOrderTestDto> DuplicateWarnings { get; set; } = new();
     public string Id { get; set; } = "";
     public string OrderNumber { get; set; } = "";
     public string PatientId { get; set; } = "";
@@ -331,8 +339,45 @@ public sealed class NewPatientRequest
     public string? Address { get; set; }
 }
 
+/// <summary>Дубль призначення (FR-GAP-055): тест уже призначено пацієнту в іншому замовленні за вікно перевірки.</summary>
+public sealed class DuplicateOrderTestDto
+{
+    public string TestCode { get; set; } = "";
+    public string TestName { get; set; } = "";
+    public string OrderId { get; set; } = "";
+    public string OrderNumber { get; set; } = "";
+    public DateTime OrderDatetime { get; set; }
+    public string OrderStatus { get; set; } = "";
+    public string TestStatus { get; set; } = "";
+    public string? PayerKind { get; set; }
+    public string Message { get; set; } = "";
+}
+
+public sealed class DuplicateCheckRequest
+{
+    public string PatientId { get; set; } = "";
+    public List<string> ProfileIds { get; set; } = new();
+    public List<string> TestIds { get; set; } = new();
+    /// <summary>Вікно перевірки, год (24 — доба, 168 — тиждень); типово — налаштування клініки duplicateOrderWindowHours.</summary>
+    public int? WindowHours { get; set; }
+    public string? ExcludeOrderId { get; set; }
+}
+
+public sealed class OrderConsentRequest
+{
+    /// <summary>CLINIC | INSURER | EXTERNAL_LAB.</summary>
+    public string RecipientKind { get; set; } = "";
+    public string? RecipientName { get; set; }
+    public bool Granted { get; set; } = true;
+    /// <summary>WRITTEN | ELECTRONIC | VERBAL.</summary>
+    public string? Method { get; set; }
+    public string? DocumentRef { get; set; }
+}
+
 public sealed class CreateOrderRequest
 {
+    /// <summary>Згоди пацієнта на передачу даних (FR-REF-005), фіксуються в замовленні.</summary>
+    public List<OrderConsentRequest> Consents { get; set; } = new();
     public string? PatientId { get; set; }
     public NewPatientRequest? NewPatient { get; set; }
     public string? DoctorId { get; set; }
@@ -399,6 +444,13 @@ public sealed class ReasonRequest
 public sealed class CollectChecklist
 {
     public bool IdVerified { get; set; } = true;
+    /// <summary>Спосіб ідентифікації (FR-GAP-002, ISO 15189 7.2.6): NAME_DOB — ПІБ + дата народження; NAME_DOCUMENT — ПІБ + документ.</summary>
+    public string? IdMethod { get; set; }
+    /// <summary>Дата народження, названа пацієнтом (для NAME_DOB) — звіряється з карткою.</summary>
+    public DateTime? BirthDate { get; set; }
+    /// <summary>Тип і номер документа (для NAME_DOCUMENT).</summary>
+    public string? DocumentType { get; set; }
+    public string? DocumentNumber { get; set; }
     public bool Fasting { get; set; } = true;
     public bool OrderOfDraw { get; set; } = true;
     public bool Mixing { get; set; } = true;

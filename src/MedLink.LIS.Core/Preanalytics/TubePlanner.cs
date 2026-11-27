@@ -42,6 +42,10 @@ public sealed class TubePlanExistingTube
     public int TubeTypeId { get; init; }
     public int GroupNumb { get; init; }
     public List<TubePlanTest> Tests { get; init; } = new();
+    /// <summary>Фактичний об'єм матеріалу у взятій пробірці, мл (дозамовлення, FR-GAP-054): обмежує місткість замість корисного об'єму тари.</summary>
+    public double? ActualVolumeMl { get; init; }
+    /// <summary>Дозамовлення в цю пробірку заборонено (минув термін стабільності біоматеріалу тощо) — нові тести йдуть у нову пробірку.</summary>
+    public bool ClosedForAddOn { get; init; }
 }
 
 public static class TubePlanReasons
@@ -51,6 +55,8 @@ public static class TubePlanReasons
     public const string TestLimitSplit = "TEST_LIMIT_SPLIT";
     public const string CompatibilityGroup = "COMPATIBILITY_GROUP";
     public const string OverCapacity = "OVER_CAPACITY";
+    /// <summary>Окрема пробірка: показники однієї послуги розподілено між приладами (FR-DST-006).</summary>
+    public const string AnalyzerSplit = "ANALYZER_SPLIT";
 }
 
 public sealed class PlannedTube
@@ -95,9 +101,10 @@ public static class TubePlanner
             {
                 ExistingSampleId = ex.SampleId, BiomaterialTypeId = ex.BiomaterialTypeId, TubeTypeId = ex.TubeTypeId,
                 CompatibilityGroup = Norm(ex.Tests.FirstOrDefault()?.CompatibilityGroup), OrderOfDrawIndex = tt.OrderOfDrawIndex,
-                CapacityMl = tt.CapacityMl, ExistingTests = ex.Tests.ToList()
+                CapacityMl = ex.ActualVolumeMl is > 0 ? (tt.CapacityMl is > 0 ? Math.Min(tt.CapacityMl.Value, ex.ActualVolumeMl.Value) : ex.ActualVolumeMl) : tt.CapacityMl,
+                ExistingTests = ex.Tests.ToList()
             };
-            t.IsSeparate = ex.Tests.Any(x => x.RequiresSeparateTube);
+            t.IsSeparate = ex.ClosedForAddOn || ex.Tests.Any(x => x.RequiresSeparateTube);
             t.MaxTests = Min(tt.MaxTestsPerTube, ex.Tests.Select(x => x.MaxTestsPerTube));
             tubes.Add(t);
         }

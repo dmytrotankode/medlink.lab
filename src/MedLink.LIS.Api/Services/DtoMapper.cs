@@ -54,7 +54,7 @@ public static class DtoMapper
             Status = t.Status, AssignedAnalyzerId = t.AssignedAnalyzerId, AnalyzerName = t.AssignedAnalyzer?.Name ?? (canReadResults ? t.Result?.Analyzer?.Name : null),
             IsReflex = canReadResults && t.IsReflex, ReflexFromTestId = canReadResults ? t.ReflexFromTestId : null,
             ReflexNeedsConfirmation = canReadResults && t.ReflexNeedsConfirmation, RejectReason = canReadResults ? t.RejectReason : null,
-            DisplayOrder = t.DisplayOrder, ReleasedAt = t.ReleasedAt, LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name,
+            DisplayOrder = t.DisplayOrder, ReleasedAt = t.ReleasedAt, PlannedReadyAt = t.PlannedReadyAt, LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name,
             PerformerId = t.PerformerId, PerformerName = t.Performer?.Name, OrderItemId = t.OrderItemId, RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy,
             Result = t.Result == null || !canReadResults ? null : ToDto(t.Result, t.Test?.DecimalPlaces ?? 2),
             AllowedActions = policy.AllowedActions(LisEntities.OrderTest, t.Status)
@@ -68,7 +68,7 @@ public static class DtoMapper
         ParentSampleId = s.ParentSampleId, DerivationType = s.DerivationType, DerivationIndex = s.DerivationIndex, ContainerType = s.ContainerType, LabSectionId = s.LabSectionId, CurrentStage = s.CurrentStage,
         CollectedAt = s.CollectedAt, CollectedById = s.CollectedById, ReceivedAt = s.ReceivedAt, VolumeMl = s.VolumeMl,
         IsHemolyzed = s.IsHemolyzed, IsLipemic = s.IsLipemic, IsIcteric = s.IsIcteric, IsClotted = s.IsClotted, IsInsufficientVolume = s.IsInsufficientVolume,
-        RejectReason = s.RejectReason, TestCodes = tests.Where(t => t.SampleId == s.Id).Select(t => t.TestCode).ToList(),
+        RejectReason = s.RejectReason, PatientIdMethod = s.PatientIdMethod, TestCodes = tests.Where(t => t.SampleId == s.Id).Select(t => t.TestCode).ToList(),
         OrderOfDrawIndex = s.TubeType?.OrderOfDrawIndex ?? 99,
         OrderNumber = s.Order?.OrderNumber, PatientName = s.Order?.Patient?.Caption, IsUrgentCito = s.Order?.IsUrgentCito ?? false,
         PlannedVolumeMl = tests.Where(t => t.SampleId == s.Id && t.Test?.RequiredVolumeMl > 0).Sum(t => t.Test!.RequiredVolumeMl) is double v && v > 0 ? Math.Round(v, 3) : null,

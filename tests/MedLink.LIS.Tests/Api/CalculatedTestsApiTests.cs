@@ -57,7 +57,7 @@ public class CalculatedTestsApiTests
     {
         var hgb = await Json(await admin.GetAsync($"{Base}/dictionaries/tests/HGB"));
         await Json(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new
-        {
+        { labSectionId = "05ec0000-0000-0000-0000-000000000001",
             code, name = "Середній вміст гемоглобіну " + code, unit = "пг", decimalPlaces = decimals, resultType = "CALCULATED", formula,
             biomaterialTypeId = hgb["biomaterialTypeId"]!.GetValue<int>(), tubeTypeId = hgb["tubeTypeId"]?.GetValue<int?>(), category = "HEMATOLOGY"
         }));
@@ -153,15 +153,15 @@ public class CalculatedTestsApiTests
 
         var hgb = await Json(await admin.GetAsync($"{Base}/dictionaries/tests/HGB"));
         var bm = hgb["biomaterialTypeId"]!.GetValue<int>();
-        await Problem(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = "FC_BAD" + tag, name = "Зламана", unit = "", resultType = "CALCULATED", formula = "1 +", biomaterialTypeId = bm, category = "BIOCHEM" }), HttpStatusCode.BadRequest);
-        await Problem(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = "FC_NONE" + tag, name = "Без формули", unit = "", resultType = "CALCULATED", biomaterialTypeId = bm, category = "BIOCHEM" }), HttpStatusCode.BadRequest);
-        await Problem(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = "FC_CONST" + tag, name = "Лише число", unit = "", resultType = "CALCULATED", formula = "2 * 3", biomaterialTypeId = bm, category = "BIOCHEM" }), HttpStatusCode.BadRequest);
-        await Problem(await tech.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = "FC_TECH" + tag, name = "Лаборант", unit = "", resultType = "CALCULATED", formula = "CHOL * 2", biomaterialTypeId = bm, category = "BIOCHEM" }), HttpStatusCode.Forbidden);
+        await Problem(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = "FC_BAD" + tag, name = "Зламана", unit = "", resultType = "CALCULATED", formula = "1 +", biomaterialTypeId = bm, category = "BIOCHEM" }), HttpStatusCode.BadRequest);
+        await Problem(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = "FC_NONE" + tag, name = "Без формули", unit = "", resultType = "CALCULATED", biomaterialTypeId = bm, category = "BIOCHEM" }), HttpStatusCode.BadRequest);
+        await Problem(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = "FC_CONST" + tag, name = "Лише число", unit = "", resultType = "CALCULATED", formula = "2 * 3", biomaterialTypeId = bm, category = "BIOCHEM" }), HttpStatusCode.BadRequest);
+        await Problem(await tech.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = "FC_TECH" + tag, name = "Лаборант", unit = "", resultType = "CALCULATED", formula = "CHOL * 2", biomaterialTypeId = bm, category = "BIOCHEM" }), HttpStatusCode.Forbidden);
 
         var a = "FC_A" + tag;
         var b = "FC_B" + tag;
-        await Json(await doctor.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = a, name = "A " + tag, unit = "", resultType = "CALCULATED", formula = "CHOL * 2", biomaterialTypeId = bm, category = "BIOCHEM" }));
-        await Json(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = b, name = "B " + tag, unit = "", resultType = "CALCULATED", formula = a + " + 1", biomaterialTypeId = bm, category = "BIOCHEM" }));
+        await Json(await doctor.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = a, name = "A " + tag, unit = "", resultType = "CALCULATED", formula = "CHOL * 2", biomaterialTypeId = bm, category = "BIOCHEM" }));
+        await Json(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = b, name = "B " + tag, unit = "", resultType = "CALCULATED", formula = a + " + 1", biomaterialTypeId = bm, category = "BIOCHEM" }));
         var cycleCheck = await Json(await admin.PostAsJsonAsync($"{Base}/dictionaries/tests/validate-formula", new { code = a, formula = b + " + 1" }));
         Assert.False(cycleCheck["valid"]!.GetValue<bool>());
         Assert.Equal(new[] { a, b, a }, cycleCheck["cycle"]!.AsArray().Select(S).ToArray());

@@ -83,7 +83,7 @@ public class TubePlanApiTests
     public async Task Rules_are_editable_in_test_dictionary()
     {
         var admin = _f.As(DemoDataSeeder.Admin);
-        await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/tests", new { code = "ZZ_SEP_TUBE", name = "Тест окремої пробірки", unit = "од", biomaterialTypeId = 4, tubeTypeId = 7, category = "BIOCHEM", requiresSeparateTube = false }));
+        await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = "ZZ_SEP_TUBE", name = "Тест окремої пробірки", unit = "од", biomaterialTypeId = 4, tubeTypeId = 7, category = "BIOCHEM", requiresSeparateTube = false }));
         await Json(await admin.PutAsJsonAsync("/api/v1/lab/dictionaries/tests/ZZ_SEP_TUBE", new { requiresSeparateTube = true, requiredVolumeMl = 0.3, tubeCompatibilityGroup = "SPECIAL" }));
         var got = await Json(await admin.GetAsync("/api/v1/lab/dictionaries/tests/ZZ_SEP_TUBE"));
         Assert.True(got["requiresSeparateTube"]!.GetValue<bool>());

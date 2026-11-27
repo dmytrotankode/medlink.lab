@@ -776,6 +776,9 @@ public static class ApplicationOperations
     [Display(Name = "Анулювання результату", Description = "Анулювання виданого результату (помилковий зразок) з відкликанням бланка і подією для ЕМК")]
     public static readonly string ResultAnnul = "Анулювання результату";
 
+    [Display(Name = "Згоди пацієнта на передачу даних", Description = "Фіксація й відкликання згоди пацієнта на передачу даних замовлення клініці, страховій, зовнішній лабораторії")]
+    public static readonly string OrderConsentManage = "Згоди пацієнта на передачу даних";
+
     [Display(Name = "Перегляд дублікатів пацієнтів", Description = "Перегляд дублікатів пацієнтів")]
     public static readonly string PatientDuplicatesRead = "Перегляд дублікатів пацієнтів";
 

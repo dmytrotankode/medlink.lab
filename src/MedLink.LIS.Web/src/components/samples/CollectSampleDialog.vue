@@ -31,6 +31,14 @@
                 <q-item-section avatar><q-checkbox v-model="checklist.idVerified" color="teal-6" data-testid="chk-id" /></q-item-section>
                 <q-item-section><q-item-label>Особу пацієнта перевірено</q-item-label><q-item-label caption>ПІБ + дата народження</q-item-label></q-item-section>
               </q-item>
+              <div class="row q-col-gutter-sm q-px-sm q-pb-sm" data-testid="collectIdentification">
+                <div class="col-12"><q-select v-model="idMethod" :options="idMethods" emit-value map-options outlined dense :label="'Другий ідентифікатор' + (idRequired ? ' *' : '')" :hint="idRequired ? 'Обов\'язково в цій лабораторії: звіряється з карткою пацієнта' : 'За потреби: звіряється з карткою пацієнта'" data-testid="collectIdMethod" /></div>
+                <div v-if="idMethod === 'NAME_DOB'" class="col-12 col-sm-6"><q-input v-model="idBirthDate" type="date" outlined dense label="Дата народження зі слів / документа *" data-testid="collectIdBirthDate" /></div>
+                <template v-if="idMethod === 'NAME_DOCUMENT'">
+                  <div class="col-12 col-sm-5"><q-input v-model="idDocType" outlined dense label="Тип документа *" hint="Паспорт, ID-картка, свідоцтво" data-testid="collectIdDocType" /></div>
+                  <div class="col-12 col-sm-7"><q-input v-model="idDocNumber" outlined dense label="Номер документа *" data-testid="collectIdDocNumber" /></div>
+                </template>
+              </div>
               <q-item tag="label" v-ripple>
                 <q-item-section avatar><q-checkbox v-model="checklist.fasting" color="teal-6" data-testid="chk-fasting" /></q-item-section>
                 <q-item-section><q-item-label>Умови підготовки дотримано</q-item-label><q-item-label caption>натще / режим прийому ліків</q-item-label></q-item-section>
@@ -72,6 +80,8 @@ export default {
   data () {
     return {
       checklist: { idVerified: false, fasting: false, orderOfDraw: false, mixing: false },
+      idMethod: null, idBirthDate: '', idDocType: '', idDocNumber: '',
+      idMethods: [{ label: 'Не вказано', value: null }, { label: 'ПІБ + дата народження', value: 'NAME_DOB' }, { label: 'ПІБ + документ', value: 'NAME_DOCUMENT' }],
       volumeMl: null,
       externalBarcode: '',
       saving: false,
@@ -100,6 +110,7 @@ export default {
     rollMode () { const m = this.$store.getters['context/modules']; return !!(m && m.preanalytics); },
     rollRequired () { return this.rollMode && !!(this.$store.state.context.labSettings || {}).preprintedBarcodes && !(this.sample && this.sample.externalBarcode); },
     allChecked () { return Object.values(this.checklist).every(Boolean); },
+    idRequired () { return !!(this.$store.state.context.labSettings || {}).requireTwoPatientIdentifiers; },
     canConfirm () { return this.allChecked && (!this.rollRequired || !!(this.externalBarcode || '').trim()); },
     confirmHint () {
       if (!this.allChecked) return 'Позначте всі пункти чек-листа';
@@ -110,6 +121,7 @@ export default {
     value (v) {
       if (v) {
         this.checklist = { idVerified: false, fasting: false, orderOfDraw: false, mixing: false };
+        this.idMethod = this.idRequired ? 'NAME_DOB' : null; this.idBirthDate = ''; this.idDocType = ''; this.idDocNumber = '';
         this.volumeMl = null;
         this.externalBarcode = '';
         this.error = '';
@@ -118,11 +130,18 @@ export default {
     }
   },
   methods: {
+    /** Другий ідентифікатор пацієнта (FR-GAP-002): сервер звіряє його з карткою і зберігає спосіб у пробі. */
+    identification () {
+      if (!this.idMethod) return {};
+      return this.idMethod === 'NAME_DOB'
+        ? { idMethod: this.idMethod, birthDate: this.idBirthDate || null }
+        : { idMethod: this.idMethod, documentType: (this.idDocType || '').trim() || null, documentNumber: (this.idDocNumber || '').trim() || null };
+    },
     async confirm () {
       this.saving = true;
       this.error = '';
       try {
-        const res = await this.$api.collectSample(this.sample.barcode, { checklist: { ...this.checklist }, volumeMl: parseDecimal(this.volumeMl), externalBarcode: this.rollMode ? ((this.externalBarcode || '').trim() || undefined) : undefined });
+        const res = await this.$api.collectSample(this.sample.barcode, { checklist: { ...this.checklist, ...this.identification() }, volumeMl: parseDecimal(this.volumeMl), externalBarcode: this.rollMode ? ((this.externalBarcode || '').trim() || undefined) : undefined });
         this.$q.notify({ type: 'positive', message: `Пробу ${this.sample.barcode} забрано` });
         this.$emit('collected', res || this.sample);
         this.$emit('input', false);

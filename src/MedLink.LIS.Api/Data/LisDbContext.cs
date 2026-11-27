@@ -185,6 +185,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     // --- sections / journals / processing ---
     public DbSet<LabSection> Sections => Set<LabSection>();
+    /// <summary>Згоди пацієнта на передачу даних замовлення третім сторонам (FR-REF-005).</summary>
+    public DbSet<LabOrderConsent> OrderConsents => Set<LabOrderConsent>();
     public DbSet<LabSectionJournalEntry> JournalEntries => Set<LabSectionJournalEntry>();
     public DbSet<LabWorkflowTemplate> WorkflowTemplates => Set<LabWorkflowTemplate>();
     public DbSet<LabSampleStageEvent> StageEvents => Set<LabSampleStageEvent>();
@@ -409,6 +411,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabEhealthSignSession>().HasIndex(x => new { x.EmployeeId, x.State });
         mb.Entity<LabConclusionTemplate>().HasIndex(x => x.Code);
         mb.Entity<LabReportConclusion>().HasIndex(x => new { x.TenantId, x.OrderId }).IsUnique();
+        mb.Entity<LabOrderConsent>().HasIndex(x => new { x.TenantId, x.OrderId, x.RecipientKind });
         mb.Entity<LabReportConclusion>().HasOne<LabOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<LabReportConclusion>().HasOne<OrgEmployee>().WithMany().HasForeignKey(x => x.PerformerEmployeeId);
         mb.Entity<LabReportConclusion>().HasOne<OrgEmployee>().WithMany().HasForeignKey(x => x.InterpreterEmployeeId);
@@ -514,6 +517,9 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             s.Property(x => x.AcceptLongBarcodes).HasDefaultValue(false);
             s.Property(x => x.SimplifiedProcess).HasDefaultValue(false);
             s.Property(x => x.RequireCollectChecklist).HasDefaultValue(false);
+            s.Property(x => x.RequireTwoPatientIdentifiers).HasDefaultValue(false);
+            s.Property(x => x.DuplicateOrderWindowHours).HasDefaultValue(24).HasSentinel(24);
+            s.Property(x => x.RequireTransferConsent).HasDefaultValue(false);
             s.Property(x => x.ResultAcceptWindowDays).HasDefaultValue(0);
             s.Property(x => x.IdentificationScheme).HasDefaultValue("TUBE_UNIQUE");
             s.Property(x => x.BlockOnExpiredCalibration).HasDefaultValue(false);

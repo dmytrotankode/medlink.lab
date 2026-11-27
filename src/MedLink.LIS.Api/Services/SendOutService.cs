@@ -190,6 +190,7 @@ public sealed class SendOutService
         }
         var before = t.PerformerId;
         t.PerformerId = performerId;
+        await ReadyDatePlanner.RecomputeAsync(_db, t, t.Order, DateTime.UtcNow); // FR-TND-022: перенаправлення — перерахунок планової дати
         _audit.Log("ROUTE_TEST", "lab_order_test", t.Id, new { performerId = before }, new { performerId }, req.Reason);
         await _db.SaveChangesAsync();
         return new { t.Id, t.TestCode, t.PerformerId, t.Status };
@@ -260,6 +261,9 @@ public sealed class SendOutService
             if (!SampleInLab(t.Sample))
                 throw new ConflictException($"Тест {t.TestCode} ({t.Order?.OrderNumber}): проба ще не прийнята в лабораторії (або відхилена)");
         }
+        // FR-REF-005: передача даних пацієнта зовнішній лабораторії — лише за згодою (якщо клініка вимагає згоду)
+        foreach (var o in tests.Select(t => t.Order!).DistinctBy(o => o.Id))
+            await OrderConsentService.EnsureAsync(_db, o.Id, o.OrderNumber, ConsentRecipients.ExternalLab);
         var now = DateTime.UtcNow;
         var number = await NextNumberAsync(now);
         var so = new LabSendOut { Number = number, PerformerId = performer.Id, CourierName = req.CourierName, Notes = req.Notes };

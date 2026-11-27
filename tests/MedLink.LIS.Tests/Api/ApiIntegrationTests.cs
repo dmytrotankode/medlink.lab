@@ -422,7 +422,7 @@ public class ApiIntegrationTests
     [InlineData("tube-types", """{"code":"TUBE_T1","name":"Тестова пробірка","colorCode":"#123456","volumeMl":2}""", """{"volumeMl":3}""")]
     [InlineData("method-types", """{"code":"METH_T1","name":"Тестова методика"}""", """{"name":"Методика 2"}""")]
     [InlineData("analyzer-types", """{"code":"TESTTYPE","name":"Test Analyzer","category":"BIOCHEM","exchType":"ASTM"}""", """{"sleepMs":200}""")]
-    [InlineData("tests", """{"code":"ZZTEST","name":"Тестовий показник","unit":"од","biomaterialTypeId":4,"category":"BIOCHEM"}""", """{"name":"Показник 2","decimalPlaces":1}""")]
+    [InlineData("tests", """{"code":"ZZTEST","name":"Тестовий показник","unit":"од","labSectionId":"05ec0000-0000-0000-0000-000000000001","biomaterialTypeId":4,"category":"BIOCHEM"}""", """{"name":"Показник 2","decimalPlaces":1}""")]
     [InlineData("profiles", """{"code":"PROF_T1","name":"Тестовий профіль","category":"Тест","items":[{"testCode":"GLU"},{"testCode":"K"}]}""", """{"name":"Профіль 2","turnaroundHours":5}""")]
     [InlineData("reflex-rules", """{"triggerTestCode":"K","conditionOperator":">","thresholdValue":6.0,"reflexTestCode":"NA","description":"тест"}""", """{"thresholdValue":6.5}""")]
     [InlineData("organisms", """{"code":"TESTORG","latinName":"Testus organismus","kingdom":"BACTERIA"}""", """{"commonName":"Тестовий"}""")]

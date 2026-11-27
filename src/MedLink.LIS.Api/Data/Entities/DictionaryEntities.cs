@@ -69,6 +69,10 @@ public class LabTestDefinition : TenantEntity
     [MaxLength(64)] public string Code { get; set; } = "";
     [MaxLength(256)] public string Name { get; set; } = "";
     [MaxLength(64)] public string? ShortName { get; set; }
+    /// <summary>Дні постановки методики (FR-TND-022): дні тижня 1=Пн…7=Нд через кому, напр. «2» або «1,3,5»; порожньо — щодня.</summary>
+    [MaxLength(32)] public string? ExecutionWeekdays { get; set; }
+    /// <summary>Строк виконання окремого показника, год (FR-TND-022); null — за профілем, інакше 24.</summary>
+    public int? TurnaroundHours { get; set; }
     [MaxLength(256)] public string? NameEn { get; set; }
     [MaxLength(32)] public string? LoincCode { get; set; }
     [MaxLength(64)] public string Unit { get; set; } = "";

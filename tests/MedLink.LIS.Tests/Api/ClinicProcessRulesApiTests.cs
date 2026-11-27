@@ -52,7 +52,7 @@ public class ClinicProcessRulesApiTests
     {
         var biomaterial = (await Json(await admin.GetAsync("/api/v1/lab/dictionaries/biomaterials?pageSize=1")))["items"]![0]!;
         var tube = (await Json(await admin.GetAsync("/api/v1/lab/dictionaries/tube-types?pageSize=1")))["items"]![0]!;
-        await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/tests", new { code, name, unit = "ммоль/л", biomaterialTypeId = biomaterial["id"]!.GetValue<int>(), tubeTypeId = tube["id"]!.GetValue<int>(), category = "BIOCHEM", price = 120.0, requiresManualVerification = true }));
+        await Json(await admin.PostAsJsonAsync("/api/v1/lab/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name, unit = "ммоль/л", biomaterialTypeId = biomaterial["id"]!.GetValue<int>(), tubeTypeId = tube["id"]!.GetValue<int>(), category = "BIOCHEM", price = 120.0, requiresManualVerification = true }));
     }
 
     private async Task<(string OrderId, string Barcode, string TestId)> ReceivedOrderAsync(HttpClient admin, string lastName, string testCode, DateTime? orderDatetime)

@@ -7109,6 +7109,103 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_order_charge");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderConsent", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("DocumentRef")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("document_ref");
+
+                    b.Property<bool>("Granted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("granted");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("RecipientKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("recipient_kind");
+
+                    b.Property<string>("RecipientName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("recipient_name");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("RecordedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("recorded_by_id");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("RevokedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("revoked_by_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_order_consent");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_lab_order_consent_order_id");
+
+                    b.HasIndex("TenantId", "OrderId", "RecipientKind")
+                        .HasDatabaseName("ix_lab_order_consent_tenant_id_order_id_recipient_kind");
+
+                    b.ToTable("lab_order_consent");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderFavorite", b =>
                 {
                     b.Property<string>("Id")
@@ -7519,6 +7616,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("parent_sample_id");
 
+                    b.Property<string>("PatientIdMethod")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("patient_id_method");
+
                     b.Property<string>("PlanReasons")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
@@ -7671,6 +7773,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("planned_method_code");
+
+                    b.Property<DateTime?>("PlannedReadyAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("planned_ready_at");
 
                     b.Property<string>("ProfileId")
                         .HasMaxLength(64)
@@ -14614,6 +14720,12 @@ namespace MedLink.LIS.Api.Migrations
                         .HasDefaultValue(15)
                         .HasColumnName("distribution_target_minutes");
 
+                    b.Property<int>("DuplicateOrderWindowHours")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(24)
+                        .HasColumnName("duplicate_order_window_hours");
+
                     b.Property<int>("EhealthSessionIdleMinutes")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -14853,6 +14965,18 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("require_doctor_verification");
+
+                    b.Property<bool>("RequireTransferConsent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_transfer_consent");
+
+                    b.Property<bool>("RequireTwoPatientIdentifiers")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_two_patient_identifiers");
 
                     b.Property<int>("RerouteOnOfflineMinutes")
                         .ValueGeneratedOnAdd()
@@ -15515,6 +15639,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("dropdown_options_json");
 
+                    b.Property<string>("ExecutionWeekdays")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("execution_weekdays");
+
                     b.Property<string>("Formula")
                         .HasColumnType("text")
                         .HasColumnName("formula");
@@ -15619,6 +15748,10 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<int?>("TubeTypeId")
                         .HasColumnType("integer")
                         .HasColumnName("tube_type_id");
+
+                    b.Property<int?>("TurnaroundHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("turnaround_hours");
 
                     b.Property<string>("Unit")
                         .IsRequired()
@@ -18992,6 +19125,18 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Order");
 
                     b.Navigation("Payer");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderConsent", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.LabOrder", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lab_order_consent_order_id");
+
+                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabOrderItem", b =>

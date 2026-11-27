@@ -21,6 +21,7 @@
 </template>
 
 <script>
+import { notifyOrderWarnings } from '../../../utils/orderWarnings';
 import OrderMatrix from '../../../components/orders/OrderMatrix.vue';
 import PatientSelect from '../../../components/common/PatientSelect.vue';
 
@@ -40,6 +41,7 @@ export default {
       try {
         const order = await this.$api.createOrder({ patientId: this.patient.id, doctorId: this.doctorId, departmentId: this.departmentId, isUrgentCito: this.isUrgentCito, clinicalNotes: this.clinicalNotes || null, profileIds: this.selection.profileIds, testIds: this.selection.testIds });
         this.$q.notify({ type: 'positive', message: `Замовлення ${order.orderNumber || ''} створено` });
+        notifyOrderWarnings(this.$q, order);
         this.$router.push({ name: 'lab-order-card', params: { id: order.id }, query: { labels: 1 } });
       } catch (e) { this.error = e.userMessage || 'Не вдалося створити замовлення'; } finally { this.saving = false; }
     }

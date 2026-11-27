@@ -35,7 +35,8 @@ const actions = {
     const params = (typeof payload === 'object' && payload.params) || {};
     const cached = s.cache[name];
     if (!force && cached && Date.now() - cached.loadedAt < TTL_MS) return cached.items;
-    const items = await labApi.dictList(name, params);
+    // Підрозділи лабораторії живуть окремим ресурсом /sections (FR-SEC-002: обов'язкові для показника).
+    const items = name === 'sections' ? await labApi.sections() : await labApi.dictList(name, params);
     commit('SET', { name, items });
     return s.cache[name].items;
   },

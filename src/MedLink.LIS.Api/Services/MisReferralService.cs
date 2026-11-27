@@ -4,6 +4,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Models;
+using MedLink.LIS.Core.Preanalytics;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services;
@@ -91,10 +92,11 @@ public sealed class MisReferralService
     private readonly MisCatalogService _catalog;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
+    private readonly INumeratorService _numerators;
 
-    public MisReferralService(LisDbContext db, OrderService orders, TubePlanService tubes, RoutingService routing, MisCatalogService catalog, IAuditService audit, ICurrentEmployee current)
+    public MisReferralService(LisDbContext db, OrderService orders, TubePlanService tubes, RoutingService routing, MisCatalogService catalog, IAuditService audit, ICurrentEmployee current, INumeratorService numerators)
     {
-        _db = db; _orders = orders; _tubes = tubes; _routing = routing; _catalog = catalog; _audit = audit; _current = current;
+        _db = db; _orders = orders; _tubes = tubes; _routing = routing; _catalog = catalog; _audit = audit; _current = current; _numerators = numerators;
     }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -413,10 +415,90 @@ public sealed class MisReferralService
                         analyzerId = t.AssignedAnalyzerId, analyzer = t.AssignedAnalyzerId == null ? null : s.Analyzers.GetValueOrDefault(t.AssignedAnalyzerId)?.Name,
                         t.RoutingStatus, t.RoutedBy, candidates = RoutingService.Candidates(s, t.TestCode, t.ProfileId)
                     }),
-                    notOrdered = i.Indicators.Where(x => !x.IsSelected).Select(x => x.TestCode)
+                    notOrdered = i.Indicators.Where(x => !x.IsSelected).Select(x => x.TestCode),
+                    // FR-DST-006: пробірку вже забрано — окремої тари не буде, потрібна аліквота
+                    aliquotRequired = split && tests.Any(t => t.Sample != null && t.Sample.Status != SampleStatuses.Pending)
                 };
-            })
+            }),
+            tubePlan = TubePlanOf(o, s)
         };
+    }
+
+    /// <summary>Поточний план пробірок направлення (FR-DST-006): тара, штрихкод, показники та прилади кожної пробірки.</summary>
+    private static object TubePlanOf(LabOrder o, RoutingService.Snapshot s)
+    {
+        var active = o.Tests.Where(t => t.Status != OrderTestStatuses.Rejected).ToList();
+        var tubes = o.Samples.Where(x => x.ParentSampleId == null && x.Status != SampleStatuses.Rejected && x.Status != SampleStatuses.Disposed).OrderBy(x => x.GroupNumb).Select(x =>
+        {
+            var reasons = string.IsNullOrEmpty(x.PlanReasons) ? new List<string>() : x.PlanReasons.Split(',').ToList();
+            var tt = active.Where(t => t.SampleId == x.Id).OrderBy(t => t.DisplayOrder).ToList();
+            return new
+            {
+                sampleId = x.Id, x.Barcode, x.Status, tubeTypeId = x.TubeTypeId, tubeName = x.TubeType?.Name, colorCode = x.TubeType?.ColorCode,
+                reasons, reasonTexts = reasons.Select(r => TubePlanService.ReasonTexts.GetValueOrDefault(r, r)),
+                tests = tt.Select(t => t.TestCode),
+                analyzers = tt.Where(t => t.AssignedAnalyzerId != null).Select(t => t.AssignedAnalyzerId!).Distinct().Select(a => s.Analyzers.GetValueOrDefault(a)?.Name ?? a)
+            };
+        }).ToList();
+        return new { tubesCount = tubes.Count, splitTubes = tubes.Count(t => t.reasons.Contains(TubePlanReasons.AnalyzerSplit)), tubes };
+    }
+
+    /// <summary>
+    /// FR-DST-006: якщо показники однієї послуги розподілено між приладами, показники іншого приладу переходять в окрему пробірку
+    /// (поки тару ще не забрано — статус PENDING); після повернення на один прилад окрема пробірка прибирається, показники повертаються.
+    /// Пробірку вже забрано — план не змінюється, панель показує «потрібна аліквота».
+    /// </summary>
+    private async Task RebalanceTubesAsync(LabOrder o)
+    {
+        var active = o.Tests.Where(t => t.Status != OrderTestStatuses.Rejected && t.SampleId != null).ToList();
+        static bool IsSplit(LabOrderSample x) => (x.PlanReasons ?? "").Contains(TubePlanReasons.AnalyzerSplit);
+        LabOrderSample SampleOf(LabOrderTest t) => o.Samples.First(x => x.Id == t.SampleId);
+        void Move(LabOrderTest t, LabOrderSample target) { t.SampleId = target.Id; t.Sample = target; }
+        foreach (var item in o.Items)
+        {
+            var tests = active.Where(t => t.OrderItemId == item.Id && t.Result == null).ToList();
+            if (tests.Count == 0) continue;
+            var routed = tests.Where(t => t.AssignedAnalyzerId != null).ToList();
+            var split = routed.Select(t => t.AssignedAnalyzerId).Distinct().Count() > 1;
+            if (split)
+            {
+                var main = routed.GroupBy(t => t.AssignedAnalyzerId!).OrderByDescending(g => g.Count()).ThenBy(g => g.Min(t => t.DisplayOrder)).First().Key;
+                foreach (var t in routed.Where(t => t.AssignedAnalyzerId != main))
+                {
+                    var src = SampleOf(t);
+                    if (src.Status != SampleStatuses.Pending) continue; // вже забрано — потрібна аліквота
+                    if (IsSplit(src) && active.Where(x => x.SampleId == src.Id).All(x => x.AssignedAnalyzerId == t.AssignedAnalyzerId)) continue;
+                    var target = o.Samples.FirstOrDefault(x => IsSplit(x) && x.Status == SampleStatuses.Pending && x.TubeTypeId == src.TubeTypeId && x.Id != src.Id
+                                                             && active.Where(y => y.SampleId == x.Id).All(y => y.AssignedAnalyzerId == t.AssignedAnalyzerId));
+                    if (target == null)
+                    {
+                        target = new LabOrderSample
+                        {
+                            OrderId = o.Id, Barcode = await _numerators.NextSampleBarcodeAsync(o), TubeTypeId = src.TubeTypeId, BiomaterialTypeId = src.BiomaterialTypeId,
+                            GroupNumb = o.Samples.Count + 1, Status = SampleStatuses.Pending, PlanReasons = TubePlanReasons.AnalyzerSplit
+                        };
+                        o.Samples.Add(target);
+                    }
+                    Move(t, target);
+                    _audit.Log("TUBE_PLAN_SPLIT", "lab_order_sample", target.Id, new { from = src.Barcode }, new { to = target.Barcode, t.TestCode, analyzerId = t.AssignedAnalyzerId });
+                }
+            }
+            // показники, що повернулись на прилад основної пробірки (або послуга більше не розщеплена), повертаються в основну тару
+            foreach (var t in tests.Where(t => IsSplit(SampleOf(t)) && SampleOf(t).Status == SampleStatuses.Pending).ToList())
+            {
+                var tube = SampleOf(t);
+                var home = tests.Select(SampleOf).FirstOrDefault(x => !IsSplit(x) && x.Status == SampleStatuses.Pending && x.TubeTypeId == tube.TubeTypeId);
+                if (home == null) continue;
+                var homeAnalyzers = tests.Where(x => x.SampleId == home.Id).Select(x => x.AssignedAnalyzerId).Distinct().ToList();
+                if (!split || homeAnalyzers.Contains(t.AssignedAnalyzerId)) Move(t, home);
+            }
+        }
+        foreach (var empty in o.Samples.Where(x => IsSplit(x) && x.Status == SampleStatuses.Pending && !o.Tests.Any(t => t.SampleId == x.Id)).ToList())
+        {
+            o.Samples.Remove(empty);
+            _db.Samples.Remove(empty);
+            _audit.Log("TUBE_PLAN_MERGE", "lab_order_sample", empty.Id, new { empty.Barcode }, null, "Показники послуги повернуто на один прилад — окрема пробірка не потрібна");
+        }
     }
 
     public async Task<object> ChangeAsync(string orderId, List<DistributionChange> changes)
@@ -430,6 +512,7 @@ public sealed class MisReferralService
             await _routing.ReassignAsync(t.Id, c.AnalyzerId, c.Reason ?? "Зміна приладу при розподілі", distribution: true);
             if (t.RoutingStatus == RoutingStatuses.NoEquipment) t.RoutingStatus = o.DistributionStatus == "CONFIRMED" ? RoutingStatuses.Routed : RoutingStatuses.Proposed;
         }
+        await RebalanceTubesAsync(o);
         await _db.SaveChangesAsync();
         return await ProposalAsync(o.Id);
     }
@@ -440,6 +523,7 @@ public sealed class MisReferralService
         var tests = o.Tests.Where(t => (t.Status == OrderTestStatuses.Pending || t.Status == OrderTestStatuses.Rerun) && t.Result == null && t.PerformerId == null
                                        && t.RoutingStatus is RoutingStatuses.Proposed or RoutingStatuses.Routed or RoutingStatuses.NoEquipment).ToList();
         await _routing.RouteAsync(o, tests, o.DistributionStatus != "CONFIRMED");
+        await RebalanceTubesAsync(o);
         await _db.SaveChangesAsync();
         return await ProposalAsync(o.Id);
     }

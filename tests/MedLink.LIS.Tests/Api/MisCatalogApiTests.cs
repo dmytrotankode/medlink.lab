@@ -68,7 +68,7 @@ public class MisCatalogApiTests
     {
         var biomaterial = (await Json(await admin.GetAsync($"{Dict}/biomaterials?pageSize=1")))["items"]![0]!["id"]!.GetValue<int>();
         var tube = (await Json(await admin.GetAsync($"{Dict}/tube-types?pageSize=1")))["items"]![0]!["id"]!.GetValue<int>();
-        await Json(await admin.PostAsJsonAsync($"{Dict}/tests", new { code, name, unit = "г/л", biomaterialTypeId = biomaterial, tubeTypeId = tube, category = "HEMATOLOGY", price = 90.0 }));
+        await Json(await admin.PostAsJsonAsync($"{Dict}/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name, unit = "г/л", biomaterialTypeId = biomaterial, tubeTypeId = tube, category = "HEMATOLOGY", price = 90.0 }));
     }
 
     private static async Task<string> CreateAnalyzerAsync(HttpClient admin, string code, int tcpPort, params (string AnalyzerCode, string TestCode)[] map)

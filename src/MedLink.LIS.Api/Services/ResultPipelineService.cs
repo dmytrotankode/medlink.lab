@@ -559,6 +559,7 @@ public sealed partial class ResultPipelineService
         test.Status = rule.ToStatus!;
         test.ReleasedAt = null;
         test.RerunCount++;
+        await ReadyDatePlanner.RecomputeAsync(_db, test, null, DateTime.UtcNow); // FR-TND-022: повтор — нова планова дата від сьогодні
         test.DilutionFactor = dilutionFactor is > 1 ? dilutionFactor : null;
         var note = string.IsNullOrWhiteSpace(reason) ? null : reason;
         if (!string.IsNullOrWhiteSpace(methodCode))

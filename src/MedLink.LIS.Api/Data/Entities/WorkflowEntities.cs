@@ -201,6 +201,8 @@ public class LabOrderSample : TenantEntity
     [MaxLength(512)] public string? RejectReason { get; set; }
     [MaxLength(64)] public string? RejectReasonCode { get; set; }
     public string? CollectChecklistJson { get; set; }
+    /// <summary>Спосіб ідентифікації пацієнта при заборі (FR-GAP-002): NAME_DOB | NAME_DOCUMENT.</summary>
+    [MaxLength(32)] public string? PatientIdMethod { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
     [ForeignKey(nameof(TubeTypeId))] public LabTubeType? TubeType { get; set; }
@@ -220,6 +222,8 @@ public class LabOrderTest : TenantEntity
     [MaxLength(64)] public string TestId { get; set; } = "";
     [MaxLength(64)] public string TestCode { get; set; } = "";
     [MaxLength(256)] public string TestName { get; set; } = "";
+    /// <summary>Планова дата готовності позиції (FR-TND-022): строк, CITO, дні постановки методики, виробничий календар, send-out.</summary>
+    public DateTime? PlannedReadyAt { get; set; }
     [MaxLength(32)] public string Status { get; set; } = OrderTestStatuses.Pending;
     [MaxLength(64)] public string? AssignedAnalyzerId { get; set; }
     public bool IsReflex { get; set; }

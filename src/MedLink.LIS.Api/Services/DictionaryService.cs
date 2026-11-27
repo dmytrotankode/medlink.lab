@@ -155,6 +155,8 @@ public sealed partial class DictionaryService
                 if (!await _db.BiomaterialTypes.AnyAsync(b => b.Id == e.BiomaterialTypeId)) throw ValidationException.Field("biomaterialTypeId", "Біоматеріал не знайдено");
                 if (body.TryGetProperty("dropdownOptions", out var opts) && opts.ValueKind == JsonValueKind.Array) e.DropdownOptions = opts.EnumerateArray().Select(o => o.GetString() ?? "").ToList();
                 e.BiomaterialType = null; e.TubeType = null; e.Method = null;
+                await RequireLabSectionAsync(e.LabSectionId);
+                ValidateSchedule(e);
                 await ValidateParentAsync(e);
                 await ValidateFormulaAsync(e);
                 await UnitCatalog.SyncTestAsync(_db, e, null, "");
@@ -236,6 +238,28 @@ public sealed partial class DictionaryService
         if (!RejectionCategories.Contains(e.Category)) throw ValidationException.Field("category", "Категорія причини: забір, якість матеріалу, ідентифікація, транспортування, аналітика або інше");
     }
 
+    /// <summary>
+    /// FR-SEC-002: підрозділ лабораторії обов'язковий для показника (журнал, допуски, маршрутизація). Організація без жодного
+    /// налаштованого підрозділу (щойно створений тенант) ще не може його вказати — вимога діє, щойно підрозділи з'являються.
+    /// </summary>
+    private async Task RequireLabSectionAsync(string? sectionId)
+    {
+        if (string.IsNullOrWhiteSpace(sectionId))
+        {
+            if (await _db.Sections.AnyAsync(x => x.RecordState != RecordStates.Deleted))
+                throw ValidationException.Field("labSectionId", "Підрозділ лабораторії обов'язковий для показника");
+            return;
+        }
+        if (!await _db.Sections.AnyAsync(x => x.Id == sectionId && x.RecordState != RecordStates.Deleted)) throw ValidationException.Field("labSectionId", "Підрозділ лабораторії не знайдено");
+    }
+
+    /// <summary>FR-TND-022: дні постановки методики («1,3,5») і строк виконання показника, год.</summary>
+    private static void ValidateSchedule(LabTestDefinition e)
+    {
+        e.ExecutionWeekdays = ReadyDatePlanner.Normalize(e.ExecutionWeekdays);
+        if (e.TurnaroundHours is < 1 or > 8760) throw ValidationException.Field("turnaroundHours", "Строк виконання: 1–8760 год");
+    }
+
     public async Task<object> UpdateAsync(string name, string id, JsonElement body)
     {
         if (name == "employees") return await _org.SaveEmployeeAsync(id, body);
@@ -281,8 +305,11 @@ public sealed partial class DictionaryService
                 if (withResults > 0) _audit.Log("RESULT_TYPE_CHANGED", table, id, new { resultType = prevResultType }, new { tdc.ResultType, withResults }, $"Змінено тип результату показника {tdc.Code} з підтвердженням");
             }
         }
+        // FR-SEC-002: підрозділ лабораторії обов'язковий; старі записи без підрозділу можна редагувати, доки поле не чіпають, але очистити його не можна
+        if (existing is LabTestDefinition tds && (node.ContainsKey("labSectionId") || !string.IsNullOrEmpty(JsonNode.Parse(before)?["labSectionId"]?.GetValue<string>()))) await RequireLabSectionAsync(tds.LabSectionId);
         if (existing is LabTestDefinition tdv)
         {
+            ValidateSchedule(tdv);
             await ValidateParentAsync(tdv);
             await ValidateFormulaAsync(tdv);
             var oldFormula = JsonNode.Parse(before)?["formula"]?.GetValue<string>();

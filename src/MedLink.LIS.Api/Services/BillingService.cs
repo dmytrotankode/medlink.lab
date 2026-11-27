@@ -267,6 +267,8 @@ public sealed partial class BillingService
         if (order.PayerId == null) throw new ConflictException("Замовлення без платника");
         var payer = await _db.Payers.FirstAsync(p => p.Id == order.PayerId);
         if (payer.Kind == PayerKinds.Patient) throw new ConflictException("Платник — пацієнт: рахунок не потрібен (замовлення-квитанція)");
+        // FR-REF-005: рахунок страховій містить дані пацієнта й перелік послуг — лише за згодою (якщо клініка вимагає згоду)
+        if (payer.Kind == PayerKinds.Insurance) await OrderConsentService.EnsureAsync(_db, order.Id, order.OrderNumber, ConsentRecipients.Insurer);
         if (await _db.Invoices.AnyAsync(i => i.OrderId == order.Id && i.Status != "CANCELLED")) throw new ConflictException("Рахунок уже виставлено");
         var charges = order.Charges.Where(c => c.PayerId == payer.Id).ToList();
         var inv = new LabInvoice

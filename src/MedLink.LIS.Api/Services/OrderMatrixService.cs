@@ -26,6 +26,27 @@ public sealed class OrderMatrixService
 
     public OrderMatrixService(LisDbContext db, IRolePolicy policy, IAuditService audit, ICurrentEmployee current) { _db = db; _policy = policy; _audit = audit; _current = current; }
 
+    /// <summary>
+    /// Контекст пацієнта для вбудованої матриці (FR-REG-033, виклик із картки пацієнта МІС з patientId): картка пацієнта,
+    /// тести, призначені за вікно дублікатів (FR-GAP-055) — матриця позначає їх, щоб лікар не призначив повторно.
+    /// </summary>
+    public async Task<object> PatientContextAsync(string patientId)
+    {
+        var p = await _db.Patients.AsNoTracking().FirstOrDefaultAsync(x => x.Id == patientId && x.RecordState != RecordStates.Deleted)
+                ?? throw NotFoundException.For("Пацієнт", patientId);
+        var hours = await _db.Settings.AsNoTracking().Select(s => s.DuplicateOrderWindowHours).FirstOrDefaultAsync();
+        var since = DateTime.UtcNow.AddHours(-Math.Max(hours, 0));
+        var recent = hours <= 0 ? new() : await _db.OrderTests.AsNoTracking()
+            .Where(t => t.Order!.PatientId == p.Id && t.Status != OrderTestStatuses.Rejected && t.Order.Status != OrderStatuses.Cancelled && t.Order.RecordState != RecordStates.Deleted && t.Order.OrderDatetime >= since)
+            .Select(t => new { t.TestCode, t.Order!.OrderNumber, t.Order.OrderDatetime }).ToListAsync();
+        return new
+        {
+            patient = DtoMapper.ToDto(p), duplicateWindowHours = hours,
+            recentTestCodes = recent.Select(r => r.TestCode).Distinct().OrderBy(c => c).ToList(),
+            recentOrders = recent.GroupBy(r => r.OrderNumber).Select(g => new { orderNumber = g.Key, orderDatetime = g.First().OrderDatetime, testCodes = g.Select(x => x.TestCode).Distinct() })
+        };
+    }
+
     public async Task<object> MatrixAsync(bool includeInactive)
     {
         var tests = await _db.Tests.AsNoTracking().Include(t => t.BiomaterialType).Include(t => t.TubeType).Include(t => t.LabSection).ThenInclude(s => s!.Department)

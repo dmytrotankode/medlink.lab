@@ -22,11 +22,22 @@ public sealed class PatientService
         {
             var s = search.Trim();
             var byIpn = PersonalDataAccess.Level == PersonalDataLevel.Full;
-            q = q.Where(p => (p.Caption != null && p.Caption.Contains(s)) || (p.Phone != null && p.Phone.Contains(s)) || (byIpn && p.Ipn != null && p.Ipn.Contains(s)));
+            // FR-REG-010: ПІБ — підрядок без урахування регістру (ILIKE + варіанти регістру: колація БД може не знати кирилиці);
+            // телефон — за цифрами незалежно від форматування («067 123-45-67» знаходиться за «0671234567»); ІПН — за підрядком
+            var like = "%" + EscapeLike(s) + "%";
+            var lower = s.ToLowerInvariant(); var upper = s.ToUpperInvariant();
+            var title = lower.Length == 0 ? lower : char.ToUpperInvariant(lower[0]) + lower[1..];
+            var digits = new string(s.Where(char.IsDigit).ToArray());
+            var phonePattern = digits.Length >= 3 ? "%" + string.Join("%", digits.ToCharArray()) + "%" : null;
+            q = q.Where(p => (p.Caption != null && (EF.Functions.ILike(p.Caption, like) || p.Caption.Contains(s) || p.Caption.Contains(lower) || p.Caption.Contains(upper) || p.Caption.Contains(title)))
+                             || (p.Phone != null && (p.Phone.Contains(s) || (phonePattern != null && EF.Functions.Like(p.Phone, phonePattern))))
+                             || (byIpn && p.Ipn != null && (p.Ipn.Contains(s) || (digits.Length >= 3 && p.Ipn.Contains(digits)))));
         }
         var paged = await q.OrderBy(p => p.Caption).ToPagedAsync(paging);
         return new PagedResult<PatientDto> { Total = paged.Total, Page = paged.Page, PageSize = paged.PageSize, Items = paged.Items.Select(p => DtoMapper.ToDto(p)).ToList() };
     }
+
+    private static string EscapeLike(string s) => s.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
 
     public async Task<OrdPatient> LoadAsync(string id) => await _db.Patients.FirstOrDefaultAsync(p => p.Id == id && p.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Пацієнт", id);
     public async Task<PatientDto> GetAsync(string id) => DtoMapper.ToDto(await LoadAsync(id));
@@ -140,6 +151,12 @@ public sealed class LabSettingsRequest
     public string? CompetencyCheckMode { get; set; }
     public bool? SimplifiedProcess { get; set; }
     public bool? RequireCollectChecklist { get; set; }
+    /// <summary>Два ідентифікатори пацієнта при заборі обов'язкові (FR-GAP-002).</summary>
+    public bool? RequireTwoPatientIdentifiers { get; set; }
+    /// <summary>Вікно виявлення дублікатів призначень, год (0 — вимкнено; 24 — доба, 168 — тиждень) (FR-GAP-055).</summary>
+    public int? DuplicateOrderWindowHours { get; set; }
+    /// <summary>Передача даних третім сторонам лише за згодою пацієнта (FR-REF-005).</summary>
+    public bool? RequireTransferConsent { get; set; }
     public bool? ProgressiveRelease { get; set; }
     public bool? ConclusionTemplatesEnabled { get; set; }
     public string? ResultPublishOn { get; set; }
@@ -224,6 +241,13 @@ public sealed class SettingsService
             s.CompetencyCheckMode = mode;
         }
         if (req.RequireCollectChecklist.HasValue) s.RequireCollectChecklist = req.RequireCollectChecklist.Value;
+        if (req.RequireTwoPatientIdentifiers.HasValue) s.RequireTwoPatientIdentifiers = req.RequireTwoPatientIdentifiers.Value;
+        if (req.RequireTransferConsent.HasValue) s.RequireTransferConsent = req.RequireTransferConsent.Value;
+        if (req.DuplicateOrderWindowHours.HasValue)
+        {
+            if (req.DuplicateOrderWindowHours.Value is < 0 or > 24 * 90) throw ValidationException.Field("duplicateOrderWindowHours", "Вікно дублікатів: 0 (вимкнено) … 2160 год");
+            s.DuplicateOrderWindowHours = req.DuplicateOrderWindowHours.Value;
+        }
         if (req.ProgressiveRelease.HasValue) s.ProgressiveRelease = req.ProgressiveRelease.Value;
         if (req.ConclusionTemplatesEnabled.HasValue) s.ConclusionTemplatesEnabled = req.ConclusionTemplatesEnabled.Value;
         if (req.CompetencyCheckPoint != null)
@@ -307,7 +331,7 @@ public sealed class SettingsService
 
     public static object ClinicRulesSnapshot(LabSettings s) => new
     {
-        s.SimplifiedProcess, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification, s.ReagentWriteOff, s.RequireCollectChecklist, s.ProgressiveRelease, s.ConclusionTemplatesEnabled, modules = LabModules.Map(s), s.ResultPublishOn, s.ClinicProfile,
+        s.SimplifiedProcess, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification, s.ReagentWriteOff, s.RequireCollectChecklist, s.RequireTwoPatientIdentifiers, s.DuplicateOrderWindowHours, s.RequireTransferConsent, s.ProgressiveRelease, s.ConclusionTemplatesEnabled, modules = LabModules.Map(s), s.ResultPublishOn, s.ClinicProfile,
         s.CriticalNotifyEnabled, s.CriticalEscalationMinutes, s.CompetencyCheckMode, s.CompetencyCheckPoint, s.ReportUnitSystem, s.IdentificationScheme, s.PreprintedBarcodes, s.PathDoubleSignTypes,
         s.BloodGroupTestCodes, s.RhTestCodes, s.BloodGroupJournalOnlyVerified, misOpenConfigured = !string.IsNullOrWhiteSpace(s.MisOpenUrlTemplate)
     };

@@ -68,6 +68,12 @@ public class LabSettings : TenantEntity
     public bool AcceptLongBarcodes { get; set; }
     public bool SimplifiedProcess { get; set; }
     public bool RequireCollectChecklist { get; set; }
+    /// <summary>Ідентифікація пацієнта при заборі за двома ідентифікаторами обов'язкова (FR-GAP-002, ISO 15189 7.2.6): ПІБ + дата народження або документ.</summary>
+    public bool RequireTwoPatientIdentifiers { get; set; }
+    /// <summary>Вікно виявлення дублікатів призначень, год (FR-GAP-055): той самий тест пацієнту за цей період — попередження. 0 — вимкнено.</summary>
+    public int DuplicateOrderWindowHours { get; set; } = 24;
+    /// <summary>Передача даних клініці/страховій/зовнішній лабораторії лише за зафіксованою згодою пацієнта (FR-REF-005).</summary>
+    public bool RequireTransferConsent { get; set; }
     public bool BlockOnExpiredCalibration { get; set; }
     public int CalibrationWarnDays { get; set; } = 7;
     public bool ReagentWriteOff { get; set; }

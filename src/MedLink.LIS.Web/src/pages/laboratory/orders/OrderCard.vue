@@ -106,6 +106,7 @@
 
       <!-- Оплата (FR-GAP-060) -->
       <order-billing :order-id="order.id" />
+      <order-consents-panel :order-id="order.id" />
 
       <!-- Процес + дії -->
       <div class="medlink-card q-mb-md">
@@ -218,6 +219,7 @@
                   <q-td v-if="canReadResults" key="flag" :props="props" class="text-center"><flag-marker :flag="resultOf(props.row).flag || 'NONE'" /></q-td>
                   <q-td v-if="canReadResults" key="delta" :props="props" class="text-right" :class="resultOf(props.row).deltaAlert ? 'text-orange-9 text-weight-bold' : ''">{{ resultOf(props.row).deltaPercent | pct }}</q-td>
                   <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /></q-td>
+                  <q-td key="plannedReadyAt" :props="props" class="text-no-wrap" data-testid="plannedReadyAt">{{ props.row.plannedReadyAt ? formatDateTime(props.row.plannedReadyAt) : '—' }}</q-td>
                   <q-td v-if="canReadResults" key="actions" :props="props" class="text-right no-wrap">
                     <q-btn flat dense round size="sm" icon="edit_note" color="primary" data-testid="inlineEdit" @click="canInline(props.row) ? startInline(props.row) : editResult(props.row)"><q-tooltip>Ввести / змінити результат у рядку</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="tune" color="primary" data-testid="editResultDialog" @click="editResult(props.row)"><q-tooltip>Розширене введення (коментар, розведення, одиниці)</q-tooltip></q-btn>
@@ -337,6 +339,7 @@
 <script>
 import { copyToClipboard } from 'quasar';
 import OrderBilling from '../../../components/orders/OrderBilling.vue';
+import OrderConsentsPanel from '../../../components/orders/OrderConsentsPanel.vue';
 import OrderItemsPanel from '../../../components/orders/OrderItemsPanel.vue';
 import EhealthSubmitPanel from '../../../components/orders/EhealthSubmitPanel.vue';
 import apiMixin from '../../../mixins/apiMixin';
@@ -368,7 +371,7 @@ const CLOSED_TEST = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED', 'CANCELLED'];
 export default {
   name: 'OrderCard',
   mixins: [apiMixin, labelPrintMixin, reasonsMixin],
-  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderItemsPanel, EhealthSubmitPanel },
+  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel },
   props: { id: { type: String, required: true } },
   data () {
     return {
@@ -437,6 +440,7 @@ export default {
         { name: 'flag', label: 'Прапорець', align: 'center' },
         { name: 'delta', label: 'Δ%', align: 'right' },
         { name: 'status', label: 'Статус', align: 'left' },
+        { name: 'plannedReadyAt', label: 'Готовність (план)', align: 'left' },
         { name: 'actions', label: '', align: 'right' }
       ],
       historyColumns: [

@@ -165,6 +165,7 @@ builder.Services.AddSingleton<IFiscalAdapter, ManualFiscalAdapter>();
 builder.Services.AddSingleton<IFiscalAdapterRegistry, FiscalAdapterRegistry>();
 builder.Services.AddScoped<SampleProcessingService>();
 builder.Services.AddScoped<OrderMatrixService>();
+builder.Services.AddScoped<OrderConsentService>(); // згоди пацієнта на передачу даних (FR-REF-005)
 builder.Services.AddScoped<RoutingService>();
 builder.Services.AddScoped<MisCatalogService>();
 builder.Services.AddScoped<MisReferralService>();

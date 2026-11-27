@@ -22,7 +22,7 @@ public class BenchWorkstationApiTests
     private async Task<(string Code, string Id)> NewTest(string prefix, bool manual = true, string resultType = "NUMERIC")
     {
         var code = prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-        var t = await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code, name = "Показник " + code, unit = "од", biomaterialTypeId = 4, category = "BIOCHEM", decimalPlaces = 1, resultType, requiresManualVerification = manual }));
+        var t = await Json(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name = "Показник " + code, unit = "од", biomaterialTypeId = 4, category = "BIOCHEM", decimalPlaces = 1, resultType, requiresManualVerification = manual }));
         if (resultType == "NUMERIC")
             await Json(await Admin.PostAsJsonAsync($"{Base}/norms/combinations", new { testCode = code, layerType = "BASELINE", normName = "Тестова норма", normLow = 0.0, normHigh = 10.0 }));
         return (code, S(t["id"]));
@@ -114,9 +114,9 @@ public class BenchWorkstationApiTests
     [Fact, Trait("TZ", "FR-NRM-008")]
     public async Task Test_code_format_uniqueness_and_result_type_change_are_validated()
     {
-        await Problem(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code = "bad code!", name = "x", biomaterialTypeId = 4, category = "BIOCHEM" }), HttpStatusCode.BadRequest);
+        await Problem(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code = "bad code!", name = "x", biomaterialTypeId = 4, category = "BIOCHEM" }), HttpStatusCode.BadRequest);
         var (code, id) = await NewTest("TYP");
-        await Problem(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { code, name = "дубль", biomaterialTypeId = 4, category = "BIOCHEM" }), HttpStatusCode.Conflict);
+        await Problem(await Admin.PostAsJsonAsync($"{Base}/dictionaries/tests", new { labSectionId = "05ec0000-0000-0000-0000-000000000001", code, name = "дубль", biomaterialTypeId = 4, category = "BIOCHEM" }), HttpStatusCode.Conflict);
         var o = await ReceivedOrder(_f, new[] { code });
         await Enter(_f, DemoDataSeeder.Technician, o, code, 5);
         var current = await Json(await Admin.GetAsync($"{Base}/dictionaries/tests/{id}"));

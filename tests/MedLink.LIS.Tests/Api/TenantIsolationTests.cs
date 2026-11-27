@@ -24,6 +24,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET health", "GET verify/{token}",
         // Тестовий вхід стенду (404 без Stand:LoginEnabled=true; навмисно бачить усі організації, лише для стенду) і публічна конфігурація входу.
         "GET api/stand/users", "POST api/stand/login", "GET api/auth/config", "GET api/auth/config.js",
+        // Реєстрація й преаналітика (FR-GAP-055 дублікати, FR-REF-005 згоди на передачу даних).
+        "POST api/v1/lab/orders/duplicate-check", "GET api/v1/lab/orders/{id}/consents", "POST api/v1/lab/orders/{id}/consents", "POST api/v1/lab/orders/{id}/consents/{consentId}/revoke",
         // Робоче місце лаборанта й лікаря (потік bench): лічильник формули, словник результатів, інтерпретації, критичні значення, налаштування користувача.
         "GET api/v1/lab/counting-templates", "POST api/v1/lab/counting-templates", "PUT api/v1/lab/counting-templates/{id}", "DELETE api/v1/lab/counting-templates/{id}", "POST api/v1/lab/counting-templates/{code}/replay",
         "POST api/v1/lab/differential-counts", "GET api/v1/lab/orders/{orderId}/differential-counts", "GET api/v1/lab/result-dictionary", "GET api/v1/lab/result-dictionary/lookup", "POST api/v1/lab/result-dictionary",
@@ -184,6 +186,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["orders/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a",
         ["orders/{orderId}"] = "SELECT order_id FROM lab_order_attachment WHERE tenant_id = @a",
         ["counting-templates/{id}"] = "SELECT id FROM lab_counting_template WHERE tenant_id = @a",
+        ["consents/{consentId}"] = "SELECT id FROM lab_order_consent WHERE tenant_id = @a",
         ["counting-templates/{code}"] = "SELECT code FROM lab_counting_template WHERE tenant_id = @a",
         ["critical-values/{id}"] = "SELECT id FROM lab_critical_value WHERE tenant_id = @a",
         ["interpretation-templates/{id}"] = "SELECT id FROM lab_interpretation_template WHERE tenant_id = @a",
@@ -516,6 +519,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.Calibrations.Add(new LabCalibration { AnalyzerId = analyzer.Id, TestCode = orderTest.TestCode, CalibratorLot = "ISO-CAL-1", CalibratorName = "Ізоляція, калібратор", PerformedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), ValidUntil = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), NextDueAt = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), Comment = "Ізоляція, калібрування" });
             if (!await db.Sops.AnyAsync(s => s.TargetKind == "SCREEN")) db.Sops.Add(new LabSop { Code = "ISO-SOP-1", Title = "Ізоляція, СОП", Version = "1.0", Status = "ACTIVE", TargetKind = "SCREEN", TargetCode = "iso-screen", EffectiveFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
             if (!await db.ReagentConsumptions.AnyAsync(c => c.OrderTestId != null)) db.ReagentConsumptions.Add(new LabReagentConsumption { LotId = await db.ReagentLots.Select(l => l.Id).FirstAsync(), OrderTestId = orderTest.Id, TestCode = orderTest.TestCode, Units = 1, Kind = "AUTO" });
+            if (!await db.OrderConsents.AnyAsync()) db.OrderConsents.Add(new LabOrderConsent { OrderId = orderTest.OrderId, RecipientKind = ConsentRecipients.Clinic, RecipientName = "Ізоляція, клініка" });
             if (!await db.CountingTemplates.AnyAsync()) db.CountingTemplates.Add(new LabCountingTemplate { Code = "ISO-CNT", Name = "Ізоляція, шаблон підрахунку" });
             if (!await db.CriticalValues.AnyAsync()) db.CriticalValues.Add(new LabCriticalValue { TestCode = orderTest.TestCode, CritLow = 1, CritHigh = 30 });
             if (!await db.InterpretationTemplates.AnyAsync()) db.InterpretationTemplates.Add(new LabInterpretationTemplate { TestCode = orderTest.TestCode, Title = "Ізоляція, інтерпретація", Text = "Ізоляція, текст інтерпретації" });
