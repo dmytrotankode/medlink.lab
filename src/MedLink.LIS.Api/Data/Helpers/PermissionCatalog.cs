@@ -436,11 +436,11 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.MailCardsRead)] = "lab.mail_cards_read",
         [nameof(ApplicationOperations.MailCardsProcess)] = "lab.mail_cards_process",
         [nameof(ApplicationOperations.MailCardsReply)] = "lab.mail_cards_reply",
-        [nameof(ApplicationOperations.EhealthPartyMapManage)] = "lab.ehealth_party_map_manage"
+        [nameof(ApplicationOperations.EhealthPartyMapManage)] = "lab.ehealth_party_map_manage",
         [nameof(ApplicationOperations.DiscountManage)] = "lab.discount_manage",
         [nameof(ApplicationOperations.OrderDiscountApply)] = "lab.order_discount_apply",
         [nameof(ApplicationOperations.OrderDiscountManual)] = "lab.order_discount_manual",
-        [nameof(ApplicationOperations.PayerCreditOverride)] = "lab.payer_credit_override"
+        [nameof(ApplicationOperations.PayerCreditOverride)] = "lab.payer_credit_override",
         [nameof(ApplicationOperations.CollectionPointEdit)] = "lab.collection_point_edit",
         [nameof(ApplicationOperations.CourierSync)] = "lab.courier_sync",
         [nameof(ApplicationOperations.ReserveBarcodeIssue)] = "lab.reserve_barcode_issue",
