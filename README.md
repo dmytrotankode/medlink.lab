@@ -2,7 +2,7 @@
 
 > ТОВ «МедЛінк» (MedLink LLC) © 2026. Модуль «Лабораторія» для веб-МІС MedLink (evomis) та автономний ЛІС-продукт.
 
-Технологічний стек повторює MedLink: **.NET 8 Web API + EF Core**, **Quasar v1.15.3 + Vue 2**, база **PostgreSQL** (схема у стилі evomis, міграції EF Core), крос-платформний **коннектор аналізаторів** (.NET 8 Worker Service: ASTM E1394 / HL7 v2 MLLP / текстові протоколи 65 моделей приладів). Вхід користувачів — сервер ідентифікації evomis (`identity-server`, OIDC, клієнт `MisFront`), токен `Authorization: Bearer` і вибір профілю безпеки (`/api/account/*`).
+Технологічний стек повторює MedLink: **.NET 8 Web API + EF Core**, **Quasar v1.15.3 + Vue 2**, база **PostgreSQL** (схема у стилі evomis, міграції EF Core), крос-платформний **коннектор аналізаторів** (.NET 8 Worker Service: ASTM E1394 / HL7 v2 MLLP / текстові протоколи 65 моделей приладів). Вхід користувачів — сервер ідентифікації evomis (`identity-server`, OIDC, клієнт `LabFront` на тестовому сервері `https://id-test.medlink.healthcare`), токен `Authorization: Bearer` і вибір профілю безпеки (`/api/account/*`).
 
 ## Склад репозиторію
 
@@ -23,19 +23,17 @@
 ## Швидкий старт
 
 ```bash
-# 0a. Образ сервера ідентифікації (одноразово, якщо його ще немає локально — окремий репозиторій identity-server):
-docker build -t medlink-identity-server:local -f docker/backend/Dockerfile .   # з кореня репозиторію identity-server
+# 0. lab-db (БД lis) і identity-redis (Redis API ЛІС, localhost:6390) — docker, лише локально.
+#    Вхід — через тестовий сервер ідентифікації https://id-test.medlink.healthcare, див. «Вхід користувачів».
+#    lab-db сам створює БД lis (роль, схема, дані) при першому старті з порожнім volume.
+docker compose up -d lab-db identity-redis
 
-# 0b. Сервер ідентифікації, Redis, MailHog, lab-db (docker, лише локально) — див. «Вхід користувачів локально».
-#     lab-db сам створює БД lis (роль, схема, дані) при першому старті з порожнім volume.
-docker compose up -d
+# 1. Бекенд з профілем Docker-Test (тестовий сервер ідентифікації). dotnet-ef database update застосовує
+#    міграції, новіші за файл lis-db/01_schema_data.sql, логіном власника lab-db (postgres); сідить довідники при першому запуску.
+./run.sh            # Windows: .\run.cmd; у VS Code — конфігурація дебагера з ASPNETCORE_ENVIRONMENT=Docker-Test
+#    Health: http://localhost:5055/health
 
-# 1. Бекенд (dotnet-ef database update — без ефекту одразу після compose up, оскільки БД lis уже
-#    повністю готова; застосовує лише майбутні нові міграції; сідить довідники при першому запуску)
-./run.sh            # Windows: .\run.cmd
-#    Swagger: http://localhost:5055/swagger   Health: http://localhost:5055/health
-
-# 2. Фронтенд (dev-режим на http://localhost:8085 із проксі /api → :5055)
+# 2. Фронтенд (dev-режим на http://localhost:8085 із проксі /api → :5055; вхід через тестовий сервер ідентифікації)
 cd src/MedLink.LIS.Web && npm ci && npm run dev
 #    або зібрати в wwwroot API: ./build.sh (Windows: .\build.ps1) → http://localhost:5055
 
@@ -43,6 +41,10 @@ cd src/MedLink.LIS.Web && npm ci && npm run dev
 dotnet test MedLink.LIS.sln
 
 # 4. Коннектор аналізаторів (на ПК біля приладу)
+#    Офлайн-буфер: коннектор містить власний PostgreSQL 16 і сам налаштовує його при першому запуску
+#    (каталог data/pgdata, база offline_buffer, таблиця outbox); встановлювати PostgreSQL не потрібно.
+#    Файли PostgreSQL завантажуються з Maven Central під час збірки (потрібен `tar` з підтримкою xz).
+#    ConnectionStrings:OfflineBuffer у src/MedLink.LabConnector/appsettings.json — лише для наявного сервера PostgreSQL.
 #    У веб-інтерфейсі: Інтеграції → Аналізатори та коннектори → «Додати коннектор» → ключ інсталяції
 dotnet run --project src/MedLink.LabConnector -- setup --server http://lis-server:5055 --install-key <КЛЮЧ>
 dotnet run --project src/MedLink.LabConnector -- run
@@ -50,32 +52,34 @@ dotnet run --project src/MedLink.LabConnector -- run
 
 Детальні інструкції: `src/MedLink.LIS.Api/README.md`, `src/MedLink.LIS.Web/README.md`, `installers/labconnector/README_UA.md`.
 
-## Вхід користувачів локально
+## Вхід користувачів
 
-SPA входить через сервер ідентифікації (`oidc-client` 1.7.1, клієнт `MisFront`, `response_type=code` + PKCE,
-скоуп `MisFrontScope IdentityApiScope MisApiScope openid offline_access`), після входу `POST /api/account/try-authenticate/`
-(один профіль — обирається одразу, кілька — екран вибору → `POST /api/account/authenticate/`). API ЛІС перевіряє
-reference-токен через Redis `IDS:*` або introspection клієнтом `MisApiScope`.
+SPA входить через тестовий сервер ідентифікації `https://id-test.medlink.healthcare` (`oidc-client` 1.7.1, клієнт `LabFront`,
+`response_type=code`, скоуп `MisFrontScope IdentityApiScope MisApiScope openid offline_access`), після входу
+`POST /api/account/try-authenticate/` (один профіль — обирається одразу, кілька — екран вибору → `POST /api/account/authenticate/`).
+API ЛІС з профілем `Docker-Test` (`appsettings.Docker-Test.json`) перевіряє reference-токен через introspection клієнтом `MisApiScope`.
 
-Локальна інфраструктура — `docker-compose.yml` (проєкт `medlink-lab`), запуск: `docker compose up -d` у `laboratory/`:
-
-| Сервіс         | Призначення                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `identity-server`  | сервер ідентифікації, https://localhost:5001                                                                                 |
-| `identity-db`      | Postgres сервера ідентифікації                                                                                              |
-| `identity-redis`   | Redis, localhost:6390: активні токени `IDS:ACTIVE_TOKEN:*` / `IDS:TOKEN_BY_HASH:*` і кеш користувача API ЛІС |
-| `identity-mailhog` | пошта сервера ідентифікації (MailHog)                                                                                  |
-| `lab-db`           | Postgres ЛІС (БД `lis`)                                                                                                          |
-
-Локальна конфігурація сервера ідентифікації — у `docker-compose.yml` (`configs: identity-server-appsettings`). HTTPS-сертифікат
-монтується з `${HOME}/.aspnet/https`; перед першим запуском: `dotnet dev-certs https -ep ${HOME}/.aspnet/https/aspnetapp.pfx -p identity-local-cert`.
+Вхід — глобальним адміністратором тестового сервера (`admin`) → «Глобальний адміністратор» лабораторії, співробітник
+`0e000000-0000-0000-0000-0000000000aa` (`SeedService.EnsureGlobalAdminAsync`, `DemoDataSeeder.GlobalAdminIdentityUserId`). Інших співробітників прив'язує адміністратор у картці співробітника (поле «Логін Identity»).
+Демо-співробітники без прив'язки (`…0002`…`…0006`, `…000d`, `…000e`) потрібні автотестам, які входять тестовим входом.
 
 ЛІС: `./run.sh` → http://localhost:5055; фронтенд у dev-режимі: `npm run dev` → http://localhost:8085.
 
-Локальний користувач для входу (існує лише в локальному сервері ідентифікації з `docker-compose.yml`):
-`lab.admin@medlink.local` / `LabAdmin2026` → профіль «Адміністратор лабораторії» → співробітник `0e000000-0000-0000-0000-000000000001`
-(`db/seed/security.json`). Інші демо-співробітники (`…0002`…`…0006`: лікар-лаборант, фельдшер-лаборант, медсестра пункту забору,
-кур'єр, реєстратор) користувачів у сервері ідентифікації не мають; ними користуються автотести через тестовий вхід.
+Локальна інфраструктура — `docker-compose.yml` (проєкт `medlink-lab`):
+
+| Сервіс         | Призначення                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lab-db`           | Postgres ЛІС (БД `lis`)                                                                                                          |
+| `identity-redis`   | Redis API ЛІС, localhost:6390 (кеш користувача; токени `IDS:*` пише лише локальний сервер ідентифікації)                       |
+| `identity-server`  | локальний сервер ідентифікації, https://localhost:5001 — не використовується                                                 |
+| `identity-db`      | Postgres локального сервера ідентифікації — не використовується                                                              |
+| `identity-mailhog` | пошта локального сервера ідентифікації (MailHog) — не використовується                                                       |
+
+Локальний сервер ідентифікації (якщо його знову запустити: `docker compose up -d`, HTTPS-сертифікат
+`dotnet dev-certs https -ep ${HOME}/.aspnet/https/aspnetapp.pfx -p identity-local-cert`, конфігурація у `docker-compose.yml`,
+`configs: identity-server-appsettings`): API з профілем `http` (Development: `dotnet run --project src/MedLink.LIS.Api --launch-profile http`),
+фронтенд з `OIDC_AUTHORITY=https://localhost:5001 npm run dev` (клієнт `MisFront`), користувач `lab.admin@medlink.local` /
+`LabAdmin2026` → співробітник `0e000000-0000-0000-0000-000000000001`.
 
 ## Безпечна конфігурація (поза `Development`)
 

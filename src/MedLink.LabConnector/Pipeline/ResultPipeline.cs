@@ -1,7 +1,7 @@
 // =============================================================================
 // MedLink LIS Analyzer Connector — конвеєр результатів: розібране повідомлення →
 // мапінг parameterMap (factor/offset/unit) → POST /connector/results; при помилці —
-// офлайн-буфер SQLite. Журнал обміну → /connector/messages (+ буфер) та data/logs/raw-*.
+// офлайн-буфер. Журнал обміну → /connector/messages (+ буфер) та data/logs/raw-*.
 // Також реалізує IOrderSource (замовлення із сервера).
 // Copyright (c) 2026 ТОВ "МедЛінк" (MedLink LLC)
 // =============================================================================

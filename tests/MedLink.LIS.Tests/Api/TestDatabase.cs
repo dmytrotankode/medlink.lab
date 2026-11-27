@@ -24,6 +24,8 @@ internal static class TestDatabase
         .Build()
         .GetConnectionString("DefaultConnection")!;
 
+    private static readonly object MigrateLock = new();
+
     public static string Create(string? targetMigration = null)
     {
         var connectionString = new NpgsqlConnectionStringBuilder(AppConnectionString)
@@ -32,10 +34,13 @@ internal static class TestDatabase
             Username = OwnerUsername,
             Password = OwnerPassword
         }.ConnectionString;
-        using var db = Context(connectionString);
-        db.GetService<IMigrator>().Migrate(targetMigration);
-        if (targetMigration == null)
-            db.Database.ExecuteSqlRaw(TestColumnDefaults);
+        lock (MigrateLock)
+        {
+            using var db = Context(connectionString);
+            db.GetService<IMigrator>().Migrate(targetMigration);
+            if (targetMigration == null)
+                db.Database.ExecuteSqlRaw(TestColumnDefaults);
+        }
         return connectionString;
     }
 

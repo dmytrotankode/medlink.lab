@@ -98,6 +98,11 @@ public sealed class SeedService
             _db.Persons.Add(person);
         }
 
+        var tenantId = _db.CurrentTenantId;
+        if (await _db.Employees.IgnoreQueryFilters().AsNoTracking()
+                .AnyAsync(e => (e.Id == DemoDataSeeder.GlobalAdminEmployee || e.PersonId == person.Id) && e.TenantId != tenantId))
+            return;
+
         var employee = await _db.Employees.Include(e => e.LabSettings).Include(e => e.Membership)
             .FirstOrDefaultAsync(e => e.Id == DemoDataSeeder.GlobalAdminEmployee || e.PersonId == person.Id);
         if (employee == null)

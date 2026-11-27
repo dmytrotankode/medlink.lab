@@ -22,7 +22,7 @@ dotnet run --project src/MedLink.LIS.Api --urls http://127.0.0.1:5055
 | Ключ | Призначення |
 |---|---|
 | `ConnectionStrings:DefaultConnection` | PostgreSQL (локально `Host=localhost;Port=5434;Database=lis`) |
-| `Identity:*` | сервер ідентифікації: `Authority` (локально `https://localhost:5001`), `JwtBearerAudience`, `UseRefreshTokenFlow`, `UseRedisActiveTokenValidation`, префікси ключів Redis, `RedisActiveTokenFallbackToIntrospection`, `IntrospectionClientId` (`MisApiScope`), `IntrospectionClientSecret` (у `appsettings.Development.json` або env `REFERENCE_TOKEN_API_SECRET`), `UserDataUri` |
+| `Identity:*` | сервер ідентифікації: `Authority` (профіль `Docker-Test` — тестовий сервер `https://id-test.medlink.healthcare`; `Development` — локальний `https://localhost:5001`), `JwtBearerAudience`, `UseRefreshTokenFlow`, `UseRedisActiveTokenValidation`, префікси ключів Redis, `RedisActiveTokenFallbackToIntrospection`, `IntrospectionClientId` (`MisApiScope`), `IntrospectionClientSecret` (у `appsettings.Development.json` або env `REFERENCE_TOKEN_API_SECRET`), `UserDataUri` |
 | `ConnectionStrings:Redis`, `RedisConfiguration:*` | Redis (локально `localhost:6390`): активні токени `IDS:*` і кеш користувача/профілю |
 | `Caching:UserInfo`, `Caching:Rights` | строк життя кешу користувача та прав, с (`null` — без обмеження) |
 | `Cors:*` | CORS (`PolicyName` `AllowAll`, `AllowedOrigins`, серед них dev-сервер фронтенду http://localhost:8085) |
@@ -32,8 +32,9 @@ dotnet run --project src/MedLink.LIS.Api --urls http://127.0.0.1:5055
 | `Lab:MessageRetentionDays`, `Lab:ConnectorLogRetentionDays`, `Lab:RetentionCleanupIntervalMinutes` | фонове очищення журналів (`RetentionCleanupService`) |
 
 Ролі демо-співробітників: `0e000000-0000-0000-0000-00000000000{1..6}` = LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, LOGISTICS_COURIER, REGISTRAR.
-Локальний вхід: користувач identity-server `lab.admin@medlink.local` (`00000000-0000-4000-8000-00000000a001`) → профіль «Адміністратор лабораторії»
-→ співробітник `…0001` (`db/seed/security.json`: `sys_profile`, `sys_user_profile`, `cmn_person.user_id`).
+Вхід: глобальний адміністратор тестового сервера ідентифікації (`admin`, `DemoDataSeeder.GlobalAdminIdentityUserId`) → співробітник
+`…00aa`, «Глобальний адміністратор» (`SeedService.EnsureGlobalAdminAsync`). З локальним сервером
+ідентифікації — `lab.admin@medlink.local` (`00000000-0000-4000-8000-00000000a001`) → співробітник `…0001`.
 Коннектор демо: install key `DEMO-INSTALL-KEY-0001` → `POST /api/v1/lab/connector/register`.
 
 ## Де що лежить

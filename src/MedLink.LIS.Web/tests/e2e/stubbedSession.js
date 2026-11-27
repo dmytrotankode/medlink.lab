@@ -1,4 +1,5 @@
-const AUTHORITY = process.env.OIDC_AUTHORITY || 'https://localhost:5001';
+const AUTHORITY = (process.env.OIDC_AUTHORITY || 'https://id-test.medlink.healthcare').replace(/\/$/, '');
+const CLIENT_ID = process.env.OIDC_CLIENTID || (/localhost:5001/i.test(AUTHORITY) ? 'MisFront' : 'LabFront');
 const PROFILE_ID = '0c5d0000-0000-4000-8000-000000000001';
 const USER_ID = '0e5d0000-0000-4000-8000-000000000001';
 
@@ -12,10 +13,10 @@ function userInfo (rights) {
 }
 
 async function signedIn (page, { rights, labRole, clinic, api = {}, passThrough = false, organization = { name: 'Тестовий тенант' } }) {
-  await page.addInitScript(([authority, user]) => {
-    window.localStorage.setItem(`oidc.user:${authority}:MisFront`, JSON.stringify(user));
+  await page.addInitScript(([authority, clientId, user]) => {
+    window.localStorage.setItem(`oidc.user:${authority}:${clientId}`, JSON.stringify(user));
     window.localStorage.setItem('marvel.authenticated', 'true');
-  }, [AUTHORITY, OIDC_USER]);
+  }, [AUTHORITY, CLIENT_ID, OIDC_USER]);
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/account/info') return route.fulfill({ json: userInfo(rights) });

@@ -222,6 +222,9 @@ $@"MedLink LabConnector — інструкція з встановлення (і
 1. Розпакуйте архів у каталог поруч із виконуваним файлом MedLink.LabConnector
    (self-contained збірка з installers/labconnector або артефакт publish).
    Файл appsettings.local.json з цього архіву вже містить адресу сервера та ключ.
+   Офлайн-буфер: коннектор містить власний PostgreSQL і сам налаштовує його при першому запуску
+   (каталог data/pgdata, база offline_buffer). Встановлювати PostgreSQL не потрібно.
+   ConnectionStrings:OfflineBuffer в appsettings.json — лише для наявного сервера PostgreSQL.
 
 2. Реєстрація (виконати один раз, потрібен доступ до сервера):
    MedLink.LabConnector setup --server {serverUrl} --install-key {c.InstallKey} --name ""{c.Name}""
@@ -243,7 +246,7 @@ $@"MedLink LabConnector — інструкція з встановлення (і
 
 Мережа: для TCP-серверних приладів відкрийте вхідні порти (напр. 5100 для Sysmex XN),
 для TCP-клієнтів — доступ до IP приладу. Для COM — права на /dev/ttyS* (Linux, група dialout).
-Офлайн: результати буферизуються у data/offline_buffer.db і досилаються при відновленні зв'язку.
+Офлайн: результати буферизуються в базі PostgreSQL коннектора (offline_buffer) і досилаються при відновленні зв'язку.
 ";
 
     // ------------------------------------------------------------------ connector protocol
