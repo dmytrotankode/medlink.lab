@@ -391,7 +391,7 @@ public sealed partial class ResultPipelineService
             _audit.Log("REFLEX_CREATED", "lab_order_test", reflexTest.Id, null, new { trig.Rule.Id, trig.Reason, reflexTest.TestCode, reflexTest.ReflexNeedsConfirmation }, trig.Rule.Description);
         }
 
-        _state.MarkInProgress(order);
+        _state.MarkInProgress(order, test);
         _state.RecomputeReopen(order);
         _state.RecomputeCompletion(order);
 

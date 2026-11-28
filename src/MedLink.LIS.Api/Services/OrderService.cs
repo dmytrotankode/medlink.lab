@@ -334,6 +334,7 @@ public sealed class OrderService
             sample.ReceivedById = _current.EmployeeId;
         }
         order.Status = OrderStatuses.Received;
+        _state.EmitCollectedForOrder(order);
     }
 
     private async Task ValidateRefsAsync(LabOrder order)

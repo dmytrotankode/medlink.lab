@@ -276,10 +276,12 @@ public sealed partial class MisReferralService
     /// </summary>
     public static void EmitCritical(Data.LisDbContext db, LabOrder order, LabOrderTest test, string flag)
     {
-        if (order.MisReferralId == null || order.ReferralContext != ReferralContexts.Inpatient || !ResultFlags.IsCritical(flag)) return;
+        if (order.MisReferralId == null || !ResultFlags.IsCritical(flag)) return;
+        // стаціонар — завжди (FR-MIS-027); амбулаторний контур і решта лабораторних замовлень МІС — лише за Lab:MedLink:Enabled (FR-MIS-041)
+        if (order.ReferralContext != ReferralContexts.Inpatient && !MisEventGate.On(db.Configuration)) return;
         var marker = $"\"orderTestId\":\"{test.Id}\"";
         if (db.ChangeTracker.Entries<LabMisEventLog>().Any(e => e.Entity.Event == MisEvents.CriticalResult && e.Entity.Payload != null && e.Entity.Payload.Contains(marker))) return;
         if (db.MisEvents.AsNoTracking().Any(e => e.OrderId == order.Id && e.Event == MisEvents.CriticalResult && e.Payload!.Contains(marker))) return;
-        EmitFor(db, order, MisEvents.CriticalResult, new { orderTestId = test.Id, test.TestCode, test.TestName, flag, department = order.RequestingDepartmentName, order.Ward, order.Bed, acknowledgeRequired = true });
+        EmitFor(db, order, MisEvents.CriticalResult, new { orderTestId = test.Id, test.TestCode, test.TestName, flag, department = order.RequestingDepartmentName, order.Ward, order.Bed, acknowledgeRequired = true, phase = "DETECTED", context = order.ReferralContext });
     }
 }

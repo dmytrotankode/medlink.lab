@@ -52,6 +52,12 @@ public sealed class MisReferralRequest
     public DateTime? ReceivedAt { get; set; }
     /// <summary>Планове/повторюване призначення (FR-MIS-028): окреме замовлення на кожне виконання.</summary>
     public MisScheduleRequest? Schedule { get; set; }
+    /// <summary>Лікар у МІС свідомо підтвердив повтор (напр. за місячним нагадуванням): перевірка дубліката за 24 год не відхиляє замовлення, а лише пишеться в аудит (FR-MIS-043).</summary>
+    public bool DuplicateConfirmed { get; set; }
+    /// <summary>Причина повтору (довільний текст, до 480 символів); для аудиту.</summary>
+    public string? DuplicateReason { get; set; }
+    /// <summary>Ідентифікатор нагадування МІС (напр. місячного), що спричинив повтор; для аудиту.</summary>
+    public string? DuplicateReminderId { get; set; }
 }
 
 /// <summary>Розклад призначення (FR-MIS-028, FR-PKG-008): перше виконання, інтервал (год), кількість виконань.</summary>
@@ -221,7 +227,20 @@ public sealed partial class MisReferralService
 
         // Дублювання (FR-MIS-029): той самий пацієнт і інтервенція в нескасованому замовленні за 24 год — попередження з посиланням
         var duplicates = await DuplicatesAsync(req.PatientId, items, now);
-        foreach (var d in duplicates) warnings.Add($"{d.InterventionCode}: ідентична позиція вже є в замовленні {d.OrderNumber} за останні 24 год");
+        object? duplicateConfirmation = null;
+        if (duplicates.Count > 0 && req.DuplicateConfirmed)
+        {
+            // FR-MIS-043: підтверджений повтор — не відхиляємо й не блокуємо, лише аудит; відповідь повертає ознаку підтвердження
+            var reason = (req.DuplicateReason ?? "").Trim();
+            if (reason.Length > 480) throw ValidationException.Field("duplicateReason", "Причина повтору — до 480 символів");
+            duplicateConfirmation = new { confirmed = true, reason = reason.Length == 0 ? null : reason, reminderId = req.DuplicateReminderId, orders = duplicates.Select(d => d.OrderNumber).Distinct() };
+            foreach (var d in duplicates) warnings.Add($"{d.InterventionCode}: повтор підтверджено в МІС (замовлення {d.OrderNumber} за останні 24 год)");
+            _audit.Log("MIS_DUPLICATE_CONFIRMED", "mis_referral", req.MisReferralId, null, new { req.MisReferralId, req.DuplicateReminderId, duplicates = duplicates.Select(d => new { d.InterventionCode, d.OrderNumber }) }, reason.Length == 0 ? "Повтор підтверджено лікарем у МІС" : reason);
+        }
+        else if (duplicates.Count > 0 && string.Equals(_db.Configuration?.GetValue<string>("Lab:Mis:DuplicateMode"), "BLOCK", StringComparison.OrdinalIgnoreCase))
+            throw Problem("duplicate-order-24h", $"Ідентична позиція вже є в замовленні {duplicates[0].OrderNumber} за останні 24 год ({string.Join(", ", duplicates.Select(d => d.InterventionCode).Distinct())}). Підтвердьте повтор прапорцем duplicateConfirmed", 409);
+        else
+            foreach (var d in duplicates) warnings.Add($"{d.InterventionCode}: ідентична позиція вже є в замовленні {d.OrderNumber} за останні 24 год");
 
         var doctorId = !string.IsNullOrWhiteSpace(req.DoctorId) && await _db.Employees.AnyAsync(e => e.Id == req.DoctorId) ? req.DoctorId : null;
         var create = new CreateOrderRequest
@@ -260,7 +279,7 @@ public sealed partial class MisReferralService
         foreach (var p in _db.ChangeTracker.Entries<LabInterventionMapProposal>().Where(e => e.State == EntityState.Added).Select(e => e.Entity).Where(p => p.OrderId == null)) p.OrderId = order.Id;
         _audit.Log("MIS_REFERRAL", "lab_order", order.Id, null, new { req.MisReferralId, req.Context, source, req.Package?.Code, items = req.Items.Select(i => i.InterventionCode) });
         await _db.SaveChangesAsync();
-        return await GetAsync(order.Id, warnings, duplicates);
+        return await GetAsync(order.Id, warnings, duplicates, duplicateConfirmation);
     }
 
     private void Emit(LabOrder order, string ev, object? payload) => _db.MisEvents.Add(new LabMisEventLog
@@ -281,7 +300,7 @@ public sealed partial class MisReferralService
         return await _orders.LoadAsync(id);
     }
 
-    public async Task<object> GetAsync(string idOrMisId, List<string>? warnings = null, List<MisDuplicate>? duplicates = null)
+    public async Task<object> GetAsync(string idOrMisId, List<string>? warnings = null, List<MisDuplicate>? duplicates = null, object? duplicateConfirmation = null)
     {
         var o = await LoadAsync(idOrMisId);
         var positions = await _routing.PositionsAsync(o.Tests);
@@ -304,6 +323,7 @@ public sealed partial class MisReferralService
             }),
             warnings = warnings ?? new List<string>(),
             duplicates = duplicates ?? new List<MisDuplicate>(),
+            duplicateConfirmation,
             events = await _db.MisEvents.AsNoTracking().Where(e => e.OrderId == o.Id).OrderBy(e => e.At).Select(e => new { e.Event, e.At, e.Status }).ToListAsync()
         };
     }

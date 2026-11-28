@@ -205,6 +205,7 @@ public sealed class SampleService
         _audit.Log("REJECT", "lab_order_sample", sample.Id, new { status = before }, new { sample.Status, req.Reason, repeatOrderId });
         // FR-GAP-034: відбраковка — невідповідність преаналітичного етапу (за налаштуванням NcRejectionMode); зберігається тим самим SaveChanges
         var nonconformity = await _nonconformities.RegisterSampleRejectionAsync(sample, req.Reason, reasonCode);
+        await MisLabEvents.EmitSampleRejectedAsync(_db, order, sample, affected, reasonCode, req.Reason, repeatOrderId);
         await _db.SaveChangesAsync();
         return new { sample = ToDto(sample), repeatOrderId, rejectedTests = affected.Select(t => t.TestCode), nonconformityId = nonconformity?.Id, nonconformityNumber = nonconformity?.Number };
     }

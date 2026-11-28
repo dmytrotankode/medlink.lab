@@ -464,6 +464,7 @@ public sealed class FlagOverrideService
         await _db.SaveChangesAsync();
         var row = await _pipeline.RowAsync(test.Id);
         if (released) await _reports.ArchiveAsync(order.Id, null, $"Змінено прапорець {test.TestCode}: {before} → {flag} (оцінено лікарем)");
+        if (test.ReleasedAt != null) { await MisLabEvents.EmitResultValuesAsync(_db, order, new[] { test }, "FLAG_OVERRIDDEN"); await _db.SaveChangesAsync(); }
         return row;
     }
 }

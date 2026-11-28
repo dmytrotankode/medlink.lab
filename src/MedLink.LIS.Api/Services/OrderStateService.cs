@@ -42,18 +42,28 @@ public sealed class OrderStateService
     /// Подія COLLECTED для МІС: матеріал направлення взято (один раз на замовлення, FR-MIS-026). Лише за Lab:MedLink:Enabled=true
     /// і лише для замовлень із направлення МІС; доставку підписує HMAC (MisDelivery).
     /// </summary>
+    /// <summary>COLLECTED для замовлень, створених одразу прийнятими (спрощений процес): стан із проб замовлення.</summary>
+    public void EmitCollectedForOrder(LabOrder order) => EmitCollected(order, order.Samples.Where(s => s.Status is not (SampleStatuses.Rejected or SampleStatuses.Disposed)).ToList());
+
     private void EmitCollected(LabOrder order, List<LabOrderSample> active)
     {
         if (_db == null || order.MisReferralId == null || !_config.GetValue<bool>("Lab:MedLink:Enabled")) return;
         if (_db.ChangeTracker.Entries<LabMisEventLog>().Any(e => e.Entity.OrderId == order.Id && e.Entity.Event == MisEvents.Collected)
             || _db.MisEvents.AsNoTracking().Any(e => e.OrderId == order.Id && e.Event == MisEvents.Collected)) return;
-        MisReferralService.EmitFor(_db, order, MisEvents.Collected, new { order.OrderNumber, collectedAt = active.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min() ?? DateTime.UtcNow });
+        MisReferralService.EmitFor(_db, order, MisEvents.Collected, new
+        {
+            order.OrderNumber, collectedAt = active.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min() ?? DateTime.UtcNow,
+            schemaVersion = MisEventGate.SchemaVersion, partial = order.Samples.Any(s => s.Status == SampleStatuses.Pending),
+            samples = active.Select(s => new { barcode = s.Barcode, collectedAt = s.CollectedAt, status = s.Status })
+        });
     }
 
     /// <summary>Перший результат → IN_PROGRESS.</summary>
-    public void MarkInProgress(LabOrder order)
+    public void MarkInProgress(LabOrder order, LabOrderTest? firstTest = null)
     {
-        if (order.Status == OrderStatuses.Received) order.Status = OrderStatuses.InProgress;
+        if (order.Status != OrderStatuses.Received) return;
+        order.Status = OrderStatuses.InProgress;
+        if (_db != null) MisLabEvents.EmitInProgress(_db, order, firstTest); // FR-MIS-045 (лише за Lab:MedLink:Enabled)
     }
 
     /// <summary>Усі тести у фінальному статусі (VERIFIED/AUTO_VERIFIED/REJECTED), хоча б один верифікований → COMPLETED.</summary>

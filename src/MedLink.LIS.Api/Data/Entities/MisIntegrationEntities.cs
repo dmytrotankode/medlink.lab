@@ -72,14 +72,25 @@ public static class MisEvents
         /// <summary>Вхідна подія: відповідь лікаря-направника на запит уточнення (FR-PAT-002); у МІС не надсилається.</summary>
         QueryAnswer = "QUERY_ANSWER",
         /// <summary>Перехідний період SMED-8714: візит у кабінеті «Патологоанатомічне відділення» SimplexMED (FR-PAT-009).</summary>
-        SimplexVisit = "SIMPLEX_VISIT";
+        SimplexVisit = "SIMPLEX_VISIT",
+        /// <summary>Значення верифікованих і виданих показників лабораторного замовлення МІС (FR-MIS-040); вимкнено, поки Lab:MedLink:ResultValues:Enabled=false.</summary>
+        ResultValues = "RESULT_VALUES",
+        /// <summary>Виправлені значення вже переданих показників (повторна верифікація, зміна прапорця лікарем): те саме тіло, що RESULT_VALUES, плюс причина.</summary>
+        ResultCorrected = "RESULT_CORRECTED",
+        /// <summary>Лабораторія відбракувала пробу направлення МІС (FR-MIS-042).</summary>
+        SampleRejected = "SAMPLE_REJECTED",
+        /// <summary>Змінився довідник ЛІС (тип і коди без значень норм): МІС оновлює свої довідники (FR-MIS-044).</summary>
+        DictionaryChanged = "DICTIONARY_CHANGED",
+        /// <summary>Замовлення перейшло в статус «Виконується» (FR-MIS-045).</summary>
+        InProgress = "IN_PROGRESS";
 
     public static string Label(string e) => e switch
     {
         Received => "Прийнято в роботу", Collected => "Матеріал отримано", ResultReady => "Результат готовий", Completed => "Направлення виконано", Cancelled => "Скасовано",
         CriticalResult => "Критичний результат", ItemIndicatorsChanged => "Змінено показники", CatalogChanged => "Змінено каталог", Rejected => "Відхилено", Query => "Запит лікаря",
         StageChanged => "Змінено етап", AdditionalStudyOrdered => "Призначено додаткове дослідження", ResultPreliminary => "Попередній результат", ResultFinal => "Остаточний результат", Addendum => "Доповнення", ResultAnnulled => "Результат анульовано",
-        QueryAnswer => "Відповідь направника", SimplexVisit => "Візит у кабінеті SimplexMED", _ => e
+        QueryAnswer => "Відповідь направника", SimplexVisit => "Візит у кабінеті SimplexMED",
+        ResultValues => "Значення результатів", ResultCorrected => "Виправлені значення результатів", SampleRejected => "Пробу відбраковано", DictionaryChanged => "Змінено довідник", InProgress => "Виконується", _ => e
     };
 }
 

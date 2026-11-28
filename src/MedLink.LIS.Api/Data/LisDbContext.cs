@@ -41,11 +41,15 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     public LisDbContext(DbContextOptions<LisDbContext> options) : this(options, new TenantContext(), new DivisionContext()) { }
 
-    public LisDbContext(DbContextOptions<LisDbContext> options, ITenantContext tenant, IDivisionContext division) : base(options)
+    public LisDbContext(DbContextOptions<LisDbContext> options, ITenantContext tenant, IDivisionContext division, Microsoft.Extensions.Configuration.IConfiguration? configuration = null) : base(options)
     {
         Tenant = tenant;
         Division = division;
+        Configuration = configuration;
     }
+
+    /// <summary>Конфігурація застосунку (null у design-time і тестах без хоста): перемикачі подій МІС (Lab:MedLink:*).</summary>
+    public Microsoft.Extensions.Configuration.IConfiguration? Configuration { get; }
 
     public ITenantContext Tenant { get; }
     public IDivisionContext Division { get; }
@@ -939,6 +943,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     public override int SaveChanges()
     {
+        Services.MisDictionaryEvents.Collect(this);
         StampTenant();
         EnsureReferencesInTenantAsync(false, CancellationToken.None).GetAwaiter().GetResult();
         StampAudit();
@@ -947,6 +952,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        Services.MisDictionaryEvents.Collect(this);
         StampTenant();
         await EnsureReferencesInTenantAsync(true, cancellationToken);
         StampAudit();

@@ -77,11 +77,13 @@ public sealed class ResultPublicationService
         order.PublishPending = false;
         order.PublishedAt = now;
         var opened = new List<string>();
+        var openedTests = new List<LabOrderTest>();
         foreach (var t in order.Tests.Where(t => t.ReleasedAt == null && OrderTestStatuses.VerifiedAny.Contains(t.Status)))
         {
             t.ReleasedAt = now;
-            opened.Add(t.TestCode);
+            opened.Add(t.TestCode); openedTests.Add(t);
         }
+        await MisLabEvents.EmitResultValuesAsync(_db, order, openedTests, trigger);
         // FR-GAP-004: анонімне замовлення або лише конфіденційні тести — автоматичної розсилки немає, видача особисто
         var active = order.Tests.Where(t => t.Status != OrderTestStatuses.Rejected).ToList();
         var confidentialIds = await ConfidentialPolicy.ConfidentialOrderTestIdsAsync(_db, active);
