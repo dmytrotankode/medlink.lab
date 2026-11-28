@@ -33,6 +33,7 @@ public static class Program
                 case "install-service": return Commands.InstallService(cli);
                 case "uninstall-service": return Commands.UninstallService(cli);
                 case "list-profiles": return Commands.ListProfiles(cli);
+                case "fleet-check": return Commands.FleetCheck(cli);
                 case "apply-update": return await Update.UpdateService.RunApplyAsync(cli);
                 case "rollback-update": return Update.UpdateCommands.Rollback(cli);
                 case "sign-package": return Update.UpdateCommands.SignPackage(cli);

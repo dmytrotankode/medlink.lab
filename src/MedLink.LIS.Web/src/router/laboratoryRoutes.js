@@ -101,6 +101,15 @@ export default [
       lab('admin/access', 'lab-admin-access', 'Права доступу', () => import('pages/admin/AccessRightsPage.vue')),
       lab('audit', 'lab-audit', 'Аудит', () => import('pages/admin/AuditLog.vue')),
       lab('admin/tools', 'lab-admin-tools', 'Службові інструменти', () => import('pages/admin/DictionaryToolsPage.vue'))
+
+      // ----- Платформа (пакет 3.10) -----
+      lab('analyzers/monitoring', 'lab-monitoring', 'Моніторинг', () => import('pages/laboratory/analyzers/MonitoringPage.vue')),
+      lab('admin/db', 'lab-admin-db', 'Обслуговування БД', () => import('pages/admin/DbMaintenancePage.vue')),
+      lab('admin/updates', 'lab-admin-updates', 'Версія й оновлення', () => import('pages/admin/SystemUpdatesPage.vue')),
+      lab('admin/licensing', 'lab-admin-licensing', 'Ліцензування й облік', () => import('pages/admin/LicensingPage.vue')),
+      lab('admin/terralab-migration', 'lab-admin-terralab', 'Міграція з TerraLab', () => import('pages/admin/TerraLabMigrationPage.vue')),
+      lab('admin/fleet', 'lab-admin-fleet', 'Парк приладів', () => import('pages/admin/FleetCheckPage.vue')),
+      lab('support', 'lab-support', 'Звернення до підтримки', () => import('pages/support/SupportPage.vue'))
     ]
   }
 ];

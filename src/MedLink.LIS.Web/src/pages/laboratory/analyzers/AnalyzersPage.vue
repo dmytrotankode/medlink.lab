@@ -2,6 +2,7 @@
   <div class="analyzers-page" data-testid="analyzersPage">
     <page-header title="Аналізатори та коннектори" icon="fas fa-network-wired" subtitle="Шлюз приладів: інсталяції MedLink LabConnector, аналізатори (ASTM/HL7/TEXT), карти параметрів, симулятор повідомлень" :breadcrumbs="[{ label: 'Аналізатори' }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
+      <q-btn v-if="can.monitoring" data-guide-id="analyzers-monitoring-link" outline dense color="primary" icon="monitor_heart" label="Моніторинг" no-caps data-testid="monitoringOpen" :to="{ name: 'lab-monitoring' }" />
       <span class="inline-block">
         <q-btn outline dense color="primary" icon="router" label="Новий коннектор" data-testid="connectorCreate" :disable="!can.connectorCreate" @click="connectorOpen = true" />
         <q-tooltip v-if="!can.connectorCreate">{{ noRightHint }}</q-tooltip>
@@ -258,7 +259,7 @@ export default {
       const has = op => getOperationAccessLevel(this.rights, op) > 0;
       return {
         connectorCreate: has('ConnectorCreate'), connectorEdit: has('ConnectorEdit'), connectorDisable: has('ConnectorDisable'), connectorDelete: has('ConnectorDelete'), connectorRotateKey: has('ConnectorRotateKey'),
-        analyzerCreate: has('AnalyzerCreate'), analyzerUpdate: has('AnalyzerUpdate'), analyzerDelete: has('AnalyzerDelete')
+        monitoring: has('MonitoringRead'), analyzerCreate: has('AnalyzerCreate'), analyzerUpdate: has('AnalyzerUpdate'), analyzerDelete: has('AnalyzerDelete')
       };
     },
     connectorStatusOptions () { return toOptions(CONNECTOR_STATUS); },
