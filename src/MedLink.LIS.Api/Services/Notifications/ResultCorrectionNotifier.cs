@@ -14,7 +14,8 @@ public static class ResultCorrectionNotifier
     public static async Task OnAmendedAsync(LisDbContext db, IConfiguration config, LabOrder order, int version, string? reason, DateTime now)
     {
         if (version < 2) return;
-        if (config.GetValue<bool>("Lab:MedLink:Enabled"))
+        // Подія вебхука без значень лише коли значення результатів вимкнено: інакше RESULT_CORRECTED зі значеннями видає MisLabEvents (одна подія на факт).
+        if (config.GetValue<bool>("Lab:MedLink:Enabled") && !MisEventGate.ValuesOn(config))
             MisReferralService.EmitFor(db, order, MisEvents.ResultCorrected, new { order.OrderNumber, reportVersion = version, correctedAt = now, reason });
         if (order.IsAnonymous) return;
         var tests = await db.OrderTests.AsNoTracking().Where(t => t.OrderId == order.Id).ToListAsync();

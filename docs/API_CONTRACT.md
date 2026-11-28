@@ -230,7 +230,7 @@
 **Публікація результату пацієнту (єдина точка `ResultPublicationService`).** Портал (`/portal/*`: тести, статус `RELEASED`, `releasedAt`, історія, підсумковий PDF) і сповіщення пацієнта `RESULT_READY` відкриваються в одному місці. Налаштування клініки `lab_settings.result_publish_on`:
 - `RELEASED` (за замовчуванням; так у клініки-замовника ХОЦО — пацієнт бачить результат при «Виконана») — при `POST /orders/{id}/release`; усі верифіковані тести отримують `releasedAt`; прогресивна видача окремих тестів після верифікації (секції з `autoReleaseVerified`) працює як раніше;
 - `SIGNED` — для замовлень із кодом ЄСОЗ публікація відкладається (`lab_order.publish_pending = true`, аудит `RESULT_PUBLISH_DEFERRED`) до підпису звіту КЕП (`POST /orders/{id}/ehealth/submit` з підписом); замовлення без коду ЄСОЗ публікуються при видачі; прогресивна видача вимкнена.
-Публікація фіксується в `lab_order.published_at` і аудиті `RESULT_PUBLISHED {trigger, mode, openedTests}`. Повернення замовлення в роботу (`reopen`) скидає публікацію. Події для МІС (`RESULT_READY`/`COMPLETED`) і видимість лікарю — при видачі, незалежно від налаштування.
+Публікація фіксується в `lab_order.published_at` і аудиті `RESULT_PUBLISHED {trigger, mode, openedTests}`. Повернення замовлення в роботу (`reopen`) скидає публікацію. Події для МІС (`RESULT_READY`/`COMPLETED`) і видимість лікарю — при видачі, незалежно від налаштування. Значення показників для МІС — окремою подією `RESULT_VALUES` (розд. 9.1), а не відкладено до R2.
 - `/import/results` `multipart csv|xlsx|xml` + `?dryRun=true` → попередній перегляд, потім застосування.
 
 ### 2.11. Інтеграція з МІС, маршрутизація, розподіл, підпис ЕСОЗ, звіти (ТЗ розд. 21, 23; R1.1)
@@ -274,7 +274,7 @@
 | GET | `/mis/catalog` | послуги для МІС: склад, режим вибору, обов'язкові/типові показники, `catalogVersion`; `ETag`, `If-None-Match` → 304 |
 | GET | `/mis/catalog/packages` | пакети (дзеркало довідника МІС) |
 | POST | `/mis/referrals` | `{misReferralId, referralNumber, context INPATIENT\|AMBULATORY, source?, patientId, hospitalizationId?, department, ward, room, bed, doctorId?, doctorName, priority ROUTINE\|CITO, plannedCollectionAt?, icd10?, ehealthReferralNumber?, partnerName?, package?{code, name, cito, changedByDoctor}, items[{interventionCode, indicators[], comment?}]}` → 201 з позиціями, тестами, приладом і позицією в черзі, `warnings[]` |
-| GET | `/mis/referrals`, `/mis/referrals/{id}` | id — id замовлення, `misReferralId`, номер замовлення або `referralNumber`; `events[]` (RECEIVED, RESULT_READY, COMPLETED, CANCELLED) |
+| GET | `/mis/referrals`, `/mis/referrals/{id}` | id — id замовлення, `misReferralId`, номер замовлення або `referralNumber`; `events[]` (RECEIVED, RESULT_READY, COMPLETED, CANCELLED; Ð·Ð° Ð¿ÑÐ°Ð¿Ð¾ÑÑÑÐ¼Ð¸ ÑÐµ COLLECTED, IN_PROGRESS, RESULT_VALUES, RESULT_CORRECTED, CRITICAL_RESULT, SAMPLE_REJECTED â ÑÐ¾Ð·Ð´. 9.1); Ñ ÑÑÐ»Ñ POST ÑÐ°ÐºÐ¾Ð¶ `duplicateConfirmed`, `duplicateReason`, `duplicateReminderId` (Ð¿ÑÐ´ÑÐ²ÐµÑÐ´Ð¶ÐµÐ½Ð¸Ð¹ Ð¿Ð¾Ð²ÑÐ¾Ñ, 9.1) |
 | POST | `/mis/referrals/{id}/cancel` | `{reason}`; 409 `referral-in-progress`, якщо робота почалась |
 | PUT | `/mis/referrals/{id}/items/{itemId}/indicators` | `{indicators[], selectedBy, reason}` — вибір/дозамовлення показників (FR-MIS-022, FR-SVA-015) |
 
@@ -525,6 +525,60 @@ Payload `RESULT_FINAL` / `ADDENDUM.payload`: `caseNo, version, kind, addendumTyp
 Webhook МІС: `POST {MisDelivery:Url}`, тіло `{id,event,orderId,misReferralId,occurredAt,payload}`, заголовки `X-MedLink-Event-Id`, `Idempotency-Key`, `X-MedLink-Event`, `X-MedLink-Timestamp`, `X-MedLink-Signature` (див. ТЗ розд. 26.2). `/health` додатково повертає `configWarnings[]` і `integrations`.
 
 Нові таблиці/колонки: `lab_notify_channel` (нова таблиця); `lab_patient_notification` + `template_code, idempotency_key, attempts, next_attempt_at, last_error, reason_code, recipient_masked, provider_message_id, locked_by, locked_until, updated_at`; `lab_mis_event_log` + `next_attempt_at, delivered_at, http_status, locked_by, locked_until, updated_at` (типовий статус тепер `QUEUED`).
+
+### 9.1. Події МІС для лабораторних замовлень: схема v1 (FR-MIS-040…045; 28.11.2026)
+
+**Загальне.** Усі події йдуть тим самим outbox `lab_mis_event_log` і тим самим вебхуком (тіло `{id, event, orderId, misReferralId, occurredAt, payload}`, заголовки `X-MedLink-Event-Id` = `Idempotency-Key` = `id`, `X-MedLink-Event`, `X-MedLink-Timestamp`, `X-MedLink-Signature: sha256=HMAC-SHA256(secret, "{timestamp}.{тіло}")`). Нові події й нові поля **адитивні**: тіла наявних подій (`RECEIVED`, `RESULT_READY`, `COMPLETED`, `CANCELLED`, `RESULT_ANNULLED`, патоморфологія) не змінено. Нові payload мають `schemaVersion: "1"`; отримувач ігнорує невідомі поля.
+
+**Перемикачі (усе вимкнено за замовчуванням).**
+
+| Ключ конфігурації | За замовчуванням | Що вмикає |
+|---|---|---|
+| `Lab:MedLink:Enabled` | `false` | нові події `COLLECTED` (усі шляхи), `IN_PROGRESS`, `SAMPLE_REJECTED`, `CRITICAL_RESULT` з фазою `CALLED` і для амбулаторного контуру, `DICTIONARY_CHANGED` |
+| `Lab:MedLink:ResultValues:Enabled` | `false` | `RESULT_VALUES`, `RESULT_CORRECTED` і значення в `CRITICAL_RESULT.CALLED` (потрібен і `Lab:MedLink:Enabled`) |
+| `Lab:MedLink:ResultValues:AllowConfidentialExternal` | `false` | передавати конфіденційні показники, для яких у довіднику `ConfidentialExternalAllowed` (анонімні замовлення — ніколи) |
+| `Lab:Mis:DuplicateMode` | `WARN` | `BLOCK` — повтор за 24 год без `duplicateConfirmed` відхиляється 409 `duplicate-order-24h` |
+
+**Значення результатів — `RESULT_VALUES`** (лише лабораторні замовлення з `misReferralId`). Подія створюється в момент видачі показника (`releasedAt`): після верифікації за прогресивної видачі або при видачі/підписі замовлення. Потрапляють лише верифіковані (`VERIFIED`/`AUTO_VERIFIED`) і видані показники з результатом, не анульовані; конфіденційні й анонімні — ні (кількість таких у тій самій видачі — `withheld.confidential`; якщо готові лише конфіденційні, події немає); критичні — лише після зареєстрованого дзвінка з підтвердженим read-back (верифікація без нього неможлива). Часткова видача — окрема подія на готові показники (`kind: PARTIAL`, останні — `FINAL`).
+
+```json
+{
+  "id": "5d1b…", "event": "RESULT_VALUES", "orderId": "c0de…", "misReferralId": "9a77…", "occurredAt": "2026-11-28T09:15:02.1Z",
+  "payload": {
+    "schemaVersion": "1", "kind": "PARTIAL", "orderNumber": "L-26-004512", "orderId": "c0de…", "misReferralId": "9a77…",
+    "misReferralNumber": "E28-0417", "context": "AMBULATORY", "reportVersion": 1, "isFinal": false, "pendingTests": 1,
+    "withheld": { "confidential": 0 }, "diagnosticReportId": null, "trigger": "VERIFIED", "correctionNo": null, "reason": null,
+    "idempotencyKey": "3f2c…32 hex",
+    "results": [{
+      "orderTestId": "77aa…", "code": "GLU", "name": "Глюкоза", "loinc": "2345-7", "interventionCode": "DEMO-LAB-GLU", "profile": "Біохімія",
+      "value": "5.00", "valueNumeric": 5.0, "valueText": null, "unit": "ммоль/л",
+      "reference": { "low": 3.9, "high": 5.9, "text": "3.9–5.9" }, "flag": "NORMAL", "isAbnormal": false, "isCritical": false, "critical": null,
+      "methodCode": "HK", "verifiedAt": "2026-11-28T09:15:01Z", "releasedAt": "2026-11-28T09:15:02Z", "resultVersion": 1, "fingerprint": "a1b2…", "isConfidential": false
+    }]
+  }
+}
+```
+
+Для критичного показника `critical = {calledAt, readBack: true, notifiedPerson}`. Поля `loinc`, `interventionCode`, `methodCode`, `unit` можуть бути `null`. `reportVersion` — номер версії бланка (1 до першого виправлення, далі — версія архіву бланків). Тексти інтерпретації й коментарі лікаря в подію не входять.
+
+**Ідемпотентність.** (1) Ключ `idempotencyKey` = хеш (замовлення, тип події, `reportVersion`, набір показників з версіями результату, прапорцями й значеннями); подія з таким ключем вдруге не створюється. (2) `fingerprint` показника (id, версія результату, прапорець, значення): показник із тим самим станом не передається повторно (повернення замовлення в роботу й повторна видача без змін подій не породжують). Доставка at-least-once: МІС дедуплікує за `Idempotency-Key`.
+
+**Виправлення — `RESULT_CORRECTED`.** Те саме тіло, але `kind: "CORRECTION"`, `correctionNo` (1, 2, …) і `reason` (коментар останнього повернення в роботу / зміни прапорця). Створюється, коли вже переданий показник знову верифіковано з іншим значенням або прапорцем (повернення в роботу, нове значення, верифікація; зміна прапорця лікарем після видачі). Анулювання показника — як і раніше `RESULT_ANNULLED`. МІС замінює значення за `orderTestId`.
+
+**Критичне — `CRITICAL_RESULT`** (наявна подія, поле `phase` додано). `phase: "DETECTED"` — критичне значення введено (стаціонар — завжди, як раніше; амбулаторний контур — за `Lab:MedLink:Enabled`), без значення, `acknowledgeRequired: true`. `phase: "CALLED"` — зареєстровано дзвінок лікарю з read-back: `{schemaVersion, phase, orderTestId, orderNumber, testCode, testName, flag, department, ward, bed, context, alertId, panicCallId, call: {calledAt, notifiedPerson, department, readBack}, value?, unit?}`; `value`/`unit` — лише за `ResultValues:Enabled` і для неконфіденційного показника; телефон лікаря в подію не входить. Одна подія на дзвінок. Критичне без дзвінка в `RESULT_VALUES` не потрапляє.
+
+**Відбракована проба — `SAMPLE_REJECTED`:** `{schemaVersion, orderNumber, sampleId, barcode, reasonCode, reason, category, rejectedAt, recollectionRequired, repeatOrderId, repeatOrderNumber, tests[{orderTestId, code, name}], interventionCodes[]}`; `category` — з довідника причин (COLLECTION, SAMPLE_QUALITY, IDENTIFICATION, TRANSPORT, OTHER…). `recollectionRequired = true`, якщо відбраковка зачепила незавершені показники (потрібен повторний забір); `repeatOrderId` — якщо лабораторія створила повторне замовлення. Одна подія на пробу.
+
+**`COLLECTED`** (наявна; поля додано): `{orderNumber, collectedAt, schemaVersion, partial, samples[{barcode, collectedAt, status}]}`. Один раз на замовлення при першій забраній пробі; тепер також для замовлень, створених одразу прийнятими (спрощений процес) і введених заднім числом. `partial: true` — частину проб ще не взято.
+
+**`IN_PROGRESS`:** замовлення перейшло в «Виконується» (введено перший результат): `{schemaVersion, orderNumber, status, startedAt, analysisStartedAt?, firstTest: {orderTestId, code, name}}`. Один раз на замовлення.
+
+**`DICTIONARY_CHANGED`:** довідник ЛІС змінено (без `orderId`/`misReferralId`): `{schemaVersion, dictionary: TEST|PROFILE|REFERENCE_RANGE|UNIT|REJECTION_REASON, total, truncated, items[{code, op: CREATED|UPDATED|DELETED, fields[]}]}`. Лише коди й **назви змінених полів**: значень (норм, цін) немає; МІС перечитує потрібне через `GET /mis/catalog`. Одна подія на тип довідника за одне збереження, до 200 кодів. Відрізняється від `CATALOG_CHANGED` (змінилась версія каталогу послуг для МІС).
+
+**Дублікат замовлення (FR-MIS-029, FR-MIS-043).** `POST /mis/referrals` додатково приймає `duplicateConfirmed` (bool), `duplicateReason` (до 480 символів), `duplicateReminderId` (id нагадування МІС). Правило: (1) без прапорця як раніше: ідентична позиція (пацієнт + інтервенція) у нескасованому замовленні за 24 год повертається в `duplicates[]` і `warnings[]`; за `Lab:Mis:DuplicateMode=BLOCK` — 409 `duplicate-order-24h`; (2) з `duplicateConfirmed: true` перевірка **не відхиляє** замовлення за жодного режиму: у відповіді `duplicateConfirmation {confirmed, reason, reminderId, orders[]}`, в аудит пишеться `MIS_DUPLICATE_CONFIRMED` (id направлення, причина, id нагадування, позиції та номери замовлень-дублікатів). Повтор того самого `misReferralId` і далі відхиляється 409 `duplicate-referral` (це перевірка ідемпотентності, а не клінічного дубліката). У розкладі призначень (`schedule`) прапорець діє на кожне виконання.
+
+OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/MedLink.LIS.Tests/Api/MisLabEventsApiTests.cs`. Скріншот: TODO.
+
 ## 9. Ліміти, версія коннектора, перенаправлення, мова бланка, архів бланків, реєстри (cl/limits)
 
 - **Ліміти пакетів (413, `type: batch-too-large`):** `POST /orders/batch` — не більше 200 замовлень; `POST /import/results` — не більше 5000 рядків. Повідомлення українською з указанням ліміту.
@@ -702,7 +756,7 @@ Webhook МІС: `POST {MisDelivery:Url}`, тіло `{id,event,orderId,misReferra
 
 **Портали й сповіщення:** кабінет пацієнта (`/portal/{patientId}/orders[/{id}]`) — конфіденційний тест `{value: "Результат конфіденційний — отримайте особисто", isConfidential: true, unit/referenceDisplay/flag: null, isAbnormal: false}`; анонімні замовлення не повертаються (список — без них, картка й `report.pdf` — 404); `/portal/{patientId}/history`, `/portal/{patientId}/trend/{testCode}` і внутрішні історія й тренд пацієнта конфіденційних тестів і анонімних замовлень не містять. Портали лікаря й клініки (`/partner/orders*`) — так само; `patientName` анонімного — код, `birthDate: null`, елемент списку має `isAnonymous`; `/partner/critical` конфіденційних тестів і анонімних замовлень не показує. Сповіщення «результат готовий» не створюється для анонімного замовлення і для замовлення лише з конфіденційними тестами (аудит `RESULT_PUBLISHED` містить `patientNotified`); прогресивна видача не повідомляє про конфіденційний тест.
 
-**Події МІС** `RESULT_READY` і `COMPLETED`: payload без значень результатів, з ознакою `confidential: true | false` (`hasConfidential` замовлення).
+**Події МІС** `RESULT_READY` і `COMPLETED`: payload без значень результатів (значення — лише в `RESULT_VALUES`, розд. 9.1, без конфіденційних), з ознакою `confidential: true | false` (`hasConfidential` замовлення).
 
 Не змінювались (далі за ТЗ 28.7): пакет ЄСОЗ, send-out, `/panic-calls`, `/critical-alerts`; видача за кодом і PIN (FR-GAP-004.5) не реалізована.
 

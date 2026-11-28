@@ -188,6 +188,7 @@ public sealed class WorklistService
         };
         _db.PanicCalls.Add(call);
         _audit.Log("CREATE", "lab_panic_call", call.Id, null, call);
+        if (call.ReadbackConfirmed) await MisLabEvents.EmitCriticalCalledAsync(_db, call);
         await _db.SaveChangesAsync();
         return call;
     }
@@ -202,6 +203,7 @@ public sealed class WorklistService
         call.ReadbackConfirmed = req.ReadbackConfirmed;
         call.Comments = req.Comments ?? call.Comments;
         _audit.Log("UPDATE", "lab_panic_call", call.Id, before, req);
+        if (call.ReadbackConfirmed) await MisLabEvents.EmitCriticalCalledAsync(_db, call);
         await _db.SaveChangesAsync();
         return call;
     }

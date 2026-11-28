@@ -1,0 +1,154 @@
+openapi: 3.0.3
+info:
+  title: MedLink LIS → МІС: вебхук подій для лабораторних замовлень (схема v1)
+  version: "1"
+  description: |
+    Опис тіл подій, які ЛІС надсилає на MisDelivery:Url (див. docs/API_CONTRACT.md, розд. 9.1, ТЗ 21.16, 26.2).
+    Усе вимкнено за замовчуванням: Lab:MedLink:Enabled, Lab:MedLink:ResultValues:Enabled.
+    Доставка at-least-once; отримувач дедуплікує за Idempotency-Key (= id події), перевіряє X-MedLink-Signature
+    (sha256=HMAC-SHA256(secret, "{X-MedLink-Timestamp}.{тіло}")) і свіжість timestamp.
+paths:
+  /lab-events:
+    post:
+      summary: Подія ЛІС (адреса — MisDelivery:Url на стороні МІС)
+      parameters:
+        - { name: X-MedLink-Event-Id, in: header, required: true, schema: { type: string } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+        - { name: X-MedLink-Event, in: header, required: true, schema: { type: string, enum: [RESULT_VALUES, RESULT_CORRECTED, CRITICAL_RESULT, SAMPLE_REJECTED, COLLECTED, IN_PROGRESS, DICTIONARY_CHANGED, RECEIVED, RESULT_READY, COMPLETED, CANCELLED, RESULT_ANNULLED] } }
+        - { name: X-MedLink-Timestamp, in: header, required: true, schema: { type: string } }
+        - { name: X-MedLink-Signature, in: header, required: true, schema: { type: string, example: "sha256=ab12…" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Envelope" }
+      responses:
+        "200": { description: Прийнято (2xx → DELIVERED; 408/425/429/5xx → повтор з витримкою) }
+components:
+  schemas:
+    Envelope:
+      type: object
+      required: [id, event, occurredAt, payload]
+      properties:
+        id: { type: string, format: uuid }
+        event: { type: string }
+        orderId: { type: string, nullable: true }
+        misReferralId: { type: string, nullable: true }
+        occurredAt: { type: string, format: date-time }
+        payload:
+          oneOf:
+            - $ref: "#/components/schemas/ResultValues"
+            - $ref: "#/components/schemas/CriticalCalled"
+            - $ref: "#/components/schemas/SampleRejected"
+            - $ref: "#/components/schemas/InProgress"
+            - $ref: "#/components/schemas/Collected"
+            - $ref: "#/components/schemas/DictionaryChanged"
+    ResultValues:
+      description: RESULT_VALUES (kind PARTIAL|FINAL) і RESULT_CORRECTED (kind CORRECTION).
+      type: object
+      properties:
+        schemaVersion: { type: string, example: "1" }
+        kind: { type: string, enum: [PARTIAL, FINAL, CORRECTION] }
+        orderNumber: { type: string }
+        orderId: { type: string }
+        misReferralId: { type: string }
+        misReferralNumber: { type: string, nullable: true }
+        context: { type: string, enum: [AMBULATORY, INPATIENT] }
+        reportVersion: { type: integer, minimum: 1 }
+        isFinal: { type: boolean }
+        pendingTests: { type: integer }
+        withheld: { type: object, properties: { confidential: { type: integer } } }
+        diagnosticReportId: { type: string, nullable: true }
+        trigger: { type: string, description: "VERIFIED | RELEASED/SIGNED (публікація замовлення) | FLAG_OVERRIDDEN" }
+        correctionNo: { type: integer, nullable: true }
+        reason: { type: string, nullable: true }
+        idempotencyKey: { type: string }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/ResultItem" }
+    ResultItem:
+      type: object
+      properties:
+        orderTestId: { type: string }
+        code: { type: string }
+        name: { type: string }
+        loinc: { type: string, nullable: true }
+        interventionCode: { type: string, nullable: true }
+        profile: { type: string, nullable: true }
+        value: { type: string }
+        valueNumeric: { type: number, nullable: true }
+        valueText: { type: string, nullable: true }
+        unit: { type: string, nullable: true }
+        reference: { type: object, properties: { low: { type: number, nullable: true }, high: { type: number, nullable: true }, text: { type: string } } }
+        flag: { type: string, enum: [NONE, NORMAL, LOW, HIGH, CRIT_LOW, CRIT_HIGH, ABNORMAL] }
+        isAbnormal: { type: boolean }
+        isCritical: { type: boolean }
+        critical:
+          nullable: true
+          type: object
+          properties: { calledAt: { type: string, format: date-time }, readBack: { type: boolean }, notifiedPerson: { type: string } }
+        methodCode: { type: string, nullable: true }
+        verifiedAt: { type: string, format: date-time, nullable: true }
+        releasedAt: { type: string, format: date-time }
+        resultVersion: { type: integer }
+        fingerprint: { type: string }
+        isConfidential: { type: boolean }
+    CriticalCalled:
+      description: CRITICAL_RESULT, phase CALLED (phase DETECTED — без call/value).
+      type: object
+      properties:
+        schemaVersion: { type: string }
+        phase: { type: string, enum: [DETECTED, CALLED] }
+        orderTestId: { type: string }
+        orderNumber: { type: string }
+        testCode: { type: string }
+        testName: { type: string }
+        flag: { type: string }
+        context: { type: string }
+        alertId: { type: string, nullable: true }
+        panicCallId: { type: string }
+        call: { type: object, properties: { calledAt: { type: string, format: date-time }, notifiedPerson: { type: string }, department: { type: string, nullable: true }, readBack: { type: boolean } } }
+        value: { type: string, nullable: true }
+        unit: { type: string, nullable: true }
+    SampleRejected:
+      type: object
+      properties:
+        schemaVersion: { type: string }
+        orderNumber: { type: string }
+        sampleId: { type: string }
+        barcode: { type: string }
+        reasonCode: { type: string, nullable: true }
+        reason: { type: string }
+        category: { type: string, nullable: true }
+        rejectedAt: { type: string, format: date-time }
+        recollectionRequired: { type: boolean }
+        repeatOrderId: { type: string, nullable: true }
+        repeatOrderNumber: { type: string, nullable: true }
+        tests: { type: array, items: { type: object, properties: { orderTestId: { type: string }, code: { type: string }, name: { type: string } } } }
+        interventionCodes: { type: array, items: { type: string } }
+    InProgress:
+      type: object
+      properties:
+        schemaVersion: { type: string }
+        orderNumber: { type: string }
+        status: { type: string, example: IN_PROGRESS }
+        startedAt: { type: string, format: date-time }
+        analysisStartedAt: { type: string, format: date-time, nullable: true }
+        firstTest: { type: object, nullable: true, properties: { orderTestId: { type: string }, code: { type: string }, name: { type: string } } }
+    Collected:
+      type: object
+      properties:
+        orderNumber: { type: string }
+        collectedAt: { type: string, format: date-time }
+        schemaVersion: { type: string }
+        partial: { type: boolean }
+        samples: { type: array, items: { type: object, properties: { barcode: { type: string }, collectedAt: { type: string, format: date-time, nullable: true }, status: { type: string } } } }
+    DictionaryChanged:
+      description: Без значень норм і цін — лише коди й назви змінених полів.
+      type: object
+      properties:
+        schemaVersion: { type: string }
+        dictionary: { type: string, enum: [TEST, PROFILE, REFERENCE_RANGE, UNIT, REJECTION_REASON] }
+        total: { type: integer }
+        truncated: { type: boolean }
+        items: { type: array, items: { type: object, properties: { code: { type: string }, op: { type: string, enum: [CREATED, UPDATED, DELETED] }, fields: { type: array, items: { type: string } } } } }

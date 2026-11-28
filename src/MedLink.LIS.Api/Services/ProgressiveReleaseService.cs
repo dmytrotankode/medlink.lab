@@ -37,6 +37,7 @@ public sealed class ProgressiveReleaseService
         var now = DateTime.UtcNow;
         test.ReleasedAt = now;
         _audit.Log("TEST_RELEASED", "lab_order_test", test.Id, null, new { test.TestCode, releasedAt = now }, "Прогресивна видача результату пацієнту");
+        await MisLabEvents.EmitResultValuesAsync(_db, order, new[] { test }, "VERIFIED");
         // FR-GAP-004: анонімне замовлення і конфіденційний тест — без сповіщення пацієнту про готовність окремого результату
         if (!order.IsAnonymous && (await ConfidentialPolicy.ConfidentialOrderTestIdsAsync(_db, new[] { test })).Count == 0) await QueueNotificationAsync(order, test, now);
         return true;
