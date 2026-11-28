@@ -168,6 +168,7 @@ builder.Services.AddScoped<DowntimeService>(); // простій ЛІС, рез�
 builder.Services.AddScoped<WorkRackService>(); // робочі штативи, FR-TND-025
 builder.Services.AddScoped<OfflineSyncService>(); // офлайн-синхронізація пункту забору, FR-TND-006
 builder.Services.AddScoped<RetentionService>(); // політика зберігання зразків, «до утилізації», акти утилізації, FR-GAP-050
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Integ.Onco.OncoDictionaryImportService>(); // імпорт довідників Онкоцентру (lik_kha_oco)
 builder.Services.AddScoped<DictionaryToolsService>(); // кошик, експорт таблиць, нумератори й кольори статусів (FR-TND-003/007/013)
 builder.Services.AddScoped<FirstRunService>(); // майстер першого запуску (FR-ADM-007)
 builder.Services.AddScoped<ServiceResourceService>(); // ресурсна модель послуги: персонал, обладнання, приміщення, ставки (FR-RES)
@@ -253,6 +254,13 @@ if (ddlArg >= 0)
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
     File.WriteAllText(target, PostgresDdlGenerator.Generate(ddlScope.ServiceProvider.GetRequiredService<LisDbContext>()), new System.Text.UTF8Encoding(false));
     Console.WriteLine($"DDL PostgreSQL збережено: {Path.GetFullPath(target)}");
+    return;
+}
+
+// --- Імпорт довідників Онкоцентру: --onco-import ... (без запуску сервера; див. OncoImportCli.Usage) ---
+if (args.Contains(MedLink.LIS.Api.Services.Integ.Onco.OncoImportCli.Flag))
+{
+    Environment.ExitCode = await MedLink.LIS.Api.Services.Integ.Onco.OncoImportCli.RunAsync(app.Services, args);
     return;
 }
 
