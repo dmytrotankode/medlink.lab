@@ -7,7 +7,7 @@
     :class="{ 'status-chip--dense': dense }"
   >
     <q-icon v-if="icon && meta.icon" :name="meta.icon" size="12px" class="q-mr-xs" />
-    {{ meta.label }}
+    {{ $tr(meta.label) }}
   </q-badge>
 </template>
 

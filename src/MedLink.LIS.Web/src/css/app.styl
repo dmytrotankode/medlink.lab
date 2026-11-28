@@ -413,3 +413,27 @@ body.guide-docked
     right var(--guide-dock) !important
   .q-page-container
     padding-right var(--guide-dock) !important
+
+
+// Персональні налаштування вигляду (FR-TND-012): густина таблиць, розмір шрифту, контрастна тема (клас на body — services/uiPreferences.js)
+body.ui-density-compact
+  .q-table td, .q-table th
+    padding 2px 8px
+  .q-table tbody td
+    height 28px
+body.ui-density-comfortable
+  .q-table td, .q-table th
+    padding 12px 16px
+body.ui-font-small
+  font-size 13px
+body.ui-font-large
+  font-size 16px
+body.ui-theme-contrast
+  color #000
+  .q-field--outlined .q-field__control:before
+    border-color #000
+  .text-grey-6, .text-grey-7, .text-caption
+    color #222 !important
+  .q-table th
+    background #000 !important
+    color #fff !important

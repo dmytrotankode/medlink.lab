@@ -3,17 +3,17 @@
     <q-card style="min-width: 420px; max-width: 95vw">
       <q-card-section class="row items-center q-pb-none">
         <q-icon :name="icon" :color="color" size="28px" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">{{ title }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ $tr(title) }}</div>
       </q-card-section>
       <q-card-section>
-        <div class="text-body2">{{ message }}</div>
+        <div class="text-body2">{{ $tr(message) }}</div>
         <q-select
           v-if="withReason && reasonOptions.length"
           v-model="reason"
           outlined
           dense
           class="q-mt-sm"
-          :label="reasonLabel"
+          :label="$tr(reasonLabel)"
           :options="reasonOptions"
           use-input
           hide-selected
@@ -32,14 +32,14 @@
           dense
           autogrow
           class="q-mt-sm"
-          :label="reasonLabel"
-          :rules="reasonRequired ? [v => !!(v && v.trim()) || 'Обов’язкове поле'] : []"
+          :label="$tr(reasonLabel)"
+          :rules="reasonRequired ? [v => !!(v && v.trim()) || $t('common.requiredField')] : []"
         />
         <slot />
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
-        <q-btn flat label="Скасувати" @click="$emit('input', false)" />
-        <q-btn :color="color" :label="okLabel" :disable="reasonRequired && !(reason && reason.trim())" @click="confirm" />
+        <q-btn flat :label="$t('common.cancel')" :data-autofocus="!withReason" @click="$emit('input', false)" />
+        <q-btn :color="color" :label="$tr(okLabel)" :disable="reasonRequired && !(reason && reason.trim())" @click="confirm" />
       </q-card-actions>
     </q-card>
   </q-dialog>

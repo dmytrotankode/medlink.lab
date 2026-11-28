@@ -340,9 +340,34 @@ public sealed class UserPreferenceService
         return new { key = k, value = row == null ? (JsonElement?)null : JsonDocument.Parse(row.ValueJson).RootElement.Clone(), updatedOn = row?.ModifiedOn ?? row?.CreatedOn };
     }
 
+    /// <summary>Допустимі значення відомих налаштувань інтерфейсу (FR-TND-011/012); інші ключі — довільний JSON.</summary>
+    internal static readonly Dictionary<string, string[]> KnownEnums = new()
+    {
+        ["ui.locale"] = new[] { "uk", "en" },
+        ["ui.reportlang"] = new[] { "uk", "en", "both" },
+        ["ui.density"] = new[] { "compact", "normal", "comfortable" },
+        ["ui.fontsize"] = new[] { "small", "medium", "large" },
+        ["ui.theme"] = new[] { "light", "dark", "contrast" },
+    };
+
+    private static void ValidateKnown(string k, JsonElement value)
+    {
+        if (KnownEnums.TryGetValue(k, out var allowed))
+        {
+            if (value.ValueKind != JsonValueKind.String || !allowed.Contains(value.GetString()))
+                throw ValidationException.Field("value", $"Значення налаштування «{k}»: {string.Join(", ", allowed)}");
+        }
+        else if (k == "ui.startpage")
+        {
+            if (value.ValueKind != JsonValueKind.String || !Regex.IsMatch(value.GetString() ?? "", "^[a-z0-9/_-]{1,64}$"))
+                throw ValidationException.Field("value", "Початкова сторінка: назва маршруту (латиниця, цифри, «-», «/»), до 64 символів");
+        }
+    }
+
     public async Task<object> SetAsync(string key, JsonElement value)
     {
         var k = Key(key); var me = Me;
+        ValidateKnown(k, value);
         var json = value.GetRawText();
         if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxBytes) throw ValidationException.Field("value", $"Значення налаштування — до {MaxBytes / 1024} КБ");
         var row = await _db.UserPreferences.FirstOrDefaultAsync(p => p.EmployeeId == me && p.PrefKey == k);

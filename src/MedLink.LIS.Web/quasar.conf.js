@@ -15,6 +15,7 @@ module.exports = function (ctx) {
 
     boot: [
       'fonts',
+      'i18n',
       'axios',
       'oidc',
       'components',

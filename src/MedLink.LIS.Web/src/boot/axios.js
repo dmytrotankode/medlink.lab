@@ -4,6 +4,7 @@ import labApi from '../services/labApiService';
 import Oidc from './security-oidc';
 import { isIdentityServerResponse } from '../utils/identity-server-response';
 import NotificationService from '../services/notificationService';
+import { acceptLanguage } from '../i18n';
 
 export default ({ store, Vue }) => {
   const onRequest = config => {
@@ -12,7 +13,7 @@ export default ({ store, Vue }) => {
       config.headers.Authorization = `Bearer ${token}`;
     }
     if (!config.headers['Accept-Language']) {
-      config.headers['Accept-Language'] = 'uk';
+      config.headers['Accept-Language'] = acceptLanguage(); // мова повідомлень API = мова інтерфейсу (FR-TND-011)
     }
     return config;
   };

@@ -17,8 +17,8 @@
     <div class="drawer-header row items-center no-wrap">
       <q-icon name="fas fa-flask" color="light-blue-4" size="20px" class="q-mr-sm" />
       <div>
-        <div class="text-white text-weight-bold" style="font-size: 13.5px; line-height: 1.1">Модулі лабораторії</div>
-        <div class="drawer-header-title" style="font-size: 10px">Навігація процесів ЛІС</div>
+        <div class="text-white text-weight-bold" style="font-size: 13.5px; line-height: 1.1">{{ $t('menu.title') }}</div>
+        <div class="drawer-header-title" style="font-size: 10px">{{ $t('menu.subtitle') }}</div>
       </div>
       <medlink-hint class="q-ml-auto" text="Навігація модуля — секція «Лабораторія» в меню МІС" detail="У реальній системі пункти цього меню додаються до бічного меню МедЛінк як секція «Лабораторія»; маршрути /laboratory/* лишаються нашими." />
     </div>
@@ -26,7 +26,7 @@
     <q-scroll-area style="height: calc(100% - 52px)">
       <q-list dense padding>
         <template v-for="group in groups">
-          <q-item-label :key="group.title" header>{{ group.title }}</q-item-label>
+          <q-item-label :key="group.title" header>{{ $tr(group.title) }}</q-item-label>
           <q-item
             v-for="item in group.items"
             :key="item.name"
@@ -41,25 +41,25 @@
               <q-icon :name="item.icon" size="17px" />
             </q-item-section>
             <q-item-section>
-              <q-item-label>{{ item.label }}</q-item-label>
+              <q-item-label>{{ $tr(item.label) }}</q-item-label>
             </q-item-section>
             <q-item-section v-if="badge(item)" side>
-              <q-badge :color="badge(item).color" :text-color="badge(item).textColor || 'white'">{{ badge(item).label }}<q-tooltip v-if="badge(item).hint">{{ badge(item).hint }}</q-tooltip></q-badge>
+              <q-badge :color="badge(item).color" :text-color="badge(item).textColor || 'white'">{{ badge(item).label }}<q-tooltip v-if="badge(item).hint">{{ $tr(badge(item).hint) }}</q-tooltip></q-badge>
             </q-item-section>
           </q-item>
           <q-separator :key="group.title + '-sep'" class="q-my-xs" />
         </template>
 
-        <q-item-label header>Кабінет пацієнта</q-item-label>
+        <q-item-label header>{{ $tr('Кабінет пацієнта') }}</q-item-label>
         <q-item clickable v-ripple :to="{ name: 'portal-home' }" active-class="nav-active-item">
           <q-item-section avatar style="min-width: 32px"><q-icon name="fas fa-user-circle" size="17px" /></q-item-section>
-          <q-item-section><q-item-label>Кабінет пацієнта</q-item-label></q-item-section>
+          <q-item-section><q-item-label>{{ $tr('Кабінет пацієнта') }}</q-item-label></q-item-section>
           <q-item-section side><q-icon name="open_in_new" size="14px" /></q-item-section>
         </q-item>
 
         <div class="q-pa-md text-caption" style="color: #6b7280; font-size: 11px">
-          ТОВ «МедЛінк» © 2026 · ЛІС 4.0<br>
-          <span v-if="lastRefreshAt">Оновлено {{ lastRefreshAt | datetime }}</span>
+          {{ $t('common.footer') }}<br>
+          <span v-if="lastRefreshAt">{{ $t('common.updated') }} {{ lastRefreshAt | datetime }}</span>
         </div>
       </q-list>
     </q-scroll-area>

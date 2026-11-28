@@ -69,15 +69,30 @@ public sealed class ProblemDetailsMiddleware
         ctx.Response.Clear();
         ctx.Response.StatusCode = status;
         ctx.Response.ContentType = "application/problem+json; charset=utf-8";
+        var lang = ApiMessages.Of(ctx);
+        string? titleEn = null, detailEn = null;
+        if (lang == ApiMessages.En)
+        {
+            titleEn = ApiMessages.TranslateEn(title);
+            detailEn = ApiMessages.TranslateEn(detail);
+        }
         var pd = new ProblemDetails
         {
             Type = $"https://httpstatuses.com/{status}",
-            Title = title,
+            Title = titleEn ?? title,
             Status = status,
-            Detail = detail,
+            Detail = detailEn ?? detail,
             Instance = ctx.Request.Path
         };
         if (code != null) pd.Extensions["code"] = code;
+        pd.Extensions["lang"] = lang;
+        if (titleEn != null || detailEn != null)
+        {
+            // англійський текст — основний, оригінал (українською) лишається для техперсоналу
+            pd.Extensions["titleUk"] = title;
+            pd.Extensions["detailUk"] = detail;
+            if (errors != null) errors = errors.ToDictionary(kv => kv.Key, kv => kv.Value.Select(v => ApiMessages.TranslateEn(v) ?? v).ToArray());
+        }
         if (errors != null) pd.Extensions["errors"] = errors;
         pd.Extensions["traceId"] = ctx.TraceIdentifier;
         await ctx.Response.WriteAsync(JsonSerializer.Serialize(pd, JsonOptions));

@@ -1,7 +1,7 @@
 <template>
   <div class="loading-block text-center q-pa-lg text-grey-6" data-testid="loadingBlock">
     <q-spinner color="primary" size="32px" />
-    <div class="text-caption q-mt-xs">{{ text }}</div>
+    <div class="text-caption q-mt-xs">{{ $tr(text) }}</div>
   </div>
 </template>
 

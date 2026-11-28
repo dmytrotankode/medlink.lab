@@ -112,6 +112,7 @@ export default [
       lab('admin/licensing', 'lab-admin-licensing', 'Ліцензування й облік', () => import('pages/admin/LicensingPage.vue')),
       lab('admin/terralab-migration', 'lab-admin-terralab', 'Міграція з TerraLab', () => import('pages/admin/TerraLabMigrationPage.vue')),
       lab('admin/fleet', 'lab-admin-fleet', 'Парк приладів', () => import('pages/admin/FleetCheckPage.vue')),
+      lab('my-settings', 'lab-my-settings', 'Мої налаштування', () => import('pages/settings/MySettingsPage.vue')),
       lab('support', 'lab-support', 'Звернення до підтримки', () => import('pages/support/SupportPage.vue'))
     ]
   }

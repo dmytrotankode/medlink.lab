@@ -1,5 +1,6 @@
 import Vue from 'vue';
 import VueRouter from 'vue-router';
+import { tr } from '../i18n';
 
 import routes from './routes';
 
@@ -15,7 +16,7 @@ export default function (/* { store, ssrContext } */) {
 
   Router.afterEach(to => {
     const title = to.meta && to.meta.title;
-    document.title = title ? `${title} — MedLink LIS` : 'MedLink LIS';
+    document.title = title ? `${tr(title)} — MedLink LIS` : 'MedLink LIS';
   });
 
   return Router;

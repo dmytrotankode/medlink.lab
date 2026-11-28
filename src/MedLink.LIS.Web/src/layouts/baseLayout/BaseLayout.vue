@@ -4,7 +4,7 @@
       <medlink-shell @logout="logOut" />
       <div class="brand-gradient-line" />
       <q-toolbar class="q-px-sm" style="min-height: 52px">
-        <q-btn flat dense round icon="menu" color="grey-8" aria-label="Меню" data-testid="menuToggle" @click="toggleDrawer" />
+        <q-btn flat dense round icon="menu" color="grey-8" :aria-label="$t('header.menu')" data-testid="menuToggle" @click="toggleDrawer" />
 
         <router-link :to="{ name: 'lab-dashboard' }" class="row items-center no-wrap q-ml-sm text-dark" style="text-decoration: none">
           <div data-guide-id="dashboard-brand" class="brand-logo-box q-mr-sm">
@@ -27,7 +27,7 @@
           dense
           outlined
           class="header-barcode gt-xs q-mr-sm"
-          placeholder="Штрихкод пробірки / № замовлення"
+          :placeholder="$t('header.barcode')"
           bg-color="white"
           :loading="barcodeSearching"
           @keyup.enter="searchBarcode"
@@ -41,31 +41,48 @@
         <!-- Індикатор шлюзу аналізаторів -->
         <router-link :to="{ name: 'lab-analyzers' }" class="header-chip gt-sm q-mr-sm" :class="gatewayClass" style="text-decoration: none" data-testid="headerGateway">
           <q-icon :name="gatewayOnline > 0 ? 'wifi' : 'wifi_off'" size="15px" />
-          <span data-guide-id="header-gateway-badge">Шлюз аналізаторів: {{ gatewayLabel }}</span>
-          <q-tooltip>Шлюз аналізаторів: приладів на зв'язку {{ gatewayOnline }} з {{ gatewayTotal }} активних; коннекторів онлайн {{ gatewayConnectorsOnline }} з {{ gatewayConnectorsTotal }}</q-tooltip>
+          <span data-guide-id="header-gateway-badge">{{ $t('header.gateway') }} {{ gatewayLabel }}</span>
+          <q-tooltip>{{ $tr('Шлюз аналізаторів: приладів на зв'язку {0} з {1} активних; коннекторів онлайн {2} з {3}', [gatewayOnline, gatewayTotal, gatewayConnectorsOnline, gatewayConnectorsTotal]) }}</q-tooltip>
         </router-link>
 
         <!-- Паніка -->
         <router-link v-if="canReadResults" data-testid="headerPanic" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" class="header-chip gt-xs q-mr-sm" :class="panicCount > 0 ? 'header-chip--bad' : 'header-chip--muted'" style="text-decoration: none">
           <q-icon name="priority_high" size="15px" />
-          <span>Паніка: {{ panicCount }}</span>
-          <q-tooltip>Критичні результати без зареєстрованого дзвінка</q-tooltip>
+          <span>{{ $t('header.critical') }} {{ panicCount }}</span>
+          <q-tooltip>{{ $tr('Критичні результати без зареєстрованого дзвінка') }}</q-tooltip>
         </router-link>
 
         <!-- Lockout ВКЯ -->
         <router-link v-if="lockoutCount > 0" data-testid="headerLockout" :to="{ name: 'lab-qc', query: { tab: 'lockouts' } }" class="header-chip header-chip--warn gt-sm q-mr-sm" style="text-decoration: none">
           <q-icon name="lock" size="15px" />
-          <span>ВКЯ Lockout: {{ lockoutCount }}</span>
+          <span>{{ $t('header.lockout') }} {{ lockoutCount }}</span>
         </router-link>
 
         <ehealth-session-chip v-if="canSeeEhealthSession" class="q-mr-sm" />
+
+        <!-- Перемикач мови інтерфейсу (FR-TND-011): вибір зберігається в особистих налаштуваннях -->
+        <q-btn-toggle
+          :value="$locale"
+          dense
+          no-caps
+          unelevated
+          toggle-color="primary"
+          color="grey-3"
+          text-color="grey-8"
+          class="q-mr-sm gt-xs"
+          data-testid="languageToggle"
+          :options="[{ label: 'UA', value: 'uk', attrs: { 'data-testid': 'lang-uk' } }, { label: 'EN', value: 'en', attrs: { 'data-testid': 'lang-en' } }]"
+          @input="switchLocale"
+        >
+          <q-tooltip>{{ $t('settings.language') }}</q-tooltip>
+        </q-btn-toggle>
 
         <span data-guide-id="dashboard-help" id="guide-help-slot" class="q-mr-sm row items-center" />
 
         <div v-if="hasActiveUser && organizationName" class="header-chip header-chip--muted gt-xs q-mr-sm" data-testid="headerOrganization">
           <q-icon name="business" size="15px" />
           <span class="ellipsis" style="max-width: 220px">{{ organizationName }}</span>
-          <q-tooltip>Активна організація — змінюється вибором профілю</q-tooltip>
+          <q-tooltip>{{ $t('header.organizationTip') }}</q-tooltip>
         </div>
 
         <medlink-hint text="Вхід і профіль — Identity МедЛінк" detail="Особу визначає токен Identity (sub → співробітник)." />
@@ -87,9 +104,13 @@
               </q-item>
               <q-separator />
               <profiles-menu />
+              <q-item clickable v-close-popup :to="{ name: 'lab-my-settings' }" data-testid="mySettings">
+                <q-item-section side class="q-pl-sm"><q-icon name="tune" /></q-item-section>
+                <q-item-section>{{ $t('settings.title') }}</q-item-section>
+              </q-item>
               <q-item clickable v-close-popup data-testid="logout" @click="logOut">
                 <q-item-section side class="q-pl-sm"><q-icon name="logout" /></q-item-section>
-                <q-item-section>Вийти</q-item-section>
+                <q-item-section>{{ $t('header.logout') }}</q-item-section>
               </q-item>
             </q-list>
           </q-menu>
@@ -108,7 +129,7 @@
         </template>
         <div v-else class="text-center q-pa-xl" data-testid="authInProgress">
           <q-spinner-dots color="primary" size="3em" />
-          <div class="text-subtitle2 text-uppercase q-mt-sm">Триває процес авторизації</div>
+          <div class="text-subtitle2 text-uppercase q-mt-sm">{{ $tr('Триває процес авторизації') }}</div>
         </div>
       </q-page>
     </q-page-container>
@@ -127,6 +148,7 @@ import { routeAllowed } from '../../utils/menuAccess';
 import authLayoutMixin from '../../mixins/authLayoutMixin';
 import { ROLE } from '../../utils/statuses';
 import { getOperationAccessLevel } from '../../services/securityService';
+import uiPreferences from '../../services/uiPreferences';
 
 export default {
   name: 'BaseLayout',
@@ -151,9 +173,9 @@ export default {
       return [this.user && this.user.profileCaption, role].filter(Boolean).join(' · ');
     },
     gatewayLabel () {
-      if (this.apiOffline) return 'немає зв’язку';
-      if (!this.gatewayTotal) return 'не налаштовано';
-      return `Онлайн (${this.gatewayOnline}/${this.gatewayTotal})`;
+      if (this.apiOffline) return this.$tr('немає зв’язку');
+      if (!this.gatewayTotal) return this.$tr('не налаштовано');
+      return this.$tr('Онлайн ({0}/{1})', [this.gatewayOnline, this.gatewayTotal]);
     },
     gatewayClass () {
       if (this.apiOffline || (!this.gatewayOnline && this.gatewayTotal)) return 'header-chip--bad';
@@ -164,6 +186,7 @@ export default {
   created () {
     this.onAuthCreated().then(userInfo => {
       if (!userInfo) return;
+      this.loadUiPreferences();
       this.$store.dispatch('context/init');
       this.$store.dispatch('laboratory/startPolling');
     });
@@ -176,6 +199,23 @@ export default {
   },
   methods: {
     toggleDrawer () { this.drawerOpen = !this.drawerOpen; },
+    /** Перемикач UA/EN у шапці: зберігає мову як особисте налаштування (FR-TND-011/012). */
+    switchLocale (locale) {
+      uiPreferences.set('locale', locale).catch(() => this.$q.notify({ type: 'negative', message: this.$t('settings.saveError') }));
+    },
+    /** Особисті налаштування з сервера; початкова сторінка застосовується один раз за сесію входу. */
+    async loadUiPreferences () {
+      await uiPreferences.load();
+      const target = uiPreferences.state.startPage;
+      let done = false;
+      try { done = window.sessionStorage.getItem('medlink.lis.startPageApplied') === '1'; } catch (e) { /* сховище недоступне */ }
+      if (done) return;
+      try { window.sessionStorage.setItem('medlink.lis.startPageApplied', '1'); } catch (e) { /* сховище недоступне */ }
+      const atRoot = this.$route.name === 'lab-dashboard';
+      if (atRoot && target && target !== 'lab-dashboard' && this.$router.resolve({ name: target }).route.name === target) {
+        this.$router.replace({ name: target }).catch(() => {});
+      }
+    },
     roleLabel (role) { return ROLE[role] || ''; },
     refreshStatus () {
       this.$store.dispatch('laboratory/refreshStatus');
@@ -192,7 +232,7 @@ export default {
           this.barcodeQuery = '';
           return;
         }
-        this.$q.notify({ type: 'warning', message: `Пробірку ${q} не знайдено` });
+        this.$q.notify({ type: 'warning', message: this.$tr('Пробірку {0} не знайдено', [q]) });
       } catch (e) {
         if (e.apiStatus === 404) {
           // Спробувати як номер замовлення
@@ -205,9 +245,9 @@ export default {
               return;
             }
           } catch (e2) { /* ignore */ }
-          this.$q.notify({ type: 'warning', message: `Пробірку або замовлення «${q}» не знайдено` });
+          this.$q.notify({ type: 'warning', message: this.$tr('Пробірку або замовлення «{0}» не знайдено', [q]) });
         } else {
-          this.$q.notify({ type: 'negative', message: e.userMessage || 'Помилка пошуку' });
+          this.$q.notify({ type: 'negative', message: e.userMessage || this.$tr('Помилка пошуку') });
         }
       } finally {
         this.barcodeSearching = false;

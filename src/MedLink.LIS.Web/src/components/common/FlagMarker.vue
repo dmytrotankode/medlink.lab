@@ -1,5 +1,5 @@
 <template>
-  <span class="flag-marker" :title="meta.label" :class="`flag-marker--${kind}`">
+  <span class="flag-marker" :title="$tr(meta.label)" :class="`flag-marker--${kind}`">
     <!-- Норма: зелений маркер -->
     <svg v-if="kind === 'normal'" :width="size" :height="size" viewBox="0 0 16 16">
       <circle cx="8" cy="8" r="6" fill="#21ba45" />
@@ -18,7 +18,7 @@
     <svg v-else :width="size" :height="size" viewBox="0 0 16 16">
       <circle cx="8" cy="8" r="5.5" fill="none" stroke="#9ca3af" stroke-width="1.6" />
     </svg>
-    <span v-if="showLabel" class="flag-marker__label q-ml-xs">{{ meta.label }}</span>
+    <span v-if="showLabel" class="flag-marker__label q-ml-xs">{{ $tr(meta.label) }}</span>
   </span>
 </template>
 
