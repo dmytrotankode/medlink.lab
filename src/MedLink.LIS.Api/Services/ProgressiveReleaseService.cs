@@ -109,15 +109,24 @@ public sealed class ProgressiveReleaseService
             tests = includeTests ? releasedTests.Select(t => !revealConfidential && ConfidentialPolicy.IsConfidential(t, order) ? (object)new
             {
                 t.Id, t.TestCode, t.TestName, status = t.Status, t.ReleasedAt, profile = t.Profile?.Name, value = ConfidentialPolicy.PatientMessage, isConfidential = true,
-                unit = (string?)null, referenceDisplay = (string?)null, flag = (string?)null, isAbnormal = false, verifiedAt = t.Result?.VerifiedAt
+                unit = (string?)null, referenceDisplay = (string?)null, flag = (string?)null, isAbnormal = false, verifiedAt = t.Result?.VerifiedAt,
+                refLow = (decimal?)null, refHigh = (decimal?)null, criticalLow = (decimal?)null, criticalHigh = (decimal?)null   // конфіденційний тест — без меж
             } : new
             {
                 t.Id, t.TestCode, t.TestName, status = t.Status, t.ReleasedAt, profile = t.Profile?.Name,
                 value = t.Result == null ? null : DtoMapper.FormatValue(t.Result.NumericValue, t.Result.StringValue, t.Test?.DecimalPlaces ?? 2),
                 unit = t.Result?.Unit ?? t.Test?.Unit, referenceDisplay = t.Result?.ReferenceDisplay, flag = t.Result?.Flag, isAbnormal = Core.Clinical.ResultFlags.IsAbnormal(t.Result?.Flag),
+                refLow = PortalBounds.For(t.Result).RefLow, refHigh = PortalBounds.For(t.Result).RefHigh, criticalLow = PortalBounds.For(t.Result).CriticalLow, criticalHigh = PortalBounds.For(t.Result).CriticalHigh,
                 previousValue = t.Result?.PreviousValue, previousAt = t.Result?.PreviousAt, deltaPercent = t.Result?.DeltaPercent, comment = t.Result?.VerificationComment, reportText = t.Result?.ReportText, verifiedAt = t.Result?.VerifiedAt
             }) : null,
-            pendingTests = includeTests ? order.Tests.Where(t => t.ReleasedAt == null && t.Status != OrderTestStatuses.Rejected).Select(t => new { t.Id, t.TestCode, t.TestName, status = "PENDING", t.PlannedReadyAt }) : null
+            pendingTests = includeTests ? order.Tests.Where(t => t.ReleasedAt == null && t.Status != OrderTestStatuses.Rejected).Select(t =>
+            {
+                // Межі норми й паніки віддаються і до видачі (зокрема критичного до read-back): це не значення. Конфіденційні й якісні — без меж.
+                var hidden = !revealConfidential && ConfidentialPolicy.IsConfidential(t, order);
+                var b = hidden ? PortalBoundsValues.None : PortalBounds.For(t.Result);
+                var unit = hidden || t.Result?.NumericValue == null ? null : t.Result.Unit ?? t.Test?.Unit;
+                return new { t.Id, t.TestCode, t.TestName, status = "PENDING", t.PlannedReadyAt, unit, refLow = b.RefLow, refHigh = b.RefHigh, criticalLow = b.CriticalLow, criticalHigh = b.CriticalHigh };
+            }) : null
         };
     }
 }

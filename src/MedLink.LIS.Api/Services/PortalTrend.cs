@@ -8,7 +8,7 @@ using MedLink.LIS.Core.Clinical;
 
 namespace MedLink.LIS.Api.Services;
 
-public sealed record TrendPointInput(DateTime At, double? Value, string? StringValue, double? NormLow, double? NormHigh, string? Flag, string? Unit, string? OrderNumber, string? Method = null, string? Performer = null, string? Analyzer = null);
+public sealed record TrendPointInput(DateTime At, double? Value, string? StringValue, double? NormLow, double? NormHigh, string? Flag, string? Unit, string? OrderNumber, string? Method = null, string? Performer = null, string? Analyzer = null, double? CritLow = null, double? CritHigh = null);
 
 public static class PortalTrend
 {
@@ -43,8 +43,12 @@ public static class PortalTrend
             unit = points.LastOrDefault()?.Unit,
             points = points.Select(p => new
             {
-                at = p.At, value = p.Value, stringValue = p.StringValue, normLow = p.NormLow, normHigh = p.NormHigh, flag = p.Flag, color = Color(p.Flag), unit = p.Unit, orderNumber = p.OrderNumber, method = p.Method, performer = p.Performer, analyzer = p.Analyzer
+                at = p.At, value = p.Value, stringValue = p.StringValue, normLow = p.NormLow, normHigh = p.NormHigh, flag = p.Flag, color = Color(p.Flag), unit = p.Unit, orderNumber = p.OrderNumber, method = p.Method, performer = p.Performer, analyzer = p.Analyzer,
+                refLow = Bounds(p).RefLow, refHigh = Bounds(p).RefHigh, criticalLow = Bounds(p).CriticalLow, criticalHigh = Bounds(p).CriticalHigh
             })
         };
     }
+
+    /// <summary>Межі точки тренда (refLow/refHigh/criticalLow/criticalHigh); для текстової точки (без числа) — null.</summary>
+    public static PortalBoundsValues Bounds(TrendPointInput p) => p.Value == null ? PortalBoundsValues.None : PortalBounds.From(p.NormLow, p.NormHigh, p.CritLow, p.CritHigh);
 }

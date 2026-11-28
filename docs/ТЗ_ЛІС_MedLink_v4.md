@@ -875,6 +875,8 @@ mis_patient_card, org_employee, org_department, ehe_incoming_medical_referral, m
 - Права (нові операції): `PatientAppKeysRead`, `PatientAppKeyIssue`, `PatientAppKeyRevoke` — LAB_ADMIN; `PatientAppLinkManage` — LAB_ADMIN, REGISTRAR.
 - Конфігурація: `Lab:PatientApp:ReportLinkTtlSeconds` (300), `Lab:PatientApp:LinkAttemptsPerHour` (60), `Lab:PatientApp:PublicApiBaseUrl` (порожньо — з запиту).
 - Тести: `tests/MedLink.LIS.Tests/Api/PatientAppStageBApiTests.cs` (прив'язка, ізоляція, посилання, reopen, `RESULT_CORRECTED`), оновлені `TenantIsolationTests`, `DataIndependenceTests`.
+- **FR-PORT-041.** Межі норми й критичні межі в кабінеті/застосунку пацієнта (рішення власника продукту 28.11.2026: «передавати і показувати норми та критичні значення»; запит MedOne/PIS). Адитивні nullable-поля `refLow`, `refHigh`, `criticalLow`, `criticalHigh` (decimal?) у показнику замовлення порталу (`tests[]`, `pendingTests[]`) і в точках тренда (`/trend`, `/trend/{code}/view`); `unit` повертається разом із ними. `criticalLow/criticalHigh` — межі паніки, не значення. Джерело — межі результату, обчислені каскадом норм під конкретного пацієнта (стать/вік/вагітність). Якісний показник — без чисел (лише `referenceDisplay`); конфіденційний — без меж; межі критичного результату віддаються і до дзвінка з read-back (значення, `flag` і сам показник у `tests[]` лишаються прихованими політикою до read-back). Існуючі поля та контракт `v1` не змінюються.
+- Тести: `tests/MedLink.LIS.Tests/Api/PortalBoundsApiTests.cs`. Скріншот — TODO (зміни лише в API).
 
 ### 4.8. Біобанк та кріо-архів (FR-BIO)
 

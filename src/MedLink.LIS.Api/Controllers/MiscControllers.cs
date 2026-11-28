@@ -318,7 +318,7 @@ public sealed class PortalController : LisControllerBase
         {
             var pid = r.PerformerId ?? r.OrderTest?.PerformerId;
             return new TrendPointInput(r.EnteredAt, r.NumericValue, r.StringValue, r.NormLow, r.NormHigh, r.Flag, r.Unit, r.OrderTest?.Order?.OrderNumber,
-                r.MethodCode, pid != null && performers.TryGetValue(pid, out var pn) ? pn : null, r.Analyzer?.Code);
+                r.MethodCode, pid != null && performers.TryGetValue(pid, out var pn) ? pn : null, r.Analyzer?.Code, r.CritLow, r.CritHigh);
         }).ToList();
     }
 
@@ -329,7 +329,11 @@ public sealed class PortalController : LisControllerBase
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
         var points = await TrendPointsAsync(patientId, testCode);
-        return Ok(points.Select(r => new { at = r.At, value = r.Value, stringValue = r.StringValue, normLow = r.NormLow, normHigh = r.NormHigh, flag = r.Flag, unit = r.Unit, orderNumber = r.OrderNumber, method = r.Method, performer = r.Performer, analyzer = r.Analyzer }));
+        return Ok(points.Select(r => new
+        {
+            at = r.At, value = r.Value, stringValue = r.StringValue, normLow = r.NormLow, normHigh = r.NormHigh, flag = r.Flag, unit = r.Unit, orderNumber = r.OrderNumber, method = r.Method, performer = r.Performer, analyzer = r.Analyzer,
+            refLow = PortalTrend.Bounds(r).RefLow, refHigh = PortalTrend.Bounds(r).RefHigh, criticalLow = PortalTrend.Bounds(r).CriticalLow, criticalHigh = PortalTrend.Bounds(r).CriticalHigh
+        }));
     }
 
     /// <summary>

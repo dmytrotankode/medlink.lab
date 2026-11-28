@@ -699,6 +699,10 @@ components:
           description: 'Відформатоване значення; для критичного до read-back тест не відкривається взагалі'
         unit: { type: string, nullable: true }
         referenceDisplay: { type: string, nullable: true }
+        refLow: { type: number, nullable: true, description: 'Межа норми (нижня); null для якісного/конфіденційного показника' }
+        refHigh: { type: number, nullable: true, description: 'Межа норми (верхня); null для якісного/конфіденційного показника' }
+        criticalLow: { type: number, nullable: true, description: 'Нижня межа паніки (НЕ значення результату); null, якщо не задана, для якісного/конфіденційного' }
+        criticalHigh: { type: number, nullable: true, description: 'Верхня межа паніки (НЕ значення результату); null, якщо не задана, для якісного/конфіденційного' }
         flag: { type: string, nullable: true, description: 'Прапорець результату (напр. NORMAL, HIGH, CRIT_HIGH)' }
         isAbnormal: { type: boolean }
         isConfidential: { type: boolean, description: 'Є лише у заглушки конфіденційного тесту (true)' }
@@ -716,6 +720,11 @@ components:
         testName: { type: string }
         status: { type: string, enum: [PENDING] }
         plannedReadyAt: { type: string, format: date-time, nullable: true }
+        unit: { type: string, nullable: true, description: 'Одиниця; лише для числового неконфіденційного результату, що вже введений' }
+        refLow: { type: number, nullable: true, description: 'Межа норми (нижня); null для якісного/конфіденційного показника' }
+        refHigh: { type: number, nullable: true, description: 'Межа норми (верхня); null для якісного/конфіденційного показника' }
+        criticalLow: { type: number, nullable: true, description: 'Нижня межа паніки (НЕ значення результату); null, якщо не задана, для якісного/конфіденційного' }
+        criticalHigh: { type: number, nullable: true, description: 'Верхня межа паніки (НЕ значення результату); null, якщо не задана, для якісного/конфіденційного' }
     AnnulledTest:
       type: object
       properties:
@@ -731,6 +740,10 @@ components:
         stringValue: { type: string, nullable: true }
         normLow: { type: number, nullable: true }
         normHigh: { type: number, nullable: true }
+        refLow: { type: number, nullable: true, description: 'Межа норми (нижня), дорівнює normLow; null для якісного/конфіденційного показника' }
+        refHigh: { type: number, nullable: true, description: 'Межа норми (верхня), дорівнює normHigh; null для якісного/конфіденційного показника' }
+        criticalLow: { type: number, nullable: true, description: 'Нижня межа паніки (НЕ значення результату); null, якщо не задана, для якісного/конфіденційного' }
+        criticalHigh: { type: number, nullable: true, description: 'Верхня межа паніки (НЕ значення результату); null, якщо не задана, для якісного/конфіденційного' }
         flag: { type: string, nullable: true }
         unit: { type: string, nullable: true }
         orderNumber: { type: string, nullable: true }
