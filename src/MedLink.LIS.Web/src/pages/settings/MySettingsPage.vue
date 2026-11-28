@@ -10,34 +10,34 @@
             <div>
               <div class="text-subtitle2">{{ $t('settings.language') }}</div>
               <div class="text-caption text-grey-7 q-mb-xs">{{ $t('settings.languageHint') }}</div>
-              <q-btn-toggle v-model="locale" unelevated no-caps toggle-color="primary" :options="localeOptions" data-testid="prefLocale" />
+              <q-btn-toggle v-model="locale" unelevated no-caps toggle-color="primary" :options="localeOptions" data-testid="prefLocale" data-guide-id="mysettings-locale" />
             </div>
 
             <div>
               <div class="text-subtitle2">{{ $t('settings.reportLanguage') }}</div>
               <div class="text-caption text-grey-7 q-mb-xs">{{ $t('settings.reportLanguageHint') }}</div>
-              <q-btn-toggle v-model="reportLang" unelevated no-caps toggle-color="primary" :options="reportLangOptions" data-testid="prefReportLang" />
+              <q-btn-toggle v-model="reportLang" unelevated no-caps toggle-color="primary" :options="reportLangOptions" data-testid="prefReportLang" data-guide-id="mysettings-report-lang" />
             </div>
 
             <div>
               <div class="text-subtitle2">{{ $t('settings.theme') }}</div>
-              <q-btn-toggle v-model="theme" unelevated no-caps toggle-color="primary" :options="themeOptions" data-testid="prefTheme" />
+              <q-btn-toggle v-model="theme" unelevated no-caps toggle-color="primary" :options="themeOptions" data-testid="prefTheme" data-guide-id="mysettings-theme" />
             </div>
 
             <div>
               <div class="text-subtitle2">{{ $t('settings.fontSize') }}</div>
-              <q-btn-toggle v-model="fontSize" unelevated no-caps toggle-color="primary" :options="fontOptions" data-testid="prefFontSize" />
+              <q-btn-toggle v-model="fontSize" unelevated no-caps toggle-color="primary" :options="fontOptions" data-testid="prefFontSize" data-guide-id="mysettings-font-size" />
             </div>
 
             <div>
               <div class="text-subtitle2">{{ $t('settings.density') }}</div>
-              <q-btn-toggle v-model="density" unelevated no-caps toggle-color="primary" :options="densityOptions" data-testid="prefDensity" />
+              <q-btn-toggle v-model="density" unelevated no-caps toggle-color="primary" :options="densityOptions" data-testid="prefDensity" data-guide-id="mysettings-density" />
             </div>
 
             <div>
               <div class="text-subtitle2">{{ $t('settings.startPage') }}</div>
               <div class="text-caption text-grey-7 q-mb-xs">{{ $t('settings.startPageHint') }}</div>
-              <q-select v-model="startPage" dense outlined emit-value map-options :options="startPageOptions" style="max-width: 360px" data-testid="prefStartPage" />
+              <q-select v-model="startPage" dense outlined emit-value map-options :options="startPageOptions" style="max-width: 360px" data-testid="prefStartPage" data-guide-id="mysettings-start-page" />
             </div>
           </div>
         </div>
@@ -50,14 +50,14 @@
             <div class="text-caption text-grey-7 q-mb-sm">{{ $t('settings.savedViewsHint') }}</div>
             <loading-block v-if="loading" />
             <empty-state v-else-if="!views.length" :title="$t('settings.noSavedViews')" />
-            <q-list v-else separator dense data-testid="savedViews">
+            <q-list v-else separator dense data-testid="savedViews" data-guide-id="mysettings-saved-views">
               <q-item v-for="v in views" :key="v.key">
                 <q-item-section>
                   <q-item-label class="text-mono">{{ v.key }}</q-item-label>
                   <q-item-label caption class="ellipsis">{{ v.preview }}</q-item-label>
                 </q-item-section>
                 <q-item-section side>
-                  <q-btn flat dense round icon="restart_alt" color="negative" :aria-label="$t('common.reset')" @click="askReset(v)">
+                  <q-btn flat dense round icon="restart_alt" color="negative" :aria-label="$t('common.reset')" data-guide-id="mysettings-reset" @click="askReset(v)">
                     <q-tooltip>{{ $t('common.reset') }}</q-tooltip>
                   </q-btn>
                 </q-item-section>

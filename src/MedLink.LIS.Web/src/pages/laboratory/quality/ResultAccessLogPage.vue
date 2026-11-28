@@ -14,7 +14,7 @@
       <div class="text-caption text-grey-7 q-mt-xs">{{ t('Після 5 невдалих спроб видачу заблоковано до відновлення PIN лікарем-лаборантом. Видача можлива один раз.') }}</div>
     </div>
     <template v-if="canLog">
-    <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
+    <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center" data-guide-id="al-filters">
       <div class="col-6 col-md-2"><q-input v-model="filter.from" type="date" dense outlined stack-label :label="t('З')" @input="load" /></div>
       <div class="col-6 col-md-2"><q-input v-model="filter.to" type="date" dense outlined stack-label :label="t('По')" @input="load" /></div>
       <div class="col-6 col-md-3"><q-select v-model="filter.action" :options="actions" emit-value map-options clearable dense outlined :label="t('Дія')" @input="load" /></div>
@@ -23,7 +23,7 @@
         <q-btn v-for="f in ['xlsx', 'pdf']" :key="f" flat dense color="primary" :label="f.toUpperCase()" @click="exportAs(f)" />
       </div>
     </div>
-    <div class="medlink-card">
+    <div class="medlink-card" data-guide-id="al-table">
       <q-markup-table flat dense>
         <thead><tr><th v-for="c in columns" :key="c.key" class="text-left">{{ c.title || c.label || c.key }}</th></tr></thead>
         <tbody>
