@@ -1,0 +1,712 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "dicttools",
+      "caption": "Довідники: кошик, експорт, нумератори, перший запуск",
+      "icon": "settings_suggest",
+      "sortOrder": 80
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.dicttools.recycle-bin",
+      "folderCode": "dicttools",
+      "caption": "Кошик довідників: переглянути й відновити видалений запис",
+      "description": "Видалений запис довідника не зникає назавжди: він потрапляє в кошик, звідки адміністратор відновлює його з аудитом або видаляє остаточно окремим правом.",
+      "icon": "restore_from_trash",
+      "startRoute": "/laboratory/admin/tools",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "кошик",
+        "відновлення",
+        "довідники",
+        "видалення"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [
+        {
+          "name": "description",
+          "caption": "Що вирішує сценарій",
+          "kind": "fixed",
+          "defaultValue": "Відновити видалений довідниковий запис або остаточно прибрати його",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Службові інструменти",
+          "body": "У розділі «Адміністрування» відкрийте «Службові інструменти». Вкладка «Кошик» показує записи довідників, які видалили.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Службові інструменти. У розділі «Адміністрування» відкрийте «Службові інструменти». Вкладка «Кошик» показує записи довідників, які видалили.",
+          "anchor": {
+            "code": "lab.x.dt.nav",
+            "caption": "Меню: Службові інструменти",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-admin-tools\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Службові інструменти"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Що відновлюємо",
+          "body": "Оберіть тип записів: одиниці виміру, показники, профілі, довідники приладів тощо. У дужках — кількість видалених.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Що відновлюємо. Оберіть тип записів: одиниці виміру, показники, профілі, довідники приладів тощо. У дужках — кількість видалених.",
+          "anchor": {
+            "code": "lab.x.dt.bin-entity",
+            "caption": "Вибір типу записів кошика",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"recycle-entity-select\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "recycle-entity-select"
+              },
+              "label": "Вибір типу записів кошика"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Видалені записи",
+          "body": "Таблиця показує код, назву й коли запис видалено. Пошук допомагає знайти потрібний.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Видалені записи. Таблиця показує код, назву й коли запис видалено. Пошук допомагає знайти потрібний.",
+          "anchor": {
+            "code": "lab.x.dt.bin-table",
+            "caption": "Таблиця кошика",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"recycle-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "recycle-table"
+              },
+              "label": "Таблиця кошика"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Відновити",
+          "body": "«Відновити» повертає запис у списки й додає рядок RESTORE в аудит. Якщо код уже зайнятий активним записом, система попередить.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відновити. «Відновити» повертає запис у списки й додає рядок RESTORE в аудит. Якщо код уже зайнятий активним записом, система попередить.",
+          "anchor": {
+            "code": "lab.x.dt.bin-restore",
+            "caption": "Кнопка відновлення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"recycle-restore-btn\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Відновити",
+              "attrs": {
+                "data-guide-id": "recycle-restore-btn"
+              },
+              "label": "Кнопка відновлення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Остаточне видалення",
+          "body": "«Видалити остаточно» стирає запис безповоротно і потребує окремого права. Запис, на який є посилання, система не видалить.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Остаточне видалення. «Видалити остаточно» стирає запис безповоротно і потребує окремого права. Запис, на який є посилання, система не видалить.",
+          "anchor": {
+            "code": "lab.x.dt.bin-purge",
+            "caption": "Кнопка остаточного видалення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"recycle-purge-btn\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Видалити остаточно",
+              "attrs": {
+                "data-guide-id": "recycle-purge-btn"
+              },
+              "label": "Кнопка остаточного видалення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.dicttools.numerators-colors",
+      "folderCode": "dicttools",
+      "caption": "Нумератори й кольори статусів",
+      "description": "Налаштування масок номерів (направлення, реєстри, партії, коди анонімних пацієнтів) із перевіркою шаблону та прикладом наступного номера, а також кольорів статусів замовлення й прапорців результату.",
+      "icon": "pin",
+      "startRoute": "/laboratory/admin/tools",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "нумератори",
+        "маска",
+        "кольори",
+        "статуси"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [
+        {
+          "name": "description",
+          "caption": "Що вирішує сценарій",
+          "kind": "fixed",
+          "defaultValue": "Змінити маску номера направлення або колір статусу",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Вкладка нумераторів",
+          "body": "Відкрийте вкладку «Нумератори й кольори».",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладка нумераторів. Відкрийте вкладку «Нумератори й кольори».",
+          "anchor": {
+            "code": "lab.x.dt.tab-numerators",
+            "caption": "Вкладка «Нумератори й кольори»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"admin-tools-tab-numerators\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "Нумератори й кольори",
+              "attrs": {
+                "data-guide-id": "admin-tools-tab-numerators"
+              },
+              "label": "Вкладка «Нумератори й кольори»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Нумератори",
+          "body": "У таблиці — стандартні нумератори з поточним лічильником. Відсутні стандартні нумератори створюються з типовою маскою.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Нумератори. У таблиці — стандартні нумератори з поточним лічильником. Відсутні стандартні нумератори створюються з типовою маскою.",
+          "anchor": {
+            "code": "lab.x.dt.num-table",
+            "caption": "Таблиця нумераторів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"numerators-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "numerators-table"
+              },
+              "label": "Таблиця нумераторів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Маска номера",
+          "body": "Змініть маску: вона має містити рівно один лічильник {000000} і маркери дати {yy}, {yyyy}, {yyMM}, {yyMMdd}. Нижче одразу видно приклад наступного номера.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Маска номера. Змініть маску: вона має містити рівно один лічильник {000000} і маркери дати {yy}, {yyyy}, {yyMM}, {yyMMdd}. Нижче одразу видно приклад наступного номера.",
+          "anchor": {
+            "code": "lab.x.dt.num-mask",
+            "caption": "Поле маски",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"numerator-mask-input\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "input",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "numerator-mask-input"
+              },
+              "label": "Поле маски"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Зберегти маску",
+          "body": "Збережена маска діє для нових номерів. Хибний шаблон система відхилить із поясненням.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Зберегти маску. Збережена маска діє для нових номерів. Хибний шаблон система відхилить із поясненням.",
+          "anchor": {
+            "code": "lab.x.dt.num-save",
+            "caption": "Кнопка збереження маски",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"numerator-save-btn\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Зберегти",
+              "attrs": {
+                "data-guide-id": "numerator-save-btn"
+              },
+              "label": "Кнопка збереження маски"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Кольори статусів",
+          "body": "Кожному статусу замовлення й прапорцю результату можна задати колір у форматі #rrggbb; порожнє поле повертає колір теми.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Кольори статусів. Кожному статусу замовлення й прапорцю результату можна задати колір у форматі #rrggbb; порожнє поле повертає колір теми.",
+          "anchor": {
+            "code": "lab.x.dt.colors",
+            "caption": "Кольори статусів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"status-colors\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "status-colors"
+              },
+              "label": "Кольори статусів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Зберегти кольори",
+          "body": "Кольори зберігаються в налаштуваннях організації.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Зберегти кольори. Кольори зберігаються в налаштуваннях організації.",
+          "anchor": {
+            "code": "lab.x.dt.colors-save",
+            "caption": "Кнопка збереження кольорів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"status-colors-save\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "Зберегти кольори",
+              "attrs": {
+                "data-guide-id": "status-colors-save"
+              },
+              "label": "Кнопка збереження кольорів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        }
+      ]
+    },
+    {
+      "code": "lab.dicttools.table-export",
+      "folderCode": "dicttools",
+      "caption": "Експорт таблиці довідника в Excel або CSV",
+      "description": "Будь-яку таблицю довідника можна вивантажити в XLSX або CSV так, як її бачить користувач: видимі колонки, фільтр і сортування; числа йдуть числовими клітинками.",
+      "icon": "download",
+      "startRoute": "/laboratory/dictionaries/units",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "експорт",
+        "excel",
+        "csv",
+        "таблиця"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [
+        {
+          "name": "description",
+          "caption": "Що вирішує сценарій",
+          "kind": "fixed",
+          "defaultValue": "Вивантажити таблицю довідника для Excel",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Довідник",
+          "body": "Відкрийте довідник, наприклад «Одиниці виміру». Застосуйте пошук або фільтр «Тільки активні».",
+          "route": "/laboratory/dictionaries/units",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Довідник. Відкрийте довідник, наприклад «Одиниці виміру». Застосуйте пошук або фільтр «Тільки активні».",
+          "anchor": {
+            "code": "lab.x.dt.dict-table",
+            "caption": "Таблиця довідника",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"pathdict-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "pathdict-table"
+              },
+              "label": "Таблиця довідника"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Експорт таблиці",
+          "body": "Кнопка зі стрілкою вниз відкриває меню: «Excel (XLSX)» або «CSV (для Excel, «;»)». Файл містить рівно ті рядки й колонки, що на екрані.",
+          "route": "/laboratory/dictionaries/units",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Експорт таблиці. Кнопка зі стрілкою вниз відкриває меню: «Excel (XLSX)» або «CSV (для Excel, «;»)». Файл містить рівно ті рядки й колонки, що на екрані.",
+          "anchor": {
+            "code": "lab.x.dt.export",
+            "caption": "Кнопка експорту таблиці",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"table-export\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "table-export"
+              },
+              "label": "Кнопка експорту таблиці"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "code": "lab.dicttools.first-run",
+      "folderCode": "dicttools",
+      "caption": "Майстер першого запуску",
+      "description": "Три кроки для нової лабораторії: реквізити, довідники з системного шаблону, перше замовлення. Шаблон довантажує лише відсутні групи й не перезаписує зміни.",
+      "icon": "rocket_launch",
+      "startRoute": "/laboratory/dashboard",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "перший запуск",
+        "шаблон довідників",
+        "майстер"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [
+        {
+          "name": "description",
+          "caption": "Що вирішує сценарій",
+          "kind": "fixed",
+          "defaultValue": "Налаштувати нову лабораторію за три кроки",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Майстер на дашборді",
+          "body": "Поки в лабораторії немає першого замовлення, адміністратор бачить на дашборді картку «Майстер першого запуску» з трьома кроками.",
+          "route": "/laboratory/dashboard",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Майстер на дашборді. Поки в лабораторії немає першого замовлення, адміністратор бачить на дашборді картку «Майстер першого запуску» з трьома кроками.",
+          "anchor": {
+            "code": "lab.x.dt.firstrun",
+            "caption": "Картка майстра першого запуску",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"firstrun-wizard\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "firstrun-wizard"
+              },
+              "label": "Картка майстра першого запуску"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Завантажити шаблон",
+          "body": "Кнопка завантажує системний шаблон: біоматеріали, тару, методики, підрозділи, показники, профілі й норми. Повторне натискання нічого не дублює.",
+          "route": "/laboratory/dashboard",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Завантажити шаблон. Кнопка завантажує системний шаблон: біоматеріали, тару, методики, підрозділи, показники, профілі й норми. Повторне натискання нічого не дублює.",
+          "anchor": {
+            "code": "lab.x.dt.firstrun-copy",
+            "caption": "Кнопка завантаження шаблону",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"firstrun-copy\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "firstrun-copy"
+              },
+              "label": "Кнопка завантаження шаблону"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Перейти до кроку",
+          "body": "Для кроків «Реквізити» і «Перше замовлення» кнопка веде на відповідний екран.",
+          "route": "/laboratory/dashboard",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Перейти до кроку. Для кроків «Реквізити» і «Перше замовлення» кнопка веде на відповідний екран.",
+          "anchor": {
+            "code": "lab.x.dt.firstrun-link",
+            "caption": "Кнопка переходу до кроку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"firstrun-step-link\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "a",
+              "text": "",
+              "attrs": {
+                "data-guide-id": "firstrun-step-link"
+              },
+              "label": "Кнопка переходу до кроку"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        }
+      ]
+    }
+  ]
+}

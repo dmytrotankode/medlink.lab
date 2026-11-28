@@ -435,7 +435,10 @@
     "GuideSetItemsReplace": ["LAB_ADMIN"],
     "GuideAnchorUpdate": ["LAB_ADMIN"],
     "GuideAnchorReportAccept": ["LAB_ADMIN"],
-    "GuideMediaUpload": ["LAB_ADMIN"]
+    "GuideMediaUpload": ["LAB_ADMIN"],
+    "RecycleBinManage": ["LAB_ADMIN"],
+    "RecycleBinPurge": ["LAB_ADMIN"],
+    "FirstRunSetup": ["LAB_ADMIN"]
   },
   "userProfiles": [
     { "employeeId": "0e000000-0000-0000-0000-000000000001" },

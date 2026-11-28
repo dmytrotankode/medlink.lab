@@ -44,6 +44,10 @@ public static class ParserFactory
         ["TEXT_CLINTEC"] = () => new ClintecParser(),
         ["TEXT_TABULAR"] = () => new TabularParser(),
         ["TEXT_IRIS"] = () => new IrisParser(),
+        // FR-DIC-005: типи, яких бракувало в каталозі (UriSed, Erba EC90, HumaCombilyzer)
+        ["HL7_URISED"] = () => new Hl7UrisedParser(),
+        ["HL7_ERBAEC90"] = () => new Hl7ErbaEc90Parser(),
+        ["TEXT_COMBILYZER"] = () => new CombilyzerParser(),
     };
 
     /// <summary>Усі зареєстровані види парсерів.</summary>

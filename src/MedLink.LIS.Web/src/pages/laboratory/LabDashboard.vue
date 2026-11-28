@@ -7,6 +7,9 @@
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
+    <!-- Майстер першого запуску (FR-ADM-007): видно лише адміністратору, поки немає першого замовлення -->
+    <first-run-wizard />
+
     <!-- Лічильники -->
     <div class="row q-col-gutter-md q-mb-md">
       <div v-for="tile in tiles" :key="tile.key" class="col-6 col-sm-4 col-md-2">
@@ -180,6 +183,7 @@ import { mapState } from 'vuex';
 import apiMixin from '../../mixins/apiMixin';
 import { todayIso } from '../../utils/format';
 import { getOperationAccessLevel } from '../../services/securityService';
+import FirstRunWizard from '../../components/admin/FirstRunWizard.vue';
 
 function plural (n, forms) {
   const a = Math.abs(n) % 100; const b = a % 10;
@@ -205,6 +209,7 @@ const STAGE_LABELS = {
 export default {
   name: 'LabDashboard',
   mixins: [apiMixin],
+  components: { FirstRunWizard },
   data () {
     return {
       citoOrders: [],

@@ -797,7 +797,21 @@ const labApi = {
   plateRuns: kind => data(http.get('/plate-assays/runs', { params: clean({ kind }) })),
   plateRun: id => data(http.get(`/plate-assays/runs/${id}`)),
   plateImport: body => data(http.post('/plate-assays/runs', body)),
-  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`))
+  plateApply: id => data(http.post(`/plate-assays/runs/${id}/apply`)),
+
+  // ---------- Довідники-службові (пакет 3.9): кошик, експорт таблиць, нумератори й кольори, майстер першого запуску ----------
+  recycleKinds: () => data(http.get('/admin/recycle-bin/kinds')),
+  recycleBin: params => data(http.get('/admin/recycle-bin', { params: clean(params) })),
+  recycleRestore: (entity, id) => data(http.post(`/admin/recycle-bin/${entity}/${id}/restore`)),
+  recyclePurge: (entity, id) => data(http.delete(`/admin/recycle-bin/${entity}/${id}`)),
+  exportTable: body => http.post('/export/table', body, { responseType: 'blob' }).then(r => r.data),
+  numeratorsOverview: () => data(http.get('/settings/numerators/overview')),
+  numeratorMaskPreview: mask => data(http.get('/settings/numerators/preview', { params: { mask } })),
+  saveNumeratorMask: (code, mask) => data(http.put(`/settings/numerators/${code}`, { mask })),
+  statusColors: () => data(http.get('/settings/status-colors')),
+  saveStatusColors: colors => data(http.put('/settings/status-colors', { colors })),
+  firstRunStatus: () => data(http.get('/setup/first-run')),
+  firstRunCopyDictionaries: () => data(http.post('/setup/first-run/dictionaries'))
 };
 
 export default labApi;

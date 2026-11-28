@@ -67,7 +67,8 @@ export const ROUTE_OPERATIONS = {
   'lab-path-case': 'PathologyRead',
   'lab-path-archive': 'PathologyRead',
   'lab-path-analytics': 'PathologyJournalRead',
-  'lab-path-dictionaries': 'DictionaryEntryUpdate'
+  'lab-path-dictionaries': 'DictionaryEntryUpdate',
+  'lab-admin-tools': ['RecycleBinManage', 'NumeratorUpdate', 'LabSettingsUpdate'] // кошик, нумератори й кольори статусів (пакет 3.9)
 };
 
 export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];

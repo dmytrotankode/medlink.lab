@@ -150,6 +150,8 @@ builder.Services.AddScoped<MicrobiologyExtService>(); // WHONET, експерт�
 builder.Services.AddScoped<BacteriologyStatsService>(); // статистика бактеріологічних результатів (FR-TND-019)
 builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
 builder.Services.AddScoped<PlateAssayService>(); // ПЛР/ІФА: протоколи, серії, інтерпретація (FR-TL-031/032)
+builder.Services.AddScoped<DictionaryToolsService>(); // кошик, експорт таблиць, нумератори й кольори статусів (FR-TND-003/007/013)
+builder.Services.AddScoped<FirstRunService>(); // майстер першого запуску (FR-ADM-007)
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();

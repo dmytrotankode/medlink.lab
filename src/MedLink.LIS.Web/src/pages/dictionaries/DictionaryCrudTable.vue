@@ -5,6 +5,7 @@
       <div class="col-6 col-md-3"><q-toggle data-guide-id="dicttests-active" v-model="onlyActive" label="Тільки активні" color="primary" /></div>
       <div class="col-6 col-md-5 row justify-end q-gutter-xs">
         <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
+        <table-export-button :columns="columns" :rows="filtered" :title="'Довідник ' + (schema.title || name)" />
         <q-btn-dropdown outline dense color="grey-8" icon="download" label="Експорт" no-caps data-testid="dictExport">
           <q-list dense>
             <q-item clickable v-close-popup data-testid="dictExportCsv" @click="doExport('csv')"><q-item-section>Таблиця CSV (Excel)</q-item-section></q-item>
@@ -101,13 +102,14 @@
       </q-card>
     </q-dialog>
 
-    <confirm-dialog v-model="deleteOpen" title="Видалити запис" :message="`«${active && (active.name || active.fullName || active.code)}» буде деактивовано (soft delete). За наявності залежностей API поверне 409.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDelete" />
+    <confirm-dialog v-model="deleteOpen" title="Видалити запис" :message="`«${active && (active.name || active.fullName || active.code)}» буде переміщено в кошик (Адміністрування → Службові інструменти), звідки його можна відновити; якщо запис уже використовується — його лише деактивовано.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDelete" />
   </div>
 </template>
 
 <script>
 import apiMixin from '../../mixins/apiMixin';
 import DictionaryFormDialog from './DictionaryFormDialog.vue';
+import TableExportButton from '../../components/common/TableExportButton.vue';
 import { DICTIONARIES, columnLabel } from './dictionarySchemas';
 import { ANALYZER_CATEGORIES, roleLabels } from '../../utils/statuses';
 import { getOperationAccessLevel } from '../../services/securityService';
@@ -115,7 +117,7 @@ import { getOperationAccessLevel } from '../../services/securityService';
 export default {
   name: 'DictionaryCrudTable',
   mixins: [apiMixin],
-  components: { DictionaryFormDialog },
+  components: { DictionaryFormDialog, TableExportButton },
   props: { name: { type: String, required: true }, allowImport: { type: Boolean, default: true } },
   data () {
     return { items: [], search: '', onlyActive: true, onlyNoRole: false, formOpen: false, viewOpen: false, deleteOpen: false, importOpen: false, active: null, usedIn: [], importFile: null, importPreview: null, importing: false, importShowAll: false, importLimit: 5000, pagination: { rowsPerPage: 25, sortBy: 'code' } };

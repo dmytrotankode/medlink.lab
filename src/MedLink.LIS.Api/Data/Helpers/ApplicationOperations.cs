@@ -1274,6 +1274,15 @@ public static class ApplicationOperations
     [Display(Name = "Конструктор інструкцій: Завантажити медіа", Description = "Конструктор інструкцій: Завантажити медіа")]
     public static readonly string GuideMediaUpload = "Конструктор інструкцій: Завантажити медіа";
 
+    [Display(Name = "Кошик: перегляд і відновлення", Description = "Перегляд видалених записів довідників і відновлення з кошика з аудитом RESTORE (FR-TND-003)")]
+    public static readonly string RecycleBinManage = "Кошик: перегляд і відновлення";
+
+    [Display(Name = "Кошик: остаточне видалення", Description = "Остаточне видалення запису з кошика (FR-TND-003)")]
+    public static readonly string RecycleBinPurge = "Кошик: остаточне видалення";
+
+    [Display(Name = "Майстер першого запуску", Description = "Статус кроків першого запуску й завантаження системного шаблону довідників у порожню організацію (FR-ADM-007, FR-TEN-004)")]
+    public static readonly string FirstRunSetup = "Майстер першого запуску";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

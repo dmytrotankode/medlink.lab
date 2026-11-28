@@ -399,7 +399,7 @@ public sealed class SettingsService
         var row = await FillSequenceAsync(n);
         var before = new { n.Name, n.Mask, n.CurrentValue, n.ResetByPeriod };
         if (req.Name != null) n.Name = req.Name;
-        if (!string.IsNullOrWhiteSpace(req.Mask)) n.Mask = req.Mask;
+        if (!string.IsNullOrWhiteSpace(req.Mask)) { DictionaryToolsService.ValidateMask(req.Mask); n.Mask = req.Mask; }
         if (req.CurrentValue.HasValue)
         {
             if (row == null) _db.Sequences.Add(new TnSequence { Key = code, ScopeKey = n.PeriodKey!, Value = req.CurrentValue.Value });
