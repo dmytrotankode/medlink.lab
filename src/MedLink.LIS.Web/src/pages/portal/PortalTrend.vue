@@ -35,6 +35,7 @@
 import apiMixin from '../../mixins/apiMixin';
 import TrendChart from '../../components/charts/TrendChart.vue';
 import { formatPercent } from '../../utils/format';
+import { pointFlag } from '../../utils/trendFlag';
 
 export default {
   name: 'PortalTrend',
@@ -57,7 +58,7 @@ export default {
       const res = await this.callApi(() => this.$api.portalTrendView(this.patientId, this.code));
       this.view = res || { mode: 'NONE', showChart: false };
       // колір точки — за схемою ЛІС (зелений/жовтий/червоний), межі норми — застосовані до кожної точки
-      this.points = res === undefined ? [] : ((res.points || []).map(p => ({ ...p, flag: p.color === 'red' ? 'CRIT_HIGH' : p.color === 'yellow' ? 'HIGH' : p.flag }))).sort((a, b) => new Date(a.at) - new Date(b.at));
+      this.points = res === undefined ? [] : ((res.points || []).map(p => ({ ...p, flag: pointFlag(p) }))).sort((a, b) => new Date(a.at) - new Date(b.at));
     },
     changeTest () { this.$router.replace({ name: 'portal-trend', params: { patientId: this.patientId, testCode: this.code } }); }
   }

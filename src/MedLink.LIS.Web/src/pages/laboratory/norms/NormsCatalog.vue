@@ -17,8 +17,8 @@
       <q-tab-panel name="catalog" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-md row q-col-gutter-sm items-center">
           <div class="col-12 col-md-5"><q-input v-model="search" dense outlined clearable :placeholder="$tr('Пошук послуги за назвою, кодом або показником…')" data-testid="profileSearch"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
-          <div class="col-12 col-md-7 row justify-end q-gutter-xs">
-            <q-btn-toggle v-model="category" dense no-caps unelevated toggle-color="primary" color="white" text-color="grey-8" :options="[{ value: null, label: $tr('Всі ({0})', [profiles.length]) }, ...categories.map(c => ({ value: c, label: c }))]" />
+          <div class="col-12 col-md-7 row justify-end">
+            <q-select v-model="category" dense outlined emit-value map-options style="min-width: 260px; max-width: 100%" :label="$tr('Категорія')" data-testid="profileCategory" :options="[{ value: null, label: $tr('Всі ({0})', [profiles.length]) }, ...categories.map(c => ({ value: c, label: c }))]" />
           </div>
         </div>
         <div class="row q-col-gutter-md">

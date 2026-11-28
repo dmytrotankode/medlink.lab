@@ -5,6 +5,23 @@ import labApi from '../../services/labApiService';
 
 const TTL_MS = 5 * 60 * 1000;
 
+const MAX_PAGE_SIZE = 500; // верхня межа API (PagingQuery.SafePageSize)
+
+// Сервер за замовчуванням віддає лише 50 записів; довідники кешуються цілком, тому дочитуємо всі сторінки.
+async function loadAllPages (name, params) {
+  const first = await labApi.dictList(name, { pageSize: MAX_PAGE_SIZE, ...params });
+  if (!first || Array.isArray(first) || !Array.isArray(first.items)) return first;
+  const items = [...first.items];
+  const total = Number(first.total) || items.length;
+  const size = Number(first.pageSize) || MAX_PAGE_SIZE;
+  for (let page = (Number(first.page) || 1) + 1; items.length < total && (page - 1) * size < total; page++) {
+    const next = await labApi.dictList(name, { pageSize: MAX_PAGE_SIZE, ...params, page });
+    if (!next || !Array.isArray(next.items) || !next.items.length) break;
+    items.push(...next.items);
+  }
+  return items;
+}
+
 const state = {
   cache: {} // name -> { items, loadedAt }
 };
@@ -36,7 +53,7 @@ const actions = {
     const cached = s.cache[name];
     if (!force && cached && Date.now() - cached.loadedAt < TTL_MS) return cached.items;
     // Підрозділи лабораторії живуть окремим ресурсом /sections (FR-SEC-002: обов'язкові для показника).
-    const items = name === 'sections' ? await labApi.sections() : await labApi.dictList(name, params);
+    const items = name === 'sections' ? await labApi.sections() : await loadAllPages(name, params);
     commit('SET', { name, items });
     return s.cache[name].items;
   },
