@@ -136,4 +136,33 @@ public class PortalBoundsApiTests
         var tq = (await Json(await Admin.GetAsync($"{Lab}/portal/{o.PatientId}/trend/{text}"))).AsArray().Single()!.AsObject();
         foreach (var k in new[] { "refLow", "refHigh", "criticalLow", "criticalHigh" }) Assert.Null(tq[k]);
     }
+
+    [Fact]
+    public async Task Reopened_at_is_the_last_reopen_time_from_audit_null_without_reopen_and_the_same_in_list_and_detail()
+    {
+        var code = await NumericTest();
+        var o = await ReceivedOrder(_f, new[] { code });
+        var row = await Enter(_f, DemoDataSeeder.Technician, o, code, 50);
+        if (row["releasedAt"] == null) await Verify(o, code);
+        await Json(await Doctor.PostAsJsonAsync($"{Lab}/orders/{o.OrderId}/release", new { }));
+        var other = await ReceivedOrder(_f, new[] { code });   // інше замовлення без reopen
+
+        var clean = await Portal(o);
+        Assert.True(clean.AsObject().ContainsKey("reopenedAt"));
+        Assert.Null(clean["reopenedAt"]);
+        Assert.Equal("READY", S(clean["stage"]));
+
+        var before = DateTime.UtcNow.AddSeconds(-5);
+        await Json(await Doctor.PostAsJsonAsync($"{Lab}/orders/{o.OrderId}/reopen", new { reason = "Виправлення результату" }));
+
+        var detail = await Portal(o);
+        Assert.NotNull(detail["reopenedAt"]);
+        Assert.True(detail["reopenedAt"]!.GetValue<DateTime>().ToUniversalTime() >= before);
+        Assert.NotEqual("READY", S(detail["stage"]));
+
+        var list = (await Json(await Admin.GetAsync($"{Lab}/portal/{o.PatientId}/orders"))).AsArray();
+        var item = list.Single(x => S(x!["id"]) == o.OrderId)!;
+        Assert.Equal(detail["reopenedAt"]!.GetValue<DateTime>(), item["reopenedAt"]!.GetValue<DateTime>());
+        Assert.Null((await Portal(other))["reopenedAt"]);
+    }
 }

@@ -14,7 +14,7 @@ public static class PatientPortalStages
 }
 
 /// <summary>Дані з БД для одного замовлення: версії бланка та тести з критичним сповіщенням.</summary>
-public sealed record PortalOrderExtras(int? ReportVersion, DateTime? CorrectedAt, int CorrectionCount, bool HasCritical);
+public sealed record PortalOrderExtras(int? ReportVersion, DateTime? CorrectedAt, int CorrectionCount, bool HasCritical, DateTime? ReopenedAt = null);
 
 public static class PatientPortalProjection
 {
@@ -54,6 +54,9 @@ public static class PatientPortalProjection
         var archive = await db.ReportArchive.AsNoTracking().Where(a => ids.Contains(a.OrderId) && a.RecordState != RecordStates.Deleted)
             .Select(a => new { a.OrderId, a.VersionNo, a.Kind, a.CreatedOn }).ToListAsync();
         var alerts = await db.CriticalAlerts.AsNoTracking().Where(c => ids.Contains(c.OrderId)).Select(c => new { c.OrderId, c.OrderTestId }).ToListAsync();
+        // reopenedAt — час останнього REOPEN замовлення з журналу аудиту (історія, не обнуляється після повторної видачі); один запит на сторінку
+        var reopens = await db.AuditLog.AsNoTracking().Where(a => a.Entity == "lab_order" && a.Action == "REOPEN" && a.EntityId != null && ids.Contains(a.EntityId))
+            .GroupBy(a => a.EntityId!).Select(g => new { Id = g.Key, At = g.Max(a => a.At) }).ToDictionaryAsync(g => g.Id, g => g.At);
         var result = new Dictionary<string, PortalOrderExtras>();
         foreach (var o in orders)
         {
@@ -64,7 +67,7 @@ public static class PatientPortalProjection
             // критичне — лише прапорець за наявними сповіщеннями; тести анульовані, відхилені й конфіденційні не враховуються
             var visible = o.Tests.Where(t => t.Status != OrderTestStatuses.Rejected && !ConfidentialPolicy.IsConfidential(t, o)).Select(t => t.Id).ToHashSet();
             var hasCritical = alerts.Any(a => a.OrderId == o.Id && visible.Contains(a.OrderTestId));
-            result[o.Id] = new PortalOrderExtras(version, amended.Count == 0 ? null : amended.Max(a => a.CreatedOn), amended.Count, hasCritical);
+            result[o.Id] = new PortalOrderExtras(version, amended.Count == 0 ? null : amended.Max(a => a.CreatedOn), amended.Count, hasCritical, reopens.TryGetValue(o.Id, out var ro) ? ro : null);
         }
         return result;
     }
@@ -81,6 +84,7 @@ public static class PatientPortalProjection
         node["hasCritical"] = x?.HasCritical ?? false;
         node["reportVersion"] = x?.ReportVersion;
         node["correctedAt"] = Node(x?.CorrectedAt);
+        node["reopenedAt"] = Node(x?.ReopenedAt);
         node["correctionCount"] = x?.CorrectionCount ?? 0;
         // анульовані показники — без значень; конфіденційні не показуються
         node["annulledTests"] = new JsonArray(order.Tests.Where(t => t.Status == OrderTestStatuses.Rejected && t.Result?.AnnulledAt != null && !ConfidentialPolicy.IsConfidential(t, order))

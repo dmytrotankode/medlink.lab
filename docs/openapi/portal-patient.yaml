@@ -644,6 +644,14 @@ components:
           format: date-time
           nullable: true
           description: 'Час останньої виправленої версії (AMENDED)'
+        reopenedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            Час останнього повернення замовлення в роботу (REOPEN): максимум At із lab_audit_log (entity=lab_order, action=REOPEN).
+            Історія: після повторної видачі (stage знову READY) поле зберігається, не обнуляється. null, якщо reopen не було.
+            Ознака "зараз у reopen" = reopenedAt != null і stage != READY. Міграції немає.
         correctionCount:
           type: integer
           description: 'Кількість виправлених версій (AMENDED)'
@@ -656,7 +664,8 @@ components:
           nullable: true
           description: |
             Шлях до report.pdf від кореня API (з PathBase). Містить ?access= із запиту, якщо код був у запиті.
-            null, доки немає жодного відкритого показника.
+            null, доки немає жодного відкритого показника. READY без reportUrl можливий лише в рідкісному випадку (немає жодного
+            не відхиленого тесту з ReleasedAt), тому reportUrl не є маркером READY: орієнтуйтеся на stage.
     Stage:
       type: string
       enum: [ORDERED, COLLECTED, IN_PROGRESS, PARTIAL, READY, CANCELLED, REJECTED]
