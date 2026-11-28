@@ -4,7 +4,7 @@
 коннектора (`src/MedLink.LabConnector`) та фронтенду (`src/MedLink.LIS.Web`). Усі команди
 працюють строго за ним. Зміни контракту вносяться лише сюди.
 
-> **Лінія `fb-integration` (28.11.2026).** Розд. 0–16 описують `claude/rb-wave-merge`; для `fb-integration` чинний розд. 17 цього файлу: права `lab.*` → ключі `ApplicationOperations`, міграції `0029`–`0040`, ендпоїнти, яких немає, і нові таблиці.
+> **Лінія `fb-integration` (28.11.2026).** Розд. 0–16 описують `claude/rb-wave-merge`; для `fb-integration` чинний розд. 17 цього файлу: права `lab.*` → ключі `ApplicationOperations`, міграції `0029`–`0041`, ендпоїнти, яких немає, і нові таблиці; застосунок пацієнта (PIS), етап B — п. 17.8.
 
 ## 0. Загальні угоди
 
@@ -1215,7 +1215,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 ---
 
 <a id="fb-integration"></a>
-## 17. Лінія `fb-integration` (28.11.2026): що з контракту реалізовано, нові ендпоїнти, міграції `0029`–`0040`
+## 17. Лінія `fb-integration` (28.11.2026): що з контракту реалізовано, нові ендпоїнти, міграції `0029`–`0041`
 
 Цей розділ — нормативний для гілки `fb-integration` (репозиторій `LABA_FB_INT`, HEAD `f0f3410`); у разі розбіжності з розд. 0–16 чинний він. Розд. 0–16 описують лінію `claude/rb-wave-merge`. Усі зміни контракту — лише тут. Скріншоти — TODO.
 
@@ -1612,3 +1612,41 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 ### 17.7. Конфігурація пакетів
 
 Ключі, типові значення й що вмикає кожен — `ТЗ_ЛІС_MedLink_v4.md`, п. 42.6. Міст MedLink (`Lab:MedLink:Enabled`) типово вимкнено; `Monitoring:MetricsToken` порожній — `GET /metrics` повертає 404.
+
+### 17.8. Застосунок пацієнта (PIS), етап B: ключ інтеграції, прив'язка профілів, посилання на PDF, RESULT_CORRECTED (міграція `0041_patient_app`)
+
+Узгоджено з PIS (MedOne): PIS опитує `GET /portal/{patientId}/orders` (`updatedSince`, `envelope=1`), критичність — лише `hasCritical`; повернення замовлення в роботу (`/orders/{id}/reopen`) **відкликає** результати від пацієнта (рішення власника: `ReleasedAt` тестів скидається, повторна видача відкриває їх знову). Усе нижче — лише додавання; наявні клієнти й формати не змінюються. OpenAPI-фрагмент: `docs/openapi/portal-patient.yaml`.
+
+**Ключ інтеграції `PATIENT_APP`** — рядок `lab_partner_access` з `kind=PATIENT_APP` (формат `mla_…`, 256 біт). У БД лише SHA-256 і останні 4 символи; ключ показується один раз у відповіді на створення. `subject_id` ключа — ідентифікатор інтеграції, спільний для всіх ключів після ротації (до нього прив'язані профілі). Ключ не відкриває `/partner/*` (403 `PARTNER_KEY_INVALID`) і не потрапляє в `GET /partner-keys`. Заголовок — `X-MedLink-Patient-App-Key`. Без ключа — 401 `PATIENT_APP_KEY_REQUIRED`; невідомий, відкликаний або прострочений — 403 `PATIENT_APP_KEY_INVALID`.
+
+| Метод і шлях | Призначення | Право (`ApplicationOperations`) |
+|---|---|---|
+| `GET /patient-app-keys` | Ключі `{id, integrationId, name, keyHint, createdOn, expiresAt, revokedAt, lastUsedAt, state, linkedProfiles}` без самого ключа | `PatientAppKeysRead` (LAB_ADMIN) |
+| `POST /patient-app-keys` `{name, days?}` | Видати ключ (1–730 діб, типово 365) → 201 `{id, integrationId, name, expiresAt, keyHint, key}` | `PatientAppKeyIssue` (LAB_ADMIN) |
+| `POST /patient-app-keys/{id}/rotate` `{graceHours?, days?}` | Ротація: новий ключ тієї ж інтеграції (прив'язки зберігаються); старий діє ще `graceHours` (0–168, типово 24; `0` — відкликається одразу); відкликаний/прострочений → 409 `KEY_NOT_ACTIVE` | `PatientAppKeyIssue` |
+| `POST /patient-app-keys/{id}/revoke` | Відкликати ключ | `PatientAppKeyRevoke` (LAB_ADMIN) |
+| `GET /patient-app-links?includeRevoked` | Прив'язки `{id, integrationId, externalProfileId, patientId, matchedBy, consentConfirmed, consentAt, linkedAt, revokedAt}` (без ПІБ) | `PatientAppLinkManage` (LAB_ADMIN, REGISTRAR) |
+| `GET /patient-app-links/requests?status` | Черга ручного підтвердження `{id, integrationId, externalProfileId, reason: AMBIGUOUS або EXPLICIT_PATIENT, innMasked, birthDate, candidatePatientIds[], requestedPatientId, status: PENDING, APPROVED або REJECTED, …}`; ІПН лише маскований | `PatientAppLinkManage` |
+| `POST /patient-app-links/requests/{id}/resolve` `{patientId, note?}` | Реєстратор підтверджує картку (`matchedBy=REGISTRAR`): прив'язка створюється одразу; закритий запит → 409 `REQUEST_CLOSED`; профіль уже прив'язаний до іншого → 409 `PATIENT_LINK_EXISTS` | `PatientAppLinkManage` |
+| `POST /patient-app-links/requests/{id}/reject` `{note?}` | Відхилити запит | `PatientAppLinkManage` |
+| `POST /patient-app-links/{id}/revoke` | Відкликати прив'язку (співробітник) | `PatientAppLinkManage` |
+
+**Служба шлюзу `/integration/patient-app/*`** (анонімні маршрути зі списку `PublicAccess`, автентифікація ключем; усі виклики — в `lab_audit_log` з `user_id = patient-app:{id ключа}`, дія `PATIENT_APP_CALL` або `PATIENT_APP_DENIED`, шлях без query, без ПІБ і значень):
+
+| Метод і шлях | Призначення |
+|---|---|
+| `POST /integration/patient-app/link` `{externalProfileId, inn + birthDate або patientId, consentConfirmed: true}` | Прив'язка профілю застосунку до пацієнта. Збіг — **лише** за парою ІПН + дата народження: однозначний → 201 `{linkId, externalProfileId, patientId, matchedBy:"INN_BIRTHDATE", linkedAt, consentConfirmed}` (повтор — 200); немає збігу → 404 `PATIENT_NOT_FOUND`; кілька карток → 409 `PATIENT_LINK_AMBIGUOUS` + `requestId`, запит іде в чергу реєстратора. За ПІБ збігу немає взагалі. Явний `patientId` без ІПН+дати → 409 `PATIENT_LINK_CONFIRMATION_REQUIRED` + запит у чергу (прив'язку створює лише реєстратор через `…/resolve`). Якщо передано і пару, і `patientId` — діє пара. Без `consentConfirmed=true` → 400. Профіль уже прив'язано до іншого пацієнта → 409 `PATIENT_LINK_EXISTS`. Ліміт спроб — `Lab:PatientApp:LinkAttemptsPerHour` (60) на ключ, далі 429 `PATIENT_APP_LINK_THROTTLED` |
+| `GET /integration/patient-app/resolve?externalProfileId=` | `{linkId, externalProfileId, patientId, matchedBy, linkedAt, consentConfirmed}` або 404 `PATIENT_LINK_NOT_FOUND`. Для злитих дублікатів повертається основна картка (при злитті прив'язки переносяться на основну картку) |
+| `DELETE /integration/patient-app/link?externalProfileId=` | Відкликання прив'язки застосунком (`revokedAt`); повторна прив'язка (з новою згодою) відновлює її |
+| `GET /integration/patient-app/orders/{id}/report-link?version=N` | `{url, expiresAt, version}`: підписане посилання на PDF (TTL `Lab:PatientApp:ReportLinkTtlSeconds`, типово 300 с, межі 30–3600; абсолютна адреса — з `Lab:PatientApp:PublicApiBaseUrl` або з запиту). Замовлення — лише прив'язаного пацієнта (чужого — 403 `PATIENT_APP_NOT_LINKED`, відсутнього — 404); `version` — збережена версія архіву (немає — 404), без неї — поточний бланк (немає відкритих показників — 409) |
+| `GET /integration/patient-app/orders/{id}/report.pdf?p&k&v&exp&sig` | Без заголовка ключа: HMAC-SHA256 над `інтеграція, ключ, пацієнт, замовлення, версія, exp` із секретом `Lab:VerifySecret` + хеш ключа. Недійсний або прострочений підпис, відкликаний чи замінений ключ, відкликана прив'язка → 403 `PATIENT_APP_LINK_INVALID`. Віддає той самий бланк і заголовки (`X-Report-Version`, `X-MedLink-Content-Hash`), що й `/portal/{pid}/orders/{id}/report.pdf`; `Cache-Control: private, no-store` |
+
+**Читання кабінету ключем:** `GET /portal/{patientId}/…` із `X-MedLink-Patient-App-Key` (замість коду доступу) дозволено лише для пацієнтів з активною прив'язкою цього ключа (з урахуванням злиття карток); інакше 403 `PATIENT_APP_NOT_LINKED` (так само для неіснуючого пацієнта — без підказки про існування). Замовлення чужого пацієнта під прив'язаним id — 404.
+
+**Сповіщення й події про виправлення.** При випуску нової версії бланка (`AMENDED`, версія 2 і далі: анулювання, зміна прапорця, інтерпретація, ручна архівація) один раз на факт створюється:
+- сповіщення пацієнту: шаблон `RESULT_CORRECTED` («Результати оновлено», посилання на `/portal/{pid}/orders/{id}`, **без значень**), ключ ідемпотентності `result-corrected:{orderId}:{version}`, debounce 10 хв на замовлення, канал і умови згоди як у `RESULT_READY` (`SubscribedToNotifications`; без згоди — `SKIPPED/NO_CONSENT`); не створюється для анонімних замовлень і замовлень із конфіденційними показниками; запис — у `lab_patient_notification`;
+- подія вебхука МІС `RESULT_CORRECTED` (`{orderNumber, reportVersion, correctedAt, reason}`, без значень) — лише за `Lab:MedLink:Enabled=true` і для замовлень з `mis_referral_id`; доставка за наявним механізмом `MisDelivery` (HMAC).
+
+**Таблиці (міграція `0041_patient_app`, адитивна, RLS за `tenant_id`):** `lab_patient_app_link` (integration_id, external_profile, patient_id, matched_by, consent_confirmed, consent_at, revoked_at, revoked_by_id; унікальність `tenant_id + integration_id + external_profile`) і `lab_patient_app_link_request` (integration_id, external_profile, reason, inn_masked, birth_date, candidate_patient_ids, requested_patient_id, consent_confirmed, status, resolved_patient_id, resolved_by_id, resolved_at, resolution_note). Нових колонок у наявних таблицях немає. Права: `PatientAppKeysRead`, `PatientAppKeyIssue`, `PatientAppKeyRevoke`, `PatientAppLinkManage` (коди `patient_app.keys_read`, `patient_app.key_issue`, `patient_app.key_revoke`, `patient_app.link_manage`).
+
+**Безпека:** ключ — секрет (лише хеш у БД, показується один раз); прив'язка вимагає згоди й збігу за ІПН+датою або підтвердження реєстратора; ІПН у черзі лише маскований; посилання на PDF короткоживуче, підписане, прив'язане до ключа, пацієнта, замовлення й версії та втрачає чинність при відкликанні прив'язки чи ключа; кожен виклик ключа й кожна відмова — в аудиті; ліміт спроб прив'язки на ключ.

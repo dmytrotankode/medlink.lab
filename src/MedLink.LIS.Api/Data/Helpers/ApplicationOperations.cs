@@ -1103,6 +1103,18 @@ public static class ApplicationOperations
     [Display(Name = "Кабінет пацієнта: Видати посилання", Description = "Кабінет пацієнта: Видати посилання")]
     public static readonly string PortalLinkIssue = "Кабінет пацієнта: Видати посилання";
 
+    [Display(Name = "Перегляд ключів застосунку пацієнта", Description = "Перегляд ключів застосунку пацієнта")]
+    public static readonly string PatientAppKeysRead = "Перегляд ключів застосунку пацієнта";
+
+    [Display(Name = "Ключ застосунку пацієнта: Видати або замінити", Description = "Ключ застосунку пацієнта: Видати або замінити")]
+    public static readonly string PatientAppKeyIssue = "Ключ застосунку пацієнта: Видати або замінити";
+
+    [Display(Name = "Ключ застосунку пацієнта: Відкликати", Description = "Ключ застосунку пацієнта: Відкликати")]
+    public static readonly string PatientAppKeyRevoke = "Ключ застосунку пацієнта: Відкликати";
+
+    [Display(Name = "Застосунок пацієнта: Керувати прив'язками профілів", Description = "Застосунок пацієнта: Керувати прив'язками профілів")]
+    public static readonly string PatientAppLinkManage = "Застосунок пацієнта: Керувати прив'язками профілів";
+
     [Display(Name = "Перегляд патоморфології: прийом, журнал, справа, архів, форма 014/о", Description = "Перегляд патоморфології: прийом, журнал, справа, архів, форма 014/о")]
     public static readonly string PathologyRead = "Перегляд патоморфології: прийом, журнал, справа, архів, форма 014/о";
 

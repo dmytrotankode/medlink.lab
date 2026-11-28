@@ -106,6 +106,7 @@ public sealed class PartnerPortalService
     {
         var q = _db.PartnerAccesses.AsNoTracking().Where(a => a.RecordState != RecordStates.Deleted);
         if (!string.IsNullOrWhiteSpace(kind)) { var k = kind.Trim().ToUpperInvariant(); q = q.Where(a => a.Kind == k); }
+        else q = q.Where(a => a.Kind != PartnerKinds.PatientApp);   // ключі застосунку пацієнта — окремий розділ (/patient-app-keys)
         var now = DateTime.UtcNow;
         return (await q.OrderByDescending(a => a.CreatedOn).ToListAsync()).Select(a => (object)new
         {
@@ -131,7 +132,7 @@ public sealed class PartnerPortalService
         var hash = Hash(key);
         var a = await _db.PartnerAccesses.FirstOrDefaultAsync(x => x.KeyHash == hash && x.RecordState != RecordStates.Deleted);
         var now = DateTime.UtcNow;
-        if (a == null || a.RevokedAt != null || a.ExpiresAt <= now) throw KeyInvalid();
+        if (a == null || a.RevokedAt != null || a.ExpiresAt <= now || a.Kind == PartnerKinds.PatientApp) throw KeyInvalid();
         await EnsureModuleAsync(a.Kind);
         if (a.LastUsedAt == null || (now - a.LastUsedAt.Value).TotalMinutes >= 1)
         {

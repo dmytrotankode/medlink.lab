@@ -69,6 +69,8 @@ public static class MisEvents
         ResultPreliminary = "RESULT_PRELIMINARY", ResultFinal = "RESULT_FINAL", Addendum = "ADDENDUM",
         /// <summary>Анульовано виданий результат (FR-GAP-011): МІС/ЕМК має позначити його недійсним.</summary>
         ResultAnnulled = "RESULT_ANNULLED",
+        /// <summary>Випущено виправлену версію бланка (AMENDED): МІС/застосунок має оновити результат; значення в події не передаються.</summary>
+        ResultCorrected = "RESULT_CORRECTED",
         /// <summary>Вхідна подія: відповідь лікаря-направника на запит уточнення (FR-PAT-002); у МІС не надсилається.</summary>
         QueryAnswer = "QUERY_ANSWER",
         /// <summary>Перехідний період SMED-8714: візит у кабінеті «Патологоанатомічне відділення» SimplexMED (FR-PAT-009).</summary>
@@ -78,7 +80,7 @@ public static class MisEvents
     {
         Received => "Прийнято в роботу", Collected => "Матеріал отримано", ResultReady => "Результат готовий", Completed => "Направлення виконано", Cancelled => "Скасовано",
         CriticalResult => "Критичний результат", ItemIndicatorsChanged => "Змінено показники", CatalogChanged => "Змінено каталог", Rejected => "Відхилено", Query => "Запит лікаря",
-        StageChanged => "Змінено етап", AdditionalStudyOrdered => "Призначено додаткове дослідження", ResultPreliminary => "Попередній результат", ResultFinal => "Остаточний результат", Addendum => "Доповнення", ResultAnnulled => "Результат анульовано",
+        StageChanged => "Змінено етап", AdditionalStudyOrdered => "Призначено додаткове дослідження", ResultPreliminary => "Попередній результат", ResultFinal => "Остаточний результат", Addendum => "Доповнення", ResultAnnulled => "Результат анульовано", ResultCorrected => "Результати виправлено",
         QueryAnswer => "Відповідь направника", SimplexVisit => "Візит у кабінеті SimplexMED", _ => e
     };
 }

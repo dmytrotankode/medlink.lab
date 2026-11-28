@@ -239,14 +239,20 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         // Довідники-службові (пакет 3.9): кошик, експорт таблиць, нумератори й кольори статусів, майстер першого запуску.
         "GET api/v1/lab/admin/recycle-bin/kinds", "GET api/v1/lab/admin/recycle-bin", "POST api/v1/lab/admin/recycle-bin/{entity}/{id}/restore", "DELETE api/v1/lab/admin/recycle-bin/{entity}/{id}",
         "POST api/v1/lab/export/table", "GET api/v1/lab/settings/numerators/overview", "GET api/v1/lab/settings/numerators/preview", "GET api/v1/lab/settings/status-colors", "PUT api/v1/lab/settings/status-colors",
-        "GET api/v1/lab/setup/first-run", "POST api/v1/lab/setup/first-run/dictionaries"
+        "GET api/v1/lab/setup/first-run", "POST api/v1/lab/setup/first-run/dictionaries",
+        // Застосунок пацієнта (етап B): ключі й черга прив'язок (персонал), служба шлюзу (ключ), PDF за підписаним посиланням.
+        "GET api/v1/lab/patient-app-keys", "POST api/v1/lab/patient-app-keys", "POST api/v1/lab/patient-app-keys/{id}/rotate", "POST api/v1/lab/patient-app-keys/{id}/revoke",
+        "GET api/v1/lab/patient-app-links", "GET api/v1/lab/patient-app-links/requests", "POST api/v1/lab/patient-app-links/requests/{id}/resolve", "POST api/v1/lab/patient-app-links/requests/{id}/reject", "POST api/v1/lab/patient-app-links/{id}/revoke",
+        "POST api/v1/lab/integration/patient-app/link", "GET api/v1/lab/integration/patient-app/resolve", "DELETE api/v1/lab/integration/patient-app/link",
+        "GET api/v1/lab/integration/patient-app/orders/{id}/report-link", "GET api/v1/lab/integration/patient-app/orders/{id}/report.pdf"
     };
 
     private static readonly HashSet<string> PublicTokenEndpoints = new()
     {
         "GET verify/{token}", "GET api/v1/lab/verify/{token}", "POST api/v1/lab/connector/register",
         "GET api/v1/lab/queue/public/{tenantId:guid}/services", "POST api/v1/lab/queue/public/{tenantId:guid}/tickets", "POST api/v1/lab/queue/public/{tenantId:guid}/check-in", "GET api/v1/lab/queue/public/{tenantId:guid}/board",
-        "GET api/v1/lab/queue/public/{tenantId:guid}/rooms/{id}", "GET api/v1/lab/queue/public/tickets/{accessCode}", "POST api/support-bots/{channel}/{tenantId}"
+        "GET api/v1/lab/queue/public/{tenantId:guid}/rooms/{id}", "GET api/v1/lab/queue/public/tickets/{accessCode}", "POST api/support-bots/{channel}/{tenantId}",
+        "GET api/v1/lab/integration/patient-app/orders/{id}/report.pdf"
     };
 
     private static readonly Dictionary<string, string> ParameterSources = new()
@@ -408,7 +414,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["queue/tickets/{id}"] = "SELECT id FROM lab_queue_ticket WHERE tenant_id = @a",
         ["public/{tenantId:guid}"] = "SELECT id::text FROM tn_tenant WHERE id = @a",
         ["tickets/{accessCode}"] = "SELECT access_code FROM lab_queue_ticket WHERE tenant_id = @a",
-        ["partner-keys/{id}"] = "SELECT id FROM lab_partner_access WHERE tenant_id = @a",
+        ["partner-keys/{id}"] = "SELECT id FROM lab_partner_access WHERE tenant_id = @a AND kind <> 'PATIENT_APP'",
+        ["patient-app-keys/{id}"] = "SELECT id FROM lab_partner_access WHERE tenant_id = @a AND kind = 'PATIENT_APP'",
+        ["patient-app-links/requests/{id}"] = "SELECT id FROM lab_patient_app_link_request WHERE tenant_id = @a",
+        ["patient-app-links/{id}"] = "SELECT id FROM lab_patient_app_link WHERE tenant_id = @a",
+        ["patient-app/orders/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a",
         ["portal-links/{patientId}"] = "SELECT patient_id FROM lab_order WHERE tenant_id = @a",
         ["incoming/{id}"] = "SELECT order_id FROM lab_path_referral WHERE tenant_id = @a",
         ["pathology/cases/{id}"] = "SELECT order_id FROM lab_path_referral WHERE tenant_id = @a",
@@ -744,6 +754,13 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             }
             if (!await db.PartnerAccesses.AnyAsync())
                 db.PartnerAccesses.Add(new LabPartnerAccess { Kind = "DOCTOR", SubjectId = DemoDataSeeder.Doctor, SubjectName = "Ізоляція, лікар порталу", KeyHash = new string('a', 64), KeyHint = "ISOA", ExpiresAt = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
+            if (!await db.PatientAppLinks.AnyAsync())
+            {
+                var appIntegration = Guid.NewGuid().ToString();
+                db.PartnerAccesses.Add(new LabPartnerAccess { Kind = PartnerKinds.PatientApp, SubjectId = appIntegration, SubjectName = "Ізоляція, шлюз застосунку пацієнта", KeyHash = new string('b', 64), KeyHint = "ISOB", ExpiresAt = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
+                db.PatientAppLinks.Add(new LabPatientAppLink { IntegrationId = appIntegration, ExternalProfile = "iso-profile-1", PatientId = orderTest.Order!.PatientId, ConsentConfirmed = true, ConsentAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
+                db.PatientAppLinkRequests.Add(new LabPatientAppLinkRequest { IntegrationId = appIntegration, ExternalProfile = "iso-profile-2", InnMasked = "******4321", CandidatePatientIds = "[]" });
+            }
             if (!await db.PathBlocks.AnyAsync(b => b.Barcode == "PB90000001"))
             {
                 var pathOrder = new LabOrder { OrderNumber = "ISO-PATH-0001", PatientId = orderTest.Order!.PatientId, LabDepartment = LabDepartments.Pathology, PathologyKind = PathKinds.Biopsy, MisReferralId = "0c290000-0000-4000-8000-000000000001", ReferralType = ReferralTypes.Internal };
@@ -935,6 +952,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         var connectorB = await ConnectorOfAsync(adminB);
         Assert.True((await adminB.PutAsJsonAsync($"/{Lab}settings/lab", new { modules = new Dictionary<string, bool> { ["finance"] = true, ["preanalytics"] = true, ["queue"] = true, ["clinicPortal"] = true } })).IsSuccessStatusCode);
         var partnerB = await ClinicPartnerOfAsync(adminB, tenantB.TenantId);
+        var patientAppB = _f.CreateClient();
+        patientAppB.DefaultRequestHeaders.Add("X-MedLink-Patient-App-Key", JsonNode.Parse(await (await adminB.PostAsJsonAsync("/api/v1/lab/patient-app-keys", new { name = "Шлюз ізоляції Б" })).Content.ReadAsStringAsync())!["key"]!.GetValue<string>());
         var anonymous = _f.CreateClient();
 
         await using var connection = await OwnerAsync();
@@ -949,7 +968,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         foreach (var call in calls)
         {
             var template = call.Endpoint.Split(' ')[1];
-            var client = PublicTokenEndpoints.Contains(call.Endpoint) ? anonymous : template.StartsWith(Lab + "connector/") ? connectorB : template.StartsWith(Lab + "partner/") ? partnerB : adminB;
+            var client = PublicTokenEndpoints.Contains(call.Endpoint) ? anonymous : template.StartsWith(Lab + "connector/") ? connectorB : template.StartsWith(Lab + "partner/") ? partnerB : template.StartsWith(Lab + "integration/patient-app/") ? patientAppB : adminB;
             var a = await SendAsync(client, call.Method, call.UrlA);
             var leaked = markers.Where(m => !call.Sent.Contains(m) && a.Body.Contains(m, StringComparison.Ordinal)).Take(3).ToList();
             if (leaked.Count > 0) failures.Add($"{call.Endpoint}: response contains tenant A data ({string.Join(", ", leaked)})");

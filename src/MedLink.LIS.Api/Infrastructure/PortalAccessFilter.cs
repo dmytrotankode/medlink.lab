@@ -2,6 +2,7 @@ using Core.Security;
 using Core.Services;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Filters;
+using MedLink.LIS.Api.Services;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,12 @@ public sealed class PortalAccessFilter : IAsyncActionFilter
     {
         var http = context.HttpContext;
         var ct = http.RequestAborted;
+        var appKey = http.Request.Headers[PatientAppService.Header].FirstOrDefault()?.Trim();
+        if (!string.IsNullOrEmpty(appKey))
+        {
+            await AppKeyAsync(context, next, appKey);
+            return;
+        }
         var token = PortalAccess.FromRequest(http.Request);
         if (http.User?.Identity?.IsAuthenticated == true)
         {
@@ -57,5 +64,29 @@ public sealed class PortalAccessFilter : IAsyncActionFilter
             .Select(p => p.TenantId)
             .FirstOrDefaultAsync(ct), ct) ?? throw NotFoundException.For("Пацієнт", patientId);
         await _db.RunAsTenantAsync(tenantId, async () => { await next(); }, ct);
+    }
+
+    /// <summary>Читання кабінету службовим ключем застосунку пацієнта: лише прив'язані пацієнти; кожен виклик (і відмова) — в аудиті з id ключа.</summary>
+    private async Task AppKeyAsync(ActionExecutingContext context, ActionExecutionDelegate next, string key)
+    {
+        var http = context.HttpContext;
+        var ct = http.RequestAborted;
+        var tenantId = await PatientAppAccess.TenantOfKeyAsync(_db, key, ct) ?? throw PatientAppService.KeyInvalid();
+        var patientId = context.RouteData.Values[PatientRouteValue]?.ToString() ?? "";
+        var svc = http.RequestServices.GetRequiredService<PatientAppService>();
+        await _db.RunAsTenantAsync(tenantId, async () =>
+        {
+            var access = await svc.AuthenticateAsync(key);
+            var path = http.Request.Path.Value ?? "";
+            if (!Guid.TryParse(patientId, out _) || await svc.LinkedPatientAsync(access, patientId) == null)
+            {
+                await svc.AuditCallAsync(access, PatientAppService.ActionDenied, http.Request.Method, path, Guid.TryParse(patientId, out _) ? patientId : null, "Пацієнта не прив'язано до ключа");
+                var e = PatientAppService.NotLinked();
+                context.Result = PatientAppAccess.Problem(http, e.StatusCode, e.Title, e.Message, e.Code);
+                return;
+            }
+            await svc.AuditCallAsync(access, PatientAppService.ActionCall, http.Request.Method, path, patientId);
+            await next();
+        }, ct);
     }
 }

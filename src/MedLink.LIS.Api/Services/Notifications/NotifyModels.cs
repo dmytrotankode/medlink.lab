@@ -49,6 +49,8 @@ public static class NotifyRecipients
 public static class NotifyTemplates
 {
     public const string ResultReady = "RESULT_READY", ResultPartial = "RESULT_PARTIAL";
+    /// <summary>Лабораторія випустила виправлену версію бланка (AMENDED): пацієнту — без значень, лише «результати оновлено» і посилання на кабінет.</summary>
+    public const string ResultCorrected = "RESULT_CORRECTED";
     public const string CriticalResult = "CRITICAL_RESULT", CriticalEscalation = "CRITICAL_ESCALATION";
     /// <summary>CITO-замовлення КДЛ не видано у строк SLA (CitoSlaEngine) — завідувачу.</summary>
     public const string CitoSlaBreach = "CITO_SLA_BREACH";
@@ -59,7 +61,7 @@ public static class NotifyTemplates
 
     public static string Label(string? code) => code switch
     {
-        ResultReady => "Усі результати готові", ResultPartial => "Частина результатів готова",
+        ResultReady => "Усі результати готові", ResultPartial => "Частина результатів готова", ResultCorrected => "Результати виправлено",
         CriticalResult => "Критичний результат (лікарю)", CriticalEscalation => "Ескалація критичного результату", CitoSlaBreach => "Порушення строку CITO",
         CapaReminder => "Нагадування про коригувальну дію", ContactDoctor => "Зверніться до лікаря", _ => "Повідомлення"
     };
@@ -74,6 +76,11 @@ public static class NotifyTemplates
 
     public static (string Subject, string Body) Render(string? code, string channel, string link)
     {
+        if (code == ResultCorrected)
+            return channel == NotifyChannels.Email
+                ? ("Результати лабораторних досліджень оновлено",
+                    $"Добрий день! Лабораторія оновила (виправила) результати ваших досліджень. Актуальну версію можна переглянути за посиланням: {link}\n\nЦе автоматичне повідомлення, відповідати на нього не потрібно.")
+                : ("", $"Лабораторія: результати оновлено. Перегляд: {link}");
         var partial = code == ResultPartial;
         if (channel == NotifyChannels.Email)
             return (partial ? "Нові результати лабораторних досліджень" : "Результати лабораторних досліджень готові",

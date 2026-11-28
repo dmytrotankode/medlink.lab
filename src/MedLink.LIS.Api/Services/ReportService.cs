@@ -761,6 +761,7 @@ public sealed partial class ReportService
         };
         _db.ReportArchive.Add(entry);
         _audit.Log(version == 1 ? "ARCHIVE_REPORT" : "ARCHIVE_REPORT_AMENDED", "lab_report_archive", entry.Id, null, new { orderId, version, entry.ContentHash, entry.Kind }, entry.AmendReason);
+        if (version > 1) await Notifications.ResultCorrectionNotifier.OnAmendedAsync(_db, _config, order, version, entry.AmendReason, DateTime.UtcNow);
         await _db.SaveChangesAsync();
         return entry;
     }

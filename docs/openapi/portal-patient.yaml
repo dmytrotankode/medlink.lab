@@ -1,0 +1,846 @@
+openapi: 3.0.3
+info:
+  title: MedLink LIS - Кабінет пацієнта й служба застосунку пацієнта (етапи A і B)
+  version: 'stage-b-2026-11-28'
+  description: |
+    Фрагмент OpenAPI за фактичним кодом гілки fb-integration (HEAD 305c866):
+    Controllers/MiscControllers.cs (PortalController), Services/PatientPortalProjection.cs,
+    Services/ProgressiveReleaseService.cs, Services/PortalTrend.cs, Infrastructure/PortalAccess.cs.
+    Етап B (гілка fb-patient-b): службовий ключ PATIENT_APP, прив'язка профілів, підписане посилання на PDF, RESULT_CORRECTED.
+    Джерело істини контракту: docs/API_CONTRACT.md (розд. 2.10 і 17.8). Тут описано тільки те, що віддає код.
+servers:
+  - url: /
+    description: Корінь API (шлях від кореня; за префіксом стенда, напр. /lab, додається PathBase)
+tags:
+  - name: portal
+    description: Кабінет пацієнта (лише відкриті результати); за ключем застосунку - лише прив'язані пацієнти
+  - name: patient-app
+    description: Служба шлюзу застосунку пацієнта (ключ інтеграції PATIENT_APP)
+  - name: patient-app-admin
+    description: Керування ключами й чергою прив'язок (співробітник із правами)
+security:
+  - portalAccessQuery: []
+  - portalAccessHeader: []
+  - patientAppKey: []
+paths:
+  /portal/{patientId}/orders:
+    get:
+      tags: [portal]
+      operationId: portalListOrders
+      summary: Список замовлень пацієнта
+      description: |
+        Без `envelope=1` відповідь - масив (старий формат; `limit` обрізає, без `limit` - усі).
+        З `envelope=1` - обгортка {items, nextCursor, hasMore, serverTime} (типово 100, максимум 500 на сторінку).
+        Елементи списку без `tests` і `pendingTests` (includeTests=false -> обидва `null`).
+        Сортування: дата замовлення за спаданням, потім id за спаданням.
+        Анонімні замовлення не повертаються. Скасовані - лише при `status`, що містить CANCELLED.
+        Замовлення за id злитого дубліката пацієнта показуються з основної картки.
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+        - $ref: '#/components/parameters/Access'
+        - name: updatedSince
+          in: query
+          required: false
+          description: 'ISO-дата/час; суворо пізніше statusChangedAt. Без зони трактується як UTC.'
+          schema: { type: string, format: date-time }
+        - name: status
+          in: query
+          required: false
+          description: |
+            Список через кому (регістр не важливий). Приймає значення stage, status порталу або labStatus.
+            Скасовані замовлення показуються лише коли серед значень є CANCELLED.
+          schema: { type: string, example: 'PARTIAL,READY' }
+        - name: from
+          in: query
+          required: false
+          description: 'Дата замовлення (orderDatetime) не раніше'
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: false
+          description: 'Дата замовлення (orderDatetime) не пізніше'
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          required: false
+          description: 'Обмежується діапазоном 1..500. Без envelope і без limit - без обмеження.'
+          schema: { type: integer, minimum: 1, maximum: 500 }
+        - name: cursor
+          in: query
+          required: false
+          description: 'Непрозорий курсор з nextCursor; некоректний -> 400.'
+          schema: { type: string }
+        - name: envelope
+          in: query
+          required: false
+          description: '1 - відповідь у вигляді обгортки; будь-яке інше значення - масив.'
+          schema: { type: integer, enum: [0, 1], default: 0 }
+      responses:
+        '200':
+          description: Масив (envelope=0) або обгортка (envelope=1)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items: { $ref: '#/components/schemas/PortalOrder' }
+                  - $ref: '#/components/schemas/PortalOrderPage'
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /portal/{patientId}/orders/{id}:
+    get:
+      tags: [portal]
+      operationId: portalGetOrder
+      summary: Замовлення пацієнта з показниками
+      description: |
+        Те саме, що елемент списку, але з `tests[]` (лише відкриті, не відхилені тести) і `pendingTests[]`.
+        Анонімне або чуже замовлення -> 404.
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/Access'
+      responses:
+        '200':
+          description: Замовлення
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalOrder' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /portal/{patientId}/orders/{id}/report.pdf:
+    get:
+      tags: [portal]
+      operationId: portalGetOrderReportPdf
+      summary: PDF бланка результатів
+      description: |
+        Без `version`: поточний бланк. Після повної видачі - final, інакше - preliminary (лише відкриті тести).
+        Якщо жоден тест не відкрито - 409. Для final додається заголовок X-Report-Version
+        (макс. версія з архіву, 1 якщо архіву немає).
+        Якщо PDF-рендер недоступний, повертається text/html з заголовком X-MedLink-Pdf-Fallback: html.
+        З `version=N`: збережена копія версії N з архіву бланків (заголовки X-Report-Version, X-MedLink-Content-Hash).
+        Версії немає -> 404; PDF у версії не збережено -> 409; хеш збереженої копії не збігається -> 409.
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/Access'
+        - name: version
+          in: query
+          required: false
+          description: 'Номер версії бланка з архіву'
+          schema: { type: integer }
+      responses:
+        '200':
+          description: PDF (або HTML-запасний варіант)
+          headers:
+            X-Report-Version:
+              description: 'Версія бланка (з version=N - запитана; без version - лише для final)'
+              schema: { type: integer }
+            X-MedLink-Content-Hash:
+              description: 'SHA-256 вмісту збереженої копії; лише при ?version=N'
+              schema: { type: string }
+            X-MedLink-Pdf-Fallback:
+              description: 'Значення html, якщо замість PDF повернуто HTML'
+              schema: { type: string, enum: [html] }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            text/html:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /portal/{patientId}/trend/{testCode}:
+    get:
+      tags: [portal]
+      operationId: portalGetTrend
+      summary: Точки динаміки показника (за EnteredAt зростаюче)
+      description: |
+        Лише відкриті пацієнту тести, не відхилені, не анонімні, не конфіденційні.
+        Той самий набір, що в /trend/{testCode}/view і /history.
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+        - $ref: '#/components/parameters/TestCode'
+        - $ref: '#/components/parameters/Access'
+      responses:
+        '200':
+          description: Масив точок
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TrendPoint' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /portal/{patientId}/trend/{testCode}/view:
+    get:
+      tags: [portal]
+      operationId: portalGetTrendView
+      summary: Динаміка показника з правилами відображення
+      description: |
+        mode: CHART (>= 3 числових точок), COMPARISON (2), SINGLE (1), NONE (0).
+        Точки без числового значення у view не враховуються.
+        Колір точки: green (норма), yellow (поза нормою), red (критичне).
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+        - $ref: '#/components/parameters/TestCode'
+        - $ref: '#/components/parameters/Access'
+      responses:
+        '200':
+          description: Подання тренду
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrendView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /portal/{patientId}/history:
+    get:
+      tags: [portal]
+      operationId: portalGetHistory
+      summary: Історія результатів пацієнта (відкриті, не конфіденційні, не анонімні)
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+        - $ref: '#/components/parameters/Access'
+      responses:
+        '200':
+          description: Історія
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalHistory' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /portal/{patientId}/notifications:
+    get:
+      tags: [portal]
+      operationId: portalListNotifications
+      summary: Сповіщення пацієнта (до 100, найновіші першими)
+      description: |
+        Повертаються записи сутності lab_patient_notification лише для recipientType = PATIENT, без проєкції.
+        Схема нижче описує лише основні поля; повний набір відповідає сутності LabPatientNotification
+        (додатково можуть бути службові поля, тому additionalProperties = true).
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+        - $ref: '#/components/parameters/Access'
+      responses:
+        '200':
+          description: Масив сповіщень
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items: { $ref: '#/components/schemas/PatientNotification' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /integration/patient-app/link:
+    post:
+      tags: [patient-app]
+      operationId: patientAppLink
+      summary: Прив'язка профілю застосунку до пацієнта
+      description: |
+        Збіг лише за парою ІПН + дата народження (однозначний) або через підтвердження реєстратора; за ПІБ збігу немає.
+        Потрібна consentConfirmed=true. Якщо передано і пару, і patientId - діє пара.
+        Явний patientId без пари -> 409 PATIENT_LINK_CONFIRMATION_REQUIRED і запит у чергу реєстратора.
+        Кілька карток за парою -> 409 PATIENT_LINK_AMBIGUOUS і запит у чергу. Ліміт спроб на ключ - Lab:PatientApp:LinkAttemptsPerHour (60), далі 429.
+      security: [ { patientAppKey: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientAppLinkRequest' }
+      responses:
+        '201': { description: 'Прив''язку створено', content: { application/json: { schema: { $ref: '#/components/schemas/PatientAppLink' } } } }
+        '200': { description: 'Прив''язка вже існує (ідемпотентно) або відновлена після відкликання', content: { application/json: { schema: { $ref: '#/components/schemas/PatientAppLink' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'PATIENT_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'PATIENT_LINK_AMBIGUOUS, PATIENT_LINK_CONFIRMATION_REQUIRED (поле requestId), PATIENT_LINK_EXISTS', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '429': { description: 'PATIENT_APP_LINK_THROTTLED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+    delete:
+      tags: [patient-app]
+      operationId: patientAppUnlink
+      summary: Відкликання прив'язки профілю
+      security: [ { patientAppKey: [] } ]
+      parameters:
+        - { name: externalProfileId, in: query, required: true, schema: { type: string, maxLength: 128 } }
+      responses:
+        '200': { description: 'Відкликано', content: { application/json: { schema: { type: object, properties: { linkId: { type: string }, externalProfileId: { type: string }, revokedAt: { type: string, format: date-time } } } } } }
+        '404': { description: 'PATIENT_LINK_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /integration/patient-app/resolve:
+    get:
+      tags: [patient-app]
+      operationId: patientAppResolve
+      summary: Пацієнт за профілем застосунку (для злитих дублікатів - основна картка)
+      security: [ { patientAppKey: [] } ]
+      parameters:
+        - { name: externalProfileId, in: query, required: true, schema: { type: string, maxLength: 128 } }
+      responses:
+        '200': { description: 'Активна прив''язка', content: { application/json: { schema: { $ref: '#/components/schemas/PatientAppLink' } } } }
+        '404': { description: 'PATIENT_LINK_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /integration/patient-app/orders/{id}/report-link:
+    get:
+      tags: [patient-app]
+      operationId: patientAppReportLink
+      summary: Короткоживуче підписане посилання на PDF бланка
+      description: |
+        TTL Lab:PatientApp:ReportLinkTtlSeconds (типово 300 с). Замовлення лише прив'язаного пацієнта (інакше 403 PATIENT_APP_NOT_LINKED).
+        version - збережена версія архіву; без неї - поточний бланк (final після повної видачі, інакше preliminary).
+      security: [ { patientAppKey: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - { name: version, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: 'Посилання', content: { application/json: { schema: { $ref: '#/components/schemas/PatientAppReportLink' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /integration/patient-app/orders/{id}/report.pdf:
+    get:
+      tags: [patient-app]
+      operationId: patientAppReportDownload
+      summary: PDF за підписаним посиланням (без заголовка ключа)
+      description: 'Параметри p, k, v, exp, sig беруться з url, виданого report-link, і не змінюються. Недійсне/прострочене/відкликане - 403 PATIENT_APP_LINK_INVALID.'
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - { name: p, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: k, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: v, in: query, required: false, schema: { type: integer, default: 0 } }
+        - { name: exp, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: sig, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 'Той самий бланк, що й /portal/{patientId}/orders/{id}/report.pdf'
+          headers:
+            X-Report-Version: { schema: { type: string } }
+            X-MedLink-Content-Hash: { schema: { type: string } }
+          content: { application/pdf: { schema: { type: string, format: binary } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /patient-app-keys:
+    get:
+      tags: [patient-app-admin]
+      operationId: patientAppKeysList
+      summary: Ключі застосунку пацієнта (право PatientAppKeysRead)
+      security: [ { staffSession: [] } ]
+      responses:
+        '200': { description: 'Ключі без значення ключа', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PatientAppKeyInfo' } } } } }
+    post:
+      tags: [patient-app-admin]
+      operationId: patientAppKeyIssue
+      summary: Видати ключ (право PatientAppKeyIssue); ключ показується один раз
+      security: [ { staffSession: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 256 }, days: { type: integer, minimum: 1, maximum: 730, default: 365 } } } } }
+      responses:
+        '201': { description: 'Видано', content: { application/json: { schema: { $ref: '#/components/schemas/PatientAppKeyIssued' } } } }
+  /patient-app-keys/{id}/rotate:
+    post:
+      tags: [patient-app-admin]
+      operationId: patientAppKeyRotate
+      summary: Ротація ключа (право PatientAppKeyIssue); прив'язки зберігаються
+      security: [ { staffSession: [] } ]
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { graceHours: { type: integer, minimum: 0, maximum: 168, default: 24 }, days: { type: integer, minimum: 1, maximum: 730, default: 365 } } } } }
+      responses:
+        '200': { description: 'Новий ключ і стан старого', content: { application/json: { schema: { type: object, properties: { previousKeyId: { type: string }, previousExpiresAt: { type: string, format: date-time }, previousRevokedAt: { type: string, format: date-time, nullable: true }, current: { $ref: '#/components/schemas/PatientAppKeyIssued' } } } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+  /patient-app-keys/{id}/revoke:
+    post:
+      tags: [patient-app-admin]
+      operationId: patientAppKeyRevoke
+      summary: Відкликати ключ (право PatientAppKeyRevoke)
+      security: [ { staffSession: [] } ]
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: 'Відкликано' }
+  /patient-app-links:
+    get:
+      tags: [patient-app-admin]
+      operationId: patientAppLinksList
+      summary: Прив'язки профілів (право PatientAppLinkManage)
+      security: [ { staffSession: [] } ]
+      parameters: [ { name: includeRevoked, in: query, required: false, schema: { type: boolean, default: false } } ]
+      responses:
+        '200': { description: 'Прив''язки без ПІБ', content: { application/json: { schema: { type: array, items: { type: object } } } } }
+  /patient-app-links/requests:
+    get:
+      tags: [patient-app-admin]
+      operationId: patientAppLinkRequests
+      summary: Черга ручного підтвердження прив'язок (право PatientAppLinkManage)
+      security: [ { staffSession: [] } ]
+      parameters: [ { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, APPROVED, REJECTED] } } ]
+      responses:
+        '200': { description: 'Запити (ІПН лише маскований)', content: { application/json: { schema: { type: array, items: { type: object } } } } }
+  /patient-app-links/requests/{id}/resolve:
+    post:
+      tags: [patient-app-admin]
+      operationId: patientAppLinkRequestResolve
+      summary: Підтвердити прив'язку (matchedBy=REGISTRAR)
+      security: [ { staffSession: [] } ]
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [patientId], properties: { patientId: { type: string, format: uuid }, note: { type: string, maxLength: 256 } } } } }
+      responses:
+        '200': { description: 'Прив''язку створено' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /patient-app-links/requests/{id}/reject:
+    post:
+      tags: [patient-app-admin]
+      operationId: patientAppLinkRequestReject
+      summary: Відхилити запит
+      security: [ { staffSession: [] } ]
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: 'Відхилено' }
+  /patient-app-links/{id}/revoke:
+    post:
+      tags: [patient-app-admin]
+      operationId: patientAppLinkRevokeByStaff
+      summary: Відкликати прив'язку (співробітник)
+      security: [ { staffSession: [] } ]
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: 'Відкликано' }
+
+components:
+  securitySchemes:
+    portalAccessQuery:
+      type: apiKey
+      in: query
+      name: access
+      description: |
+        Код доступу `<термін-доба hex>.<HMAC-SHA256(Lab:VerifySecret, "portal|patientId|термін")>`
+        (перші 18 байт MAC, base64url-подібний). Строк за замовчуванням 90 діб (Lab:PortalLinkDays, 1..3650).
+        Видає співробітник: GET /portal-links/{patientId}. Код прив'язаний до patientId.
+    portalAccessHeader:
+      type: apiKey
+      in: header
+      name: X-MedLink-Portal-Access
+      description: 'Той самий код доступу; заголовок має пріоритет над параметром ?access='
+    patientAppKey:
+      type: apiKey
+      in: header
+      name: X-MedLink-Patient-App-Key
+      description: |
+        Службовий ключ інтеграції застосунку пацієнта (mla_..., kind=PATIENT_APP). У БД лише SHA-256. На /portal/{patientId}/... дає доступ
+        лише до пацієнтів з активною прив'язкою цього ключа (403 PATIENT_APP_NOT_LINKED для інших). Без ключа 401 PATIENT_APP_KEY_REQUIRED,
+        недійсний/відкликаний/прострочений 403 PATIENT_APP_KEY_INVALID.
+    staffSession:
+      type: http
+      scheme: bearer
+      description: 'Співробітник лабораторії з відповідним правом (звичайна автентифікація API)'
+  parameters:
+    PatientId:
+      name: patientId
+      in: path
+      required: true
+      description: 'GUID пацієнта; для заходу за кодом має бути GUID, інакше 403 PORTAL_ACCESS_INVALID'
+      schema: { type: string, format: uuid }
+    OrderId:
+      name: id
+      in: path
+      required: true
+      description: 'Незмінний GUID замовлення'
+      schema: { type: string }
+    TestCode:
+      name: testCode
+      in: path
+      required: true
+      description: 'Код тесту (TestCode)'
+      schema: { type: string }
+    Access:
+      name: access
+      in: query
+      required: false
+      description: 'Код доступу (або заголовок X-MedLink-Portal-Access)'
+      schema: { type: string }
+  responses:
+    Problem:
+      description: |
+        Помилка (RFC 7807). Коди: 400 (некоректний cursor), 401 PORTAL_ACCESS_REQUIRED (немає коду),
+        403 PORTAL_ACCESS_INVALID (код чужий/прострочений/підроблений), 404 (пацієнт/замовлення/версія бланка не знайдено),
+        409 (результати ще не відкрито; PDF версії не збережено; хеш копії не збігається).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+        application/json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+  schemas:
+    PatientAppLinkRequest:
+      type: object
+      required: [externalProfileId, consentConfirmed]
+      properties:
+        externalProfileId: { type: string, maxLength: 128 }
+        inn: { type: string, maxLength: 10, description: 'Разом з birthDate; єдиний автоматичний спосіб збігу' }
+        birthDate: { type: string, format: date }
+        patientId: { type: string, format: uuid, description: 'Без пари inn+birthDate - лише через підтвердження реєстратора (409)' }
+        consentConfirmed: { type: boolean, description: 'Має бути true' }
+    PatientAppLink:
+      type: object
+      properties:
+        linkId: { type: string }
+        externalProfileId: { type: string }
+        patientId: { type: string, format: uuid, description: 'Основна картка (після злиття дублікатів)' }
+        matchedBy: { type: string, enum: [INN_BIRTHDATE, REGISTRAR] }
+        linkedAt: { type: string, format: date-time }
+        consentConfirmed: { type: boolean }
+    PatientAppReportLink:
+      type: object
+      properties:
+        url: { type: string, description: 'Підписане посилання; ключ у ньому відсутній' }
+        expiresAt: { type: string, format: date-time }
+        version: { type: integer, nullable: true }
+    PatientAppKeyInfo:
+      type: object
+      properties:
+        id: { type: string }
+        integrationId: { type: string }
+        name: { type: string }
+        keyHint: { type: string }
+        createdOn: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+        state: { type: string, enum: [ACTIVE, REVOKED, EXPIRED] }
+        linkedProfiles: { type: integer }
+    PatientAppKeyIssued:
+      type: object
+      properties:
+        id: { type: string }
+        integrationId: { type: string }
+        name: { type: string }
+        expiresAt: { type: string, format: date-time }
+        keyHint: { type: string }
+        key: { type: string, description: 'Показується один раз' }
+    ProblemDetails:
+      type: object
+      properties:
+        type: { type: string, nullable: true }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          nullable: true
+          description: 'Напр. PORTAL_ACCESS_REQUIRED, PORTAL_ACCESS_INVALID; для решти помилок може бути відсутній'
+        errors:
+          type: object
+          nullable: true
+          description: 'Помилки полів (напр. cursor)'
+          additionalProperties:
+            type: array
+            items: { type: string }
+        traceId: { type: string }
+    PortalOrderPage:
+      type: object
+      required: [items, hasMore, serverTime]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PortalOrder' }
+        nextCursor:
+          type: string
+          nullable: true
+          description: 'null, якщо hasMore = false'
+        hasMore: { type: boolean }
+        serverTime:
+          type: string
+          format: date-time
+          description: 'UTC-час сервера на момент запиту; клієнт зберігає його як наступний updatedSince'
+    PortalOrder:
+      type: object
+      description: |
+        Базова проєкція (ProgressiveReleaseService.PortalOrder) + адитивні поля етапу A (PatientPortalProjection).
+        Імена полів - camelCase. Поле `status` не змінювалося.
+      properties:
+        id: { type: string }
+        orderNumber: { type: string }
+        orderDatetime: { type: string, format: date-time }
+        status:
+          type: string
+          description: 'Статус порталу (старе поле, без змін)'
+          enum: [RELEASED, REGISTERED, IN_PROGRESS, PARTIALLY_COMPLETED, COMPLETED, CANCELLED, REJECTED]
+          x-note: 'Також можливі інші термінальні статуси замовлення (OrderStatuses.Terminal), що повертаються як є; повний перелік у коді не перевірявся'
+        labStatus:
+          type: string
+          description: 'Внутрішній статус замовлення ЛІС (order.Status)'
+        isUrgentCito: { type: boolean }
+        releasedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Лише після повної видачі'
+        progress: { $ref: '#/components/schemas/Progress' }
+        sections:
+          type: array
+          items: { $ref: '#/components/schemas/SectionProgress' }
+        workingSections:
+          type: array
+          items: { type: string }
+          description: 'Назви підрозділів, які ще виконують роботу'
+        promisedReadyAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Обіцяний термін (виробничий календар); null після видачі, у термінальних статусах або без календаря'
+        profiles:
+          type: array
+          items: { type: string }
+        tests:
+          type: array
+          nullable: true
+          description: 'Лише в GET /orders/{id}; у списку null. Тільки відкриті, не відхилені тести.'
+          items: { $ref: '#/components/schemas/PortalTest' }
+        pendingTests:
+          type: array
+          nullable: true
+          description: 'Лише в GET /orders/{id}; у списку null'
+          items: { $ref: '#/components/schemas/PendingTest' }
+        stage:
+          $ref: '#/components/schemas/Stage'
+        collectedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Найраніший час забору проби'
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Лише після повної видачі'
+        statusChangedAt:
+          type: string
+          format: date-time
+          description: |
+            Остання зміна, видима пацієнту: максимум із CreatedOn/ModifiedOn замовлення, completedAt, publishedAt, releasedAt,
+            collectedAt, correctedAt, ModifiedOn/ReleasedAt/AnnulledAt тестів. Окремої колонки немає.
+        hasCritical:
+          type: boolean
+          description: 'Лише прапорець; є сповіщення про критичне за неанульованим і неконфіденційним тестом. Значення не віддається.'
+        reportVersion:
+          type: integer
+          nullable: true
+          description: 'Остання версія бланка з архіву; 1, якщо видано без архіву; null, доки не видано'
+        correctedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Час останньої виправленої версії (AMENDED)'
+        correctionCount:
+          type: integer
+          description: 'Кількість виправлених версій (AMENDED)'
+        annulledTests:
+          type: array
+          items: { $ref: '#/components/schemas/AnnulledTest' }
+          description: 'Без значень, без конфіденційних тестів'
+        reportUrl:
+          type: string
+          nullable: true
+          description: |
+            Шлях до report.pdf від кореня API (з PathBase). Містить ?access= із запиту, якщо код був у запиті.
+            null, доки немає жодного відкритого показника.
+    Stage:
+      type: string
+      enum: [ORDERED, COLLECTED, IN_PROGRESS, PARTIAL, READY, CANCELLED, REJECTED]
+      description: |
+        Обчислюється так: Cancelled -> CANCELLED; Rejected -> REJECTED; повна видача -> READY;
+        є відкриті не відхилені тести -> PARTIAL; інакше за order.Status: New -> ORDERED,
+        Collected/InTransit -> COLLECTED, решта -> IN_PROGRESS.
+    Progress:
+      type: object
+      properties:
+        totalTests: { type: integer }
+        releasedTests: { type: integer }
+        pendingTests: { type: integer }
+        percent: { type: integer, minimum: 0, maximum: 100 }
+    SectionProgress:
+      type: object
+      properties:
+        sectionId: { type: string, nullable: true }
+        section: { type: string }
+        total: { type: integer }
+        released: { type: integer }
+        stage: { type: string, enum: [DONE, VERIFIED, IN_WORK, WAITING] }
+        stillWorking: { type: boolean }
+    PortalTest:
+      type: object
+      description: |
+        Звичайний показник або заглушка конфіденційного (isConfidential = true: value - службове повідомлення, unit/referenceDisplay/flag = null).
+        Для конфіденційних поля previousValue/previousAt/deltaPercent/comment/reportText відсутні.
+        Примітка: за кодом тести, відкриті пацієнту, повертаються і конфіденційні (як заглушка); у /trend та /history вони виключені.
+      properties:
+        id: { type: string }
+        testCode: { type: string }
+        testName: { type: string }
+        status: { type: string, description: 'Статус тесту (order test status)' }
+        releasedAt: { type: string, format: date-time, nullable: true }
+        profile: { type: string, nullable: true }
+        value:
+          type: string
+          nullable: true
+          description: 'Відформатоване значення; для критичного до read-back тест не відкривається взагалі'
+        unit: { type: string, nullable: true }
+        referenceDisplay: { type: string, nullable: true }
+        flag: { type: string, nullable: true, description: 'Прапорець результату (напр. NORMAL, HIGH, CRIT_HIGH)' }
+        isAbnormal: { type: boolean }
+        isConfidential: { type: boolean, description: 'Є лише у заглушки конфіденційного тесту (true)' }
+        previousValue: { type: number, nullable: true }
+        previousAt: { type: string, format: date-time, nullable: true }
+        deltaPercent: { type: number, nullable: true }
+        comment: { type: string, nullable: true }
+        reportText: { type: string, nullable: true }
+        verifiedAt: { type: string, format: date-time, nullable: true }
+    PendingTest:
+      type: object
+      properties:
+        id: { type: string }
+        testCode: { type: string }
+        testName: { type: string }
+        status: { type: string, enum: [PENDING] }
+        plannedReadyAt: { type: string, format: date-time, nullable: true }
+    AnnulledTest:
+      type: object
+      properties:
+        testCode: { type: string }
+        testName: { type: string }
+        reason: { type: string, nullable: true }
+        annulledAt: { type: string, format: date-time, nullable: true }
+    TrendPoint:
+      type: object
+      properties:
+        at: { type: string, format: date-time, description: 'EnteredAt результату' }
+        value: { type: number, nullable: true }
+        stringValue: { type: string, nullable: true }
+        normLow: { type: number, nullable: true }
+        normHigh: { type: number, nullable: true }
+        flag: { type: string, nullable: true }
+        unit: { type: string, nullable: true }
+        orderNumber: { type: string, nullable: true }
+        method: { type: string, nullable: true, description: 'Код методики; null, якщо невідомо' }
+        performer: { type: string, nullable: true, description: 'Назва лабораторії-виконавця; null, якщо невідомо' }
+        analyzer: { type: string, nullable: true, description: 'Код аналізатора; null, якщо невідомо' }
+    TrendViewPoint:
+      allOf:
+        - $ref: '#/components/schemas/TrendPoint'
+        - type: object
+          properties:
+            color: { type: string, enum: [green, yellow, red] }
+    TrendView:
+      type: object
+      properties:
+        testCode: { type: string }
+        mode: { type: string, enum: [CHART, COMPARISON, SINGLE, NONE] }
+        showChart: { type: boolean }
+        minChartPoints: { type: integer, example: 3 }
+        comparison: { type: string, nullable: true, description: 'Текст порівняння з попереднім' }
+        deltaPercent: { type: number, nullable: true }
+        corridorChanges: { type: boolean, description: 'Межі норми змінювалися між точками' }
+        unit: { type: string, nullable: true }
+        points:
+          type: array
+          items: { $ref: '#/components/schemas/TrendViewPoint' }
+    PortalHistory:
+      type: object
+      properties:
+        patientId: { type: string }
+        orders:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              orderNumber: { type: string }
+              orderDatetime: { type: string, format: date-time }
+              status: { type: string }
+              releasedAt: { type: string, format: date-time, nullable: true }
+              profiles: { type: array, items: { type: string } }
+              tests: { type: integer }
+              abnormal: { type: integer }
+        tests:
+          type: array
+          items:
+            type: object
+            properties:
+              testCode: { type: string }
+              testName: { type: string }
+              unit: { type: string, nullable: true }
+              count: { type: integer }
+              lastValue: { type: string, nullable: true }
+              lastAt: { type: string, format: date-time }
+              lastFlag: { type: string, nullable: true }
+              referenceDisplay: { type: string, nullable: true }
+              trend: { type: string, nullable: true, enum: [UP, DOWN, SAME] }
+              hasTrendChart: { type: boolean }
+    PatientNotification:
+      type: object
+      additionalProperties: true
+      description: 'Сутність lab_patient_notification (без проєкції)'
+      properties:
+        id: { type: string }
+        patientId: { type: string }
+        orderId: { type: string, nullable: true }
+        channel: { type: string, enum: [SMS, EMAIL, PUSH, VIBER] }
+        payload: { type: string }
+        status: { type: string, enum: [QUEUED, SENT, FAILED] }
+        sentAt: { type: string, format: date-time, nullable: true }
+        templateCode: { type: string, nullable: true }
+        messageText: { type: string, nullable: true }
+        recipientType: { type: string, enum: [PATIENT] }
+        createdOn: { type: string, format: date-time }
+
+x-notes:
+  stage-to-pis-mapping:
+    description: 'Мапінг stage -> статуси для PIS; час події береться з statusChangedAt'
+    items:
+      - { stage: ORDERED, pis: 'прийнято' }
+      - { stage: COLLECTED, pis: 'пробу взято (також біоматеріал в дорозі)' }
+      - { stage: IN_PROGRESS, pis: 'в роботі (прийнято в лабораторії)' }
+      - { stage: PARTIAL, pis: 'в роботі (частина показників вже відкрита пацієнту)' }
+      - { stage: READY, pis: 'готово до перегляду (повна видача, status = RELEASED, є publishedAt)' }
+      - { stage: CANCELLED, pis: 'скасовано (окремий статус; у списку лише за status=CANCELLED)' }
+      - { stage: REJECTED, pis: 'відхилено (окремий статус)' }
+    time-source: 'statusChangedAt (немає окремої колонки; обчислюється з аудит-колонок, часів видачі, анулювання, версій бланка)'
+    sync: 'Інкрементально: updatedSince = попередній serverTime з envelope=1; фільтр суворий (>), порядок сторінок за orderDatetime, а не за statusChangedAt'
+  critical-values:
+    - 'Критичне значення відкривається пацієнту лише після зареєстрованого дзвінка лікарю з повторенням значення (read-back, PanicCalls.ReadbackConfirmed); до того прогресивна видача не виставляє releasedAt (тест не потрапляє в tests[], trend, history). УВАГА: ця перевірка є лише в ProgressiveReleaseService.ReleaseVerifiedTestAsync; шлях повної видачі (ResultPublicationService.PublishAsync) такої перевірки в переглянутому коді не має - чи відкривається критичне при повній видачі без read-back, не підтверджено (уточнити)'
+    - 'Замовлення віддає лише прапорець hasCritical (за наявними сповіщеннями про критичне; конфіденційні, відхилені/анульовані тести не враховуються), без значення'
+  confidentiality:
+    - 'Анонімні замовлення (IsAnonymous) не віддаються: список їх відфільтровує, GET /orders/{id} та report.pdf -> 404, у trend/history їх немає'
+    - 'Конфіденційні тести/профілі: у trend і history виключені; у tests[] замовлення - лише заглушка (isConfidential = true, службове повідомлення замість значення); у annulledTests, hasCritical не враховуються; сповіщення про окремий конфіденційний результат не створюється'
+    - 'Анульовані (відхилені) показники: у annulledTests[] без значень; у progress, tests, trend, history не враховуються'
+  reopen:
+    - 'Повернення замовлення в роботу (reopen) відкликає результати від пацієнта: ResetOnReopen скидає publishedAt і releasedAt усіх тестів, тож stage повертається з READY/PARTIAL до IN_PROGRESS, reportUrl стає null, тести зникають з tests[], trend, history'
+    - 'РІШЕННЯ ВЛАСНИКА ПРОДУКТУ (28.11.2026): відкликання результатів при reopen ЗАЛИШАЄТЬСЯ; застосунок обробляє зворотний перехід READY -> IN_PROGRESS і прибирає показані раніше значення'
+  authentication:
+    current: 'Код доступу ?access= або заголовок X-MedLink-Portal-Access; HMAC-SHA256 (Lab:VerifySecret), строк 90 діб (Lab:PortalLinkDays), прив''язка до patientId; без коду 401 PORTAL_ACCESS_REQUIRED, недійсний/прострочений 403 PORTAL_ACCESS_INVALID; зміна Lab:VerifySecret відкликає всі посилання'
+    staff: 'Автентифікований співробітник із правом OrdersRead/ResultsRead відкриває кабінет без коду (у режимі Oidc - з токеном)'
+    patient-app-key: 'Етап B: заголовок X-MedLink-Patient-App-Key (kind=PATIENT_APP) - читання /portal/{patientId}/... лише для прив''язаних пацієнтів; аудит кожного виклику з id ключа'
+  stability:
+    - 'id замовлення - незмінний GUID; orderNumber унікальний в організації й не змінюється'
+    - 'Злиті дублікати пацієнтів перенаправляються на основну картку (PatientMergeService.ResolveAsync), але reportUrl будується з patientId із запиту'
+  not-in-code:
+    - 'Окремого поля часу для кожного stage (крім collectedAt, completedAt, publishedAt, statusChangedAt) немає'
+    - 'Пагінації для /history, /notifications, /trend немає (notifications - до 100 записів)'
+    - 'Ендпоінтів /pathology та /attachments у цей фрагмент не входять'
+  stage-b:
+    - 'Сповіщення RESULT_CORRECTED (шаблон, один раз на версію бланка, без значень; згода SubscribedToNotifications, debounce 10 хв; не для анонімних і конфіденційних) і подія вебхука RESULT_CORRECTED для замовлень з МІС (за Lab:MedLink:Enabled)'
+    - 'Прив''язка профілю: лише ІПН + дата народження або підтвердження реєстратора; без автозбігу за ПІБ; неоднозначний збіг - 409 і черга'
+    - 'Посилання на PDF: TTL 5 хв (Lab:PatientApp:ReportLinkTtlSeconds), HMAC, прив''язка до ключа, пацієнта, замовлення, версії; втрачає чинність при відкликанні прив''язки чи ключа'
