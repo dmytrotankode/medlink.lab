@@ -1,0 +1,1899 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "platform-admin",
+      "caption": "Платформа: адміністрування",
+      "icon": "settings_applications",
+      "sortOrder": 470
+    },
+    {
+      "code": "platform-help",
+      "caption": "Платформа: допомога",
+      "icon": "support_agent",
+      "sortOrder": 480
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.platform.backup",
+      "folderCode": "platform-admin",
+      "caption": "Резервна копія й перевірка відновлення",
+      "description": "Створіть копію даних організації, перевірте, що її можна відновити, і запустіть перевірку цілісності бази.",
+      "icon": "backup",
+      "startRoute": "/laboratory/admin/db",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "резервна копія",
+        "відновлення",
+        "цілісність",
+        "БД"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [
+        {
+          "name": "note",
+          "caption": "Примітка до копії",
+          "kind": "fixed",
+          "defaultValue": "Перед закриттям місяця",
+          "sortOrder": 10
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Обслуговування БД",
+          "body": "Екран збирає все для збереження даних: резервні копії, перевірку відновлення, цілісність, розміри таблиць і архівування аудиту. Відкрийте його в меню «Адміністрування».",
+          "route": "/laboratory/admin/db",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Обслуговування БД. Екран збирає все для збереження даних: резервні копії, перевірку відновлення, цілісність, розміри таблиць і архівування аудиту. Відкрийте його в меню «Адміністрування».",
+          "anchor": {
+            "code": "lab.x.platform.nav-db",
+            "caption": "Меню: Обслуговування БД",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-db-maintenance\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Обслуговування БД"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Стан копіювання",
+          "body": "Тут видно час останньої копії, розклад, розмір бази й кількість записів аудиту та архіву.",
+          "route": "/laboratory/admin/db",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Стан копіювання. Тут видно час останньої копії, розклад, розмір бази й кількість записів аудиту та архіву.",
+          "anchor": {
+            "code": "lab.x.db.overview",
+            "caption": "Огляд стану БД",
+            "routePattern": "/laboratory/admin/db",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"db-overview\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "db-overview"
+              },
+              "label": "Огляд стану БД"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Примітка до копії",
+          "body": "За бажанням залишіть примітку, наприклад «{{note}}». Вона збережеться в переліку копій.",
+          "route": "/laboratory/admin/db",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "{{note}}",
+          "inputMode": "prefill",
+          "optional": true,
+          "transcript": "Примітка до копії. За бажанням залишіть примітку, наприклад «{{note}}». Вона збережеться в переліку копій.",
+          "anchor": {
+            "code": "lab.x.db.note",
+            "caption": "Поле «Примітка»",
+            "routePattern": "/laboratory/admin/db",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"db-backup-note\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "db-backup-note"
+              },
+              "label": "Поле «Примітка»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Створити копію",
+          "body": "Натисніть «Створити копію». Дані вашої організації буде записано в архів із контрольною сумою.",
+          "route": "/laboratory/admin/db",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Створити копію. Натисніть «Створити копію». Дані вашої організації буде записано в архів із контрольною сумою.",
+          "anchor": {
+            "code": "lab.x.db.backup-create",
+            "caption": "Кнопка «Створити копію»",
+            "routePattern": "/laboratory/admin/db",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"db-backup-create\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"dbBackupCreate\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "db-backup-create"
+              },
+              "label": "Кнопка «Створити копію»",
+              "tag": "button",
+              "text": "Створити копію"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Перелік копій",
+          "body": "Нова копія з’явиться вгорі: розмір, кількість таблиць і рядків, стан. Копії за розкладом і перед оновленням позначені окремим типом.",
+          "route": "/laboratory/admin/db",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перелік копій. Нова копія з’явиться вгорі: розмір, кількість таблиць і рядків, стан. Копії за розкладом і перед оновленням позначені окремим типом.",
+          "anchor": {
+            "code": "lab.x.db.backups",
+            "caption": "Таблиця копій",
+            "routePattern": "/laboratory/admin/db",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"db-backups-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"dbBackupsTable\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "db-backups-table"
+              },
+              "label": "Таблиця копій"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Перевірити відновлення",
+          "body": "Натисніть «Перевірити відновлення»: дані завантажуються в тимчасові таблиці й порівнюються з манифестом. Бойова база не змінюється.",
+          "route": "/laboratory/admin/db",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перевірити відновлення. Натисніть «Перевірити відновлення»: дані завантажуються в тимчасові таблиці й порівнюються з манифестом. Бойова база не змінюється.",
+          "anchor": {
+            "code": "lab.x.db.verify",
+            "caption": "Кнопка «Перевірити відновлення»",
+            "routePattern": "/laboratory/admin/db",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"db-backup-verify\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "db-backup-verify"
+              },
+              "label": "Кнопка «Перевірити відновлення»",
+              "tag": "button",
+              "text": "Перевірити відновлення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "click",
+          "title": "Перевірка цілісності",
+          "body": "Запустіть перевірку цілісності: вона шукає недійсні індекси, неперевірені обмеження й рядки без батьківського запису.",
+          "route": "/laboratory/admin/db",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перевірка цілісності. Запустіть перевірку цілісності: вона шукає недійсні індекси, неперевірені обмеження й рядки без батьківського запису.",
+          "anchor": {
+            "code": "lab.x.db.integrity-run",
+            "caption": "Кнопка «Перевірити»",
+            "routePattern": "/laboratory/admin/db",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"db-integrity-run\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "db-integrity-run"
+              },
+              "label": "Кнопка «Перевірити»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70
+        },
+        {
+          "stepType": "info",
+          "title": "Результат перевірки",
+          "body": "Зелений блок означає, що помилок немає; інакше нижче буде список проблем, які варто передати в підтримку.",
+          "route": "/laboratory/admin/db",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Результат перевірки. Зелений блок означає, що помилок немає; інакше нижче буде список проблем, які варто передати в підтримку.",
+          "anchor": {
+            "code": "lab.x.db.integrity-result",
+            "caption": "Результат перевірки цілісності",
+            "routePattern": "/laboratory/admin/db",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"db-integrity-result\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "db-integrity-result"
+              },
+              "label": "Результат перевірки цілісності"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 80
+        }
+      ]
+    },
+    {
+      "code": "lab.platform.update",
+      "folderCode": "platform-admin",
+      "caption": "Перевірка й підготовка оновлення",
+      "description": "Подивіться поточну версію й список змін, знайдіть нову версію, підготуйте оновлення з резервною копією й перегляньте журнал.",
+      "icon": "system_update_alt",
+      "startRoute": "/laboratory/admin/updates",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "оновлення",
+        "версія",
+        "журнал оновлень"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Версія й оновлення",
+          "body": "Тут видно поточну версію, список змін і журнал оновлень. Оновлення застосовує скрипт на сервері, а не сам застосунок.",
+          "route": "/laboratory/admin/updates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Версія й оновлення. Тут видно поточну версію, список змін і журнал оновлень. Оновлення застосовує скрипт на сервері, а не сам застосунок.",
+          "anchor": {
+            "code": "lab.x.platform.nav-upd",
+            "caption": "Меню: Версія й оновлення",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-updates\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Версія й оновлення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Поточна версія",
+          "body": "Номер версії, дата збірки та кількість застосованих міграцій БД.",
+          "route": "/laboratory/admin/updates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Поточна версія. Номер версії, дата збірки та кількість застосованих міграцій БД.",
+          "anchor": {
+            "code": "lab.x.upd.current",
+            "caption": "Поточна версія",
+            "routePattern": "/laboratory/admin/updates",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"upd-current\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"currentVersion\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "upd-current"
+              },
+              "label": "Поточна версія"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Перевірити нову версію",
+          "body": "Натисніть «Перевірити нову версію»: ЛІС перегляне каталог пакетів і, якщо налаштовано, сервер оновлень.",
+          "route": "/laboratory/admin/updates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перевірити нову версію. Натисніть «Перевірити нову версію»: ЛІС перегляне каталог пакетів і, якщо налаштовано, сервер оновлень.",
+          "anchor": {
+            "code": "lab.x.upd.check",
+            "caption": "Кнопка «Перевірити нову версію»",
+            "routePattern": "/laboratory/admin/updates",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"upd-check\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"updCheck\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "upd-check"
+              },
+              "label": "Кнопка «Перевірити нову версію»",
+              "tag": "button",
+              "text": "Перевірити нову версію"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Доступні оновлення",
+          "body": "Для кожного пакета показано версію, перелік змін і контрольну суму. Пакет із сервера оновлень завантажується з перевіркою SHA-256.",
+          "route": "/laboratory/admin/updates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Доступні оновлення. Для кожного пакета показано версію, перелік змін і контрольну суму. Пакет із сервера оновлень завантажується з перевіркою SHA-256.",
+          "anchor": {
+            "code": "lab.x.upd.available",
+            "caption": "Доступні оновлення",
+            "routePattern": "/laboratory/admin/updates",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"upd-available\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "upd-available"
+              },
+              "label": "Доступні оновлення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Підготувати оновлення",
+          "body": "Кнопка «Підготувати» створить резервну копію, перевірить пакет і підготує оновлення. Після цього на сервері запускається apply-update.",
+          "route": "/laboratory/admin/updates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Підготувати оновлення. Кнопка «Підготувати» створить резервну копію, перевірить пакет і підготує оновлення. Після цього на сервері запускається apply-update.",
+          "anchor": {
+            "code": "lab.x.upd.install",
+            "caption": "Кнопка «Підготувати»",
+            "routePattern": "/laboratory/admin/updates",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"upd-install\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "upd-install"
+              },
+              "label": "Кнопка «Підготувати»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "info",
+          "title": "Журнал оновлень",
+          "body": "Усі перевірки, підготовки, застосування й помилки: з версіями, міграціями та позначкою, чи збережено дані.",
+          "route": "/laboratory/admin/updates",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Журнал оновлень. Усі перевірки, підготовки, застосування й помилки: з версіями, міграціями та позначкою, чи збережено дані.",
+          "anchor": {
+            "code": "lab.x.upd.journal",
+            "caption": "Журнал оновлень",
+            "routePattern": "/laboratory/admin/updates",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"upd-journal\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"updJournal\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "upd-journal"
+              },
+              "label": "Журнал оновлень"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        }
+      ]
+    },
+    {
+      "code": "lab.platform.licensing",
+      "folderCode": "platform-admin",
+      "caption": "Облік використання й договірні показники",
+      "description": "Перегляньте, скільки користувачів і приладів працює в ЛІС, і порівняйте з договором. Технічних обмежень немає.",
+      "icon": "id_card",
+      "startRoute": "/laboratory/admin/licensing",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "ліцензування",
+        "облік",
+        "користувачі"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Ліцензування й облік",
+          "body": "Екран лише показує використання й договірні показники. ЛІС ніколи не блокує роботу через ліміти.",
+          "route": "/laboratory/admin/licensing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Ліцензування й облік. Екран лише показує використання й договірні показники. ЛІС ніколи не блокує роботу через ліміти.",
+          "anchor": {
+            "code": "lab.x.platform.nav-lic",
+            "caption": "Меню: Ліцензування й облік",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-licensing\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Ліцензування й облік"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Правило обліку",
+          "body": "Текст угорі нагадує: це облік, а не обмеження. Якщо договірне значення перевищено, нижче з’явиться інформаційне попередження.",
+          "route": "/laboratory/admin/licensing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Правило обліку. Текст угорі нагадує: це облік, а не обмеження. Якщо договірне значення перевищено, нижче з’явиться інформаційне попередження.",
+          "anchor": {
+            "code": "lab.x.lic.policy",
+            "caption": "Правило обліку",
+            "routePattern": "/laboratory/admin/licensing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"lic-policy\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "lic-policy"
+              },
+              "label": "Правило обліку"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Лічильники",
+          "body": "Підключено зараз, пік за сьогодні й за 30 днів, активні співробітники, прилади й коннектори.",
+          "route": "/laboratory/admin/licensing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Лічильники. Підключено зараз, пік за сьогодні й за 30 днів, активні співробітники, прилади й коннектори.",
+          "anchor": {
+            "code": "lab.x.lic.counters",
+            "caption": "Лічильники використання",
+            "routePattern": "/laboratory/admin/licensing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"lic-counters\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "lic-counters"
+              },
+              "label": "Лічильники використання"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Договірні показники",
+          "body": "Задаються в налаштуваннях сервера (Lab:License:*) і не впливають на роботу.",
+          "route": "/laboratory/admin/licensing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Договірні показники. Задаються в налаштуваннях сервера (Lab:License:*) і не впливають на роботу.",
+          "anchor": {
+            "code": "lab.x.lic.contract",
+            "caption": "Договірні показники",
+            "routePattern": "/laboratory/admin/licensing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"lic-contract\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "lic-contract"
+              },
+              "label": "Договірні показники"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Використання за 30 днів",
+          "body": "Пік одночасних підключень, кількість користувачів і запитів по днях.",
+          "route": "/laboratory/admin/licensing",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Використання за 30 днів. Пік одночасних підключень, кількість користувачів і запитів по днях.",
+          "anchor": {
+            "code": "lab.x.lic.daily",
+            "caption": "Таблиця використання",
+            "routePattern": "/laboratory/admin/licensing",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"lic-daily\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "lic-daily"
+              },
+              "label": "Таблиця використання"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.platform.support",
+      "folderCode": "platform-help",
+      "caption": "Звернення до підтримки",
+      "description": "Опишіть проблему у формі: версія, браузер і останні помилки додадуться автоматично; відстежуйте стан звернення.",
+      "icon": "support_agent",
+      "startRoute": "/laboratory/support",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN",
+        "PHLEBOTOMIST",
+        "REGISTRAR",
+        "LOGISTICS_COURIER"
+      ],
+      "tags": [
+        "підтримка",
+        "звернення",
+        "регламент"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [
+        {
+          "name": "subject",
+          "caption": "Тема",
+          "kind": "fixed",
+          "defaultValue": "Не друкується етикетка на принтері",
+          "sortOrder": 10
+        },
+        {
+          "name": "description",
+          "caption": "Опис",
+          "kind": "fixed",
+          "defaultValue": "Після натискання «Друк» етикетка не виходить, помилки на екрані немає",
+          "sortOrder": 20
+        }
+      ],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Допомога",
+          "body": "Форма звернення розташована в меню «Допомога». Це найшвидший спосіб передати проблему з усім потрібним для діагностики.",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Допомога. Форма звернення розташована в меню «Допомога». Це найшвидший спосіб передати проблему з усім потрібним для діагностики.",
+          "anchor": {
+            "code": "lab.x.platform.nav-sup",
+            "caption": "Меню: Звернення до підтримки",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"nav-support\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Меню: Звернення до підтримки"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "input",
+          "title": "Тема",
+          "body": "Коротко сформулюйте проблему, наприклад «{{subject}}».",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "{{subject}}",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Тема. Коротко сформулюйте проблему, наприклад «{{subject}}».",
+          "anchor": {
+            "code": "lab.x.sup.subject",
+            "caption": "Поле «Тема»",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-subject\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"supSubject\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-subject"
+              },
+              "label": "Поле «Тема»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "input",
+          "title": "Опис",
+          "body": "Що робили, що очікували, що сталося: «{{description}}».",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "input",
+          "inputValue": "{{description}}",
+          "inputMode": "prefill",
+          "optional": false,
+          "transcript": "Опис. Що робили, що очікували, що сталося: «{{description}}».",
+          "anchor": {
+            "code": "lab.x.sup.description",
+            "caption": "Поле «Опис проблеми»",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-description\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"supDescription\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-description"
+              },
+              "label": "Поле «Опис проблеми»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "select",
+          "title": "Критичність",
+          "body": "«Планове»: реакція до 5 робочих днів. «Екстрене»: до 2 годин, якщо лабораторія не може працювати.",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "change",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Критичність. «Планове»: реакція до 5 робочих днів. «Екстрене»: до 2 годин, якщо лабораторія не може працювати.",
+          "anchor": {
+            "code": "lab.x.sup.severity",
+            "caption": "Критичність",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-severity\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-severity"
+              },
+              "label": "Критичність"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Що додається автоматично",
+          "body": "Версія ЛІС, браузер, сторінка й останні помилки: повторно звертатися за цими даними не доведеться.",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Що додається автоматично. Версія ЛІС, браузер, сторінка й останні помилки: повторно звертатися за цими даними не доведеться.",
+          "anchor": {
+            "code": "lab.x.sup.autodata",
+            "caption": "Автоматичні дані",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-autodata\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-autodata"
+              },
+              "label": "Автоматичні дані"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Надіслати",
+          "body": "Звернення зберігається в ЛІС і дублюється на e-mail підтримки, якщо канал налаштовано.",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Надіслати. Звернення зберігається в ЛІС і дублюється на e-mail підтримки, якщо канал налаштовано.",
+          "anchor": {
+            "code": "lab.x.sup.submit",
+            "caption": "Кнопка «Надіслати»",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-submit\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"supSubmit\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-submit"
+              },
+              "label": "Кнопка «Надіслати»",
+              "tag": "button",
+              "text": "Надіслати"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        },
+        {
+          "stepType": "info",
+          "title": "Мої звернення",
+          "body": "Тут видно номер, стан і строк реакції; прострочені позначені червоним.",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Мої звернення. Тут видно номер, стан і строк реакції; прострочені позначені червоним.",
+          "anchor": {
+            "code": "lab.x.sup.table",
+            "caption": "Таблиця звернень",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"supTable\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-table"
+              },
+              "label": "Таблиця звернень"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 70
+        },
+        {
+          "stepType": "info",
+          "title": "Регламент",
+          "body": "Строки реакції та канали зв’язку наведені в блоці «Регламент і канали».",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Регламент. Строки реакції та канали зв’язку наведені в блоці «Регламент і канали».",
+          "anchor": {
+            "code": "lab.x.sup.regulation",
+            "caption": "Регламент і канали",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-regulation\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-regulation"
+              },
+              "label": "Регламент і канали"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 80
+        }
+      ]
+    },
+    {
+      "code": "lab.integ.terralab-migrate",
+      "folderCode": "platform-admin",
+      "caption": "Перенести дані з TerraLab",
+      "description": "Пробний прогін, перевірка звіту й виконання міграції довідників та історії.",
+      "icon": "admin_panel_settings",
+      "startRoute": "/laboratory/admin/terralab-migration",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "міграція",
+        "TerraLab",
+        "імпорт"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Оберіть файл вивантаження",
+          "body": "Завантажте JSON-пакет terralab-export або текстове вивантаження довідника та оберіть вид вмісту.",
+          "route": "/laboratory/admin/terralab-migration",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Оберіть файл вивантаження. Завантажте JSON-пакет terralab-export або текстове вивантаження довідника та оберіть вид вмісту.",
+          "anchor": {
+            "code": "lab.integ.tl.file",
+            "caption": "Вибір файла",
+            "routePattern": "/laboratory/admin/terralab-migration",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"tl-file\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "tl-file"
+              },
+              "label": "Вибір файла"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Спочатку — пробний прогін",
+          "body": "Показує, що буде створено, а що вже є; у даних нічого не змінюється.",
+          "route": "/laboratory/admin/terralab-migration",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Спочатку — пробний прогін. Показує, що буде створено, а що вже є; у даних нічого не змінюється.",
+          "anchor": {
+            "code": "lab.integ.tl.dry",
+            "caption": "Пробний прогін",
+            "routePattern": "/laboratory/admin/terralab-migration",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"tl-dry\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "tl-dry"
+              },
+              "label": "Пробний прогін"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Виконати міграцію",
+          "body": "Доступна після пробного прогону без помилок. Повторний запуск нічого не дублює.",
+          "route": "/laboratory/admin/terralab-migration",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Виконати міграцію. Доступна після пробного прогону без помилок. Повторний запуск нічого не дублює.",
+          "anchor": {
+            "code": "lab.integ.tl.apply",
+            "caption": "Виконання міграції",
+            "routePattern": "/laboratory/admin/terralab-migration",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"tl-apply\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "tl-apply"
+              },
+              "label": "Виконання міграції"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Журнал запусків",
+          "body": "Усі запуски зі звітом відповідностей зберігаються; натисніть рядок, щоб відкрити звіт.",
+          "route": "/laboratory/admin/terralab-migration",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Журнал запусків. Усі запуски зі звітом відповідностей зберігаються; натисніть рядок, щоб відкрити звіт.",
+          "anchor": {
+            "code": "lab.integ.tl.history",
+            "caption": "Журнал запусків",
+            "routePattern": "/laboratory/admin/terralab-migration",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"tl-history\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "tl-history"
+              },
+              "label": "Журнал запусків"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.integ.fleet-check",
+      "folderCode": "platform-admin",
+      "caption": "Звірити парк приладів замовника",
+      "description": "Перевірка, для яких приладів є профіль коннектора, а яким потрібен віртуальний COM.",
+      "icon": "admin_panel_settings",
+      "startRoute": "/laboratory/admin/fleet",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "прилади",
+        "коннектор",
+        "USB"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Візьміть шаблон",
+          "body": "Завантажте шаблон і заповніть перелік приладів замовника.",
+          "route": "/laboratory/admin/fleet",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Візьміть шаблон. Завантажте шаблон і заповніть перелік приладів замовника.",
+          "anchor": {
+            "code": "lab.integ.fl.template",
+            "caption": "Шаблон CSV",
+            "routePattern": "/laboratory/admin/fleet",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"fl-template\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "fl-template"
+              },
+              "label": "Шаблон CSV"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Виконайте звірку",
+          "body": "Система порівняє кожен прилад з каталогом профілів.",
+          "route": "/laboratory/admin/fleet",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Виконайте звірку. Система порівняє кожен прилад з каталогом профілів.",
+          "anchor": {
+            "code": "lab.integ.fl.run",
+            "caption": "Звірка",
+            "routePattern": "/laboratory/admin/fleet",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"fl-run\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "fl-run"
+              },
+              "label": "Звірка"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте звірку",
+          "body": "Клацніть попередню звірку у списку — відкриються її підсумок і таблиця приладів.",
+          "route": "/laboratory/admin/fleet",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Клацніть попередню звірку у списку — відкриються її підсумок і таблиця приладів.",
+          "anchor": {
+            "code": "lab.integ.fl.check",
+            "caption": "Попередня звірка",
+            "routePattern": "/laboratory/admin/fleet",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"fl-check\"]",
+                "weight": 100
+              }
+            ]
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Підсумок звірки",
+          "body": "Скільки приладів має профіль, скільки потребує USB-віртуального COM, а скільки профілю не має.",
+          "route": "/laboratory/admin/fleet",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Підсумок звірки. Скільки приладів має профіль, скільки потребує USB-віртуального COM, а скільки профілю не має.",
+          "anchor": {
+            "code": "lab.integ.fl.summary",
+            "caption": "Підсумок",
+            "routePattern": "/laboratory/admin/fleet",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"fl-summary\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "fl-summary"
+              },
+              "label": "Підсумок"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Паспорт підключення",
+          "body": "Друкована форма паспорта для інженера впровадження.",
+          "route": "/laboratory/admin/fleet",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Паспорт підключення. Друкована форма паспорта для інженера впровадження.",
+          "anchor": {
+            "code": "lab.integ.fl.passport",
+            "caption": "Паспорт приладу",
+            "routePattern": "/laboratory/admin/fleet",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"fl-passport\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "fl-passport"
+              },
+              "label": "Паспорт приладу"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.integ.support-bots",
+      "folderCode": "platform-help",
+      "caption": "Відповісти на звернення з Viber або Telegram",
+      "description": "Підключення ботів і відповідь на звернення, що надійшло з месенджера.",
+      "icon": "admin_panel_settings",
+      "startRoute": "/laboratory/support",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "підтримка",
+        "Viber",
+        "Telegram"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 50,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Стан ботів",
+          "body": "Тут видно, чи підключено канали, і можна зареєструвати вебхук. Без токенів у конфігурації канал показано як «Не підключено».",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Стан ботів. Тут видно, чи підключено канали, і можна зареєструвати вебхук. Без токенів у конфігурації канал показано як «Не підключено».",
+          "anchor": {
+            "code": "lab.integ.sb.panel",
+            "caption": "Боти підтримки",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-bots\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-bots"
+              },
+              "label": "Боти підтримки"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Звернення з месенджерів",
+          "body": "Звернення з ботів потрапляють у цей самий список з номером і строком реакції.",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Звернення з месенджерів. Звернення з ботів потрапляють у цей самий список з номером і строком реакції.",
+          "anchor": {
+            "code": "lab.integ.sb.table",
+            "caption": "Список звернень",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-table"
+              },
+              "label": "Список звернень"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте звернення",
+          "body": "Натисніть рядок звернення, що надійшло з Telegram або Viber (у полі «Браузер» картки — «Бот: TELEGRAM» чи «Бот: VIBER»).",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відкрийте звернення. Натисніть рядок звернення, що надійшло з Telegram або Viber (у полі «Браузер» картки — «Бот: TELEGRAM» чи «Бот: VIBER»).",
+          "anchor": {
+            "code": "lab.integ.sb.open",
+            "caption": "Рядок звернення",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-row-status\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-row-status"
+              },
+              "label": "Рядок звернення"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 25
+        },
+        {
+          "stepType": "info",
+          "title": "Листування",
+          "body": "У картці звернення видно листування з месенджера: повідомлення користувача, відповіді підтримки й стан доставки (SENT, FAILED, NOT_CONNECTED).",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Листування. У картці звернення видно листування з месенджера: повідомлення користувача, відповіді підтримки й стан доставки (SENT, FAILED, NOT_CONNECTED).",
+          "anchor": {
+            "code": "lab.integ.sb.thread",
+            "caption": "Листування в месенджері",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-bot-thread\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"supBotThread\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-bot-thread"
+              },
+              "label": "Листування в месенджері"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Відповісти в месенджер",
+          "body": "Введіть відповідь і натисніть «Надіслати». Якщо канал не підключено (немає токена бота), відповідь зберігається в листуванні зі станом NOT_CONNECTED.",
+          "route": "/laboratory/support",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відповісти в месенджер. Введіть відповідь і натисніть «Надіслати». Якщо канал не підключено (немає токена бота), відповідь зберігається в листуванні зі станом NOT_CONNECTED.",
+          "anchor": {
+            "code": "lab.integ.sb.reply",
+            "caption": "Відповідь у месенджер",
+            "routePattern": "/laboratory/support",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"sup-bot-reply-text\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "sup-bot-reply-text"
+              },
+              "label": "Відповідь у месенджер"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.infra.monitoring",
+      "folderCode": "platform-admin",
+      "caption": "Моніторинг: коннектори, резервні копії, сповіщення",
+      "description": "Де побачити стан шлюзу приладів і резервних копій бази та що робити зі сповіщеннями про офлайн коннектор, переповнений буфер, зупинений аналізатор або застарілу копію.",
+      "icon": "monitor_heart",
+      "startRoute": "/laboratory/analyzers",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "адміністратор",
+        "налаштування"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "click",
+          "title": "Відкрити «Моніторинг»",
+          "body": "На сторінці «Аналізатори та коннектори» натисніть «Моніторинг» (доступний адміністратору).",
+          "route": "/laboratory/analyzers",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Відкрити «Моніторинг». На сторінці «Аналізатори та коннектори» натисніть «Моніторинг» (доступний адміністратору).",
+          "anchor": {
+            "code": "lab.x.monitoring.link",
+            "caption": "Кнопка «Моніторинг»",
+            "routePattern": "/laboratory/analyzers",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"analyzers-monitoring-link\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"monitoringOpen\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "attrs": {
+                "data-guide-id": "analyzers-monitoring-link"
+              },
+              "label": "Кнопка «Моніторинг»",
+              "text": "Моніторинг"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Шлюз приладів",
+          "body": "Бейдж показує, скільки приладів на зв’язку з активних. У таблиці — кожен коннектор: чи приходить від нього heartbeat, скільки секунд тому і скільки результатів чекають у буфері. Помітний червоним буфер означає, що результати не доходять до сервера.",
+          "route": "/laboratory/analyzers/monitoring",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Шлюз приладів. Бейдж показує, скільки приладів на зв’язку з активних. У таблиці — кожен коннектор: чи приходить від нього heartbeat, скільки секунд тому і скільки результатів чекають у буфері. Помітний червоним буфер означає, що результати не доходять до сервера.",
+          "anchor": {
+            "code": "lab.x.monitoring.gateway",
+            "caption": "Блок «Шлюз приладів»",
+            "routePattern": "/laboratory/analyzers/monitoring",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"monitoring-gateway\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"monitoringGateway\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "attrs": {
+                "data-guide-id": "monitoring-gateway"
+              },
+              "label": "Блок «Шлюз приладів»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Резервні копії бази",
+          "body": "Тут видно час останньої копії та результат щотижневої перевірки відновлення: копію розгортають у тимчасову базу й звіряють кількість рядків. Якщо копії немає або перевірка не пройдена, статус стає «Проблема» і адміністратор отримує лист.",
+          "route": "/laboratory/analyzers/monitoring",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Резервні копії бази. Тут видно час останньої копії та результат щотижневої перевірки відновлення: копію розгортають у тимчасову базу й звіряють кількість рядків. Якщо копії немає або перевірка не пройдена, статус стає «Проблема» і адміністратор отримує лист.",
+          "anchor": {
+            "code": "lab.x.monitoring.backup",
+            "caption": "Блок «Резервні копії БД»",
+            "routePattern": "/laboratory/analyzers/monitoring",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"monitoring-backup\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"monitoringBackup\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "attrs": {
+                "data-guide-id": "monitoring-backup"
+              },
+              "label": "Блок «Резервні копії БД»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Сповіщення адміністратору",
+          "body": "Кожна проблема створює одне сповіщення (без дублів) і лист на адресу адміністратора. Сповіщення закривається саме, коли проблема зникає.",
+          "route": "/laboratory/analyzers/monitoring",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Сповіщення адміністратору. Кожна проблема створює одне сповіщення (без дублів) і лист на адресу адміністратора. Сповіщення закривається саме, коли проблема зникає.",
+          "anchor": {
+            "code": "lab.x.monitoring.alerts",
+            "caption": "Таблиця сповіщень",
+            "routePattern": "/laboratory/analyzers/monitoring",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"monitoring-alerts\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"monitoringAlerts\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "div",
+              "attrs": {
+                "data-guide-id": "monitoring-alerts"
+              },
+              "label": "Таблиця сповіщень"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Позначити побаченим",
+          "body": "Кнопка «Побачено» фіксує, що ви ознайомились зі сповіщенням. Воно залишається відкритим, доки не усунуто причину.",
+          "route": "/laboratory/analyzers/monitoring",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Позначити побаченим. Кнопка «Побачено» фіксує, що ви ознайомились зі сповіщенням. Воно залишається відкритим, доки не усунуто причину.",
+          "anchor": {
+            "code": "lab.x.monitoring.ack",
+            "caption": "Кнопка «Побачено»",
+            "routePattern": "/laboratory/analyzers/monitoring",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"monitoring-ack\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "attrs": {
+                "data-guide-id": "monitoring-ack"
+              },
+              "label": "Кнопка «Побачено»",
+              "text": "Побачено"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Перевірити зараз",
+          "body": "Натисніть «Перевірити зараз», щоб не чекати щохвилинної фонової перевірки — наприклад, після того, як ви полагодили зв’язок із коннектором.",
+          "route": "/laboratory/analyzers/monitoring",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Перевірити зараз. Натисніть «Перевірити зараз», щоб не чекати щохвилинної фонової перевірки — наприклад, після того, як ви полагодили зв’язок із коннектором.",
+          "anchor": {
+            "code": "lab.x.monitoring.check",
+            "caption": "Кнопка «Перевірити зараз»",
+            "routePattern": "/laboratory/analyzers/monitoring",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"monitoring-check\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"monitoringCheck\"]",
+                "weight": 90
+              }
+            ],
+            "fingerprint": {
+              "tag": "button",
+              "attrs": {
+                "data-guide-id": "monitoring-check"
+              },
+              "label": "Кнопка «Перевірити зараз»",
+              "text": "Перевірити зараз"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        }
+      ]
+    }
+  ]
+}

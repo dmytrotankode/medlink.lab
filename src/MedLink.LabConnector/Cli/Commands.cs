@@ -40,6 +40,9 @@ public static class Commands
           install-service [--data-dir DIR]     Зареєструвати службу (Windows: sc.exe; Linux: systemd unit)
           uninstall-service                    Видалити службу
           list-profiles [--json]               Перелік профілів типів аналізаторів (parserKind / orderTemplate)
+          fleet-check <файл.csv> [--json] [--out report.csv] [--strict] [--template]
+                                               Звірка парку приладів замовника з каталогом профілів: є профіль / немає профілю /
+                                               потрібен USB-віртуальний COM (--template друкує зразок CSV; --strict: код 2, якщо є проблеми)
           gen-update-key --out DIR             Нова пара ключів RSA для підпису пакетів оновлення (update-private.pem / update-public.pem)
           sign-package --zip FILE --version X.Y.Z --key private.pem [--out DIR]
                                                Підписати пакет оновлення й створити manifest.json для каналу оновлень сервера
@@ -280,6 +283,32 @@ public static class Commands
             Console.WriteLine($"{p.Id,3} {p.Code,-18} {Trunc(p.Name, 24),-24} {p.Category,-10} {p.ExchType,-9} {p.ParserKind,-15} {p.OrderTemplate,-16} {Describe(p.Bop)}/{Describe(p.Eop)}");
         Console.WriteLine($"Усього профілів: {all.Count}");
         return 0;
+    }
+
+    // ------------------------------------------------------------------ fleet-check (FR-TND-042)
+
+    public static int FleetCheck(CommandLine cli)
+    {
+        if (cli.Has("template")) { Console.Write(MedLink.LIS.Core.Protocols.FleetCheck.CsvTemplate); return 0; }
+        var file = cli.Positional.FirstOrDefault() ?? cli.Get("file") ?? throw new ArgumentException("Вкажіть файл CSV із переліком приладів: fleet-check <файл.csv> (зразок: fleet-check --template)");
+        if (!File.Exists(file)) throw new FileNotFoundException("Файл не знайдено", file);
+        var devices = MedLink.LIS.Core.Protocols.FleetCheck.ParseCsv(File.ReadAllText(file, Encoding.UTF8));
+        var rows = MedLink.LIS.Core.Protocols.FleetCheck.Evaluate(devices);
+        if (cli.Get("out") is { } outFile) File.WriteAllText(outFile, MedLink.LIS.Core.Protocols.FleetCheck.ToCsv(rows), new UTF8Encoding(true));
+        if (cli.Has("json")) Console.WriteLine(JsonSerializer.Serialize(rows, Json));
+        else
+        {
+            Console.WriteLine($"{"Рядок",5} {"Прилад",-28} {"Інтерф.",-7} {"Статус",-15} Профіль");
+            foreach (var r in rows)
+                Console.WriteLine($"{r.Line,5} {Trunc(r.Name, 28),-28} {r.Interface ?? "-",-7} {r.Status,-15} {(r.ProfileCode == null ? "—" : $"{r.ProfileCode} ({r.ExchType}, збіг {r.MatchScore}%)")}");
+            Console.WriteLine();
+            var found = rows.Count(r => r.Status == MedLink.LIS.Core.Protocols.FleetCheck.ProfileFound);
+            var usb = rows.Count(r => r.Status == MedLink.LIS.Core.Protocols.FleetCheck.NeedsUsbVcom);
+            var none = rows.Count(r => r.Status == MedLink.LIS.Core.Protocols.FleetCheck.NoProfile);
+            Console.WriteLine($"Приладів: {rows.Count}. Є профіль: {found}. Потрібен USB-віртуальний COM: {usb}. Немає профілю: {none}.");
+            foreach (var r in rows.Where(r => r.Status != MedLink.LIS.Core.Protocols.FleetCheck.ProfileFound)) Console.WriteLine($"  ! {r.Name}: {r.Recommendation}");
+        }
+        return cli.Has("strict") && rows.Any(r => r.Status != MedLink.LIS.Core.Protocols.FleetCheck.ProfileFound) ? 2 : 0;
     }
 
     private static string Trunc(string s, int n) => s.Length > n ? s[..(n - 1)] + "…" : s;

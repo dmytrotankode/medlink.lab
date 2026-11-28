@@ -435,7 +435,14 @@
     "GuideSetItemsReplace": ["LAB_ADMIN"],
     "GuideAnchorUpdate": ["LAB_ADMIN"],
     "GuideAnchorReportAccept": ["LAB_ADMIN"],
-    "GuideMediaUpload": ["LAB_ADMIN"]
+    "GuideMediaUpload": ["LAB_ADMIN"],
+    "MonitoringRead": ["LAB_ADMIN"],
+    "MonitoringManage": ["LAB_ADMIN"],
+    "DbMaintenanceManage": ["LAB_ADMIN"],
+    "SystemUpdateManage": ["LAB_ADMIN"],
+    "SupportManage": ["LAB_ADMIN"],
+    "LegacyMigrationManage": ["LAB_ADMIN"],
+    "FleetCheckRun": ["LAB_ADMIN"]
   },
   "userProfiles": [
     { "employeeId": "0e000000-0000-0000-0000-000000000001" },

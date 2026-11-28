@@ -37,6 +37,13 @@ export const ROUTE_OPERATIONS = {
   'lab-stock': ['StockManage', 'StockMovement'],
   'lab-equipment': ['EquipmentManage', 'EquipmentEventCreate'],
   'lab-plate-assays': ['PlateAssaySettings', 'PlateAssayRun'],
+  // Платформа (пакет 3.10): лише адміністратор (права MonitoringRead, DbMaintenanceManage, SystemUpdateManage, LegacyMigrationManage, FleetCheckRun); звернення до підтримки — будь-який співробітник
+  'lab-monitoring': 'MonitoringRead',
+  'lab-admin-db': 'DbMaintenanceManage',
+  'lab-admin-updates': 'SystemUpdateManage',
+  'lab-admin-licensing': 'SystemUpdateManage',
+  'lab-admin-terralab': 'LegacyMigrationManage',
+  'lab-admin-fleet': 'FleetCheckRun',
   'lab-analytics-tat': 'ReportsRead',
   'lab-analyzer-messages': 'ResultsRead',
   'lab-audit': 'ReportsRead',

@@ -178,7 +178,19 @@ export default {
             { name: 'settings', label: 'Налаштування лабораторії', icon: 'fas fa-cog', to: { name: 'lab-admin-settings' } },
             { name: 'users', label: 'Співробітники', icon: 'fas fa-users', to: { name: 'lab-admin-users' } },
             { name: 'access', label: 'Права доступу', icon: 'fas fa-user-lock', to: { name: 'lab-admin-access' } },
-            { name: 'audit', label: 'Аудит', icon: 'fas fa-history', to: { name: 'lab-audit' } }
+            { name: 'audit', label: 'Аудит', icon: 'fas fa-history', to: { name: 'lab-audit' } },
+            { name: 'monitoring', label: 'Моніторинг', icon: 'fas fa-heartbeat', to: { name: 'lab-monitoring' } },
+            { name: 'db-maintenance', label: 'Обслуговування БД', icon: 'fas fa-database', to: { name: 'lab-admin-db' } },
+            { name: 'updates', label: 'Версія й оновлення', icon: 'fas fa-sync-alt', to: { name: 'lab-admin-updates' } },
+            { name: 'licensing', label: 'Ліцензування й облік', icon: 'fas fa-id-card', to: { name: 'lab-admin-licensing' } },
+            { name: 'terralab', label: 'Міграція з TerraLab', icon: 'fas fa-file-import', to: { name: 'lab-admin-terralab' } },
+            { name: 'fleet', label: 'Парк приладів', icon: 'fas fa-microscope', to: { name: 'lab-admin-fleet' } }
+          ]
+        },
+        {
+          title: 'Допомога',
+          items: [
+            { name: 'support', label: 'Звернення до підтримки', icon: 'fas fa-life-ring', to: { name: 'lab-support' } }
           ]
         }
       ];

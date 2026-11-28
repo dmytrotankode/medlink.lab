@@ -1274,6 +1274,28 @@ public static class ApplicationOperations
     [Display(Name = "Конструктор інструкцій: Завантажити медіа", Description = "Конструктор інструкцій: Завантажити медіа")]
     public static readonly string GuideMediaUpload = "Конструктор інструкцій: Завантажити медіа";
 
+    // --- пакет 3.10 «Платформа» ---
+    [Display(Name = "Моніторинг: перегляд", Description = "Стан шлюзу аналізаторів, резервного копіювання і сповіщення моніторингу (FR-GAP-074)")]
+    public static readonly string MonitoringRead = "Моніторинг: перегляд";
+
+    [Display(Name = "Моніторинг: керування сповіщеннями", Description = "Підтвердження сповіщень моніторингу і ручна перевірка умов (FR-GAP-074)")]
+    public static readonly string MonitoringManage = "Моніторинг: керування сповіщеннями";
+
+    [Display(Name = "Обслуговування БД", Description = "Утиліти БД: резервна копія за запитом, перевірка відновлення, цілісність, VACUUM/ANALYZE, архівування журналу аудиту")]
+    public static readonly string DbMaintenanceManage = "Обслуговування БД";
+
+    [Display(Name = "Оновлення ЛІС", Description = "Версія й оновлення: перевірка нової версії, підготовка оновлення з резервною копією; облік ліцензій і використання")]
+    public static readonly string SystemUpdateManage = "Оновлення ЛІС";
+
+    [Display(Name = "Звернення до підтримки: керування", Description = "Зміна стану звернень до служби підтримки, примітка підтримки, боти підтримки Viber/Telegram")]
+    public static readonly string SupportManage = "Звернення до підтримки: керування";
+
+    [Display(Name = "Міграція з LIS TerraLab", Description = "Імпорт довідників, контрагентів, пацієнтів і результатів з вивантаження LIS TerraLab: пробний прогін, звіт відповідностей, застосування (FR-TND-040)")]
+    public static readonly string LegacyMigrationManage = "Міграція з LIS TerraLab";
+
+    [Display(Name = "Паспорт приладів: звірка парку", Description = "Звірка парку приладів замовника з каталогом профілів коннектора, паспорти приладів (FR-TND-042)")]
+    public static readonly string FleetCheckRun = "Паспорт приладів: звірка парку";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

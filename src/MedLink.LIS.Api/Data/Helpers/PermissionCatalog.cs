@@ -425,7 +425,14 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.GuideSetItemsReplace)] = "guide.set_items_replace",
         [nameof(ApplicationOperations.GuideAnchorUpdate)] = "guide.anchor_update",
         [nameof(ApplicationOperations.GuideAnchorReportAccept)] = "guide.anchor_report_accept",
-        [nameof(ApplicationOperations.GuideMediaUpload)] = "guide.media_upload"
+        [nameof(ApplicationOperations.GuideMediaUpload)] = "guide.media_upload",
+        [nameof(ApplicationOperations.MonitoringRead)] = "lab.monitoring_read",
+        [nameof(ApplicationOperations.MonitoringManage)] = "lab.monitoring_manage",
+        [nameof(ApplicationOperations.DbMaintenanceManage)] = "lab.db_maintenance_manage",
+        [nameof(ApplicationOperations.SystemUpdateManage)] = "lab.system_update_manage",
+        [nameof(ApplicationOperations.SupportManage)] = "lab.support_manage",
+        [nameof(ApplicationOperations.LegacyMigrationManage)] = "lab.legacy_migration_manage",
+        [nameof(ApplicationOperations.FleetCheckRun)] = "lab.fleet_check_run"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

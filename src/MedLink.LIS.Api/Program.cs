@@ -65,7 +65,7 @@ builder.Services.AddScoped<IUserInfoService, UserInfoService>();
 builder.Services.AddScoped<AccountService>();
 
 // --- MVC / JSON / ProblemDetails ---
-builder.Services.AddControllers(o => { o.Filters.Add<ApiAuthorizationFilter>(); o.Filters.Add<AccessRulesFilter>(); }) // AccessRulesFilter: права за підрозділами, групами, довідниками, звітами (FR-TND-014)
+builder.Services.AddControllers(o => { o.Filters.Add<ApiAuthorizationFilter>(); o.Filters.Add<AccessRulesFilter>(); o.Filters.Add<MedLink.LIS.Api.Services.Platform.UsageTrackingFilter>(); }) // AccessRulesFilter: права за підрозділами, групами, довідниками, звітами (FR-TND-014)
     .AddJsonOptions(o =>
     {
         o.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
@@ -151,6 +151,7 @@ builder.Services.AddScoped<BacteriologyStatsService>(); // статистика 
 builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
 builder.Services.AddScoped<PlateAssayService>(); // ПЛР/ІФА: протоколи, серії, інтерпретація (FR-TL-031/032)
 builder.Services.AddScoped<ConnectorService>();
+MedLink.LIS.Api.Services.Platform.PlatformRegistration.AddPlatformServices(builder.Services); // пакет 3.10 «Платформа»: моніторинг, обслуговування БД, оновлення, підтримка, звірка парку, міграція з TerraLab
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();
 builder.Services.AddScoped<LogisticsService>();
@@ -242,6 +243,7 @@ var configWarnings = StartupConfigCheck.Evaluate(app.Configuration, app.Environm
 StartupConfigCheck.LogWarnings(app.Logger, configWarnings);
 
 app.UseMiddleware<ProblemDetailsMiddleware>();
+app.UseMiddleware<MedLink.LIS.Api.Services.ApiMetricsMiddleware>(); // лічильники для /metrics (лише якщо задано Monitoring:MetricsToken)
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseSwagger();
@@ -265,6 +267,8 @@ app.MapGet("/health", async (LisDbContext db, MedLink.LIS.Api.Services.Notificat
     };
     return Results.Json(new { status = ok ? "Healthy" : "Unhealthy", db = ok ? "ok" : "error", version = "4.0.0", utc = DateTime.UtcNow, configWarnings = configWarnings.Select(w => new { w.Code, w.Message }), integrations }, statusCode: ok ? 200 : 503);
 });
+
+MedLink.LIS.Api.Services.Platform.PlatformRegistration.MapPlatformEndpoints(app); // GET /metrics (Prometheus, лише з токеном)
 
 // Публічна сторінка верифікації бланка за QR (без ПІБ): /verify/{token}
 app.MapGet("/verify/{token}", async (string token, OrderService orders) =>

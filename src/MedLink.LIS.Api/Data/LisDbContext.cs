@@ -317,6 +317,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     protected override void OnModelCreating(ModelBuilder mb)
     {
         base.OnModelCreating(mb);
+        ConfigurePlatform(mb); // пакет 3.10 «Платформа» (LisDbContext.Platform.cs)
 
         // Унікальні індекси та індекси для швидких вибірок робочого листа
         mb.Entity<LabOrder>().HasIndex(o => o.OrderNumber).IsUnique();

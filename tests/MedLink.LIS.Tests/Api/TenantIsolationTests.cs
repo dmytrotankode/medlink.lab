@@ -111,6 +111,16 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "PUT api/v1/lab/microbiology/instrument-profiles/{id}", "POST api/v1/lab/microbiology/instrument-import", "GET api/v1/lab/microbiology/statistics",
         "GET api/v1/lab/plate-assays/protocols", "POST api/v1/lab/plate-assays/protocols", "PUT api/v1/lab/plate-assays/protocols/{id}", "GET api/v1/lab/plate-assays/runs", "GET api/v1/lab/plate-assays/runs/{id}", "POST api/v1/lab/plate-assays/runs",
         "POST api/v1/lab/plate-assays/runs/{id}/apply", "GET api/v1/lab/genetics-virology/catalog", "POST api/v1/lab/genetics-virology/provision", "POST api/v1/lab/genetics-virology/interpret", "POST api/v1/lab/genetics-virology/consent-check",
+        // Платформа (пакет 3.10): метрики Prometheus (404 без токена), обслуговування БД, версії й оновлення, ліцензування, звернення до підтримки, боти підтримки,
+        // моніторинг, звірка парку приладів, міграція з TerraLab; публічний вебхук месенджерів (підпис, а не вхід).
+        "GET metrics", "GET api/v1/lab/system/db/overview", "GET api/v1/lab/system/db/backups", "POST api/v1/lab/system/db/backups", "GET api/v1/lab/system/db/backups/{id}/download", "POST api/v1/lab/system/db/backups/{id}/verify",
+        "DELETE api/v1/lab/system/db/backups/{id}", "POST api/v1/lab/system/db/integrity", "GET api/v1/lab/system/db/table-sizes", "POST api/v1/lab/system/db/vacuum", "POST api/v1/lab/system/db/archive",
+        "GET api/v1/lab/system/version", "POST api/v1/lab/system/updates/check", "POST api/v1/lab/system/updates/install", "POST api/v1/lab/system/updates/cancel", "GET api/v1/lab/system/updates", "GET api/v1/lab/system/licensing",
+        "GET api/v1/lab/support/info", "GET api/v1/lab/support/requests", "GET api/v1/lab/support/requests/{id}", "POST api/v1/lab/support/requests", "PUT api/v1/lab/support/requests/{id}/status",
+        "GET api/v1/lab/support/bots", "POST api/v1/lab/support/bots/{channel}/webhook", "GET api/v1/lab/support/requests/{id}/messages", "POST api/v1/lab/support/requests/{id}/reply", "POST api/support-bots/{channel}/{tenantId}",
+        "GET api/v1/lab/monitoring/status", "GET api/v1/lab/monitoring/alerts", "POST api/v1/lab/monitoring/alerts/{id}/ack", "POST api/v1/lab/monitoring/check",
+        "GET api/v1/lab/fleet/template", "GET api/v1/lab/fleet/profiles", "GET api/v1/lab/fleet/checks", "GET api/v1/lab/fleet/checks/{id}", "GET api/v1/lab/fleet/checks/{id}/report.csv", "POST api/v1/lab/fleet/checks", "GET api/v1/lab/fleet/passport",
+        "GET api/v1/lab/migration/terralab/catalog", "GET api/v1/lab/migration/terralab/reports", "GET api/v1/lab/migration/terralab/reports/{id}", "POST api/v1/lab/migration/terralab/runs",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
@@ -198,7 +208,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
     {
         "GET verify/{token}", "GET api/v1/lab/verify/{token}", "POST api/v1/lab/connector/register",
         "GET api/v1/lab/queue/public/{tenantId:guid}/services", "POST api/v1/lab/queue/public/{tenantId:guid}/tickets", "POST api/v1/lab/queue/public/{tenantId:guid}/check-in", "GET api/v1/lab/queue/public/{tenantId:guid}/board",
-        "GET api/v1/lab/queue/public/{tenantId:guid}/rooms/{id}", "GET api/v1/lab/queue/public/tickets/{accessCode}"
+        "GET api/v1/lab/queue/public/{tenantId:guid}/rooms/{id}", "GET api/v1/lab/queue/public/tickets/{accessCode}", "POST api/support-bots/{channel}/{tenantId}"
     };
 
     private static readonly Dictionary<string, string> ParameterSources = new()
@@ -322,6 +332,12 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["instrument-profiles/{id}"] = "SELECT id FROM lab_micro_instrument_profile WHERE tenant_id = @a",
         ["plate-assays/protocols/{id}"] = "SELECT id FROM lab_assay_protocol WHERE tenant_id = @a",
         ["plate-assays/runs/{id}"] = "SELECT id FROM lab_plate_run WHERE tenant_id = @a",
+        ["backups/{id}"] = "SELECT id FROM lab_db_backup WHERE tenant_id = @a",
+        ["requests/{id}"] = "SELECT id FROM lab_support_request WHERE tenant_id = @a",
+        ["alerts/{id}"] = "SELECT id FROM lab_monitoring_alert WHERE tenant_id = @a",
+        ["checks/{id}"] = "SELECT id FROM lab_fleet_check WHERE tenant_id = @a",
+        ["terralab/reports/{id}"] = "SELECT id FROM lab_migration_run WHERE tenant_id = @a",
+        ["support-bots/{channel}/{tenantId}"] = "SELECT id::text FROM tn_tenant WHERE id = @a",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
@@ -350,7 +366,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -777,6 +793,12 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.AssayProtocols.Add(protocol);
                 db.PlateRuns.Add(new LabPlateRun { Number = "PCR-ISO-1", ProtocolId = protocol.Id });
             }
+            // Платформа (пакет 3.10): сповіщення моніторингу, копія БД, звернення до підтримки, запуск міграції, звірка парку
+            if (!await db.MonitoringAlerts.AnyAsync()) db.MonitoringAlerts.Add(new LabMonitoringAlert { Kind = MonitoringAlertKinds.ConnectorOffline, ObjectId = analyzer.ConnectorId ?? "iso", ObjectName = "Коннектор ізоляції", Message = "Сповіщення ізоляції" });
+            if (!await db.DbBackups.AnyAsync()) db.DbBackups.Add(new LabDbBackup { FileName = "iso-backup.zip", SizeBytes = 1, Sha256 = new string('0', 64) });
+            if (!await db.SupportRequests.AnyAsync()) db.SupportRequests.Add(new LabSupportRequest { Number = "SUP-ISO-001", Subject = "Звернення ізоляції", Description = "Опис звернення ізоляції", AuthorId = DemoDataSeeder.Admin, ResponseDueAt = DateTime.UtcNow.AddDays(1) });
+            if (!await db.MigrationRuns.AnyAsync()) db.MigrationRuns.Add(new LabMigrationRun { SourceSha256 = "iso" });
+            if (!await db.FleetChecks.AnyAsync()) db.FleetChecks.Add(new LabFleetCheck { Name = "Звірка ізоляції" });
             await db.SaveChangesAsync();
         });
     }
