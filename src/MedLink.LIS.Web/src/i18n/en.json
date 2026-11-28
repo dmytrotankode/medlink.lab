@@ -198,7 +198,7 @@
   "role.LAB_DOCTOR": "Laboratory physician",
   "role.LAB_TECHNICIAN": "Laboratory technologist",
   "role.PHLEBOTOMIST": "Phlebotomy nurse",
-  "role.LOGISTICS_COURIER": "Courier",
+  "role.COURIER": "Courier",
   "role.REGISTRAR": "Registrar",
   "route.laboratory": "Laboratory (LIS 4.0)",
   "route.dashboardTitle": "Laboratory dashboard",
@@ -5948,5 +5948,16 @@
   "b.874e6f2fd2": "Financial officer",
   "b.14d718257c": "Level 1 (Low)",
   "b.6264e2197c": "Level 2 (Normal)",
-  "b.969bb6473d": "Level 3 (High)"
+  "b.969bb6473d": "Level 3 (High)",
+  "b.254d32d165": "test mode",
+  "b.a5ed65230b": "Direct sign-in without identity (Stand:LoginEnabled). Test stand only.",
+  "b.b0da853a64": "Change role",
+  "b.566d48f65a": "Could not load the employee list",
+  "b.f5874f7d80": "Could not change the role",
+  "b.949e271428": "Pathologist",
+  "b.31febefb21": "Histotechnician",
+  "b.53d3872fa2": "Laboratory head",
+  "b.22ce689ceb": "Quality manager",
+  "b.9552504787": "Bacteriologist",
+  "b.19960936ff": "Auditor"
 }

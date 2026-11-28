@@ -35,7 +35,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
     public ManualClock Clock { get; } = new();
     public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
 
-    private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar, DemoDataSeeder.Pathologist, DemoDataSeeder.Histotechnician };
+    private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar, DemoDataSeeder.Pathologist, DemoDataSeeder.Histotechnician, DemoDataSeeder.LabHead, DemoDataSeeder.QualityManager, DemoDataSeeder.Bacteriologist, DemoDataSeeder.Auditor };
     private readonly string _connectionString = TestDatabase.Create();
     private readonly ConcurrentDictionary<string, bool> _selected = new();
     private readonly Dictionary<string, Guid> _roleIds = new();

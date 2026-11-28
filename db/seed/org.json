@@ -147,6 +147,46 @@
       "departmentCode": "LAB-MAIN",
       "positionName": "Фінансист",
       "specialityName": "Фінанси й облік"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000013",
+      "fullName": "Остапенко Віктор Миколайович",
+      "phone": "+380671000013",
+      "email": "ostapenko@medlink.ua",
+      "labRole": "LAB_HEAD",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Завідувач клініко-діагностичної лабораторії",
+      "specialityName": "Клінічна лабораторна діагностика"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000014",
+      "fullName": "Дорошенко Алла Петрівна",
+      "phone": "+380671000014",
+      "email": "doroshenko@medlink.ua",
+      "labRole": "QUALITY_MANAGER",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Менеджер з якості",
+      "specialityName": "Управління якістю"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000015",
+      "fullName": "Приходько Максим Андрійович",
+      "phone": "+380671000015",
+      "email": "prykhodko@medlink.ua",
+      "labRole": "BACTERIOLOGIST",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Лікар-бактеріолог",
+      "specialityName": "Мікробіологія"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000016",
+      "fullName": "Волошин Ігор Васильович",
+      "phone": "+380671000016",
+      "email": "voloshyn@medlink.ua",
+      "labRole": "AUDITOR",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Внутрішній аудитор",
+      "specialityName": "Аудит і контроль якості"
     }
   ],
   "patients": [

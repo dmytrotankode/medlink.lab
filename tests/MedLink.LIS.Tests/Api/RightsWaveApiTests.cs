@@ -533,11 +533,14 @@ public class RightsWaveApiTests
     }
 
     [Fact, Trait("TZ", "FR-TND-015")]
-    public async Task Dispatch_board_follows_the_reports_read_right()
+    public async Task Dispatch_board_follows_the_dispatch_read_right()
     {
         await Status(await Tech.GetAsync($"{Lab}/dispatch/board"), HttpStatusCode.OK);
         await Status(await Doctor.GetAsync($"{Lab}/dispatch/board"), HttpStatusCode.OK);
-        await Status(await _f.As(DemoDataSeeder.Registrar).GetAsync($"{Lab}/dispatch/board"), HttpStatusCode.Forbidden); // реєстратор без ReportsRead
+        await Status(await _f.As(DemoDataSeeder.LabHead).GetAsync($"{Lab}/dispatch/board"), HttpStatusCode.OK);
+        await Status(await _f.As(DemoDataSeeder.Registrar).GetAsync($"{Lab}/dispatch/board"), HttpStatusCode.Forbidden); // реєстратор без DispatchRead
+        await Status(await _f.As(DemoDataSeeder.Nurse).GetAsync($"{Lab}/dispatch/board"), HttpStatusCode.Forbidden); // ReportsRead у медсестри є, DispatchRead немає
+        await Status(await _f.As(DemoDataSeeder.Courier).GetAsync($"{Lab}/dispatch/board"), HttpStatusCode.Forbidden);
         await Status(await _f.CreateClient().GetAsync($"{Lab}/dispatch/board"), HttpStatusCode.Unauthorized);
     }
 }

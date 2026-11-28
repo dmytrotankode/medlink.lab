@@ -37,7 +37,11 @@ public class RightsMapRoleValuesTests
             [LabRoles.LogisticsMan] = PersonalDataLevel.Minimal,
             [LabRoles.Registrar] = PersonalDataLevel.Full,
             [LabRoles.PathologyRegistrar] = PersonalDataLevel.Full,
-            [LabRoles.Financier] = PersonalDataLevel.Full
+            [LabRoles.Financier] = PersonalDataLevel.Full,
+            [LabRoles.LabHead] = PersonalDataLevel.Full,
+            [LabRoles.QualityManager] = PersonalDataLevel.MaskedTaxId,
+            [LabRoles.Bacteriologist] = PersonalDataLevel.Full,
+            [LabRoles.Auditor] = PersonalDataLevel.MaskedTaxId
         };
         Assert.Equal(LabRoles.All.OrderBy(x => x), expected.Keys.OrderBy(x => x));
         foreach (var (role, level) in expected)
@@ -71,7 +75,11 @@ public class RightsMapRoleValuesTests
             [LabRoles.LogisticsMan] = "0001",
             [LabRoles.Registrar] = "0001",
             [LabRoles.PathologyRegistrar] = "0001",
-            [LabRoles.Financier] = "0001"
+            [LabRoles.Financier] = "0001",
+            [LabRoles.LabHead] = "0002",
+            [LabRoles.QualityManager] = "0001",
+            [LabRoles.Bacteriologist] = "0002",
+            [LabRoles.Auditor] = "0001"
         };
         Assert.Equal(LabRoles.All.OrderBy(x => x), expected.Keys.OrderBy(x => x));
         foreach (var (role, code) in expected)

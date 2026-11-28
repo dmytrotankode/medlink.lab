@@ -18,8 +18,8 @@ public static class PersonalDataAccess
     public static PersonalDataLevel LevelOf(string? role) => role switch
     {
         null => PersonalDataLevel.Minimal,
-        LabRoles.Admin or LabRoles.Registrar or LabRoles.Doctor or LabRoles.Pathologist or LabRoles.PathologyRegistrar or LabRoles.Financier => PersonalDataLevel.Full,
-        LabRoles.Phlebotomist or LabRoles.Technician or LabRoles.Histotechnician or LabRoles.SeniorNurse => PersonalDataLevel.MaskedTaxId,
+        LabRoles.Admin or LabRoles.Registrar or LabRoles.Doctor or LabRoles.Pathologist or LabRoles.PathologyRegistrar or LabRoles.Financier or LabRoles.LabHead or LabRoles.Bacteriologist => PersonalDataLevel.Full,
+        LabRoles.Phlebotomist or LabRoles.Technician or LabRoles.Histotechnician or LabRoles.SeniorNurse or LabRoles.QualityManager or LabRoles.Auditor => PersonalDataLevel.MaskedTaxId,
         _ => PersonalDataLevel.Minimal
     };
 

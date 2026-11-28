@@ -172,7 +172,8 @@ import { directLoginEnabled, canSwitchRole, standUsers, switchStandRole } from '
 const STAND_ROLE_TITLES = {
   LAB_ADMIN: 'Адміністратор лабораторії', LAB_DOCTOR: 'Лікар-лаборант / завідувач КДЛ', PATHOLOGIST: 'Лікар-патологоанатом', LAB_TECHNICIAN: 'Фельдшер-лаборант',
   HISTOTECHNICIAN: 'Лаборант-гістолог', PHLEBOTOMIST: 'Медсестра пункту забору', SENIOR_NURSE: 'Старша медсестра', COURIER: "Кур'єр", LOGISTICS_MAN: 'Логіст',
-  REGISTRAR: 'Реєстратор', PATHOLOGY_REGISTRAR: 'Реєстратор прийому патоморфології', FINANCIER: 'Фінансист'
+  REGISTRAR: 'Реєстратор', PATHOLOGY_REGISTRAR: 'Реєстратор прийому патоморфології', FINANCIER: 'Фінансист',
+  LAB_HEAD: 'Завідувач лабораторії', QUALITY_MANAGER: 'Менеджер якості', BACTERIOLOGIST: 'Лікар-бактеріолог', AUDITOR: 'Аудитор'
 };
 
 export default {

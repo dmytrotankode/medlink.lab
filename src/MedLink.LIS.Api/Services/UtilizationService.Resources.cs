@@ -77,7 +77,8 @@ public sealed partial class UtilizationService
     {
         LabRoles.Admin => "Адміністратор", LabRoles.Doctor => "Лікар-лаборант", LabRoles.Technician => "Лаборант", LabRoles.Phlebotomist => "Медсестра (забір)",
         LabRoles.SeniorNurse => "Старша медсестра", LabRoles.Pathologist => "Патологоанатом", LabRoles.Histotechnician => "Гістотехнік",
-        LabRoles.Registrar => "Реєстратор", LabRoles.Courier => "Кур'єр", LabRoles.LogisticsMan => "Логіст", _ => "Без ролі ЛІС"
+        LabRoles.Registrar => "Реєстратор", LabRoles.Courier => "Кур'єр", LabRoles.LogisticsMan => "Логіст",
+        LabRoles.LabHead => "Завідувач лабораторії", LabRoles.QualityManager => "Менеджер якості", LabRoles.Bacteriologist => "Лікар-бактеріолог", LabRoles.Auditor => "Аудитор", _ => "Без ролі ЛІС"
     };
 
     /// <summary>Сутності, дії над якими вже враховані доменними подіями (щоб журнал аудиту не дублював їх).</summary>
