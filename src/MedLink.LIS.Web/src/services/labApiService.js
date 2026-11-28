@@ -839,7 +839,7 @@ const labApi = {
   documentVersions: id => data(http.get(`/documents/${id}/versions`)),
   documentRestore: (id, version) => data(http.post(`/documents/${id}/versions/${version}/restore`)),
   documentFile: (id, version, format) => http.get(`/documents/${id}/file`, { params: clean({ version, format }), responseType: 'blob' }).then(r => r.data),
-  documentDelete: id => data(http.delete(`/documents/${id}`))
+  documentDelete: id => data(http.delete(`/documents/${id}`)),
   // ---------- РМК: пошта направлень (FR-TND-020) і зіставлення лікарів/організацій ЄСОЗ (FR-TND-037), пакет 3.6 ----------
   mailCards: params => data(http.get('/mail/cards', { params: clean(params) })),
   mailCard: id => data(http.get(`/mail/cards/${id}`)),
@@ -851,7 +851,7 @@ const labApi = {
   partyMap: kind => data(http.get('/ehealth/party-map', { params: clean({ kind }) })),
   rememberParty: body => data(http.put('/ehealth/party-map', body)),
   deleteParty: id => data(http.delete(`/ehealth/party-map/${id}`)),
-  ensureEhealthPerson: patientId => data(http.post('/ehealth/persons/ensure', { patientId }))
+  ensureEhealthPerson: patientId => data(http.post('/ehealth/persons/ensure', { patientId })),
   // ---------- Фінанси-хвиля (пакет 3.7): знижки, кредитний ліміт, акти референс-лабораторій, взаєморозрахунки ----------
   discounts: includeInactive => data(http.get('/discounts', { params: clean({ includeInactive }) })),
   saveDiscount: (id, body) => data(id ? http.put(`/discounts/${id}`, body) : http.post('/discounts', body)),
@@ -861,7 +861,7 @@ const labApi = {
   payerCredit: id => data(http.get(`/payers/${id}/credit`)),
   performerAct: (id, params) => data(http.get(`/performer-acts/${id}`, { params: clean(params) })),
   performerActHtmlUrl: (id, params) => absoluteUrl(`/performer-acts/${id}/html?${new URLSearchParams(clean(params)).toString()}`),
-  partnerSettlements: params => data(http.get('/partner-settlements', { params: clean(params) }))
+  partnerSettlements: params => data(http.get('/partner-settlements', { params: clean(params) })),
   // ---------- Преаналітика-хвиля (пакет 3.5): пункти забору, PWA кур'єра, простій ЛІС, штативи, політика зберігання ----------
   collectionPoints: includeInactive => data(http.get('/collection-points', { params: clean({ includeInactive: includeInactive || undefined }) })),
   saveCollectionPoint: (divisionId, body) => data(http.put(`/collection-points/${divisionId}`, body)),
@@ -895,7 +895,7 @@ const labApi = {
   disposalDue: params => data(http.get('/biobank/disposal-due', { params: clean(params) })),
   createDisposalAct: body => data(http.post('/biobank/disposal-acts', body)),
   disposalActs: () => data(http.get('/biobank/disposal-acts')),
-  disposalActHtmlUrl: id => absoluteUrl(`/biobank/disposal-acts/${id}/html`)
+  disposalActHtmlUrl: id => absoluteUrl(`/biobank/disposal-acts/${id}/html`),
   // ---------- Довідники-службові (пакет 3.9): кошик, експорт таблиць, нумератори й кольори, майстер першого запуску ----------
   recycleKinds: () => data(http.get('/admin/recycle-bin/kinds')),
   recycleBin: params => data(http.get('/admin/recycle-bin', { params: clean(params) })),
@@ -908,7 +908,7 @@ const labApi = {
   statusColors: () => data(http.get('/settings/status-colors')),
   saveStatusColors: colors => data(http.put('/settings/status-colors', { colors })),
   firstRunStatus: () => data(http.get('/setup/first-run')),
-  firstRunCopyDictionaries: () => data(http.post('/setup/first-run/dictionaries'))
+  firstRunCopyDictionaries: () => data(http.post('/setup/first-run/dictionaries')),
   // ---------- Платформа (пакет 3.10): моніторинг, обслуговування БД, оновлення, ліцензування, підтримка, парк приладів, міграція з TerraLab ----------
   dbOverview: () => data(http.get('/system/db/overview')),
   dbBackups: () => data(http.get('/system/db/backups')),

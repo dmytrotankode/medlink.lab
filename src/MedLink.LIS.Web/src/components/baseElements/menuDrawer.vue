@@ -187,7 +187,7 @@ export default {
             { name: 'users', label: 'Співробітники', icon: 'fas fa-users', to: { name: 'lab-admin-users' } },
             { name: 'access', label: 'Права доступу', icon: 'fas fa-user-lock', to: { name: 'lab-admin-access' } },
             { name: 'audit', label: 'Аудит', icon: 'fas fa-history', to: { name: 'lab-audit' } },
-            { name: 'admin-tools', label: 'Службові інструменти', icon: 'fas fa-tools', to: { name: 'lab-admin-tools' } }
+            { name: 'admin-tools', label: 'Службові інструменти', icon: 'fas fa-tools', to: { name: 'lab-admin-tools' } },
             { name: 'monitoring', label: 'Моніторинг', icon: 'fas fa-heartbeat', to: { name: 'lab-monitoring' } },
             { name: 'db-maintenance', label: 'Обслуговування БД', icon: 'fas fa-database', to: { name: 'lab-admin-db' } },
             { name: 'updates', label: 'Версія й оновлення', icon: 'fas fa-sync-alt', to: { name: 'lab-admin-updates' } },

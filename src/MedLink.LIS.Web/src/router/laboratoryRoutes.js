@@ -100,7 +100,7 @@ export default [
       lab('admin/users', 'lab-admin-users', 'Співробітники', () => import('pages/admin/EmployeesAdmin.vue')),
       lab('admin/access', 'lab-admin-access', 'Права доступу', () => import('pages/admin/AccessRightsPage.vue')),
       lab('audit', 'lab-audit', 'Аудит', () => import('pages/admin/AuditLog.vue')),
-      lab('admin/tools', 'lab-admin-tools', 'Службові інструменти', () => import('pages/admin/DictionaryToolsPage.vue'))
+      lab('admin/tools', 'lab-admin-tools', 'Службові інструменти', () => import('pages/admin/DictionaryToolsPage.vue')),
 
       // ----- Платформа (пакет 3.10) -----
       lab('analyzers/monitoring', 'lab-monitoring', 'Моніторинг', () => import('pages/laboratory/analyzers/MonitoringPage.vue')),
