@@ -43,7 +43,7 @@ public sealed class DemoUtilizationSeeder
 
     public async Task SeedAsync()
     {
-        if (await _db.SeedMarkers.AnyAsync(m => m.Code == Marker)) return;
+        if (await _db.SeedMarkers.AnyAsync(m => m.Code == SeedService.MarkerCode(Marker))) return;
         if (!await _db.Employees.AnyAsync(e => e.Id == DemoDataSeeder.Admin)) return;
         await using var tx = await _db.BeginNestedAsync();
         try
@@ -54,7 +54,7 @@ public sealed class DemoUtilizationSeeder
             await SeedEquipmentAsync();
             await SeedQueueAsync();
             await SeedReagentAsync();
-            _db.SeedMarkers.Add(new LabSeedMarker { Code = Marker, Note = "Демо-дані екрана «Зайнятість ресурсів»", AppliedOn = DateTime.UtcNow });
+            _db.SeedMarkers.Add(new LabSeedMarker { Code = SeedService.MarkerCode(Marker), Note = "Демо-дані екрана «Зайнятість ресурсів»", AppliedOn = DateTime.UtcNow });
             await _db.SaveChangesAsync();
             await tx.CommitAsync();
         }
@@ -153,7 +153,12 @@ public sealed class DemoUtilizationSeeder
     private async Task SeedQueueAsync()
     {
         var service = await _db.QueueServices.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Kind == QueueServiceKinds.Blood ? 0 : 1).ThenBy(s => s.Code).FirstOrDefaultAsync();
-        if (service == null) return;
+        if (service == null)
+        {
+            service = new LabQueueService { Code = "BLD", Name = "Забір крові", Kind = QueueServiceKinds.Blood, SlaMinutes = 15, SortOrder = 1, IsActive = true };
+            _db.QueueServices.Add(service);
+            await _db.SaveChangesAsync();
+        }
         var rooms = await _db.QueueRooms.AsNoTracking().Where(r => r.IsActive).ToListAsync();
         var n = 0;
         for (var day = 1; day <= 10; day++)

@@ -793,7 +793,7 @@ public class RouteResourceWaveUtilizationDemoTests : IClassFixture<RouteResource
     public async Task Marker_exists_and_sections_are_not_empty()
     {
         var markers = await _f.InTenantAsync(db => db.SeedMarkers.AsNoTracking().Select(m => m.Code).ToListAsync());
-        Assert.Contains(DemoUtilizationSeeder.Marker, markers);
+        Assert.Contains(SeedService.MarkerCode(DemoUtilizationSeeder.Marker), markers);
 
         var eq = await GetAsync("equipment");
         Assert.Contains(eq["rows"]!.AsArray(), r => r!["tests"]!.GetValue<int>() > 0);

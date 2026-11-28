@@ -23,7 +23,7 @@ public sealed class DemoRouteSeeder
     public async Task SeedAsync()
     {
         if (!await _db.Employees.AnyAsync(e => e.Id == DemoDataSeeder.Admin)) return;
-        if (await _db.SeedMarkers.AnyAsync(m => m.Code == Marker)) return;
+        if (await _db.SeedMarkers.AnyAsync(m => m.Code == SeedService.MarkerCode(Marker))) return;
         await using var tx = await _db.BeginNestedAsync();
         try
         {
@@ -32,7 +32,7 @@ public sealed class DemoRouteSeeder
             await SeedRoutesAsync();
             await _db.SaveChangesAsync();
             await SeedHistoryAsync();
-            _db.SeedMarkers.Add(new LabSeedMarker { Code = Marker, Note = "Демо-дані: ресурси послуг і технологічні карти", AppliedOn = DateTime.UtcNow });
+            _db.SeedMarkers.Add(new LabSeedMarker { Code = SeedService.MarkerCode(Marker), Note = "Демо-дані: ресурси послуг і технологічні карти", AppliedOn = DateTime.UtcNow });
             await _db.SaveChangesAsync();
             await tx.CommitAsync();
         }
@@ -128,7 +128,7 @@ public sealed class DemoRouteSeeder
             Step("RELEASED", "Видача результату", 0, 0, 0, role: "LAB_DOCTOR")
         });
 
-        await Add("R-HEM-EXPRESS", "Гематологія: експрес-маршрут", "HEM", true, 20, new()
+        await Add("R-HEM-EXPRESS", "Гематологія: експрес-маршрут", "HEMA", true, 20, new()
         {
             Step("REGISTERED", "Реєстрація", 3, 3, 3),
             Step("COLLECTED", "Забір", 8, 10, 7, role: "NURSE"),
