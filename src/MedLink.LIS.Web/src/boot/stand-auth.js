@@ -56,3 +56,25 @@ export function oidcEnv (env) {
     OIDC_JWKS_URI: `${authority}/.well-known/openid-configuration/jwks`
   };
 }
+
+/** Прямий вхід без identity увімкнено сервером (Stand:LoginEnabled) — тестовий режим стенду. */
+export const directLoginEnabled = () => !!runtimeAuth().stubEnabled;
+
+/** Поточний сеанс отримано прямим входом (а не через сервер ідентифікації): лише тоді доступна «Змінити роль». */
+export const canSwitchRole = () => directLoginEnabled() && isStandSession();
+
+/** Співробітники для вибору ролі (GET api/stand/users; 404, якщо прямий вхід вимкнено). */
+export function standUsers () {
+  return fetch(`${appBase()}api/stand/users`).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+}
+
+/** Перемикає сеанс на іншого співробітника без виходу: новий токен, перезавантаження застосунку. */
+export function switchStandRole (employeeId) {
+  return fetch(`${appBase()}api/stand/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ employeeId }) })
+    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    .then(t => {
+      window.localStorage.setItem(STAND_USER_KEY, JSON.stringify({ access_token: t.access_token, token_type: 'Bearer', expires_at: t.expires_at, profile: { sub: t.sub } }));
+      window.localStorage.removeItem(MODE_KEY);
+      window.location.href = appBase();
+    });
+}

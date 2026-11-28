@@ -85,6 +85,9 @@
           <q-tooltip>{{ $t('header.organizationTip') }}</q-tooltip>
         </div>
 
+        <q-badge v-if="standTestMode" color="amber-8" text-color="white" class="q-mr-sm" data-testid="testModeBadge" :label="$tr('тестовий режим')">
+          <q-tooltip>{{ $tr('Прямий вхід без identity (Stand:LoginEnabled). Лише для стенду.') }}</q-tooltip>
+        </q-badge>
         <medlink-hint text="Вхід і профіль — Identity МедЛінк" :detail="$tr('Особу визначає токен Identity (sub → співробітник).')" />
         <q-btn v-if="hasActiveUser" flat no-caps dense class="header-user" data-testid="headerUser">
           <q-avatar color="primary" text-color="white" size="28px" icon="person" class="q-mr-sm" />
@@ -104,6 +107,21 @@
               </q-item>
               <q-separator />
               <profiles-menu />
+              <q-item v-if="standRoleSwitch" clickable data-testid="switchRole" @click="loadStandUsers">
+                <q-item-section side class="q-pl-sm"><q-icon name="swap_horiz" /></q-item-section>
+                <q-item-section>{{ $tr('Змінити роль') }} <q-badge color="amber-8" text-color="white" :label="$tr('тестовий режим')" /></q-item-section>
+                <q-menu anchor="top left" self="top right">
+                  <q-list style="min-width: 280px; max-height: 50vh" class="scroll">
+                    <q-item v-if="!standUserList.length"><q-item-section><q-spinner-dots color="primary" /></q-item-section></q-item>
+                    <q-item v-for="u in standUserList" :key="u.employeeId" clickable v-close-popup :data-testid="'switch-role-' + u.employeeId" @click="switchRole(u)">
+                      <q-item-section>
+                        <q-item-label>{{ u.name }}</q-item-label>
+                        <q-item-label caption>{{ (u.roles || []).map(roleTitle).join(', ') }}</q-item-label>
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
+              </q-item>
               <q-item clickable v-close-popup :to="{ name: 'lab-my-settings' }" data-testid="mySettings">
                 <q-item-section side class="q-pl-sm"><q-icon name="tune" /></q-item-section>
                 <q-item-section>{{ $t('settings.title') }}</q-item-section>
@@ -149,6 +167,13 @@ import authLayoutMixin from '../../mixins/authLayoutMixin';
 import { ROLE } from '../../utils/statuses';
 import { getOperationAccessLevel } from '../../services/securityService';
 import uiPreferences from '../../services/uiPreferences';
+import { directLoginEnabled, canSwitchRole, standUsers, switchStandRole } from '../../boot/stand-auth';
+
+const STAND_ROLE_TITLES = {
+  LAB_ADMIN: 'Адміністратор лабораторії', LAB_DOCTOR: 'Лікар-лаборант / завідувач КДЛ', PATHOLOGIST: 'Лікар-патологоанатом', LAB_TECHNICIAN: 'Фельдшер-лаборант',
+  HISTOTECHNICIAN: 'Лаборант-гістолог', PHLEBOTOMIST: 'Медсестра пункту забору', SENIOR_NURSE: 'Старша медсестра', COURIER: "Кур'єр", LOGISTICS_MAN: 'Логіст',
+  REGISTRAR: 'Реєстратор', PATHOLOGY_REGISTRAR: 'Реєстратор прийому патоморфології', FINANCIER: 'Фінансист'
+};
 
 export default {
   name: 'BaseLayout',
@@ -158,13 +183,16 @@ export default {
     return {
       drawerOpen: this.$q.screen.gt.sm,
       barcodeQuery: '',
-      barcodeSearching: false
+      barcodeSearching: false,
+      standUserList: []
     };
   },
   computed: {
     ...mapState('laboratory', ['apiOffline']),
     ...mapGetters('laboratory', ['panicCount', 'gatewayOnline', 'gatewayTotal', 'gatewayConnectorsOnline', 'gatewayConnectorsTotal', 'lockoutCount']),
     ...mapGetters('context', ['labName', 'currentRoleLabel', 'organizationName']),
+    standTestMode () { return directLoginEnabled(); },
+    standRoleSwitch () { return canSwitchRole(); },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     canSeeEhealthSession () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
     routeIsAllowed () { return routeAllowed(this.$route && this.$route.name, this.$store.state.context.rights, this.$store.getters['context/modules']); },
@@ -199,6 +227,15 @@ export default {
   },
   methods: {
     toggleDrawer () { this.drawerOpen = !this.drawerOpen; },
+    /** «Змінити роль» (лише прямий вхід стенду): підвантажує співробітників і перемикає сеанс без виходу. */
+    loadStandUsers () {
+      if (this.standUserList.length) return;
+      standUsers().then(list => { this.standUserList = list; }).catch(() => this.$q.notify({ type: 'negative', message: this.$tr('Не вдалося отримати список співробітників') }));
+    },
+    switchRole (u) {
+      switchStandRole(u.employeeId).catch(() => this.$q.notify({ type: 'negative', message: this.$tr('Не вдалося змінити роль') }));
+    },
+    roleTitle (code) { return STAND_ROLE_TITLES[code] || code; },
     /** Перемикач UA/EN у шапці: зберігає мову як особисте налаштування (FR-TND-011/012). */
     switchLocale (locale) {
       uiPreferences.set('locale', locale).catch(() => this.$q.notify({ type: 'negative', message: this.$t('settings.saveError') }));
