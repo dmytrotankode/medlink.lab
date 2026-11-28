@@ -281,6 +281,9 @@ await TenantSeeder.SeedAllAsync(app.Services, app.Configuration, app.Logger);
 var configWarnings = StartupConfigCheck.Evaluate(app.Configuration, app.Environment);
 StartupConfigCheck.LogWarnings(app.Logger, configWarnings);
 
+// Розгортання в підпапці за зворотним проксі (напр. PathBase=/lab-v2)
+var pathBase = app.Configuration["PathBase"];
+if (!string.IsNullOrWhiteSpace(pathBase)) app.UsePathBase(pathBase.TrimEnd('/'));
 app.UseMiddleware<ProblemDetailsMiddleware>();
 app.UseMiddleware<MedLink.LIS.Api.Services.ApiMetricsMiddleware>(); // лічильники для /metrics (лише якщо задано Monitoring:MetricsToken)
 app.UseDefaultFiles();

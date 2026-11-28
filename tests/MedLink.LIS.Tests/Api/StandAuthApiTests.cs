@@ -72,6 +72,8 @@ public class StandAuthApiTests : IClassFixture<StandLoginLisApiFactory>
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var token = JsonNode.Parse(await login.Content.ReadAsStringAsync())!;
         var c = _f.WithToken(token["access_token"]!.GetValue<string>());
+        var auth = await c.PostAsync("/api/account/try-authenticate/", null);   // як у SPA: спершу try-authenticate, далі звичайні запити
+        Assert.True(auth.IsSuccessStatusCode, await auth.Content.ReadAsStringAsync());
         var me = JsonNode.Parse(await c.GetStringAsync("/api/v1/lab/context/me"))!;
         Assert.Equal(employeeId, me["employee"]!["id"]!.GetValue<string>());
     }

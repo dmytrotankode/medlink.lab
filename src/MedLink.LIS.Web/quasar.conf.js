@@ -53,6 +53,8 @@ module.exports = function (ctx) {
     build: {
       vueRouterMode: 'history',
       distDir: 'dist/spa',
+      // Розгортання в підпапці (напр. /lab-v2/): LIS_PUBLIC_PATH=/lab-v2/ — шляхи ресурсів і база роутера
+      publicPath: process.env.LIS_PUBLIC_PATH || '/',
       env: envs,
       extendWebpack (cfg) {
         cfg.resolve.alias = {
