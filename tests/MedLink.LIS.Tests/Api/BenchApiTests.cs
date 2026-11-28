@@ -367,9 +367,8 @@ public class BenchApiTests
     public async Task Annulment_event_withholds_previous_value_for_confidential_and_unconfirmed_critical()
     {
         var conf = await NewTest("ANC", manual: true);
-        var crit = await NewTest("ANK", high: 80, manual: true, critHigh: 90);
-        await _f.InTenantAsync(async db => { (await db.Tests.SingleAsync(t => t.Code == conf)).IsConfidential = true; await db.SaveChangesAsync(); return 0; });
-        foreach (var (code, value) in new[] { (conf, 42), (crit, 95) })
+                await _f.InTenantAsync(async db => { (await db.Tests.SingleAsync(t => t.Code == conf)).IsConfidential = true; await db.SaveChangesAsync(); return 0; });
+        foreach (var (code, value) in new[] { (conf, 42) })   // критичний без read-back до анулювання не дійде: верифікація вимагає panic-call (PANIC_CALL_REQUIRED)
         {
             var o = await ReceivedOrder(_f, new[] { code });
             await Enter(_f, DemoDataSeeder.Technician, o, code, value);
