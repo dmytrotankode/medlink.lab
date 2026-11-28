@@ -242,6 +242,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabQueueRoom> QueueRooms => Set<LabQueueRoom>();
     public DbSet<LabQueueTicket> QueueTickets => Set<LabQueueTicket>();
     public DbSet<LabPartnerAccess> PartnerAccesses => Set<LabPartnerAccess>();
+    public DbSet<LabPatientAppLink> PatientAppLinks => Set<LabPatientAppLink>();
+    public DbSet<LabPatientAppLinkRequest> PatientAppLinkRequests => Set<LabPatientAppLinkRequest>();
     public DbSet<LabPathReferral> PathReferrals => Set<LabPathReferral>();
     public DbSet<LabPathObject> PathObjects => Set<LabPathObject>();
     public DbSet<LabPathBlock> PathBlocks => Set<LabPathBlock>();
@@ -594,6 +596,15 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabQueueTicket>().HasIndex(t => new { t.TenantId, t.PatientId });
         mb.Entity<LabPartnerAccess>().HasIndex(a => a.KeyHash).IsUnique();
         mb.Entity<LabPartnerAccess>().HasIndex(a => new { a.Kind, a.SubjectId });
+        mb.Entity<LabPatientAppLink>().HasIndex(l => new { l.IntegrationId, l.ExternalProfile }).IsUnique();
+        mb.Entity<LabPatientAppLink>().HasIndex(l => new { l.TenantId, l.PatientId });
+        mb.Entity<LabPatientAppLink>().Property(l => l.MatchedBy).HasDefaultValue(PatientAppMatch.InnBirthdate);
+        mb.Entity<LabPatientAppLink>().Property(l => l.ConsentConfirmed).HasDefaultValue(false);
+        mb.Entity<LabPatientAppLinkRequest>().Property(r => r.ConsentConfirmed).HasDefaultValue(false);
+        mb.Entity<LabPatientAppLinkRequest>().HasIndex(r => new { r.TenantId, r.Status });
+        mb.Entity<LabPatientAppLinkRequest>().Property(r => r.Status).HasDefaultValue(PatientAppRequestStatuses.Pending);
+        mb.Entity<LabPatientAppLinkRequest>().Property(r => r.Reason).HasDefaultValue(PatientAppRequestReasons.Ambiguous);
+        mb.Entity<LabPatientAppLinkRequest>().Property(r => r.CandidatePatientIds).HasDefaultValue("[]");
         mb.Entity<LabOrder>().HasIndex(o => o.LabDepartment);
         mb.Entity<LabPathReferral>().HasIndex(r => new { r.TenantId, r.OrderId }).IsUnique();
         mb.Entity<LabPathReferral>().HasOne(r => r.Order).WithMany().HasForeignKey(r => r.OrderId).OnDelete(DeleteBehavior.Cascade);

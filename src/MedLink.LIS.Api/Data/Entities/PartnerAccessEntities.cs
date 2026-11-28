@@ -22,5 +22,7 @@ public class LabPartnerAccess : TenantEntity
 public static class PartnerKinds
 {
     public const string Doctor = "DOCTOR", Clinic = "CLINIC";
-    public static string Label(string k) => k == Doctor ? "Лікар-замовник" : "Клініка-клієнт";
+    /// <summary>Службовий ключ інтеграції застосунку пацієнта (шлюз PIS): доступ лише до прив'язаних пацієнтів, портали /partner недоступні.</summary>
+    public const string PatientApp = "PATIENT_APP";
+    public static string Label(string k) => k == Doctor ? "Лікар-замовник" : k == PatientApp ? "Застосунок пацієнта" : "Клініка-клієнт";
 }

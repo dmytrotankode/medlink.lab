@@ -188,6 +188,8 @@ builder.Services.AddScoped<ElectronicQueueService>();
 builder.Services.AddScoped<QueuePublicAccessFilter>();
 builder.Services.AddScoped<PartnerPortalService>();
 builder.Services.AddScoped<PartnerKeyFilter>();
+builder.Services.AddScoped<PatientAppService>();
+builder.Services.AddScoped<PatientAppKeyFilter>();
 builder.Services.AddScoped<PortalAccessFilter>();
 builder.Services.AddScoped<BiobankService>();
 // робоче місце лаборанта й лікаря (потік bench): лічильник формули, словник результатів, інтерпретації, критичні значення, анулювання, налаштування користувача

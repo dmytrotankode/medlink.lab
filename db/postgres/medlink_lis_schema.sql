@@ -3373,6 +3373,54 @@ CREATE TABLE IF NOT EXISTS lab_path_template (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_path_template_tenant_id ON lab_path_template (tenant_id);
 
+-- [ЛІС] lab_patient_app_link (LabPatientAppLink)
+CREATE TABLE IF NOT EXISTS lab_patient_app_link (
+    id uuid NOT NULL,
+    consent_at timestamp without time zone,
+    consent_confirmed boolean NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    external_profile varchar(128) NOT NULL,
+    integration_id uuid NOT NULL,
+    matched_by varchar(24) NOT NULL DEFAULT 'INN_BIRTHDATE',
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    patient_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    revoked_at timestamp without time zone,
+    revoked_by_id uuid,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_patient_app_link PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_patient_app_link_tenant_id_patient_id ON lab_patient_app_link (tenant_id, patient_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_patient_app_link_tenant_id_integration_id_external_profile ON lab_patient_app_link (tenant_id, integration_id, external_profile);
+
+-- [ЛІС] lab_patient_app_link_request (LabPatientAppLinkRequest)
+CREATE TABLE IF NOT EXISTS lab_patient_app_link_request (
+    id uuid NOT NULL,
+    birth_date timestamp without time zone,
+    candidate_patient_ids varchar(2000) NOT NULL DEFAULT '[]',
+    consent_confirmed boolean NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    external_profile varchar(128) NOT NULL,
+    inn_masked varchar(16),
+    integration_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    reason varchar(24) NOT NULL DEFAULT 'AMBIGUOUS',
+    record_state integer NOT NULL DEFAULT 2,
+    requested_patient_id uuid,
+    resolution_note varchar(256),
+    resolved_at timestamp without time zone,
+    resolved_by_id uuid,
+    resolved_patient_id uuid,
+    status varchar(16) NOT NULL DEFAULT 'PENDING',
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_patient_app_link_request PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_patient_app_link_request_tenant_id_status ON lab_patient_app_link_request (tenant_id, status);
+
 -- [ЛІС] lab_patient_consent (LabPatientConsent)
 CREATE TABLE IF NOT EXISTS lab_patient_consent (
     id uuid NOT NULL,

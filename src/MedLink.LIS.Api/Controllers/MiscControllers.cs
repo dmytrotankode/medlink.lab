@@ -298,19 +298,11 @@ public sealed class PortalController : LisControllerBase
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId && !o.IsAnonymous) ?? throw NotFoundException.For("Замовлення пацієнта", id);
-        if (version != null)
-        {
-            var archived = await _reports.ArchivePdfAsync(id, version.Value) ?? throw new ConflictException("Для цієї версії PDF не збережено");
-            Response.Headers["X-Report-Version"] = version.Value.ToString();
-            Response.Headers["X-MedLink-Content-Hash"] = archived.Hash;
-            return File(archived.Pdf, "application/pdf", $"results-{order.OrderNumber}-v{version.Value}.pdf");
-        }
-        if (!order.Tests.Any(t => t.ReleasedAt != null)) throw new ConflictException("Результати ще не відкрито пацієнту");
-        var variant = ResultPublicationService.IsPublished(order) ? "final" : "preliminary";
-        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant);
-        if (variant == "final") Response.Headers["X-Report-Version"] = ((await _db.ReportArchive.AsNoTracking().Where(a => a.OrderId == id).MaxAsync(a => (int?)a.VersionNo)) ?? 1).ToString();
-        if (pdf == null) { Response.Headers["X-MedLink-Pdf-Fallback"] = "html"; return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant), "text/html; charset=utf-8"); }
-        return File(pdf, "application/pdf", $"results-{order.OrderNumber}.pdf");
+        var file = await PortalReportBuilder.BuildAsync(_db, _reports, order, version, Request.Host.Value);
+        if (file.Version != null) Response.Headers["X-Report-Version"] = file.Version;
+        if (file.Hash != null) Response.Headers["X-MedLink-Content-Hash"] = file.Hash;
+        if (file.Pdf == null) { Response.Headers["X-MedLink-Pdf-Fallback"] = "html"; return Content(file.Html!, "text/html; charset=utf-8"); }
+        return File(file.Pdf, "application/pdf", file.FileName);
     }
 
     /// <summary>Однаковий для /trend, /trend/view і /history набір результатів: відкриті пацієнту тести, не відхилені, не анонімні, не конфіденційні (FR-GAP-004).</summary>

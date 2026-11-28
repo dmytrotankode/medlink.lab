@@ -101,6 +101,7 @@ public sealed class PatientMergeService
             await _db.Orders.Where(o => o.PatientId == sourceId).ExecuteUpdateAsync(s => s.SetProperty(o => o.PatientId, tid));
             await _db.Notifications.Where(n => n.PatientId == sourceId).ExecuteUpdateAsync(s => s.SetProperty(n => n.PatientId, tid));
             await _db.CriticalAlerts.Where(a => a.PatientId == sourceId).ExecuteUpdateAsync(s => s.SetProperty(a => a.PatientId, tid));
+            await _db.PatientAppLinks.Where(l => l.PatientId == sourceId).ExecuteUpdateAsync(s => s.SetProperty(l => l.PatientId, tid));   // профілі застосунку переходять на основну картку
             await _db.PatientInsurances.Where(i => i.PatientCardId == sourceId).ExecuteUpdateAsync(s => s.SetProperty(i => i.PatientCardId, tid));
             await _db.Referrals.Where(r => r.PatientCardId == sourceId).ExecuteUpdateAsync(s => s.SetProperty(r => r.PatientCardId, (string?)tid));
             await _db.PaperReferrals.Where(r => r.PatientCardId == sourceId).ExecuteUpdateAsync(s => s.SetProperty(r => r.PatientCardId, tid));
