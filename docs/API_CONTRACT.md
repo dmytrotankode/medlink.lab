@@ -504,7 +504,7 @@ Payload `RESULT_FINAL` / `ADDENDUM.payload`: `caseNo, version, kind, addendumTyp
 
 ## Способи входу `/api/auth/*`
 
-`GET config`, `GET config.js` (анонімно, без секретів): `basePath`, `stubEnabled`, `medlink { enabled, authority, clientId, scope }`, `bridgeEnabled`. Заглушка стенда: `GET api/stand/users`, `GET api/stand/medlink-users`, `POST api/stand/login` (`employeeId` або `identityUserId`), працює лише при `Stand:LoginEnabled=true`.
+`GET config`, `GET config.js` (анонімно, без секретів): `basePath`, `stubEnabled`, `medlink { enabled, authority, clientId, scope }`, `bridgeEnabled`. Заглушка стенда: `GET api/stand/users`, `GET api/stand/medlink-users`, `POST api/stand/login` (`employeeId` або `identityUserId`), працює лише при `Stand:LoginEnabled=true`. Екран входу (`statics/stand-login.html`) показує два варіанти: «Вхід для аналітика (без identity)» (значок «тестовий режим», швидкий вибір ролі, повний список співробітників; з'являється лише якщо `stubEnabled=true`) і «Вхід через identity (тест)» (OIDC, клієнт `LabFront`); у SPA, поки сеанс отримано прямим входом, меню користувача має пункт «Змінити роль» (новий `POST api/stand/login`, без виходу). Окремого прапорця й паролів немає: прапорець типово `false`, у `appsettings.Docker-Prod.json` заданий явно `false`; тести: `StandAuthApiTests`, `StandAuthDisabledTests`, `StandAuthShippedConfigTests`.
 
 ## 9. Сповіщення та події для МІС (`/api/v1/lab`)
 
