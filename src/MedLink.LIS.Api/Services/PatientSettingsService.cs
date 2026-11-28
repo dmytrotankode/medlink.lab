@@ -79,7 +79,7 @@ public sealed class PatientService
     {
         await LoadAsync(patientId);
         var tests = await _db.OrderTests.AsNoTracking().Include(t => t.Order).Include(t => t.Test).Include(t => t.Result).Include(t => t.Profile)
-            .Where(t => t.Order!.PatientId == patientId && t.Result != null && (!releasedOnly || (t.Order.Status == OrderStatuses.Released && !t.Order.PublishPending)) && t.Status != OrderTestStatuses.Rejected)
+            .Where(t => t.Order!.PatientId == patientId && t.Result != null && (!releasedOnly || (t.ReleasedAt != null && !t.Order.IsAnonymous && !t.Test!.IsConfidential && (t.Profile == null || !t.Profile.IsConfidential))) && t.Status != OrderTestStatuses.Rejected)
             .OrderByDescending(t => t.Order!.OrderDatetime).ToListAsync();
         var byTest = tests.GroupBy(t => t.TestCode).Select(g =>
         {
