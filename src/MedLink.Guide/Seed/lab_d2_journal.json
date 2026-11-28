@@ -450,7 +450,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "замовлення",

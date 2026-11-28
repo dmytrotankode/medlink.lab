@@ -117,7 +117,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "навігація",
@@ -361,7 +363,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "навігація",
@@ -662,7 +666,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "навігація"
@@ -775,7 +781,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "навігація",
@@ -956,7 +964,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "навігація",
@@ -1298,7 +1308,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "довідка",
@@ -1469,7 +1481,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "довідка",
@@ -1596,7 +1610,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "довідка",
@@ -1750,7 +1766,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "навігація",
@@ -2090,7 +2108,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "навігація",
@@ -2183,7 +2202,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "прайс",
@@ -2424,7 +2444,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "прайс",
@@ -2802,7 +2823,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "прайс",
@@ -2966,7 +2988,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "прайс",
@@ -3174,7 +3197,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "платники",
@@ -3339,7 +3363,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "оплата",
@@ -3506,7 +3531,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "рахунок",
@@ -3646,7 +3672,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "платник",
@@ -3787,7 +3814,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "оплата",
@@ -3932,7 +3960,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "оплата",
@@ -8621,7 +8650,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "МІС",
@@ -8731,7 +8761,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "ЄСОЗ",
@@ -8992,7 +9024,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "ЄСОЗ",
@@ -9148,7 +9182,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "ЄСОЗ",
@@ -9318,7 +9354,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "ЄСОЗ",
@@ -10195,7 +10233,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "ЄСОЗ",
@@ -13981,7 +14020,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "налаштування",

@@ -22,7 +22,8 @@
       "icon": "toggle_on",
       "startRoute": "/laboratory/finance",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "FINANCIER"
       ],
       "tags": [
         "фінанси",
@@ -73,7 +74,9 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE",
+        "FINANCIER"
       ],
       "requiredModule": "finance",
       "tags": [
@@ -228,7 +231,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "REGISTRAR",
-        "PHLEBOTOMIST"
+        "PHLEBOTOMIST",
+        "SENIOR_NURSE",
+        "FINANCIER"
       ],
       "requiredModule": "finance",
       "tags": [
@@ -435,7 +440,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "REGISTRAR",
-        "PHLEBOTOMIST"
+        "PHLEBOTOMIST",
+        "SENIOR_NURSE",
+        "FINANCIER"
       ],
       "requiredModule": "finance",
       "tags": [
@@ -551,7 +558,8 @@
       "startRoute": "/laboratory/finance",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "FINANCIER"
       ],
       "requiredModule": "finance",
       "tags": [
@@ -726,7 +734,8 @@
       "startRoute": "/laboratory/finance",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "FINANCIER"
       ],
       "requiredModule": "finance",
       "tags": [
@@ -931,7 +940,8 @@
       "startRoute": "/laboratory/finance",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "FINANCIER"
       ],
       "requiredModule": "finance",
       "tags": [

@@ -300,7 +300,8 @@
       "icon": "account_balance_wallet",
       "startRoute": "/laboratory/pricing",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "FINANCIER"
       ],
       "tags": [
         "ліміти",

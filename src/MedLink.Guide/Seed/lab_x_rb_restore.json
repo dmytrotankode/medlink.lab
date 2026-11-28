@@ -93,7 +93,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "навігація",
@@ -2136,7 +2138,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "налаштування",
@@ -2402,7 +2406,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "налаштування",
@@ -6132,7 +6138,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "REGISTRAR",
-        "PHLEBOTOMIST"
+        "PHLEBOTOMIST",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "каса",
@@ -7660,7 +7667,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "страхова",
@@ -7924,7 +7932,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "страхова",
@@ -9189,7 +9198,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "черга",
@@ -9453,7 +9463,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "черга",
@@ -9717,7 +9728,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "черга",
@@ -9855,7 +9867,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "черга",
@@ -9949,7 +9962,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "черга",
@@ -10008,7 +10022,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "черга",
@@ -10104,7 +10119,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "портал пацієнта",
@@ -10162,7 +10179,8 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "черга",
@@ -10292,7 +10310,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "портал",
@@ -10490,7 +10510,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "портал",
@@ -12008,7 +12030,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "простій",
@@ -12446,7 +12469,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "кур’єр",

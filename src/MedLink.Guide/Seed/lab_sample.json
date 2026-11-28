@@ -33,7 +33,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": ["пошук", "штрихкод"],
       "estMinutes": 1,
@@ -115,7 +117,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": ["направлення", "замовлення"],
       "estMinutes": 3,

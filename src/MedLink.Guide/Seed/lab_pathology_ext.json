@@ -38,7 +38,9 @@
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
         "LAB_DOCTOR",
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "PATHOLOGIST",
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "підпис",
@@ -159,7 +161,9 @@
       "requiredRoles": [
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "PATHOLOGIST",
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "WSI",
@@ -392,7 +396,9 @@
       "requiredRoles": [
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "PATHOLOGIST",
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "send-out",
@@ -603,7 +609,9 @@
       "requiredRoles": [
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "PATHOLOGIST",
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "пристрій",
@@ -763,7 +771,9 @@
       "requiredRoles": [
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "PATHOLOGIST",
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "контроль якості",
@@ -901,7 +911,9 @@
       "requiredRoles": [
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "PATHOLOGIST",
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "аналітика",
@@ -1162,7 +1174,9 @@
       "icon": "precision_manufacturing",
       "startRoute": "/laboratory/pathology/dictionaries",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "PATHOLOGIST",
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "довідник",
@@ -1291,7 +1305,9 @@
       "icon": "rule",
       "startRoute": "/laboratory/admin/settings",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "PATHOLOGIST",
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "налаштування",

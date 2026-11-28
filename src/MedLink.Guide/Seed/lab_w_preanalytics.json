@@ -26,7 +26,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "простій",
@@ -232,7 +233,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "простій",
@@ -622,7 +624,9 @@
       "startRoute": "/laboratory/courier-scan",
       "requiredRoles": [
         "COURIER",
-        "PHLEBOTOMIST"
+        "PHLEBOTOMIST",
+        "SENIOR_NURSE",
+        "LOGISTICS_MAN"
       ],
       "tags": [
         "кур'єр",

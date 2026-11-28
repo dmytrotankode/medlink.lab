@@ -22,7 +22,9 @@
       "icon": "alt_route",
       "startRoute": "/laboratory/courier-routes",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "COURIER",
+        "LOGISTICS_MAN"
       ],
       "requiredModule": "preanalytics",
       "tags": [
@@ -207,10 +209,12 @@
       "startRoute": "/laboratory/courier-routes",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LOGISTICS_COURIER",
+        "COURIER",
+        "LOGISTICS_MAN",
         "PHLEBOTOMIST",
         "LAB_TECHNICIAN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE"
       ],
       "requiredModule": "preanalytics",
       "tags": [
@@ -369,7 +373,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "COURIER",
+        "LOGISTICS_MAN"
       ],
       "requiredModule": "preanalytics",
       "tags": [
@@ -554,7 +560,9 @@
       "icon": "alt_route",
       "startRoute": "/laboratory/admin/settings",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "COURIER",
+        "LOGISTICS_MAN"
       ],
       "tags": [
         "налаштування",
@@ -685,7 +693,10 @@
       "requiredRoles": [
         "PHLEBOTOMIST",
         "LAB_ADMIN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE",
+        "COURIER",
+        "LOGISTICS_MAN"
       ],
       "requiredModule": "preanalytics",
       "tags": [
