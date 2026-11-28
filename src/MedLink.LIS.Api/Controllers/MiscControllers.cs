@@ -211,38 +211,123 @@ public sealed class PortalController : LisControllerBase
     private readonly ReportService _reports;
     public PortalController(LisDbContext db, OrderService orders, PatientService patients, ReportService reports) { _db = db; _orders = orders; _patients = patients; _reports = reports; }
 
+    private const int DefaultEnvelopeLimit = 100, MaxLimit = 500;
+
+    /// <summary>Шлях до PDF бланка (від кореня API) з кодом доступу з поточного запиту; без коду (співробітник) — без параметра access.</summary>
+    private string ReportUrl(string patientId, string orderId)
+    {
+        var path = Request.Path.Value ?? "";
+        var i = path.IndexOf("/portal/", StringComparison.OrdinalIgnoreCase);
+        var url = Request.PathBase + (i < 0 ? "" : path[..i]) + $"/portal/{patientId}/orders/{orderId}/report.pdf";
+        var token = PortalAccess.FromRequest(Request);
+        return string.IsNullOrWhiteSpace(token) ? url : url + "?" + PortalAccess.QueryParam + "=" + Uri.EscapeDataString(token.Trim());
+    }
+
+    /// <summary>
+    /// Список замовлень пацієнта. За замовчуванням — масив у старому форматі. Параметри (всі необов'язкові): updatedSince (ISO, суворо пізніше statusChangedAt),
+    /// status (список через кому: stage або status), from/to (дата замовлення), limit, cursor. ?envelope=1 — обгортка {items, nextCursor, hasMore, serverTime}.
+    /// </summary>
     [HttpGet("portal/{patientId}/orders")]
     [OperationRight(nameof(ApplicationOperations.OrdersRead))]
-    public async Task<IActionResult> Orders(string patientId)
+    public async Task<IActionResult> Orders(string patientId, [FromQuery] DateTime? updatedSince = null, [FromQuery] string? status = null, [FromQuery] DateTime? from = null, [FromQuery] DateTime? to = null,
+        [FromQuery] int? limit = null, [FromQuery] string? cursor = null, [FromQuery] int envelope = 0)
     {
+        var requestedPid = patientId;
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
-        var orders = await _orders.FullQuery().AsNoTracking().Where(o => o.PatientId == patientId && o.Status != OrderStatuses.Cancelled && !o.IsAnonymous).OrderByDescending(o => o.OrderDatetime).ToListAsync();
+        var wanted = (status ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.ToUpperInvariant()).ToHashSet();
+        var q = _orders.FullQuery().AsNoTracking().Where(o => o.PatientId == patientId && !o.IsAnonymous);
+        if (!wanted.Contains(PatientPortalStages.Cancelled)) q = q.Where(o => o.Status != OrderStatuses.Cancelled);
+        if (from != null) q = q.Where(o => o.OrderDatetime >= from.Value);
+        if (to != null) q = q.Where(o => o.OrderDatetime <= to.Value);
+        var orders = await q.OrderByDescending(o => o.OrderDatetime).ThenByDescending(o => o.Id).ToListAsync();
+        var extras = await PatientPortalProjection.LoadExtrasAsync(_db, orders);
+        var rows = orders.Select(o => (Order: o, X: extras[o.Id], Changed: PatientPortalProjection.StatusChangedAt(o, extras[o.Id]))).ToList();
+        if (wanted.Count > 0) rows = rows.Where(r => wanted.Contains(PatientPortalProjection.Stage(r.Order)) || wanted.Contains(ProgressiveReleaseService.PortalStatus(r.Order)) || wanted.Contains(r.Order.Status)).ToList();
+        if (updatedSince != null)
+        {
+            var since = updatedSince.Value.Kind == DateTimeKind.Local ? updatedSince.Value.ToUniversalTime() : DateTime.SpecifyKind(updatedSince.Value, DateTimeKind.Utc);
+            rows = rows.Where(r => r.Changed > since).ToList();
+        }
+        var serverTime = DateTime.UtcNow;
+        var hasMore = false; string? next = null;
+        if (cursor != null)
+        {
+            var (cdt, cid) = DecodeCursor(cursor);
+            rows = rows.Where(r => r.Order.OrderDatetime < cdt || (r.Order.OrderDatetime == cdt && string.CompareOrdinal(r.Order.Id, cid) < 0)).ToList();
+        }
+        var take = limit != null ? Math.Clamp(limit.Value, 1, MaxLimit) : envelope == 1 ? DefaultEnvelopeLimit : int.MaxValue;
+        if (rows.Count > take)
+        {
+            hasMore = true; rows = rows.Take(take).ToList();
+            var last = rows[^1].Order; next = EncodeCursor(last.OrderDatetime, last.Id);
+        }
         var ready = await ReadyDatePlanner.LoadContextAsync(_db);
-        return Ok(orders.Select(o => ProgressiveReleaseService.PortalOrder(o, includeTests: false, ready)));
+        var items = rows.Select(r => PatientPortalProjection.Project(r.Order, includeTests: false, ready, r.X, ReportUrl(requestedPid, r.Order.Id))).ToList();
+        return envelope == 1 ? Ok(new { items, nextCursor = next, hasMore, serverTime }) : Ok(items);
+    }
+
+    private static string EncodeCursor(DateTime dt, string id) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(dt.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + id)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+    private static (DateTime, string) DecodeCursor(string cursor)
+    {
+        try
+        {
+            var b = cursor.Replace('-', '+').Replace('_', '/'); b = b.PadRight(b.Length + (4 - b.Length % 4) % 4, '=');
+            var parts = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(b)).Split('|', 2);
+            return (new DateTime(long.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), DateTimeKind.Utc), parts[1]);
+        }
+        catch (Exception) { throw ValidationException.Field("cursor", "Некоректний курсор сторінки"); }
     }
 
     [HttpGet("portal/{patientId}/orders/{id}")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Order(string patientId, string id)
     {
+        var requestedPid = patientId;
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         var order = await _orders.FullQuery().AsNoTracking().FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId && !o.IsAnonymous) ?? throw NotFoundException.For("Замовлення пацієнта", id);
-        return Ok(ProgressiveReleaseService.PortalOrder(order, includeTests: true, await ReadyDatePlanner.LoadContextAsync(_db)));
+        var extras = await PatientPortalProjection.LoadExtrasAsync(_db, new[] { order });
+        return Ok(PatientPortalProjection.Project(order, includeTests: true, await ReadyDatePlanner.LoadContextAsync(_db), extras[order.Id], ReportUrl(requestedPid, order.Id)));
     }
 
-    /// <summary>PDF бланка для пацієнта: доступний після повної видачі; інакше — попередній (лише відкриті тести).</summary>
+    /// <summary>PDF бланка для пацієнта: доступний після повної видачі; інакше — попередній (лише відкриті тести). ?version=N — збережена копія версії з архіву (final).</summary>
     [HttpGet("portal/{patientId}/orders/{id}/report.pdf")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
-    public async Task<IActionResult> ReportPdf(string patientId, string id)
+    public async Task<IActionResult> ReportPdf(string patientId, string id, [FromQuery] int? version = null)
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId && !o.IsAnonymous) ?? throw NotFoundException.For("Замовлення пацієнта", id);
+        if (version != null)
+        {
+            var archived = await _reports.ArchivePdfAsync(id, version.Value) ?? throw new ConflictException("Для цієї версії PDF не збережено");
+            Response.Headers["X-Report-Version"] = version.Value.ToString();
+            Response.Headers["X-MedLink-Content-Hash"] = archived.Hash;
+            return File(archived.Pdf, "application/pdf", $"results-{order.OrderNumber}-v{version.Value}.pdf");
+        }
         if (!order.Tests.Any(t => t.ReleasedAt != null)) throw new ConflictException("Результати ще не відкрито пацієнту");
         var variant = ResultPublicationService.IsPublished(order) ? "final" : "preliminary";
         var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant);
+        if (variant == "final") Response.Headers["X-Report-Version"] = ((await _db.ReportArchive.AsNoTracking().Where(a => a.OrderId == id).MaxAsync(a => (int?)a.VersionNo)) ?? 1).ToString();
         if (pdf == null) { Response.Headers["X-MedLink-Pdf-Fallback"] = "html"; return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant), "text/html; charset=utf-8"); }
         return File(pdf, "application/pdf", $"results-{order.OrderNumber}.pdf");
+    }
+
+    /// <summary>Однаковий для /trend, /trend/view і /history набір результатів: відкриті пацієнту тести, не відхилені, не анонімні, не конфіденційні (FR-GAP-004).</summary>
+    private async Task<List<TrendPointInput>> TrendPointsAsync(string patientId, string testCode)
+    {
+        var results = await _db.Results.AsNoTracking().Include(r => r.OrderTest).ThenInclude(t => t!.Order).Include(r => r.Analyzer)
+            .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.ReleasedAt != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
+            .Where(r => !r.OrderTest!.Order!.IsAnonymous && !r.OrderTest.Test!.IsConfidential && (r.OrderTest.Profile == null || !r.OrderTest.Profile.IsConfidential))
+            .OrderBy(r => r.EnteredAt).ToListAsync();
+        var performerIds = results.Select(r => r.PerformerId ?? r.OrderTest?.PerformerId).Where(x => x != null).Cast<string>().Distinct().ToList();
+        var performers = performerIds.Count == 0 ? new Dictionary<string, string>() : await _db.Performers.AsNoTracking().Where(p => performerIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name);
+        return results.Select(r =>
+        {
+            var pid = r.PerformerId ?? r.OrderTest?.PerformerId;
+            return new TrendPointInput(r.EnteredAt, r.NumericValue, r.StringValue, r.NormLow, r.NormHigh, r.Flag, r.Unit, r.OrderTest?.Order?.OrderNumber,
+                r.MethodCode, pid != null && performers.TryGetValue(pid, out var pn) ? pn : null, r.Analyzer?.Code);
+        }).ToList();
     }
 
     [HttpGet("portal/{patientId}/trend/{testCode}")]
@@ -251,11 +336,8 @@ public sealed class PortalController : LisControllerBase
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
-        var results = await _db.Results.AsNoTracking().Include(r => r.OrderTest).ThenInclude(t => t!.Order)
-            .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.ReleasedAt != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
-            .Where(r => !r.OrderTest!.Order!.IsAnonymous && !r.OrderTest.Test!.IsConfidential && (r.OrderTest.Profile == null || !r.OrderTest.Profile.IsConfidential)) // FR-GAP-004: конфіденційне — лише особисто
-            .OrderBy(r => r.EnteredAt).ToListAsync();
-        return Ok(results.Select(r => new { at = r.EnteredAt, value = r.NumericValue, stringValue = r.StringValue, normLow = r.NormLow, normHigh = r.NormHigh, flag = r.Flag, unit = r.Unit, orderNumber = r.OrderTest?.Order?.OrderNumber }));
+        var points = await TrendPointsAsync(patientId, testCode);
+        return Ok(points.Select(r => new { at = r.At, value = r.Value, stringValue = r.StringValue, normLow = r.NormLow, normHigh = r.NormHigh, flag = r.Flag, unit = r.Unit, orderNumber = r.OrderNumber, method = r.Method, performer = r.Performer, analyzer = r.Analyzer }));
     }
 
     /// <summary>
@@ -268,11 +350,7 @@ public sealed class PortalController : LisControllerBase
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
-        var results = await _db.Results.AsNoTracking().Include(r => r.OrderTest).ThenInclude(t => t!.Order)
-            .Where(r => r.OrderTest!.TestCode == testCode && r.OrderTest.Order!.PatientId == patientId && r.OrderTest.ReleasedAt != null && r.OrderTest.Status != OrderTestStatuses.Rejected)
-            .Where(r => !r.OrderTest!.Order!.IsAnonymous && !r.OrderTest.Test!.IsConfidential && (r.OrderTest.Profile == null || !r.OrderTest.Profile.IsConfidential)) // FR-GAP-004: конфіденційне — лише особисто
-            .OrderBy(r => r.EnteredAt).ToListAsync();
-        return Ok(PortalTrend.Build(testCode, results.Select(r => new TrendPointInput(r.EnteredAt, r.NumericValue, r.StringValue, r.NormLow, r.NormHigh, r.Flag, r.Unit, r.OrderTest?.Order?.OrderNumber))));
+        return Ok(PortalTrend.Build(testCode, await TrendPointsAsync(patientId, testCode)));
     }
 
     [HttpGet("portal/{patientId}/history")]

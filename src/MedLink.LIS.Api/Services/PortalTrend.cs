@@ -8,7 +8,7 @@ using MedLink.LIS.Core.Clinical;
 
 namespace MedLink.LIS.Api.Services;
 
-public sealed record TrendPointInput(DateTime At, double? Value, string? StringValue, double? NormLow, double? NormHigh, string? Flag, string? Unit, string? OrderNumber);
+public sealed record TrendPointInput(DateTime At, double? Value, string? StringValue, double? NormLow, double? NormHigh, string? Flag, string? Unit, string? OrderNumber, string? Method = null, string? Performer = null, string? Analyzer = null);
 
 public static class PortalTrend
 {
@@ -43,7 +43,7 @@ public static class PortalTrend
             unit = points.LastOrDefault()?.Unit,
             points = points.Select(p => new
             {
-                at = p.At, value = p.Value, stringValue = p.StringValue, normLow = p.NormLow, normHigh = p.NormHigh, flag = p.Flag, color = Color(p.Flag), unit = p.Unit, orderNumber = p.OrderNumber
+                at = p.At, value = p.Value, stringValue = p.StringValue, normLow = p.NormLow, normHigh = p.NormHigh, flag = p.Flag, color = Color(p.Flag), unit = p.Unit, orderNumber = p.OrderNumber, method = p.Method, performer = p.Performer, analyzer = p.Analyzer
             })
         };
     }

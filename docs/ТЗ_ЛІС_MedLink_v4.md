@@ -851,6 +851,18 @@ mis_patient_card, org_employee, org_department, ehe_incoming_medical_referral, m
 
 **API.** `/portal/{patientId}/orders`, `/portal/{patientId}/orders/{id}`, `/portal/{patientId}/orders/{id}/report.pdf`, `/portal/{patientId}/trend/{testCode}`, `/portal/{patientId}/notifications`.
 
+#### 4.7.1. Поля етапу для застосунку пацієнта (FR-PORT-030…034; узгодження з PIS, 28.11.2026)
+
+Адитивне розширення `/portal/{patientId}/orders*` без зміни наявних полів (деталі — `API_CONTRACT.md`, розд. 2.10):
+- **FR-PORT-030.** Етап замовлення `stage` (ORDERED / COLLECTED / IN_PROGRESS / PARTIAL / READY / CANCELLED / REJECTED) та часи `collectedAt`, `completedAt`, `publishedAt`, `statusChangedAt`; `status` не змінюється.
+- **FR-PORT-031.** Ознака `hasCritical` (лише прапорець; значення критичного не відкривається до дзвінка лікарю з read-back), конфіденційні тести й анонімні замовлення не показуються.
+- **FR-PORT-032.** Виправлення видно пацієнту: `reportVersion`, `correctedAt`, `correctionCount`, `annulledTests[]` без значень; PDF будь-якої видимої версії — `report.pdf?version=N`. Сповіщення про виправлення — етап B (не реалізовано).
+- **FR-PORT-033.** Список замовлень: `updatedSince`, `status`, `from`, `to`, `limit`, `cursor`; обгортка `{items, nextCursor, hasMore, serverTime}` лише за `?envelope=1`.
+- **FR-PORT-034.** `/history` і `/trend` повертають один набір результатів (за тестом); точка тренду містить `method`, `performer`, `analyzer`.
+- Стабільність: `id` замовлення незмінний, `orderNumber` унікальний в організації. Міграцій схеми не потребує.
+- Відкрите питання власника продукту (не змінювалось): чи скидати `ReleasedAt` тестів при повторному відкритті (reopen) замовлення; зараз скидається лише `ReleasedAt` замовлення.
+- Тести: `tests/MedLink.LIS.Tests/Api/PatientPortalStageApiTests.cs`. Скріншот — TODO.
+
 ### 4.8. Біобанк та кріо-архів (FR-BIO)
 
 **Призначення.** Фізичне зберігання проб після аналізу для повторних/додаткових досліджень без повторного забору; облік координат і термінів; утилізація.
