@@ -429,9 +429,13 @@ public sealed class ResultAnnulService
             OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "ANNULLED", NumericValue = result.NumericValue, StringValue = result.StringValue,
             Flag = result.Flag, ActorId = _current.EmployeeId, At = now, Comment = reason
         });
+        // previousValue не віддаємо для конфіденційних тестів і для критичних значень без read-back (та сама політика, що для RESULT_VALUES/CRITICAL_RESULT)
+        var withhold = ConfidentialPolicy.IsConfidential(test, order)
+            || (ResultFlags.IsCritical(result.Flag) && !await _db.PanicCalls.AsNoTracking().AnyAsync(p => p.ResultId == result.Id && p.RecordState != RecordStates.Deleted && p.ReadbackConfirmed));
+        var previousValue = withhold ? null : result.NumericValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? result.StringValue;
         MisReferralService.EmitFor(_db, order, MisEvents.ResultAnnulled, new
         {
-            order.OrderNumber, orderTestId = test.Id, test.TestCode, test.TestName, reason, annulledAt = now, previousValue = result.NumericValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? result.StringValue
+            order.OrderNumber, orderTestId = test.Id, test.TestCode, test.TestName, reason, annulledAt = now, previousValue
         });
         _audit.Log("RESULT_ANNULLED", "lab_test_result", result.Id, new { status = before, result.NumericValue, result.StringValue, result.Flag }, new { test.Status, order.OrderNumber, released }, reason);
         await _db.SaveChangesAsync();

@@ -183,7 +183,7 @@ components:
       properties:
         reason: { type: string, nullable: true }
     ResultAnnulled:
-      description: "RESULT_ANNULLED (анулювання результату). previousValue (число рядком з InvariantCulture або текст) віддається БЕЗ перевірки конфіденційності/критичності. ВІДКРИТЕ ПИТАННЯ: рішення власника продукту ще не прийнято, поведінка може змінитися."
+      description: "RESULT_ANNULLED (анулювання результату). previousValue (число рядком з InvariantCulture або текст) НЕ віддається (null) для конфіденційних тестів (ConfidentialPolicy) і для критичних значень (CRIT_LOW/CRIT_HIGH), для яких ще немає підтвердженого read-back (panic call); та сама політика, що для RESULT_VALUES/CRITICAL_RESULT. В інших випадках віддається значення."
       type: object
       properties:
         orderNumber: { type: string }
@@ -192,7 +192,7 @@ components:
         testName: { type: string }
         reason: { type: string }
         annulledAt: { type: string, format: date-time }
-        previousValue: { type: string, nullable: true, description: "Відкрите питання: віддається без перевірки конфіденційності/критичності" }
+        previousValue: { type: string, nullable: true, description: "null для конфіденційних тестів і критичних значень без read-back" }
     ResultCorrectedMinimal:
       description: "RESULT_CORRECTED, мінімальна форма (без schemaVersion і значень): нова версія бланка AMENDED (v2+), лише за Lab:MedLink:Enabled=true і вимкнених ResultValues. Друга форма RESULT_CORRECTED описана в ResultValues (kind=CORRECTION)."
       type: object

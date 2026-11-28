@@ -358,8 +358,29 @@ public class BenchApiTests
         var ev = await _f.InTenantAsync(db => db.MisEvents.AsNoTracking().Where(e => e.OrderId == o.OrderId && e.Event == MisEvents.ResultAnnulled).ToListAsync());
         Assert.Single(ev);
         Assert.Contains(z, ev[0].Payload);
+        Assert.Equal("42", S(JsonNode.Parse(ev[0].Payload!)!["previousValue"]));   // звичайний результат — значення віддається
         // повторне анулювання неможливе
         Assert.Equal(HttpStatusCode.Conflict, (await Doctor.PostAsJsonAsync($"{Base}/results/{o.Test(z)}/annul", new { reason = "Помилковий зразок ще раз" })).StatusCode);
+    }
+
+    [Fact, Trait("TZ", "FR-GAP-011")]
+    public async Task Annulment_event_withholds_previous_value_for_confidential_and_unconfirmed_critical()
+    {
+        var conf = await NewTest("ANC", manual: true);
+        var crit = await NewTest("ANK", manual: true, critHigh: 90);
+        await _f.InTenantAsync(async db => { (await db.Tests.SingleAsync(t => t.Code == conf)).IsConfidential = true; await db.SaveChangesAsync(); return 0; });
+        foreach (var (code, value) in new[] { (conf, 42), (crit, 95) })
+        {
+            var o = await ReceivedOrder(_f, new[] { code });
+            await Enter(_f, DemoDataSeeder.Technician, o, code, value);
+            await Json(await Doctor.PostAsJsonAsync($"{Base}/results/{o.Test(code)}/verify", new { }));
+            await _f.InTenantAsync(async db => { (await db.Orders.FirstAsync(x => x.Id == o.OrderId)).MisReferralId = "MIS-" + Guid.NewGuid().ToString("N")[..8]; await db.SaveChangesAsync(); return 0; });
+            await Json(await Doctor.PostAsJsonAsync($"{Base}/results/{o.Test(code)}/annul", new { reason = "Помилковий зразок: переплутано" }));
+            var ev = await _f.InTenantAsync(db => db.MisEvents.AsNoTracking().Where(e => e.OrderId == o.OrderId && e.Event == MisEvents.ResultAnnulled).ToListAsync());
+            var body = JsonNode.Parse(Assert.Single(ev).Payload!)!;
+            Assert.Null(body["previousValue"]);
+            Assert.Equal(code, S(body["testCode"]));
+        }
     }
 
     // ------------------------------------------------------------------ FR-GAP-021
