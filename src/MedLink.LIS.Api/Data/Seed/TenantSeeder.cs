@@ -12,7 +12,11 @@ public static class TenantSeeder
     {
         List<string> tenantIds;
         using (var scope = services.CreateScope())
-            tenantIds = await scope.ServiceProvider.GetRequiredService<LisDbContext>().Tenants.AsNoTracking().Select(t => t.Id).ToListAsync();
+        {
+            // під роллю без BYPASSRLS (lab_app) перелік організацій читається лише в режимі перерахунку, інакше RLS-функція кидає "app.tenant_id is not set"
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            tenantIds = await db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync());
+        }
         if (tenantIds.Count == 0) tenantIds.Add(UuidV7.New());
         foreach (var tenantId in tenantIds) await SeedTenantAsync(services, tenantId, configuration, logger);
     }
