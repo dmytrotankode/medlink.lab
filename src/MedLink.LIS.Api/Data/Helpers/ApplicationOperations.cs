@@ -478,6 +478,9 @@ public static class ApplicationOperations
     [Display(Name = "Перегляд звітів", Description = "Перегляд звітів")]
     public static readonly string ReportsRead = "Перегляд звітів";
 
+    [Display(Name = "Перегляд журналу аудиту", Description = "Перегляд журналу аудиту (екран адміністратора)")]
+    public static readonly string AuditRead = "Перегляд журналу аудиту";
+
     [Display(Name = "Перегляд інтервенцій, співставлень і послуг обладнання", Description = "Перегляд інтервенцій, співставлень і послуг обладнання")]
     public static readonly string MisCatalogRead = "Перегляд інтервенцій, співставлень і послуг обладнання";
 

@@ -149,7 +149,7 @@ public sealed class AnalyticsController : LisControllerBase
         => File(await _analytics.ExportPdfAsync(report, from, to), "application/pdf", $"medlink-{report}-{DateTime.UtcNow:yyyyMMdd}.pdf");
 
     [HttpGet("audit")]
-    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
+    [OperationRight(nameof(ApplicationOperations.AuditRead))]
     public async Task<IActionResult> Audit([FromQuery] string? entity, [FromQuery] string? entityId, [FromQuery] string? userId, [FromQuery] string? action, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] PagingQuery paging)
         => Ok(await _analytics.AuditAsync(entity, entityId, userId, action, from, to, paging));
 

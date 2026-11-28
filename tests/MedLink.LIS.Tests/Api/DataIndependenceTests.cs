@@ -67,12 +67,12 @@ public class DataIndependenceTests
     public void Permission_catalog_maps_every_operation_to_130_docx_form_codes()
     {
         var operations = ApplicationOperations.GetDeclaredOperations().Select(o => o.OperationName).ToList();
-        Assert.Equal(466, operations.Count);
-        Assert.Equal(466, PermissionCatalog.CodeByOperation.Count);
+        Assert.Equal(467, operations.Count);
+        Assert.Equal(467, PermissionCatalog.CodeByOperation.Count);
         Assert.All(operations, o => Assert.True(PermissionCatalog.CodeByOperation.ContainsKey(o), o));
         var permissions = PermissionCatalog.Permissions().ToList();
-        Assert.Equal(445, permissions.Count);
-        Assert.Equal(445, permissions.Select(p => p.Code).Distinct().Count());
+        Assert.Equal(446, permissions.Count);
+        Assert.Equal(446, permissions.Select(p => p.Code).Distinct().Count());
         Assert.All(permissions, p => Assert.Matches(new Regex("^[a-z_]+(\\.[a-z_]+)+$"), p.Code));
         Assert.All(permissions, p => Assert.InRange(p.Caption.Length, 1, 512));
         Assert.All(DocxCodes, c => Assert.Contains(c, permissions.Select(p => p.Code)));

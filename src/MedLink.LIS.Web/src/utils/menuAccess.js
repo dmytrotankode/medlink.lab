@@ -56,7 +56,7 @@ export const ROUTE_OPERATIONS = {
   'lab-utilization': 'UtilizationRead',
   'lab-analytics-tat': 'ReportsRead',
   'lab-analyzer-messages': 'ResultsRead',
-  'lab-audit': 'ReportsRead',
+  'lab-audit': 'AuditRead',
   'lab-analyzer-services': 'MisCatalogRead',
   'lab-mis-operations': 'MisReferralsRead',
   'lab-mail-cards': 'MailCardsRead', // пошта направлень (РМК), пакет 3.6

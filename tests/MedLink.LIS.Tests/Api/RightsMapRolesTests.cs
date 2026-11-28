@@ -76,7 +76,10 @@ public class RightsMapRolesTests
 
         var logisticsMan = (await EmployeeAsync(LabRoles.LogisticsMan)).Client;
         await Json(await logisticsMan.GetAsync("/api/v1/lab/logistics/containers"));
-        Assert.NotEqual(HttpStatusCode.Forbidden, (await logisticsMan.PostAsJsonAsync("/api/v1/lab/logistics/container-types", new { })).StatusCode);
+        await Refused(await logisticsMan.PostAsJsonAsync("/api/v1/lab/logistics/container-types", new { }));
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await logisticsMan.PostAsJsonAsync("/api/v1/lab/logistics/containers", new { })).StatusCode);
+        await Refused(await logisticsMan.GetAsync("/api/v1/lab/audit"));
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Admin).GetAsync("/api/v1/lab/audit")).StatusCode);
         await Refused(await logisticsMan.GetAsync("/api/v1/lab/critical-alerts"));
 
         var pathologyRegistrar = (await EmployeeAsync(LabRoles.PathologyRegistrar)).Client;
