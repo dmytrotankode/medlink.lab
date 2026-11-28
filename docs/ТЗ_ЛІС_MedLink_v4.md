@@ -856,12 +856,25 @@ mis_patient_card, org_employee, org_department, ehe_incoming_medical_referral, m
 Адитивне розширення `/portal/{patientId}/orders*` без зміни наявних полів (деталі — `API_CONTRACT.md`, розд. 2.10):
 - **FR-PORT-030.** Етап замовлення `stage` (ORDERED / COLLECTED / IN_PROGRESS / PARTIAL / READY / CANCELLED / REJECTED) та часи `collectedAt`, `completedAt`, `publishedAt`, `statusChangedAt`; `status` не змінюється.
 - **FR-PORT-031.** Ознака `hasCritical` (лише прапорець; значення критичного не відкривається до дзвінка лікарю з read-back), конфіденційні тести й анонімні замовлення не показуються.
-- **FR-PORT-032.** Виправлення видно пацієнту: `reportVersion`, `correctedAt`, `correctionCount`, `annulledTests[]` без значень; PDF будь-якої видимої версії — `report.pdf?version=N`. Сповіщення про виправлення — етап B (не реалізовано).
+- **FR-PORT-032.** Виправлення видно пацієнту: `reportVersion`, `correctedAt`, `correctionCount`, `annulledTests[]` без значень; PDF будь-якої видимої версії — `report.pdf?version=N`. Сповіщення про виправлення — FR-PORT-035 (етап B).
 - **FR-PORT-033.** Список замовлень: `updatedSince`, `status`, `from`, `to`, `limit`, `cursor`; обгортка `{items, nextCursor, hasMore, serverTime}` лише за `?envelope=1`.
 - **FR-PORT-034.** `/history` і `/trend` повертають один набір результатів (за тестом); точка тренду містить `method`, `performer`, `analyzer`.
 - Стабільність: `id` замовлення незмінний, `orderNumber` унікальний в організації. Міграцій схеми не потребує.
-- Відкрите питання власника продукту (не змінювалось): чи скидати `ReleasedAt` тестів при повторному відкритті (reopen) замовлення; зараз скидається лише `ReleasedAt` замовлення.
+- Рішення власника продукту (28.11.2026): повернення замовлення в роботу (reopen) **відкликає** результати від пацієнта — `ReleasedAt` тестів скидається, повторна видача відкриває їх знову (тест `Reopen_withdraws_released_results_from_the_patient_until_the_order_is_released_again`).
 - Тести: `tests/MedLink.LIS.Tests/Api/PatientPortalStageApiTests.cs`. Скріншот — TODO.
+
+#### 4.7.2. Застосунок пацієнта, етап B: сповіщення про виправлення, ключ інтеграції, прив'язка профілів, посилання на PDF (FR-PORT-035…040; узгодження з PIS, 28.11.2026)
+
+Статус: **реалізовано** (міграція `0041_patient_app`, таблиці `lab_patient_app_link`, `lab_patient_app_link_request`; ендпоїнти, права й конфігурація — `API_CONTRACT.md`, п. 17.8; OpenAPI — `docs/openapi/portal-patient.yaml`). Скріншот — TODO (інтерфейс керування ключами й чергою прив'язок у фронтенді не входить в обсяг етапу B; керування — через API, права `PatientAppKeysRead`, `PatientAppKeyIssue`, `PatientAppKeyRevoke`, `PatientAppLinkManage`).
+- **FR-PORT-035.** При випуску виправленої версії бланка (`AMENDED`) пацієнт отримує сповіщення `RESULT_CORRECTED` один раз на факт (ключ `result-corrected:{замовлення}:{версія}`), без значень у тексті, за наявними каналами E-mail/SMS/Viber/Telegram, з тими ж умовами згоди `SubscribedToNotifications` і debounce 10 хв, як `RESULT_READY`; не для анонімних замовлень і замовлень із конфіденційними показниками. Для замовлень із МІС — подія вебхука `RESULT_CORRECTED` за наявним механізмом доставки (лише за `Lab:MedLink:Enabled`).
+- **FR-PORT-036.** Службовий ключ інтеграції `kind=PATIENT_APP` (за зразком `lab_partner_access`): у БД лише SHA-256, показується один раз при створенні, ротація з перехідним періодом, відкликання; доступ лише до пацієнтів, явно прив'язаних до інтеграції; кожен виклик — в аудиті з id ключа, без ПІБ і значень. Читання `/portal/{patientId}/…` через `X-MedLink-Patient-App-Key` — лише для прив'язаних (403 для інших).
+- **FR-PORT-037.** Прив'язка `POST /integration/patient-app/link`: потрібна підтверджена згода пацієнта (`consentConfirmed=true`); збіг лише за ІПН + датою народження або за підтвердженням реєстратора з правом `PatientAppLinkManage`; автозбігу за ПІБ немає; неоднозначний збіг — 409 і черга ручного підтвердження; ІПН у черзі лише маскований; ліміт спроб на ключ.
+- **FR-PORT-038.** `GET /integration/patient-app/resolve?externalProfileId=` повертає пацієнта (для злитих дублікатів — основну картку; прив'язки переносяться при злитті); `DELETE …/link` відкликає прив'язку, після чого доступ ключа до пацієнта й видані посилання на PDF втрачають чинність.
+- **FR-PORT-039.** Короткоживуче підписане посилання на PDF `GET /integration/patient-app/orders/{id}/report-link` (TTL типово 5 хв, HMAC, прив'язка до ключа, пацієнта, замовлення й версії; `?version=N`); завантаження за посиланням віддає той самий бланк, що й `/portal/{patientId}/orders/{id}/report.pdf`.
+- **FR-PORT-040.** Узгоджена з власником продукту поведінка reopen: результати відкликаються від пацієнта (див. 4.7.1).
+- Права (нові операції): `PatientAppKeysRead`, `PatientAppKeyIssue`, `PatientAppKeyRevoke` — LAB_ADMIN; `PatientAppLinkManage` — LAB_ADMIN, REGISTRAR.
+- Конфігурація: `Lab:PatientApp:ReportLinkTtlSeconds` (300), `Lab:PatientApp:LinkAttemptsPerHour` (60), `Lab:PatientApp:PublicApiBaseUrl` (порожньо — з запиту).
+- Тести: `tests/MedLink.LIS.Tests/Api/PatientAppStageBApiTests.cs` (прив'язка, ізоляція, посилання, reopen, `RESULT_CORRECTED`), оновлені `TenantIsolationTests`, `DataIndependenceTests`.
 
 ### 4.8. Біобанк та кріо-архів (FR-BIO)
 
