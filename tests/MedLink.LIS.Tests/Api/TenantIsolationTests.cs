@@ -216,7 +216,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "PUT api/v1/guide/scenarios/{id}/steps", "PUT api/v1/guide/scenarios/{id}/variables", "POST api/v1/guide/scenarios/{id}/publish", "POST api/v1/guide/scenarios/{id}/unpublish",
         "GET api/v1/guide/scenarios/{id}/export", "POST api/v1/guide/apps/{appCode}/import", "GET api/v1/guide/apps/{appCode}/sets", "POST api/v1/guide/sets", "PUT api/v1/guide/sets/{id}",
         "DELETE api/v1/guide/sets/{id}", "PUT api/v1/guide/sets/{id}/items", "GET api/v1/guide/apps/{appCode}/anchors", "PUT api/v1/guide/anchors/{id}", "GET api/v1/guide/apps/{appCode}/anchors/health",
-        "POST api/v1/guide/anchor-reports/{id}/accept", "POST api/v1/guide/media"
+        "POST api/v1/guide/anchor-reports/{id}/accept", "POST api/v1/guide/media",
+        // Довідники-службові (пакет 3.9): кошик, експорт таблиць, нумератори й кольори статусів, майстер першого запуску.
+        "GET api/v1/lab/admin/recycle-bin/kinds", "GET api/v1/lab/admin/recycle-bin", "POST api/v1/lab/admin/recycle-bin/{entity}/{id}/restore", "DELETE api/v1/lab/admin/recycle-bin/{entity}/{id}",
+        "POST api/v1/lab/export/table", "GET api/v1/lab/settings/numerators/overview", "GET api/v1/lab/settings/numerators/preview", "GET api/v1/lab/settings/status-colors", "PUT api/v1/lab/settings/status-colors",
+        "GET api/v1/lab/setup/first-run", "POST api/v1/lab/setup/first-run/dictionaries"
     };
 
     private static readonly HashSet<string> PublicTokenEndpoints = new()
@@ -341,6 +345,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["method-validations/{id}"] = "SELECT id FROM lab_method_validation WHERE tenant_id = @a",
         ["uncertainty/reports/{id}"] = "SELECT id FROM lab_report_run WHERE tenant_id = @a AND report_type = 'QC_UNCERTAINTY'",
         ["equipment/{analyzerId}"] = "SELECT id FROM lab_analyzer WHERE tenant_id = @a",
+        ["recycle-bin/{entity}/{id}"] = "SELECT id::text FROM lab_unit WHERE tenant_id = @a AND record_state = 4",
         ["equipment/documents/{id}"] = "SELECT id FROM lab_equipment_document WHERE tenant_id = @a",
         ["equipment/events/{id}"] = "SELECT id FROM lab_equipment_event WHERE tenant_id = @a",
         ["lookback/{itemId}"] = "SELECT id FROM lab_equipment_lookback WHERE tenant_id = @a",
@@ -395,6 +400,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
     };
 
     private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["recycle-bin/{entity}"] = "units" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -624,6 +630,10 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             if (!await db.Invoices.AnyAsync()) db.Invoices.Add(new LabInvoice { Number = "INV-ISO-001", PayerId = payer.Id, OrderId = orderTest.OrderId, Amount = 1 });
             if (!await db.OrderFavorites.AnyAsync()) db.OrderFavorites.Add(new LabOrderFavorite { EmployeeId = DemoDataSeeder.Admin, Name = "Ізоляція" });
             if (!await db.StageEvents.AnyAsync()) db.StageEvents.Add(new LabSampleStageEvent { SampleId = orderTest.SampleId!, StageCode = "CENTRIFUGE" });
+            // Довідники-службові (пакет 3.9): видалена одиниця в кошику організації A
+            if (!await db.Units.AnyAsync(u => u.RecordState == RecordStates.Deleted))
+                db.Units.Add(new LabUnit { Id = await db.NextIdentityIdAsync("lab_unit"), Code = "ISO_BIN", Name = "ізоляція/кошик", RecordState = RecordStates.Deleted, IsActive = false });
+            await db.SaveChangesAsync();
             if (await db.Units.CountAsync() < 2)
             {
                 db.Units.Add(new LabUnit { Id = await db.NextIdentityIdAsync("lab_unit"), Code = "ISO_FROM", Name = "ізоляція/з" });

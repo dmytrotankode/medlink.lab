@@ -186,7 +186,8 @@ export default {
             { name: 'settings', label: 'Налаштування лабораторії', icon: 'fas fa-cog', to: { name: 'lab-admin-settings' } },
             { name: 'users', label: 'Співробітники', icon: 'fas fa-users', to: { name: 'lab-admin-users' } },
             { name: 'access', label: 'Права доступу', icon: 'fas fa-user-lock', to: { name: 'lab-admin-access' } },
-            { name: 'audit', label: 'Аудит', icon: 'fas fa-history', to: { name: 'lab-audit' } }
+            { name: 'audit', label: 'Аудит', icon: 'fas fa-history', to: { name: 'lab-audit' } },
+            { name: 'admin-tools', label: 'Службові інструменти', icon: 'fas fa-tools', to: { name: 'lab-admin-tools' } }
           ]
         }
       ];

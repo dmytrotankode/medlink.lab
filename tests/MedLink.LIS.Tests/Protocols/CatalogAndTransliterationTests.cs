@@ -8,10 +8,11 @@ namespace MedLink.LIS.Tests.Protocols;
 public class CatalogAndTransliterationTests
 {
     [Fact]
-    public void Catalog_loads_64_profiles_with_parser_and_template_assigned()
+    public void Catalog_loads_69_profiles_with_parser_and_template_assigned()
     {
         var catalog = AnalyzerProfileCatalog.Default;
-        Assert.Equal(64, catalog.Count);
+        Assert.Equal(69, catalog.Count); // FR-DIC-005: 69 типів системи-джерела (id 1–69)
+        Assert.Equal(Enumerable.Range(1, 69), catalog.All.Select(p => p.Id).OrderBy(x => x));
         Assert.All(catalog.All, p =>
         {
             Assert.False(string.IsNullOrWhiteSpace(p.Code));
@@ -21,7 +22,7 @@ public class CatalogAndTransliterationTests
             Assert.True(OrderBuilderFactory.IsKnown(p.OrderTemplate), $"{p.Code}: невідомий orderTemplate {p.OrderTemplate}");
             Assert.Contains(p.Category, new[] { "HEMATOLOGY", "BIOCHEM", "IMMUNO", "COAG", "URINE", "BLOODGAS", "OTHER" });
         });
-        Assert.Equal(64, catalog.All.Select(p => p.Id).Distinct().Count());
+        Assert.Equal(69, catalog.All.Select(p => p.Id).Distinct().Count());
     }
 
     [Fact]

@@ -521,15 +521,11 @@ public sealed class SeedService
         await AddSharedAsync(_db.BiomaterialTypes, ReadResource<List<LabBiomaterialType>>("biomaterials.json"), x => x.Code);
         await AddSharedAsync(_db.TubeTypes, ReadResource<List<LabTubeType>>("tube_types.json"), x => x.Code);
         await AddSharedAsync(_db.MethodTypes, ReadResource<List<LabMethodType>>("method_types.json"), x => x.Code);
-        if (!await _db.AnalyzerTypes.AnyAsync())
-        {
-            foreach (var el in ReadCoreAnalyzerTypes().EnumerateArray())
-            {
-                var t = JsonSerializer.Deserialize<LabAnalyzerType>(el.GetRawText(), Json)!;
-                t.Manufacturer ??= GuessManufacturer(t.Name);
-                _db.AnalyzerTypes.Add(t);
-            }
-        }
+        // Каталог типів приладів (FR-DIC-005, 69 позицій системи-джерела): порожня БД — увесь каталог; наявна — лише відсутні за кодом
+        // (нові типи каталогу з'являються після оновлення; змінені адміністратором позиції не перезаписуються).
+        var catalog = ReadCoreAnalyzerTypes().EnumerateArray().Select(el => JsonSerializer.Deserialize<LabAnalyzerType>(el.GetRawText(), Json)!).ToList();
+        foreach (var t in catalog) t.Manufacturer ??= GuessManufacturer(t.Name);
+        await AddSharedAsync(_db.AnalyzerTypes, catalog, x => x.Code);
         await _db.SaveChangesAsync();
     }
 

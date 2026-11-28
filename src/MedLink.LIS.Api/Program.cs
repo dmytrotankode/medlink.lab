@@ -168,6 +168,8 @@ builder.Services.AddScoped<DowntimeService>(); // простій ЛІС, рез�
 builder.Services.AddScoped<WorkRackService>(); // робочі штативи, FR-TND-025
 builder.Services.AddScoped<OfflineSyncService>(); // офлайн-синхронізація пункту забору, FR-TND-006
 builder.Services.AddScoped<RetentionService>(); // політика зберігання зразків, «до утилізації», акти утилізації, FR-GAP-050
+builder.Services.AddScoped<DictionaryToolsService>(); // кошик, експорт таблиць, нумератори й кольори статусів (FR-TND-003/007/013)
+builder.Services.AddScoped<FirstRunService>(); // майстер першого запуску (FR-ADM-007)
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();

@@ -100,21 +100,21 @@ public sealed partial class DictionaryService
         if (Adapter(name) is { } ad) return await ad.FindAsync(_db, id, false) ?? throw NotFoundException.For($"Запис довідника {name}", id);
         object? item = name switch
         {
-            "biomaterials" => await _db.BiomaterialTypes.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "tube-types" => await _db.TubeTypes.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "method-types" => await _db.MethodTypes.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "analyzer-types" => await _db.AnalyzerTypes.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "tests" => await _db.Tests.AsNoTracking().Include(x => x.BiomaterialType).Include(x => x.TubeType).Include(x => x.Method).FirstOrDefaultAsync(x => x.Id == id || x.Code == id),
-            "profiles" => await _db.Profiles.AsNoTracking().Include(x => x.Items.OrderBy(i => i.DisplayOrder)).ThenInclude(i => i.Test).FirstOrDefaultAsync(x => x.Id == id || x.Code == id),
-            "reflex-rules" => await _db.ReflexRules.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id),
-            "organisms" => await _db.Organisms.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "antibiotics" => await _db.Antibiotics.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "eucast-breakpoints" => await _db.EucastBreakpoints.AsNoTracking().Include(x => x.Organism).Include(x => x.Antibiotic).FirstOrDefaultAsync(x => x.Id == id),
-            "units" => await _db.Units.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "unit-conversions" => await _db.UnitConversions.AsNoTracking().Include(x => x.FromUnit).Include(x => x.ToUnit).FirstOrDefaultAsync(x => x.Id == id),
-            "age-groups" => await _db.AgeGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "rejection-reasons" => await _db.RejectionReasons.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "cancel-reasons" => await _db.CancelReasons.AsNoTracking().FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "biomaterials" => await _db.BiomaterialTypes.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "tube-types" => await _db.TubeTypes.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "method-types" => await _db.MethodTypes.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "analyzer-types" => await _db.AnalyzerTypes.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "tests" => await _db.Tests.AsNoTracking().Include(x => x.BiomaterialType).Include(x => x.TubeType).Include(x => x.Method).Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id || x.Code == id),
+            "profiles" => await _db.Profiles.AsNoTracking().Include(x => x.Items.OrderBy(i => i.DisplayOrder)).ThenInclude(i => i.Test).Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id || x.Code == id),
+            "reflex-rules" => await _db.ReflexRules.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id),
+            "organisms" => await _db.Organisms.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "antibiotics" => await _db.Antibiotics.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "eucast-breakpoints" => await _db.EucastBreakpoints.AsNoTracking().Include(x => x.Organism).Include(x => x.Antibiotic).Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id),
+            "units" => await _db.Units.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "unit-conversions" => await _db.UnitConversions.AsNoTracking().Include(x => x.FromUnit).Include(x => x.ToUnit).Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id),
+            "age-groups" => await _db.AgeGroups.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "rejection-reasons" => await _db.RejectionReasons.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "cancel-reasons" => await _db.CancelReasons.AsNoTracking().Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
             "departments" => await _org.DepartmentAsync(id),
             "employees" => MaskContacts(await _org.EmployeeAsync(id)),
             _ => null
@@ -351,10 +351,16 @@ public sealed partial class DictionaryService
                     : deps > 0 ? $"Запис використовується ({deps}) — деактивовано (isActive=false)" : "Запис переведено в архів"
             };
         }
-        _db.Remove(existing);
+        // Кошик (FR-TND-003): запис не видаляється фізично, а переходить у record_state = 4 і неактивний; відновлення й остаточне видалення — /admin/recycle-bin
+        if (existing is AuditableEntity trash)
+        {
+            trash.RecordState = RecordStates.Deleted; trash.ModifiedOn = DateTime.UtcNow;
+            existing.GetType().GetProperty("IsActive")?.SetValue(existing, false);
+        }
+        else _db.Remove(existing);
         _audit.Log("DELETE", table, realId, existing, null);
         await _db.SaveChangesAsync();
-        return new { id = realId, deleted = true };
+        return new { id = realId, deleted = true, recycleBin = existing is AuditableEntity };
     }
 
     public async Task<object> CheckFormulaAsync(string? code, string? formula)
@@ -393,21 +399,21 @@ public sealed partial class DictionaryService
         if (Adapter(name) is { } ad) return await ad.FindAsync(_db, id, true) ?? throw NotFoundException.For($"Запис довідника {name}", id);
         object? item = name switch
         {
-            "biomaterials" => await _db.BiomaterialTypes.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "tube-types" => await _db.TubeTypes.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "method-types" => await _db.MethodTypes.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "analyzer-types" => await _db.AnalyzerTypes.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "tests" => await _db.Tests.FirstOrDefaultAsync(x => x.Id == id || x.Code == id),
-            "profiles" => await _db.Profiles.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id || x.Code == id),
-            "reflex-rules" => await _db.ReflexRules.FirstOrDefaultAsync(x => x.Id == id),
-            "organisms" => await _db.Organisms.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "antibiotics" => await _db.Antibiotics.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "eucast-breakpoints" => await _db.EucastBreakpoints.FirstOrDefaultAsync(x => x.Id == id),
-            "units" => await _db.Units.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "unit-conversions" => await _db.UnitConversions.FirstOrDefaultAsync(x => x.Id == id),
-            "age-groups" => await _db.AgeGroups.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "rejection-reasons" => await _db.RejectionReasons.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
-            "cancel-reasons" => await _db.CancelReasons.FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "biomaterials" => await _db.BiomaterialTypes.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "tube-types" => await _db.TubeTypes.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "method-types" => await _db.MethodTypes.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "analyzer-types" => await _db.AnalyzerTypes.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "tests" => await _db.Tests.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id || x.Code == id),
+            "profiles" => await _db.Profiles.Include(x => x.Items).Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id || x.Code == id),
+            "reflex-rules" => await _db.ReflexRules.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id),
+            "organisms" => await _db.Organisms.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "antibiotics" => await _db.Antibiotics.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "eucast-breakpoints" => await _db.EucastBreakpoints.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id),
+            "units" => await _db.Units.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "unit-conversions" => await _db.UnitConversions.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id == id),
+            "age-groups" => await _db.AgeGroups.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "rejection-reasons" => await _db.RejectionReasons.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
+            "cancel-reasons" => await _db.CancelReasons.Where(x => x.RecordState != RecordStates.Deleted).FirstOrDefaultAsync(x => x.Id.ToString() == id || x.Code == id),
             _ => null
         };
         return item ?? throw NotFoundException.For($"Запис довідника {name}", id);

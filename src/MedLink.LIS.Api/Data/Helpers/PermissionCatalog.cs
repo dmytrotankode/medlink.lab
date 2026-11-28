@@ -449,7 +449,10 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.WorkRackManage)] = "lab.work_rack_manage",
         [nameof(ApplicationOperations.OfflineSyncManage)] = "lab.offline_sync_manage",
         [nameof(ApplicationOperations.RetentionPolicyManage)] = "lab.retention_policy_manage",
-        [nameof(ApplicationOperations.SampleDisposalAct)] = "lab.sample_disposal_act"
+        [nameof(ApplicationOperations.SampleDisposalAct)] = "lab.sample_disposal_act",
+        [nameof(ApplicationOperations.RecycleBinManage)] = "lab.recycle_bin_manage",
+        [nameof(ApplicationOperations.RecycleBinPurge)] = "lab.recycle_bin_purge",
+        [nameof(ApplicationOperations.FirstRunSetup)] = "lab.first_run_setup"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

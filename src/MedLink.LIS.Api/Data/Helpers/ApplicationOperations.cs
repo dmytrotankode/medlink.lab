@@ -1343,6 +1343,14 @@ public static class ApplicationOperations
 
     [Display(Name = "Біобанк: акт утилізації зразків", Description = "Список «до утилізації» й акти утилізації зразків із простроченим строком зберігання (FR-GAP-050)")]
     public static readonly string SampleDisposalAct = "Біобанк: акт утилізації зразків";
+    [Display(Name = "Кошик: перегляд і відновлення", Description = "Перегляд видалених записів довідників і відновлення з кошика з аудитом RESTORE (FR-TND-003)")]
+    public static readonly string RecycleBinManage = "Кошик: перегляд і відновлення";
+
+    [Display(Name = "Кошик: остаточне видалення", Description = "Остаточне видалення запису з кошика (FR-TND-003)")]
+    public static readonly string RecycleBinPurge = "Кошик: остаточне видалення";
+
+    [Display(Name = "Майстер першого запуску", Description = "Статус кроків першого запуску й завантаження системного шаблону довідників у порожню організацію (FR-ADM-007, FR-TEN-004)")]
+    public static readonly string FirstRunSetup = "Майстер першого запуску";
 
     static ApplicationOperations()
     {
