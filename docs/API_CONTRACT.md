@@ -1612,3 +1612,16 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 ### 17.7. Конфігурація пакетів
 
 Ключі, типові значення й що вмикає кожен — `ТЗ_ЛІС_MedLink_v4.md`, п. 42.6. Міст MedLink (`Lab:MedLink:Enabled`) типово вимкнено; `Monitoring:MetricsToken` порожній — `GET /metrics` повертає 404.
+
+## 18. Імпорт лабораторних довідників Онкоцентру (`lik_kha_oco`; 28.11.2026; без міграцій)
+
+Докладна інструкція, відповідність полів і перелік втрат — `docs/ONCO_IMPORT.md`.
+
+`POST /api/v1/lab/dictionaries/import/onco?dryRun=true&observationTests=true` — `multipart/form-data`, файли `local` (`1_local_analyzer_services.json`) і/або `ehealth` (`2_ehealth_lab_services.json`), до 40 МБ. Права: `DictionaryImport` («Імпорт довідника») + `SharedDictionaryEntryCreate` + `NormsEdit`; інакше 403. `dryRun=true` (типово) виконує повний прогін у вкладеній транзакції й відкочує її. Некоректний/порожній файл — 400 (`ValidationException`).
+
+Відповідь `OncoImportReport`: `{dryRun, status: DONE|FAILED, at, files:{local,ehealth}(SHA-256), sourceRows:{<пакет>.<розділ>:n}, totals:{<сутність>:{total, created, updated, unchanged, foreign, rejected, errors}}, details:{<лічильник>:n}, rejectReasons:{"<сутність>: <причина> [SKIP|ERROR]":n}, rows:[{entity,key,action: ERROR|SKIP|FOREIGN|NOTE,reason}], rowsTruncated, warnings[]}`. Сутності `totals`: `methods`, `biomaterials`, `tubes`, `analyzer_types`, `analyzers`, `tests` (`lab_test_definition`), `profiles` (`lab_test_profile`), `profile_items`, `reference_layers` (`lab_reference_layer`), `analyzer_parameters` (`lab_analyzer_parameter_map`). Аудит: `ONCO_IMPORT_DRY_RUN` / `ONCO_IMPORT_APPLY` (`lab_audit_log`).
+
+Ідемпотентність: записи імпорту мають детерміновані GUID `md5("medlink-lis:<tenant>:onco:<сутність>:<природний ключ>")`; ключі — код показника/послуги, код аналізатора, ключ норми (показник, методика, профіль, межі, текст, код приладу), пара (аналізатор, код параметра). Записи з тим самим кодом, створені не імпортом, не змінюються (`foreign`).
+
+Консольний режим API (без запуску сервера): `dotnet run --project src/MedLink.LIS.Api -- --onco-import --local <файл> --ehealth <файл> [--tenant <GUID>] [--apply] [--analyze-only] [--no-observation-tests] [--report <файл>]`; без `--apply` — dry-run, `--analyze-only` не звертається до БД.
+
