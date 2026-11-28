@@ -854,6 +854,14 @@ Webhook МІС: `POST {MisDelivery:Url}`, тіло `{id,event,orderId,misReferra
 | `GET /report-deliveries?orderId&channel&status&from&to&take` | Журнал доставки | `ReportBatchIssue` |
 | `GET/POST/PUT/DELETE /report-delivery-settings` `{targetType: CLIENT|DOCTOR, targetId, channel: PORTAL|EMAIL_LINK|EMAIL_ZIP|WEBHOOK, mode: EACH|EVERY_N_HOURS|AT_TIME, everyHours?, atTime?, format: SEPARATE|COMBINED, email?, webhookUrl?, isActive?}` | Одне налаштування на одержувача (409 при повторі) | `ReportDeliverySettings` |
 | `POST /report-deliveries/run` → `{processed}` | Позачерговий прохід (фоновий процес `ReportsWaveWorker` робить те саме) | `ReportDeliverySettings` |
+
+**Вебхуки автовідправки звітів (канал `WEBHOOK`) — захист від SSRF.** Правила для `webhookUrl` (перевіряються при збереженні налаштування — 400 з полем `webhookUrl` — і ще раз безпосередньо перед кожною відправкою):
+- схема лише `https`; `http` — тільки якщо `Lab:Webhooks:AllowHttp=true`; інші схеми, логін/пароль в адресі, `localhost`/`*.localhost` заборонені;
+- заборонені адреси (літеральні та ті, на які резолвиться хост — перевіряються ВСІ записи DNS, включно з IPv4-mapped IPv6): `0.0.0.0`, `127.0.0.0/8`, `::1`, `10/8`, `172.16/12`, `192.168/16`, `169.254/16` (у т.ч. metadata `169.254.169.254`), `100.64/10`, multicast/зарезервовані, `fc00::/7`, `fe80::/10`, `::`;
+- захист від DNS rebinding: перед відправкою хост резолвиться повторно, з'єднання встановлюється саме на перевірену IP (`SNI`/`Host` лишаються з адреси), редиректи не виконуються (3xx вважається помилкою доставки), проксі вимкнено;
+- таймаут запиту `Lab:Webhooks:TimeoutSeconds` (типово 20, 1–120) і ліміт розміру відповіді `Lab:Webhooks:MaxResponseBytes` (типово 65536); перевищення — помилка доставки;
+- опційний allow-list `Lab:Webhooks:AllowedHosts` (масив або список через кому; підтримується `*.domain.ua`); якщо заданий — інші хости відхиляються.
+Повідомлення про відмову — українською (у відповіді валідації та в `lastError` журналу доставки). Реалізація: `ReportWebhookGuard` (`Services/ReportWebhookGuard.cs`), тести `Services/ReportWebhookGuardTests.cs`.
 | `POST /report-handover-acts {orderIds, payerId?, recipientName}`, `GET /report-handover-acts`, `GET /report-handover-acts/{id}/pdf` | Акт передачі `АП-РРРРММ-NNNN` | `ReportBatchIssue` |
 
 Статуси доставки: `SENT`, `FAILED` (до 3 спроб), `SKIPPED`, `NOT_CONFIGURED` (поштову скриньку лабораторії не налаштовано), `QUEUED`, `PRINTED`.

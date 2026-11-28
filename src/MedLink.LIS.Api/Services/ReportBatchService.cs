@@ -271,7 +271,11 @@ public sealed class ReportBatchService
         if (mode == "AT_TIME" && !TimeSpan.TryParse(r.AtTime, out _)) throw ValidationException.Field("atTime", "Вкажіть час у форматі HH:mm");
         if (mode == "EVERY_N_HOURS" && (r.EveryHours ?? 0) is < 1 or > 168) throw ValidationException.Field("everyHours", "Інтервал: від 1 до 168 годин");
         if (channel is ReportDeliveryChannels.EmailLink or ReportDeliveryChannels.EmailZip && !string.IsNullOrWhiteSpace(r.Email) && !r.Email.Contains('@')) throw ValidationException.Field("email", "Некоректна адреса");
-        if (channel == ReportDeliveryChannels.Webhook && !Uri.TryCreate(r.WebhookUrl, UriKind.Absolute, out var u)) throw ValidationException.Field("webhookUrl", "Вкажіть повну адресу вебхука");
+        if (channel == ReportDeliveryChannels.Webhook)
+        {
+            var whErr = await ReportWebhookGuard.ValidateForSaveAsync(r.WebhookUrl, ReportWebhookOptions.From(_config));
+            if (whErr != null) throw ValidationException.Field("webhookUrl", whErr);
+        }
         if (type == "CLIENT" ? !await _db.Payers.AnyAsync(p => p.Id == r.TargetId) : !await _db.Employees.AnyAsync(e => e.Id == r.TargetId)) throw NotFoundException.For("Контрагент", r.TargetId);
         LabReportDeliverySetting s;
         if (id == null)
@@ -399,12 +403,11 @@ public sealed class ReportBatchService
             case ReportDeliveryChannels.Webhook:
                 try
                 {
-                    using var http = _http.CreateClient("notify");
-                    http.Timeout = TimeSpan.FromSeconds(20);
                     var payload = ready.Select(r => new { orderId = r.Order.Id, orderNumber = r.Order.OrderNumber, releasedAt = r.Order.ReleasedAt, pdfBase64 = Convert.ToBase64String(r.Pdf) });
-                    using var resp = await http.PostAsJsonAsync(s.WebhookUrl, new { kind = "report-delivery", batchId = batch, items = payload }, ct);
-                    webhookOk = resp.IsSuccessStatusCode; webhookError = webhookOk ? null : $"Вебхук повернув {(int)resp.StatusCode}";
+                    var code = await ReportWebhookGuard.PostJsonAsync(s.WebhookUrl, new { kind = "report-delivery", batchId = batch, items = payload }, ReportWebhookOptions.From(_config), ct);
+                    webhookOk = code is >= 200 and < 300; webhookError = webhookOk ? null : $"Вебхук повернув {code}";
                 }
+                catch (WebhookBlockedException ex) { webhookError = ex.Message; }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception ex) { webhookError = "Вебхук недоступний: " + (ex.Message.Length > 200 ? ex.Message[..200] : ex.Message); }
                 break;
