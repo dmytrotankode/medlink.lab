@@ -339,7 +339,7 @@ export default {
     levelColor (l) { return { LOW: 'blue-grey-5', NORMAL: 'positive', HIGH: 'negative' }[l] || 'primary'; },
     shiftLabel (c) { return { DAY: _tr('Денна зміна'), EVENING: _tr('Вечірня зміна'), NIGHT: _tr('Нічна зміна') }[c] || c; },
     shiftStart (c) { const p = this.params; return { DAY: p.dayFrom, EVENING: p.eveningFrom, NIGHT: p.nightFrom }[c]; },
-    roleLabel (r) { return { LAB_ADMIN: _tr('Адміністратор'), LAB_DOCTOR: _tr('Лікар-лаборант'), LAB_TECHNICIAN: _tr('Лаборант'), PHLEBOTOMIST: _tr('Медсестра (забір)'), REGISTRAR: _tr('Реєстратор'), LOGISTICS_COURIER: _tr('Кур\'єр') }[r] || _tr('Без ролі ЛІС'); },
+    roleLabel (r) { return { LAB_ADMIN: _tr('Адміністратор'), LAB_DOCTOR: _tr('Лікар-лаборант'), LAB_TECHNICIAN: _tr('Лаборант'), PHLEBOTOMIST: _tr('Медсестра (забір)'), REGISTRAR: _tr('Реєстратор'), COURIER: _tr('Кур\'єр'), LOGISTICS_MAN: _tr('Логіст'), SENIOR_NURSE: _tr('Старша медсестра'), PATHOLOGIST: _tr('Патологоанатом'), HISTOTECHNICIAN: _tr('Гістотехнік'), LAB_HEAD: _tr('Завідувач лабораторії'), QUALITY_MANAGER: _tr('Менеджер якості'), BACTERIOLOGIST: _tr('Лікар-бактеріолог'), AUDITOR: _tr('Аудитор') }[r] || _tr('Без ролі ЛІС'); },
     kindsText (kinds) { return Object.keys(kinds || {}).map(k => `${KINDS[k] || k}: ${kinds[k]}`).join(', '); },
     sevColor (s) { return { CRITICAL: 'negative', WARNING: 'orange-8', INFO: 'blue-6', OK: 'positive' }[s] || 'grey'; },
     sevLabel (s) { return { CRITICAL: _tr('Критично'), WARNING: _tr('Увага'), INFO: _tr('Інформація'), OK: _tr('Норма') }[s] || s; },

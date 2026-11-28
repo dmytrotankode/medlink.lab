@@ -161,7 +161,6 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.NormsEdit)] = "norms.manage",
         [nameof(ApplicationOperations.NormsDelete)] = "norms.manage",
         [nameof(ApplicationOperations.ReportsRead)] = "reports.read",
-        [nameof(ApplicationOperations.AuditRead)] = "audit.read",
         [nameof(ApplicationOperations.MisCatalogRead)] = "mis.catalog_read",
         [nameof(ApplicationOperations.InterventionsSync)] = "mis.interventions_sync",
         [nameof(ApplicationOperations.InterventionMapEdit)] = "mis.intervention_map_edit",

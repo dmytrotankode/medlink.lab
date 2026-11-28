@@ -10,8 +10,8 @@
           </q-file>
           <div class="text-caption text-grey-7 q-mt-sm">{{ $tr('Очікувані колонки CSV:') }} <code data-guide-id="import-hint">barcode;testCode;value;unit;measuredAt;flags</code>{{ $tr('. Роздільник — «;» або «,», кодування UTF-8.') }}</div>
           <div class="row q-gutter-sm q-mt-md">
-            <q-btn outline color="primary" icon="preview" :label="$tr('Перевірити (dryRun)')" :disable="!file" :loading="busy" data-testid="importDryRun" @click="run(true)" />
-            <q-btn color="positive" icon="publish" :label="$tr('Застосувати')" :disable="!file || !preview" :loading="busy" data-testid="importApply" @click="run(false)" />
+            <q-btn outline color="primary" icon="preview" :label="$tr('Перевірити (dryRun)')" :disable="!can('ResultsImport') || !file" :loading="busy" data-testid="importDryRun" @click="run(true)" />
+            <q-btn color="positive" icon="publish" :label="$tr('Застосувати')" :disable="!can('ResultsImport') || !file || !preview" :loading="busy" data-testid="importApply" @click="run(false)" />
           </div>
           <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
           <div v-if="applied" class="q-mt-md">
@@ -49,10 +49,11 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
+import canMixin from '../../mixins/canMixin';
 
 export default {
   name: 'ImportResults',
-  mixins: [apiMixin],
+  mixins: [apiMixin, canMixin],
   data () { return { file: null, preview: null, applied: null, busy: false, error: '' }; },
   computed: {
     rows () {

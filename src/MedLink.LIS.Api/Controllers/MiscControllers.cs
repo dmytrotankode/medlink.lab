@@ -45,8 +45,8 @@ public sealed class ReagentsController : LisControllerBase
     private readonly ReagentService _reagents;
     public ReagentsController(ReagentService reagents) => _reagents = reagents;
 
-    [HttpGet("reagents/lots")] public async Task<IActionResult> List([FromQuery] string? analyzerId, [FromQuery] bool? isActive) => Ok(await _reagents.ListAsync(analyzerId, isActive));
-    [HttpGet("reagents/lots/{id}")] public async Task<IActionResult> Get(string id) => Ok(await _reagents.GetAsync(id));
+    [HttpGet("reagents/lots")] [OperationRight(nameof(ApplicationOperations.ReagentConsumptionRead))] public async Task<IActionResult> List([FromQuery] string? analyzerId, [FromQuery] bool? isActive) => Ok(await _reagents.ListAsync(analyzerId, isActive));
+    [HttpGet("reagents/lots/{id}")] [OperationRight(nameof(ApplicationOperations.ReagentConsumptionRead))] public async Task<IActionResult> Get(string id) => Ok(await _reagents.GetAsync(id));
     [HttpPost("reagents/lots")] [OperationRight(nameof(ApplicationOperations.ReagentLotCreate))] public async Task<IActionResult> Create([FromBody] ReagentLotRequest req) => StatusCode(201, await _reagents.CreateAsync(req));
     [HttpPut("reagents/lots/{id}")] [OperationRight(nameof(ApplicationOperations.ReagentLotUpdate))] public async Task<IActionResult> Update(string id, [FromBody] ReagentLotRequest req) => Ok(await _reagents.UpdateAsync(id, req));
     [HttpDelete("reagents/lots/{id}")] [OperationRight(nameof(ApplicationOperations.ReagentLotDelete))] public async Task<IActionResult> Delete(string id) { await _reagents.DeleteAsync(id); return NoContent(); }
@@ -66,7 +66,7 @@ public sealed class ReagentsController : LisControllerBase
         => Ok(await _reagents.ConsumptionReportAsync(from, to, lotId, analyzerId, testCode));
     [HttpGet("reagents/by-result/{orderTestId}")] [OperationRight(nameof(ApplicationOperations.ReagentConsumptionRead))] public async Task<IActionResult> ByResult(string orderTestId) => Ok(await _reagents.ByResultAsync(orderTestId));
     /// <summary>Попередження: мінімум/термін/on-board стабільність.</summary>
-    [HttpGet("reagents/alerts")] public async Task<IActionResult> Alerts() => Ok(await _reagents.AlertsAsync());
+    [HttpGet("reagents/alerts")] [OperationRight(nameof(ApplicationOperations.ReagentConsumptionRead))] public async Task<IActionResult> Alerts() => Ok(await _reagents.AlertsAsync());
 }
 
 public sealed class ConsumeRequest { public int Tests { get; set; } }
@@ -149,7 +149,7 @@ public sealed class AnalyticsController : LisControllerBase
         => File(await _analytics.ExportPdfAsync(report, from, to), "application/pdf", $"medlink-{report}-{DateTime.UtcNow:yyyyMMdd}.pdf");
 
     [HttpGet("audit")]
-    [OperationRight(nameof(ApplicationOperations.AuditRead))]
+    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
     public async Task<IActionResult> Audit([FromQuery] string? entity, [FromQuery] string? entityId, [FromQuery] string? userId, [FromQuery] string? action, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] PagingQuery paging)
         => Ok(await _analytics.AuditAsync(entity, entityId, userId, action, from, to, paging));
 
@@ -172,8 +172,8 @@ public sealed class SettingsController : LisControllerBase
     [HttpPost("settings/lab/profiles/{code}/apply")] [OperationRight(nameof(ApplicationOperations.ClinicProfileApply))] public async Task<IActionResult> ApplyProfile(string code) => Ok(await _settings.ApplyProfileAsync(code));
 
     /// <summary>Користувачі = org_employee (CRUD, LAB_ADMIN).</summary>
-    [HttpGet("settings/users")] public async Task<IActionResult> Users([FromQuery] string? search, [FromQuery] bool? isActive, [FromQuery] PagingQuery paging) => Ok(await _dict.ListAsync("employees", search, isActive, paging));
-    [HttpGet("settings/users/{id}")] public async Task<IActionResult> User(string id) => Ok(await _dict.GetAsync("employees", id));
+    [HttpGet("settings/users")] [OperationRight(nameof(ApplicationOperations.EmployeeSave))] public async Task<IActionResult> Users([FromQuery] string? search, [FromQuery] bool? isActive, [FromQuery] PagingQuery paging) => Ok(await _dict.ListAsync("employees", search, isActive, paging));
+    [HttpGet("settings/users/{id}")] [OperationRight(nameof(ApplicationOperations.EmployeeSave))] public async Task<IActionResult> User(string id) => Ok(await _dict.GetAsync("employees", id));
     [HttpPost("settings/users")] public async Task<IActionResult> CreateUser([FromBody] System.Text.Json.JsonElement body) => StatusCode(201, await _dict.CreateAsync("employees", body));
     [HttpPut("settings/users/{id}")] public async Task<IActionResult> UpdateUser(string id, [FromBody] System.Text.Json.JsonElement body) => Ok(await _dict.UpdateAsync("employees", id, body));
     [HttpDelete("settings/users/{id}")] [OperationRight(nameof(ApplicationOperations.DictionaryEntryDelete))] public async Task<IActionResult> DeleteUser(string id) => Ok(await _dict.DeleteAsync("employees", id));

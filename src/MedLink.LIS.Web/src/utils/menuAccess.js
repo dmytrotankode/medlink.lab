@@ -56,12 +56,12 @@ export const ROUTE_OPERATIONS = {
   'lab-utilization': 'UtilizationRead',
   'lab-analytics-tat': 'ReportsRead',
   'lab-analyzer-messages': 'ResultsRead',
-  'lab-audit': 'AuditRead',
+  'lab-audit': 'ReportsRead',
   'lab-analyzer-services': 'MisCatalogRead',
   'lab-mis-operations': 'MisReferralsRead',
   'lab-mail-cards': 'MailCardsRead', // пошта направлень (РМК), пакет 3.6
   'lab-cito-live': 'OrdersRead', // CITO КДЛ наживо (строк, залишок, прострочені)
-  'lab-dispatch': 'ReportsRead', // диспетчерський пост; налаштування панелей — DispatchConfigure
+  'lab-dispatch': 'DispatchRead', // диспетчерський пост (ТЗ: адміністратор, лікар-лаборант, фельдшер-лаборант, завідувач); налаштування панелей — DispatchConfigure
   'lab-admin-access': 'AccessRulesManage', // права за підрозділами, звітами, довідниками, групами функцій
   'lab-incoming-referrals': 'DistributionRead',
   'lab-ehealth-callback': 'EhealthSessionCallback',
@@ -94,8 +94,26 @@ export const ROUTE_OPERATIONS = {
   'lab-path-case': 'PathologyRead',
   'lab-path-archive': 'PathologyRead',
   'lab-path-analytics': 'PathologyJournalRead',
-  'lab-path-dictionaries': 'DictionaryEntryUpdate',
-  'lab-admin-tools': ['RecycleBinManage', 'NumeratorUpdate', 'LabSettingsUpdate'] // кошик, нумератори й кольори статусів (пакет 3.9)
+  'lab-path-dictionaries': ['PathologyRead', 'PathologyIcdoEdit'], // довідники патоморфології: перегляд — патолог, гістолог, реєстратор ПГД; редагування (МКХ-О) — адміністратор
+  'lab-admin-tools': ['RecycleBinManage', 'NumeratorUpdate', 'LabSettingsUpdate'], // кошик, нумератори й кольори статусів (пакет 3.9)
+  // Пункти, які раніше були відкриті всім (28.11.2026): права — існуючі операції сторінки. Довідники (lab-dictionary), дашборд, мої налаштування і звернення до підтримки
+  // свідомо без гейта: читання довідників (DictionariesRead) мають усі 16 ролей, а підтримка і особисті налаштування потрібні кожному співробітнику.
+  'lab-order-matrix': 'OrderCreate',
+  'lab-phlebotomy': ['OrderCollect', 'SampleCollect'],
+  'lab-section-journal': ['JournalEntryStatusChange', 'SectionJournalExport'],
+  'lab-logistics': ['TransportContainersRead', 'ManifestCreate'],
+  'lab-clients': 'OrdersRead',
+  'lab-send-out': ['SendOutDispatch', 'SendOutResultEnter'],
+  'lab-qc': ['QcMaterialCreate', 'QcResultAdd'],
+  'lab-biobank': ['BiobankPlace', 'BiobankRetrieve', 'BiobankDisposalActRead'],
+  'lab-reagents': ['ReagentConsumptionRead', 'ReagentLotCreate'],
+  'lab-pricing': ['PayersEdit', 'PriceListsEdit', 'PricePackageEdit', 'PriceListDelete', 'PayerDelete'],
+  'lab-norms': ['NormsEdit', 'NormsDelete'],
+  'lab-sections': ['SectionCreate', 'SectionUpdate', 'SectionDelete'],
+  'lab-analyzers': ['AnalyzerCreate', 'AnalyzerUpdate', 'ConnectorCreate', 'ConnectorEdit'],
+  'lab-import': 'ResultsImport',
+  'lab-admin-settings': 'LabSettingsUpdate',
+  'lab-admin-users': 'EmployeeSave'
 };
 
 export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];

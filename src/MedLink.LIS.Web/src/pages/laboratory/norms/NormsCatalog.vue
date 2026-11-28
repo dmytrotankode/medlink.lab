@@ -3,7 +3,7 @@
     <page-header :title="$tr('Довідник послуг, норми та методики')" icon="fas fa-sliders-h" :subtitle="$tr('Багатовимірні референтні інтервали (каскад Simplex): стать, вік (дні/місяці/роки), вагітність, фаза циклу, МКХ-10, методики')" :breadcrumbs="[{ label: $tr('Послуги та норми') }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn outline dense color="teal-7" icon="calculate" :label="$tr('Симулятор підбору норми')" data-testid="openResolver" @click="tab = 'resolver'" />
-      <q-btn unelevated dense color="primary" icon="add" :label="$tr('Створити послугу')" data-testid="profileCreate" @click="openProfile(null)" />
+      <q-btn :disable="!can('DictionaryEntryCreate')" unelevated dense color="primary" icon="add" :label="$tr('Створити послугу')" data-testid="profileCreate" @click="openProfile(null)" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -45,8 +45,8 @@
                 <span class="text-weight-bold">{{ p.price | money }}</span>
                 <span>
                   <q-btn flat dense round size="sm" icon="open_in_new" color="primary" @click="openCard(p)"><q-tooltip>{{ $tr('Картка послуги') }}</q-tooltip></q-btn>
-                  <q-btn flat dense round size="sm" icon="edit" color="primary" @click="openProfile(p)" />
-                  <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDelete(p)" />
+                  <q-btn :disable="!can('DictionaryEntryUpdate')" flat dense round size="sm" icon="edit" color="primary" @click="openProfile(p)" />
+                  <q-btn :disable="!can('DictionaryEntryDelete')" flat dense round size="sm" icon="delete" color="grey-7" @click="askDelete(p)" />
                 </span>
               </div>
             </div>
@@ -68,13 +68,14 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import canMixin from '../../../mixins/canMixin';
 import ServiceCardDialog from './ServiceCardDialog.vue';
 import ResolverPlayground from './ResolverPlayground.vue';
 import DictionaryFormDialog from '../../dictionaries/DictionaryFormDialog.vue';
 
 export default {
   name: 'NormsCatalog',
-  mixins: [apiMixin],
+  mixins: [apiMixin, canMixin],
   components: { ServiceCardDialog, ResolverPlayground, DictionaryFormDialog },
   data () {
     return { tab: 'catalog', search: '', category: null, cardOpen: false, profileOpen: false, deleteOpen: false, active: null, layerCounts: {} };

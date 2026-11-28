@@ -175,7 +175,6 @@
     "NormsEdit": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_HEAD"],
     "NormsDelete": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_HEAD"],
     "ReportsRead": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "PHLEBOTOMIST", "SENIOR_NURSE", "COURIER", "LOGISTICS_MAN", "LAB_HEAD", "QUALITY_MANAGER", "BACTERIOLOGIST", "AUDITOR"],
-    "AuditRead": ["LAB_ADMIN", "LAB_HEAD", "AUDITOR"],
     "MisCatalogRead": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_TECHNICIAN", "LAB_HEAD", "AUDITOR"],
     "InterventionsSync": ["LAB_ADMIN"],
     "InterventionMapEdit": ["LAB_ADMIN"],

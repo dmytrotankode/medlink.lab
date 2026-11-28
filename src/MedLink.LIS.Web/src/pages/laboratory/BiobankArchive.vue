@@ -5,7 +5,7 @@
         <template v-slot:prepend><q-icon name="qr_code_scanner" /></template>
       </q-input>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="loadRacks" />
-      <q-btn unelevated dense color="primary" icon="add" :label="$tr('Новий штатив')" data-testid="rackCreate" @click="openRack(null)" />
+      <q-btn :disable="!can('RackCreate')" unelevated dense color="primary" icon="add" :label="$tr('Новий штатив')" data-testid="rackCreate" @click="openRack(null)" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadRacks" />
@@ -24,8 +24,8 @@
               </q-item-section>
               <q-item-section side>
                 <div class="row no-wrap">
-                  <q-btn flat dense round size="sm" icon="edit" color="primary" @click.stop="openRack(r)" />
-                  <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click.stop="askDeleteRack(r)" />
+                  <q-btn :disable="!can('RackUpdate')" flat dense round size="sm" icon="edit" color="primary" @click.stop="openRack(r)" />
+                  <q-btn :disable="!can('RackDelete')" flat dense round size="sm" icon="delete" color="grey-7" @click.stop="askDeleteRack(r)" />
                 </div>
               </q-item-section>
             </q-item>
@@ -85,13 +85,13 @@
               <div v-if="selectedCell.orderNumber">{{ $tr('Замовлення:') }} <router-link v-if="selectedCell.orderId" :to="{ name: 'lab-order-card', params: { id: selectedCell.orderId } }">{{ selectedCell.orderNumber }}</router-link><span v-else>{{ selectedCell.orderNumber }}</span></div>
             </div>
             <div class="column q-gutter-sm q-mt-md">
-              <q-btn color="primary" icon="edit" :label="$tr('Редагувати')" no-caps @click="openEditCell" />
-              <q-btn outline color="negative" icon="eject" :label="$tr('Вилучити / утилізувати')" no-caps data-testid="cellRemove" @click="removeOpen = true" />
+              <q-btn :disable="!can('BiobankCellUpdate')" color="primary" icon="edit" :label="$tr('Редагувати')" no-caps @click="openEditCell" />
+              <q-btn :disable="!can('BiobankRemove')" outline color="negative" icon="eject" :label="$tr('Вилучити / утилізувати')" no-caps data-testid="cellRemove" @click="removeOpen = true" />
             </div>
           </div>
           <div v-else class="q-pa-md">
             <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Комірка вільна — розмістіть зразок') }}</div>
-            <q-btn color="primary" icon="add_location_alt" :label="$tr('Розмістити зразок')" no-caps class="full-width" data-testid="cellPlace" @click="openPlace" />
+            <q-btn :disable="!can('BiobankPlace')" color="primary" icon="add_location_alt" :label="$tr('Розмістити зразок')" no-caps class="full-width" data-testid="cellPlace" @click="openPlace" />
           </div>
         </div>
         <div v-if="searchResult" class="medlink-card q-mt-md q-pa-md" data-testid="searchResult">
@@ -145,13 +145,14 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
+import canMixin from '../../mixins/canMixin';
 import { parseDecimal } from '../../utils/format';
 
 const COLORS = { serum: '#d04f45', plasma: '#7c3aed', edta: '#4274A7', urine: '#f2c037', other: '#318F94' };
 
 export default {
   name: 'BiobankArchive',
-  mixins: [apiMixin],
+  mixins: [apiMixin, canMixin],
   data () {
     return {
       rackTouched: false, racks: [], rack: null, cells: [],

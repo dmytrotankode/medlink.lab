@@ -2,7 +2,7 @@
   <div class="phlebotomy-page" data-testid="phlebotomyPage">
     <page-header :title="$tr('Пункт забору біоматеріалу')" icon="fas fa-syringe" :subtitle="$tr('Сканування штрихкоду → картка проби → чек-лист → забір → етикетка 40×25 мм')" :breadcrumbs="[{ label: $tr('Пункт забору') }]">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="loadLists" />
-      <q-btn unelevated color="primary" icon="add" :label="$tr('Нове направлення')" @click="createOpen = true" />
+      <q-btn :disable="!can('OrderCreate')" unelevated color="primary" icon="add" :label="$tr('Нове направлення')" @click="createOpen = true" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadLists" />
@@ -64,12 +64,12 @@
               <tube-plan-list :items="orderTubePlan" :active-key="sample.id" />
             </div>
             <div data-guide-id="phlebotomy-more" class="row q-gutter-sm q-mt-md">
-              <q-btn data-guide-id="phlebotomy-collect-btn" color="teal-6" icon="colorize" :label="$tr('Забір за чек-листом')" :disable="sample.status !== 'PENDING'" data-testid="collectBtn" @click="collectOpen = true" />
+              <q-btn data-guide-id="phlebotomy-collect-btn" color="teal-6" icon="colorize" :label="$tr('Забір за чек-листом')" :disable="!can('SampleCollect') || sample.status !== 'PENDING'" data-testid="collectBtn" @click="collectOpen = true" />
               <q-btn color="primary" icon="print" :label="$tr('Друк етикетки')" data-testid="printLabelAgent" @click="printSampleLabel(sample.barcode, { patientName, orderNumber: order.orderNumber })" />
               <q-btn outline color="primary" icon="label" :label="$tr('Етикетка')" @click="showLabel(sample.barcode)" />
               <q-btn data-guide-id="phlebotomy-card-btn" outline color="grey-8" icon="edit" :label="$tr('Картка')" @click="editSample(sample)" />
               <q-btn data-guide-id="phlebotomy-proc-btn" outline color="teal-7" icon="biotech" :label="$tr('Обробка зразка')" :to="{ name: 'lab-sample-processing', params: { barcode: sample.barcode } }" />
-              <q-btn data-guide-id="phlebotomy-reject-btn" flat color="negative" icon="block" :label="$tr('Відхилити')" @click="rejectOpen = true" />
+              <q-btn :disable="!can('SampleReject')" data-guide-id="phlebotomy-reject-btn" flat color="negative" icon="block" :label="$tr('Відхилити')" @click="rejectOpen = true" />
             </div>
             <div v-if="sample.status !== 'PENDING'" class="text-caption text-grey-7 q-mt-sm"><q-icon name="info" /> {{ $tr('Проба вже у статусі «{0}» — забір недоступний.', [sample.status]) }}</div>
           </div>
@@ -117,12 +117,12 @@
             </template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn flat dense round size="sm" icon="colorize" color="teal-6" :disable="props.row.status !== 'PENDING'" @click="quickCollect(props.row)"><q-tooltip>{{ $tr('Забір') }}</q-tooltip></q-btn>
+                <q-btn flat dense round size="sm" icon="colorize" color="teal-6" :disable="!can('SampleCollect') || props.row.status !== 'PENDING'" @click="quickCollect(props.row)"><q-tooltip>{{ $tr('Забір') }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="print" color="primary" @click="printSampleLabel(props.row.barcode, { patientName: props.row.patientName, orderNumber: props.row.orderNumber })"><q-tooltip>{{ $tr('Друк етикетки') }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="label" color="grey-8" @click="showLabel(props.row.barcode)"><q-tooltip>{{ $tr('Етикетка (перегляд)') }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="edit" color="primary" @click="editSample(props.row)"><q-tooltip>{{ $tr('Картка проби') }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="open_in_new" color="primary" :disable="!props.row.orderId" @click="$router.push({ name: 'lab-order-card', params: { id: props.row.orderId } })"><q-tooltip>{{ $tr('Замовлення') }}</q-tooltip></q-btn>
-                <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDelete(props.row)"><q-tooltip>{{ $tr('Видалити') }}</q-tooltip></q-btn>
+                <q-btn :disable="!can('SampleDelete')" flat dense round size="sm" icon="delete" color="grey-7" @click="askDelete(props.row)"><q-tooltip>{{ $tr('Видалити') }}</q-tooltip></q-btn>
               </q-td>
             </template>
           </q-table>
@@ -142,6 +142,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
+import canMixin from '../../mixins/canMixin';
 import LabelSticker from '../../components/common/LabelSticker.vue';
 import LabelsDialog from '../../components/common/LabelsDialog.vue';
 import CollectSampleDialog from '../../components/samples/CollectSampleDialog.vue';
@@ -155,7 +156,7 @@ import { patientDisplay, genderLabel, ageFromBirthDate, formatDateTime, todayIso
 
 export default {
   name: 'PhlebotomyStation',
-  mixins: [apiMixin, labelPrintMixin],
+  mixins: [apiMixin, labelPrintMixin, canMixin],
   components: { TubePlanList, LabelSticker, LabelsDialog, CollectSampleDialog, RejectSampleDialog, SampleEditDialog, CreateOrderDialog },
   data () {
     return {
