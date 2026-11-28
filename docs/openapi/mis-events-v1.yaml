@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: MedLink LIS → МІС: вебхук подій для лабораторних замовлень (схема v1)
+  title: "MedLink LIS → МІС: вебхук подій для лабораторних замовлень (схема v1)"
   version: "1"
   description: |
     Опис тіл подій, які ЛІС надсилає на MisDelivery:Url (див. docs/API_CONTRACT.md, розд. 9.1, ТЗ 21.16, 26.2).
