@@ -1,0 +1,1602 @@
+# MedLink LIS 4.0 — Контракт API, доменна модель та протокол коннектора
+
+Цей документ є єдиним джерелом правди для паралельної розробки бекенду (`src/MedLink.LIS.Api`),
+коннектора (`src/MedLink.LabConnector`) та фронтенду (`src/MedLink.LIS.Web`). Усі команди
+працюють строго за ним. Зміни контракту вносяться лише сюди.
+
+> **Лінія `fb-integration` (28.11.2026).** Розд. 0–16 описують `claude/rb-wave-merge`; для `fb-integration` чинний розд. 17 цього файлу: права `lab.*` → ключі `ApplicationOperations`, міграції `0029`–`0040`, ендпоїнти, яких немає, і нові таблиці.
+
+## 0. Загальні угоди
+
+| Тема | Рішення |
+|---|---|
+| Базовий URL | `/api/v1/lab` (REST, JSON, camelCase) |
+| Автентифікація користувачів | Лише токен сервера ідентифікації MedLink: `Authorization: Bearer <токен>` (JWT або reference-токен, перевірка через Redis `IDS:ACTIVE_TOKEN:*`/`IDS:TOKEN_BY_HASH:*` або introspection клієнтом `MisApiScope`), далі вибір профілю безпеки: `POST /api/account/try-authenticate/` (один профіль — обирається одразу), `POST /api/account/authenticate/`, `GET /api/account/info`, `GET /api/account/logout/`. Поточний співробітник — співробітник обраного профілю. Без токена — 401, без профілю — 403 (ProblemDetails українською). Заголовок `X-MedLink-Employee-Id`, співробітник за замовчуванням і режими без входу не підтримуються |
+| Способи входу | Задаються конфігурацією сервера (розд. «Способи входу `/api/auth/*`»): MedLink OIDC (`Oidc:Enabled`, клієнт `MisFront`, код авторизації + PKCE) і заглушка стенда (`Stand:LoginEnabled=true`, лише стенд; токен видає сам застосунок). Публічні: `/health`, `/verify/*`, `/api/auth/config`, `/api/auth/config.js`, `/connector/*` (ключ коннектора), `/portal/*` (кабінет — за кодом доступу, розд. 2.10), `/partner/*` (ключ порталу), `/queue/public/*` (кіоск і табло) |
+| Безпека за замовчуванням | Усі ендпоінти, крім публічних, вимагають токена і профілю. CORS — лише джерела з `Cors:AllowedOrigins`; порожній перелік поза Development — крос-доменні запити заборонені (SPA з того самого домену CORS не потребує). Відкриті заголовки: `Content-Disposition` та ін. Змінні стенда — README, розд. «Безпечна конфігурація стенда» |
+| `GET /api/auth/config` | Публічно, без секретів: `basePath`, `stubEnabled`, `medlink { enabled, authority, clientId, scope }`, `bridgeEnabled`, `shellHints` (підписи умовної оболонки МедЛінк; вимкнення `LIS_SHELL_HINTS=0` або `Lab:ShellHints=false`) (розд. «Способи входу `/api/auth/*`»); `config.js` — те саме для SPA до старту |
+| Автентифікація коннектора | Заголовок `X-MedLink-ApiKey: <apiKey>` (технічний ключ інсталяції, видається при реєстрації; це не користувацька авторизація, а ідентифікація пристрою) |
+| Права і ролі | Права — операції (`ApplicationOperations`) профілю безпеки MedLink (`sys_profile`, `sys_user_profile`; сід `db/seed/security.json`, каталог `PermissionCatalog`); перевірка — `[OperationRight]` / `RolePolicy.Require` → 403 українською. Ролі лабораторії `LAB_ADMIN`, `LAB_DOCTOR`, `LAB_TECHNICIAN`, `PHLEBOTOMIST`, `LOGISTICS_COURIER`, `REGISTRAR` — для UI й аудиту; співробітнику призначаються з профілю (`Integrations:MedLink:ProfileRoles`). Де нижче перелічено ролі, яким дозволено дію, — це набір операцій відповідних профілів. Читання (GET) дії з `[OperationRight]` вирішують лише права профілю; для дій без права операції діє рольова політика `[LabRead]` (за роллю ЛІС співробітника) |
+| Мультитенантність | Тенант ЛІС = організація MedLink (`tn_tenant.id = org_organization.id`), визначається обраним профілем. Таблиці ЛІС містять `tenant_id`; ізоляція рядків — RLS PostgreSQL за `app.tenant_id` (встановлює `TenantSessionInterceptor`); застосунок працює під роллю `lab_app`, міграції — під `lab_migrator`. Деталі — `docs/TENANCY_PLAN.md`, `docs/ДРУГА_ВЕРСІЯ.md` |
+| Ідентифікатори | GUID у вигляді рядка (`"018f4a12-..."`). Довідники з `int` id |
+| Дати | ISO 8601 UTC (`2026-10-07T08:15:00Z`) |
+| Пагінація | `?page=1&pageSize=50&sort=field&dir=asc` → `{ "items": [...], "total": 1234, "page": 1, "pageSize": 50 }` |
+| Помилки | RFC 7807 ProblemDetails: `{ "type", "title", "status", "detail", "errors": {field: [..]}, "lang" }`. Мова повідомлень (FR-TND-011) — за заголовком `Accept-Language` (`en`, `en-US,en;q=0.9` → англійська; усе інше, зокрема відсутній заголовок, → українська). Для англійської відомі повідомлення (основні помилки валідації, «не знайдено», конфлікти, помилки БД) перекладаються, а український оригінал лишається в `titleUk`/`detailUk` для техперсоналу; повідомлення без перекладу залишаються українською. Веб-клієнт підставляє `Accept-Language` з мови інтерфейсу |
+| Мова фіксованих текстів у даних | Той самий `Accept-Language` діє на тексти, які формує сервер у тілі успішних відповідей (ТЗ 37.3): `GET/POST /fleet/checks*` — `items[].recommendation`, типова й демо-назва звірки, `report.csv`, `/fleet/passport` (бланк en); `GET /local-users` і `/api/auth/local/policy` — `policy.rules`; повідомлення `/api/auth/local/login\|change-password`; `GET /ehealth/session` — `label`, `detail`; `GET /gateway/status` — `label`; `GET /migration/terralab/catalog` — `title/source/target/notMigrated`, звіт міграції — `report[].reason`; `GET /support/bots` — `channels[].hint`. Коди (`status`, `state`, `action`) не змінюються; збережені в БД тексти лишаються українськими й перекладаються лише у відповіді; дані користувача (назви приладів, примітки) не перекладаються |
+| Аудит | Кожна мутація пише `lab_audit_log` (userId, action, entity, entityId, before, after, at, ip) |
+| Локаль | Усі тексти UI українською. Серверні повідомлення помилок українською |
+| БД | EF Core 8 + **PostgreSQL** (єдина СУБД; схеми `lab` — таблиці ЛІС, `guide` — «Інструкції», `public` — evomis, лише читання). Схема — лише міграції EF Core (`src/MedLink.LIS.Api/Migrations`, `dotnet-ef database update`); сід — з `db/seed/*.json`. Тести — на PostgreSQL (у т.ч. `bash tools/deploy/pg-test-on-server.sh`). Іменування та службові колонки — як в evomis: `snake_case`, ключі `uuid`, `created_on`, `created_by uuid`, `modified_on`, `modified_by uuid`, `record_state` (2 — активний, 4 — видалений). DDL PostgreSQL генерується з моделі: `db/postgres/medlink_lis_schema.sql` (ТЗ, розд. 20.2.7) |
+| Сутності MedLink | Мінімальна підмножина таблиць evomis у тій самій структурі ([MedLink]): `cmn_enum_record`, `cmn_person`, `org_organization`, `org_department`, `org_employee`, `mis_patient_card` ([MedLink+]: латинізація ПІБ), `ehe_service_catalog_service`, `org_organization_service`, `ehe_incoming_medical_referral`, `mis_diagnostic_report`. Лабораторні атрибути — у [ЛІС] `lab_employee_settings`, `lab_department_settings`. Відповідність сутностей — ТЗ, розд. 20.2.3 |
+| Статика | API віддає зібраний фронтенд із `wwwroot/` та SPA fallback на `index.html` для не-`/api` шляхів |
+| Swagger | `/swagger` |
+| Health | `GET /health` → `{status:"Healthy", db:"ok", version:"4.0.0"}` |
+
+## 1. Доменна модель (сутності та статуси)
+
+### 1.1. Довідники
+- `LabBiomaterialType {id:int, code, name, defaultContainer?, stabilityHours, temperatureRegime, isActive}`
+- `LabTubeType {id:int, code, name, colorCode(#hex), anticoagulant?, volumeMl, orderOfDrawIndex, inversionsCount, isActive}`
+- `LabMethodType {id:int, code, name, isActive}` — 46 методик із Simplex
+- `LabAnalyzerType {id:int, code, name, manufacturer?, category(HEMATOLOGY|BIOCHEM|IMMUNO|COAG|URINE|BLOODGAS|OTHER), exchType(ASTM|ASTM_ASK|ASTM2|HL7|TEXT|HUMA5L|UC1000|CYAN|JUNIOR|IRIS|RAPID|FUJI|TXT), bopBase64?, eopBase64?, controlSum:bool, sleepMs:int, fullText:bool, orderTemplate(code of builder), isActive}` — 65 профілів із `ac_analyzer_type` Simplex
+- `LabTestDefinition {id:string, code, name, shortName?, loincCode?, unit, decimalPlaces, resultType(NUMERIC|TEXT|DROPDOWN|CALCULATED), dropdownOptions[]?, formula?, category, biomaterialTypeId, methodId?, deltaCheckMaxPct?, deltaCheckHours (72), requiresManualVerification:bool, isQcTracked:bool, isActive}`
+- `LabTestProfile {id, code, name, category, turnaroundHours, fastingRequired, price, isActive, items:[{testId, displayOrder, isRequired}]}` — «Довідник послуг»
+- `LabReferenceLayer` — **каскад норм Simplex** (`dct_service_lab_norm` + `dct_service_lab_nv` + `dct_service_lab_attribute`):
+  `{id, testId, testCode, methodCode, methodName, layerType(BASELINE|DEMOGRAPHIC|CLINICAL_ICD10|MENSTRUAL_PHASE|PREGNANCY), priorityOrder(10|40|60|80|100), normName, gender(M|F|ANY), isGender, ageUnit(DAYS|MONTHS|YEARS), ageFrom, ageTo, isAge, isMenstrualPhase, menstrualPhase?, isPregnancy, pregnancyWeekFrom?, pregnancyWeekTo?, icd10Code?, normLow?, normHigh?, critLow?, critHigh?, normText?, unit, deltaCheckMaxPct, analyzerCode? (norm_code — код показника на приладі), dilution?, isActive}`
+- `LabReflexRule {id, triggerTestCode, conditionOperator(<,<=,>,>=,==,OUT_OF_RANGE,CRITICAL), thresholdValue?, reflexTestCode, autoApprove, requiresSameSample:bool, description, isActive}`
+- `LabQcMaterial {id, analyzerId, name, level(LEVEL_1_LOW|LEVEL_2_NORMAL|LEVEL_3_HIGH), lotNumber, manufacturer, expiryDate, openedAt?, isActive, targets:[{testCode, targetMean, targetSd, unit, teaPct?}]}`
+- Мікробіологія: `LabMicroOrganism`, `LabAntibiotic`, `LabEucastBreakpoint` (як у `db/postgres/02_*.sql`)
+
+### 1.2. Робочий процес
+- `LabOrder {id, orderNumber, patientId, patient:{...}, doctorId?, departmentId?, orderDatetime, status, isUrgentCito, ehealthReferralId?, clinicalNotes?, totalPrice, createdById, samples[], tests[]}`
+  Статуси: `NEW → COLLECTED → IN_TRANSIT → RECEIVED → IN_PROGRESS → COMPLETED → RELEASED`; термінальні `CANCELLED`, `REJECTED`.
+- `LabOrderSample {id, orderId, barcode, tubeTypeId, biomaterialTypeId, status, collectedAt?, collectedById?, receivedAt?, isHemolyzed, isLipemic, isIcteric, isClotted, isInsufficientVolume, rejectReason?}`
+  Статуси: `PENDING, COLLECTED, IN_TRANSIT, RECEIVED, PROCESSING, STORED, DISPOSED, REJECTED`.
+  Штрихкод: 8 цифр за алгоритмом Simplex `gen_lab_tube_barcode` (лічильник → 7 цифр, перша `0`→`1`, контрольна EAN-8). Друк Code128.
+- `LabOrderTest {id, orderId, sampleId?, profileId?, testId, testCode, testName, status, assignedAnalyzerId?, isReflex, reflexFromTestId?}`
+  Статуси: `PENDING, IN_ANALYSIS, RESULTED, NEEDS_REVIEW, AUTO_VERIFIED, VERIFIED, REJECTED, RERUN`.
+- `LabTestResult {id, orderTestId, numericValue?, stringValue?, unit, normLow?, normHigh?, critLow?, critHigh?, referenceDisplay, flag(NORMAL|LOW|HIGH|CRIT_LOW|CRIT_HIGH|ABNORMAL|NONE), appliedLayerId?, deltaPercent?, deltaAlert, previousValue?, previousAt?, analyzerId?, analyzerFlags?, rawMessageId?, isAutoVerified, verifiedById?, verifiedAt?, verificationComment?, operatorComment?, enteredById?, enteredAt, version}` — історія змін у `lab_result_history`.
+- `LabPanicCall {id, resultId, orderId, patientName, testCode, value, doctorNotifiedName, phone, department?, readbackConfirmed, notifiedById, notifiedAt, comments?}`
+- `LabWorklistBatch {id, batchCode, analyzerId?, status(OPEN|SENT|COMPLETED), items[orderTestId]}`
+- `LabQcResult {id, qcMaterialId, testCode, measuredValue, zScore, violatedRules[], isWarning, isRejection, lockoutEnforced, resolvedById?, resolvedAt?, resolutionAction?, runAt, operatorId}`
+- `LabAnalyzerLockout {id, analyzerId, testCode?, reason, startedAt, resolvedAt?, resolvedById?, action?}`
+- `LabSampleLogistics` + items, `LabArchiveRack`, `LabArchiveCell`, `LabReagentLot`, `LabCultureOrder`, `LabIsolate`, `LabSusceptibilityResult` — як у `db/postgres`.
+- Інтеграція: `MisPatientCard`, `OrgEmployee`, `OrgDepartment`, `EheReferral`, `MisDiagnosticReport` — локальні копії/заглушки сутностей evomis (у складі МІС замінюються на реальні таблиці).
+- Коннектор: `LabConnectorInstallation {id, name, hostName?, version?, installKey (одноразовий), apiKeyHash, status(PENDING|ACTIVE|OFFLINE|DISABLED), lastHeartbeatAt?, bufferedCount, createdAt}`,
+  `LabAnalyzer {id, code, name, analyzerTypeId, connectorId?, departmentId?, connectionMode(TCP|COM|FILE), tcpHost?, tcpPort?, isTcpServer, comPort?, baudRate, parity(None|Even|Odd|Mark|Space), dataBits, stopBits(One|OneAndHalf|Two), flowControl(None|XonXoff|Hardware), filePath?, autoQueryOrders, isActive, isOnline, lastMessageAt?, lastError?, parameterMap:[{analyzerCode, testCode, factor, offset, unitOverride?}]}`,
+  `LabAnalyzerMessage {id, analyzerId, direction(IN|OUT), protocol, rawText, parsedOk, receivedAt, resultsCount, error?}` — журнал обміну.
+- Пацієнтський портал: `PatientNotification {id, patientId, channel(SMS|EMAIL|PUSH|VIBER), payload, sentAt, status}` (відправка — заглушка з журналом).
+
+### 1.3. Правила обчислень (реалізуються у `MedLink.LIS.Core`)
+- **Каскад норм** `NormsCascadeResolver.Resolve(layers, ctx{gender, ageDays, isPregnant, pregnancyWeek, menstrualPhase, icd10, methodCode})`: шари сортуються за `priorityOrder desc`; перший, що співпав, перемагає; BASELINE завжди співпадає; повертає `auditTrace`. Вік порівнюється у днях (`DAYS`=1, `MONTHS`=30.4375, `YEARS`=365.25).
+- **Прапорець**: `v<=critLow→CRIT_LOW; v>=critHigh→CRIT_HIGH; v<normLow→LOW; v>normHigh→HIGH; інакше NORMAL`. Текстовий результат: збіг із `normText` → NORMAL, інакше ABNORMAL.
+- **Delta-check**: попередній результат того ж тесту того ж пацієнта за `deltaCheckHours`; `|Δ%| > deltaCheckMaxPct` → `deltaAlert=true`, статус `NEEDS_REVIEW`.
+- **Автоверифікація** (`AutoVerificationEngine`): результат → `AUTO_VERIFIED`, якщо одночасно: `flag==NORMAL`, немає прапорців приладу (`analyzerFlags` порожній або `N`), `deltaAlert==false`, `test.requiresManualVerification==false`, активного lockout на аналізаторі/тесті немає. Критичне значення завжди блокує.
+- **Reflex**: після збереження результату перевіряються правила; створюється `LabOrderTest {isReflex=true}` з причиною у аудиті; якщо потрібен інший біоматеріал (`requiresSameSample=false`) — тест створюється зі статусом `PENDING` і позначкою для підтвердження лаборантом.
+- **Westgard** (`WestgardEvaluator`, вікно — останні 10 точок одного матеріалу+тесту, z=(x−mean)/sd):
+  `1_2s` (warning), `1_3s`, `2_2s` (дві поспіль по один бік >2s), `R_4s` (різниця двох поспіль >4s), `4_1s` (чотири поспіль по один бік >1s), `10_x` (десять поспіль по один бік від mean). Rejection-правила `1_3s, 2_2s, R_4s, 4_1s, 10_x` → `lockoutEnforced=true` та створення `LabAnalyzerLockout` для (analyzerId, testCode). Статистика серії: N, mean, SD, CV%, bias%.
+- **Lockout**: поки активний lockout — результати цього аналізатора/тесту не автоверифікуються і не можуть бути `VERIFIED` без явного `override` із коментарем.
+- **TAT**: етапи `order→collected→received→resulted→verified→released`, хвилини між ними, медіана/P90 за профілями та CITO.
+
+## 2. REST API (користувацька частина)
+
+### 2.1. Контекст користувача (співробітник обраного профілю)
+| Метод | Шлях | Тіло/параметри | Відповідь |
+|---|---|---|---|
+| GET | `/context/me` | токен + профіль | `{employee:{id, fullName, position, labRole, departmentId}, lab:{name,...}, clinic?:{modules:{qc,reagents,biobank,microbiology,preanalytics,pathology_ext,finance}, requireDoctorVerification, lockClosedOrders, simplifiedProcess, resultAcceptWindowDays, reagentWriteOff, clinicProfile}}` (`clinic` — лише для визначеного співробітника; SPA ховає меню/екрани вимкнених модулів і, якщо `requireDoctorVerification=false`, дає лаборанту кнопку підтвердження) |
+| GET | `/context/employees` | — | список співробітників `org_employee` тенанта |
+
+Сід `org_employee`: адміністратор лабораторії, лікар-лаборант, фельдшер-лаборант, медсестра пункту забору, кур'єр, реєстратор. Кабінет пацієнта (`/portal/*`) приймає `patientId` у шляху (`/portal/{patientId}/orders`) і **код доступу з посилання** (розд. 2.10) — без OTP; у бойовому evomis підставляється пацієнт із сесії.
+
+### 2.2. Довідники `/dictionaries/*` (CRUD; GET — всі ролі; мутації — LAB_ADMIN)
+`biomaterials`, `tube-types`, `method-types`, `analyzer-types`, `tests`, `profiles`, `reflex-rules`, `organisms`, `antibiotics`, `eucast-breakpoints`, `departments`, `employees`.
+Шаблон: `GET /dictionaries/{name}` (список, `?search=&isActive=`), `GET /{name}/{id}`, `POST /{name}` (створити), `PUT /{name}/{id}`, `DELETE /{name}/{id}` (soft delete → `isActive=false`; 409 якщо є залежності).
+`GET /dictionaries/tests/{code}/profiles` — у яких профілях використовується.
+`POST /dictionaries/import` — імпорт JSON/CSV довідника з попереднім переглядом `?dryRun=true`.
+Імпорт «за кодом» (для правил рефлексу, EUCAST і співробітників — за природним ключем), ліміт 5000 рядків, звіт `{create, update, skip, error, rows[{line,key,action,reason}]}`.
+`GET /dictionaries/{name}/export?format=csv|json` — вивантаження довідника. Нові довідники: `test-synonyms`, `work-calendar`, `reagent-items`, `path-methods|material-types|fixatives|reject-reasons|templates|rooms|ihc-rules|cytology|prices` (архів замість видалення).
+`GET/POST/PUT/DELETE /report-templates`, `POST /report-templates/{id}/activate` — версії бланків результатів (зміни — LAB_ADMIN).
+`DELETE /billing/payers/{id}`, `DELETE /billing/price-lists/{id}`, пакети `/billing/price-lists/{id}/packages`, `POST /billing/price-lists/{id}/import-prices`; `POST/PUT/DELETE /clients`; `DELETE /logistics/container-types/{id}` (за наявності залежностей — архівація).
+
+**Одиниці виміру, вікові групи, причини** (той самий шаблон CRUD; код приводиться до верхнього регістру, дубль коду або назви одиниці → 409, використаний запис деактивується):
+- `units` — одиниці (`code`, `name` — запис для результатів, `fullName`, `dimension`, `systemKind` SI|TRADITIONAL|OTHER); код `NONE` — «без одиниць» (pH, питома вага, якісні). У показника та шару норми є `unitId` разом із текстом `unit`: при збереженні змінений `unitId` задає текст із довідника, змінений текст — підбирає або створює одиницю (вільний текст не губиться).
+- `unit-conversions` — правила перерахунку показника (`testCode`, `fromUnitId`, `toUnitId`, `factor`, `offset`; до = від × factor + offset; пара унікальна, factor ≠ 0).
+- `GET /dictionaries/units/convert?testCode=&value=&from=&to=` — перерахунок значення (одиниці за кодом або id; правило шукається і в зворотний бік; немає правила → 422).
+- `GET /dictionaries/units/conversions?testCode=` — правила перерахунку показника.
+- `age-groups` — вікові групи (`code`, `name`, `ageFrom`, `ageTo` включно, `ageUnit` DAYS|MONTHS|YEARS); шар норми посилається на групу через `ageGroupId` (межі віку шару зберігаються в самому шарі).
+- `rejection-reasons` — причини браку (`category` COLLECTION|SAMPLE_QUALITY|IDENTIFICATION|TRANSPORT|ANALYTIC|OTHER, `requiresRecollection`); `cancel-reasons` — причини відмови/скасування замовлення (`category` PATIENT|DOCTOR|LABORATORY|PAYMENT|ADMIN|OTHER).
+- Поле `reason` у діях відбракування проби (`POST /samples/{barcode}/reject`), відхилення результату (`POST /results/{id}/reject`), скасування/відхилення замовлення (`POST /orders/{id}/cancel|reject`) приймає **код або назву** причини з довідника (підставляється назва + зберігається код `rejectReasonCode` / `cancelReasonCode` для статистики) **або довільний текст** (зберігається як є, код порожній).
+- Шар норми має `source` — джерело/статус; усі норми стартового набору позначені «Стартовий набір — потребує затвердження лікарем-лаборантом».
+
+### 2.3. Норми `/norms`
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/norms/layers?testCode=&methodCode=` | шари (priority desc) |
+| GET | `/norms/combinations?testCode=` | усі комбінації |
+| POST | `/norms/combinations` | створити/оновити шар |
+| DELETE | `/norms/combinations/{id}` | |
+| POST | `/norms/resolve-cascade` | `{testCode, methodCode?, gender, age, ageUnit, isPregnant, pregnancyWeek?, menstrualPhase?, icd10Code?, measuredValue?, previousValue?}` → `{winningLayer, normLow, normHigh, critLow, critHigh, unit, statusFlag, isPanicCito, isDeltaAlert, deltaPercent, auditTrace[]}` |
+| GET | `/norms/service-card/{profileId}` | «Картка послуги»: вкладки Головна/Показники/Норми/Лабораторія одним об'єктом |
+
+### 2.4. Пацієнти `/patients` (локальна картка МІС)
+`GET /patients?search=` (ПІБ/телефон/ІПН), `GET /patients/{id}`, `POST /patients`, `PUT /patients/{id}`, `GET /patients/{id}/history` (усі результати з трендами), `GET /patients/{id}/trend/{testCode}` → `[{at, value, normLow, normHigh, flag}]`.
+
+### 2.5. Замовлення `/orders`
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/orders?status=&from=&to=&cito=&departmentId=&search=&page=` | черга (пагінація) |
+| GET | `/orders/{id}` | повна картка (samples, tests, results) |
+| POST | `/orders` | `{patientId | newPatient:{...}, doctorId?, departmentId?, isUrgentCito, isAnonymous?, ehealthReferralId?, clinicalNotes?, profileIds[], testIds[]}` (`isAnonymous` — анонімне/кодоване замовлення, розд. 12) → створює замовлення, автопідбір пробірок за біоматеріалом (одна пробірка на тип біоматеріалу/пробірки, `group_numb`), генерує штрихкоди, `LabOrderTest` для кожного тесту |
+| POST | `/orders/batch` | масове створення `[{...}]` |
+| POST | `/orders/{id}/cancel` | `{reason}` |
+| POST | `/orders/{id}/release` | видача (усі тести VERIFIED/AUTO_VERIFIED) = «Виконано»; публікація пацієнту — за `resultPublishOn` (див. «Публікація результату пацієнту»). Атомарно: паралельна друга видача → 409 `ALREADY_RELEASED`, токен бланка `verifyToken` пише лише переможець |
+| GET | `/orders/{id}/report?variant=&lang=&includeConfidential=` | HTML-бланк для друку (A4, QR верифікації); `includeConfidential=true` — значення конфіденційних тестів (право `ConfidentialResultsRead`, інакше 403; аудит), розд. 12 |
+| GET | `/orders/{id}/report.pdf?variant=&lang=&pageSize=&includeConfidential=` | PDF бланка; `includeConfidential` — як у HTML |
+| GET | `/orders/{id}/labels` | `[{barcode, zpl, svg}]` етикетки всіх пробірок |
+| GET | `/orders/by-barcode/{barcode}` | пошук за штрихкодом пробірки |
+| GET | `/verify/{token}` | **публічна** перевірка автентичності бланка за QR (без ПІБ): `{orderNumber, releasedAt, lab, valid:true}` |
+
+### 2.6. Пробірки / забір / логістика
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/samples?status=&barcode=` | |
+| POST | `/samples/{barcode}/collect` | `{checklist:{idVerified, fasting, orderOfDraw, mixing}, volumeMl?}` → `COLLECTED`, замовлення → `COLLECTED`. `idVerified=false` → 400, стан не змінюється (FR-PHL-002); `fasting/orderOfDraw/mixing=false` — лише `warnings[]` у відповіді |
+| POST | `/samples/{barcode}/receive` | прийом у лабораторії → `RECEIVED` (+ `isHemolyzed/isLipemic/isIcteric/isClotted`) |
+| POST | `/samples/{barcode}/reject` | `{reason, createRepeatOrder:bool}` |
+| GET | `/samples/{barcode}/label` | `{barcode, zpl, svg, patientName, tube, collectedAt}` |
+| GET | `/logistics/manifests?status=` | |
+| POST | `/logistics/manifests` | `{originDepartmentId, destinationDepartmentId, courierName, courierPhone, temperatureDispatch, barcodes[]}` → `DISPATCHED`, проби → `IN_TRANSIT` |
+| POST | `/logistics/manifests/{id}/receive` | `{temperatureReceipt, receivedBarcodes[], notes}` → перевірка холодового ланцюга (поза +2..+8 → `isColdChainViolated`) |
+| GET | `/logistics/container-types?includeInactive=` | довідник типів транспортної тари `{id, code, name, capacity, tempMinC, tempMaxC, isReusable, isActive}` |
+| POST | `/logistics/container-types` | LAB_ADMIN: `{code, name, capacity, tempMinC?, tempMaxC?, isReusable, isActive}` (режим — пара або порожньо); 409 при дублі коду |
+| PUT | `/logistics/container-types/{id}` | LAB_ADMIN: часткове оновлення; місткість не менша за зайняте місце в діючих контейнерах |
+| GET | `/logistics/containers?status=&search=&originDepartmentId=&destinationDepartmentId=&typeId=&take=` | журнал контейнерів; `search` — штрихкод контейнера або пробірки в ньому |
+| GET | `/logistics/containers/by-barcode/{barcode}` | контейнер за штрихкодом `TC########` (очікуваний склад для прийому) |
+| GET | `/logistics/containers/{id}` | `{id, barcode, typeCode, capacity, tempMinC, tempMaxC, status, origin/destinationDepartmentId, manifestId, manifestNumber, temperatureSeal, temperatureReceipt, isColdChainViolated, itemsCount, freeSlots, missingCount, extraCount, damagedCount, hasDiscrepancies, discrepancies{missing[],damaged[],extra[]}, items[{barcode, position, status}], allowedActions}` |
+| GET | `/logistics/containers/{id}/events` | історія: `[{eventType, at, employeeId, sampleBarcode, position, temperature, details}]` |
+| POST | `/logistics/containers` | `{typeId, originDepartmentId, destinationDepartmentId}` → `FREE`, штрихкод `TC`+8 цифр |
+| DELETE | `/logistics/containers/{id}` | лише порожній `FREE`/`PACKING` |
+| POST | `/logistics/containers/{id}/pack` | `{barcode, position?}` → місце; 409: дубль, інший контейнер, чужий пункт, не `COLLECTED`, переповнення, зайняте місце; 400: місце поза межами |
+| DELETE | `/logistics/containers/{id}/items/{barcode}` | зняти пробірку (лише `PACKING`) |
+| POST | `/logistics/containers/{id}/seal` | `{temperatureSeal, notes?}` → `SEALED`, створює маніфест `CREATED`; поза коридором → `isColdChainViolated` |
+| POST | `/logistics/containers/{id}/dispatch` | `{courierName?, courierPhone?}` → `IN_TRANSIT`, маніфест `DISPATCHED`, проби `IN_TRANSIT` |
+| POST | `/logistics/containers/{id}/receive` | `{temperatureReceipt, scannedBarcodes[], damagedBarcodes[], notes?}` → `RECEIVED`; проби `RECEIVED`, відсутні `MISSING`, пошкоджені `REJECTED`, зайві в `discrepancies.extra` |
+| POST | `/logistics/containers/{id}/return` | `{notes?}` → `RETURNED` (лише багаторазова тара після прийому) |
+| POST | `/logistics/containers/{id}/lost` | `{reason}` → `LOST` (з `SEALED`/`IN_TRANSIT`) |
+
+### 2.7. Робочий лист і результати
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/worklist?status=&analyzerId=&flag=&cito=&search=&orderId=&testCode=&labSectionId=&page=` | рядки: `{orderTestId, resultId?, orderNumber, barcode, patientName, patientAgeGender, testCode, testName, value, unit, normLow, normHigh, referenceDisplay, flag, deltaPercent, deltaAlert, status, analyzerName, isCito, isAutoVerified, isLockedOut, enteredAt, verifiedAt}`. Фільтри: `orderId` — лише тести одного замовлення (показує й ще не прийняті в лабораторії, див. розд. 9, «Візуальний прохід №4»); `testCode` — лише показник із цим кодом; `labSectionId` — лише тести підрозділу лабораторії (саме `labSectionId`, не `sectionId`). Робочий стіл передає `orderId`/`testCode` з адреси `/laboratory/workstation?orderId=&orderNumber=&testCode=` (ТЗ FR-WS-017, ред. 20.11.2026; `orderNumber` — лише підпис чипа, на сервер не передається) |
+| GET | `/worklist/summary` | лічильники: pending, needsReview, panic, cito, autoVerifiedToday |
+| PUT | `/results/{orderTestId}` | `{numericValue? , stringValue?, comment?}` — ручне введення: резолв норми за каскадом, прапорець, delta-check, reflex, автоверифікація → повертає рядок worklist |
+| POST | `/results/{orderTestId}/verify` | `{comment?, override?:bool}` (LAB_DOCTOR) → `VERIFIED`; при CRIT_* коментар обов'язковий. Атомарно: паралельна друга верифікація/відхилення того ж тесту → 409 `ALREADY_VERIFIED` |
+| POST | `/results/verify-batch` | `{orderTestIds[]}` → `{verified, skipped:[{id, reason}]}` |
+| POST | `/results/{orderTestId}/reject` | `{reason}` (обов'язкова, 400) → `REJECTED`, історія `REJECTED`, аудит `REJECT`; атомарно щодо verify (409). Якщо причина з довідника стосується проби (категорії COLLECTION, SAMPLE_QUALITY, IDENTIFICATION, TRANSPORT) — у відповіді `suggestSampleReject: <штрихкод>` і `warnings[]` з підказкою `POST /samples/{barcode}/reject` (FR-VAL-006); пробірка автоматично не бракується |
+| POST | `/results/{orderTestId}/rerun` | → `RERUN`, у чергу аналізатора |
+| POST | `/results/{orderTestId}/reopen` | (LAB_DOCTOR/LAB_ADMIN) із аудитом |
+| GET | `/results/{orderTestId}/history` | версії |
+| POST | `/worklist/autoverify` | `{orderTestIds[]?}` → `{verified, blocked:[{id, reason}]}` |
+| GET/POST | `/worklist/batches` | робочі листи (батчі) для аналізатора/ручної постановки; `GET /worklist/batches/{id}/print` |
+| GET | `/panic-calls`, POST `/panic-calls` | `{resultId, doctorName, phone, department?, readbackConfirmed, comments}` |
+| GET | `/panic/pending` | критичні результати без зареєстрованого дзвінка |
+
+### 2.8. Контроль якості `/qc`
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET/POST/PUT | `/qc/materials` | матеріали та цільові значення |
+| GET | `/qc/levey-jennings?analyzerId=&testCode=&materialId=&days=30` | `{targetMean, targetSd, cvPct, n, mean, sd, bias, currentStatus(OK|WARNING|LOCKOUT), points:[{at, value, z, rules[], status}]}` |
+| POST | `/qc/results` | `{qcMaterialId, testCode, measuredValue, runAt?}` → оцінка Вестгарда, lockout |
+| GET | `/qc/lockouts?active=true` | |
+| POST | `/qc/lockouts/{id}/resolve` | `{cause, action, comment}` → протокол розблокування |
+| GET | `/qc/report?analyzerId=&from=&to=` | зведений звіт ВКЯ |
+
+### 2.9. Аналізатори та коннектори (адміністрування)
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET/POST/PUT/DELETE | `/analyzers` | CRUD аналізаторів (див. 1.2) |
+| GET | `/analyzers/{id}/messages?page=` | журнал обміну |
+| POST | `/analyzers/{id}/simulate` | `{rawMessage}` → парсинг тестового повідомлення без збереження **тим самим `MedLink.LIS.Core.Protocols`, що й коннектор** (тип аналізатора → профіль → `parserKind`): `{parserKind, protocol, kind, barcode, sender, parsedResults[{analyzerCode, alternateCode?, matchedBy?, byAlternate, testCode?, mapped, rawValue, value, unit, flags, referenceText, measuredAt}], warnings[], records[]}`. Контрольні суми кадрів ASTM перевіряються (попередження). Якщо Core не розпізнав повідомлення, а резервний парсер сервера знайшов результати — `parserKind = FALLBACK` і перше попередження «розібрано резервним парсером» (записується й у журнал застосунку) |
+| GET | `/analyzers/{id}/order-preview/{barcode}` | згенерований текст замовлення для приладу (для налагодження) |
+| GET/POST | `/connectors` | інсталяції; `POST {name}` → `{id, installKey, setupCommand}` |
+| GET | `/connectors/{id}` | статус, аналізатори, heartbeat, буфер |
+| POST | `/connectors/{id}/disable`, `/connectors/{id}/rotate-key` | |
+| GET | `/connectors/{id}/download` | ZIP: `appsettings.json` у форматі коннектора (`Server{BaseUrl,InstallKey,ConnectorId,TimeoutSec,AllowInvalidCertificate}`, `Local{ConnectorName,StatusPort,DataDir,HeartbeatIntervalSec,PendingOrdersPollSec}`, `Analyzers[]`), `README_UA.md` з посиланнями на інсталятори (`Lab:ConnectorReleaseUrl`), скрипти встановлення; без `apiKey` (FR-GW-010) |
+| GET | `/gateway/status` | `{analyzersOnline, analyzersActive, connectorsOnline, connectorsTotal, label, level(NONE/OK/PARTIAL/DOWN), checkedAt, connectors[], analyzers[]}`; бейдж шапки «Шлюз аналізаторів: Онлайн (N/M)» (FR-GW-009). Прилад онлайн: активний, не ручний, коннектор з heartbeat свіжішим за 3 інтервали |
+| GET | `/connectors/{id}/logs?page=` | |
+
+### 2.10. Біобанк, реагенти, мікробіологія, аналітика
+- `/biobank/racks` CRUD; `GET /biobank/racks/{id}/cells`; `POST /biobank/cells/place {rackId, row, col, barcode, expiryAt}`; `POST /biobank/cells/{id}/remove {reason}`; `GET /biobank/search?barcode=`.
+- `/reagents/lots` CRUD; `POST /reagents/lots/{id}/consume {tests}`; `GET /reagents/alerts` (мінімум/термін).
+- `/microbiology/cultures` CRUD; `POST /microbiology/cultures/{id}/isolates`; `POST /microbiology/isolates/{id}/susceptibility {antibioticId, method, zoneMm?, mic?}` → інтерпретація S/I/R за EUCAST, детекція MRSA/ESBL/CRE; фенотип CRE ставить критичний запис: тест-посів отримує результат із прапором `CRIT_HIGH` (з'являється в `GET /panic/pending`, ізолят має `alertCritical=true`); прапор знімається, якщо CRE зникло після виправлення антибіотикограми й дзвінка ще не було; `GET /microbiology/cultures/{id}/report`.
+- `/analytics/tat?from=&to=&profileId=&cito=` → `{medianMin, p90Min, stages:[{name, medianMin}], byProfile[], slaViolations}`; `/analytics/volume?groupBy=profile|analyzer|employee|day`; `/analytics/export.xlsx?report=`.
+- `/audit?entity=&entityId=&userId=&from=&to=&page=`. Доступ: повний журнал — за правом профілю `AuditReadAll` або `AnalyticsAudit` (стандартно — адміністратор; кур'єру з цим правом вміст, похідний від результатів, маскується); без права — лише історія одного замовлення (`entity=LabOrder&entityId=`) для ролей, що ведуть замовлення (адмін, лікар-лаборант, лаборант, медсестра, реєстратор); інакше 403.
+- `/settings/lab` GET/PUT `{name, edrpou, address, phone, email, licenseNumber, logoBase64, directorName, workingHours, orderNumberMask, barcodePrefix, reportFooter, panicPhone, simplifiedProcess, acceptLongBarcodes}` (`acceptLongBarcodes = true` — парсери приладів не обрізають довільний 12-значний цифровий штрихкод до 8 символів (ХОЦО: `200` + LPAD(id, 9, '0')); передається коннекторам як `keepFullBarcode`, зміна збільшує `configVersion` усіх інсталяцій і ставить `RELOAD_CONFIG`; `simplifiedProcess = true` — «спрощений процес»: нові замовлення й проби одразу `RECEIVED`, без забору/тари/приймання; штрихкоди зберігаються); `/settings/users` CRUD (LAB_ADMIN); `/settings/numerators`.
+- `/portal/{patientId}/orders`, `/portal/{patientId}/orders/{id}`, `/portal/{patientId}/orders/{id}/report.pdf`, `/portal/{patientId}/trend/{testCode}`, `/portal/{patientId}/notifications`.
+- `/settings/lab` GET/PUT `{name, edrpou, address, phone, email, licenseNumber, logoBase64, directorName, workingHours, orderNumberMask, barcodePrefix, reportFooter, panicPhone, simplifiedProcess}` (`simplifiedProcess = true` — «спрощений процес»: нові замовлення й проби одразу `RECEIVED`, без забору/тари/приймання; штрихкоди зберігаються); `/settings/users` CRUD (LAB_ADMIN); `/settings/numerators`.
+- **Правила клініки й модулі** (cl/clinicset) — ті самі `GET/PUT /settings/lab`, додаткові поля: `resultAcceptWindowDays` (0–365; 0 — без обмеження; результати приладу для замовлення, старшого за вікно, → «неприв'язані» з причиною), `lockClosedOrders` (видані замовлення закриті: результати приладу → «неприв'язані», `reopen` → 409 `ORDER_CLOSED`), `requireDoctorVerification` (типово `true`; `false` — підтверджує лаборант, окремого кроку лікаря немає), `modules: {qc, reagents, biobank, microbiology, preanalytics}` (невідомий код → 400), `reagentWriteOff` (типово `false` — автосписання реагентів вимкнено), `clinicProfile` (лише читання).
+- **Правила клініки й модулі** (cl/clinicset) — ті самі `GET/PUT /settings/lab`, додаткові поля: `resultAcceptWindowDays` (0–365; 0 — без обмеження; результати приладу для замовлення, старшого за вікно, → «неприв'язані» з причиною), `lockClosedOrders` (видані замовлення закриті: результати приладу → «неприв'язані», `reopen` → 409 `ORDER_CLOSED`), `requireDoctorVerification` (типово `true`; `false` — підтверджує лаборант, окремого кроку лікаря немає), `modules: {qc, reagents, biobank, microbiology, finance}` (невідомий код → 400; `finance` — типово вимкнено, розд. 11), `reagentWriteOff` (типово `false` — автосписання реагентів вимкнено), `clinicProfile` (лише читання).
+  - `GET /settings/lab/profiles` → `[{code, name, description, settings}]` (`HOCO`, `STANDARD`); `POST /settings/lab/profiles/{code}/apply` (LAB_ADMIN; 404 — невідомий профіль; аудит `APPLY_PROFILE`) застосовує весь набір одним діянням. «ХОЦО»: спрощений процес, вікно 30 діб, закриті замовлення, без кроку лікаря, модулі ВКЯ/реагенти/біобанк/мікробіологія вимкнені, списання вимкнено.
+  - Вимкнений модуль: усі ендпоінти `/qc/*`, `/reagents/*`, `/biobank/*`, `/microbiology/*` → **404** ProblemDetails `code: "MODULE_DISABLED"`; пакет ВКЯ від коннектора при вимкненому `qc` → «неприв'язані».
+- **Правила клініки й модулі** (cl/clinicset) — ті самі `GET/PUT /settings/lab`, додаткові поля: `resultAcceptWindowDays` (0–365; 0 — без обмеження; результати приладу для замовлення, старшого за вікно, → «неприв'язані» з причиною), `lockClosedOrders` (видані замовлення закриті: результати приладу → «неприв'язані», `reopen` → 409 `ORDER_CLOSED`), `requireDoctorVerification` (типово `true`; `false` — підтверджує лаборант, окремого кроку лікаря немає), `modules: {qc, reagents, biobank, microbiology, pathology_ext}` (невідомий код → 400), `pathDoubleSignTypes` (рядок через кому: `FIRST_MALIGNANT`, `CONSULT`; порожній — подвійного підпису немає; невідомий тип → 400; аналог `Lab:Pathology:DoubleSignTypes` з ТЗ FR-PAT-046), `reagentWriteOff` (типово `false` — автосписання реагентів вимкнено), `clinicProfile` (лише читання).
+  - `GET /settings/lab/profiles` → `[{code, name, description, settings}]` (`HOCO`, `STANDARD`); `POST /settings/lab/profiles/{code}/apply` (LAB_ADMIN; 404 — невідомий профіль; аудит `APPLY_PROFILE`) застосовує весь набір одним діянням. «ХОЦО»: спрощений процес, вікно 30 діб, закриті замовлення, без кроку лікаря, модулі ВКЯ/реагенти/біобанк/мікробіологія та «Патоморфологія: розширення» (`pathology_ext`) вимкнені, списання вимкнено.
+  - Вимкнений модуль: усі ендпоінти `/qc/*`, `/reagents/*`, `/biobank/*`, `/microbiology/*`, а для `pathology_ext` — ендпоінти розширення патоморфології (нижче) → **404** ProblemDetails `code: "MODULE_DISABLED"`; пакет ВКЯ від коннектора при вимкненому `qc` → «неприв'язані».
+- **Кабінет пацієнта**: `/portal/{patientId}/orders`, `/portal/{patientId}/orders/{id}`, `/portal/{patientId}/orders/{id}/report.pdf`, `/portal/{patientId}/trend/{testCode}`, `/portal/{patientId}/notifications`, `/portal/{patientId}/history`. Доступ — **код доступу** в заголовку `X-MedLink-Portal-Access` або параметрі `?access=` (посилання зі сповіщення, PDF): `<термін-доба hex>.<HMAC-SHA256(Lab:VerifySecret, "portal|patientId|термін")>`, строк — `Lab:PortalLinkDays` (типово 90). Без коду — 401 `PORTAL_ACCESS_REQUIRED`; код іншого пацієнта / прострочений / підроблений — 403 `PORTAL_ACCESS_INVALID`. Співробітник ролей створення замовлень (у режимі Oidc — з токеном) відкриває кабінет без коду. Зміна `Lab:VerifySecret` відкликає всі посилання.
+  - `GET /portal-links/{patientId}` (реєстратор/адміністратор/лікар — політика Creators) → `{patientId, access, expiresAt, path, url}`; посилання для передачі пацієнту (кнопка в картці замовлення). Сповіщення пацієнтам із посиланням на `/portal/…` автоматично містять `?access=`.
+
+**Публікація результату пацієнту (єдина точка `ResultPublicationService`).** Портал (`/portal/*`: тести, статус `RELEASED`, `releasedAt`, історія, підсумковий PDF) і сповіщення пацієнта `RESULT_READY` відкриваються в одному місці. Налаштування клініки `lab_settings.result_publish_on`:
+- `RELEASED` (за замовчуванням; так у клініки-замовника ХОЦО — пацієнт бачить результат при «Виконана») — при `POST /orders/{id}/release`; усі верифіковані тести отримують `releasedAt`; прогресивна видача окремих тестів після верифікації (секції з `autoReleaseVerified`) працює як раніше;
+- `SIGNED` — для замовлень із кодом ЄСОЗ публікація відкладається (`lab_order.publish_pending = true`, аудит `RESULT_PUBLISH_DEFERRED`) до підпису звіту КЕП (`POST /orders/{id}/ehealth/submit` з підписом); замовлення без коду ЄСОЗ публікуються при видачі; прогресивна видача вимкнена.
+Публікація фіксується в `lab_order.published_at` і аудиті `RESULT_PUBLISHED {trigger, mode, openedTests}`. Повернення замовлення в роботу (`reopen`) скидає публікацію. Події для МІС (`RESULT_READY`/`COMPLETED`) і видимість лікарю — при видачі, незалежно від налаштування.
+- `/import/results` `multipart csv|xlsx|xml` + `?dryRun=true` → попередній перегляд, потім застосування.
+
+### 2.11. Інтеграція з МІС, маршрутизація, розподіл, підпис ЕСОЗ, звіти (ТЗ розд. 21, 23; R1.1)
+Помилки предметної області — ProblemDetails з машинним кодом: `type = https://medlink.ua/problems/{code}`, розширення `code`
+(напр. `required-indicator-missing`, `unknown-indicator`, `intervention-unmapped`, `duplicate-referral`, `referral-in-progress`,
+`analyzer-code-missing`, `ehealth-auth-required` 401, `ehealth-strong-auth-required` 403, `ehealth-totp-disabled` 409, `ehealth-invalid-code` 422,
+`signer-mismatch` 422, `certificate-expired` 422, `report-not-ready` 409). Ідентифікатори МІС (`misReferralId`, `hospitalizationId`) — GUID; людський номер — `referralNumber`.
+
+**Словник інтервенцій ЕСОЗ і співставлення (FR-MIS-001…016)**
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/interventions?search=&status=UNMAPPED\|NO_EQUIPMENT\|PARTIAL\|READY` | словник зі статусом готовності |
+| POST | `/interventions/sync` | синхронізація словника з каталогу послуг MedLink (`ehe_service_catalog_service` у `public` при `MedLink:Enabled`, інакше таблиці ЛІС); `DEMO-` коди не деактивуються; запис у `lab_ehealth_exchange_log`; недоступне джерело — 503 `intervention-source-unavailable` |
+| GET | `/intervention-map/coverage/export` | CSV покриття (FR-MIS-016) |
+| GET/POST | `/intervention-map/proposals`, `/intervention-map/proposals/{id}/accept`, `/{id}/reject` | задачі «Співставити інтервенцію» з пропозицій реєстратора (FR-MIS-023) |
+| POST | `/mis/catalog/selection-preview` | вікно «Показники послуги»: замки, автододані складові, пробірки, ціна, підготовка (FR-MIS-030…034) |
+| PUT | `/mis/referrals/{id}/items/{itemId}/service` | ручний вибір послуги ЛІС для неспівставленої позиції (FR-MIS-023) |
+| POST | `/mis/referrals` з `schedule {firstAt,intervalHours,count}` | планове/повторюване призначення (FR-MIS-028, FR-PKG-008); `GET /mis/schedules`, `/mis/schedules/{id}`, `POST /mis/schedules/{id}/cancel` |
+| GET | `/mis/department-criticals?department&hours` | критичні значення стаціонару за відділенням (FR-MIS-027) |
+| GET/POST | `/routing/offline`, `/routing/offline/run` | прилади без зв'язку і переназначення на online-кандидатів (FR-RTE-010) |
+| GET/PUT/POST | `/mail/cards`, `/mail/cards/{id}`, `/mail/cards/{id}/attachments/{attachmentId}`, `/mail/poll`, `/mail/cards/{id}/create-order`, `/mail/cards/{id}/reply` | поштовий клієнт (IMAP, `Lab:Mail:Imap`) і РМК: картка з вкладеннями за листом, створення направлення з вкладення, відповідь через SMTP каналу сповіщень (FR-TND-020) |
+| GET/PUT/DELETE | `/ehealth/party-map`, `/ehealth/party-map/resolve` | пам'ять зіставлення лікаря/організації з е-направлення з довідниками ЛІС (FR-TND-037); `lookup` повертає `requester` |
+| POST | `/ehealth/persons/ensure` | створення персони пацієнта в ЄСОЗ через MedLink (`POST persons`, контракт проксі 3.6), ідемпотентно (FR-TND-037) |
+| GET | `/referrals/ehealth/lookup` | додатково `interventions[]`: послуга ЛІС, готовність, показники, обрані лікарем (FR-MIS-020) |
+| GET/POST/PUT/DELETE | `/intervention-map`, `/intervention-map/{id}` | співставлення `{interventionId, profileId?, testIds[], indicatorSelectionMode FIXED\|SELECTABLE\|SELECTABLE_ANY, minSelected, isPathology}` |
+| GET | `/intervention-map/suggest?interventionId=`, `/intervention-map/coverage` | підказка співставлення (FR-MIS-013): масив `{kind: PROFILE\|TESTS, id, code, name, score, confidence: HIGH\|MEDIUM\|LOW, similarity (0–100), reasons[], testIds[]}`; збіг за кодом НК 025:2021 (послуга профілю/код профілю/`nk025Code` показника), LOINC показника (у коді чи назві інтервенції) і подібністю назв; нічого не зберігається; звіт покриття (T-421) |
+| GET | `/intervention-map/{id}/checks` | перевірки збереженого співставлення (FR-MIS-015): `{mapId, count, checks: [{code, severity, message}], warnings[]}`; ті самі правила, що й у відповіді `POST/PUT /intervention-map` (`{map, warnings[], checks[]}`); коди: `SERVICE_INACTIVE`, `REQUIRED_MISSING`, `NO_EQUIPMENT`, `PARTIAL_EQUIPMENT`, `DUPLICATE_INDICATOR`, `BIOMATERIAL_MISMATCH`, `UNIT_MISMATCH`, `ANALYZER_CANNOT`; лише попередження, збереження не блокують |
+
+**Послуги обладнання і довідник «Послуга ЕСОЗ × аналізатори» (FR-EQP-001…008, FR-SVA-001…009)**
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET/PUT | `/analyzers/{id}/services?dryRun=` | послуги приладу `[{profileId, isEnabled, priority, avgTatMinutes}]`; `dryRun=true` → `{affected}` до підтвердження |
+| POST | `/analyzers/{id}/services/prefill` | заповнення з показників приладу |
+| GET | `/analyzer-services/matrix` | `{analyzers[{id, name, kind, location, isOnline, longOffline, lockouts[], queue}], rows[{serviceCode, profileCode, mode, readiness, cells{analyzerId: {priority, enabled, separate, partial, covered, total, unavailable[]}}}]}` |
+| GET/PUT | `/analyzer-services/{key}` | картка послуги (ключ — код інтервенції / id чи код профілю / id співставлення); PUT `{analyzers[], indicators[{testCode, isRequired, isDefault}], params[{analyzerId, testCode, isEnabled, analyzerCode, priority}], mode, dryRun}`; новий показник без коду приладу → 422 `analyzer-code-missing` |
+| GET / POST | `/analyzer-services/export` (CSV) / `/analyzer-services/import?dryRun=` | пакетне редагування |
+
+**Каталог і направлення МІС (FR-SVA-010…015, FR-MIS-020…035, FR-PKG-001…010)**
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/mis/catalog` | послуги для МІС: склад, режим вибору, обов'язкові/типові показники, `catalogVersion`; `ETag`, `If-None-Match` → 304 |
+| GET | `/mis/catalog/packages` | пакети (дзеркало довідника МІС) |
+| POST | `/mis/referrals` | `{misReferralId, referralNumber, context INPATIENT\|AMBULATORY, source?, patientId, hospitalizationId?, department, ward, room, bed, doctorId?, doctorName, priority ROUTINE\|CITO, plannedCollectionAt?, icd10?, ehealthReferralNumber?, partnerName?, package?{code, name, cito, changedByDoctor}, items[{interventionCode, indicators[], comment?}]}` → 201 з позиціями, тестами, приладом і позицією в черзі, `warnings[]` |
+| GET | `/mis/referrals`, `/mis/referrals/{id}` | id — id замовлення, `misReferralId`, номер замовлення або `referralNumber`; `events[]` (RECEIVED, RESULT_READY, COMPLETED, CANCELLED) |
+| POST | `/mis/referrals/{id}/cancel` | `{reason}`; 409 `referral-in-progress`, якщо робота почалась |
+| PUT | `/mis/referrals/{id}/items/{itemId}/indicators` | `{indicators[], selectedBy, reason}` — вибір/дозамовлення показників (FR-MIS-022, FR-SVA-015) |
+
+**Розподіл направлень (FR-DST-001…012)**: `GET /distribution/inbox?state=pending|all&source=`; `GET /distribution/{orderId}` (пропозиція: кандидати з доступністю, чергою, TAT, ознака розщеплення послуги); `PUT /distribution/{orderId}` `[{orderTestId|itemId+testCode, analyzerId, reason}]`; `POST /distribution/{orderId}/auto`; `POST /distribution/{orderId}/confirm {noEquipment[{orderTestId, action SENDOUT|MANUAL|REJECT, performerId?, reason?}]}`. Планові направлення МІС (`RequireDistributionConfirmation=true`) приходять як `PROPOSED`, CITO — одразу `CONFIRMED`; без переданих показників — `NEEDS_SELECTION`.
+
+**Маршрутизація (FR-RTE-001…012)**: `POST /routing/preview {profileId?, testCodes[], cito}`; `GET /routing/log?orderId=&orderTestId=`; `GET /analyzers/{id}/queue` (CITO → планований час → час прийому); `PUT /order-tests/{id}/analyzer {analyzerId, reason}` (лише на доступного кандидата); `POST /analyzers/{id}/reroute {reason}` (прилад без зв'язку → online-кандидати). Правило: кандидати — прилади з увімкненим показником; вимкнена послуга приладу виключає його; без послуги — «окремий показник» (пріоритет 10); недоступні — ТО, lockout ВКЯ, без зв'язку довше `RerouteOnOfflineMinutes`; група показників однієї послуги в пробі — спершу прилад, що виконує всі; стратегія `PRIORITY | LEAST_LOAD | PRIORITY_THEN_LOAD`; CITO — мінімальний TAT. Lockout ВКЯ і вимкнення послуги переназначають тести в черзі.
+
+**ЕСОЗ: сесія, підпис КЕП, відправка (FR-SGN-001…023)**. Відправка асинхронна: `submit`/`annul` лише ставлять задачу в чергу `ehe_outbox` (відповідь — стан замовлення зі статусом `PROCESSING`), фоновий воркер надсилає пакет, опитує job і, **після** реєстрації звіту, окремою задачею погашає е-направлення (ТЗ 21.13.1). Режим обміну — `Ehealth:Mode = Mock | Replay | MedLinkProxy | Live` (Live застарілий) або постачальник `Ehealth:Provider = Mock | Replay | MedLink` (має перевагу над `Mode`; `MedLink` — заглушка під бібліотеку eHealth MedLink, див. `docs/EHEALTH_INTEGRATION_READINESS.md`); відповідь `/ehealth/submissions` містить `mode` (`MOCK | REPLAY | PROXY | MEDLINK | LIVE`). Усі виклики йдуть через порт `IEhealthGateway`, підпис — через `IEhealthSigner` (`Ehealth:Signer = Mock | Workstation (Kep) | Cloud | Diia`, дозволені користувачу способи — `Ehealth:SignerKeySources`; реальні способи — заглушки `TODO(KEP)`). Ролі звіту: `recorded_by` і `results_interpreter` — підписант, `performer` — хто вводив результати; employee ЄСОЗ — `Ehealth:Employees` (id ЛІС → id ЄСОЗ) / `DefaultEmployeeId`. Зареєстровані зразки (`lab_ehealth_specimen`) додаються як `diagnostic_report.specimens[]` і `observations[].specimen`. Підписаний пакет зберігається як вкладення замовлення (`kind = SIGNED_PACKAGE`, скасування — `SIGNED_CANCEL`; `GET /orders/{id}/attachments`).
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET/POST/DELETE | `/ehealth/session` | стан `{level L0\|L1\|L2, label, expiresAt, totpEnabled, testCertificate, demoTotpCode}`; POST `{login, password}` → L1 (пароль не зберігається). У режимі Live вхід недоступний (503 `ehealth-live-oauth-not-implemented`) |
+| POST | `/ehealth/session/mock-login` | **хвиля patho** (лише Mock/Replay, інакше 409 `mock-login-disabled`; FR-SGN-002, 003, 012): `{login, password, method KEP\|TOTP, code?, signer?}` → стан сесії (L2, `session{loginMethod PASSWORD+KEP\|PASSWORD+TOTP, certSerial, validUntil, idleUntil, live, expired, lockedUntil, failedAttempts, ttlMinutes, idleMinutes}`, `label` «ЄСОЗ: підтверджено до HH:mm»). Пароль не зберігається й не журналюється. Помилки: 400 (порожній логін/пароль/код, невідомий спосіб), 422 `ehealth-invalid-code` (код 2FA ≠ `Ehealth:Session:MockTotpCode`), 422 `signer-mismatch`, 429 `ehealth-login-locked` (після `Ehealth:Session:MaxFailedLogins` невдалих спроб — блокування на `LockoutMinutes`; те саме для обміну коду авторизації) |
+| POST | `/ehealth/session/confirm` | `{method KEP\|TOTP, code?, signer?{drfo, name, certSerial, validTo}}` → L2 |
+| POST | `/ehealth/session/totp` | увімкнення 2FA (мок: код `123456`) |
+| POST | `/orders/{id}/ehealth/prepare` | будує пакет `{diagnostic_report, observations[]}` за OpenAPI (UUID v1, перевірка контракту) → `READY_TO_SIGN` (`submission.package`, `submission.packageHash`). Повторний `prepare` для відхиленого пакета створює новий пакет з новими id |
+| POST | `/orders/{id}/ehealth/mock-sign` | `{kind submit\|annul\|specimen, reason?, sampleId?}` → `{signedData, signer, mock:true}`: тестовий підпис (CAdES-X Long, структурно коректний, не криптографічний); лише Mock/Replay, у Live — 409 `mock-sign-disabled` |
+| POST | `/orders/{id}/ehealth/submit` | `{signedData, signer, simulateNetworkError?}`; структура підпису й збіг вмісту з пакетом перевіряються (422 `signature-invalid`) → задача `SUBMIT_DR` → `PROCESSING`; далі `REGISTERED` → `COMPLETED` (е-направлення погашено) / `ERROR` / `REJECTED` / `AUTH_REQUIRED`. Повторний виклик для відправленого звіту — 409 |
+| POST | `/orders/{id}/ehealth/retry` | повертає в чергу останню зупинену (`FAILED`/`DEAD`) задачу замовлення без повторного підпису; немає такої — 409 |
+| POST | `/orders/{id}/ehealth/annul/prepare` `{reason}` | пакет скасування (`entered_in_error`) для підпису; 409, якщо звіт не зареєстровано |
+| POST | `/orders/{id}/ehealth/annul` | `{signedData, signer, reason}` → задача `CANCEL_DR`; після job `processed` — статус `ANNULLED` і новий висновок для повторної відправки. 409, якщо є незавершена задача замовлення |
+| GET | `/orders/{id}/ehealth/status` | `{status, label, mode, simulated, canSubmit, canAnnul, canRetry, cancelPending, problems[], submissions[], outbox[]}` |
+| GET | `/ehealth/submissions?status=&from=&to=&search=&kind=` | вихідні задачі: `items[{id, orderId, orderNumber, patientName, referralNumber, kind SUBMIT_DR\|COMPLETE_SR\|CANCEL_DR, kindLabel, status NEW\|SENDING\|WAITING_JOB\|DONE\|FAILED\|DEAD, statusLabel, attempts, pollAttempts, nextAttemptAt, lastError, errorCode, jobId, ehealthReportId, canRetry, canCancel, createdOn}]`, `notSent[]` (видані замовлення, які ще не надсилались; без `status` або `status=NOT_SENT`), `summary{статус: кількість}`, `mode`. `search` — номер направлення (е-/паперового), замовлення або пацієнт; `from/to` — дата створення задачі |
+| POST | `/ehealth/outbox/{id}/retry` | `FAILED`/`DEAD` → `NEW` (лічильники скидаються); інакше 409. Потрібна сесія L2 |
+| POST | `/ehealth/outbox/{id}/cancel` | `NEW`/`FAILED`/`DEAD` → `DEAD` (`CANCELLED_BY_USER`), підписаний пакет зберігається; передану в ЕСОЗ задачу (`SENDING`/`WAITING_JOB`/`DONE`) скасувати не можна — 409 |
+| POST | `/ehealth/outbox/run` | `{processed}`: негайний прохід черги (кнопка «Обробити зараз»; воркер робить це сам) |
+| GET | `/ehealth/sign-queue?search=&from=&to=` | **Черга підпису**: виконані (`RELEASED`) замовлення з кодом ЄСОЗ і висновком, ще не відправлені: `{total, ready, items[{orderId, orderNumber, patientName, releasedAt, waitingDays, ehealthStatus, ehealthLabel, ready, problems[]}], batchLimit (100), serverSideSigning, signer MOCK\|KEP, simulated}`. Ролі: LAB_DOCTOR, LAB_ADMIN |
+| POST | `/ehealth/sign-queue/prepare` | `{orderIds[]}` (≤ 100; 400 — порожньо, 413 — більше) → `{results[{orderId, ok, error, prepared}], ok, failed}`: пакети пачки для підпису; помилка одного замовлення не зупиняє решту |
+| POST | `/ehealth/sign-queue/submit` | `{items[{orderId, signedData, signer}]}` → `{results[{orderId, ok, error}], ok, failed}`: пачка підписаних пакетів у вихідну чергу (кожен перевіряється як при `/orders/{id}/ehealth/submit`) |
+| POST | `/ehealth/sign-queue/sign` | `{orderIds[]}` → як вище: серверний підпис (`IEhealthSigner`) і постановка в чергу; 409 `server-signing-disabled`, якщо підписувач не підтримує серверний підпис (реальна бібліотека КЕП у браузері) |
+| GET | `/ehealth/signers` | `{default, items[{keySource WORKSTATION\|CLOUD\|DIIA, label, signer MOCK\|KEP\|CLOUD\|DIIA, interactive, serverSide, simulated}], simulated}`: способи підпису КЕП (у Mock/Replay — усі три, імітовані) |
+| POST | `/ehealth/sign-sessions` | `{orderIds[] (≤100), keySource?}` → сесія `{id, keySource, keySourceLabel, signer, state AWAITING_USER\|COMPLETED\|FAILED\|EXPIRED, stateLabel, userAction{kind QR\|DEEPLINK\|PUSH, url, hint}?, expiresAt, results[{orderId, ok, error}], ok, failed, error}`. Пакети готуються як у `prepare`; неінтерактивний серверний спосіб (імітація) завершує сесію одразу й ставить пакети в чергу. 400 `sign-method-unavailable` — невідомий/невимкнений спосіб; 409 `browser-signing-required` — ключ на робочому місці без серверного сховища (підпис у браузері через `sign-queue`); 409 `nothing-to-sign`; 409 `ehealth-not-configured` — бібліотеку КЕП не підключено |
+| GET | `/ehealth/sign-sessions/{id}` | опитування: інтерактивні способи (хмарний КЕП, Дія) після підтвердження → `COMPLETED` і пакети в черзі `SUBMIT_DR`. Перехід зі стану `AWAITING_USER` атомарний — повторні опитування нічого не ставлять удруге. Підпис особистий: чужа сесія — 403 |
+| POST | `/ehealth/service-requests/find` | `{requisition? \| serviceRequestId? \| patientIpn? (10 цифр), status?}` → `{by requisition\|id\|ipn, mode, simulated, items[{id, requisition, status, category, serviceCode, serviceName, expiresAt, programId, programProcessingStatus, remainingQuantity, usedByLegalEntity, patientId, identity{lastName, gender}}]}`. ІПН — лише в тілі, у журналі обміну маскується, факт пошуку — в аудиті без ІПН. Пошук за ІПН — **припущення** (немає в контракті проксі): працює в Mock/Replay, у реальних режимах — 409 `ehealth-not-configured` до звірки. 400 `ehealth-lookup-invalid` — невірні критерії |
+| POST | `/orders/{id}/ehealth/specimens/prepare` | пакети Specimen для проб замовлення: `{orderId, orderNumber, patientId, items[{sampleId, barcode, specimenId (UUID v1, не змінюється до відхилення), status READY_TO_SIGN\|PROCESSING\|REGISTERED\|REJECTED\|ERROR\|NOT_READY, label, problems[], package}]}`. Тип зразка — `Ehealth:SpecimenTypes` (код біоматеріалу → `eHealth/specimen_types`) |
+| POST | `/orders/{id}/ehealth/specimens/submit` | `{items[{sampleId, signedData, signer}]}` → задачі `CREATE_SPEC` (ключ `CREATE_SPEC:{specimenId}`) → `{results[{sampleId, ok, specimenId, error}], specimens[]}`; повторно відправлений зразок — `ok:false`. Тестовий підпис: `mock-sign {kind: specimen, sampleId}`. Стан зразків — також у `GET /orders/{id}/ehealth/status` (`specimens[]`) |
+| GET | `/ehealth/exchange-log?take=` | журнал HTTP-обміну з ЕСОЗ (метод, шлях `/api/...`, стан, тіло запиту без `signed_data` — лише `[base64:N]`, відповідь), `mode` |
+| GET | `/referrals/ehealth/lookup?number=&patientId=` | пошук е-направлення: спершу `GET /api/service_requests?requisition=` в ЕСОЗ, далі оновлення дзеркала-кешу; `source: ESOZ \| CACHE`, `canUse`, `problems[]`; ЕСОЗ не знає номера — 404 |
+
+**Сесія ЄСОЗ у ЛІС і безпека (хвиля patho, FR-SGN-004, 010, 014).** `GET /ehealth/session` повертає `state` `active\|none\|expired\|unavailable\|notConfigured`, `session{…}` і `mockLogin` (чи доступна форма входу). Сесія має строк дії `Ehealth:Session:TtlMinutes` (30) і простій `IdleMinutes` (15); прострочена — операції ЄСОЗ (prepare/sign/submit) повертають 401 `ehealth-session-expired`. Журнал обміну `lab_ehealth_exchange_log` має поля `employee_id, login_method (PASSWORD+KEP\|PASSWORD+TOTP\|ESOZ_OAUTH), cert_serial, package_hash, job_id, result` (рядки `LOGIN`: OK/FAILED/LOCKED; `SIGN`: SIGNED; `JOB`: ACCEPTED). Передперевірки prepare (409 `report-not-ready`): замовлення `RELEASED`, показники валідовані, код інтервенції, для стаціонару — `EhealthSubmitInpatient`. Захисні заголовки (`SecurityHeadersMiddleware`, секція `Security:Headers`): `Content-Security-Policy` (режим `CspMode Enforce\|ReportOnly\|Off`, дозволені джерела віджета підпису `SignWidgetOrigins`, типово `https://id.gov.ua`, `frame-ancestors` з `FrameAncestors`), `X-Frame-Options`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Strict-Transport-Security` (за HTTPS або `X-Forwarded-Proto`); `RequireHttps=true` відхиляє запити без TLS (403 `https-required`, крім `/health`).
+
+**Робота за направленнями і звіти (FR-WRK-001…010, FR-RPT-001…014)**: `GET /work/summary|/work/by-analyzer/{id}|/work/by-patient[/{id}]|/work/by-service[/{code}]` з фільтрами `source, packagesOnly, department, cito, status=active|all, from, to, q` (`to` без часу — включно весь день, як у звітах); `/work/by-patient`: пацієнтів відбирає фільтр, а `total`/`done` («готово N з M») рахуються по всіх невідхилених показниках їхніх замовлень; `/work/by-service/{code}` — колонки в порядку показників у замовленні, далі за кодом, `cells[code].notOrdered=true` — «·» (показник позиції не обрано лікарем); `GET /work/export?view=&key=` (XLSX, ті самі фільтри). `GET /reports` — перелік; `GET /reports/{type}?format=json|xlsx|pdf` для `load, sources, indicators, tat, distribution, unperformed, packages` та звітів завідувача/керівництва `workload` (секції × послуги), `departments` (відділення-замовники), `critical` (критичні значення й дзвінки), `cito` (термінові по місяцях), `rejections` (відхилені проби й скасовані направлення), `management` (зведення по місяцях) — відповідь `{type,title,columns,rows,totalRow,note}`, `totalRow` — підсумковий рядок (у XLSX/PDF виділений жирним), область: направлення за датою замовлення в період, без скасованих (крім `rejections` і `unperformed` — там скасоване замовлення дає причину «Скасування») і без патоморфології; `distribution` — події журналу розподілу лише по тестах вибірки (фільтри джерела/CITO/відділення/пакета/приладу діють і на них); `indicators`/`sources` не рахують скасовані позиції (`lab_order_item.status = CANCELLED`); у рядках `load` є `analyzerId`; `GET /reports/cumulative/{patientId}?from=&to=&group=service|analyzer&abnormalOnly=&format=` (стрілки ↑ ↓ ↑↑ ↓↓, критичні, журнал `lab_report_run` + аудит `REPORT_ACCESS`); `POST /reports/stat-daily/rebuild?from=&to=` (агрегати `lab_stat_daily`).
+
+**Підрозділи, журнали відділень, стадії зразка (FR-SEC-001…010, FR-SMP-020…032)**: `GET|POST /sections`, `GET|PUT|DELETE /sections/{id}` (зміни — LAB_ADMIN; код унікальний → 409; маска має містити `{seqN}`/`{dayseqN}` → 400; видалення з тестами/журналом — лише деактивація `{deleted:false, deactivated:true}`); `GET /sections/{id}/journal?date=&from=&to=&status=&page=&pageSize=` (LAB_STAFF) — `items[]{journalNumber, dayNumber, secondaryNumber, registeredAt, registeredByName, performers[] (хто верифікував), orderNumber, isCito, patientName, barcode, tests[], status}`; `GET /sections/{id}/journal/export?…` — XLSX журналу для паперового дублювання (ті самі фільтри, без пагінації, аудит `EXPORT`); `POST /sections/{id}/journal/renumber-preview` (dry-run); `PUT /sections/journal-entries/{id}/status {status: REGISTERED|IN_PROGRESS|COMPLETED|CANCELLED}` (лабораторні ролі); `GET /orders/{id}/journal-entries`. Позиції журналу створюються при прийомі проби — одна на замовлення+підрозділ+пробу (проба двох підрозділів → дві позиції з власною нумерацією); `autoReleaseVerified=false` — верифікований тест не відкривається пацієнту автоматично. `GET /workflow-templates` (LAB_STAFF), `PUT /workflow-templates/{code} {name, stages[{code,name,isRequired,allowedNext[]}]}` (LAB_ADMIN; коди етапів приводяться до верхнього регістру; дублікати, порожні коди, `allowedNext` на невідомий/попередній етап → 400); типові шаблони CLINICAL, HEMATOLOGY, URINALYSIS, COAGULATION, MICROBIOLOGY, PATHOLOGY, CYTOLOGY (відсутні за кодом досіюються й у наявну БД). `POST /samples/{barcode}/stage {stageCode, note?, temperature?, instrumentId?, data?, retentionDays?}` (LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN): лише вперед; пропуск обов'язкового етапу → 409 (перший етап шаблону вважається виконаним при прийомі); утилізована/відбракована проба → 409; для `STORED`/`ARCHIVED` — `retainUntil` (типово за типом підрозділу: 7 діб; мікробіологія 30; генетика 365; патоморфологія/цитологія 3650; `retentionDays` перекриває), зберігається в `data` події; `GET /samples/{barcode}/stages` → `timeline[]{code, name, isRequired, done, at, minutesFromPrevious}` і `totalMinutes` (TAT за етапами від прийому); `POST /samples/{barcode}/split`, `GET /samples/{barcode}/tree`. Результат із приладу за штрихкодом дочірньої проби шукає тест спершу на ній, далі в тому ж замовленні (батьківська проба).
+
+**Модель даних (нові таблиці [ЛІС])**: `lab_ehealth_intervention`, `lab_intervention_map`, `lab_intervention_map_test`, `lab_analyzer_service`, `lab_order_item`, `lab_order_item_indicator`, `lab_routing_log`, `lab_mis_event_log`, `lab_service_package`, `lab_ehealth_session`, `lab_ehealth_submission`, `lab_stat_daily`, `lab_report_run`; нові колонки `lab_order`, `lab_order_test`, `lab_analyzer`, `lab_analyzer_parameter_map`, `lab_test_profile_item`, `lab_settings` — міграція `db/migrations/R1.1/006_ch21_23_mis_routing_distribution_ehealth_sign.sql`.
+
+### 2.12. Патоморфологія (ТЗ розд. 22; R1.1)
+Справа ПГД — замовлення `lab_order` з `lab_department = PATHOLOGY`, `pathology_kind` (BIOPSY | CITO | OPERATIVE | CONSULT), `case_no` (ПГД-РР-NNNN), `sla_due_at`.
+Етапи: `RCV → GROSS → PROC → EMB → SECT → STAIN → MICRO → SIGNED`; етап касети — останній виконаний, етап справи — наступний після найменш просунутої касети.
+Коди проблем: `container-unlabeled` 422, `containers-not-scanned` 422, `icdo-required` 422, `read-back-required` 422, `report-signed` 409, `block-issued` 409, `duplicate-referral` 409, `signer-mismatch` 422.
+Ролі (22.11): прийом/відмова/видача — REGISTRAR, LAB_TECHNICIAN, LAB_ADMIN; вирізка, висновок, ІГХ, підпис, CITO — LAB_DOCTOR, LAB_ADMIN; етапи обробки — LAB_TECHNICIAN, LAB_ADMIN.
+
+| Метод | Шлях | Опис |
+|---|---|---|
+| POST | `/mis/referrals` з `type=PATHOLOGY` | блок `pathology {kind, operationId?, source, department, doctorName, biopsyKind PRIMARY\|SECONDARY, primaryCaseNo?, clinicalData, clinicalDiagnosis, operationText, markingText, templateName?, form014{…}, objects[{mark, description, localization?, fragments, fixative, takenAt?, fixationStartAt?, labeled}], external?{institution, number, date, slides, blocks}}`; спільні поля (patientId, misReferralId GUID, referralNumber, department, doctorName, icd10, ehealthReferralNumber, partnerName) беруться з направлення; `priority=CITO` → kind CITO. 201 — справа в черзі прийому |
+| POST | `/pathology/referrals` | те саме без обгортки МІС |
+| GET | `/pathology/incoming` | черга прийому: пацієнт, джерело, тип матеріалу, направник, контейнери (`labeled`, `fixationHours`, `fixationWarning`), знімок п. 1–9 форми |
+| POST | `/pathology/incoming/{id}/accept` | `{scannedBarcodes[]}` (штрихкоди або маркування всіх контейнерів) → № справи, SLA (робочі дні; CITO — `PathologyCitoTargetMinutes`), вартість (консультація — скельця × 210, зовнішні блоки/скельця зі штрихкодами), подія `RECEIVED` |
+| POST | `/pathology/incoming/{id}/reject` | `{reason (код або назва з довідника), comment}` → `REJECTED`; е-направлення не погашається |
+| POST | `/pathology/incoming/{id}/query` | `{text}` → подія `QUERY` направнику |
+| POST | `/pathology/incoming/{id}/query-answer` | **хвиля patho** (FR-PAT-002): `{text, author?}` → вхідна подія `QUERY_ANSWER` у `events` справи (до МІС не надсилається) і запис у журнал етапів; 409, якщо запиту `QUERY` не було; право `lab.pathology_query_answer` |
+| GET | `/pathology/cases/{id}/labels.pdf?what=all\|containers\|blocks\|slides&size=` | етикетки контейнерів (PO…), касет (PB…), скелець (PS…) (FR-PAT-006); 409, якщо ще немає що друкувати; право `lab.pathology_labels_print` |
+| GET | `/pathology/reagent-lots?code=` | лоти складу без приладу (антитіла, реагенти ПГД): `{id, code, reagentName, lotNumber, expiryDate, testsRemaining, expired, usable}` |
+| POST | `/pathology/slides/{id}/reagent` | списання реагенту на скельце (FR-PAT-027): `{lotId?}` (порожньо — FEFO за маркером/методикою) → `{lotNumber, expiry, units, remaining, warning?}`; 409 `reagent-lot-not-found\|reagent-expired\|reagent-insufficient`, 409 «уже списано»; право `lab.pathology_reagent_write_off` |
+| GET | `/pathology/archive/tasks?status=OPEN\|DONE\|all` | задачі завідувачу за простроченим поверненням блока (FR-PAT-072): `{id, kind OVERDUE_RETURN, assigneeRole HEAD, text, dueBack, status, caseNo, blockId, issueId}`; задачі формуються при зверненні до списку й зведення (`archiveTasks`), одна на видачу |
+| POST | `/pathology/archive/tasks/{id}/close` | `{note}` (обов'язково); 409, якщо вже закрито; повернення блока закриває задачу автоматично; право `lab.pathology_archive_task_close` |
+| PUT | `/pathology/icdo` | `{axis TOPO\|MORPH, code, name, version?}` — додати або змінити код МКХ-О (TOPO `C50`/`C50.4`, MORPH `8500/3`) (FR-PAT-101); право `lab.pathology_icdo_edit` |
+| DELETE | `/pathology/icdo/{axis}/{code}` | 204; 409, якщо код використано у висновках |
+| POST/GET/DELETE | `/pathology/slides/{id}/wsi/image` | файл зображення скельця в ЛІС (FR-PAT-028): multipart, поле `file`, до 20 МБ (JPEG, PNG, TIFF, WebP, DICOM, файли сканера); `{imageId, sha256, sizeBytes, contentType, format}`; нове завантаження замінює попереднє; модуль `pathology_ext`, право `PathologyExtAttachWsi` |
+| GET | `/portal/{patientId}/pathology`, `/portal/{patientId}/pathology/{id}/form014.pdf` | кабінет пацієнта (FR-PAT-048): підписані справи пацієнта `{enabled, items[]}` і PDF 014/о; доступ за кодом посилання або роллю співробітника; `PathologyPortalRelease=false` → 403 `portal-release-disabled`, непідписана → 409, чужа справа → 404 |
+| PUT | `/pathology/cases/{id}/gross` | + `pathologistId`, `assistantId` (обов'язкові для `finish`), `blocks[].track` (`STANDARD`/`DECALC`), `blocks[].methods[]` (до 5 кодів довідника), `objects[].remainderState` (`NONE`/`KEPT`/`DISCARDED`) + `remainderNote` |
+| POST | `/pathology/scan`, `/pathology/cases/{id}/advance` | + `performerId`, `count` (мікротомія); `stage=COVER` — покриття скельця, `stage=DECALC` — лише для блоків `DECALC` |
+| POST | `/pathology/cases/{id}/prepare` | цитологія: `{objects:[{objectId, slides:[{method}]}], note}` → скельця `C{yy}-NNNN-n`, етап `STAIN`; лише лаборант |
+| POST | `/pathology/cases/{id}/prepare-repeat` | `{reason, method}` — додаткове скельце |
+| POST | `/pathology/cases/{id}/screening` | `{assessment: NORMAL/SUSPECT, note}` на етапі `MICRO` |
+| GET | `/pathology/cytology/analytics` | непридатні, розбіжність скринер/лікар, TAT, навантаження |
+| PUT | `/pathology/methods/{code}/price` | ціна скельця методики в довіднику (Admin); для цитології — вартість приготування, 0 = типова |
+| GET | `/pathology/cases?group=cyto|hist` | журнал за групою; направлення `kind=CYTO`, `cytoMaterial`; висновок: `adequacy`, `cytoCategory`, `recommendation` |
+| POST | `/pathology/slides/{id}/dispose` | `{reason, recreate}` → скельце `DISPOSED`, за потреби нове тієї ж методики |
+| PUT | `/pathology/blocks/{id}/storage` | `{roomId, location}` |
+| GET/POST | `/pathology/rooms` | приміщення архіву (POST — Admin) |
+| GET | `/pathology/staff` | `{pathologists[], assistants[], current}` для вибору виконавців |
+| POST | `/pathology/cases/{id}/dispatch`, GET `/pathology/cases/{id}/dispatches` | `{address}` → `{id, address, status, error?, version}`; лише для підписаної справи (409 до підпису), хибна адреса — 400. Лист із текстом висновку йде через SMTP-канал сповіщень (`Notify:Email`, той самий `ISmtpTransport`, що й для звітів за розкладом): `SENT` — лист передано; `FAILED` — постійна відмова пошти; `QUEUED` — канал пошти не налаштовано (`error` = «Канал електронної пошти не налаштовано») або тимчасовий збій. Запис зберігається в `lab_path_dispatch` |
+| POST | `/pathology/blocks/{id}/issue` | + `scope` (`EXTERNAL`/`INTERNAL`), `recipientUnit` (обов'язково для `INTERNAL`) |
+| POST | `/pathology/cases/{id}/report/addendum` | + тип `CONSULT` з `consultantName` |
+| GET | `/pathology/cases?stage=RCV\|…\|SIGNED\|work\|lab\|cito\|overdue&src=&q=` | журнал: `tiles{stage: n}`, `total, inWork, overdue, cito, lab, incoming`, `items[]` (CITO і прострочені вгорі) |
+| GET | `/pathology/summary` | бейджі меню; також `pathologyIncoming, pathologyCito, pathologyOverdue` у `/worklist/summary` |
+| GET | `/pathology/cases/{id}` | id — id замовлення, № справи або `misReferralId`: шапка, `stages[]`, `citoTimer`, направлення, об'єкти → блоки → скельця, `totals`, чернетка висновку, `composedText`, `reflex[]`, `versions[]`, `preliminary`, `citoNotices[]`, `stageLog[]`, `events[]` |
+| PUT | `/pathology/cases/{id}/gross` (= POST `…/blocks`) | `{macro, templateName, objects[{objectId, blocks[{pieces}]}], finish}`; finish → скельця Г-Е, вартість 420 + 140 × (блоків − 1) (+900 CITO), етап PROC, `STAGE_CHANGED` |
+| POST | `/pathology/scan` | `{barcode, stage?, device?}` — етап касети/скельця; `/pathology/cases/{id}/advance {stage}` — етап для всіх касет |
+| POST | `/pathology/cases/{id}/additional` | `{blockId, methods[] (коди/назви з lab_stain_method), source LAB\|MIS\|MDK}` → скельця «ІГХ в роботі», ціна, SLA +3 роб. дні, `ADDITIONAL_STUDY_ORDERED`; виданий блок — 409 |
+| POST | `/pathology/slides/{id}/ready` | ІГХ-скельце готове |
+| PUT | `/pathology/cases/{id}/report` | `{macro, micro, conclusionText, icd10, icdoTopo, icdoMorph, grade, pt, pn, lnTotal, lnPositive, margin, lvi, pni, ihc[{marker, slideId, resultText, score, unit}]}`; після підпису — 409 |
+| POST | `…/report/preliminary` | `{text}` → `RESULT_PRELIMINARY` |
+| POST | `…/report/sign` | `{signer{drfo, name, certSerial, validTo}}` (тестовий сертифікат — `GET /ehealth/session`.testCertificate) → `RELEASED`, блоки в архів, `RESULT_FINAL`; неочікувана злоякісність (морфологія /3, /6 при клінічному діагнозі не C/D0) → `CRITICAL_RESULT`; `warnings[]` — ІГХ без результату |
+| POST | `…/report/addendum` | `{type IHC\|MOLECULAR\|REVIEW\|CORRECTION\|CONSULT, text, reason (обов'язково для CORRECTION), changesDiagnosis, icd10?, icdoTopo?, icdoMorph?, ihc[], signer}` → нова версія vN, `ADDENDUM {payload, notifyMdk}` |
+| POST | `/pathology/cases/{id}/cito-notice` | `{text, notifiedPerson, method PHONE\|INTERCOM\|IN_PERSON, readBack}`; без read-back — 422; `CRITICAL_RESULT {operationId, minutesFromReceipt}` і аудит |
+| GET | `/pathology/archive?status=ARCHIVED\|ISSUED\|overdue&q=` | блоки підписаних справ, місце зберігання, видача |
+
+**Розширення патоморфології** (cl/wc3, ТЗ 22.4–22.9; модуль клініки `pathology_ext`, у профілі «ХОЦО» вимкнений; при вимкненому модулі всі ендпоінти цієї таблиці → 404 `MODULE_DISABLED`; читання — Admin/Doctor/Technician, зміни — за ролями в рядках):
+
+| Метод | Шлях | Опис |
+|---|---|---|
+| POST | `…/report/sign` (**подвійний підпис**, FR-PAT-046) | Якщо в `pathDoubleSignTypes` є тип справи (`FIRST_MALIGNANT` — злоякісна морфологія `/3`, `/6`, у пацієнта немає раніше підписаної злоякісної справи; `CONSULT` — консультація препаратів), перший виклик фіксує перший підпис КЕП (`lab_path_report.first_signed_*`, аудит `PATH_FIRST_SIGN`) і відповідає `{awaitingSecondSignature: true, warnings, case}`: справа лишається `MICRO`, подій `RESULT_FINAL` немає. Другий виклик іншим патоморфологом завершує підпис (звичайний `RELEASED`, `RESULT_FINAL`). Той самий співробітник удруге → 409 `second-signer-required`. Зміна тексту висновку (`PUT …/report`) скидає перший підпис (`PATH_FIRST_SIGN_RESET`). У `GET …/cases/{id}`: `doubleSign {enabled, types[], reason, reasonLabel, awaitingSecondSignature, firstSignedBy, firstSignedById, firstSignedAt}` |
+| PUT/DELETE | `/pathology/slides/{id}/wsi` | **WSI** (FR-PAT-028): `{url (http/https, до 512), format SVS\|NDPI\|MRXS\|TIFF\|DICOM\|OTHER, scanner, magnification 5…100, scannedAt, note}`; зберігаються лише посилання та метадані (зображення й власного переглядача в ЛІС немає). У картці справи скельце має `wsi {url, format, scanner, magnification, scannedAt, attachedAt, note}`. GET `/pathology/cases/{id}/wsi` — перелік. Ролі: Admin/Doctor/Technician; утилізоване скельце → 409 |
+| POST | `/pathology/slides/{id}/control` | контрольне скельце ІГХ: `{result PASS\|FAIL}` (порожньо — зняти); не-ІГХ скельце → 409 |
+| POST | `/pathology/cases/{id}/cito-discrepancy` | розбіжність терміновий/плановий висновок (FR-PAT-063): `{level NONE\|MINOR\|MAJOR, note}` (для `MINOR`/`MAJOR` опис обов'язковий); лише підписана справа `CITO`; Doctor/Admin |
+| POST | `/pathology/blocks/{id}/send-out` | **направлення блока в зовнішню лабораторію** (FR-PAT-029): `{performerId (lab_performer, EXTERNAL, активний), purpose, dueAt?, externalNumber?, note?}` → 201 `{id, status SENT, …}`; один активний send-out на блок (409); виданий/зовнішній блок → 409 |
+| GET | `/pathology/send-outs?status=SENT\|RETURNED\|CANCELLED&caseId=` | перелік направлень блоків (`overdue` за `dueAt`) |
+| POST | `/pathology/send-outs/{id}/return` | `{resultText, changesDiagnosis, reason, signer}`: підписана справа → доповнення `MOLECULAR` (КЕП `signer` обов'язковий; нова версія vN, `ADDENDUM`), `addendumVersion` у відповіді; непідписана справа → результат лише зберігається (статус `RETURNED`); помилка підпису лишає направлення `SENT`. POST `/pathology/send-outs/{id}/cancel` — лише `SENT` |
+| GET/POST/PUT | `/pathology/devices`, `/pathology/devices/{id}` | **пристрої обробки** (FR-PAT-115): `{code, name, kind PROCESSOR\|EMBEDDER\|MICROTOME\|STAINER\|OTHER, isActive}`; запис — Admin; `GET ?all=true` включно з виведеними. `device` у `POST /pathology/scan` та `…/advance`: збіг за кодом/назвою з довідника → у журналі назва пристрою; вид пристрою має відповідати етапу (інакше 422 `device-stage-mismatch`), виведений → 409 `device-inactive`; текст поза довідником приймається як є |
+| GET | `/pathology/blocks/{id}/history` | історія блока: етап, `executor`, `device`, час, примітка (включно з відмітками WSI та send-out) |
+| GET | `/pathology/analytics?from=&to=&kind=` | **аналітика якості** (FR-PAT-091…093) за період (за датою направлення; типово 90 діб): `tat[]` за типом матеріалу — відрізки `receiptToGross`, `grossToSlides` (до останнього фарбування), `slidesToConclusion`, `conclusionToIssue` (видача = перша розсилка висновку), `receiptToConclusion`, кожен `{count, medianHours, p90Hours}` (P90 — найближчий ранг); `quality {rejected{count, decided, sharePercent, byReason[]}, citoDiscrepancy, addenda{changedDiagnosis…}, recuts, ihcControl}`; `workload {pathologists[{cases, blocks, slides, signed}], technicians[{cases, blocks, slides, operations}]}`; Admin/Doctor/Technician |
+| POST | `/pathology/blocks/{id}/issue`, `/pathology/blocks/{id}/return` | `{recipient, document, purpose, dueBack}`; повернення |
+| GET | `/pathology/dictionaries` | шаблони, МКХ-О (топографія/морфологія), методики та ІГХ з цінами, reflex-правила, типи матеріалу (SLA, група послуг), фіксатори, причини відмови, тарифи |
+| GET | `/pathology/cases/{id}/form014`, `/pathology/cases/{id}/form014.pdf?sides=1,2` | поля обох сторін форми 014/о; до підпису п. 18 і підписи порожні; PDF A4 альбомна. Хвиля patho: `sources{поле→«МІС: …»\|«ЛІС: …»}` (FR-PAT-083), `continuation[]` — ключі п. 17/18, текст яких понад 900 знаків або 12 рядків друкується на сторінці «Продовження п. 17/18» (FR-PAT-082) |
+
+Payload `RESULT_FINAL` / `ADDENDUM.payload`: `caseNo, version, kind, addendumType, signedAt, signedBy, conclusionText, icd10, icdoTopo, icdoMorph, grade, pT, pN, lnTotal, lnPositive, margin, lvi, pni, ihc[], changesDiagnosis, reason`.
+
+**Цитологія: один потік (хвиля patho, ТЗ 22.19).** Нові інтеграції та інтерфейс використовують цитологію як вид справи ПГД: `POST /mis/referrals` з `type=PATHOLOGY`, `pathology.kind=CYTO`, `cytoMaterial`, гінекологічним анамнезом (`cycleDay`, `lastMenstrualDate`, `menopauseState`) і `resultEmail`; журнал `GET /pathology/cases?group=cyto`, приготування/скринінг/висновок — `/pathology/cases/{id}/prepare|screening|report`. Окремий API 22-Ц (`/cytology/*`, `type=CYTOLOGY`) збережено без змін лише для сумісності вже створених справ (`C-…`); у вебі `/laboratory/cytology` перенаправляється на `/laboratory/pathology/cytology`, старі справи доступні через `/laboratory/cytology/legacy`.
+
+**Модель даних (нові таблиці [ЛІС])**: `lab_path_referral`, `lab_path_object`, `lab_path_block`, `lab_path_slide`, `lab_path_stage_log`, `lab_path_report`, `lab_path_ihc_result`, `lab_path_cito_notice`, `lab_path_issue`; довідники `lab_path_template`, `dct_icdo`, `lab_stain_method`, `lab_ihc_reflex_rule`, `lab_path_material_type`, `lab_fixative`, `lab_path_reject_reason` (сід `db/seed/pathology.json`) — міграція `db/migrations/R1.1/007_ch22_pathology.sql`.
+
+## 3. API коннектора `/api/v1/lab/connector/*` (авторизація `X-MedLink-ApiKey`)
+
+| Метод | Шлях | Тіло | Відповідь |
+|---|---|---|---|
+| POST | `/connector/register` | `{installKey, hostName, osDescription, version}` | `{connectorId, apiKey, serverTimeUtc}` (installKey стає використаним) |
+| GET | `/connector/config` | — | `ConnectorConfigDto` (нижче) |
+| POST | `/connector/heartbeat` | `{version, uptimeSec, bufferedCount, analyzers:[{analyzerId, isConnected, lastMessageAt?, lastError?}]}` | `{serverTimeUtc, configVersion, commands:[{type:"RELOAD_CONFIG"|"RESTART"|"SEND_TEST_MESSAGE", payload?}]}` |
+| GET | `/connector/orders/by-barcode/{barcode}?analyzerId=` | — | `AnalyzerOrderDto` або 404 |
+| GET | `/connector/orders/pending?analyzerId=` | — | `[AnalyzerOrderDto]` для приладів без режиму запиту (batch download) |
+| POST | `/connector/results` | `AnalyzerResultsBatchDto` | `{accepted, matched, duplicates, unmatched:[{barcode, analyzerCode, reason}], created:[orderTestId]}` (`duplicates` — пропущено як повторну доставку того самого `rawMessageId`) |
+| POST | `/connector/messages` | `{analyzerId, direction, protocol, rawText, receivedAt, parsedOk, error?}` | 202 |
+| POST | `/connector/logs` | `{entries:[{at, level, message, analyzerId?}]}` | 202 |
+
+```jsonc
+// ConnectorConfigDto
+{
+  "connectorId": "…", "configVersion": 17, "pollIntervalSec": 30, "heartbeatIntervalSec": 30,
+  "analyzers": [{
+    "analyzerId": "…", "code": "SYSMEX_XN", "name": "Sysmex XN-1000", "typeCode": "SYSMEXXN",
+    "protocol": "ASTM",               // ASTM | ASTM_ASK | ASTM2 | HL7 | TEXT | HUMA5L | UC1000 | CYAN | JUNIOR | IRIS | RAPID | FUJI | TXT | FILE
+    "connection": { "mode": "TCP", "host": "192.168.1.101", "port": 5100, "isServer": true,
+                    "comPort": null, "baudRate": 9600, "parity": "None", "dataBits": 8, "stopBits": "One", "flowControl": "None",
+                    "filePath": null, "filePollSec": 10 },
+    "framing": { "bopBase64": null, "eopBase64": null, "checksum": true, "sleepMs": 100, "maxFrameLen": 240, "ackAfterRecord": true },
+    "autoQueryOrders": true, "orderTemplate": "SYSMEX_XN",
+    "keepFullBarcode": false,         // налаштування лабораторії acceptLongBarcodes: не обрізати 12-значний штрихкод (FUJI, APOTI, ElytePlus, MEK-7300)
+    "parameterMap": [{ "analyzerCode": "WBC", "testCode": "WBC", "factor": 1.0, "offset": 0.0, "unitOverride": null }]
+  }]
+}
+// AnalyzerOrderDto
+{ "barcode": "10260048", "orderNumber": "1026-004812", "priority": "R|S", "sampleType": "Serum",
+  "patient": { "id": "…", "lastName": "Коваленко", "firstName": "Олена", "birthDate": "1985-04-12", "gender": "F", "lastNameLatin": "Kovalenko", "firstNameLatin": "Olena" },
+  "tests": [{ "testCode": "GLU", "analyzerCode": "GLU", "dilution": null }] }
+// AnalyzerResultsBatchDto
+{ "analyzerId": "…", "receivedAt": "…", "rawMessageId": "…", "isQc": false,
+  "valuesConverted": true,            // коннектор уже застосував factor/offset/unitOverride — сервер не перераховує вдруге
+  "results": [{ "barcode": "10260048", "analyzerCode": "16611", "alternateCode": "PH", "value": "7.45", "unit": "10*9/L", "flags": "N", "measuredAt": "…", "referenceText": "4.0^9.0", "qcLotNumber": null }] }
+```
+
+Логіка сервера при `POST /connector/results`: знайти пробу за штрихкодом → знайти `LabOrderTest` за `parameterMap.testCode` (fallback: `LabReferenceLayer.analyzerCode` / `LabTestDefinition.code`) за **основним** кодом `analyzerCode`; лише якщо його не знайдено — тим самим ланцюжком за **запасним** `alternateCode` (Mindray: основний — числовий код OBX-3.1 `16611`, запасний — мнемоніка OBX-3.2 `PH`; для Mindray ASTM основний лишився мнемонікою `HGB`, запасний — LOINC `718-7`); кожне зіставлення за запасним кодом записується в журнал обміну аналізатора (`lab_analyzer_message`, `direction = SYS`) → застосувати `factor/offset` (лише якщо `valuesConverted = false`) → повторна доставка з офлайн-буфера (той самий `rawMessageId` уже записаний у результаті цього аналізатора або в `lab_unmatched_results`) пропускається й рахується в `duplicates` → записати результат через той самий конвеєр, що й ручне введення (норми, прапорець, delta, reflex, автоверифікація) → `analyzerFlags` із приладу. Для `isQc=true` — результат іде у `/qc/results` за лотом. Невідомі штрихкоди повертаються в `unmatched` і зберігаються у `lab_unmatched_results` для ручного зв'язування (`GET /results/unmatched`, `POST /results/unmatched/{id}/link {orderTestId}`).
+
+## 4. Спільна бібліотека `MedLink.LIS.Core` (використовують API, коннектор, тести)
+
+Проєкт класової бібліотеки .NET 8 (без залежності від ASP.NET). Простір імен `MedLink.LIS.Core.Protocols`:
+- `AstmFrameCodec` — кадрування ENQ/ACK/NAK/STX/ETX/ETB/EOT, контрольна сума mod 256 (як `CalcCRC` Delphi), розбиття на кадри ≤240 символів з нумерацією 1..7, збирання багатокадрових повідомлень.
+- `AstmMessage {Records: H,P,O,R,Q,C,L}` + `AstmParser.Parse(string)` → `AnalyzerInboundMessage {Kind: Query|Results|Other, Barcode, Patient?, Results[]}`.
+- `Hl7Message` + `Hl7Parser` (MSH, PID, OBR, OBX, QRD, SPM), `MllpCodec` (VT…FS CR), `Hl7AckBuilder`, `Hl7OrderBuilder` (Mindray DSR^Q03 / ORM^O01 / OML^O21).
+- `TextProtocolFramer(bop, eop)` — універсальний рамкувальник для TEXT/HUMA5L/UC1000/CYAN/FUJI/RAPID/IRIS/TXT з Simplex (`bop`/`eop` base64), парсери `RapidParser`, `FujiParser`, `UrisysParser`, `IntegraParser`, `CyanParser`, `GenericKeyValueParser`.
+- `IAnalyzerOrderBuilder` + реалізації за `orderTemplate`: `AstmGenericOrderBuilder`, `CobasOrderBuilder` (c111/c311/e411 TSDWN^REPLY), `SysmexOrderBuilder` (XN/XS/CS-2500/CA-600), `PentraOrderBuilder`, `TosohOrderBuilder`, `BioKselOrderBuilder`, `StagoOrderBuilder`, `MaglumiOrderBuilder`, `HumaStarOrderBuilder`, `BeckmanAccessOrderBuilder`, `MindrayAstmOrderBuilder`, `MindrayHl7OrderBuilder`, `IntegraOrderBuilder`, `PrestigeOrderBuilder`, `RapidOrderBuilder` — перенесення `gen_lab_order` Simplex.
+- `AnalyzerInboundMessage.AddResult` + `AnalyzerTextRepair` — єдина точка додавання результату з приладу: виправляє подвійне кодування (UTF-8, прочитане як Latin-1), нормалізує одиниці `10&S&9/L` → `10*9/L` (UCUM), пропускає недійсні значення `****` із попередженням у `Warnings`, попереджає про відсутній штрихкод; значення в дужках (`-(0mg/dL)`) і десяткова кома передаються як є.
+- `AnalyzerProfileCatalog` — 65 профілів із `ac_analyzer_type` (код, назва, exchType, bop/eop, controlSum, sleep, orderTemplate, parserKind) як вбудований JSON-ресурс `analyzer_types.json` (також сід для API).
+
+Простір імен `MedLink.LIS.Core.Clinical`: `NormsCascadeResolver`, `ResultFlagger`, `DeltaCheckEvaluator`, `AutoVerificationEngine`, `ReflexRuleEngine`, `WestgardEvaluator`, `QcStatistics`, `EucastInterpreter`, `TatCalculator`.
+Простір імен `MedLink.LIS.Core.Barcodes`: `TubeBarcodeGenerator` (Simplex EAN-8-like), `Code128Svg`, `ZplLabelBuilder` (40×25 мм), `QrSvg` (для бланка).
+Простір імен `MedLink.LIS.Core.Contracts`: усі DTO з розділу 3 (спільні для API та коннектора).
+
+## 5. Фронтенд `src/MedLink.LIS.Web`
+
+- Стек **строго як в evomis/src/App.View**: Quasar CLI v1 (`@quasar/app` 1.x, webpack) + Quasar Framework **1.15.3** + Vue **2.6**, Vue Router 3, Vuex 3, axios, `quasar.variables.styl` (stylus) із токенами evomis (`$primary: #4274A7`, градієнт `#0178BC→#318F94→#5EC58C`, темний drawer `#212121`, Source Sans Pro, Material Icons + Font Awesome 5). Структура каталогів повторює evomis: `src/layouts/baseLayout/BaseLayout.vue`, `src/components/baseElements/menuDrawer.vue`, `src/pages/laboratory/*`, `src/pages/dictionaries/*`, `src/router/routes.js` (+ `laboratoryRoutes.js`), `src/store/modules/laboratory.js`, `src/services/labApiService.js`, `src/boot/axios.js`. Node 22 → `NODE_OPTIONS=--openssl-legacy-provider` у npm-скриптах.
+- `process.env.API_BASE` (`/api/v1/lab`); вхід через сервер ідентифікації (`oidc-client`, клієнт `MisFront`, `boot/oidc.js`) або заглушку стенда, токен `Authorization: Bearer` додає `boot/axios.js`; після входу — вибір профілю (`/api/account/*`).
+- Маршрути: `/laboratory/dashboard`, `/laboratory/orders` (реєстрація + черга), `/laboratory/orders/:id`, `/laboratory/phlebotomy`, `/laboratory/logistics`, `/laboratory/courier-routes` (модуль preanalytics), `/laboratory/workstation`, `/laboratory/validation`, `/laboratory/quality-control`, `/laboratory/biobank`, `/laboratory/reagents`, `/laboratory/microbiology`, `/laboratory/analytics-tat`, `/laboratory/analyzers` (аналізатори + коннектори + журнал обміну + симулятор), `/laboratory/norms` (каталог послуг, картка послуги, резолвер), `/laboratory/dictionaries/*`, `/laboratory/admin/users`, `/laboratory/admin/settings`, `/laboratory/audit`, `/portal` (кабінет пацієнта: OTP, список, результат, тренд, PDF).
+- Збірка: `quasar build` → `dist/spa` копіюється в `src/MedLink.LIS.Api/wwwroot` (скрипт `build.sh` / `build.ps1` у корені). Перенесення в evomis: копіювання `src/pages/laboratory`, `src/pages/dictionaries`, `src/store/modules/laboratory.js`, `src/services/labApiService.js`, реєстрація `laboratoryRoutes.js` та пункту меню в `menuDrawer.vue`.
+
+## 6. Коннектор `src/MedLink.LabConnector`
+
+- Команди CLI: `MedLink.LabConnector run` (служба), `setup --server https://lis.example.ua --install-key XXXX [--name "Лаб ПК 1"]` (реєстрація, запис `appsettings.local.json`), `test --analyzer CODE --file sample.txt` (прогнати повідомлення через парсер), `status`, `install-service` / `uninstall-service` (Windows sc / systemd).
+- Конфігурація: `appsettings.json` (локальні переоприділення) + конфіг із сервера (`GET /connector/config`, кешується у `data/config.cache.json` для роботи офлайн). Якщо сервер недоступний при старті — працює за кешем (сторінка статусу: «Режим роботи: офлайн, кеш версії N»); кешу немає — лише локальні аналізатори або жодного, тільки спроби heartbeat і пояснення на сторінці статусу (FR-CON-005). `RELOAD_CONFIG` (команда heartbeat або кнопка) перечитує конфіг і перезапускає лише змінені сесії (FR-CON-004).
+- Офлайн-буфер `data/offline_buffer.db` (таблиця `outbox`: `kind, path, payload_json, status pending|failed, next_attempt_at, retry_count, last_error`): пакет результатів записується **до** спроби відправки й видаляється лише після HTTP 2xx (FR-CON-001); фонова служба відправляє FIFO пакетами ≤ 200 з затримкою 1, 2, 4 … 300 с після невдач; 4xx (крім 401/403/408/429) — стан `failed`, не повторюється й показується на сторінці статусу (FR-CON-002). Кожен пакет має `rawMessageId` (GUID) — сервер не дублює результат при повторній доставці. Буфер старої версії оновлюється автоматично (додаються колонки).
+- Один екземпляр на ПК (mutex + файл блокування + порт, FR-CON-007), попередження про застарілу версію з heartbeat (FR-CON-008).
+- Локальна сторінка статусу: `http://localhost:5088/` (стан аналізаторів, останні повідомлення, кнопки «Перечитати конфіг», «Відправити тест») та `GET /status.json`.
+- Інсталятори у `installers/labconnector`: `MedLink_LabConnector_Setup.iss` (Inno Setup, Windows Service, майстер введення сервера та ключа), `install-windows.ps1` (без Inno: розпакувати, зареєструвати службу, прописати ключ), `install-linux.sh` + `.service`, `build-deb.sh`, `Dockerfile`, `publish.sh/.ps1` (self-contained win-x64/linux-x64/linux-arm64).
+
+## 7. Нумерація та формати
+- Номер замовлення: `{yyMM}-{000000}` за лічильником, маска з налаштувань.
+- Штрихкод пробірки: 8 цифр (Simplex), Code128 на етикетці 40×25 мм (ZPL `^BCN,60,Y,N,N`).
+- Штрихкод замовлення ХОЦО (створюється МІС ХОЦО): `200` + LPAD(exec_service_id, 9, '0') — 12 цифр (`HocoBarcode.Format/IsHoco/TryParse`, `MedLink.LIS.Core.Barcodes`). Від приладів приймається повністю, якщо `acceptLongBarcodes = true`.
+- QR бланка: `https://{host}/verify/{token}`; `token` = HMAC-SHA256(orderId+releasedAt, secret) base64url.
+- Номер невідповідності: `NC-{yy}-{00000}` (нумератор `lab_nonconformity_number`, свій в організації, скидання щороку).
+- Код анонімного пацієнта: `A-{yy}-{00000}` (нумератор `lab_anonymous_code`, скидання щороку); показується як «Анонімно A-26-00001».
+
+## 8. API модуля «Інструкції» `/api/v1/guide/*` (MedLink Guide)
+Окрема бібліотека `src/MedLink.Guide`, схема БД `guide` (`db/postgres/guide/001_guide_schema.sql`). Опис і конфігурація — `src/MedLink.Guide/README.md`, `docs/GUIDE_MODULE.md`. Користувач (співробітник, роль, тенант) у ЛІС береться з автентифікованого профілю (`LisGuideUserResolver`), а не із заголовків; заголовки `X-MedLink-Employee-Id`, `X-MedLink-Roles`, `X-MedLink-Tenant-Id` — лише для автономного хоста бібліотеки. Шляхи відносні до `PathBase` хоста. Помилки — ProblemDetails.
+
+**Плеєр (відкрито):** `GET apps/{app}/catalog?role=&route=` (опубліковані розділи та інструкції), `GET scenarios/{id}/play` (знімок опублікованої версії з якорями), `POST progress`, `GET progress/me`, `POST anchor-reports` (`ok|healed|missing`), `GET media/{id}`.
+
+**Конструктор (роль редактора або `Guide:AllowAnonymousEditing`):** `POST apps`; `GET apps/{app}/tree`; папки: `POST/PUT/DELETE folders`, `POST folders/{id}/move`; інструкції: `POST/GET/PUT/DELETE scenarios`, `POST scenarios/{id}/duplicate|publish|unpublish`, `PUT scenarios/{id}/steps|variables`, `GET scenarios/{id}/export`, `POST apps/{app}/import`; якорі: `GET apps/{app}/anchors`, `PUT anchors/{id}`, `GET apps/{app}/anchors/health`, `POST anchor-reports/{id}/accept`; `POST media`.
+
+Сутність кроку: `stepType` (`info|click|input|select|hover|navigate|wait`), `expect`, `highlight` (`element|parent|rect|none`), `parentLevels`, `inputValue` з `{{змінними}}`, `inputMode`, `anchor {strategies[], fingerprint, parentLevels}`.
+
+**Модулі клініки:** інструкція може мати `requiredModule` (`qc|reagents|biobank|microbiology|preanalytics|pathology_ext`; колонка `gd_scenario.required_module`, поле в імпорті/експорті й каталозі). Каталог не показує інструкції вимкнених у клініці модулів (`GuideUser.DisabledModules`; у ЛІС — з `lab_settings.module_*`). Усі сідові інструкції з `startRoute` екранів модулів позначені (`ClinicSettingsApiTests.Every_seeded_instruction_of_a_module_screen_is_marked_with_required_module`).
+**Модулі клініки:** інструкція може мати `requiredModule` (`qc|reagents|biobank|microbiology|finance`; колонка `gd_scenario.required_module`, поле в імпорті/експорті й каталозі). Каталог не показує інструкції вимкнених у клініці модулів (`GuideUser.DisabledModules`; у ЛІС — з `lab_settings.module_*`). Усі сідові інструкції з `startRoute` екранів модулів позначені (`ClinicSettingsApiTests.Every_seeded_instruction_of_a_module_screen_is_marked_with_required_module`).
+
+
+
+## Цитологія `/api/v1/lab/cytology/*` (ТЗ 22-Ц)
+
+`GET incoming`; `POST incoming/{id}/accept|reject`; `GET cases?search=&stage=`; `GET cases/{id}`; `POST cases/{id}/prepare|stain|screening|archive`; `PUT cases/{id}/report`; `POST cases/{id}/report/sign|addendum`; `GET cases/{id}/report.pdf`; `GET archive`; `POST slides/{id}/issue|return`; `GET dictionaries`; `PUT dictionaries/categories/{code}`; `GET metrics`.
+
+Етапи: `REG → PREP → STAIN → SCREEN → REVIEW → SIGNED → ARCHIVE`, пропуск етапу дає 409. Направлення з МІС: `POST /mis/referrals` з `type=CYTOLOGY` і блоком `cytology`.
+
+## Сутності MedLink `/api/v1/lab/medlink/*`
+
+`GET status`; `GET patients?q=` (картки `public.mis_patient_card` організації, мінімум 2 символи); `POST patients/{cardId}/import` (id пацієнта ЛІС = id картки); `GET departments`. При вимкненому мосту списки порожні, імпорт дає 409.
+
+## Способи входу `/api/auth/*`
+
+`GET config`, `GET config.js` (анонімно, без секретів): `basePath`, `stubEnabled`, `medlink { enabled, authority, clientId, scope }`, `bridgeEnabled`. Заглушка стенда: `GET api/stand/users`, `GET api/stand/medlink-users`, `POST api/stand/login` (`employeeId` або `identityUserId`), працює лише при `Stand:LoginEnabled=true`.
+
+## 9. Сповіщення та події для МІС (`/api/v1/lab`)
+
+| Метод і шлях | Призначення | Ролі |
+|--------------|-------------|------|
+| `GET /notifications?status&channel&search&from&to&page&pageSize` | Черга сповіщень пацієнтам: `{items,total,page,pageSize}`; елемент: `id, patientName, orderNumber, channel, status, statusLabel, reasonCode, reasonLabel, attempts, nextAttemptAt, lastError, recipientMasked, sentAt, canRetry` | усі |
+| `GET /notifications/summary` | Кількість за статусами | усі |
+| `POST /notifications/{id}/retry` | Повернути `FAILED/SKIPPED/NOT_CONFIGURED` у чергу (409 для інших) | Admin, Registrar, Doctor |
+| `POST /notifications/run` | Обробити черги (сповіщення й події МІС) зараз | Admin |
+| `GET /notifications/channels` | Стан каналів: `channel, state (READY/OFF/NOT_CONFIGURED), configured, enabled, configKeys` — без секретів | усі |
+| `PUT /notifications/channels/{channel}` `{enabled}` | Увімкнути/вимкнути канал | Admin |
+| `GET /mis-events?status&event&search&from&to` | Події ЛІС→МІС і стан доставки | усі |
+| `GET /mis-events/status` | Режим доставки, `host` (лише хост), `signed`, лічильники, `adapter`/`adapterTitle`/`contractProvided`/`researchMode`/`adapters[]` — без секрету й URL | усі |
+| `POST /mis-events/{id}/retry` | Повторити доставку (`FAILED/NOT_CONFIGURED`) | Admin, Registrar, Doctor |
+
+Адаптер обміну (`MisDelivery:Adapter`): `Webhook` (типово) — власний контракт нижче; `HocoWsSync` — обмін процедурами `ws_sync_medlink_*` МІС клініки-замовника: **контракт від власника МІС не надано**, тому адаптер працює в дослідному режимі (`researchMode=true`): події лишаються в outbox зі статусом `NOT_CONFIGURED` і поясненням у `lastError`, нічого назовні не відправляється, `IsConfigured=false` (FR-MIS-021 і суміжні). Реальний контракт не вигадується; після його надання додається реалізація адаптера без зміни outbox.
+
+Webhook МІС: `POST {MisDelivery:Url}`, тіло `{id,event,orderId,misReferralId,occurredAt,payload}`, заголовки `X-MedLink-Event-Id`, `Idempotency-Key`, `X-MedLink-Event`, `X-MedLink-Timestamp`, `X-MedLink-Signature` (див. ТЗ розд. 26.2). `/health` додатково повертає `configWarnings[]` і `integrations`.
+
+Нові таблиці/колонки: `lab_notify_channel` (нова таблиця); `lab_patient_notification` + `template_code, idempotency_key, attempts, next_attempt_at, last_error, reason_code, recipient_masked, provider_message_id, locked_by, locked_until, updated_at`; `lab_mis_event_log` + `next_attempt_at, delivered_at, http_status, locked_by, locked_until, updated_at` (типовий статус тепер `QUEUED`).
+## 9. Ліміти, версія коннектора, перенаправлення, мова бланка, архів бланків, реєстри (cl/limits)
+
+- **Ліміти пакетів (413, `type: batch-too-large`):** `POST /orders/batch` — не більше 200 замовлень; `POST /import/results` — не більше 5000 рядків. Повідомлення українською з указанням ліміту.
+- **Версія коннектора (FR-CON-008):** відповідь `POST /connector/heartbeat` містить `minVersion`, `versionOutdated`, `warning`; картка коннектора (`GET /connectors[/{id}]`) — `minVersion`, `versionOutdated`, `versionWarning`. Мінімальна версія — `Lab:MinConnectorVersion` (типово 4.0.0). Коннектор (FR-CON-007) не запускається вдруге на тому самому ПК (код виходу 3).
+- **Перенаправлення на інший прилад (S-56):** `GET /order-tests/{id}/analyzer-candidates`; `PUT /order-tests/{id}/analyzer` (один показник) і `POST /orders/{id}/reroute` `{analyzerId, reason, orderTestIds?}` — причина обов'язкова, ролі адмін/лікар/лаборант, відповідь `{moved[], skipped[]}`; усе в журналі маршрутизації й аудиті.
+- **Біобанк:** `POST /biobank/cells/{id}/retrieve {reason}` (STORED → PROCESSING, комірка вільна); списання `/remove` вимагає причину; `GET /biobank/cells/{id}/disposal-act` — акт списання (HTML).
+- **Мова бланка (FR-PRN-002):** `GET /orders/{id}/report[.pdf]?lang=uk|en|both|auto` (`auto` — за мовою пацієнта: латинські ПІБ без кирилиці → en, інакше uk; те саме значення допустиме в `reportLanguage`); типове значення — `PUT /settings/lab {reportLanguage}`. Поле `nameEn` у показників (`tests`) і послуг (`profiles`); порожнє — запасний варіант: основна назва.
+- **Архів бланків (FR-GAP-010/012):** `POST /orders/{id}/release` зберігає копію (PDF+HTML, SHA-256) у `lab_report_archive`; повторна видача після `reopen` — версія `AMENDED` і бланк із позначкою «ВИПРАВЛЕНО». `GET /orders/{id}/report/archive`, `…/archive/{v}.pdf`, `…/archive/{v}/duplicate` (HTML «ДУБЛІКАТ», друк у аудиті), `…/archive/{v}/verify`, `POST /orders/{id}/report/archive`.
+- **Реєстри:** `GET /patients/duplicates` та `/patients/{id}/duplicates`; `GET|PUT /patients/{id}/consents`; `GET|POST /sops`, `POST /sops/{id}/activate`; `GET|POST /competencies`, `POST /competencies/{id}/revoke`, `GET /competencies/check`.
+- **Нові таблиці/колонки (для db/postgres, не додано до medlink_lis_schema.sql):** `lab_report_archive`, `lab_patient_consent`, `lab_sop`, `lab_staff_competency`; колонки `lab_test_definition.name_en`, `lab_test_profile.name_en`, `lab_settings.report_language`.
+- **Візуальний прохід №4 (cl/p4logic), зміни бізнес-логіки:**
+  - `POST /results/{orderTestId}/verify` для критичного результату без зареєстрованого дзвінка лікарю → 409 `PANIC_CALL_REQUIRED` (раніше блокувалася лише видача `release`; блок на обох кроках, FR-VAL-002/S-06). Розрахунковий показник не верифікується раніше за свої входи → 409 `INPUTS_NOT_VERIFIED`; після верифікації входу розрахунковий проходить автоверифікацію сам.
+  - `POST /reagents/lots/{id}/consume {tests}`: перевищення залишку → 409 «Недостатньо залишку», залишок не змінюється. Нестача при АВТОсписанні за результатом, як і раніше, не блокує результат (FR-REA-002).
+  - `GET /worklist`: типово без тестів замовлень, що ще не прийняті в лабораторії (NEW/COLLECTED/IN_TRANSIT); `includeNotReceived=true` повертає й їх. Фільтр `orderId` та `noEquipment=true` показують усе. Лічильник `pending` у `/worklist/summary` рахує лише прийняті.
+  - `POST /import/results`: значення перевіряється за типом показника (числовий, довідник, розрахунковий) і в `dryRun`, і при застосуванні.
+  - Антибіотикограма: зона 6–60 мм, МІК > 0 (≤ 4096); без порогів EUCAST — 409 «Інтерпретація недоступна: немає порогів…». У довідник додано пороги цефтріаксону для E. coli та K. pneumoniae (`ensure` у `db/seed/microbiology.json`, додаються й у наявні бази лише за відсутності пари).
+  - `GET /analyzers[/{id}]`: `lastMessageAt` береться з журналу обміну (`lab_analyzer_message`), немає записів — `null`.
+  - `GET /logistics/manifests[/{id}]`: `tempMinC`, `tempMaxC`, `temperatureRegime` — режим типу тари контейнера (або коридор налаштувань); ним же перевіряється ручний прийом маніфесту.
+  - `GET /orders`, `GET /orders/{id}`: `patientDebt`, `releasedWithDebt`; видача результатів оплатою не блокується (ТЗ 20.7.4), борг фіксується в аудиті `RELEASE`.
+  - `GET /ehealth/submissions`: `referralNumber` — також для направлень МІС і сторонніх (`MisReferralNumber`, `ReferrerNumber`), і для `notSent`. `GET /notifications`: `templateCode`, `templateLabel` (часткові й підсумкові сповіщення — різні записи).
+  - Патоморфологія: вимкнені методики/шаблони/причини відмови/види дослідження не приймаються (400/409); цитологічний підпис — лише на етапі «Скринінг і висновок» після скринінгу й покриття всіх чинних скелець (409 `cyto-stage-required|screening-required|slides-not-covered`; для непридатного матеріалу скринінг і покриття не вимагаються); `POST /pathology/cases/{id}/cito-notice` — після вирізки (409 `cito-no-study`) і зі способом PHONE|INTERCOM|IN_PERSON; помилки й журнал подій — українські підписи (`PathUk`); форма 014/о цитології — з цитологічними підписами (`isCytology`).
+
+## 10. Критичні результати, об'єднання карток, допуски і СОП (cl/waveb1)
+
+**Повідомлення лікарю про критичний результат (FR-VAL-008, FR-GAP-020).** Фонова служба раз на `Lab:CriticalAlertIntervalSeconds` (типово 60 с) знаходить критичні результати (`CRIT_HIGH/CRIT_LOW`) за останні 24 год і веде `lab_critical_alert`: `OPEN` (лікарю надіслано) → `ESCALATED` (за N хв дзвінок не записано — повідомлено завідувача) → `ACKNOWLEDGED` (дзвінок у `/panic-calls`) або `CLOSED` (результат відхилено / вже не критичний). Повідомлення — у черзі `lab_patient_notification` з `recipientType = DOCTOR | HEAD` і `recipientEmployeeId`; канали EMAIL/SMS за контактами співробітника (`cmn_person.email/phone`), згода пацієнта не потрібна; текст без значень і назв показників (номер замовлення, `panicPhone`, посилання на `/laboratory/validation?tab=panic`). Ключ ідемпотентності `crit:{resultId}:doctor:{channel}`, `crit:{alertId}:head:{employeeId}:{channel}`. PUSH — немає.
+
+| Метод і шлях | Призначення | Ролі |
+|---|---|---|
+| `GET /critical-alerts?status&from&to` | `{enabled, escalationMinutes, now, items:[{id, resultId, orderId, orderNumber, patientId, testCode, flag, status, statusLabel, detectedAt, doctorName, doctorNotifiedAt, doctorChannels, escalateAt, escalatedAt, escalatedTo, acknowledgedAt, minutesToEscalation, minutesToAck}]}` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN |
+| `POST /critical-alerts/run` | Обробити зараз | LAB_ADMIN |
+
+`GET /notifications` — елемент має `recipientType`, `recipientLabel`, `recipientEmployeeId`. Кабінет пацієнта і debounce прогресивної видачі враховують лише `recipientType = PATIENT`.
+
+**Налаштування** (`GET/PUT /settings/lab`, також у `ClinicRulesSnapshot`): `criticalNotifyEnabled` (bool, типово false; профіль STANDARD — true, HOCO — false), `criticalEscalationMinutes` (1–1440, типово 30; інакше 400), `criticalEscalationEmployeeId` (`""` — скинути; невідомий — 400; порожньо — усім LAB_ADMIN), `competencyCheckMode` (`OFF | EXPIRED | STRICT`, типово OFF).
+
+**Об'єднання карток (FR-GAP-001)** — лише LAB_ADMIN, незворотне.
+
+| Метод і шлях | Призначення | Ролі |
+|---|---|---|
+| `GET /patients/{id}/merge-preview?targetId=` | `{source, target, moves:{orders, results, notifications, consents, insurances, referrals, paperReferrals, diagnosticReports, criticalAlerts}, ipnDiffers, warnings[], irreversible:true}` | LAB_ADMIN |
+| `POST /patients/{id}/merge` `{targetId, reason, confirm, confirmDifferentIpn}` | Перенести все з `{id}` (дублікат) у `targetId`; дублікат — м'яке видалення; згода основної картки має пріоритет | LAB_ADMIN |
+| `GET /patients/merges?patientId=` | Журнал об'єднань `{id, sourcePatientId, sourceCaption, targetPatientId, targetCaption, reason, differentIpnConfirmed, mergedAt, mergedBy, moved}` | LAB_ADMIN, LAB_DOCTOR, REGISTRAR |
+
+Помилки: 400 без `reason` або `confirm`; 409 `MERGE_SAME`, `MERGE_ALREADY` (дублікат уже об'єднано), `MERGE_CYCLE`, `IPN_MISMATCH` (різні ІПН без `confirmDifferentIpn`). Аудит `MERGE_PATIENT`. Кабінет пацієнта і `/portal/*` за ідентифікатором дубліката показують основну картку.
+
+**Допуски → верифікація (FR-GAP-040).** `competencyCheckMode`: `OFF` — не перевіряти; `EXPIRED` — 409 `COMPETENCY_EXPIRED`, якщо допуск співробітника до показника/розділу/приладу прострочено або скасовано; `STRICT` — додатково 409 `COMPETENCY_REQUIRED`, якщо немає чинного допуску до показника або розділу (і до приладу, якщо результат з приладу). Перевіряється лише при верифікації. `GET /competencies/verify-check/{orderTestId}?employeeId=` → `{allowed, code, reason, mode, modeLabel, checked}` (LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN).
+
+**СОП на екранах (FR-GAP-041).** `targetKind` у `POST /sops` — також `SCREEN` (`targetCode` — код екрана: `validation`, `quality`); `targetKind` без `targetCode` → 400.
+
+| Метод і шлях | Призначення | Ролі |
+|---|---|---|
+| `GET /sops/for-screen/{screen}?testCode&analyzerCode&sectionCode` | Чинні (ACTIVE) СОП екрана й об'єктів: `{screen, total, notAcknowledged, items:[{…sop, acknowledged, acknowledgedAt}]}` | усі співробітники |
+| `POST /sops/{id}/acknowledge` | Ознайомлення поточного співробітника з цією версією (ідемпотентно; не ACTIVE — 409); аудит `SOP_ACKNOWLEDGE` | усі співробітники |
+| `GET /sops/{id}/acknowledgements` | `{sopId, code, version, items:[{employeeId, employeeName, acknowledgedAt}]}` | LAB_ADMIN, LAB_DOCTOR |
+
+Нові таблиці/колонки (EF-міграція; у main — R1.1 `012_critical_alerts_merge_competency_sop.sql`): `lab_critical_alert`, `lab_patient_merge`, `lab_sop_acknowledgement`; `lab_settings` + `critical_notify_enabled, critical_escalation_minutes, critical_escalation_employee_id, competency_check_mode`; `lab_patient_notification` + `recipient_type, recipient_employee_id, message_text`. Екран фронтенду — `/laboratory/quality` («Якість і персонал»).
+
+## 11. Розширена преаналітика: рулонні штрихкоди, схема ідентифікації, маршрути кур'єра (cl/wc1; FR-PRE-005…007)
+
+Модуль `preanalytics` (`lab_settings.module_preanalytics`, типово **вимкнено**; профіль ХОЦО вимикає, «Повний процес» вмикає). Вимкнений модуль: ендпоінти цього розділу → **404** ProblemDetails `code: "MODULE_DISABLED"`; у `context/me.clinic.modules.preanalytics = false`. Міграція — `db/migrations/R1.1/014_preanalytics_extended.sql`. Ролі: прив'язка штрихкодів і лист направлення — LAB_ADMIN, PHLEBOTOMIST, REGISTRAR, LAB_TECHNICIAN, LAB_DOCTOR; маршрути редагує LAB_ADMIN; контрольні точки — LAB_ADMIN, LOGISTICS_COURIER, PHLEBOTOMIST; звіти — LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN. GET маршрутів — будь-який співробітник.
+
+**Налаштування** (`GET/PUT /settings/lab`): `modules.preanalytics`; `identificationScheme` (`TUBE_UNIQUE` типово | `ORDER_PLUS_SUFFIX`, регістр не важливий; інакше 400; суфікс без `acceptLongBarcodes=true` → 400); `preprintedBarcodes` (bool, типово false); `courierMaxTransitMinutes` (10…2880, типово 240; інакше 400). Діють лише при ввімкненому модулі.
+
+**Рулонні штрихкоди (FR-PRE-005)**
+- `POST /samples/{barcode}/external-barcode {barcode}` → `{result:"BOUND", sampleId, barcode, externalBarcode, externalBarcodeAt, status}`. Формат 4–64 символи `[A-Za-z0-9._-/]` (інакше 400). Пробірка має бути `PENDING` або `COLLECTED` (інакше 409 `SAMPLE_STATE`). Унікальність: код не може збігатися з внутрішнім штрихкодом будь-якої проби, рулонним кодом іншої проби чи штрихкодом контейнера → 409 `BARCODE_IN_USE`; уже прив'язано інший код → 409 `EXTERNAL_BARCODE_BOUND`; повтор того самого коду — 200. Аудит `BIND_EXTERNAL_BARCODE`.
+- `DELETE /samples/{barcode}/external-barcode` → `{result:"UNBOUND"}` (до відправлення; без прив'язки — 409). Аудит `UNBIND_EXTERNAL_BARCODE`.
+- `GET /preanalytics/scan?code=` → `{matchedBy:"INTERNAL"|"EXTERNAL", sampleId, barcode, externalBarcode, status, orderId, orderNumber}`; невідомий код — 404.
+- Усі шляхи `samples/{barcode}/…` та додавання проби в маніфест приймають і рулонний код; `SampleDto.externalBarcode`. `NextTubeBarcode` не видає код, що збігається з рулонним.
+- `POST /samples/{barcode}/collect {…, externalBarcode?}` — код прив'язується в тому ж запиті (модуль увімкнено). При `preprintedBarcodes=true` забір без прив'язаного коду → 409 `EXTERNAL_BARCODE_REQUIRED` (пробірка лишається `PENDING`).
+- `GET /orders/{id|orderNumber}/referral-sheet` → `{orderId, orderNumber, patientName, orderDatetime, isUrgentCito, qrText:"MEDLINK-LIS:{номер}", qrSvg, orderBarcodeSvg, tubes:[{sampleId, barcode, externalBarcode, printedCode, tube, tubeColor, svg (Code128 коду printedCode), testCodes[]}]}` — дані для друку на паперовому направленні; `printedCode` = рулонний код, якщо прив'язано, інакше внутрішній.
+
+**Схема ідентифікації (FR-PRE-006).** `TUBE_UNIQUE` — як раніше (унікальний 8-значний на пробірку). `ORDER_PLUS_SUFFIX` — штрихкод нової проби = цифри номера замовлення + двозначний суфікс `01…99` (наступний вільний у замовленні; заміна пробірки `POST /samples/{b}/replace` дає наступний суфікс, а не повторює старий; вичерпання → 409). Діє при створенні замовлення, `POST /orders/{id}/samples`, дозамовленні тестів і заміні. Наявні проби не перейменовуються.
+
+**Маршрути кур'єра (FR-PRE-007)**
+- `GET /logistics/routes?includeInactive=` · `GET /logistics/routes/{id|code}` → `{id, code, name, courierName, courierPhone, maxTransitMinutes?, isActive, points:[{id, seq, departmentId, departmentName, plannedOffsetMinutes?}]}`.
+- `POST /logistics/routes {code, name, courierName?, courierPhone?, maxTransitMinutes?, isActive?, points:[{departmentId, plannedOffsetMinutes?}]}` (LAB_ADMIN; код унікальний → 409; невідомий підрозділ, повтор підрозділу, `maxTransitMinutes` поза 10…2880 → 400); `PUT /logistics/routes/{id}` (передані `points` повністю замінюють пункти); `DELETE` — маршрут з маніфестами лише деактивується, без маніфестів — видаляється (204).
+- `PUT /logistics/manifests/{id}/route {routeId|null}` — призначити/зняти маршрут (закритий маніфест, деактивований маршрут → 409). `manifest.routeId` у відповідях `/logistics/manifests`.
+- `POST /logistics/manifests/{id}/checkpoints {departmentId, kind?:PICKUP|STOP|ARRIVAL, temperature?, note?, scannedAt?}` → 201 + трек. Лише для відправленого маніфесту (інакше 409 `MANIFEST_STATE`); `scannedAt` не в майбутньому й не раніше відправлення. Статус маніфесту не змінюється — приймання/відхилення працюють як раніше.
+- `GET /logistics/manifests/{id}/track` → `{manifestId, manifestNumber, status, routeCode, dispatchedAt, receivedAt, transitMinutes (до приймання або до «зараз», якщо ще в дорозі), maxTransitMinutes, inProgress, checkpoints[], violations[{code,label,detail}]}`.
+- `GET /logistics/route-report?from=&to=&routeId=&onlyViolations=true` (за датою відправлення, до 2000 листів) → `{manifests, withViolations, violationsTotal, avgTransitMinutes, maxTransitMinutes, byCode[{code,label,count}], items[треки]}`. Коди порушень: `TRANSIT_TOO_LONG` (час у дорозі > ліміту маршруту або `courierMaxTransitMinutes`), `MISSED_CHECKPOINT` (пункт маршруту не відскановано після закриття листа або прострочено за планом + 15 хв), `OUT_OF_ORDER`, `LATE_CHECKPOINT` (прибуття пізніше за плановий час + 15 хв), `UNKNOWN_POINT` (підрозділ поза маршрутом), `COLD_CHAIN` (`isColdChainViolated`). Порушення про пункти/порядок рахуються лише для листів із маршрутом.
+- `GET /logistics/rejection-stats?from=&to=` (за датою замовлення) → `{samples, rejected, rate, byReason[{code,name,count,percent}], byDepartment[{departmentId,name,samples,rejected,rate}], byNurse[{employeeId,name,collected,rejected,rate}]}` — лише рядки з відбракованими пробами; медсестра — хто забрав пробірку (`collectedById`), підрозділ — підрозділ замовлення.
+
+**Таблиці:** `lab_courier_route`, `lab_courier_route_point`, `lab_courier_checkpoint`; колонки `lab_order_sample.external_barcode(_at,_by_id)` (унікальний індекс), `lab_sample_logistics.route_id`.
+
+**Фронтенд:** екран `/laboratory/courier-routes` (вкладки «Маршрути», «Контрольні точки», «Порушення», «Відбраковка»; пункт меню видно лише при ввімкненому модулі); поле «Рулонний штрихкод пробірки» у вікні забору; блок «Розширена преаналітика» в «Налаштування лабораторії». Інструкції Guide: `lab.courier.route-create`, `lab.courier.checkpoints`, `lab.courier.violations-report`, `lab.preanalytics.roll-barcode` (requiredModule `preanalytics`), `lab.settings.preanalytics`.
+## 11. Електронна черга, портали лікаря й клініки, контекст організації (cl/wc4, R2)
+
+**Додаткові модулі клініки** (типово вимкнені; профіль HOCO їх вимикає): `queue` — електронна черга (FR-QUE), `doctorPortal` — портал лікаря-замовника (FR-GAP-070), `clinicPortal` — портал клініки-клієнта (FR-REF-004). Вмикаються в `PUT /settings/lab {modules:{queue|doctorPortal|clinicPortal: bool}}` (код без урахування регістру); `GET /settings/lab` → `moduleQueue, moduleDoctorPortal, moduleClinicPortal`; `context/me.clinic.modules` містить усі сім кодів. Вимкнений модуль — 404 `MODULE_DISABLED` (і для публічних маршрутів). Колонки — міграція `017_queue_partner_portals.sql`.
+
+**Електронна черга (ТЗ 18.3).** Талон: номер `{літера}-{NNN}` з 1 щодоби (київський час) у межах послуги; пріоритет `NORMAL | CITO | BENEFIT | CHILD | APPOINTMENT`; стан `BOOKED → WAITING → CALLED → SERVING → DONE`, `CALLED → NO_SHOW`, `CALLED|NO_SHOW → WAITING` («Повернути в чергу», час очікування не скидається), `BOOKED|WAITING|CALLED → CANCELLED`. «Викликати наступного» бере очікуючий талон послуг кабінету в порядку CITO → запис на час → пільгові → діти → загальна, далі за часом; захоплення атомарне (`UPDATE … WHERE status='WAITING'`), два робочі місця не отримають один талон. Табло — без ПІБ. Оновлення табло — опитуванням (`version` змінюється при кожному виклику); SignalR не підключено (див. матрицю).
+
+| Метод і шлях | Призначення | Доступ |
+|---|---|---|
+| `GET /queue/services?activeOnly` · `POST /queue/services` · `PUT /queue/services/{id}` | Послуги черги `{code (1–3 симв.), name, kind: BLOOD|MATERIAL|RESULTS|OTHER, slaMinutes 1–600, sortOrder, isActive}`; зміни — LAB_ADMIN | читання — Creators |
+| `GET /queue/rooms?activeOnly` · `POST /queue/rooms` · `PUT /queue/rooms/{id}` | Кабінети `{code, name, serviceCodes:[…], isActive}` (у відповіді `serviceCodes` — рядок через кому); зміни — LAB_ADMIN | читання — Creators |
+| `GET /queue/tickets?status&number&day` | Талони доби (типово сьогодні); `number` — «А-012» або «12»; елемент: `{id, number, serviceCode, serviceName, priority, priorityLabel, status, statusLabel, source, issuedAt, appointmentAt, checkInCode, waitingSince, calledAt, callCount, roomId, roomName, servingAt, doneAt, orderId, orderNumber, patientId, accessCode (код публічної сторінки «Мій талон» /queue/ticket/{accessCode}), waitedMinutes, slaBreached}` | LAB_ADMIN, REGISTRAR, PHLEBOTOMIST |
+| `POST /queue/tickets` `{service, priority?, appointmentAt?, patientId?, orderId?, note?}` | Талон вручну; з `appointmentAt` — `BOOKED`, `APPOINTMENT`, 6-значний `checkInCode` для кіоску | те саме |
+| `POST /queue/call-next` `{roomId}` | Виклик наступного; 409 `QUEUE_EMPTY`; кабінет без послуг — 409 | те саме |
+| `POST /queue/tickets/{id}/recall|start|done|no-show|return|cancel` | Переходи стану; недопустимий — 409 | те саме |
+| `POST /queue/tickets/{id}/link-order` `{order}` | Прив'язка до замовлення за id, номером або штрихкодом пробірки; невідоме — 404 | те саме |
+| `GET /queue/report?from&to` | `{from, to, total, byService:[{key, label, slaMinutes, issued, served, noShow, waiting, avgWaitMinutes, p90WaitMinutes, slaBreaches}], byPriority:[…]}`; очікування = `calledAt − waitingSince` | LAB_ADMIN, REGISTRAR, LAB_DOCTOR |
+| `GET /queue/public/services` | Кіоск: активні послуги `{id, code, name, kind}` | без входу |
+| `POST /queue/public/tickets` `{service, priority: NORMAL|BENEFIT|CHILD}` | Кіоск: талон `{id, number, serviceName, priority, status, ahead, accessCode, statusPath, statusUrl, qrSvg}`; CITO/APPOINTMENT — 400 | без входу |
+| `POST /queue/public/check-in` `{code}` | Підтвердження запису: `BOOKED → WAITING`; невідомий/не сьогодні — 404 | без входу |
+| `GET /queue/public/board` | `{day, version, calls:[{number, room, status, calledAt, callCount}] (до 12), waiting:[{code, name, count}]}` | без входу |
+| `GET /queue/public/rooms/{id|code}` | `{id, code, name, current:{number, status, calledAt, callCount}|null, version}` | без входу |
+| `GET /queue/public/tickets/{accessCode}` | Стан талона за QR | без входу |
+
+Екрани: `/queue/kiosk`, `/queue/board` (голос — синтез мовлення браузера, `uk-UA`), `/queue/room/{id}`, `/queue/ticket/{accessCode}`, робоче місце `/laboratory/queue`.
+
+**Портали лікаря-замовника й клініки-клієнта (FR-GAP-070, FR-REF-004).** Вхід — ключ доступу в заголовку `X-MedLink-Partner-Key` (`mlp_…`, 256 біт). Видає LAB_ADMIN, ключ повертається один раз, у `lab_partner_access` — лише SHA-256, останні 4 символи, строк (1–730 діб, типово 365), відкликання, останній вхід. Без ключа — 401 `PARTNER_KEY_REQUIRED`; невідомий/відкликаний/прострочений — 403 `PARTNER_KEY_INVALID`; модуль порталу вимкнено — 404 `MODULE_DISABLED`. Лікар бачить замовлення з `doctor_id = subjectId`, клініка — з `payer_id = subjectId`; чуже — 404. Результати — лише відкриті (як `/portal`); критичні — показник і прапорець без значення.
+
+| Метод і шлях | Призначення | Доступ |
+|---|---|---|
+| `GET /partner-keys?kind` | Ключі `{id, kind, kindLabel, subjectId, subjectName, issuedTo, keyHint, createdOn, expiresAt, revokedAt, lastUsedAt, state: ACTIVE|REVOKED|EXPIRED}` | LAB_ADMIN |
+| `POST /partner-keys` `{kind: DOCTOR|CLINIC, subjectId, issuedTo?, days?}` | Видати ключ → `{…, key, portalPath:"/partner"}`; лікар — `org_employee.id`, клініка — `lab_payer` (id або код, kind=CLINIC) | LAB_ADMIN |
+| `POST /partner-keys/{id}/revoke` | Відкликати | LAB_ADMIN |
+| `GET /partner/me` | `{kind, kindLabel, subjectId, subjectName, issuedTo, expiresAt, canCreateOrders, canPrintLabels, canSeeInvoices}` | ключ |
+| `GET /partner/orders?from&to&search` | До 500 замовлень: `{id, orderNumber, orderDatetime, status, portalStatus, progress, patientName, birthDate, clinicNumber, doctor, isUrgentCito, hasCritical, reportReady}` | ключ |
+| `GET /partner/orders/{id}` | Як `GET /portal/{patientId}/orders/{id}` + `patientName, birthDate, clinicNumber` | ключ |
+| `GET /partner/orders/{id}/report.pdf` | Бланк (без PDF-генератора — HTML і `X-MedLink-Pdf-Fallback: html`); не видано — 409 | ключ |
+| `GET /partner/critical?days=7` | `{id, orderId, orderNumber, patientName, testCode, testName, flag, flagLabel, detectedAt, status, statusLabel}` | ключ |
+| `GET /partner/catalog` | `{profiles:[{code,name}], tests:[{code,name}]}` | ключ CLINIC (лікарю — 403) |
+| `POST /partner/orders` `{lastName, firstName, middleName?, birthDate, gender?, phone?, clinicNumber?, doctorName?, codes[], isCito?, clinicalNotes?}` | Замовлення як рядок реєстру клініки: `EXTERNAL_CLINIC`, платник — клініка; пацієнт за ПІБ + датою народження або новий; аудит `PARTNER_CREATE_ORDER` → `{id, orderNumber, status, payerAmount, patientAmount}` | ключ CLINIC |
+| `GET /partner/orders/{id}/labels` | Етикетки (ZPL + SVG) | ключ CLINIC |
+| `GET /partner/invoices` · `GET /partner/invoices/{id}/print` | Акти/рахунки клініки (без `printUrl` співробітника) і друк HTML | ключ CLINIC |
+
+Екрани: `/partner` (вхід за ключем; ключ — у `sessionStorage` вкладки, PDF завантажується із заголовком), адміністрування ключів `/laboratory/partner-access`.
+
+**Контекст організації (мультитенантність; `docs/TENANCY_PLAN.md`).** Тенант — організація обраного профілю безпеки (`ITenantContext.TenantId`), ізоляція рядків — RLS PostgreSQL. `GET /context/tenant` (усі співробітники) → `{tenantId, tenantName, mode: "MultiTenant", rowIsolation: true}`. Заголовок `X-MedLink-Organization-Id` і режим `Single` (`Lab:OrganizationId`, `Lab:Tenancy:AllowHeader`) не підтримуються. 
+
+**Організація для публічних маршрутів без входу** (`Tenancy/PublicTenant.cs`): кабінет пацієнта `/portal/{patientId}/*`, портал лікаря/клініки `/partner/*`, кіоск і табло черги `/queue/public/*`. Порядок: (1) організацію вже визначено профілем співробітника; (2) явно — `?tenant=<id>` або заголовок `X-Lab-Tenant` (id організації не є секретом; кіоск і табло налаштовуються посиланням із ним); (3) за секретом запиту — пошук по організаціях: пацієнт кабінету, хеш ключа порталу, код талона з QR; (4) організація інсталяції за замовчуванням `Lab:TenantId` (якщо є в базі); (5) якщо в базі одна організація — вона. Не визначено → **404** `TENANT_NOT_FOUND`. Секрет не знайдено, але організацію визначено кроками 4–5 — відповідає сам маршрут: портал без ключа **401** `PARTNER_KEY_REQUIRED`, з невідомим ключем **403** `PARTNER_KEY_INVALID`; кабінет без коду **401** `PORTAL_ACCESS_REQUIRED`. Запит посилання на кабінет `/portal-links/{patientId}` без входу — **401**. Перевірка бланка `/verify/{token}` і коннектор визначають організацію за власним токеном/ключем (політики RLS з пошуком).
+
+## 12. Журнал невідповідностей (CAPA) і конфіденційні дослідження (FR-GAP-034, FR-GAP-004; R2, 20.11.2026)
+
+Міграція EF `0010_nonconformity_confidential`: таблиця `lab_nonconformity` (RLS за організацією; унікальні `(tenant_id, number)`, `(tenant_id, source, source_ref)`; індекси `(tenant_id, status, due_date)`, `(tenant_id, detected_at)`); колонки `lab_test_definition.is_confidential` (bool), `lab_order.is_anonymous` (bool), `lab_order.anonymous_code` (varchar 32, індекс `(tenant_id, anonymous_code)`).
+
+### 12.1. Журнал невідповідностей `/nonconformities` (ТЗ 28.6)
+
+Невідповідність: `{id, number, detectedAt, detectedById, detectedByName, source, sourceLabel, stage, stageLabel, severity, severityLabel, description, orderId, orderNumber, sampleId, sampleBarcode, analyzerId, analyzerName, analyzerCode, testCode, lockoutId, isAutomatic, immediateCorrection, rootCause, correctiveAction, responsibleId, responsibleName, dueDate, status, statusLabel, isOverdue, effectivenessNote, verifiedById, verifiedByName, verifiedAt, closedAt, createdOn, modifiedOn}`. `isOverdue` — незакрита (`OPEN | IN_PROGRESS | ACTION_TAKEN`) зі строком у минулому.
+
+Коди: `source` — `MANUAL | COMPLAINT | EQA | EQUIPMENT | OTHER` (вручну) і `SAMPLE_REJECTION | QC_LOCKOUT` (лише система); `stage` — `PREANALYTICAL | ANALYTICAL | POSTANALYTICAL | MANAGEMENT`; `severity` — `LOW | MEDIUM | HIGH | CRITICAL` (типово `MEDIUM`; типовий строк дії — 30 / 14 / 7 / 1 доба від дати виявлення).
+
+| Метод і шлях | Призначення | Права |
+|---|---|---|
+| `GET /nonconformities?status&source&stage&severity&from&to&overdue&search&page&pageSize` | Журнал `{items,total,page,pageSize}`, новіші зверху. `status/source/stage/severity` — коди через кому; `from/to` — дата виявлення (`to` без часу включає весь день); `overdue=true` — лише прострочені незакриті; `search` — номер, опис, штрихкод, причина, коригувальна дія | персонал лабораторії (LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN) |
+| `GET /nonconformities/summary` | `{open, overdue, bySource:{код: к-сть}, byStage, bySeverity}` (серед незакритих) і `byStatus` (усі) | те саме |
+| `GET /nonconformities/{id}` | `{item, allowedTransitions:[{status, label}], history:[{action, actionLabel, at, userId, userName, before, after, comment}]}`; історія — з `lab_audit_log` (`CREATE`, `CREATE_AUTO`, `UPDATE`, `NC_TRANSITION`) | те саме |
+| `POST /nonconformities` `{detectedAt?, detectedById?, source?, stage, severity?, description, orderId?, sampleId?, analyzerId?, testCode?, immediateCorrection?, rootCause?, correctiveAction?, responsibleId?, dueDate?}` | Реєстрація вручну → **201**, тіло як у `GET /{id}`, стан `OPEN`, номер присвоюється. `orderId` — id або номер замовлення; `sampleId` — id, штрихкод або зовнішній штрихкод (замовлення підставляється з пробірки); `analyzerId` — id або код; `detectedById` типово — поточний співробітник; `dueDate` типово — за важкістю | `NonconformityCreate` (`lab.nonconformity_create`): LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN |
+| `PUT /nonconformities/{id}` (те саме тіло + `effectivenessNote?`) | Зміна полів: `null` — без змін, `""` — очистити. Джерело автоматичного запису не змінюється, автоматичне джерело вручну не обирається (400). Тіло відповіді — як `GET /{id}` | `NonconformityUpdate` (`lab.nonconformity_update`): LAB_ADMIN, LAB_DOCTOR |
+| `POST /nonconformities/{id}/transition` `{to, comment?, correctiveAction?, effectivenessNote?}` | Перехід стану (тіло відповіді — як `GET /{id}`); `correctiveAction` / `effectivenessNote` можна передати разом із переходом; аудит `NC_TRANSITION` (`{status}` було → стало, коментар) | `NonconformityTransition` (`lab.nonconformity_transition`): LAB_ADMIN, LAB_DOCTOR |
+
+**Стани й переходи:** `OPEN → IN_PROGRESS | ACTION_TAKEN | CANCELLED`; `IN_PROGRESS → ACTION_TAKEN | CANCELLED`; `ACTION_TAKEN → VERIFIED_EFFECTIVE | CLOSED_INEFFECTIVE | IN_PROGRESS`; `CLOSED_INEFFECTIVE → IN_PROGRESS` (повторне відкриття: очищає висновок, `verifiedById`, `verifiedAt`, `closedAt`; попередній висновок — в історії); `VERIFIED_EFFECTIVE`, `CANCELLED` — кінцеві. Умови: `ACTION_TAKEN` — потрібна `correctiveAction`; `VERIFIED_EFFECTIVE`, `CLOSED_INEFFECTIVE` — потрібен `effectivenessNote` (фіксуються `verifiedById`, `verifiedAt`, `closedAt`); `CANCELLED` — потрібен `comment` (причина); `CLOSED_INEFFECTIVE → IN_PROGRESS` — потрібен `comment`. DELETE немає.
+
+**Помилки:** 400 — без `description` або `stage`, невідомий код `source/stage/severity/to`, ручний вибір `SAMPLE_REJECTION`/`QC_LOCKOUT`, невідомі замовлення / пробірка / прилад / співробітник, перехід без обов'язкового поля; 403 — немає права (реєстратор, кур'єр, медсестра не мають і читання); 404 — неіснуючий запис або запис іншої організації; 409 `NC_TRANSITION_NOT_ALLOWED` — перехід поза таблицею вище (`detail` перелічує дозволені); 409 `NC_CLOSED` — `PUT` запису в стані `VERIFIED_EFFECTIVE`, `CLOSED_INEFFECTIVE` або `CANCELLED`.
+
+**Автоматична реєстрація** (у транзакції події-джерела, без дублів за `(source, source_ref)`; `detectedById` — співробітник, що виконав дію): відбраковка пробірки (`SampleService.RejectAsync`) → `SAMPLE_REJECTION`, `PREANALYTICAL`, `MEDIUM`, `source_ref = "{sampleId}:{barcode}"`, відповідь відбраковки додатково містить `nonconformityId`, `nonconformityNumber` (`null`, якщо запис уже був); lockout ВКЯ — за правилом Вестгарда (`POST /qc/results`) і ручний — `QC_LOCKOUT`, `ANALYTICAL`, `HIGH`, `source_ref = lockoutId`, один запис на lockout.
+
+### 12.2. Конфіденційні та кодовані дослідження (ТЗ 28.7)
+
+**Право** `ConfidentialResultsRead` (`lab.confidential_results_read`; типово LAB_ADMIN, LAB_DOCTOR). Конфіденційний тест — показник із `isConfidential = true` (довідник `/dictionaries/tests`, поле `isConfidential`) або будь-який тест анонімного замовлення.
+
+**Поля DTO:**
+- `OrderTestDto`: `isConfidential`, `resultMasked` (значення приховано від поточного користувача). Без права `result = {id, displayValue: "конфіденційно", flag: "NONE", referenceDisplay: "", enteredAt, verifiedAt, isAutoVerified, version}` — без числа, рядка, норм.
+- `WorklistRowDto` (`/worklist`, `/results/{orderTestId}`, `/panic/pending`): `isConfidential`, `valueMasked`; без права `value: "конфіденційно"`, `numericValue`, `stringValue`, норми, `referenceDisplay`, дельта — `null`, `flag: "NONE"`. Введення результату (`PUT /results/{orderTestId}`) не обмежується.
+- `OrderDto`: `isAnonymous`, `anonymousCode`, `hasConfidential` (є хоча б один конфіденційний тест або замовлення анонімне), `patientMasked`; при `patientMasked = true` `patient = {id: "", lastName = fullName = "Анонімно A-26-00001", firstName: "", gender}`.
+- `OrderListItemDto`: `isAnonymous`, `anonymousCode`; без права `patientName = "Анонімно {код}"`, `patientAgeGender = null`. Пошук `search` у `/orders` і `/worklist` знаходить і за `anonymousCode`. Те саме маскування ПІБ — у пробірках (`SampleDto.patientName`) і журналах підрозділу (тести: `value: "конфіденційно"`, `flag: null`, `isConfidential`).
+- `CreateOrderRequest.isAnonymous` (bool, типово `false`) → `anonymousCode` з нумератора; повторне замовлення (перезабір) успадковує код первинного.
+
+**Бланк:** `GET /orders/{id}/report[.pdf]` — за замовчуванням у рядку конфіденційного тесту «видається особисто» (коментар не друкується); `?includeConfidential=true` — значення, лише з правом `ConfidentialResultsRead`, аудит `CONFIDENTIAL_READ` (`channel: "report"`). Анонімний пацієнт на бланку, етикетці, у друку робочого списку й робочих звітах — завжди кодом, без дати народження й телефону.
+
+**403:** `?includeConfidential=true` без права; `GET /results/{orderTestId}/history` і `GET /results/{orderTestId}/attempts` для конфіденційного тесту без права.
+
+**Аудит перегляду** `CONFIDENTIAL_READ` (`entity = lab_order`) — лише для власника права, один запис на замовлення: `after = {channel: order | result | worklist | panic | result-history | result-attempts | report, tests[], orderTestIds[], anonymousCode, anonymousIdentity}`; відкриття картки анонімного замовлення без результатів — запис про перегляд даних пацієнта.
+
+**Портали й сповіщення:** кабінет пацієнта (`/portal/{patientId}/orders[/{id}]`) — конфіденційний тест `{value: "Результат конфіденційний — отримайте особисто", isConfidential: true, unit/referenceDisplay/flag: null, isAbnormal: false}`; анонімні замовлення не повертаються (список — без них, картка й `report.pdf` — 404); `/portal/{patientId}/history`, `/portal/{patientId}/trend/{testCode}` і внутрішні історія й тренд пацієнта конфіденційних тестів і анонімних замовлень не містять. Портали лікаря й клініки (`/partner/orders*`) — так само; `patientName` анонімного — код, `birthDate: null`, елемент списку має `isAnonymous`; `/partner/critical` конфіденційних тестів і анонімних замовлень не показує. Сповіщення «результат готовий» не створюється для анонімного замовлення і для замовлення лише з конфіденційними тестами (аудит `RESULT_PUBLISHED` містить `patientNotified`); прогресивна видача не повідомляє про конфіденційний тест.
+
+**Події МІС** `RESULT_READY` і `COMPLETED`: payload без значень результатів, з ознакою `confidential: true | false` (`hasConfidential` замовлення).
+
+Не змінювались (далі за ТЗ 28.7): пакет ЄСОЗ, send-out, `/panic-calls`, `/critical-alerts`; видача за кодом і PIN (FR-GAP-004.5) не реалізована.
+
+
+## 13. qc: розширений ВКЯ (ISO 15189) і зовнішня оцінка якості (гілка wave/qc, 24.11.2026)
+
+Міграція `W_qc`; таблиці `lab_qc_tea`, `lab_qc_event`, `lab_qc_calibrator_uncertainty`, `lab_qc_signature`, `lab_eqa_program`, `lab_eqa_analyte`, `lab_eqa_round`, `lab_eqa_sample`, `lab_eqa_result`, `lab_eqa_alternative`, `lab_comparability_study`, `lab_comparability_value`, `lab_method_validation`, `lab_qc_risk` (усі з `tenant_id` і RLS). Усі шляхи — під `/api/v1/lab`. Помилки — як у розд. 1; бізнес-коди: `EQA_CAPA_OPEN` (409, раунд із незакритою CAPA), `MV_CRITERIA_FAILED` (409, критерії верифікації не виконано).
+
+**Права (нові):** `lab.qc_tea_manage`, `lab.qc_rules_apply`, `lab.qc_lot_accept`, `lab.qc_event_manage`, `lab.qc_uncertainty_manage`, `lab.qc_sign`, `lab.eqa_manage`, `lab.eqa_result_enter`, `lab.eqa_evaluate`, `lab.comparability_manage`, `lab.method_validation_manage`, `lab.qc_risk_manage`.
+
+### 13.1. TEa, Sigma, правила (FR-QC-010…012, FR-QC-014)
+- `GET/POST /qc/tea`, `POST /qc/tea/import-reference` (довідник CLIA), `GET /qc/tea/effective?testCode&analyzerId` — допустима загальна похибка, версії з датою набуття чинності; джерело `CLIA | BIOVAR | MANUFACTURER | CUSTOM`.
+- `GET /qc/sigma?analyzerId&testCode&format=json|xlsx` — σ = (TEa% − |bias%|) / CV% на трійку (прилад, показник, рівень), клас, пропонований набір правил, точки діаграми рішень.
+- `POST /qc/materials/{id}/apply-rules` `{ rules[], reason }` — застосування до `activeRules[]` з аудитом; `POST /qc/sigma/capa` — запис CAPA для показника зі Sigma нижче порога (ідемпотентно за `(source, sourceRef)`).
+- Додаткові правила `2of3_2s, 3_1s, 7_T, 8_x, 12_x`, міжрівневі `2_2s_L`, `R_4s_L`; `violations[]` активного lockout; підписаний протокол розблокування.
+
+### 13.2. Невизначеність (FR-QC-013)
+`GET/POST /qc/calibrator-uncertainty`, `DELETE …/{id}`; `GET /qc/uncertainty?analyzerId&testCode` (u_Rw, u_cal, u_bias, U при k = 2); `POST /qc/uncertainty/reports`, `GET /qc/uncertainty/reports/{id}?format=json|pdf|xlsx`.
+
+### 13.3. Карти, події, лот (FR-QC-015, FR-QC-016, FR-TND-031)
+- `GET /qc/ewma?materialId&testCode&lambda&l`, `GET /qc/z-chart?analyzerId&testCode&days`, `GET /qc/cumulative`.
+- `GET /qc/range-chart?testCode&materialId&analyzerId&days&subgroupSize` — R (n = 2…10) або MR (n = 1), `d3`, `d4`, `rBar`, `ucl`, `lcl`, `points[]`.
+- `GET /qc/retrospective?analyzerId&testCode&from&to` — частоти правил, тренди, `lookBack[]` (вікно, кількість пацієнтських результатів, замовлення).
+- `GET/POST/PUT/DELETE /qc/risks` — реєстр ризиків методики (`probability`, `severity` 1…5, `score`, `level`).
+- `GET/POST /qc/events`, `DELETE /qc/events/{id}`; мітки на `GET /qc/levey-jennings` (`events[]`: калібрування, lockout, лот реагенту/контролю, ручні, події модулів-провайдерів `IQcChartEventProvider`).
+- `POST /qc/materials/{id}/lot-change`, `GET /qc/materials/{id}/lot-stats`, `POST /qc/materials/{id}/accept-targets` — зміна лоту з тимчасовими цілями та їх прийняття за паралельним періодом.
+
+### 13.4. Підписи (FR-GAP-042)
+`GET/POST /qc/signatures` — електронний підпис документа (тип, `documentId`): ПІБ, посада, час, SHA-256 вмісту; підписи ставляться протоколу lockout, звіту про невизначеність, висновку зіставності.
+
+### 13.5. ЗОЯ (FR-TL-001…007)
+- `GET/POST/PUT /eqa/programs`, аналіти й сертифікат; `GET /eqa/reminders` (прострочені й найближчі раунди).
+- `GET/POST /eqa/rounds`, `GET /eqa/rounds/{id}`, `PUT /eqa/results/{id}`, `POST /eqa/rounds/{id}/submit`, `POST /eqa/rounds/{id}/evaluation`, `POST /eqa/rounds/{id}/evaluation/import` (CSV звіту провайдера: `sampleCode;analyte;assigned;sigmaPt;peerMean;peerSd;participants;providerEvaluation`), `POST /eqa/rounds/{id}/close` (`justification`).
+- Коннектор: QC-зразки зі штрихкодом `EQA-{yy}-{00000}` потрапляють у результати раунду (`valueSource = CONNECTOR`).
+- Оцінка: z-score, SDI, % відхилення проти TEa; пріоритет оцінки провайдера; тренд (2 сумнівні поспіль або 2 з 3 з одного боку); незадовільний результат створює CAPA (`source = EQA`).
+- `GET/POST/PUT /eqa/alternatives` — альтернативна оцінка (критерій TEa/2); `GET /eqa/annual-report?year&format=json|xlsx|pdf`.
+- Зіставність: `GET/POST /qc/comparability`, `…/{id}/values`, `…/{id}/pull` (підтягування з ЛІС за штрихкодами), `…/{id}/conclude` (Бланд-Альтман, критерій TEa/2, Пассінг-Баблок).
+- Верифікація методик (FR-GAP-033): `GET/POST/PUT /qc/method-validations`, `GET …/status`, `POST …/{id}/complete` (409 `MV_CRITERIA_FAILED`).
+
+**Точка інтеграції з журналом ТО (equipmicro):** `QcEventService.RegisterAsync(...)` та інтерфейс `IQcChartEventProvider` — події обслуговування приладів додаються до міток карти без зміни контракту.
+## 13. Обладнання, склад, мікробіологія, ПЛР/ІФА (потік equipmicro; міграція EF `W_equipmicro`)
+
+Нові таблиці (RLS за організацією, `GRANT … TO lab_app`, власник `lab_migrator`): `lab_equipment_passport`, `lab_equipment_document`, `lab_equipment_event`, `lab_equipment_maintenance_plan`, `lab_equipment_downtime`, `lab_equipment_lookback`, `lab_result_attachment`, `lab_stock_item`, `lab_stock_level`, `lab_stock_movement`, `lab_stock_inventory`, `lab_stock_inventory_line`, `lab_purchase_request`, `lab_purchase_request_line`, `lab_cost_norm`, `lab_micro_code_map`, `lab_micro_expert_rule`, `lab_micro_infection_locus`, `lab_micro_instrument_profile`, `lab_assay_protocol`, `lab_plate_run`, `lab_plate_well`. Нові колонки: `lab_culture_order` (локалізація інфекції, `admission_at`, `specimen_taken_at`, `hospital_acquired*`), `lab_susceptibility_result` (`raw_interpretation`, `is_atu`, `applied_rule_code`, `rule_comment`, `hidden_on_report`, `rule_cancelled`), `lab_eucast_breakpoint` (ATU, ECOFF).
+
+Нові права (`ApplicationOperations`, `lab.<snake>`): `EquipmentManage` (ADMIN, DOCTOR), `EquipmentEventCreate` (+TECH), `EquipmentReturnOverride` (ADMIN, DOCTOR), `StockManage` (ADMIN, DOCTOR), `StockMovement` (+TECH), `MicrobiologySettings` (ADMIN, DOCTOR), `MicrobiologyWhonetExport` (ADMIN, DOCTOR), `MicrobiologyInstrumentImport` (+TECH), `PlateAssaySettings` (ADMIN, DOCTOR), `PlateAssayRun` (+TECH). Перегляд — `LabStaff`; складські й мікробіологічні маршрути — модулі `reagents` / `microbiology`.
+
+### 13.1. Обладнання `/equipment` (ТЗ 28.5, FR-GAP-032.1…6, FR-TL-017/018, FR-GAP-030)
+
+Статус приладу `AnalyzerServiceStatuses`: `ACTIVE | MAINTENANCE | REPAIR | RETIRED | WRITTEN_OFF` (WRITTEN_OFF виключений з маршрутизації; REPAIR — причина недоступності «ремонт»).
+
+| Метод і шлях | Призначення |
+|---|---|
+| `GET /equipment` | Список приладів: паспорт-скорочення, статус, технічний стан, бейдж ТО `maintenanceBadge` (`RED` прострочено, `YELLOW` не відмічено, `DUE` сьогодні, `NONE`) |
+| `GET /equipment/{analyzerId}` | Картка `{analyzer, passport, techState{state,code,message,at,reagentLevels}, documents, downtime, maintenance[], allowedStatuses[]}` |
+| `PUT /equipment/{analyzerId}/passport` | Паспорт (EquipmentManage): інвентарний/серійний №, виробник, модель, рік, постачальник, сервіс, введення, гарантія |
+| `POST /equipment/{analyzerId}/documents` `{kind, fileName, contentType, contentBase64, note}`; `GET`/`DELETE /equipment/documents/{id}` | Документи (до 10 МБ) |
+| `POST /equipment/{analyzerId}/status` `{to, reason?, justification?}` | Зміна статусу; відкриває/закриває простій, пише подію. Повернення в `ACTIVE` після `REPAIR`/`RETIRED` або події з впливом на результати потребує успішної останньої серії ВКЯ по кожному матеріалу й цілі після початку простою без активного lockout — інакше 409 `EQUIPMENT_QC_REQUIRED`; з `justification` і правом `EquipmentReturnOverride` дозволено. 409 `EQUIPMENT_STATUS_NOT_ALLOWED` — недозволений перехід |
+| `GET /equipment/{analyzerId}/return-check` | `{qcRequired, canReturn, since, levels[], missing[]}` |
+| `GET /equipment/{analyzerId}/qc-markers?from&to` | Мітки подій для карти Леві-Дженнінгса (сервісне/місячне ТО, калібрування, ремонт, інцидент, ПЗ, переміщення, повірка, повернення в роботу) — використовує потік `qc` |
+| `GET /equipment/downtime-report?from&to&analyzerId` | Простої за період у хвилинах і за статусами |
+| `GET /equipment/events?analyzerId&kind&from&to`, `GET /equipment/events/{id}` | Журнал і картка з історією змін (аудит) |
+| `POST /equipment/events` | Запис (EquipmentEventCreate); лише ручні типи `MAINT_DAILY/WEEKLY/MONTHLY/SERVICE`, `CALIBRATION`, `REPAIR`, `INCIDENT`, `SOFTWARE`, `RELOCATION`, `VERIFICATION`; `affectsResults=true` — автоматична НК (`source=EQUIPMENT`, ключ — id події, ідемпотентно) і список look-back |
+| `PUT /equipment/events/{id}` | Виправлення з `correctionReason` (обов'язково), `revision++`, тип/прилад не змінюються. `DELETE` — 405 `EQUIPMENT_EVENT_IMMUTABLE` |
+| `POST /equipment/events/{id}/sign` | Підпис запису |
+| `GET /equipment/events/{id}/lookback`; `POST /equipment/lookback/{itemId}/review` `{status: REVIEWED\|CORRECTED, note}` | Look-back: результати з приладу від останньої успішної ВКЯ (без неї — 7 діб) до події; `CORRECTED` потребує `note` |
+| `GET/POST/PUT/DELETE /equipment/maintenance-plans`, `GET /equipment/maintenance-status`, `POST /equipment/maintenance-plans/{id}/complete` | Регламенти ТО з чек-листом; виконання лише при повністю відміченому чек-листі |
+| `GET /results/{orderTestId}/attachments` | Графіки з приладу: `[{id, kind: IMAGE\|HISTOGRAM\|SCATTERGRAM, channel, dataUri\|series\|points}]` |
+| `GET /results/{orderTestId}/traceability` | Простежуваність (FR-GAP-030) `{reagentLots[], calibration, controls[], controlsOk}` — обчислюється за журналами на момент вимірювання, окремо не зберігається |
+
+Коннектор: `POST /connector/device-status` `{analyzerId, state: OK|WARNING|ERROR, code?, message?, reagentLevels?[{name, percent|remaining}], at?}` (подія `DEVICE_MESSAGE`, дедуплікація 10 хв); `POST /connector/result-attachments` `{analyzerId, barcode, testCode|analyzerCode, kind, channel, contentType, dataBase64 | series | points | hl7}`; HL7 OBX типу `ED` — зображення, `NA` — гістограма/скатерограма.
+
+Послуги приладу (FR-EQP): `PUT /analyzers/{id}/services` приймає `biomaterialTypeId` (`0` — очистити); `GET /analyzers/{id}/services` повертає `biomaterialTypeId`; `POST /analyzer-services/bulk` `{analyzerIds[], profileIds[], isEnabled, dryRun}` → `{dryRun, affected, analyzers, results[]}` (вимкнення переназначає чергу); `GET /analyzer-services/matrix?departmentId` — фільтр приладів за підрозділом.
+
+### 13.2. Склад і собівартість `/stock` (ТЗ 28.14, FR-REA-003, 005…008)
+
+`GET|POST|PUT /stock/items` (категорії `REAGENT|TUBE|TIP|CUVETTE|CONTROL|CALIBRATOR|PPE|OTHER`; `packPrice`, `packSize`, розрахункова `unitValue`); `PUT /stock/items/{id}/levels` `[{divisionId?, minQty, maxQty}]`; `GET /stock/balances`, `GET /stock/movements`; `POST /stock/receipts` (для REAGENT/CONTROL/CALIBRATOR обов'язкові лот і термін, інакше 400), `POST /stock/transfers`, `POST /stock/write-offs` (`reason: DEFECT|EXPIRED|OTHER`; 409 `STOCK_INSUFFICIENT`), `POST /stock/auto-consume {from,to,divisionId?}` (за нормами × (1+повтори), ідемпотентно); інвентаризація `GET|POST /stock/inventories` (409 `STOCK_INVENTORY_OPEN`), `PUT …/{id}/counts`, `POST …/{id}/post` (коригування `INVENTORY_ADJUST`, акт з розбіжностями); `GET /stock/alerts` (`BELOW_MIN`/`EMPTY`) — разом з `/reagents/alerts` формує бейдж пункту меню «Реагенти»; заявки `GET /stock/purchase-requests[/{id}]`, `PUT …/{id}/lines`, `POST …/{id}/send`, `GET …/{id}/export` (CSV) — чернетка `PR-{yy}-{00000}` будується автоматично до максимуму, кратно упаковці; `GET|PUT /stock/cost-norms[/{testCode}]`; `GET /stock/cost-report?from&to&testCode` → `{rows[{testCode, patientTests, rerunPct, materialsPerTest, qcSharePerTest, costPerTest, price, margin, marginPct, totalCost}], totalCost}`.
+
+### 13.3. Мікробіологія — розширення `/microbiology/*` (ТЗ 28.8, FR-MIC-009…013, FR-TND-019)
+
+- `PUT /microbiology/cultures/{id}/infection` `{infectionLocusCode?, infectionType?, admissionAt?, specimenTakenAt?, hospitalAcquired?, resetHospitalAcquired?}` — «внутрішньолікарняна» автоматично при > 48 год від госпіталізації, лікар може змінити вручну (автовизначення вимикається) або скинути; `GET|POST|PUT /microbiology/infection-loci`. Дата госпіталізації з МІС не передається — задається вручну.
+- Категорії: `S|I|R`, `ATU` (без автокатегорії), `WT|NWT` (ECOFF); у чутливості поля `rawInterpretation, isAtu, appliedRuleCode, ruleComment, hiddenOnReport, ruleCancelled, inferred`.
+- Експертні правила: `GET|POST|PUT|DELETE /microbiology/expert-rules`, `POST …/load-eucast-starter`, `POST /microbiology/isolates/{id}/apply-rules`, `POST /microbiology/susceptibility/{id}/cancel-rule {reason}` (409 `MICRO_RULE_NOT_APPLIED`). Дії `SET_R | SET_CATEGORY | ADD_COMMENT | HIDE`; `inferUntested` додає рядок `INFERRED`.
+- WHONET: `GET|POST|DELETE /microbiology/code-maps`, `GET /microbiology/whonet/preview?from&to`, `GET /microbiology/whonet/export` (UTF-8, TAB або `;`, псевдонім пацієнта HMAC-SHA256, ПІБ не вивантажується; незіставлені коди — у `unmapped` і заголовку `X-Whonet-Unmapped`).
+- Прилади: `GET|POST|PUT /microbiology/instrument-profiles` (`vendor: VITEK2|VITEK_MS|PHOENIX|MALDI_BIOTYPER|BACTALERT|GENERIC`, `dataKind: AST|ID|BLOOD_CULTURE`, `format: CSV|ASTM`, `columns`), `POST /microbiology/instrument-import {profileCode, content}`.
+- Статистика `GET /microbiology/statistics?from&to&departmentId&organismCode&firstIsolateOnly&minIsolates` → `{totals, pathogens[], susceptibility[{organism, antibiotics[{tested, s, i, r, susceptiblePct, …}]}], wards[], hospitalAcquired{cultures, sharePct, byOrganism[]}}` (FR-TND-019, бактеріологічна частина; патологічні результати й методики — потік `bench`).
+
+### 13.4. ПЛР та ІФА `/plate-assays` (ТЗ 28.21, FR-TL-031/032)
+
+### Генетика та вірусологія (FR-TL-033, wave tl)
+`GET /genetics-virology/catalog` — типовий каталог (підрозділи `VIROLOGY`/`GENETICS`, показники `GV_*`, панелі `GV_PANEL_*`, протоколи `GV_PCR_*`) з ознакою `exists`; `POST /genetics-virology/provision` (право `PlateAssaySettings`) — ідемпотентно створює відсутнє → `{sections, tests, panels, protocols}`; `POST /genetics-virology/interpret {quantity?, copiesPerIu?, loq?, detected?, controlsValid?, criticalLog10?}` → `{status: QUANTIFIED|DETECTED_BELOW_LOQ|DETECTED_NOT_QUANTIFIED|NOT_DETECTED|INVALID, result, interpretation, iu, log10, critical, requiresRetest}`; `POST /genetics-virology/consent-check {patientId, testCodes[]}` → `{required, geneticTests[], granted, allowed}`. Згода: `PUT /patients/{id}/consents` з `kind=GENETIC_TESTING`; `POST /orders` з показником категорії `GENETICS` без чинної згоди → `409 GENETIC_CONSENT_REQUIRED` (анонімні замовлення — без перевірки). Конфігурація: `Demo:SeedData` (типово `false`) — демо-дані створюються лише явно; `Lab:SeedDemoData` — застарілий псевдонім.
+
+`GET|POST|PUT /plate-assays/protocols` (`kind: PCR|ELISA`; PCR — `targets[{target, testCode, ctCutoff, slope?, intercept?, loq?, unit?}]`, `icTarget`, `icCtMin/Max`; ELISA — `testCode`, `cutoffFormula: NC_MEAN_PLUS|NC_MEAN_TIMES|CAL_MEAN_TIMES|FIXED`, `cutoffK`, `greyLow/greyHigh`, `ncMaxOd`, `pcMinOd`, `blankSubtract`); `POST /plate-assays/runs {protocolCode, fileName, content, layout?[{well, role: SAMPLE|NC|PC|CAL|BLANK, barcode}]}` — розрахунок серії; `GET /plate-assays/runs[/{id}]`; `POST /plate-assays/runs/{id}/apply` — перенесення валідних результатів через конвеєр результатів (`IsSystem`), повторно не дублює (409 `PLATE_RUN_INVALID` для невалідної серії). Інтерпретація лунки: `DETECTED | NOT_DETECTED | INVALID` (ПЛР), `POSITIVE | NEGATIVE | GREY_ZONE` (ІФА), `CONTROL_OK | CONTROL_FAIL`; `INVALID` і `GREY_ZONE` — `retestRequired`. ПЛР: «виявлено» при Ct ≤ порога, інакше «не виявлено» лише при Ct внутрішнього контролю в межах, кількість `10^((Ct−intercept)/slope)` (нижче LoQ — без числа). FR-TL-033 (генетика, вірусологія) модулем не проєктується до підтвердження попиту.
+## Потік bench: робоче місце лаборанта й лікаря
+
+Усі маршрути під `/api/v1/lab`. Права `lab.<snake>` (PermissionCatalog): `counting_template_manage`, `result_dictionary_manage`, `results_bulk_enter`, `result_interpretation_write`, `interpretation_template_manage`, `critical_value_manage`, `critical_value_approve`, `critical_escalation_manage`, `result_annul`.
+
+| Метод і шлях | Призначення |
+|---|---|
+| `GET /counting-templates?appliesTo=&includeInactive=` | Шаблони підрахунку (власні + вбудовані `LEUKO_FORMULA`, `LEUKEMIA_FORMULA`, `MYELOGRAM`, `RETIC_1000`) |
+| `POST/PUT/DELETE /counting-templates[/{id}]` | Керування власними шаблонами (клітини: `code,name,key,percentTestCode,absoluteTestCode,excludedFromTotal`; ціль 10–2000) |
+| `POST /counting-templates/{code}/replay` `{keys,target,layout}` | Повтор натискань: `cells[].count/percent`, `events` (`TICK,FIFTY,DONE,LOCKED,UNDO,UNKNOWN_KEY,FINISH`), `locked`, `total` |
+| `POST /differential-counts` `{orderId,orderTestId?,templateCode,target?,keys\|counts,morphology,comment}` | Зберегти завершений підрахунок: `{written,failed,notInOrder,warnings,repeat}`; 400 якщо сума ≠ ціль |
+| `GET /orders/{id}/differential-counts` | Історія підрахунків замовлення |
+| `GET/POST/PUT/DELETE /result-dictionary`, `GET /result-dictionary/lookup?testCode=&q=`, `PUT /result-dictionary/free-text/{testCode}` `{allow}` | Словник результатів (код → значення, `isAbnormal`) |
+| `POST /results/bulk` `{orderTestIds,numericValue\|stringValue,comment}` | Масове введення: `{requested,applied,appliedIds,failed}`; 400 для різних показників, 409 `BULK_CRITICAL_FORBIDDEN` |
+| `GET /results/scan?barcode=&testCodes=` | Потокове введення: `rows`, `firstEmptyOrderTestId`, `complete`; 404 `UNKNOWN_BARCODE`, 409 `NO_TESTS` |
+| `POST /results/{orderTestId}/annul` `{reason}` | Анулювання верифікованого результату (відкликання бланка, подія `RESULT_ANNULLED`); 409 `NOT_VERIFIED`/`NO_RESULT` |
+| `GET /orders/{id}/interpretations`, `PUT /orders/{id}/interpretation`, `PUT /results/{orderTestId}/interpretation` `{text,templateId}`, `GET /results/{orderTestId}/interpretation-suggestions` | Інтерпретації лікаря, версії, підказки шаблонів |
+| `GET/POST/PUT/DELETE /interpretation-templates` | Умовні шаблони (`flagCondition ANY\|H\|L\|A\|N\|C`, `valueFrom/To`, `secondTestCode`, `secondFlagCondition`) |
+| `GET/POST/PUT/DELETE /critical-values`, `POST /critical-values/{id}/approve`, `POST /critical-values/import-defaults` | Довідник критичних значень (затверджені діють, зміна меж скидає затвердження) |
+| `GET/PUT /critical-escalation-steps` | Ланцюг ескалації (до 5 ланок: `title,afterMinutes,employeeId,isActive`); `mode: CHAIN\|SINGLE` |
+| `GET /critical-alerts/report` | Звіт: `total,acknowledged,median/p90 хв,withinTargetPct,escalated,byLevel,byTest` |
+| `GET/PUT/DELETE /me/preferences[/{key}]` | Особисті налаштування користувача (ключ `^[a-z0-9._-]{1,64}$`, до 16 КБ; `GET /me/preferences?prefix=ui.` — список за префіксом). Налаштування інтерфейсу (FR-TND-011/012) — ключі `ui.*` зі значенням-рядком: `ui.locale` (`uk`|`en`), `ui.reportlang` (`uk`|`en`|`both`), `ui.theme` (`light`|`dark`|`contrast`), `ui.fontsize` (`small`|`medium`|`large`), `ui.density` (`compact`|`normal`|`comfortable`), `ui.startpage` (назва маршруту, `^[a-z0-9/_-]{1,64}$`); недопустиме значення → 400. Налаштування таблиць і вкладок (ТЗ розд. 33) перевіряються за схемою: `tbl.<маршрут>.<хеш колонок>` — `{ order: [назви колонок], hidden: [назви], widths: { назва: 30..1200 } }` (до 200 колонок, назви до 80 символів, інших полів немає); `mdi.tabs` — `{ tabs: [{ id, path, title }], active }` (до 20 вкладок; `path` — відносний шлях застосунку, що починається з «/», до 400 символів; чужі адреси `https://…`/`//…` відхиляються); `mdi.mode` — `replace`|`new`; порушення → 400. Інші ключі (збережені фільтри — `work.*`, `table.*`, `counter.*`) — довільний JSON. Експорт таблиці — `POST /export/table` (FR-TND-007): веб-клієнт передає лише видимі колонки в порядку екрана з українськими заголовками, рядки після фільтра й сортування, числові колонки — `type: "number"` |
+| `GET/PUT /analytics/tat/norms` | Нормативи етапів TAT (хвилини 1–1440 або `null`); `GET /analytics/tat` додає `tiles` і `norms` |
+
+Рядок `GET /worklist` містить `flagLabel/flagColor/flagIcon/flagBlink`, `statusLabel/statusColor/statusIcon`, `receivedAt`, `turnaroundHours`, `isOverdue`, `operatorComment`, `annulReason`; `GET /worklist?orderId=&testCode=&labSectionId=` для глибоких посилань. `PUT /results/{orderTestId}` для ручного числа поза фізіологічними межами без `comment` повертає 400 (поле `comment`). `DELETE /dictionaries/tests/{id}` для показника із залежностями повертає `deactivated:true` і `dependencyDetails`; зміна `resultType` показника з результатами потребує `confirmResultTypeChange:true` (409 `RESULT_TYPE_CHANGE_CONFIRM`). Міграція `W_bench`: таблиці `lab_counting_template`, `lab_differential_count`, `lab_result_dictionary_item`, `lab_result_interpretation`, `lab_interpretation_template`, `lab_critical_value`, `lab_critical_escalation_step`, `lab_user_preference`.
+
+Додатково (потік bench, тендер): `PUT /results/{orderTestId}/flag` `{flag,comment}` — ручна зміна референтного прапорця лікарем (FR-TND-028; 400 без коментаря, 409 `FLAG_UNCHANGED`); `GET /analytics/abnormal?from=&to=&groupBy=test|section|day|method` — статистика патологічних результатів (FR-TND-019).
+
+Додатково (FR-TND-026/027): `PUT /results/{orderTestId}` приймає `methodCode`+`methodReason` (причина обов'язкова, якщо методика відрізняється від автовизначеної; 400 якщо методики немає в довіднику `method-types`); `POST /results/{orderTestId}/rerun` приймає `methodCode` (потрібна `reason`); рядок робочого списку містить `methodCode`, `plannedMethodCode`, `groupCode`; `GET /results/{id}/attempts` і `/history` повертають `methodCode`; `GET /orders/{orderId}/test-groups` — групи показників зі статусом PENDING/IN_PROGRESS/RESULTED/VERIFIED і підпоказниками; довідник `tests` приймає `parentTestCode` (два рівні; 400 при порушенні); мапа параметрів приладу приймає `methodCode`.
+## 12.3. Потік «звіти» (24.11.2026): CAPA-дії, конфіденційність, видача, конструктор, документи, етикетки (ТЗ 28.6, 28.7, 28.11, 28.12, 28.15, 28.21а)
+
+Усі маршрути — `/api/v1/lab/…`. Право вказано в `ApplicationOperations` / `PermissionCatalog` (`lab.<snake>`); налаштування за замовчуванням — `db/seed/security.json`.
+
+### Коригувальні дії CAPA (FR-GAP-034.4…034.8)
+
+| Маршрут | Призначення | Право |
+|---|---|---|
+| `POST /nonconformities/{id}/actions` `{description, responsibleId?, dueDate?}` | Нова дія (номер `no` у запису) | `NonconformityUpdate` |
+| `PUT /nonconformities/{id}/actions/{actionId}` `{status?, description?, responsibleId?, dueDate?, comment?}` | `DONE` — відповідальний або керівник; `CANCELLED` — лише з `comment` (400), виконана дія незмінна (409) | відповідальний / `NonconformityUpdate` |
+| `POST/GET /nonconformities/{id}/actions/{actionId}/evidence` | Доказ виконання (multipart `file`), контрольна сума SHA-256 | як вище |
+| `GET /nonconformities/my-actions`, `GET /nonconformities/badge` | Мої відкриті дії; лічильники для меню | персонал |
+| `GET/PUT /nonconformities/settings` | `categories`, `processSteps`, `qualityManagerId` (відповідальний за якість) | LAB_ADMIN |
+| `POST /nonconformities/reminders/run` | Нагадування за день до строку, ідемпотентно `{queued}` | LAB_ADMIN |
+| `GET /nonconformities/review-report?from&to&format` | Звіт для аналізу керівництвом (`json`, `xlsx`, `pdf`, `docx`, `csv`) | LAB_ADMIN, LAB_DOCTOR |
+
+Помилки: 409 `CAPA_ACTIONS_OPEN` (перехід у `ACTION_TAKEN` при відкритих діях); 403 при закритті без права `NonconformityClose` / ролі відповідального за якість.
+
+### Конфіденційні дослідження та журнал доступу (FR-GAP-004.x, FR-GAP-005)
+
+`POST /confidential/issue {code, pin}` (HTML-бланк; 409 `PIN_INVALID`, `PIN_LOCKED`, `PIN_ALREADY_USED`, `NOT_READY`) — право `ConfidentialResultsIssue`; `POST /orders/{id}/anonymous-pin/reset {reason?}` — `ConfidentialResultsRead`, відповідь `{pin}` показується один раз; `GET /result-access-log?from&to&orderId&patientId&employeeId&action&confidentialOnly&format` — `ResultAccessLogRead`. Налаштування: `PUT /payers/{id}` (`allowConfidentialPortal`), `PUT /settings/lab` (`confidentialPatientNotice`), довідник показників (`isConfidential`, `confidentialExternalAllowed`).
+
+### Формати та журнал друку (FR-TND-008, FR-TND-029)
+
+`GET /orders/{id}/report/file?format=pdf|html|docx|rtf|odt|ods|xlsx|csv|dbf|jpeg|png|xls|doc&variant&lang&codePage=866|1251` — бланк у вибраному форматі (`ReportFormats`); `xls` — справжня книга Excel 97–2003 (NPOI), `doc` — RTF-вміст у файлі `.doc` (Word відкриває за вмістом; бінарний Word-формат не створюється; FR-TND-041, ТЗ розд. 34); усі звітні маршрути (`/reports/{type}`, `/work/…`, `/report-designer/reports/{id}/run`, `/nonconformities/review-report`, `/result-access-log`) приймають той самий параметр `format` і `codePage`. `GET /orders/{id}/print-log` → `{items:[{at, employee, channel, action, version, comment}]}`.
+
+### Пакетна видача й автовідправка (FR-GAP-070.1…070.3, FR-TND-018/030)
+
+| Маршрут | Призначення | Право |
+|---|---|---|
+| `GET /report-batch/candidates?from&to&departmentId&doctorId&payerId&state=all|notPrinted|notSent&take` | Готові бланки `{total, items}` | `ReportBatchIssue` |
+| `POST /report-batch/print {orderIds? | filter?, format=pdf|zip, titlePage?, title?, includeConfidential?}` | Один PDF із титульним аркушем або ZIP; заголовки `X-Printed`, `X-Skipped`, `X-Batch-Id`; 400 без `orderIds` і `filter`; 409 `BATCH_TOO_LARGE` (>300), `NOTHING_TO_PRINT` | `ReportBatchIssue` |
+| `GET /report-deliveries?orderId&channel&status&from&to&take` | Журнал доставки | `ReportBatchIssue` |
+| `GET/POST/PUT/DELETE /report-delivery-settings` `{targetType: CLIENT|DOCTOR, targetId, channel: PORTAL|EMAIL_LINK|EMAIL_ZIP|WEBHOOK, mode: EACH|EVERY_N_HOURS|AT_TIME, everyHours?, atTime?, format: SEPARATE|COMBINED, email?, webhookUrl?, isActive?}` | Одне налаштування на одержувача (409 при повторі) | `ReportDeliverySettings` |
+| `POST /report-deliveries/run` → `{processed}` | Позачерговий прохід (фоновий процес `ReportsWaveWorker` робить те саме) | `ReportDeliverySettings` |
+| `POST /report-handover-acts {orderIds, payerId?, recipientName}`, `GET /report-handover-acts`, `GET /report-handover-acts/{id}/pdf` | Акт передачі `АП-РРРРММ-NNNN` | `ReportBatchIssue` |
+
+Статуси доставки: `SENT`, `FAILED` (до 3 спроб), `SKIPPED`, `NOT_CONFIGURED` (поштову скриньку лабораторії не налаштовано), `QUEUED`, `PRINTED`.
+
+### Конструктор звітів і розклад (FR-TL-019, FR-RPT-014, FR-TND-018)
+
+`GET /report-designer/datasets` → набори `orders|tests|samples|qc|finance` із полями; `GET/POST/PUT/DELETE /report-designer/reports` `{name, dataset, roles?, definition:{columns, groupBy, aggregates:[{field, fn: count|sum|avg|median|min|max, as}], filters:[{field, op, value}], sort}}` — право `ReportDesigner` (перегляд — власник, ролі зі списку `roles`, адміністратор); `GET|POST /report-designer/reports/{id}/run?from&to&format` (POST приймає додаткові `filters`). `GET/POST/PUT/DELETE /report-schedules` `{name, reportType (каталожний або custom:{id}), params{periodDays|previousMonth}, frequency: DAILY|WEEKLY|MONTHLY, atTime, dayOfWeek?, dayOfMonth?, emails, format}`, `POST /report-schedules/{id}/run` → `{status, error, rows}`, `GET /report-schedules/{id}/preview?format` — право `ReportSchedules`.
+
+### Шаблони бланків, етикетки, документи (FR-TL-020, FR-TL-021, FR-TND-009)
+
+`GET /report-templates/{id}/history`; зміна чи видалення версії, що використана у виданих бланках, — 409 `TEMPLATE_IN_USE`. `GET /label-templates/fields`; `GET/POST/PUT/DELETE /label-templates` `{name, widthMm, heightMm, dpi, printerLanguage: ZPL|EPL|null, fields:[{field, x, y, fontSize, bold, barcodeType, barcodeHeight, text}], divisionId?, printerName?, isDefault?}` (право `LabelTemplates`), `GET /label-templates/{id}/preview.pdf`, `POST /label-templates/preview.pdf|preview.code`. `GET /documents?category`, `POST /documents` (multipart: `name`, `kind` DOCX|RTF|XLSX, `category`, `roles`, або `file`), `GET /documents/{id}/editor?version`, `PUT /documents/{id}` `{html | sheets, baseVersion, comment}` (409 `DOCUMENT_VERSION_CONFLICT`), `GET /documents/{id}/versions`, `POST /documents/{id}/versions/{n}/restore`, `GET /documents/{id}/file?version&format`, `DELETE /documents/{id}` — запис потребує `DocumentsEdit`. FR-TND-041: `POST /documents` приймає також `.doc` (Word 97–2003: текст і таблиці; RTF чи DOCX під розширенням `.doc` теж) і `.xls` (усі аркуші, значення клітинок) — вони перетворюються на DOCX/XLSX (відповідь містить `importedFrom`, `converted`; версія 1 має коментар «Імпортовано з …»); пошкоджений, зашифрований паролем або чужий за вмістом файл — 400. `GET /documents/{id}/file?format=` для XLSX: `xlsx|xls`; для DOCX: `docx|doc|rtf`; для RTF: `rtf|doc|docx` (інакше 400); `.xls` — справжній Excel 97–2003 (до 65 536 рядків і 256 стовпців, інакше 409), `.doc` — RTF-вміст.
+
+### Форми зовнішньої звітності МОЗ і розріз за контрагентом (FR-TND-019, ТЗ розд. 34)
+
+У каталозі `GET /reports` з'явилися типи `moh-volume` (МОЗ-Л1: обсяги за підрозділами та групами показників), `moh-period` (МОЗ-Л2: помісячно за підрозділами), `moh-payer` (МОЗ-Л3: зведення за контрагентом). Маршрут `GET /reports/{type}?from&to&source&department&format=json|xlsx|xls|csv|docx|doc|pdf|dbf…` (право `WorkReportsRead`, права на звіти — як у решти каталогу); рядки мають нумерацію `nr` і підсумковий рядок `totalRow`. Звіти можна ставити в розклад (`report-schedules`, `reportType` = тип каталогу). `GET /analytics/abnormal?groupBy=payer` — статистика патологічних результатів за контрагентом (платником) направлення; ключ «Без контрагента (пацієнти)» — направлення без платника.
+
+### Друковані форми з єдиною шапкою (FR-PRN-005)
+
+`GET /qc/lockouts/{id}/protocol`, `GET /logistics/manifests/{id}/print`, акт утилізації біобанку та бланк мікробіології використовують `PrintedForms.Header` (атрибут `data-form-header="lab"`).
+## 13. Реєстрація, преаналітика, простій, офлайн-пункт, штативи (хвиля prean, R2)
+
+Усі шляхи — під `/api/v1/lab/`. Нові таблиці (міграція `W_prean`, усі з `tenant_id` і RLS): `lab_collection_point_profile`, `lab_order_consent`, `lab_order_referral`, `lab_courier_scan`, `lab_reserve_barcode_range`, `lab_downtime_incident`, `lab_manipulation`, `lab_order_manipulation`, `lab_work_rack`, `lab_work_rack_position`, `lab_offline_sync`. Нові колонки: `lab_biomaterial_type` (collection_site, min_volume_ml, patient_preparation), `lab_tube_type` (manufacturer, catalog_number, min_volume_ml, pediatric_alternative_id, photo_url), `lab_order_sample` (collection_point_id, patient_id_method, is_cold_chain_violated, thaw_cycles, is_reserve_barcode), `lab_order` (is_backdated, backdated_reason), `lab_order_test` (planned_ready_at), `lab_test_definition` (execution_weekdays, turnaround_hours), `lab_courier_checkpoint` (latitude, longitude), `lab_settings` (require_two_patient_identifiers, duplicate_order_window_hours, require_transfer_consent).
+
+### 13.1. Пункти забору, ідентифікація, дозамовлення, дублікати (FR-PRE-001…003, FR-GAP-002/054/055, FR-REG-004/010/033)
+
+| Метод і шлях | Призначення |
+|---|---|
+| `GET collection-points`, `GET/PUT collection-points/{id}` | профіль пункту: адреса, графік, медсестра, маршрут кур'єра, типовий набір тари (право `CollectionPointEdit`) |
+| `POST samples/{barcode}/collect` | чек-лист `{idMethod: NAME_DOB\|NAME_DOCUMENT, birthDate, documentType, documentNumber}`; невідповідність дати народження — 409 `PATIENT_ID_MISMATCH`; `collectionPointId` |
+| `POST orders/duplicate-check` | `{patientId, testIds, profileIds, windowHours}` → список дублікатів (`testCode`, `orderNumber`); при створенні замовлення — `duplicateWarnings` (не блокує) |
+| `POST orders/{id}/tests` | дозамовлення: перевірка стабільності біоматеріалу й залишку об'єму, `warnings`, аудит `ADD_ON` |
+| `GET dictionaries/order-matrix?patientId=` | матриця призначень із `patientContext` (останні замовлення й коди) |
+| `GET orders?cito=true` | фільтр CITO; SLA CITO = 45 хв (`slaMinutes` у `/analytics/tat`) |
+
+`SampleDto.sampleWarnings` — порушення холодового ланцюга, гемоліз, ліпемія, жовтяниця, згусток, малий об'єм, кількість циклів дефростації.
+
+### 13.2. Згоди, групове е-направлення (FR-REF-003/005)
+
+`GET/POST orders/{id}/consents`, `POST orders/{id}/consents/{cid}/revoke` (право `OrderConsentManage`); `recipientKind` = CLINIC \| INSURER \| EXTERNAL_LAB. Без чинної згоди (за налаштуванням `requireTransferConsent`) передача блокується кодом 409 `CONSENT_REQUIRED` (портал клініки, зовнішня лабораторія, рахунок страховій). `POST orders` приймає `additionalEhealthReferralNumbers`; `GET orders/{id}/referral-group` — склад групи.
+
+### 13.3. PWA кур'єра (FR-GAP-071)
+
+`POST courier/scans {deviceId, events:[{clientEventId, code, action: PICKUP\|STOP\|ARRIVAL, latitude, longitude, temperature, scannedAt}]}` → `{accepted, duplicates, rejected, results[]}`. Подія ідемпотентна за `clientEventId`; відхилена подія теж записується. `GET courier/scans`. Код — номер маніфесту, штрихкод контейнера або пробірки. Право `CourierSync`.
+
+### 13.4. Біобанк і мікробіологія (FR-BIO-004/005, FR-SMP-027)
+
+`GET biobank/cells/{id}/passport`; у `GET biobank/racks/{id}/cells` кожна комірка має `color` (сірий порожня, чорний прострочена, помаранчевий < 30 діб, червоний сироватка, синій ЕДТА, зелений плазма, жовтий сеча). Видача (`retrieve`) збільшує `thawCycles`. У DTO мікробіології — `primarySampleId`/`primaryBarcode`, у ізолята — `cultureId`.
+
+### 13.5. Простій (FR-TL-022…024) і офлайн-пункт (FR-TND-006)
+
+| Метод і шлях | Призначення |
+|---|---|
+| `GET downtime`, `GET downtime/forms/{referral\|registration-journal\|results-journal}` | СОП із реєстру й порожні паперові форми (HTML) |
+| `GET/POST downtime/reserve-ranges`, `POST .../{id}/close`, `GET .../{id}/labels` | резервні діапазони штрихкодів пункту (право `ReserveBarcodeIssue`), наклейки Code128 |
+| `POST orders` з `backdated: {collectedAt, reserveBarcodes[], reason}` | реєстрація заднім числом (право `DowntimeBackdatedEntry`); `isBackdated=true`; повторний штрихкод — 409 `BARCODE_IN_USE` |
+| `GET/POST downtime/incidents`, `PUT .../{id}`, `GET .../{id}/reconciliation`, `POST .../{id}/reconcile` | екран «Після простою»; звірка створює CAPA (джерело «ІТ») |
+| `POST downtime/offline-sync {deviceId, items:[{clientId, order}]}` | пакет офлайн-реєстрацій. Відповідь `{accepted, duplicates, conflicts, rejected, results[{clientId, result: OK\|DUPLICATE\|CONFLICT\|REJECTED, conflictCode, orderId}]}`; ідемпотентно за `clientId` |
+| `GET downtime/offline-sync?status=&unresolvedOnly=`, `GET .../{id}`, `GET .../summary` | журнал синхронізації й екран звірки |
+| `POST downtime/offline-sync/{id}/resolve {action: RETRY\|DISMISS, order, note}` | повтор виправленої реєстрації або закриття конфлікту з поясненням (право `OfflineSyncManage`) |
+
+Типи конфліктів `conflictCode`: `REFERRAL_USED`, `BARCODE_IN_USE`, `PATIENT_ID_MISMATCH`, `OTHER`.
+
+### 13.6. Планова дата готовності, маніпуляції, повідомлення про відбракування, штативи (FR-TND-022…025)
+
+- `OrderTestDto.plannedReadyAt` — планова дата готовності кожної послуги. CITO — реєстрація + 45 хв; інакше перший дозволений день виконання (`execution_weekdays`, виробничий календар) плюс `ceil(turnaround_hours / 24) − 1` діб, 17:00 за Києвом; для send-out додається строк зовнішньої лабораторії. Перераховується при повторному виконанні (`rerun`) і зміні маршруту (send-out).
+- `GET/POST manipulations`, `PUT manipulations/{id}` (право `ManipulationEdit`): `{code, name, biomaterialTypeId, tubeTypeId, price, serviceCode, isActive}`. Під час реєстрації для кожної проби обирається найточніша маніпуляція (біоматеріал + тара); одна на замовлення. `OrderDto.manipulations` — для листа забору; рядки «Маніпуляція: …» у нарахуваннях рахунку.
+- `POST samples/{barcode}/reject`: відповідь містить `notified` — кількість створених повідомлень `SAMPLE_REJECTED`/`RECOLLECTION_REQUIRED` (пацієнт SMS/e-mail/Viber, лікар-направник). Для конфіденційних і анонімних замовлень повідомлення не створюються.
+- Робочі штативи: `GET/POST work-racks`, `PUT work-racks/{id}`, `GET work-racks/{id}`, `GET work-racks/{id}/map` (HTML), `POST work-racks/{id}/place {barcode, position?}` (без `position` — наступна вільна; 409 `RACK_POSITION_TAKEN`, `RACK_FULL`, `SAMPLE_ALREADY_IN_RACK`), `GET work-racks/lookup?rackId=&position=` або `?barcode=`, `POST work-racks/{id}/release?barcode=\|position=` (без параметрів — увесь штатив). Право `WorkRackManage`.
+
+### 13.7. SignalR-табло черги (FR-QUE-006)
+
+Хаб `/hubs/queue-board`; після кожної зміни талона сервер розсилає подію `boardChanged` (`{reason, roomId, at}`) групі організації; клієнт повертається до опитування 3 с, якщо з'єднання недоступне.
+
+### 13.8. PWA, сповіщення клініці, довідник показників (FR-TND-006, FR-GAP-071, FR-REF-004, FR-TND-022)
+
+- `GET /pwa-sw.js` — service worker (кеш оболонки застосунку; `/api/` і `/hubs/` не кешуються), `GET /pwa.webmanifest` — маніфест. Реєструються зі сторінок «Простій ЛІС» і «Сканування кур'єра».
+- Критичний результат у замовленні з платником `kind=CLINIC`: у чергу сповіщень (`lab_patient_notification`, `recipient_type=CLINIC`, `recipient_employee_id` = id платника) ставляться e-mail і SMS за контактами платника; текст без значень результатів; ключ ідемпотентності `crit:{resultId}:clinic:{канал}`.
+- `PUT dictionaries/tests/{id}`: `executionWeekdays` («1,3,5», 1 = пн), `turnaroundHours` (1–8760); помилка — 400 з полем.
+## 13. Хвиля dict: знижки, ліміти, кошик, експорт/імпорт, користувацькі поля, політика зберігання (`/api/v1/lab`; 24.11.2026)
+
+| Метод і шлях | Права | Призначення |
+|---|---|---|
+| `GET/POST/PUT/DELETE discounts[/{id}]` | DiscountManage | Довідник знижок (соціальні, акції, промокоди; строк і ліміт використань) |
+| `POST/DELETE orders/{id}/discount` | OrderDiscountApply / OrderDiscountManual | Застосувати знижку (ручна — з причиною) або зняти; аудит `ORDER_DISCOUNT` |
+| `GET payers/{id}/credit` | читання | Кредитний ліміт і заборгованість; створення замовлення понад ліміт у режимі блокування — 409 `CREDIT_LIMIT_EXCEEDED`, `PayerCreditOverride` дозволяє з причиною |
+| `GET payers?kind=&managerId=&mine=` | читання | Список контрагентів із менеджером і `agentRewardPct` |
+| `GET payers/{id}/statistics` | читання | Статистика контрагента: направлення, дослідження, суми, борг, TAT, відмови, агентська винагорода |
+| `GET/POST/PUT/DELETE biobank/retention-policies[/{id}]` | RetentionPolicyManage | Політики зберігання: підрозділ/біоматеріал → доби, температура |
+| `GET biobank/disposal-due?date=&sectionId=` | читання | Список «до утилізації» |
+| `POST/GET biobank/disposal-acts[/{id}[/html]]` | SampleDisposalAct | Акт утилізації (`АУ-yymm-#####`), списання комірок, друк |
+| `GET performer-acts/{performerId}[/html]; GET partner-settlements` | читання | Акт виконавця й взаєморозрахунки з партнерами |
+| `GET finance/reports/margin?includeReagents=` | читання | Маржа з собівартістю реагентів |
+| `GET admin/recycle-bin[/kinds]; POST admin/recycle-bin/{entity}/{id}/restore; DELETE admin/recycle-bin/{entity}/{id}` | RecycleBinManage / RecycleBinPurge | Кошик, відновлення (аудит `RESTORE`), остаточне видалення (`PURGE`) |
+| `POST export/table; GET orders/export; GET dictionaries/{name}/export?format=xlsx` | читання | Експорт у XLSX/CSV |
+| `POST import/preview; POST import/run?entity=&dryRun=` | DataImportWizard | Майстер імпорту: `entity` = `dictionary:<name>`, `payers`, `orders`, `results` |
+| `GET settings/numerators/overview|preview; GET/PUT settings/status-colors; GET settings/form-defaults` | LabSettingsUpdate | Нумератори, кольори статусів, значення за замовчуванням |
+| `custom-dictionaries[/{id}[/items[/{itemId}]]]; custom-fields[/{id}]` | CustomFieldsManage | Користувацькі довідники й поля |
+| `GET/PUT custom-fields/{entity}/{entityId}/values; GET custom-fields/{entity}/search|summary` | CustomFieldValueEdit | Значення полів, фільтр і групування |
+| `POST interventions/sync` | адмін | Синхронізація інтервенцій з каталогу послуг МІС |
+| `GET portal/{patientId}/trend/{testCode}/view` | портал | Тренд для графіка: точки, референс, межі |
+## 13. Інфраструктура: моніторинг, резервні копії, майстер першого запуску, філії (хвиля infra, 24.11.2026)
+
+Нові права (лише LAB_ADMIN): `lab.monitoring_read`, `lab.monitoring_manage`, `lab.patient_data_export`, `lab.first_run_setup`.
+
+### 13.1. Моніторинг `/monitoring/*` (FR-GAP-074) і метрики
+
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/monitoring/status` | `{gateway{…, connectors[], analyzers[]}, backup{configured, lastBackupAt, lastBackupFile, lastBackupSizeBytes, lastVerifyAt, lastVerifyOk, lastVerifyError, verifiedTables, verifiedRows, backupAgeHours, level(OK/PROBLEM/NOT_CONFIGURED), message}, openAlerts[{kind,count}], thresholds, metricsEnabled}` (право `monitoring_read`) |
+| GET | `/monitoring/alerts?open=` | сповіщення адміністратору: `{id, kind, kindLabel, severity(WARNING/CRITICAL), objectId, objectName, message, value, raisedAt, lastSeenAt, resolvedAt, isOpen, acknowledgedAt, acknowledgedById, notifyStatus(SENT/FAILED/NOT_CONFIGURED), notifiedAt, notifyError}` |
+| POST | `/monitoring/alerts/{id}/ack` | позначити побаченим (право `monitoring_manage`); закривається сповіщення лише коли зникає умова |
+| POST | `/monitoring/check` | перевірити умови зараз → `{raised, resolved, open, checkedAt}` |
+| GET | `/metrics` (поза `/api`) | Prometheus text 0.0.4; `Authorization: Bearer <Monitoring:MetricsToken>` або `?token=`; без налаштованого токена — 404, хибний — 401 |
+
+Види сповіщень: `CONNECTOR_OFFLINE`, `BUFFER_OVERFLOW` (поріг `Monitoring:BufferThreshold`, 100), `ANALYZER_STOPPED` (`AnalyzerStoppedMinutes`, 15), `BACKUP_STALE` (`BackupMaxAgeHours`, 26), `BACKUP_VERIFY_FAILED` (`VerifyMaxAgeDays`, 8). Лист — на `Monitoring:AlertEmails` або e-mail з реквізитів; фонова перевірка раз на `CheckIntervalSec` (60) по всіх організаціях. Стан резервних копій читається з `Monitoring:BackupStatusDir` (`backup_last.json`, `verify_last.json`, які пишуть `tools/deploy/pg-backup.sh` і `pg-backup-verify.sh`).
+
+Метрики (мітка `tenant` у метрик організації): `medlink_lis_up`, `medlink_lis_uptime_seconds`, `medlink_lis_process_working_set_bytes`, `medlink_lis_http_requests_total{method,status}`, `medlink_lis_http_request_duration_seconds_sum/_count`, `medlink_lis_db_up`, `medlink_lis_backup_last_success_timestamp_seconds`, `medlink_lis_backup_age_hours`, `medlink_lis_backup_verify_ok`, `medlink_lis_analyzers_active`, `medlink_lis_analyzers_online`, `medlink_lis_analyzer_online{analyzer_id,analyzer}`, `medlink_lis_connector_online{connector_id,connector,status}`, `medlink_lis_connector_heartbeat_age_seconds`, `medlink_lis_connector_buffered_items`, `medlink_lis_monitoring_alerts_open`.
+
+### 13.2. Майстер першого запуску `/setup/first-run` (FR-ADM-007, FR-TEN-004)
+
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/setup/first-run` | `{isFirstRun, isEmpty, completed, total, steps[{code(requisites/dictionaries/first-order), title, hint, done, route}], counts{biomaterials,sections,tests,profiles,orders}}` (право `first_run_setup`) |
+| POST | `/setup/first-run/dictionaries` | копіює системний шаблон довідників у поточну організацію лише в порожні групи → `{copied{…}, skipped[], status}`; ключі нові (цілі — з послідовності `lab_dictionary_int_id_seq`, GUID — нові); повторний виклик безпечний |
+
+### 13.3. Вивантаження даних пацієнта (FR-GAP-073)
+
+`GET /patients/{id}/export` (право `patient_data_export`) → `{exportedAt, format: "medlink-lis-patient-export/1", patient, identifiers, consents, orders, samples, orderTests, results, resultHistory, notifications, insurances, counts}`; заголовок `Content-Disposition: attachment`; запис аудиту `PATIENT_EXPORT`; чужої організації пацієнт → 404.
+
+### 13.4. Зведення по філіях (FR-GAP-075)
+
+`GET /analytics/branches?from=&to=` (право `ReportsRead`) → `{from, to, rows[{divisionId, name, code, orders, tests, resulted, released, cito, revenue}], totals}`; філії — відділення (`tn_division`) поточної організації, без замовлень — з нулями.
+
+### 13.5. Інші зміни контракту
+
+- `POST/PUT /dictionaries/tests`: `labSectionId` обов'язковий (400 з полем `labSectionId`; при редагуванні очистити не можна) — FR-SEC-002.
+- Коннектор: перед ACK приладу повідомлення пишеться в `inbound_journal` буфера; `measuredAt` у пакетах — завжди UTC (`…Z`) — FR-CON-001, FR-CON-006.
+## 13. Платформа: обслуговування БД, оновлення, облік, підтримка, десктопний клієнт (потік tndplat; FR-TND-002, 005, 021, 036, 038)
+
+Усі маршрути — під `/api/v1/lab`; помилки у форматі розд. 3. Автентифікація як в інших розділах, крім `desktop-client` (анонімний).
+
+### 13.1. Обслуговування БД `/system/db/*` (право `lab.db_maintenance_manage`, LAB_ADMIN)
+
+| Метод і шлях | Призначення |
+|---|---|
+| `GET /system/db/overview` | остання копія, розклад (`scheduleHours`, `retention`), кількість рядків аудиту й архіву, чи доступний VACUUM (`vacuumAvailable`) |
+| `GET /system/db/backups` | `{items:[{id, createdAt, kind: MANUAL\|SCHEDULED\|PRE_UPDATE, fileName, sizeBytes, tableCount, rowCount, sha256, status: OK\|FAILED, error, verifyStatus, verifyMessage, verifiedAt, note}]}` |
+| `POST /system/db/backups` | тіло `{note?}`; створює zip (`manifest.json` + CSV по таблицях організації); 200 із записом копії |
+| `GET /system/db/backups/{id}/download` | файл копії |
+| `POST /system/db/backups/{id}/verify` | перевірка суми й відновлення в тимчасові таблиці: `{ok, tables, rows, problems[]}`; бойові дані не змінюються |
+| `DELETE /system/db/backups/{id}` | 204; видаляє файл і запис |
+| `POST /system/db/integrity` | `{ok, checkedForeignKeys, checkedAt, issues:[{severity, message}]}`: недійсні індекси, неперевірені обмеження, рядки без батьківського запису, відсутні файли копій |
+| `GET /system/db/table-sizes` | `{databaseBytes, schemaBytes, items:[{table, totalBytes, dataBytes, estimatedRows}]}` |
+| `POST /system/db/vacuum` | тіло `{mode: ANALYZE\|VACUUM_ANALYZE}`; 400 при іншому режимі; `{tables, seconds, mode}` |
+| `POST /system/db/archive` | тіло `{years}` (1…50); переносить записи аудиту старші за N років у `lab_audit_log_archive`: `{moved, archiveTotal}` |
+
+### 13.2. Версія й оновлення (право `lab.system_update_manage`, LAB_ADMIN)
+
+| Метод і шлях | Призначення |
+|---|---|
+| `GET /system/version` | `{version, buildDate, dotnet, database, appliedMigrations, pendingMigrations[], changes:[{version,date,items[]}], pendingUpdate, feedConfigured, packageDir}` |
+| `POST /system/updates/check` | шукає пакети в каталозі й (за `Lab:Updates:FeedUrl`) на сервері оновлень: `{available:[{version, name, source: LOCAL\|FEED, releaseDate, minVersion, changes[], sha256, downloaded}], feedError}`; пише запис CHECK |
+| `POST /system/updates/install` | тіло `{packageName}` або `{version}` (з сервера оновлень; завантаження з перевіркою SHA-256, 409 при розбіжності); створює копію `PRE_UPDATE`, готує `pending/apply.json`; застосовує скрипт `apply-update` на сервері |
+| `POST /system/updates/cancel` | скасовує підготовлене оновлення |
+| `GET /system/updates?kind=&page=&pageSize=` | журнал: `CHECK`, `STAGED`, `APPLIED`, `FAILED`; для `APPLIED` — `migrations` і `dataPreserved` (порівняння кількості шаблонів, тестів, приладів, замовлень до й після) |
+
+### 13.3. Ліцензування й облік (`GET /system/licensing`, лише адміністратор)
+
+`{policy, warnings[], usage:{concurrentNow, sessionWindowMinutes, peakToday, peak30Days, registeredUsers, activeAnalyzers, connectors}, contract:{maxUsers, maxConnections, maxAnalyzers, holder, validTo, technicalLimits:false}, daily:[{day, peakConcurrent, distinctUsers, requests}]}`. Сеанс визначається заголовком `X-Session-Id` (веб-клієнт ставить його сам), інакше співробітником. Договірні значення (`Lab:License:*`) лише інформують; запити ніколи не відхиляються.
+
+### 13.4. Звернення до підтримки `/support/*` (читання й створення — будь-який співробітник; зміна стану — право `lab.support_manage`)
+
+| Метод і шлях | Призначення |
+|---|---|
+| `GET /support/info` | регламент (`plannedWorkdays: 5`, `urgentHours: 2`), канали з `Lab:Support:*`, версія ЛІС |
+| `POST /support/requests` | тіло `{subject (3–300), description (10–4000), severity: PLANNED\|URGENT, phone?, contactEmail?, browser?, recentErrors?, page?}`; 201; номер `SUP-{yy}-{00000}`, `responseDueAt` (2 год або 5 робочих днів), лист на `Lab:Support:Email`; `deliveryStatus`: `SENT`, `FAILED` (звернення збережено), `NOT_CONFIGURED` |
+| `GET /support/requests?status=` | автор бачить свої, адміністратор — усі |
+| `GET /support/requests/{id}` | картка (чуже — 404 для не-адміністратора) |
+| `PUT /support/requests/{id}/status` | тіло `{status: NEW\|IN_PROGRESS\|RESOLVED\|CLOSED, note?}` |
+
+### 13.5. Десктопний клієнт `/desktop-client/*` (анонімно)
+
+`GET /desktop-client/manifest` — `{version, file, sha256, url, releaseDate, notes, sizeBytes}` за `client.json` у каталозі `{PackageDir}/desktop/` (404, якщо оновлення клієнта на сервері немає; сума обчислюється, якщо її не вказано); `GET /desktop-client/download/{file}` — інсталятор (400 для небезпечного імені, 404 якщо файла немає). Оболонка перевіряє маніфест при запуску й пропонує оновлення.
+
+### 13.6. Міграція й права
+
+Міграція `W_tndplat`: `lab_db_backup`, `lab_audit_log_archive`, `lab_system_update`, `lab_support_request`, `lab_usage_daily` (усі з `tenant_id`, RLS). Права: `DbMaintenanceManage`, `SystemUpdateManage`, `SupportManage`.
+## 13. Коннектор: драйвер БД, сканер, початок аналітики, оновлення (потік tndconn; FR-TND-032…035)
+
+**Налаштування аналізатора** (`POST/PUT /analyzers`, відповідь `GET /analyzers/{id}`, `GET /connector/config`): `connectionMode` тепер `TCP | COM | FILE | DB`.
+- `dbPoll` (режим `DB`): `{provider: odbc|sqlite|npgsql, connectionString, pollSec ≥ 2, resultsQuery, columns{}, markReadSql?, tasksInsertSql?, batchSize}`. Валідація: рядок підключення й запит обов'язкові. У відповідях для UI пароль (`Pwd=`/`Password=`) маскується як `***`; при збереженні маска замінюється збереженим паролем. Коннектор отримує рядок повністю.
+- `scanner` (будь-який режим): `{mode: COM|HID, comPort?, baudRate, firstPosition, maxPositions 1–500, sampleIdFormat}`.
+- Зберігається в `lab_analyzer.driver_config_json`.
+
+**Нове в API коннектора:**
+
+| Метод | Шлях | Тіло | Відповідь |
+|---|---|---|---|
+| POST | `/connector/orders/dispatched` | `{analyzerId, dispatchedAt, barcodes[]}` | `{marked, at}`: тестам проб, що очікують на цьому приладі, ставиться `analysisStartedAt` (джерело `DISPATCH`; для RERUN перезаписується). Чужий аналізатор — 403 |
+| GET | `/connector/update/latest` | — | `ConnectorUpdateManifestDto {version, fileName, sha256, signature, sizeBytes, notes, publishedAt}` або 204 (канал порожній) |
+| GET | `/connector/update/package/{version}/{fileName}` | — | zip пакета (ім'я лише з каналу) |
+
+- `AnalyzerResultItemDto.startedAt` — час початку аналітичного процесу з повідомлення приладу (джерело `INSTRUMENT`, пріоритет над `DISPATCH`).
+- `ConnectorHeartbeatRequest.updateStatus` (`OK | ROLLED_BACK | REJECTED | INSTALLED …: опис`); `ConnectorHeartbeatResponse.latestVersion`, `updateAvailable`; нова команда сервера `UPDATE` (`POST /connectors/{id}/commands {type:"UPDATE"}`) — негайна перевірка каналу.
+- `GET /connectors`, `GET /connectors/{id}`: додано `latestVersion`, `updateAvailable`, `updateStatus`, `updateStatusAt`.
+- Тест/замовлення (`GET /orders/{id}`, `GET /results/{orderTestId}`, робочий список): `analysisStartedAt`, `analysisStartSource` (`INSTRUMENT | DISPATCH`).
+- `GET /analytics/tat`: додатково `analytics {stage:"started→resulted", n, medianMin, p90Min}`; `stages`/`waterfall` без змін (5 етапів).
+
+**Канал оновлень сервера:** конфігурація `Lab:ConnectorUpdateDir`; структура `<dir>/<версія>/manifest.json` + `<dir>/<версія>/<файл>.zip`. Підпис: RSA-SHA256 (PKCS#1 v1.5) над UTF-8 рядком `версія|sha256`; відкритий ключ — у налаштуваннях коннектора (`Update:PublicKeyPem` або `Update:PublicKeyFile`), додатково `Update:AutoUpdate`, `Update:CheckMinutes`, `Update:ConfirmTimeoutSec`.
+
+**CLI коннектора:** `gen-update-key --out DIR`, `sign-package --zip F --version X.Y.Z --key private.pem --out DIR`, `apply-update` (службова), `rollback-update`; для сканера — сторінка `http://localhost:5088/scan`, `POST /api/scan?analyzer=&barcode=`, `POST /api/scan/reset?analyzer=`, `GET /api/scan/rack?analyzer=`.
+## 13. Права за групами й диспетчерський пост (потік tndrights; FR-TND-014, FR-TND-015; 24.11.2026)
+
+Префікс `/api/v1/lab`. Таблиці `lab_employee_role`, `lab_access_rule`, `lab_dispatch_panel`, `lab_dispatch_settings` (міграція `W_tndrights`, RLS за організацією).
+
+### 13.1. Права доступу `/access/*` (ТЗ 29.3.3)
+
+| Метод і шлях | Право | Призначення |
+|---|---|---|
+| `GET /access/me` | будь-який співробітник | `roles` (основна й додаткові), `allowedSectionIds` (порожньо — усі), `hiddenReports`, `dictionaries`, `groups` (`{<код групи>: {read, write}}` лише для груп із правилами) |
+| `GET /access/employees` | `AccessRulesManage` | співробітники: `labRole`, `extraRoles`, `sectionIds` |
+| `PUT /access/employees/{employeeId}` | `AccessRulesManage` | тіло `{extraRoles?: string[], sectionIds?: string[]}`; повна заміна переданого; основна роль у додаткових не зберігається; видати роль LAB_ADMIN не можна; аудит `EMPLOYEE_ROLES`, `EMPLOYEE_SECTIONS` |
+| `GET /access/rules` | `AccessRulesManage` | `{rules, catalog: {roles, sections, reports, dictionaries, groups: [{code, title}]}}` |
+| `PUT /access/rules` | `AccessRulesManage` | тіло `{resourceType: SECTION, REPORT, DICTIONARY або GROUP, resourceCode, rules: [{subjectType: ROLE або EMPLOYEE, subjectId, canRead, canCreate, canUpdate, canDelete}]}`; повна заміна правил ресурсу, порожній список знімає обмеження; аудит `ACCESS_RULES` |
+
+Семантика: для підрозділів — білий список за суб'єктом, правила співробітника сильніші за правила ролі, без правил доступні всі, LAB_ADMIN не обмежується; для звітів і довідників — білий список ролей, без правил діє звичайна політика.
+
+**Групи функцій (`resourceType = GROUP`, FR-TND-014, 24.11.2026).** `resourceCode` — код групи з `catalog.groups`: `batches` (`/worklist/batches*`), `microbiology` (`/microbiology/*`), `pathology` (`/pathology/*`, `/cytology/*`), `equipment` (`/equipment*`, `/calibrations*`), `qc` (ВКЯ, `/qc/*`), `eqa` (ЗОЯ, `/eqa/*`), `warehouse` (`/stock/*`, `/reagents/*`). Білий список ролей: є правила групи — маршрути групи доступні лише вказаним ролям (основна або додаткова); перегляд (GET/HEAD) вимагає будь-якого прапорця, зміна даних (POST/PUT/PATCH/DELETE) — `canCreate`, `canUpdate` або `canDelete`; інакше 403 з текстом «Група «…»: для вашої ролі не дозволено …». Без правил діє звичайна політика, LAB_ADMIN не обмежується. Перевірка — глобальний фільтр `RightsGroupFilter` за шаблоном маршруту, поверх прав операцій. Міграції БД не потрібні (використовується `lab_access_rule`). Порушення дає 403 з текстом причини. Підрозділ перевіряється для робочого столу, підсумку, роботи й маршрутів із `orderTestId`; звіт — для `reports/{type}`, каталогу й `reports/cumulative`; довідник — для `dictionaries/{name}` (список, картка, експорт, створення, зміна, видалення).
+
+`GET /context/me` додатково повертає `labRoles` — усі ролі співробітника (основна й додаткові). Права операцій додаткових ролей додаються до прав профілю основної ролі й діють одразу.
+
+Нові права: `AccessRulesManage` (`lab.access_rules_manage`), `DispatchConfigure` (`lab.dispatch_configure`) — LAB_ADMIN.
+
+### 13.2. Диспетчерський пост `/dispatch/*` (ТЗ 29.3.3)
+
+| Метод і шлях | Право | Призначення |
+|---|---|---|
+| `GET /dispatch/board` | LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN | `{generatedAt, refreshSeconds, summary: {openOrders, overdue, cito}, panels: [...]}` у порядку з налаштувань; вимкнені панелі не повертаються |
+| `GET /dispatch/config` | персонал лабораторії | `{refreshSeconds, defaultSlaHours, citoSlaHours, panels: [{code, title, defaultTitle, isEnabled, displayOrder, warnMinutes, critMinutes, maxRows}]}` |
+| `PUT /dispatch/config` | `DispatchConfigure` | часткова зміна; 400 при виході за межі: інтервал 10…60 с, SLA 1…720 год, CITO-SLA 1…72 год, пороги 0…10080 хв і критично не менше за увагу, рядків 1…200, невідомий код панелі; аудит `DISPATCH_CONFIG` |
+
+Коди панелей: `STAGES`, `OVERDUE`, `CITO`, `ANALYZERS`, `SECTIONS`, `CRITICALS`, `QUEUE`. Кожна панель має `code`, `title`, `severity` (`ok`, `warn`, `crit`) і власні дані (`stages`, `items`). Строк виконання — час реєстрації плюс найменший `TurnaroundHours` профілів направлення (або типовий SLA); для CITO береться менше з профілю й CITO-SLA. Поріг «увага» панелі «Прострочені» — пільговий період після строку.
+
+## 13. Зовнішні інтеграції: міст eHealth, підпис КЕП через віджет, фіскалізація, пакет і десктоп (потік ext; хвиля 2, 24.11.2026)
+
+Принцип: наша сторона реалізована повністю, зовнішня система — за інтерфейсом. Якщо інтеграцію не підключено, API повертає зрозумілий код і дія блокується; детерміновані тест-дублери існують лише в тестах.
+
+### Міст до бібліотеки eHealth MedLink (FR-EHE-001)
+- Порт `IEhealthLibrary` (проєкт бібліотеки підключається реєстрацією реалізації в DI); типова реалізація `NotConnectedEhealthLibrary` — кожен виклик дає 501 з кодом `Config` («бібліотеку eHealth не підключено»).
+- `MedLinkEhealthGateway` (при `MedLink:Enabled`) делегує всі операції шлюзу через порт. Порядок перевірок: прапорець операції (`Disabled`) → «не підключено» (501). Кожен виклик записується в журнал обміну (`GET /ehealth/exchange-log`: метод `LIB`, адреса `medlink-library/<операція>`, статус, тривалість). Помилки, що не є `EhealthException`, стають `Transient` (повтор через outbox із наявним backoff).
+
+### Підпис КЕП через віджет (FR-SGN-002/003/005/024/025)
+Налаштування (секція `Signature`): `Provider` (`WIDGET`), `WidgetUrl`, `WidgetOrigins[]`, `RequireForRelease`. Origin віджета додається до CSP (`script/frame/connect-src`). Права: `lab.signature_sign` (ADMIN, DOCTOR, TECHNICIAN), `lab.signature_manage` (ADMIN, DOCTOR).
+
+| Маршрут | Право | Опис |
+|---|---|---|
+| `GET /signatures/settings` | персонал | `{state: connected\|not-connected, provider: {code, label, connected, missing[]}, widgetUrl, widgetOrigins[], requireForRelease}` |
+| `POST /signatures/prepare` | `SignatureSign` | `{subjectType: "ORDER", subjectId}` → `{contentBase64, contentSha256, preview, alreadySigned, activeSignatureId}`; замовлення має бути COMPLETED/RELEASED (інакше 409 `order-not-ready`) |
+| `POST /signatures` | `SignatureSign` | `{subjectType, subjectId, signedData, widgetOrigin, signer?, widgetReceipt?, resign?, reason?}`; перевірки: origin (422 `widget-origin-not-allowed`), вміст/підпис (422 `signature-invalid`), чинність сертифіката, повторний підпис без `resign` (409 `already-signed`), `resign` без причини (400). Повертає запис із квитанцією (`receipt`: профіль, SHA-256 вмісту й підпису, origin, `widgetReceipt`) |
+| `GET /signatures?subjectType&subjectId` | персонал | список підписів, новіші першими |
+| `GET /signatures/{id}?includeData=true` | персонал | запис (опційно з підписаними даними) |
+| `POST /signatures/{id}/verify` | `SignatureManage` | повторна перевірка; змінений вміст дає `verifyStatus = INVALID` |
+| `POST /signatures/{id}/revoke` | `SignatureManage` | `{reason}`; статус REVOKED |
+
+Стани запису: `ACTIVE`, `SUPERSEDED` (замінений при повторному підписанні), `REVOKED`. Коди: `signature-provider-not-configured` (віджет не налаштовано — підпис заблоковано), `signature-required` (видача без підпису при `RequireForRelease`, 409), `signature-stale` (вміст змінився після підпису, 409).
+Протокол `postMessage` (UI «Підпис КЕП»): ЛІС → віджет `{type:'medlink.sign.request', contentBase64, contentSha256}`; віджет → ЛІС `{type:'medlink.sign.result', signedData, signer:{drfo,name,certSerial,validTo}, receipt?}` або `{type:'medlink.sign.error', message}`. Приймаються лише повідомлення від вікна віджета з origin зі списку `widgetOrigins`. Провайдер — інтерфейс `ISignatureProvider` (`Code`, `Label`, `Describe()`, `VerifyAsync`); типовий `BrowserWidgetSignatureProvider`.
+
+### Фіскалізація (FR-BIL-003)
+- `IFiscalProvider : IFiscalAdapter` (`Describe()` → підключено/чого бракує/чи підтримує офлайн-чергу). Реалізація пристрою — `IFiscalDeviceClient`; типова `NotConnectedFiscalDeviceClient` кидає `fiscal-provider-not-connected`. Адаптер `MANUAL` лишається.
+- Каса має `offlineQueueEnabled`. Оплата при режимі фіскалізації ≠ NONE і непідключеному провайдері: 409 `fiscal-provider-not-connected` (оплата не проводиться). Якщо провайдер тимчасово недоступний: з офлайн-чергою чек лишається PENDING з `isOffline = true`, `attempts`, `nextAttemptAt`; без черги — 503 `fiscal-unavailable`.
+- Нові маршрути: `POST /cash/fiscal-receipts/process-queue` (`{force?}` → `{processed, confirmed, failed, queued}`), `GET /cash/fiscal-journal?receiptId&limit` (кожна спроба: дія SALE/REFUND/RETRY, результат, помилка, тривалість). `POST /cash/fiscal-receipts/{id}/retry` дозволено для FAILED і PENDING+offline. Фоновий воркер `Lab:Fiscal:WorkerEnabled`; до 10 спроб, затримка 2^n хв (макс. 60).
+- `GET /cash/fiscal-adapters` додатково повертає `connected`, `missing`, `supportsOfflineQueue`.
+
+### Офлайн-пакет і десктоп (FR-TND-001/002)
+- `GET /desktop-client/manifest` завжди обчислює SHA-256 інсталятора; якщо `client.json` декларує інший `sha256` — 422 `desktop-package-corrupted`.
+- `tools/offline-package/verify-package.sh <каталог|архів>` перевіряє SHA-256 архіву, `manifest.json`, `SHA256SUMS` і відсутність сторонніх файлів; `build-offline-package.sh` включає `desktop/` і поля `components`, `integrity`.
+
+### Прапорці рішень (FR-PKG-005, FR-TEN-007)
+`GET /features/pending-decisions` (співробітник): `{packageReferralMode: {configured, effective, implemented}, patientPortalScope: {...}}`. Конфігурація `Features:PackageReferralMode` (OFF|PER_SERVICE|GROUP, типово OFF), `Features:PatientPortalScope` (ORG_ONLY|SHARED_PERSON, типово ORG_ONLY). Поведінка за замовчуванням не змінюється; див. `docs/EXT_PENDING_DECISIONS.md`.
+
+## 14. Демонстраційні дані (Demo:SeedData, Demo:Extended; рішення власника від 25.11.2026)
+
+Конфігураційні ключі (не API, але змінюють вміст відповідей списків):
+
+| Ключ | Типово | Дія |
+|---|---|---|
+| `Demo:SeedData` (псевдонім `Lab:SeedDemoData`) | `false` | `true` — при старті створює демо-дані (замовлення, результати, ВКЯ, біобанк, направлення МІС, патоморфологія, цитологія) для сидової організації `Lab:TenantId`. У бойовій конфігурації лишається `false` |
+| `Demo:Extended` | `true` (діє лише з `Demo:SeedData=true`) | розширений демо-сід усіх модулів меню (`DemoExtendedSeeder`); `false` — лише базовий набір |
+
+Властивості: ідемпотентно (маркери `lab_seed_marker` з кодами `demo.ext.*`), лише в області сидової організації (RLS: інші організації демо не бачать), не змінює контракт ендпоінтів. Демо вмикає додаткові модулі `preanalytics`, `finance`, `queue`, `doctorPortal`, `clinicPortal` (`GET /settings/lab` → `modules`); без демо-режиму вони лишаються вимкненими. Ключі партнерських порталів у демо — хеші без відновлюваного значення (вхід за ними неможливий; для перевірки порталу видайте ключ `POST /partner-access`).
+## 14. Локальний вхід, міграція TerraLab, парк приладів, боти підтримки (потік integ; хвиля 3, 25.11.2026)
+
+### Локальні облікові записи (FR-TND-039; `docs/LOCAL_AUTH.md`)
+Лише при `Auth:Mode=Local` (інакше всі маршрути `/auth/local/*` — 404). Публічні: `GET /auth/local/policy`, `POST /auth/local/login` `{login, password, tenantId?}` → `200 {status:"OK", access_token, token_type, expires_at, sub}` | `200 {status:"MUST_CHANGE_PASSWORD"}` | 401 | 403 | 423; `POST /auth/local/change-password` `{login, oldPassword, newPassword, tenantId?}`; `POST /auth/local/logout`; `POST /auth/local/bootstrap` `{token, tenantId?, employeeId?, fullName?, email?, phone?, login, password}` (токен `Auth:Local:BootstrapToken`, лише поки немає облікових записів) → `201 {status:"CREATED", accountId, login, employeeId, employeeCreated, labRole:"LAB_ADMIN"}`. Якщо в організації немає активного співробітника з роллю `LAB_ADMIN` (чистий сервер) — за `fullName` (прізвище й ім'я обов'язкові) створюються `cmn_person`, `org_employee` + `lab_employee_settings` (LAB_ADMIN), `id_membership`, `sys_user_profile` (лише профіль LAB_ADMIN) і обліковий запис (`employeeCreated=true`); якщо такий співробітник є — потрібен його `employeeId` (як раніше). Коди: 400 (немає ПІБ / `employeeId`, слабкий пароль, логін, кілька організацій без `tenantId`), 403 (токен не задано / невірний), 409 (облікові записи вже є), 429 `bootstrap-throttled` (після `MaxFailedAttempts` невірних токенів з адреси або 4× з усіх — на `LockoutMinutes`, навіть із правильним токеном). У режимі `Local` без `Demo:SeedData` тестові співробітники/пацієнти `org.json` не сідуються. `GET /auth/config` додатково повертає `mode`, `localEnabled`.
+Адміністрування (`lab.local_users_manage`, LAB_ADMIN): `GET/POST /local-users`, `PUT /local-users/{id}`, `POST /local-users/{id}/reset-password` (повертає тимчасовий пароль один раз), `POST /local-users/{id}/revoke-sessions`. Токен `ll1_…` перестає діяти, щойно вимкнено обліковий запис або співробітника (`lab_employee_settings.is_active=false`, `record_state=4`).
+Співробітники в режимі `Local`: наявні `POST/PUT /settings/users` (`/dictionaries/employees`; `EmployeeSave`, LAB_ADMIN) дозволені навіть за ввімкненого моста з МІС; у режимі `Oidc` з мостом — як і раніше 409 `MIS_OWNED`. Нових операцій і прав немає.
+
+### Міграція з TerraLab (FR-TND-040; `docs/TERRALAB_MIGRATION.md`)
+`GET /migration/terralab/catalog`; `POST /migration/terralab/runs` `{fileName?, content, kind?, dryRun}` (`lab.legacy_migration_manage`) → `{id, mode: DRY_RUN|APPLY, applied, totals:{<сутність>:{total,created,linked,skipped,errors}}, report:[{entity, sourceKey, action: CREATE|LINK|SKIP|ERROR, targetKey, reason}]}`; `GET /migration/terralab/reports`, `GET /migration/terralab/reports/{id}`. Лише адміністратор. Ідемпотентно (`lab_migration_map`), пробний прогін нічого не змінює.
+
+### Парк приладів (FR-TND-042)
+`GET /fleet/template`, `GET /fleet/profiles`, `GET /fleet/checks`, `GET /fleet/checks/{id}`, `GET /fleet/checks/{id}/report.csv`, `GET /fleet/passport?checkId&line` (HTML), `POST /fleet/checks` `{name?, fileName?, csv, save?}` (`lab.fleet_check_run`) → `201 {id, summary:{devices, profileFound, noProfile, needsUsbVcom}, items:[{line, name, status: PROFILE_FOUND|NO_PROFILE|NEEDS_USB_VCOM, profileCode, matchScore, recommendation, ...}]}`. CLI: `LabConnector fleet-check <файл.csv> [--json] [--out звіт.csv] [--strict] [--template]`.
+
+### Боти підтримки (FR-TND-043; `docs/SUPPORT_BOTS.md`)
+Публічний вебхук `POST /support-bots/{telegram|viber}/{tenantId}` (підпис месенджера; без нього/«не підключено» — 404). Адміністратору: `GET /support/bots` (стани каналів `CONNECTED|NOT_CONNECTED`, токени не віддаються), `POST /support/bots/{channel}/webhook` (`lab.support_manage`), `GET /support/requests/{id}/messages`, `POST /support/requests/{id}/reply` `{text, status?}` → `{deliveryStatus: SENT|FAILED|NOT_CONNECTED}`; 409, якщо звернення створено не через бот.
+
+
+## 15. Ресурсна модель послуги і технологічна карта (потік W4_route; ТЗ розд. 40)
+
+Права: перегляд — лабораторний персонал; `lab.service_resource_manage` (ADMIN, DOCTOR) — ставки й ресурси; `lab.route_manage` (ADMIN, DOCTOR) — карти; `lab.route_control` (ADMIN, DOCTOR, TECHNICIAN) — реакції, причини, закриття й ескалація порушень, запуск ескалації; `lab.route_analytics_export` (ADMIN, DOCTOR) — CSV журналу подій. Таблиці: `lab_resource_rate`, `lab_service_resource`, `lab_route_map`, `lab_route_step`, `lab_route_deviation` (усі з `tenant_id`, RLS).
+
+### Ресурси послуги (FR-RES)
+- `GET /service-resources?search&onlyConfigured` — показники з `resources`, `minutes`, `personnelCost`, `equipmentCost`, `resourceCost`.
+- `GET /service-resources/rates?kind` / `PUT /service-resources/rates` `{kind: POSITION|EQUIPMENT|ROOM, code, name, hourlyRate, isActive, note}` / `DELETE /service-resources/rates/{id}`.
+- `GET /service-resources/{testCode}` — картка: `resources[]`, `materials[]` (з норм витрат складу), `personnelPerTest`, `equipmentPerTest`, `roomPerTest`, `materialsPerTest`, `totalPerTest`, `missingRates[]`.
+- `PUT /service-resources/{testCode}` — тіло: масив `{kind: PERSONNEL|EQUIPMENT|ROOM, stage: COLLECTION|PREPARATION|ANALYSIS|VERIFICATION|OTHER, resourceCode, analyzerId, competencyKind, competencyCode, minutes, positionsPerSeries, conditions}`; повна заміна набору.
+- `GET /service-resources/{testCode}/competency-check?employeeId` — `checks[]` `{position, competencyKind, competencyCode, allowed, reason, eligible[]}`.
+- Звіт `GET /stock/cost-report` доповнено полями `personnelPerTest`, `equipmentPerTest`, `roomPerTest`.
+
+### Технологічні карти (FR-ROU)
+- `GET /route-maps`, `GET /route-maps/options`, `GET /route-maps/{id}`, `POST /route-maps` (201), `PUT /route-maps/{id}`, `DELETE /route-maps/{id}`; тіло `{code, name, sectionCode, testCode, isDefault, isActive, escalationMinutes, note, steps[{stageCode, name, isRequired, divisionId, roleCode, competencyKind, competencyCode, analyzerId, altAnalyzerIds[], normMinutes, normWaitMinutes, toleranceMinutes, checklist[{text, required}], reactions[{trigger: HEMOLYSIS|ANALYZER_DOWN|CITO|OVERDUE, action: RECOLLECT|ALT_ANALYZER|SEND_OUT|PRIORITY|ESCALATE, altAnalyzerId, note}]}]}`.
+- `GET /route-exec/samples/{barcode}` — маршрут проби: `steps[]` (норма, факт, `state` DONE|CURRENT|PENDING|SKIPPED, виконавець, прилад, прострочення), `suggestions[]`, `deviations[]`. `POST /route-exec/samples/{barcode}/reactions` `{stageCode, trigger, action, altAnalyzerId, note}` (201).
+- Контроль: `GET /route-control/monitor?sectionCode&routeId`, `POST /route-control/run`, `GET /route-deviations?status=open|resolved&kind&from&to`, `PUT /route-deviations/{id}/reason` `{reason}`, `POST /route-deviations/{id}/resolve` `{note}`, `POST /route-deviations/{id}/escalate`.
+- Аналіз: `GET /route-analytics/bottlenecks`, `/compare` (`from`, `to`, `routeId`, `sectionCode`), `/what-if?stageCode&capacityFactor|extraShiftHours&baseShiftHours`, `/events.csv` (UTF-8 з BOM; колонки `case_id,activity,timestamp,resource,instrument,route,section,order_number,is_cito,source,deviation`).
+- Реєстрація стадії проби (`POST /samples/{barcode}/stage`) за наявності карти перевіряє порядок, прилад і допуск виконавця; причину відхилення можна передати в `data.deviationReason`.
+- Фоновий процес ескалації — `Lab:RouteControlIntervalSeconds` (60 с).
+## 16. Зайнятість ресурсів `/utilization/*` (FR-UTL-001…010)
+
+Лише читання наявних даних (нових таблиць і міграцій немає): результати приладів і час аналізу (`lab_result`, `lab_order_test.analysis_started_at`), стадії проб (`lab_sample_stage_event`), журнал аудиту, простої, блокування за ВКЯ, події ТО/ремонту/калібрування й плани ТО, електронна черга, списання реагентів і норми витрат складу. Час групується за годинами доби за Києвом. Права: `UtilizationRead` (`lab.utilization_read`) — перегляд, `UtilizationExport` (`lab.utilization_export`) — експорт; обидва — LAB_ADMIN і LAB_DOCTOR. Політика контролера — лікар (адміністратор входить).
+
+Спільні параметри запиту (усі необов'язкові): `from`, `to` (типово останні 14 діб; `to` без часу — весь день; максимум 92 доби, інакше 400), `dayStart`/`dayEnd` (робочі години доби, типово з `lab_settings.working_hours`, інакше 8–20), `capacity` (показників на годину приладу, 40), `minutesPerAction` (хвилин на одну дію персоналу, 2.5), `shiftHours` (8), `lowPct`/`highPct` (межі завантаження, 25/85; нижня < верхньої), `peakFactor` (пік = година зі значенням ≥ середнього за робочі години × коефіцієнт, 1.5), `dayFrom`/`eveningFrom`/`nightFrom` (початки змін, 7/15/23; різні), `windowDays` (вікно темпу реагентів, 28), `horizonDays` (горизонт прогнозу, 30), `analyzerId`, `kind` (для теплової карти). Параметр `format=json|csv|xlsx` (не `json` потребує `UtilizationExport`; ім'я файлу `utilization-<розділ>`), як у звітах.
+
+| Метод | Маршрут | Відповідь |
+|---|---|---|
+| GET | `/utilization/equipment` | `{parameters, rows:[{id, code, name, serviceStatus, tests, testsPerWorkHour, activeHours, workHours, utilizationPct, level (LOW\|NORMAL\|HIGH), avgAnalysisMinutes, peakHour, peakHours[], quietHour, hourly[24], downtimeHours, lockoutHours, maintenanceHours, unavailableHours, availabilityPct, maintenanceInPeak, plansInPeak[]}], totals}` — простої, ТО й lockout об'єднуються як об'єднання інтервалів без подвійного обліку |
+| GET | `/utilization/staff` | `{parameters, shifts:[{code DAY\|EVENING\|NIGHT, label, hours, actions, minutes, employees, employeeShifts, loadPct, level}], roles[], employees:[{id, name, role, roleLabel, actions, estimatedMinutes, activeDays, avgActionsPerActiveDay, loadPct, level, peakHour, hourly[24], shifts{}, kinds{}}], hourly[24], totals}` — дії: забір/прийом проб, стадії, введення й верифікація результатів, виклики черги, журнал обладнання, решта журналу аудиту; хвилини = дії × `minutesPerAction` |
+| GET | `/utilization/collection-points` | `{parameters, points:[{id, name, collected, perWorkHour, peakHour, peakHours[], hourly[24], rejected, avgTransitMinutes}], queueByHour[], queueByService[], queueHourlyByService[], totals}` (талони, очікування середнє й p90, порушення SLA) |
+| GET | `/utilization/forecast/reagents` | `{parameters, windowDays, horizonDays, lots:[{analyzerId, analyzerName, reagentName, testCode, lots, remaining, initial, minimum, belowMinimum, dailyRate, rateSource (LOTS\|RESULTS\|NONE), daysLeft, runOutDate, earliestExpiry, expiredUnits, wasteUnits, suggestedOrder, severity (CRITICAL\|WARNING\|OK)}], stockItems:[{itemId, code, name, unit, balance, dailyRate, daysLeft, suggestedOrder, severity}], totals}` — темп зі списань лотів за вікно, інакше за кількістю результатів × `UnitsPerTest`; симуляція FEFO для невикористаного до кінця терміну залишку; CRITICAL — запасу менш ніж на 7 діб, WARNING — менш ніж на горизонт |
+| GET | `/utilization/recommendations` | `{parameters, items:[{code, severity (CRITICAL\|WARNING\|INFO), resourceType, resourceId, resourceName, title, detail, params{}}], totals}`, критичні першими |
+| GET | `/utilization/heatmap?kind=equipment\|staff\|collection-points\|queue` | `{parameters, kind, unit (tests\|actions\|samples\|tickets), hours[24], rows:[{key, label, cells[24], total, peakHour}], columnTotals[24], max, days, workHours[], peakHours[]}`; інший `kind` → 400 |
+
+Коди правил рекомендацій: `UTL-EQ-HIGH`, `UTL-EQ-IDLE`, `UTL-EQ-LOW`, `UTL-EQ-MAINT-PEAK` (ТО/калібрування/ремонт або плани ТО у пікові години), `UTL-EQ-LOCKOUT`, `UTL-EQ-DOWNTIME`, `UTL-SCHEDULE-MAINT` (найтихіша година для планового ТО), `UTL-STAFF-SHIFT-HIGH`, `UTL-STAFF-SHIFT-LOW`, `UTL-STAFF-PEAK`, `UTL-STAFF-EMP-HIGH`, `UTL-CP-PEAK`, `UTL-QUEUE-SLA`, `UTL-RGT-RUNOUT`, `UTL-RGT-WASTE`. Помилки валідації повертаються як 400 з повідомленням (`ApiMessages`).
+
+SPA: екран «Зайнятість ресурсів» (`/laboratory/utilization`, меню «Аналітика», роль лікар/адміністратор) — вкладки «Обладнання», «Персонал», «Пункти забору й черга», «Реагенти», «Теплові карти», «Рекомендації». Демо-дані: `DemoUtilizationSeeder` (маркер `demo.utilization`, лише `Demo:Extended`).
+
+
+---
+
+<a id="fb-integration"></a>
+## 17. Лінія `fb-integration` (28.11.2026): що з контракту реалізовано, нові ендпоїнти, міграції `0029`–`0040`
+
+Цей розділ — нормативний для гілки `fb-integration` (репозиторій `LABA_FB_INT`, HEAD `f0f3410`); у разі розбіжності з розд. 0–16 чинний він. Розд. 0–16 описують лінію `claude/rb-wave-merge`. Усі зміни контракту — лише тут. Скріншоти — TODO.
+
+### 17.1. Правила читання розд. 0–16
+
+1. **Базовий шлях** — `/api/v1/lab` (`LisControllerBase`); винятки мають власний `[Route]`: `system/*`, `support/*`, `migration/terralab/*`, `fleet/*`, `api/support-bots/{channel}/{tenantId}` (поза `/lab`, без входу).
+2. **Права.** Усюди, де розд. 0–16 пишуть `lab.snake_case`, у `fb-integration` діє ключ `PascalCase` з `ApplicationOperations` (`lab.db_maintenance_manage` → `DbMaintenanceManage`) і ролі Артема (12 ролей). Права вішаються атрибутом `[OperationRight(nameof(ApplicationOperations.X))]` на кожен ендпоїнт, що змінює дані; відповідь без права — 403. Перелік 87 нових прав і ролей — `ТЗ_ЛІС_MedLink_v4.md`, п. 42.5.
+3. **Ізоляція.** Усі нові таблиці — тенантні (`tenant_id`, RLS за політикою `tenant_isolation`).
+4. **Міграції.** EF Core Артема, нумерація `0001`–`0040`; `W_*`, `W2`–`W4` з розд. 12–16 у лінії не існують (таблиці перенесено в `0029`–`0040`).
+5. **Вхід.** Лише сервер ідентифікації й вхід стенда; `/api/auth/*`, `Auth:Mode`, `LocalAuthController` відсутні.
+6. **Цитологія** — справа ПГД (`pathology/cases`, група `cyto`); розділ «Цитологія `/cytology/*`» не діє.
+
+### 17.2. Ендпоїнти пакетів 3.3–3.10 і етапу 4
+
+Перелік виведено з коду контролерів (маршрут → `[OperationRight]`). Порожнє право — достатньо входу й профілю.
+
+#### 3.3 Обладнання, склад
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `equipment` | — |
+| GET | `equipment/{analyzerId}` | — |
+| PUT | `equipment/{analyzerId}/passport` | EquipmentManage |
+| POST | `equipment/{analyzerId}/documents` | EquipmentManage |
+| GET | `equipment/documents/{id}` | — |
+| DELETE | `equipment/documents/{id}` | EquipmentManage |
+| POST | `equipment/{analyzerId}/status` | EquipmentManage |
+| GET | `equipment/{analyzerId}/return-check` | — |
+| GET | `equipment/{analyzerId}/qc-markers` | — |
+| GET | `equipment/downtime-report` | — |
+| GET | `equipment/events` | — |
+| GET | `equipment/events/{id}` | — |
+| POST | `equipment/events` | EquipmentEventCreate |
+| PUT | `equipment/events/{id}` | EquipmentEventCreate |
+| POST | `equipment/events/{id}/sign` | EquipmentEventCreate |
+| DELETE | `equipment/events/{id}` | — |
+| GET | `equipment/events/{id}/lookback` | — |
+| POST | `equipment/lookback/{itemId}/review` | EquipmentEventCreate |
+| GET | `equipment/maintenance-plans` | — |
+| POST | `equipment/maintenance-plans` | EquipmentManage |
+| PUT | `equipment/maintenance-plans/{id}` | EquipmentManage |
+| DELETE | `equipment/maintenance-plans/{id}` | EquipmentManage |
+| GET | `equipment/maintenance-status` | — |
+| POST | `equipment/maintenance-plans/{id}/complete` | EquipmentEventCreate |
+| GET | `results/{orderTestId}/attachments` | ResultsRead |
+| GET | `results/{orderTestId}/traceability` | ResultsRead |
+| POST | `connector/device-status` | — |
+| POST | `connector/result-attachments` | — |
+| GET | `stock/items` | — |
+| POST | `stock/items` | StockManage |
+| PUT | `stock/items/{id}` | StockManage |
+| PUT | `stock/items/{id}/levels` | StockManage |
+| GET | `stock/balances` | — |
+| GET | `stock/movements` | — |
+| POST | `stock/receipts` | StockMovement |
+| POST | `stock/transfers` | StockMovement |
+| POST | `stock/write-offs` | StockMovement |
+| POST | `stock/auto-consume` | StockMovement |
+| GET | `stock/inventories` | — |
+| POST | `stock/inventories` | StockMovement |
+| GET | `stock/inventories/{id}` | — |
+| PUT | `stock/inventories/{id}/counts` | StockMovement |
+| POST | `stock/inventories/{id}/post` | StockMovement |
+| GET | `stock/alerts` | — |
+| GET | `stock/purchase-requests` | — |
+| GET | `stock/purchase-requests/{id}` | — |
+| PUT | `stock/purchase-requests/{id}/lines` | StockManage |
+| POST | `stock/purchase-requests/{id}/send` | StockManage |
+| GET | `stock/purchase-requests/{id}/export` | — |
+| GET | `stock/cost-norms` | — |
+| PUT | `stock/cost-norms/{testCode}` | StockManage |
+| GET | `stock/cost-report` | — |
+
+#### 3.4 Звіти й документи
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `report-designer/datasets` | ReportsRead |
+| GET | `report-designer/reports` | ReportsRead |
+| GET | `report-designer/reports/{id}` | ReportsRead |
+| POST | `report-designer/reports` | ReportDesigner |
+| PUT | `report-designer/reports/{id}` | ReportDesigner |
+| DELETE | `report-designer/reports/{id}` | ReportDesigner |
+| GET | `report-designer/reports/{id}/run` | ReportsRead |
+| POST | `report-designer/reports/{id}/run` | ReportsRead |
+| GET | `label-templates/fields` | — |
+| GET | `label-templates` | — |
+| GET | `label-templates/{id}` | — |
+| POST | `label-templates` | LabelTemplates |
+| PUT | `label-templates/{id}` | LabelTemplates |
+| DELETE | `label-templates/{id}` | LabelTemplates |
+| GET | `label-templates/{id}/preview.pdf` | LabelTemplates |
+| POST | `label-templates/preview.pdf` | LabelTemplates |
+| POST | `label-templates/preview.code` | LabelTemplates |
+| GET | `report-batch/candidates` | ReportBatchIssue |
+| POST | `report-batch/print` | ReportBatchIssue |
+| GET | `report-deliveries` | ReportBatchIssue |
+| GET | `report-delivery-settings` | ReportDeliverySettings |
+| POST | `report-delivery-settings` | ReportDeliverySettings |
+| PUT | `report-delivery-settings/{id}` | ReportDeliverySettings |
+| DELETE | `report-delivery-settings/{id}` | ReportDeliverySettings |
+| POST | `report-deliveries/run` | ReportDeliverySettings |
+| POST | `report-handover-acts` | ReportBatchIssue |
+| GET | `report-handover-acts` | ReportBatchIssue |
+| GET | `report-handover-acts/{id}/pdf` | ReportBatchIssue |
+| GET | `orders/{id}/print-log` | — |
+| GET | `report-schedules` | ReportSchedules |
+| POST | `report-schedules` | ReportSchedules |
+| PUT | `report-schedules/{id}` | ReportSchedules |
+| DELETE | `report-schedules/{id}` | ReportSchedules |
+| POST | `report-schedules/{id}/run` | ReportSchedules |
+| GET | `report-schedules/{id}/preview` | ReportSchedules |
+| GET | `documents` | ReportTemplatesRead |
+| POST | `documents` | DocumentsEdit |
+| GET | `documents/{id}/editor` | ReportTemplatesRead |
+| PUT | `documents/{id}` | DocumentsEdit |
+| GET | `documents/{id}/versions` | ReportTemplatesRead |
+| POST | `documents/{id}/versions/{version:int}/restore` | DocumentsEdit |
+| GET | `documents/{id}/file` | ReportTemplatesRead |
+| DELETE | `documents/{id}` | DocumentsEdit |
+| GET | `patients/{id}/export` | PatientDataExport |
+| GET | `report-templates` | ReportTemplatesRead |
+| GET | `report-templates/{id}` | ReportTemplatesRead |
+| GET | `report-templates/{id}/history` | ReportTemplatesRead |
+| POST | `report-templates` | ReportTemplateCreate |
+| PUT | `report-templates/{id}` | ReportTemplateUpdate |
+| POST | `report-templates/{id}/activate` | ReportTemplateActivate |
+| DELETE | `report-templates/{id}` | ReportTemplateDelete |
+
+#### 3.5 Преаналітика-хвиля
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `collection-points` | PreanalyticsRead, OrderCreate |
+| GET | `collection-points/{id}` | PreanalyticsRead, OrderCreate |
+| PUT | `collection-points/{id}` | CollectionPointEdit |
+| POST | `courier/scans` | CourierSync |
+| GET | `courier/scans` | PreanalyticsRead, CourierSync |
+| GET | `downtime` | PreanalyticsRead, DowntimeBackdatedEntry, DowntimeReconcile |
+| GET | `downtime/forms/{kind}` | PreanalyticsRead, DowntimeBackdatedEntry, DowntimeReconcile |
+| GET | `downtime/reserve-ranges` | PreanalyticsRead, ReserveBarcodeIssue, DowntimeBackdatedEntry |
+| POST | `downtime/reserve-ranges` | ReserveBarcodeIssue |
+| POST | `downtime/reserve-ranges/{id}/close` | ReserveBarcodeIssue |
+| GET | `downtime/reserve-ranges/{id}/labels` | ReserveBarcodeIssue, PreanalyticsRead |
+| GET | `downtime/incidents` | DowntimeReconcile, PreanalyticsRead |
+| POST | `downtime/incidents` | DowntimeReconcile |
+| PUT | `downtime/incidents/{id}` | DowntimeReconcile |
+| GET | `downtime/incidents/{id}/reconciliation` | DowntimeReconcile, PreanalyticsRead |
+| POST | `downtime/incidents/{id}/reconcile` | DowntimeReconcile |
+| GET | `work-racks` | PreanalyticsRead, WorkRackManage |
+| GET | `work-racks/lookup` | PreanalyticsRead, WorkRackManage |
+| GET | `work-racks/{id}` | PreanalyticsRead, WorkRackManage |
+| GET | `work-racks/{id}/map` | PreanalyticsRead, WorkRackManage |
+| POST | `work-racks` | WorkRackManage |
+| PUT | `work-racks/{id}` | WorkRackManage |
+| POST | `work-racks/{id}/place` | WorkRackManage |
+| POST | `work-racks/{id}/release` | WorkRackManage |
+| POST | `downtime/offline-sync` | OfflineSyncManage |
+| GET | `downtime/offline-sync` | OfflineSyncManage, DowntimeReconcile |
+| GET | `downtime/offline-sync/summary` | OfflineSyncManage, DowntimeReconcile |
+| GET | `downtime/offline-sync/{id}` | OfflineSyncManage, DowntimeReconcile |
+| POST | `downtime/offline-sync/{id}/resolve` | OfflineSyncManage |
+| GET | `biobank/retention-policies` | RetentionPolicyManage, SampleDisposalAct, BiobankDisposalActRead |
+| POST | `biobank/retention-policies` | RetentionPolicyManage |
+| PUT | `biobank/retention-policies/{id}` | RetentionPolicyManage |
+| DELETE | `biobank/retention-policies/{id}` | RetentionPolicyManage |
+| GET | `biobank/disposal-due` | SampleDisposalAct, BiobankDisposalActRead |
+| POST | `biobank/disposal-acts` | SampleDisposalAct |
+| GET | `biobank/disposal-acts` | SampleDisposalAct, BiobankDisposalActRead |
+| GET | `biobank/disposal-acts/{id}` | SampleDisposalAct, BiobankDisposalActRead |
+| GET | `biobank/disposal-acts/{id}/html` | SampleDisposalAct, BiobankDisposalActRead |
+
+#### 3.6 МІС-розширення
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `mail/cards` | MailCardsRead |
+| GET | `mail/cards/{id}` | MailCardsRead |
+| PUT | `mail/cards/{id}` | MailCardsProcess |
+| GET | `mail/cards/{id}/attachments/{attachmentId}` | MailCardsRead |
+| POST | `mail/poll` | MailCardsProcess |
+| POST | `mail/cards/{id}/create-order` | MailCardsProcess |
+| POST | `mail/cards/{id}/reply` | MailCardsReply |
+| GET | `ehealth/party-map` | ReferralsRead |
+| GET | `ehealth/party-map/resolve` | ReferralsRead |
+| PUT | `ehealth/party-map` | EhealthPartyMapManage |
+| DELETE | `ehealth/party-map/{id}` | EhealthPartyMapManage |
+| POST | `ehealth/persons/ensure` | EhealthPartyMapManage |
+
+#### 3.7 Фінанси-хвиля
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `discounts` | — |
+| POST | `discounts` | DiscountManage |
+| PUT | `discounts/{id}` | DiscountManage |
+| DELETE | `discounts/{id}` | DiscountManage |
+| POST | `orders/{id}/discount` | OrderDiscountApply |
+| DELETE | `orders/{id}/discount` | OrderDiscountApply |
+| GET | `payers/{id}/credit` | FinanceReportsRead |
+| GET | `performer-acts/{id}` | PerformerSettlementsRead |
+| GET | `performer-acts/{id}/html` | PerformerSettlementsRead |
+| GET | `partner-settlements` | PerformerSettlementsRead |
+
+#### 3.8 Маршрути й ресурси
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `service-resources` | — |
+| GET | `service-resources/rates` | — |
+| PUT | `service-resources/rates` | ServiceResourceManage |
+| DELETE | `service-resources/rates/{id}` | ServiceResourceManage |
+| GET | `service-resources/{testCode}` | — |
+| PUT | `service-resources/{testCode}` | ServiceResourceManage |
+| GET | `service-resources/{testCode}/competency-check` | — |
+| GET | `route-maps` | — |
+| GET | `route-maps/options` | — |
+| GET | `route-maps/{id}` | — |
+| POST | `route-maps` | RouteManage |
+| PUT | `route-maps/{id}` | RouteManage |
+| DELETE | `route-maps/{id}` | RouteManage |
+| GET | `route-exec/samples/{barcode}` | — |
+| POST | `route-exec/samples/{barcode}/reactions` | RouteControl |
+| GET | `route-control/monitor` | — |
+| POST | `route-control/run` | RouteControl |
+| GET | `route-deviations` | — |
+| PUT | `route-deviations/{id}/reason` | RouteControl |
+| POST | `route-deviations/{id}/resolve` | RouteControl |
+| POST | `route-deviations/{id}/escalate` | RouteControl |
+| GET | `route-analytics/bottlenecks` | — |
+| GET | `route-analytics/compare` | — |
+| GET | `route-analytics/what-if` | — |
+| GET | `route-analytics/events.csv` | RouteAnalyticsExport |
+| GET | `utilization/equipment` | UtilizationRead |
+| GET | `utilization/staff` | UtilizationRead |
+| GET | `utilization/collection-points` | UtilizationRead |
+| GET | `utilization/forecast/reagents` | UtilizationRead |
+| GET | `utilization/recommendations` | UtilizationRead |
+| GET | `utilization/heatmap` | UtilizationRead |
+
+#### 3.9 Довідники-службові
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `admin/recycle-bin/kinds` | RecycleBinManage |
+| GET | `admin/recycle-bin` | RecycleBinManage |
+| POST | `admin/recycle-bin/{entity}/{id}/restore` | RecycleBinManage |
+| DELETE | `admin/recycle-bin/{entity}/{id}` | RecycleBinPurge |
+| POST | `export/table` | — |
+| GET | `settings/numerators/overview` | — |
+| GET | `settings/numerators/preview` | — |
+| GET | `settings/status-colors` | — |
+| PUT | `settings/status-colors` | LabSettingsUpdate |
+| GET | `setup/first-run` | FirstRunSetup |
+| POST | `setup/first-run/dictionaries` | FirstRunSetup |
+
+#### 3.10 Платформа
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `monitoring/status` | MonitoringRead |
+| GET | `monitoring/alerts` | MonitoringRead |
+| POST | `monitoring/alerts/{id}/ack` | MonitoringManage |
+| POST | `monitoring/check` | MonitoringManage |
+| GET | `system/db/overview` | DbMaintenanceManage |
+| GET | `system/db/backups` | DbMaintenanceManage |
+| POST | `system/db/backups` | DbMaintenanceManage |
+| GET | `system/db/backups/{id}/download` | DbMaintenanceManage |
+| POST | `system/db/backups/{id}/verify` | DbMaintenanceManage |
+| DELETE | `system/db/backups/{id}` | DbMaintenanceManage |
+| POST | `system/db/integrity` | DbMaintenanceManage |
+| GET | `system/db/table-sizes` | DbMaintenanceManage |
+| POST | `system/db/vacuum` | DbMaintenanceManage |
+| POST | `system/db/archive` | DbMaintenanceManage |
+| GET | `system/version` | — |
+| POST | `system/updates/check` | SystemUpdateManage |
+| POST | `system/updates/install` | SystemUpdateManage |
+| POST | `system/updates/cancel` | SystemUpdateManage |
+| GET | `system/updates` | SystemUpdateManage |
+| GET | `system/licensing` | SystemUpdateManage |
+| GET | `support/info` | — |
+| GET | `support/requests` | — |
+| GET | `support/requests/{id}` | — |
+| POST | `support/requests` | — |
+| PUT | `support/requests/{id}/status` | SupportManage |
+| GET | `migration/terralab/catalog` | LegacyMigrationManage |
+| GET | `migration/terralab/reports` | LegacyMigrationManage |
+| GET | `migration/terralab/reports/{id}` | LegacyMigrationManage |
+| POST | `migration/terralab/runs` | LegacyMigrationManage |
+| GET | `fleet/template` | FleetCheckRun |
+| GET | `fleet/profiles` | FleetCheckRun |
+| GET | `fleet/checks` | FleetCheckRun |
+| GET | `fleet/checks/{id}` | FleetCheckRun |
+| GET | `fleet/checks/{id}/report.csv` | FleetCheckRun |
+| POST | `fleet/checks` | FleetCheckRun |
+| GET | `fleet/passport` | FleetCheckRun |
+| GET | `support/bots` | SupportManage |
+| POST | `support/bots/{channel}/webhook` | SupportManage |
+| GET | `support/requests/{id}/messages` | SupportManage |
+| POST | `support/requests/{id}/reply` | SupportManage |
+| POST | `(без /lab) api/support-bots/{channel}/{tenantId}` | — |
+
+#### Етап 4: міст MedLink
+
+| Метод | Шлях (відносно `/api/v1/lab`) | Право (`[OperationRight]`; порожньо — лише вхід і профіль) |
+|---|---|---|
+| GET | `medlink/status` | — |
+| GET | `medlink/patients` | OrdersRead |
+| POST | `medlink/patients/{cardId}/import` | PatientCreate |
+| GET | `medlink/departments` | OrdersRead |
+
+
+### 17.3. Ендпоїнти контракту (розд. 0–16), яких немає в `fb-integration`
+
+Порівняння наборів маршрутів: `fb-integration` — 1073, `claude/rb-wave-merge` — 1119, `artem/feedback` — 624. У `rb-wave-merge` є 90 маршрутів, яких немає в `fb-integration` (параметри маршруту зведено до `{}`):
+
+- **Користувацькі довідники й поля, майстер імпорту, експорт замовлень, `settings/form-defaults` (FR-TND-010, 016, 013)** (21): `DELETE api/v1/lab/custom-dictionaries/{}`; `DELETE api/v1/lab/custom-dictionaries/{}/items/{}`; `DELETE api/v1/lab/custom-fields/{}`; `GET api/v1/lab/custom-dictionaries`; `GET api/v1/lab/custom-dictionaries/{}`; `GET api/v1/lab/custom-dictionaries/{}/items`; `GET api/v1/lab/custom-fields`; `GET api/v1/lab/custom-fields/{}/search`; `GET api/v1/lab/custom-fields/{}/summary`; `GET api/v1/lab/custom-fields/{}/{}/values`; `GET api/v1/lab/orders/export`; `GET api/v1/lab/settings/form-defaults`; `POST api/v1/lab/custom-dictionaries`; `POST api/v1/lab/custom-dictionaries/{}/items`; `POST api/v1/lab/custom-fields`; `POST api/v1/lab/import/preview`; `POST api/v1/lab/import/run`; `PUT api/v1/lab/custom-dictionaries/{}`; `PUT api/v1/lab/custom-dictionaries/{}/items/{}`; `PUT api/v1/lab/custom-fields/{}`; `PUT api/v1/lab/custom-fields/{}/{}/values`
+- **Ручні вкладення PDF/JPG до результату (FR-TL-015, 016)** (7): `DELETE api/v1/lab/result-attachments/{}`; `GET api/v1/lab/orders/{}/result-attachments`; `GET api/v1/lab/result-attachments/{}/content`; `GET api/v1/lab/result-attachments/{}/versions`; `POST api/v1/lab/orders/{}/result-attachments`; `POST api/v1/lab/result-attachments/{}/replace`; `PUT api/v1/lab/result-attachments/{}`
+- **Локальні користувачі (FR-TND-039)** (5): `GET api/v1/lab/local-users`; `POST api/v1/lab/local-users`; `POST api/v1/lab/local-users/{}/reset-password`; `POST api/v1/lab/local-users/{}/revoke-sessions`; `PUT api/v1/lab/local-users/{}`
+- **Паспорт комірки біобанку (FR-BIO-005)** (1): `GET api/v1/lab/biobank/cells/{}/passport`
+- **Фіскальна черга й журнал (FR-GAP-060)** (2): `GET api/v1/lab/cash/fiscal-journal`; `POST api/v1/lab/cash/fiscal-receipts/process-queue`
+- **Окрема цитологія 22-Ц (у fb-integration цитологія — справа ПГД, група `cyto`)** (21): `GET api/v1/lab/cytology/archive`; `GET api/v1/lab/cytology/cases`; `GET api/v1/lab/cytology/cases/{}`; `GET api/v1/lab/cytology/cases/{}/report.pdf`; `GET api/v1/lab/cytology/dictionaries`; `GET api/v1/lab/cytology/incoming`; `GET api/v1/lab/cytology/metrics`; `GET api/v1/lab/cytology/summary`; `POST api/v1/lab/cytology/cases/{}/archive`; `POST api/v1/lab/cytology/cases/{}/prepare`; `POST api/v1/lab/cytology/cases/{}/report/addendum`; `POST api/v1/lab/cytology/cases/{}/report/sign`; `POST api/v1/lab/cytology/cases/{}/screening`; `POST api/v1/lab/cytology/cases/{}/stain`; `POST api/v1/lab/cytology/incoming/{}/accept`; `POST api/v1/lab/cytology/incoming/{}/reject`; `POST api/v1/lab/cytology/referrals`; `POST api/v1/lab/cytology/slides/{}/issue`; `POST api/v1/lab/cytology/slides/{}/return`; `PUT api/v1/lab/cytology/cases/{}/report`; `PUT api/v1/lab/cytology/dictionaries/categories/{}`
+- **Десктоп-клієнт (FR-TND-002)** (2): `GET api/v1/lab/desktop-client/download/{}`; `GET api/v1/lab/desktop-client/manifest`
+- **Стан функцій, що чекають рішення** (1): `GET api/v1/lab/features/pending-decisions`
+- **Перевірки співставлення, масове ввімкнення послуг приладу (FR-MIS-015, FR-EQP-005)** (2): `GET api/v1/lab/intervention-map/{}/checks`; `POST api/v1/lab/analyzer-services/bulk`
+- **Маніпуляції (FR-TND-023)** (3): `GET api/v1/lab/manipulations`; `POST api/v1/lab/manipulations`; `PUT api/v1/lab/manipulations/{}`
+- **Групове е-направлення (FR-REF-003)** (1): `GET api/v1/lab/orders/{}/referral-group`
+- **Статистика контрагента (FR-TND-017)** (1): `GET api/v1/lab/payers/{}/statistics`
+- **Вкладення в кабінеті пацієнта** (2): `GET api/v1/lab/portal/{}/orders/{}/attachments`; `GET api/v1/lab/portal/{}/orders/{}/attachments/{}`
+- **Видача ПГД через портал (FR-PAT-048)** (2): `GET api/v1/lab/portal/{}/pathology`; `GET api/v1/lab/portal/{}/pathology/{}/form014.pdf`
+- **Публічна черга без `tenantId` (у Артема — `queue/public/{tenantId}/*`)** (5): `GET api/v1/lab/queue/public/board`; `GET api/v1/lab/queue/public/rooms/{}`; `GET api/v1/lab/queue/public/services`; `POST api/v1/lab/queue/public/check-in`; `POST api/v1/lab/queue/public/tickets`
+- **Підпис КЕП документів ЛІС (FR-SGN-005, 025) — у Артема підпис ЄСОЗ у браузері через `digital-signature`** (7): `GET api/v1/lab/signatures`; `GET api/v1/lab/signatures/settings`; `GET api/v1/lab/signatures/{}`; `POST api/v1/lab/signatures`; `POST api/v1/lab/signatures/prepare`; `POST api/v1/lab/signatures/{}/revoke`; `POST api/v1/lab/signatures/{}/verify`
+- **Список користувачів MedLink для входу стенда** (1): `GET api/stand/medlink-users`
+- **Режим `Auth:Mode=Local` (FR-TND-039)** (4): `GET api/auth/local/policy`; `POST api/auth/local/bootstrap`; `POST api/auth/local/change-password`; `POST api/auth/local/logout`
+- **Серверна черга підпису й mock-login ЄСОЗ (замінено підписом у браузері)** (2): `POST api/v1/lab/ehealth/session/mock-login`; `POST api/v1/lab/ehealth/sign-queue/sign`
+
+### 17.4. Маршрути Артема, яких немає в розд. 0–16
+
+Є в `fb-integration` (код Артема) і відсутні в розд. 0–16: `GET|POST digital-signature` (підпис КЕП у браузері), `GET logistics/couriers`, `GET cito/sla` (наш пакет 3.1), публічна черга з `tenantId` (`queue/public/{tenantId}/services|tickets|check-in|board|rooms/{id}`) та API інструкцій Guide (`apps/*`, `scenarios/*`, `sets/*`, `folders/*`, `media`, `progress`, `anchors`, `anchor-reports`, `presentations`) у складі API ЛІС (35 маршрутів `GuideController`).
+
+### 17.5. Доменні таблиці міграції `0040_waves_integration` (31 таблиця)
+
+Усі таблиці мають `id` (рядок до 64 символів), `tenant_id` (uuid, RLS), аудит-колонки `created_on/by`, `modified_on/by`, `record_state` (крім `lab_audit_log_archive`, яка містить власні поля архіву). Додаткові колонки в наявних таблицях: `lab_payer` (`annual_limit_amount`, `credit_limit_amount`, `credit_limit_mode`, `visit_limit_amount`), `lab_order` (`backdated_reason`, `discount_amount`, `is_backdated`, `limit_excess_amount`), `lab_order_sample` (`collection_point_id`, `is_reserve_barcode`), `lab_patient_notification.recipient_payer_id`, `lab_courier_checkpoint` (`latitude`, `longitude`).
+
+| Таблиця | Пакет | Змістовні колонки (без `id`, `tenant_id`, аудит-колонок) |
+|---|---|---|
+| `lab_audit_log_archive` | 3.10 | user_id, user_name, action, entity, entity_id, before_json, after_json, at, ip, comment, archived_at |
+| `lab_collection_point_profile` | 3.5 | division_id, address, work_schedule, responsible_nurse_id, courier_route_id, default_tube_set_json, notes |
+| `lab_courier_scan` | 3.5 | client_event_id, code, action, department_id, manifest_id, checkpoint_id, latitude, longitude, accuracy_m, temperature, scanned_at, synced_at, courier_id, device_id, result, message |
+| `lab_db_backup` | 3.10 | kind, file_name, size_bytes, table_count, row_count, sha256, app_version, status, error, note, verified_at, verify_status, verify_tables, verify_rows, verify_message |
+| `lab_discount` | 3.7 | code, name, kind, percent, promo_code, valid_from, valid_to, max_uses, used_count, requires_document, is_active, note |
+| `lab_downtime_incident` | 3.5 | started_at, ended_at, reason, status, reconciled_at, reconciled_by_id, reconcile_note, summary_json, nonconformity_id |
+| `lab_ehealth_party_map` | 3.6 | kind, ehealth_id, local_id, display_name, matched_by |
+| `lab_fleet_check` | 3.10 | name, file_name, devices_count, profile_found_count, no_profile_count, needs_usb_count, result_json |
+| `lab_mail_attachment` | 3.6 | card_id, file_name, content_type, size_bytes, sha256, content |
+| `lab_mail_card` | 3.6 | number, message_id, from_address, from_name, subject, received_at, body_text, status, assignee_id, order_id, payer_id, note |
+| `lab_mail_reply` | 3.6 | card_id, to_address, subject, body, sent_at, sent_by_id, status, error |
+| `lab_migration_map` | 3.10 | source_system, entity_type, source_key, target_id, run_id |
+| `lab_migration_run` | 3.10 | source_system, file_name, source_sha256, mode, status, totals_json, report_json, started_at, finished_at, initiated_by |
+| `lab_monitoring_alert` | 3.10 | kind, severity, object_id, object_name, message, value, raised_at, last_seen_at, resolved_at, acknowledged_at, acknowledged_by_id, notify_status, notified_at, notify_error |
+| `lab_offline_sync` | 3.5 | client_id, device_id, status, order_id, order_number, message, conflict_code, payload_json, client_time, received_at, resolved_at, resolved_by_id, resolution_note |
+| `lab_order_discount` | 3.7 | order_id, discount_id, kind, code, name, percent, fixed_amount, amount, reason, document_number, granted_by_id, granted_at, is_active |
+| `lab_reserve_barcode_range` | 3.5 | division_id, prefix, range_from, range_to, digits, issued_at, issued_by_id, issued_to, status, note |
+| `lab_resource_rate` | 3.8 | kind, code, name, hourly_rate, is_active, note |
+| `lab_route_deviation` | 3.8 | sample_id, barcode, order_id, route_id, stage_code, kind, detected_at, minutes_over, reason, executor_id, analyzer_id, escalation_level, escalated_at, escalated_to_role, resolved_at, resolved_by_id, resolution_note |
+| `lab_route_map` | 3.8 | code, name, section_code, test_code, is_default, is_active, escalation_minutes, note |
+| `lab_route_step` | 3.8 | route_id, seq, stage_code, name, is_required, division_id, role_code, competency_kind, competency_code, analyzer_id, alt_analyzer_ids, norm_minutes, norm_wait_minutes, tolerance_minutes, checklist_json, reactions_json |
+| `lab_sample_disposal_act` | 3.5 | number, act_date, composed_by_id, items_count, method, note, items_json |
+| `lab_sample_retention_policy` | 3.5 | section_id, biomaterial_type_id, retention_days, storage_temperature, note, is_active |
+| `lab_service_resource` | 3.8 | test_code, kind, stage, resource_code, analyzer_id, competency_kind, competency_code, minutes, positions_per_series, conditions, note |
+| `lab_support_bot_chat` | 3.10 | channel, external_chat_id, display_name, request_id, last_message_at |
+| `lab_support_bot_message` | 3.10 | chat_id, channel, request_id, direction, text, external_message_id, delivery_status, error |
+| `lab_support_request` | 3.10 | number, subject, description, severity, status, app_version, browser, recent_errors, phone, contact_email, author_id, author_name, response_due_at, delivery_status, delivery_error, support_note, responded_at, closed_at |
+| `lab_system_update` | 3.10 | kind, from_version, to_version, source, package_name, package_sha256, backup_id, changes_text, migrations_text, snapshot_before_json, snapshot_after_json, data_preserved, message, started_at, finished_at |
+| `lab_usage_daily` | 3.10 | day, peak_concurrent, distinct_users, requests |
+| `lab_work_rack` | 3.5 | code, name, kind, department_id, analyzer_id, positions_count, status, is_active |
+| `lab_work_rack_position` | 3.5 | rack_id, position, sample_id, barcode, placed_at, placed_by_id, released_at |
+
+### 17.6. Таблиці пакета 3.4 (міграція `0039` видалена; відсутні в `0040`)
+
+Описано за видаленою міграцією `0039_reports_documents` (коміт `178741e`), снепшотом моделі й DDL `db/postgres/medlink_lis_schema.sql`. **Дефект:** жодна міграція у `src/MedLink.LIS.Api/Migrations` не створює ці таблиці й колонки `lab_report_archive.template_id`, `template_version`; потрібна міграція `0041` (див. ТЗ, п. 42.9, P0).
+
+| Таблиця | Пакет | Змістовні колонки (без `id`, `tenant_id`, аудит-колонок) |
+|---|---|---|
+| `lab_document` | 3.4 | name, kind, category, current_version, roles, description, owner_id |
+| `lab_document_version` | 3.4 | document_id, version_no, content, sha256, size_bytes, saved_by_id, comment |
+| `lab_label_template` | 3.4 | name, width_mm, height_mm, dpi, fields_json, printer_language, division_id, printer_name, is_default, is_active |
+| `lab_report_definition` | 3.4 | name, dataset, definition_json, roles, owner_id, description |
+| `lab_report_delivery` | 3.4 | order_id, target_type, target_id, channel, status, batch_id, setting_id, attempts, next_attempt_at, sent_at, last_error, recipient_masked, by_employee_id |
+| `lab_report_delivery_setting` | 3.4 | target_type, target_id, channel, mode, every_hours, at_time, format, email, webhook_url, is_active, last_run_at |
+| `lab_report_handover_act` | 3.4 | number, act_date, payer_id, recipient_name, handed_by_id, order_ids_json, orders_count, sheets, sha256, pdf |
+| `lab_report_schedule` | 3.4 | name, report_type, params_json, frequency, at_time, day_of_week, day_of_month, emails, format, next_run_at, last_run_at, last_status, last_error, owner_id |
+
+### 17.7. Конфігурація пакетів
+
+Ключі, типові значення й що вмикає кожен — `ТЗ_ЛІС_MedLink_v4.md`, п. 42.6. Міст MedLink (`Lab:MedLink:Enabled`) типово вимкнено; `Monitoring:MetricsToken` порожній — `GET /metrics` повертає 404.
