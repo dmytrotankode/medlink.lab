@@ -40,7 +40,7 @@ public sealed class DemoRouteSeeder
         {
             await tx.RollbackAsync();
             _db.ChangeTracker.Clear();
-            _log.LogError(ex, "Демо-дані маршрутів і ресурсів не створено"); throw new Exception("TMPDEBUG " + ex, ex);
+            _log.LogError(ex, "Демо-дані маршрутів і ресурсів не створено");
         }
     }
 

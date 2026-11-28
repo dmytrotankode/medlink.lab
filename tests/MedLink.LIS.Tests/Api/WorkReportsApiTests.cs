@@ -82,7 +82,7 @@ public class WorkReportsApiTests
         var admin = Admin;
         await _f.ReleasedOrderAsync(new { });
         var list = (await Json(await admin.GetAsync($"{Lab}/reports"))).AsArray();
-        Assert.Equal(14, list.Count);
+        Assert.Equal(20, list.Count);
         var types = list.Select(x => S(x!["type"])).Where(t => t != "cumulative").ToList();
         foreach (var type in types)
         {

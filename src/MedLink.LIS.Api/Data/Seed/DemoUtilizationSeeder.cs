@@ -43,8 +43,8 @@ public sealed class DemoUtilizationSeeder
 
     public async Task SeedAsync()
     {
-        if (await _db.SeedMarkers.AnyAsync(m => m.Code == Marker)) throw new Exception("TMPDEBUG marker present");
-        if (!await _db.Employees.AnyAsync(e => e.Id == DemoDataSeeder.Admin)) throw new Exception("TMPDEBUG no admin; employees=" + await _db.Employees.CountAsync() + " tenant=" + _db.CurrentTenantId);
+        if (await _db.SeedMarkers.AnyAsync(m => m.Code == Marker)) return;
+        if (!await _db.Employees.AnyAsync(e => e.Id == DemoDataSeeder.Admin)) return;
         await using var tx = await _db.BeginNestedAsync();
         try
         {
@@ -62,7 +62,7 @@ public sealed class DemoUtilizationSeeder
         {
             await tx.RollbackAsync();
             _db.ChangeTracker.Clear();
-            _log.LogError(ex, "Демо-дані зайнятості ресурсів не створено"); throw new Exception("TMPDEBUG " + ex, ex);
+            _log.LogError(ex, "Демо-дані зайнятості ресурсів не створено");
         }
     }
 
