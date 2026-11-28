@@ -45,8 +45,9 @@
     b.onclick = onClick;
     return b;
   }
-  // Швидкий вибір ролі: перший співробітник з кожною роллю (порядок — за зростанням повноважень).
-  var quickRoles = ['LAB_TECHNICIAN', 'LAB_DOCTOR', 'LAB_ADMIN'];
+  // Швидкий вибір ролі: перший співробітник з кожною з 12 ролей (порядок: найчастіші ролі першими, далі решта).
+  var quickRoles = ['LAB_TECHNICIAN', 'LAB_DOCTOR', 'LAB_ADMIN', 'PHLEBOTOMIST', 'SENIOR_NURSE', 'REGISTRAR',
+    'PATHOLOGIST', 'HISTOTECHNICIAN', 'PATHOLOGY_REGISTRAR', 'COURIER', 'LOGISTICS_MAN', 'FINANCIER'];
   function quickPick (users) {
     var box = document.getElementById('quick');
     box.textContent = '';
