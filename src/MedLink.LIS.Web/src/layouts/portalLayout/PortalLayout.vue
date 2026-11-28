@@ -6,17 +6,17 @@
         <router-link :to="{ name: 'portal-home' }" class="row items-center no-wrap text-dark" style="text-decoration: none">
           <div data-guide-id="dashboard-brand" class="brand-logo-box q-mr-sm"><q-icon name="fas fa-user-circle" size="18px" /></div>
           <div class="column">
-            <div class="text-weight-bold" style="font-size: 15px; line-height: 1.1">Кабінет пацієнта</div>
+            <div class="text-weight-bold" style="font-size: 15px; line-height: 1.1">{{ $tr('Кабінет пацієнта') }}</div>
             <div class="text-caption text-grey-7" style="font-size: 11px; line-height: 1.1">MedLink LIS · {{ labName }}</div>
           </div>
         </router-link>
         <q-space />
-        <q-btn v-if="patientId" flat dense no-caps icon="list_alt" label="Дослідження" class="gt-xs" :to="{ name: 'portal-orders', params: { patientId } }" />
+        <q-btn v-if="patientId" flat dense no-caps icon="list_alt" :label="$tr('Дослідження')" class="gt-xs" :to="{ name: 'portal-orders', params: { patientId } }" />
         <q-btn v-if="patientId" flat dense round icon="notifications" :to="{ name: 'portal-notifications', params: { patientId } }">
-          <q-tooltip>Сповіщення</q-tooltip>
+          <q-tooltip>{{ $tr('Сповіщення') }}</q-tooltip>
         </q-btn>
-        <q-btn v-if="!byAccessCode" flat dense no-caps icon="swap_horiz" label="Інший пацієнт" class="gt-xs" :to="{ name: 'portal-home' }" />
-        <q-btn v-if="!byAccessCode" flat dense round icon="science" :to="{ name: 'lab-dashboard' }"><q-tooltip>До робочого місця лабораторії</q-tooltip></q-btn>
+        <q-btn v-if="!byAccessCode" flat dense no-caps icon="swap_horiz" :label="$tr('Інший пацієнт')" class="gt-xs" :to="{ name: 'portal-home' }" />
+        <q-btn v-if="!byAccessCode" flat dense round icon="science" :to="{ name: 'lab-dashboard' }"><q-tooltip>{{ $tr('До робочого місця лабораторії') }}</q-tooltip></q-btn>
       </q-toolbar>
     </q-header>
 
@@ -26,13 +26,13 @@
         <router-view v-if="byAccessCode || showPageContent" :key="$route.fullPath" />
         <div v-else class="text-center q-pa-xl" data-testid="authInProgress">
           <q-spinner-dots color="primary" size="3em" />
-          <div class="text-subtitle2 text-uppercase q-mt-sm">Триває процес авторизації</div>
+          <div class="text-subtitle2 text-uppercase q-mt-sm">{{ $tr('Триває процес авторизації') }}</div>
         </div>
       </q-page>
     </q-page-container>
 
     <q-footer class="bg-transparent text-grey-6 text-center q-pa-sm" style="font-size: 11px">
-      ТОВ «МедЛінк» © 2026 · результати відповідають підписаному бланку лабораторії
+      {{ $tr('ТОВ «МедЛінк» © 2026 · результати відповідають підписаному бланку лабораторії') }}
     </q-footer>
   </q-layout>
 </template>

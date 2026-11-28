@@ -1,6 +1,6 @@
 <template>
   <div class="order-actions-bar row items-center q-gutter-xs" data-testid="orderActions">
-    <div v-if="!visibleCodes.length" class="text-caption text-grey-7" data-testid="noActions">На цьому етапі для вашої ролі немає доступних дій.</div>
+    <div v-if="!visibleCodes.length" class="text-caption text-grey-7" data-testid="noActions">{{ $tr('На цьому етапі для вашої ролі немає доступних дій.') }}</div>
     <template v-for="code in barCodes">
       <q-btn
         :key="code"
@@ -21,19 +21,19 @@
         <q-tooltip>
           <b>{{ meta(code).label }}</b><br>
           <span v-if="isAllowed(code)">{{ meta(code).hint }}</span>
-          <span v-else>Недоступно для статусу «{{ statusLabel }}»</span>
+          <span v-else>{{ $tr('Недоступно для статусу «{0}»', [statusLabel]) }}</span>
         </q-tooltip>
       </q-btn>
     </template>
     <q-btn data-guide-id="order-action-done"
       v-if="simplifiedDone && isAllowed('VERIFY')"
-      color="green-8" icon="task_alt" label="Виконано" :disable="busy" unelevated no-caps
+      color="green-8" icon="task_alt" :label="$tr('Виконано')" :disable="busy" unelevated no-caps
       data-testid="action-DONE" data-allowed="1"
       @click="$emit('action', 'VERIFY')"
     >
-      <q-tooltip><b>Виконано</b><br><span>Показники готові: результат одразу бачить лікар</span></q-tooltip>
+      <q-tooltip><b>{{ $tr('Виконано') }}</b><br><span>{{ $tr('Показники готові: результат одразу бачить лікар') }}</span></q-tooltip>
     </q-btn>
-    <q-btn-dropdown data-guide-id="order-actions-more" v-if="moreCodes.length" flat dense no-caps color="grey-8" label="Ще" data-testid="orderActionsMore">
+    <q-btn-dropdown data-guide-id="order-actions-more" v-if="moreCodes.length" flat dense no-caps color="grey-8" :label="$tr('Ще')" data-testid="orderActionsMore">
       <q-list dense>
         <q-item v-for="code in moreCodes" :key="code" v-close-popup clickable :disable="busy" :data-testid="`action-${code}`" @click="$emit('action', code)">
           <q-item-section avatar><q-icon :name="meta(code).icon" :color="meta(code).color" /></q-item-section>
@@ -41,7 +41,7 @@
         </q-item>
       </q-list>
     </q-btn-dropdown>
-    <q-badge v-if="source === 'local'" outline color="grey-6" class="q-ml-sm" title="API не повернуло allowedActions — використано локальні правила за статусом">правила: локальні</q-badge>
+    <q-badge v-if="source === 'local'" outline color="grey-6" class="q-ml-sm" :title="$tr('API не повернуло allowedActions — використано локальні правила за статусом')">{{ $tr('правила: локальні') }}</q-badge>
   </div>
 </template>
 

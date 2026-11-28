@@ -1,30 +1,30 @@
 <template>
   <span class="inline-block">
-    <q-btn data-guide-id="sop-btn-open" flat dense color="indigo-7" icon="menu_book" label="СОП" :loading="loading" data-testid="sopButton" @click="open">
+    <q-btn data-guide-id="sop-btn-open" flat dense color="indigo-7" icon="menu_book" :label="$tr('СОП')" :loading="loading" data-testid="sopButton" @click="open">
       <q-badge v-if="notAcknowledged > 0" color="orange-8" floating>{{ notAcknowledged }}</q-badge>
-      <q-tooltip>{{ items.length ? `Чинні СОП цього екрана: ${items.length}${notAcknowledged ? `, не ознайомлено: ${notAcknowledged}` : ''}` : 'Стандартні операційні процедури цього екрана' }}</q-tooltip>
+      <q-tooltip>{{ items.length ? `Чинні СОП цього екрана: ${items.length}${notAcknowledged ? `, не ознайомлено: ${notAcknowledged}` : ''}` : $tr('Стандартні операційні процедури цього екрана') }}</q-tooltip>
     </q-btn>
     <q-dialog v-model="dialog">
       <q-card style="min-width: 520px; max-width: 760px" data-testid="sopDialog">
         <q-card-section class="row items-center q-pb-none">
-          <div class="text-h6">Стандартні операційні процедури</div>
+          <div class="text-h6">{{ $tr('Стандартні операційні процедури') }}</div>
           <q-space />
-          <q-btn flat round dense icon="close" aria-label="Закрити" v-close-popup />
+          <q-btn flat round dense icon="close" :aria-label="$tr('Закрити')" v-close-popup />
         </q-card-section>
         <q-card-section>
-          <div v-if="!items.length" class="text-grey-7">Для цього екрана чинних СОП немає. Зареєструвати й затвердити СОП можна на екрані «Якість і персонал».</div>
+          <div v-if="!items.length" class="text-grey-7">{{ $tr('Для цього екрана чинних СОП немає. Зареєструвати й затвердити СОП можна на екрані «Якість і персонал».') }}</div>
           <q-list v-else separator>
             <q-item data-guide-id="sop-dlg-item" v-for="s in items" :key="s.id">
               <q-item-section>
-                <q-item-label><b>{{ s.code }}</b> · {{ s.title }} <q-badge color="grey-6" class="q-ml-xs">версія {{ s.version }}</q-badge></q-item-label>
-                <q-item-label caption>{{ targetLabel(s) }}<span v-if="s.effectiveFrom"> · діє з {{ s.effectiveFrom | date }}</span><span v-if="s.reviewOverdue" class="text-orange-9"> · строк перегляду минув</span></q-item-label>
+                <q-item-label><b>{{ s.code }}</b> · {{ s.title }} <q-badge color="grey-6" class="q-ml-xs">{{ $tr('версія {0}', [s.version]) }}</q-badge></q-item-label>
+                <q-item-label caption>{{ targetLabel(s) }}<span v-if="s.effectiveFrom"> {{ $tr('· діє з {0}', [_f('date')(s.effectiveFrom)]) }}</span><span v-if="s.reviewOverdue" class="text-orange-9"> {{ $tr('· строк перегляду минув') }}</span></q-item-label>
                 <q-item-label v-if="s.description" caption class="q-mt-xs">{{ s.description }}</q-item-label>
               </q-item-section>
               <q-item-section side class="no-wrap">
                 <div class="row q-gutter-xs items-center no-wrap">
-                  <q-btn data-guide-id="sop-dlg-doc-open" v-if="s.documentUrl" flat dense color="primary" icon="open_in_new" label="Документ" type="a" :href="s.documentUrl" target="_blank" rel="noopener" />
-                  <q-chip v-if="s.acknowledged" dense color="green-1" text-color="green-9" icon="check">Ознайомлено {{ s.acknowledgedAt | date }}</q-chip>
-                  <q-btn data-guide-id="sop-dlg-ack" v-else unelevated dense color="green-8" icon="done" label="Ознайомлений(а)" :loading="acking === s.id" :data-testid="`sopAck-${s.code}`" @click="ack(s)" />
+                  <q-btn data-guide-id="sop-dlg-doc-open" v-if="s.documentUrl" flat dense color="primary" icon="open_in_new" :label="$tr('Документ')" type="a" :href="s.documentUrl" target="_blank" rel="noopener" />
+                  <q-chip v-if="s.acknowledged" dense color="green-1" text-color="green-9" icon="check">{{ $tr('Ознайомлено {0}', [_f('date')(s.acknowledgedAt)]) }}</q-chip>
+                  <q-btn data-guide-id="sop-dlg-ack" v-else unelevated dense color="green-8" icon="done" :label="$tr('Ознайомлений(а)')" :loading="acking === s.id" :data-testid="`sopAck-${s.code}`" @click="ack(s)" />
                 </div>
               </q-item-section>
             </q-item>
@@ -36,7 +36,8 @@
 </template>
 
 <script>
-const KINDS = { SCREEN: 'Екран', TEST: 'Показник', ANALYZER: 'Прилад', SECTION: 'Розділ', PROCESS: 'Процес' };
+import { tr as _tr } from '@/i18n';
+const KINDS = { SCREEN: _tr('Екран'), TEST: _tr('Показник'), ANALYZER: _tr('Прилад'), SECTION: _tr('Розділ'), PROCESS: _tr('Процес') };
 
 export default {
   name: 'SopButton',
@@ -57,7 +58,7 @@ export default {
     async open () { await this.load(); this.dialog = true; },
     async ack (s) {
       this.acking = s.id;
-      try { await this.$api.acknowledgeSop(s.id); this.$q.notify({ type: 'positive', message: `Ознайомлення з ${s.code} (версія ${s.version}) зафіксовано` }); await this.load(); } catch (e) { this.$q.notify({ type: 'negative', message: e.userMessage || 'Не вдалося зафіксувати ознайомлення' }); } finally { this.acking = null; }
+      try { await this.$api.acknowledgeSop(s.id); this.$q.notify({ type: 'positive', message: _tr('Ознайомлення з {0} (версія {1}) зафіксовано', [s.code, s.version]) }); await this.load(); } catch (e) { this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Не вдалося зафіксувати ознайомлення') }); } finally { this.acking = null; }
     }
   }
 };

@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 import { getOperationAccessLevel } from '../services/securityService';
 
 export const ROUTE_MODULES = {
@@ -100,14 +101,14 @@ export const ROUTE_OPERATIONS = {
 export const OPTIONAL_MODULES = ['queue', 'doctorPortal', 'clinicPortal'];
 
 export const MODULE_DISABLED_TEXT = {
-  title: 'Модуль вимкнено',
-  message: 'Цей модуль вимкнено в налаштуваннях клініки. Увімкнути його може адміністратор лабораторії: «Налаштування лабораторії» → «Правила клініки та модулі».'
+  title: _tr('Модуль вимкнено'),
+  message: _tr('Цей модуль вимкнено в налаштуваннях клініки. Увімкнути його може адміністратор лабораторії: «Налаштування лабораторії» → «Правила клініки та модулі».')
 };
 
 export const ACCESS_DENIED_TEXT = {
-  title: 'Недостатньо прав',
-  message: 'Цей розділ недоступний для вашого профілю. Оберіть інший профіль у верхньому правому куті або поверніться на головну сторінку.',
-  button: 'На головну'
+  title: _tr('Недостатньо прав'),
+  message: _tr('Цей розділ недоступний для вашого профілю. Оберіть інший профіль у верхньому правому куті або поверніться на головну сторінку.'),
+  button: _tr('На головну')
 };
 
 export function routeModuleEnabled (routeName, modules) {

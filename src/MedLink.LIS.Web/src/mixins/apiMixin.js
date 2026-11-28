@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 /**
  * Міксин для сторінок: стан завантаження/помилки, обгортка викликів API, сповіщення.
  * Використання: await this.callApi(() => this.$api.getOrders(params), { silent: true })
@@ -50,8 +51,8 @@ export default {
     notifyProblem (info) {
       const code = info && info.raw && info.raw.code;
       const target = {
-        PANIC_CALL_REQUIRED: ['lab-validation', 'Журнал викликів'], CALIBRATION_EXPIRED: ['lab-calibration', 'Журнал калібрувань'],
-        COMPETENCY_EXPIRED: ['lab-quality', 'Допуски персоналу'], COMPETENCY_REQUIRED: ['lab-quality', 'Допуски персоналу']
+        PANIC_CALL_REQUIRED: ['lab-validation', _tr('Журнал викликів')], CALIBRATION_EXPIRED: ['lab-calibration', _tr('Журнал калібрувань')],
+        COMPETENCY_EXPIRED: ['lab-quality', _tr('Допуски персоналу')], COMPETENCY_REQUIRED: ['lab-quality', _tr('Допуски персоналу')]
       }[code];
       if (!target) { this.$q.notify({ type: 'negative', message: info.message, timeout: 4000 }); return; }
       this.$q.notify({

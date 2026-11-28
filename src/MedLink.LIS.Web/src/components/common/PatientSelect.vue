@@ -17,7 +17,7 @@
     :rules="rules"
   >
     <template v-slot:prepend><q-icon name="person_search" /></template>
-    <template v-slot:after><medlink-hint text="Вибір пацієнта — з МІС" detail="У реальній системі пацієнта обирає картка/пошук МІС (cmn_person, ord_patient); лабораторія приймає лише patientId. Створення й редагування карток — у МІС." /></template>
+    <template v-slot:after><medlink-hint text="Вибір пацієнта — з МІС" :detail="$tr('У реальній системі пацієнта обирає картка/пошук МІС (cmn_person, ord_patient); лабораторія приймає лише patientId. Створення й редагування карток — у МІС.')" /></template>
     <template v-slot:option="scope">
       <q-item v-bind="scope.itemProps" v-on="scope.itemEvents">
         <q-item-section>
@@ -25,7 +25,7 @@
           <q-item-label caption>
             {{ scope.opt.birthDate | date }} · {{ genderLabel(scope.opt.gender) }}
             <span v-if="scope.opt.phone"> · {{ scope.opt.phone }}</span>
-            <span v-if="scope.opt.taxId"> · ІПН {{ scope.opt.taxId }}</span>
+            <span v-if="scope.opt.taxId"> {{ $tr('· ІПН {0}', [scope.opt.taxId]) }}</span>
           </q-item-label>
         </q-item-section>
       </q-item>
@@ -33,10 +33,10 @@
     <template v-slot:no-option>
       <q-item>
         <q-item-section class="text-grey">
-          {{ lastQuery.length < 2 ? 'Введіть щонайменше 2 символи (ПІБ, телефон, ІПН)' : 'Пацієнтів не знайдено' }}
+          {{ lastQuery.length < 2 ? $tr('Введіть щонайменше 2 символи (ПІБ, телефон, ІПН)') : $tr('Пацієнтів не знайдено') }}
         </q-item-section>
         <q-item-section v-if="lastQuery.length >= 2 && allowCreate" side>
-          <q-btn dense flat color="primary" icon="person_add" label="Створити" @click="$emit('create', lastQuery)" />
+          <q-btn dense flat color="primary" icon="person_add" :label="$tr('Створити')" @click="$emit('create', lastQuery)" />
         </q-item-section>
       </q-item>
     </template>

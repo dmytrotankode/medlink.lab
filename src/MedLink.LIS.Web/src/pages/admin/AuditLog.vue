@@ -1,23 +1,23 @@
 <template>
   <div class="audit-page" data-testid="auditPage">
-    <page-header title="Аудит" icon="fas fa-history" subtitle="lab_audit_log: хто, що, коли змінив; стан до/після (JSON diff), IP" :breadcrumbs="[{ label: 'Адміністрування' }, { label: 'Аудит' }]">
+    <page-header :title="$tr('Аудит')" icon="fas fa-history" :subtitle="$tr('lab_audit_log: хто, що, коли змінив; стан до/після (JSON diff), IP')" :breadcrumbs="[{ label: $tr('Адміністрування') }, { label: $tr('Аудит') }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-      <div class="col-6 col-md-2"><q-select v-model="filters.entity" data-testid="auditEntity" dense outlined clearable label="Об’єкт" :options="entityOptions" emit-value map-options @input="apply" /></div>
-      <div class="col-6 col-md-3"><q-input v-model="filters.entityId" dense outlined clearable label="ID об’єкта" @keyup.enter="apply" @clear="apply" /></div>
-      <div class="col-6 col-md-3"><q-select v-model="filters.userId" dense outlined clearable label="Користувач" :options="employeeOptions" emit-value map-options @input="apply" /></div>
-      <div class="col-6 col-md-2"><q-input v-model="filters.from" dense outlined type="date" stack-label label="З" @input="apply" /></div>
-      <div class="col-6 col-md-2"><q-input v-model="filters.to" dense outlined type="date" stack-label label="По" @input="apply" /></div>
+      <div class="col-6 col-md-2"><q-select v-model="filters.entity" data-testid="auditEntity" dense outlined clearable :label="$tr('Об’єкт')" :options="entityOptions" emit-value map-options @input="apply" /></div>
+      <div class="col-6 col-md-3"><q-input v-model="filters.entityId" dense outlined clearable :label="$tr('ID об’єкта')" @keyup.enter="apply" @clear="apply" /></div>
+      <div class="col-6 col-md-3"><q-select v-model="filters.userId" dense outlined clearable :label="$tr('Користувач')" :options="employeeOptions" emit-value map-options @input="apply" /></div>
+      <div class="col-6 col-md-2"><q-input v-model="filters.from" dense outlined type="date" stack-label :label="$tr('З')" @input="apply" /></div>
+      <div class="col-6 col-md-2"><q-input v-model="filters.to" dense outlined type="date" stack-label :label="$tr('По')" @input="apply" /></div>
     </div>
 
     <div class="row q-col-gutter-md">
       <div class="col-12 col-lg-7">
         <div class="medlink-card">
-          <q-table data-guide-id="audit-table" :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" @request="onRequest" no-data-label="Подій аудиту немає" data-testid="auditTable">
+          <q-table data-guide-id="audit-table" :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" @request="onRequest" :no-data-label="$tr('Подій аудиту немає')" data-testid="auditTable">
             <template v-slot:body="props">
               <q-tr :props="props" :class="{ 'row-selected': active && active.id === props.row.id }" class="cursor-pointer" @click="active = props.row">
                 <q-td key="at" :props="props">{{ props.row.at | datetime }}</q-td>
@@ -33,14 +33,14 @@
       </div>
       <div class="col-12 col-lg-5">
         <div class="medlink-card" data-testid="auditDiff">
-          <div class="medlink-card__title"><span>Зміни (до / після)</span><span v-if="active" class="text-caption text-grey-6">{{ entityLabel(active.entity) }} · {{ actionLabel(active.action) }}</span></div>
+          <div class="medlink-card__title"><span>{{ $tr('Зміни (до / після)') }}</span><span v-if="active" class="text-caption text-grey-6">{{ entityLabel(active.entity) }} · {{ actionLabel(active.action) }}</span></div>
           <div v-if="active" class="q-pa-sm">
             <div class="text-caption q-mb-sm">{{ active.at | datetime }} · {{ userName(active.userId) }} · <span class="mono">{{ active.entityId }}</span>
-              <q-btn v-if="active.entity === 'lab_order'" data-testid="auditOpenOrder" flat dense size="sm" color="primary" label="Відкрити замовлення" :to="{ name: 'lab-order-card', params: { id: active.entityId } }" />
+              <q-btn v-if="active.entity === 'lab_order'" data-testid="auditOpenOrder" flat dense size="sm" color="primary" :label="$tr('Відкрити замовлення')" :to="{ name: 'lab-order-card', params: { id: active.entityId } }" />
             </div>
             <json-diff-viewer :before="active.before" :after="active.after" />
           </div>
-          <empty-state v-else title="Оберіть подію" icon="compare" />
+          <empty-state v-else :title="$tr('Оберіть подію')" icon="compare" />
         </div>
       </div>
     </div>
@@ -48,6 +48,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import JsonDiffViewer from '../../components/common/JsonDiffViewer.vue';
 import { daysAgoIso, todayIso } from '../../utils/format';
@@ -64,10 +65,10 @@ export default {
       entities: ['lab_order', 'lab_order_sample', 'lab_order_test', 'lab_test_result', 'lab_panic_call', 'lab_qc_result', 'lab_analyzer_lockout', 'lab_qc_material', 'lab_analyzer', 'lab_connector_installation', 'lab_reference_layer', 'lab_test_profile', 'lab_test_definition', 'lab_archive_cell', 'lab_reagent_lot', 'lab_culture_order', 'lab_sample_logistics', 'lab_settings', 'org_employee'],
       pagination: { page: 1, rowsPerPage: 50, rowsNumber: 0 },
       columns: [
-        { name: 'at', label: 'Час', field: 'at', align: 'left' },
-        { name: 'user', label: 'Користувач', align: 'left' },
-        { name: 'action', label: 'Дія', field: 'action', align: 'left' },
-        { name: 'entity', label: 'Сутність', field: 'entity', align: 'left' },
+        { name: 'at', label: _tr('Час'), field: 'at', align: 'left' },
+        { name: 'user', label: _tr('Користувач'), align: 'left' },
+        { name: 'action', label: _tr('Дія'), field: 'action', align: 'left' },
+        { name: 'entity', label: _tr('Сутність'), field: 'entity', align: 'left' },
         { name: 'entityId', label: 'ID', field: 'entityId', align: 'left' },
         { name: 'ip', label: 'IP', field: 'ip', align: 'left' }
       ]
@@ -87,7 +88,7 @@ export default {
     actionLabel,
     entityLabel,
     shortId (id) { return id ? String(id).slice(0, 8) : ''; },
-    userName (id) { const e = this.employees.find(x => x.id === id); return e ? (e.fullName || e.name) : (id ? String(id).slice(0, 8) : 'система'); },
+    userName (id) { const e = this.employees.find(x => x.id === id); return e ? (e.fullName || e.name) : (id ? String(id).slice(0, 8) : _tr('система')); },
     actionColor (a) { const k = String(a || '').toUpperCase(); if (k.includes('DELETE') || k.includes('REJECT') || k.includes('CANCEL')) return 'negative'; if (k.includes('CREATE')) return 'positive'; if (k.includes('VERIFY') || k.includes('RELEASE')) return 'green-8'; return 'primary'; },
     apply () { this.pagination.page = 1; this.load(); },
     onRequest (props) { this.pagination = { ...this.pagination, ...props.pagination }; this.load(); },

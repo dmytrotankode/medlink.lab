@@ -1,12 +1,12 @@
 <template>
   <div class="workstation-page" data-testid="workstationPage" tabindex="0" @keydown.enter.exact="onEnter" @keydown.esc="onEsc">
-    <page-header title="Робочий стіл лаборанта" icon="fas fa-microscope" subtitle="Журнал досліджень: прийом результатів з аналізаторів, ручне введення, delta-check, автоверифікація" :breadcrumbs="[{ label: 'Робочий стіл' }]">
-      <q-btn data-guide-id="workstation-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
-      <q-btn outline dense color="primary" icon="add" label="Нове замовлення" data-testid="wsCreateOrder" @click="createOpen = true" />
-      <q-btn data-testid="wsBatch" outline dense color="primary" icon="playlist_add" :label="selected.length ? `Батч (${selected.length})` : 'Батчі'" @click="batchOpen = true" />
+    <page-header :title="$tr('Робочий стіл лаборанта')" icon="fas fa-microscope" :subtitle="$tr('Журнал досліджень: прийом результатів з аналізаторів, ручне введення, delta-check, автоверифікація')" :breadcrumbs="[{ label: $tr('Робочий стіл') }]">
+      <q-btn data-guide-id="workstation-refresh" flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load" />
+      <q-btn outline dense color="primary" icon="add" :label="$tr('Нове замовлення')" data-testid="wsCreateOrder" @click="createOpen = true" />
+      <q-btn data-testid="wsBatch" outline dense color="primary" icon="playlist_add" :label="selected.length ? $tr('Батч ({0})', [selected.length]) : $tr('Батчі')" @click="batchOpen = true" />
       <span class="inline-block">
-        <q-btn unelevated dense color="teal-7" icon="verified" label="Автоверифікація" data-testid="wsAutoverify" :disable="!canAutoverify" @click="autoverify" />
-        <q-tooltip>{{ canAutoverify ? 'Автоматично верифікує показники зі статусом «Є результат» (виділені або всі) за правилами; решту залишає лікарю' : rightHint }}</q-tooltip>
+        <q-btn unelevated dense color="teal-7" icon="verified" :label="$tr('Автоверифікація')" data-testid="wsAutoverify" :disable="!canAutoverify" @click="autoverify" />
+        <q-tooltip>{{ canAutoverify ? $tr('Автоматично верифікує показники зі статусом «Є результат» (виділені або всі) за правилами; решту залишає лікарю') : rightHint }}</q-tooltip>
       </span>
     </page-header>
 
@@ -16,19 +16,19 @@
     <div class="medlink-card q-pa-sm q-mb-sm">
       <div class="row q-col-gutter-sm items-center">
         <div class="col-12 col-md-3">
-          <q-input v-model="filters.search" dense outlined clearable placeholder="Штрихкод, пацієнт, тест, № замовлення" data-testid="wsSearch" @keyup.enter="load" @clear="load">
+          <q-input v-model="filters.search" dense outlined clearable :placeholder="$tr('Штрихкод, пацієнт, тест, № замовлення')" data-testid="wsSearch" @keyup.enter="load" @clear="load">
             <template v-slot:prepend><q-icon name="search" /></template>
           </q-input>
         </div>
-        <div class="col-6 col-md-2"><q-select v-model="filters.sectionId" dense outlined clearable label="Підрозділ" :options="sectionOptions" emit-value map-options data-testid="wsSection" @input="load" /></div>
-        <div class="col-6 col-md-1"><q-select data-guide-id="workstation-status" v-model="filters.status" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="load" /></div>
-        <div class="col-6 col-md-2"><q-select data-guide-id="workstation-analyzer" v-model="filters.analyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options @input="load" /></div>
-        <div class="col-6 col-md-1"><q-select data-guide-id="workstation-flag" v-model="filters.flag" dense outlined clearable label="Прапорець" :options="flagOptions" emit-value map-options @input="load" /></div>
+        <div class="col-6 col-md-2"><q-select v-model="filters.sectionId" dense outlined clearable :label="$tr('Підрозділ')" :options="sectionOptions" emit-value map-options data-testid="wsSection" @input="load" /></div>
+        <div class="col-6 col-md-1"><q-select data-guide-id="workstation-status" v-model="filters.status" dense outlined clearable :label="$tr('Статус')" :options="statusOptions" emit-value map-options @input="load" /></div>
+        <div class="col-6 col-md-2"><q-select data-guide-id="workstation-analyzer" v-model="filters.analyzerId" dense outlined clearable :label="$tr('Аналізатор')" :options="analyzerOptions" emit-value map-options @input="load" /></div>
+        <div class="col-6 col-md-1"><q-select data-guide-id="workstation-flag" v-model="filters.flag" dense outlined clearable :label="$tr('Прапорець')" :options="flagOptions" emit-value map-options @input="load" /></div>
         <div class="col-6 col-md-1"><q-toggle data-guide-id="workstation-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
         <div class="col-12 col-md-2 row justify-end q-gutter-xs">
-          <q-chip dense outline color="primary" icon="assignment">{{ rows.length }} ряд.</q-chip>
-          <q-chip dense outline color="negative" icon="warning">Паніка {{ summary.panic || 0 }}</q-chip>
-          <q-chip dense outline color="warning" text-color="dark" icon="rate_review">Лікар {{ summary.needsReview || 0 }}</q-chip>
+          <q-chip dense outline color="primary" icon="assignment">{{ $tr('{0} ряд.', [rows.length]) }}</q-chip>
+          <q-chip dense outline color="negative" icon="warning">{{ $tr('Паніка {0}', [summary.panic || 0]) }}</q-chip>
+          <q-chip dense outline color="warning" text-color="dark" icon="rate_review">{{ $tr('Лікар {0}', [summary.needsReview || 0]) }}</q-chip>
         </div>
         <div class="col-12 col-md-auto">
           <q-btn-toggle
@@ -37,13 +37,13 @@
             data-testid="wsView"
             dense no-caps unelevated
             toggle-color="primary" color="grey-2" text-color="grey-9"
-            :options="[{ value: 'tests', label: 'Показники', icon: 'view_list' }, { value: 'orders', label: 'По направленнях', icon: 'folder_open' }]"
+            :options="[{ value: 'tests', label: $tr('Показники'), icon: 'view_list' }, { value: 'orders', label: $tr('По направленнях'), icon: 'folder_open' }]"
             @input="saveView"
           />
         </div>
       </div>
       <div v-if="filters.orderId || filters.testCode" class="q-mt-xs">
-        <q-chip removable dense color="primary" text-color="white" icon="assignment" data-testid="wsOrderFilter" @remove="clearOrderFilter">Лише направлення {{ orderFilterLabel }}{{ filters.testCode ? ` · показник ${filters.testCode}` : '' }}</q-chip>
+        <q-chip removable dense color="primary" text-color="white" icon="assignment" data-testid="wsOrderFilter" @remove="clearOrderFilter">{{ $tr('Лише направлення {0}{1}', [orderFilterLabel, filters.testCode ? (' ' + $tr('· показник {0}', [filters.testCode])) : '']) }}</q-chip>
       </div>
     </div>
 
@@ -66,15 +66,15 @@
         @open-order="openOrder"
       />
       <div data-guide-id="workstation-hintbar" class="row items-center q-px-sm q-py-xs text-caption text-grey-7 bg-grey-1">
-        <span>Подвійний клік або Enter — введення; Enter — зберегти; Tab — наступний; Esc — скасувати. Віртуальний скрол: {{ rows.length }} рядків{{ total > rows.length ? ` з ${total}` : '' }}.</span>
+        <span>Подвійний клік або Enter — введення; Enter — зберегти; Tab — наступний; Esc — скасувати. Віртуальний скрол: {{ rows.length }} рядків{{ total > rows.length ? (' ' + $tr('з {0}', [total])) : '' }}.</span>
         <q-space />
         <span v-if="selected.length" class="inline-block">
-          <q-btn flat dense size="sm" color="green-8" icon="done_all" :label="`Верифікувати обрані (${selected.length})`" data-testid="wsVerifySelected" :disable="!!verifyReason" @click="verifySelected" />
+          <q-btn flat dense size="sm" color="green-8" icon="done_all" :label="$tr('Верифікувати обрані ({0})', [selected.length])" data-testid="wsVerifySelected" :disable="!!verifyReason" @click="verifySelected" />
           <q-tooltip v-if="verifyReason">{{ verifyReason }}</q-tooltip>
         </span>
-        <q-btn v-if="selected.length" flat dense size="sm" color="deep-purple-6" icon="edit_note" :label="`Встановити значення (${selected.length})`" :disable="!canBulk" data-guide-id="ws-bulk" data-testid="wsBulk" @click="bulkMode = 'bulk'; bulkOpen = true" />
-        <q-btn flat dense size="sm" color="deep-purple-6" icon="qr_code_scanner" label="Сканувати — ввести" :disable="!canBulk" data-guide-id="ws-scan" data-testid="wsScan" @click="bulkMode = 'scan'; bulkOpen = true" />
-        <q-btn v-if="selected.length" flat dense size="sm" color="grey-8" icon="clear" label="Зняти вибір" @click="selected = []" />
+        <q-btn v-if="selected.length" flat dense size="sm" color="deep-purple-6" icon="edit_note" :label="$tr('Встановити значення ({0})', [selected.length])" :disable="!canBulk" data-guide-id="ws-bulk" data-testid="wsBulk" @click="bulkMode = 'bulk'; bulkOpen = true" />
+        <q-btn flat dense size="sm" color="deep-purple-6" icon="qr_code_scanner" :label="$tr('Сканувати — ввести')" :disable="!canBulk" data-guide-id="ws-scan" data-testid="wsScan" @click="bulkMode = 'scan'; bulkOpen = true" />
+        <q-btn v-if="selected.length" flat dense size="sm" color="grey-8" icon="clear" :label="$tr('Зняти вибір')" @click="selected = []" />
       </div>
     </div>
 
@@ -101,14 +101,14 @@
     <interpretation-dialog v-model="interpretOpen" :row="interpretRow" @saved="load" />
     <bulk-entry-dialog v-model="bulkOpen" :mode="bulkMode" :items="selected" @done="load" />
     <create-order-dialog v-model="createOpen" @created="onOrderCreated" />
-    <confirm-dialog v-model="rejectOpen" title="Відхилити результат" :message="`Результат ${activeRow.testCode} (${activeRow.barcode}) буде відхилено.`" ok-label="Відхилити" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
-    <confirm-dialog v-model="deleteOpen" title="Видалити результат" :message="`Запис результату ${activeRow.testCode} буде видалено; тест повернеться до PENDING.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDelete" />
+    <confirm-dialog v-model="rejectOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} ({1}) буде відхилено.', [activeRow.testCode, activeRow.barcode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
+    <confirm-dialog v-model="deleteOpen" :title="$tr('Видалити результат')" :message="$tr('Запис результату {0} буде видалено; тест повернеться до PENDING.', [activeRow.testCode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDelete" />
     <q-dialog v-model="historyOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
-        <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1">Історія результату {{ activeRow.testCode }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1">{{ $tr('Історія результату {0}', [activeRow.testCode]) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section>
-          <div v-if="activeRow.analysisStartedAt" class="text-body2 q-mb-sm" data-guide-id="analysis-start-line">Початок аналітичного процесу: <b>{{ activeRow.analysisStartedAt | datetime }}</b> <span class="text-grey-7">({{ activeRow.analysisStartSource === 'INSTRUMENT' ? 'за повідомленням приладу' : 'момент передачі завдання приладу' }})</span></div>
-          <q-table :data="history" :columns="historyColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="version" no-data-label="Історії немає" />
+          <div v-if="activeRow.analysisStartedAt" class="text-body2 q-mb-sm" data-guide-id="analysis-start-line">{{ $tr('Початок аналітичного процесу:') }} <b>{{ activeRow.analysisStartedAt | datetime }}</b> <span class="text-grey-7">({{ activeRow.analysisStartSource === 'INSTRUMENT' ? $tr('за повідомленням приладу') : $tr('момент передачі завдання приладу') }})</span></div>
+          <q-table :data="history" :columns="historyColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="version" :no-data-label="$tr('Історії немає')" />
         </q-card-section>
       </q-card>
     </q-dialog>
@@ -116,6 +116,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { mapState } from 'vuex';
 import apiMixin from '../../../mixins/apiMixin';
 import reasonsMixin from '../../../mixins/reasonsMixin';
@@ -169,12 +170,12 @@ export default {
       editorOpen: false, verifyOpen: false, rerunOpen: false, batchOpen: false, createOpen: false, rejectOpen: false, deleteOpen: false, historyOpen: false,
       history: [],
       historyColumns: [
-        { name: 'version', label: 'Версія', field: 'version', align: 'left' },
-        { name: 'value', label: 'Значення', field: r => r.numericValue !== null && r.numericValue !== undefined ? formatNumber(r.numericValue) : (r.stringValue || r.value || '—'), align: 'right' },
-        { name: 'flag', label: 'Прапорець', field: 'flag', align: 'left' },
-        { name: 'at', label: 'Коли', field: r => formatDateTime(r.enteredAt || r.at), align: 'left' },
-        { name: 'by', label: 'Хто', field: r => r.enteredByName || r.enteredById || r.userId || '—', align: 'left' },
-        { name: 'comment', label: 'Коментар', field: r => r.operatorComment || r.verificationComment || r.comment || '', align: 'left' }
+        { name: 'version', label: _tr('Версія'), field: 'version', align: 'left' },
+        { name: 'value', label: _tr('Значення'), field: r => r.numericValue !== null && r.numericValue !== undefined ? formatNumber(r.numericValue) : (r.stringValue || r.value || '—'), align: 'right' },
+        { name: 'flag', label: _tr('Прапорець'), field: 'flag', align: 'left' },
+        { name: 'at', label: _tr('Коли'), field: r => formatDateTime(r.enteredAt || r.at), align: 'left' },
+        { name: 'by', label: _tr('Хто'), field: r => r.enteredByName || r.enteredById || r.userId || '—', align: 'left' },
+        { name: 'comment', label: _tr('Коментар'), field: r => r.operatorComment || r.verificationComment || r.comment || '', align: 'left' }
       ]
     };
   },
@@ -250,7 +251,7 @@ export default {
         if (idx >= 0) this.$set(this.rows, idx, { ...this.rows[idx], ...result });
         if (this.selectedRow && this.selectedRow.orderTestId === result.orderTestId) this.selectedRow = this.rows[idx];
         if (result.flag === 'CRIT_LOW' || result.flag === 'CRIT_HIGH') {
-          this.$q.notify({ type: 'negative', icon: 'warning', message: `ПАНІКА: ${result.testCode} = ${formatNumber(result.value)} ${result.unit || ''} — потрібен дзвінок лікарю`, timeout: 8000, actions: [{ label: 'Паніка', color: 'white', handler: () => this.$router.push({ name: 'lab-validation', query: { tab: 'panic' } }) }] });
+          this.$q.notify({ type: 'negative', icon: 'warning', message: _tr('ПАНІКА: {0} = {1} {2} — потрібен дзвінок лікарю', [result.testCode, formatNumber(result.value), result.unit || '']), timeout: 8000, actions: [{ label: _tr('Паніка'), color: 'white', handler: () => this.$router.push({ name: 'lab-validation', query: { tab: 'panic' } }) }] });
         }
       } else {
         this.load();
@@ -270,21 +271,21 @@ export default {
       if (this.rerunOpen) return;
       this.activeRow = row; this.rerunOpen = true;
     },
-    afterRerun ({ row, factor }) { this.notifyOk(`Показник ${row.testCode} відправлено на повтор${factor ? ' з розведенням 1:' + factor : ''}`); this.load(); },
+    afterRerun ({ row, factor }) { this.notifyOk(_tr('Показник {0} відправлено на повтор{1}', [row.testCode, factor ? (' ' + _tr('з розведенням 1:')) + factor : ''])); this.load(); },
     askReject (row) { this.activeRow = row; this.rejectOpen = true; },
     async doReject (reason) {
-      try { await this.$api.rejectResult(this.activeRow.orderTestId, reason); this.notifyOk('Результат відхилено'); this.load(); } catch (e) { this.notifyError(e); }
+      try { await this.$api.rejectResult(this.activeRow.orderTestId, reason); this.notifyOk(_tr('Результат відхилено')); this.load(); } catch (e) { this.notifyError(e); }
     },
     askDelete (row) { this.activeRow = row; this.deleteOpen = true; },
     async doDelete () {
-      try { await this.$api.deleteResult(this.activeRow.orderTestId); this.notifyOk('Результат видалено'); this.load(); } catch (e) { this.notifyError(e); }
+      try { await this.$api.deleteResult(this.activeRow.orderTestId); this.notifyOk(_tr('Результат видалено')); this.load(); } catch (e) { this.notifyError(e); }
     },
     async autoverify () {
       try {
         const ids = this.selected.length ? this.selected.map(r => r.orderTestId) : undefined;
         const res = await this.$api.autoverify(ids);
         const blocked = (res && res.blocked) || [];
-        this.$q.notify({ type: blocked.length ? 'warning' : 'positive', message: `Автоверифіковано: ${(res && res.verified) || 0}; заблоковано: ${blocked.length}${blocked.length ? ' — ' + blocked.slice(0, 3).map(b => b.reason).join('; ') : ''}`, timeout: 6000 });
+        this.$q.notify({ type: blocked.length ? 'warning' : 'positive', message: _tr('Автоверифіковано: {0}; заблоковано: {1}{2}', [(res && res.verified) || 0, blocked.length, blocked.length ? ' — ' + blocked.slice(0, 3).map(b => b.reason).join('; ') : '']), timeout: 6000 });
         this.load();
       } catch (e) { this.notifyError(e); }
     },
@@ -292,21 +293,21 @@ export default {
       try {
         const res = await this.$api.autoverify([row.orderTestId]);
         const blocked = (res && res.blocked) || [];
-        this.$q.notify({ type: blocked.length ? 'warning' : 'positive', message: blocked.length ? `Заблоковано: ${blocked[0].reason}` : 'Автоверифіковано' });
+        this.$q.notify({ type: blocked.length ? 'warning' : 'positive', message: blocked.length ? _tr('Заблоковано: {0}', [blocked[0].reason]) : _tr('Автоверифіковано') });
         this.load();
       } catch (e) { this.notifyError(e); }
     },
     /** FR-GAP-011: анулювання верифікованого результату з обов'язковою причиною; виданий бланк відкликається */
     annulRow (row) {
       this.$q.dialog({
-        title: `Анулювати результат ${row.testCode}`,
-        message: 'Результат буде відкликано з бланка, пацієнт його не побачить, в ЕМК піде подія. Вкажіть причину (мінімум 5 символів).',
+        title: _tr('Анулювати результат {0}', [row.testCode]),
+        message: _tr('Результат буде відкликано з бланка, пацієнт його не побачить, в ЕМК піде подія. Вкажіть причину (мінімум 5 символів).'),
         prompt: { model: '', type: 'text', isValid: v => v.trim().length >= 5 }, cancel: true, persistent: true
       }).onOk(async reason => {
         try {
           const res = await this.$api.annulResult(row.orderTestId, reason);
           ((res && res.warnings) || []).forEach(m => this.$q.notify({ type: 'warning', message: m, timeout: 8000 }));
-          this.notifyOk('Результат анульовано');
+          this.notifyOk(_tr('Результат анульовано'));
           this.load();
         } catch (e) { this.notifyError(e); }
       });
@@ -315,7 +316,7 @@ export default {
       try {
         const res = await this.$api.verifyBatch(this.selected.map(r => r.orderTestId));
         const skipped = (res && res.skipped) || [];
-        this.$q.notify({ type: skipped.length ? 'warning' : 'positive', message: `Верифіковано: ${(res && res.verified) || 0}; пропущено: ${skipped.length}${skipped.length ? ' — ' + skipped.slice(0, 3).map(s => s.reason).join('; ') : ''}`, timeout: 6000 });
+        this.$q.notify({ type: skipped.length ? 'warning' : 'positive', message: _tr('Верифіковано: {0}; пропущено: {1}{2}', [(res && res.verified) || 0, skipped.length, skipped.length ? ' — ' + skipped.slice(0, 3).map(s => s.reason).join('; ') : '']), timeout: 6000 });
         this.selected = [];
         this.load();
       } catch (e) { this.notifyError(e); }
@@ -324,7 +325,7 @@ export default {
       this.activeRow = row; this.historyOpen = true; this.history = [];
       try { this.history = this.asList(await this.$api.resultHistory(row.orderTestId)); } catch (e) { this.notifyError(e); }
     },
-    openOrder (row) { if (row.orderId) this.$router.push({ name: 'lab-order-card', params: { id: row.orderId }, query: { tab: 'tests' } }); else this.$q.notify({ type: 'warning', message: 'Не вдалося відкрити направлення: рядок не пов’язано із направленням' }); },
+    openOrder (row) { if (row.orderId) this.$router.push({ name: 'lab-order-card', params: { id: row.orderId }, query: { tab: 'tests' } }); else this.$q.notify({ type: 'warning', message: _tr('Не вдалося відкрити направлення: рядок не пов’язано із направленням') }); },
     /** Відновлює збережений режим і фільтри, якщо екран відкрито без явних параметрів переходу */
     async restoreView () {
       const q = this.$route.query;
@@ -358,14 +359,14 @@ export default {
         case 'REJECT': this.askReject(row); break;
         case 'RELEASE':
           if (!row.orderId) return;
-          try { await this.$api.releaseOrder(row.orderId); this.notifyOk('Результати видано'); this.load(); } catch (e) { this.notifyError(e); }
+          try { await this.$api.releaseOrder(row.orderId); this.notifyOk(_tr('Результати видано')); this.load(); } catch (e) { this.notifyError(e); }
           break;
         case 'REOPEN':
           if (!row.orderId) return;
           {
-            const reason = await askReason(this.$q, 'Повернути замовлення в роботу?', 'Причина повернення фіксується в журналі аудиту.');
+            const reason = await askReason(this.$q, _tr('Повернути замовлення в роботу?'), _tr('Причина повернення фіксується в журналі аудиту.'));
             if (!reason) return;
-            try { await this.$api.reopenOrder(row.orderId, reason); this.notifyOk('Повернуто в роботу'); this.load(); } catch (e) { this.notifyError(e); }
+            try { await this.$api.reopenOrder(row.orderId, reason); this.notifyOk(_tr('Повернуто в роботу')); this.load(); } catch (e) { this.notifyError(e); }
           }
           break;
         default: this.openOrder(row);

@@ -5,7 +5,7 @@
       <span>{{ labelDate }}</span>
     </div>
     <div class="row items-center justify-between no-wrap" style="font-size: 10px">
-      <span class="ellipsis">{{ label.patientBirthDate ? ('нар. ' + formatDate(label.patientBirthDate)) : (label.orderNumber ? '№ ' + label.orderNumber : '') }}<template v-if="label.referralNumber"> (Н:{{ label.referralNumber }})</template></span>
+      <span class="ellipsis">{{ label.patientBirthDate ? (($tr('нар.') + ' ') + formatDate(label.patientBirthDate)) : (label.orderNumber ? '№ ' + label.orderNumber : '') }}<template v-if="label.referralNumber"> {{ $tr('(Н:{0})', [label.referralNumber]) }}</template></span>
       <span class="ellipsis" style="max-width: 130px">{{ tubeLabel }}</span>
     </div>
     <barcode-svg :value="label.barcode" :svg="label.svg" :height="42" :show-text="false" />
@@ -17,6 +17,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { formatDate, formatDateTime } from '../../utils/format';
 
 export default {
@@ -27,7 +28,7 @@ export default {
   },
   computed: {
     labelName () {
-      return this.label.patientName || this.label.patient || 'Пацієнт';
+      return this.label.patientName || this.label.patient || _tr('Пацієнт');
     },
     labelDate () {
       return this.label.collectedAt ? formatDateTime(this.label.collectedAt) : (this.label.orderDatetime ? formatDate(this.label.orderDatetime) : formatDate(new Date()));

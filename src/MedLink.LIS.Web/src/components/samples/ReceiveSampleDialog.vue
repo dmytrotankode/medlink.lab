@@ -3,12 +3,12 @@
     <q-card style="min-width: 520px; max-width: 96vw" data-testid="receiveDialog">
       <q-card-section class="row items-center bg-cyan-7 text-white q-py-sm">
         <q-icon name="inbox" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">Прийом проб у лабораторії (бракераж)</div>
+        <div class="text-subtitle1 text-weight-bold">{{ $tr('Прийом проб у лабораторії (бракераж)') }}</div>
         <q-space />
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
       <q-card-section>
-        <div class="text-caption text-grey-7 q-mb-xs">Проби до прийому</div>
+        <div class="text-caption text-grey-7 q-mb-xs">{{ $tr('Проби до прийому') }}</div>
         <q-list dense bordered separator class="q-mb-sm">
           <q-item v-for="s in samples" :key="s.barcode" tag="label">
             <q-item-section avatar><q-checkbox v-model="selected" :val="s.barcode" color="cyan-7" /></q-item-section>
@@ -18,32 +18,33 @@
             </q-item-section>
           </q-item>
         </q-list>
-        <div class="section-title">Візуальна оцінка якості</div>
+        <div class="section-title">{{ $tr('Візуальна оцінка якості') }}</div>
         <div class="row q-gutter-sm">
-          <q-checkbox data-guide-id="order-rcv-hemolysis" v-model="flags.isHemolyzed" label="Гемоліз" color="negative" />
-          <q-checkbox v-model="flags.isLipemic" label="Ліпемія" color="warning" />
-          <q-checkbox v-model="flags.isIcteric" label="Іктеричність" color="warning" />
-          <q-checkbox v-model="flags.isClotted" label="Згусток" color="negative" />
-          <q-checkbox v-model="flags.isInsufficientVolume" label="Недостатній об’єм" color="negative" />
+          <q-checkbox data-guide-id="order-rcv-hemolysis" v-model="flags.isHemolyzed" :label="$tr('Гемоліз')" color="negative" />
+          <q-checkbox v-model="flags.isLipemic" :label="$tr('Ліпемія')" color="warning" />
+          <q-checkbox v-model="flags.isIcteric" :label="$tr('Іктеричність')" color="warning" />
+          <q-checkbox v-model="flags.isClotted" :label="$tr('Згусток')" color="negative" />
+          <q-checkbox v-model="flags.isInsufficientVolume" :label="$tr('Недостатній об’єм')" color="negative" />
         </div>
-        <div class="section-title q-mt-sm">Холодовий ланцюг</div>
+        <div class="section-title q-mt-sm">{{ $tr('Холодовий ланцюг') }}</div>
         <div class="row q-col-gutter-sm items-start">
-          <q-input v-model="temperatureC" type="number" step="0.1" dense outlined label="Температура прийому, °C" class="col-12 col-sm-5" data-testid="receiveTemperature" />
-          <q-checkbox v-model="flags.isColdChainViolated" label="Порушення холодового ланцюга" color="light-blue-8" class="col-12 col-sm-7" data-testid="receiveColdChain" />
-          <q-input v-if="flags.isColdChainViolated" v-model="coldChainNote" dense outlined autogrow maxlength="256" class="col-12" label="Пояснення (обов’язково)"
-            :rules="[v => !!(v && v.trim()) || 'Опишіть порушення']" data-testid="receiveColdChainNote" />
+          <q-input v-model="temperatureC" type="number" step="0.1" dense outlined :label="$tr('Температура прийому, °C')" class="col-12 col-sm-5" data-testid="receiveTemperature" />
+          <q-checkbox v-model="flags.isColdChainViolated" :label="$tr('Порушення холодового ланцюга')" color="light-blue-8" class="col-12 col-sm-7" data-testid="receiveColdChain" />
+          <q-input v-if="flags.isColdChainViolated" v-model="coldChainNote" dense outlined autogrow maxlength="256" class="col-12" :label="$tr('Пояснення (обов’язково)')"
+            :rules="[v => !!(v && v.trim()) || $tr('Опишіть порушення')]" data-testid="receiveColdChainNote" />
         </div>
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
-        <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="cyan-7" icon="check" label="Прийняти" :loading="saving" :disable="!selected.length || coldChainNoteMissing" data-testid="receiveConfirm" @click="confirm" />
+        <q-btn flat :label="$tr('Скасувати')" v-close-popup />
+        <q-btn color="cyan-7" icon="check" :label="$tr('Прийняти')" :loading="saving" :disable="!selected.length || coldChainNoteMissing" data-testid="receiveConfirm" @click="confirm" />
       </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 export default {
   name: 'ReceiveSampleDialog',
   props: {
@@ -100,7 +101,7 @@ export default {
         if (failed.length < this.selected.length) this.$emit('received');
         return;
       }
-      this.$q.notify({ type: 'positive', message: `Прийнято проб: ${this.selected.length}` });
+      this.$q.notify({ type: 'positive', message: _tr('Прийнято проб: {0}', [this.selected.length]) });
       this.$emit('received');
       this.$emit('input', false);
     }

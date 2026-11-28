@@ -2,18 +2,18 @@
   <div v-if="enabled" class="medlink-shell" data-testid="medlinkShell">
     <div class="medlink-shell__logo" data-testid="shellLogo">
       <q-icon name="local_hospital" size="18px" />
-      <span>МедЛінк</span>
-      <q-tooltip>Заглушка логотипа МІС. Шапку й головне меню надає МІС.</q-tooltip>
+      <span>{{ $tr('МедЛінк') }}</span>
+      <q-tooltip>{{ $tr('Заглушка логотипа МІС. Шапку й головне меню надає МІС.') }}</q-tooltip>
     </div>
 
-    <nav class="medlink-shell__menu" aria-label="Умовне головне меню МІС">
+    <nav class="medlink-shell__menu" :aria-label="$tr('Умовне головне меню МІС')">
       <span v-for="m in stubItems" :key="m" class="medlink-shell__item medlink-shell__item--stub">
         {{ m }}
-        <q-tooltip>Розділ МІС (заглушка)</q-tooltip>
+        <q-tooltip>{{ $tr('Розділ МІС (заглушка)') }}</q-tooltip>
       </span>
       <span class="medlink-shell__item medlink-shell__item--active" data-testid="shellLabTile">
-        <q-icon name="fas fa-flask" size="12px" class="q-mr-xs" />Лабораторія
-        <q-tooltip>Плитка модуля: відкриває {{ labUrl }} у тій самій вкладці (вхід через Identity МедЛінк).</q-tooltip>
+        <q-icon name="fas fa-flask" size="12px" class="q-mr-xs" />{{ $tr('Лабораторія') }}
+        <q-tooltip>{{ $tr('Плитка модуля: відкриває {0} у тій самій вкладці (вхід через Identity МедЛінк).', [labUrl]) }}</q-tooltip>
       </span>
     </nav>
 
@@ -21,8 +21,8 @@
 
     <label class="medlink-shell__toggle gt-sm" data-testid="shellHintsToggle">
       <q-toggle :value="hintsUser" dense size="xs" @input="setHints" />
-      <span>Підписи вбудовування</span>
-      <q-tooltip>Показувати значки «Ця частина належить МедЛінк» на екранах лабораторії</q-tooltip>
+      <span>{{ $tr('Підписи вбудовування') }}</span>
+      <q-tooltip>{{ $tr('Показувати значки «Ця частина належить МедЛінк» на екранах лабораторії') }}</q-tooltip>
     </label>
 
     <div class="medlink-shell__user" data-testid="shellUser">
@@ -31,22 +31,23 @@
         <span class="ellipsis" style="max-width: 200px">{{ shellUserName }}</span>
         <span class="medlink-shell__sub ellipsis" style="max-width: 200px">{{ profileLine }}</span>
       </div>
-      <q-tooltip max-width="320px">Вибір профілю й організації — в МІС (перемикач профілів). Особа — з токена Identity (sub).</q-tooltip>
+      <q-tooltip max-width="320px">{{ $tr('Вибір профілю й організації — в МІС (перемикач профілів). Особа — з токена Identity (sub).') }}</q-tooltip>
     </div>
 
-    <q-btn flat dense no-caps icon="logout" label="Вийти" size="sm" class="medlink-shell__logout" data-testid="shellLogout" @click="$emit('logout')">
-      <q-tooltip>Вихід із Identity МедЛінк</q-tooltip>
+    <q-btn flat dense no-caps icon="logout" :label="$tr('Вийти')" size="sm" class="medlink-shell__logout" data-testid="shellLogout" @click="$emit('logout')">
+      <q-tooltip>{{ $tr('Вихід із Identity МедЛінк') }}</q-tooltip>
     </q-btn>
   </div>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { mapGetters, mapState } from 'vuex';
 
 export default {
   name: 'MedlinkShell',
   data () {
-    return { stubItems: ['Пацієнти', 'Декларації', 'Прийоми', 'Направлення', 'Рецепти', 'Звіти'] };
+    return { stubItems: [_tr('Пацієнти'), _tr('Декларації'), _tr('Прийоми'), _tr('Направлення'), _tr('Рецепти'), _tr('Звіти')] };
   },
   computed: {
     ...mapGetters('context', ['currentEmployee', 'currentRoleLabel', 'labName']),

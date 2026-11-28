@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 import buildSigningSettings from './signing-settings';
 import { batchBase64ToByteArray } from './base64';
 
@@ -26,7 +27,7 @@ class FileSigningService {
 
   async initialize () {
     if (this.isInitialized) return;
-    if (!this.endUser) throw new Error('Бібліотеку КЕП не завантажено');
+    if (!this.endUser) throw new Error(_tr('Бібліотеку КЕП не завантажено'));
     try {
       const alreadyInitialized = await this.endUser.IsInitialized();
       if (alreadyInitialized) {
@@ -95,7 +96,7 @@ class FileSigningService {
     if (Array.isArray(dataToSign)) return new Uint8Array(dataToSign);
     if (dataToSign instanceof ArrayBuffer) return new Uint8Array(dataToSign);
     if (dataToSign instanceof Uint8Array) return dataToSign;
-    throw new Error('Невідомий формат даних для підпису');
+    throw new Error(_tr('Невідомий формат даних для підпису'));
   }
 
   async signData (dataToSign) {

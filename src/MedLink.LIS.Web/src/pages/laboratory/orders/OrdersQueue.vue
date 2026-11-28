@@ -1,8 +1,8 @@
 <template>
   <div data-testid="ordersPage" data-guide-id="orders-info" class="orders-queue">
-    <page-header data-guide-id="dashboard-orders" title="Реєстрація направлень" icon="fas fa-file-medical" subtitle="Черга замовлень лабораторії: реєстрація, пошук, статуси, CITO" :breadcrumbs="[{ label: 'Замовлення' }]">
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
-      <q-btn data-testid="ordersCreate" data-guide-id="orders-new-button" unelevated color="primary" icon="add" label="Нове направлення" @click="createOpen = true" />
+    <page-header data-guide-id="dashboard-orders" :title="$tr('Реєстрація направлень')" icon="fas fa-file-medical" :subtitle="$tr('Черга замовлень лабораторії: реєстрація, пошук, статуси, CITO')" :breadcrumbs="[{ label: $tr('Замовлення') }]">
+      <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load" />
+      <q-btn data-testid="ordersCreate" data-guide-id="orders-new-button" unelevated color="primary" icon="add" :label="$tr('Нове направлення')" @click="createOpen = true" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -11,21 +11,21 @@
     <div class="medlink-card q-pa-sm q-mb-md">
       <div class="row q-col-gutter-sm items-center">
         <div class="col-12 col-md-3">
-          <q-input data-guide-id="orders-search" v-model="filters.search" dense outlined clearable placeholder="№ замовлення, ПІБ, штрихкод" @keyup.enter="applyFilters" @clear="applyFilters">
+          <q-input data-guide-id="orders-search" v-model="filters.search" dense outlined clearable :placeholder="$tr('№ замовлення, ПІБ, штрихкод')" @keyup.enter="applyFilters" @clear="applyFilters">
             <template v-slot:prepend><q-icon name="search" /></template>
           </q-input>
         </div>
         <div class="col-6 col-md-2">
-          <q-select data-guide-id="orders-f-status" v-model="filters.status" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options @input="applyFilters" />
+          <q-select data-guide-id="orders-f-status" v-model="filters.status" dense outlined clearable :label="$tr('Статус')" :options="statusOptions" emit-value map-options @input="applyFilters" />
         </div>
         <div class="col-6 col-md-2">
-          <q-input data-guide-id="orders-f-from" v-model="filters.from" dense outlined type="date" label="З" stack-label @input="applyFilters" />
+          <q-input data-guide-id="orders-f-from" v-model="filters.from" dense outlined type="date" :label="$tr('З')" stack-label @input="applyFilters" />
         </div>
         <div class="col-6 col-md-2">
-          <q-input v-model="filters.to" dense outlined type="date" label="По" stack-label @input="applyFilters" />
+          <q-input v-model="filters.to" dense outlined type="date" :label="$tr('По')" stack-label @input="applyFilters" />
         </div>
         <div class="col-6 col-md-2">
-          <q-select data-guide-id="orders-f-dept" v-model="filters.departmentId" dense outlined clearable label="Відділення" :options="departmentOptions" emit-value map-options @input="applyFilters" />
+          <q-select data-guide-id="orders-f-dept" v-model="filters.departmentId" dense outlined clearable :label="$tr('Відділення')" :options="departmentOptions" emit-value map-options @input="applyFilters" />
         </div>
         <div class="col-12 col-md-1 row items-center justify-end">
           <q-toggle data-guide-id="orders-f-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="applyFilters" />
@@ -46,8 +46,8 @@
         :rows-per-page-options="[20, 50, 100]"
         @request="onRequest"
         binary-state-sort
-        no-data-label="Замовлень не знайдено"
-        :rows-per-page-label="'Рядків на сторінці'"
+        :no-data-label="$tr('Замовлень не знайдено')"
+        :rows-per-page-label="$tr('Рядків на сторінці')"
       >
         <template v-slot:body="props">
           <q-tr data-guide-id="orders-row" :props="props" :class="rowClass(props.row)" class="cursor-pointer" @click="openOrder(props.row)">
@@ -67,8 +67,8 @@
             <q-td key="totalPrice" :props="props" class="text-right">{{ props.row.totalPrice | money }}</q-td>
             <q-td key="status" :props="props"><status-chip :value="props.row.status" type="order" icon /></q-td>
             <q-td key="actions" :props="props" @click.stop>
-              <q-btn data-guide-id="orders-row-open" flat dense round size="sm" icon="open_in_new" color="primary" @click="openOrder(props.row)"><q-tooltip>Картка замовлення</q-tooltip></q-btn>
-              <q-btn data-guide-id="orders-row-print" flat dense round size="sm" icon="print" color="grey-8" @click="printLabels(props.row)"><q-tooltip data-guide-id="order-card-labels">Етикетки</q-tooltip></q-btn>
+              <q-btn data-guide-id="orders-row-open" flat dense round size="sm" icon="open_in_new" color="primary" @click="openOrder(props.row)"><q-tooltip>{{ $tr('Картка замовлення') }}</q-tooltip></q-btn>
+              <q-btn data-guide-id="orders-row-print" flat dense round size="sm" icon="print" color="grey-8" @click="printLabels(props.row)"><q-tooltip data-guide-id="order-card-labels">{{ $tr('Етикетки') }}</q-tooltip></q-btn>
             </q-td>
           </q-tr>
         </template>
@@ -77,11 +77,11 @@
 
     <!-- Легенда кольорів -->
     <div class="row q-gutter-md q-mt-sm text-caption text-grey-7 items-center">
-      <span><span class="legend-box" style="background:#fff;border:1px solid #ccc" /> На виконання</span>
-      <span><span class="legend-box" style="background:#f3f4f6" /> Закрито</span>
-      <span><span class="legend-box" style="background:#fff8dc" /> Відмова</span>
-      <span><span class="legend-box" style="background:#fde8e8" /> Скасовано</span>
-      <span><span class="legend-box" style="background:#ffe0b2" /> Прострочено</span>
+      <span><span class="legend-box" style="background:#fff;border:1px solid #ccc" /> {{ $tr('На виконання') }}</span>
+      <span><span class="legend-box" style="background:#f3f4f6" /> {{ $tr('Закрито') }}</span>
+      <span><span class="legend-box" style="background:#fff8dc" /> {{ $tr('Відмова') }}</span>
+      <span><span class="legend-box" style="background:#fde8e8" /> {{ $tr('Скасовано') }}</span>
+      <span><span class="legend-box" style="background:#ffe0b2" /> {{ $tr('Прострочено') }}</span>
       <span><span class="legend-box" style="background:#fff;box-shadow: inset 4px 0 0 #d04f45" /> CITO</span>
     </div>
 
@@ -91,6 +91,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import CreateOrderDialog from './CreateOrderDialog.vue';
 import LabelsDialog from '../../../components/common/LabelsDialog.vue';
@@ -119,13 +120,13 @@ export default {
       pagination: { page: 1, rowsPerPage: 20, rowsNumber: 0, sortBy: 'orderDatetime', descending: true },
       statusOptions: toOptions(ORDER_STATUS),
       columns: [
-        { name: 'orderNumber', label: '№ замовлення', field: 'orderNumber', align: 'left', sortable: true },
-        { name: 'orderDatetime', label: 'Дата', field: 'orderDatetime', align: 'left', sortable: true },
-        { name: 'patient', label: 'Пацієнт', align: 'left' },
-        { name: 'tests', label: 'Дослідження', align: 'left' },
-        { name: 'department', label: 'Відділення', align: 'left' },
-        { name: 'totalPrice', label: 'Сума', field: 'totalPrice', align: 'right', sortable: true },
-        { name: 'status', label: 'Статус', field: 'status', align: 'center', sortable: true },
+        { name: 'orderNumber', label: _tr('№ замовлення'), field: 'orderNumber', align: 'left', sortable: true },
+        { name: 'orderDatetime', label: _tr('Дата'), field: 'orderDatetime', align: 'left', sortable: true },
+        { name: 'patient', label: _tr('Пацієнт'), align: 'left' },
+        { name: 'tests', label: _tr('Дослідження'), align: 'left' },
+        { name: 'department', label: _tr('Відділення'), align: 'left' },
+        { name: 'totalPrice', label: _tr('Сума'), field: 'totalPrice', align: 'right', sortable: true },
+        { name: 'status', label: _tr('Статус'), field: 'status', align: 'center', sortable: true },
         { name: 'actions', label: '', align: 'right' }
       ]
     };
@@ -147,11 +148,11 @@ export default {
     patientMeta (row) {
       const p = row.patient || {};
       const age = ageFromBirthDate(p.birthDate);
-      return [age !== null ? `${age} р.` : null, genderLabel(p.gender) !== '—' ? genderLabel(p.gender) : null, p.phone].filter(Boolean).join(' · ');
+      return [age !== null ? _tr('{0} р.', [age]) : null, genderLabel(p.gender) !== '—' ? genderLabel(p.gender) : null, p.phone].filter(Boolean).join(' · ');
     },
     testsSummary (row) {
       const tests = row.tests || [];
-      if (!tests.length) return row.testsCount ? `${row.testsCount} показн.` : '—';
+      if (!tests.length) return row.testsCount ? _tr('{0} показн.', [row.testsCount]) : '—';
       const codes = tests.map(t => t.testCode).filter(Boolean);
       return codes.length > 6 ? `${codes.slice(0, 6).join(', ')} +${codes.length - 6}` : codes.join(', ');
     },

@@ -54,11 +54,15 @@ export function t (key, params) {
   return format(text, params);
 }
 
-/** Переклад за українським текстом; невідомий текст повертається без змін. */
-export function tr (text) {
-  if (!text || state.locale === DEFAULT_LOCALE || typeof text !== 'string') return text;
-  const key = reverseIndex()[text];
-  return key !== undefined && en[key] !== undefined ? en[key] : text;
+/** Переклад за українським текстом; невідомий текст повертається без змін. Параметри: {0}/{name} підставляються з params (масив/об'єкт). */
+export function tr (text, params) {
+  if (!text || typeof text !== 'string') return text;
+  let out = text;
+  if (state.locale !== DEFAULT_LOCALE) {
+    const key = reverseIndex()[text];
+    if (key !== undefined && en[key] !== undefined) out = en[key];
+  }
+  return params ? format(out, params) : out;
 }
 
 let quasarLangLoader = null;

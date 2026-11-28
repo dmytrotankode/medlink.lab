@@ -38,6 +38,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { downloadBlob } from '../../../utils/format';
 import { allows } from '../../../utils/resultRules';
@@ -73,7 +74,7 @@ export default {
     },
     resetPin () {
       this.$q.dialog({ title: t('Новий PIN'), message: t('Ідентифікатор направлення'), prompt: { model: '', type: 'text' }, cancel: true }).onOk(async id => {
-        const r = await this.callApi(() => this.$api.anonymousPinReset(id, 'Втрата PIN'));
+        const r = await this.callApi(() => this.$api.anonymousPinReset(id, _tr('Втрата PIN')));
         if (r) this.$q.dialog({ title: t('Новий PIN показується один раз'), message: `PIN: ${r.pin}` });
       });
     }

@@ -1,34 +1,34 @@
 <template>
   <div class="import-page" data-testid="importPage">
-    <page-header title="Імпорт результатів" icon="fas fa-file-import" subtitle="Пакетний імпорт від зовнішніх підрядників або автономних аналізаторів: CSV / XLSX / XML → попередній перегляд (dryRun) → застосування" :breadcrumbs="[{ label: 'Імпорт результатів' }]" />
+    <page-header :title="$tr('Імпорт результатів')" icon="fas fa-file-import" :subtitle="$tr('Пакетний імпорт від зовнішніх підрядників або автономних аналізаторів: CSV / XLSX / XML → попередній перегляд (dryRun) → застосування')" :breadcrumbs="[{ label: $tr('Імпорт результатів') }]" />
 
     <div class="row q-col-gutter-md">
       <div class="col-12 col-md-4">
         <div class="medlink-card q-pa-md">
-          <q-file v-model="file" outlined dense label="Файл CSV / XLSX / XML" accept=".csv,.xlsx,.xml,.txt" data-testid="importFile" @input="preview = null">
+          <q-file v-model="file" outlined dense :label="$tr('Файл CSV / XLSX / XML')" accept=".csv,.xlsx,.xml,.txt" data-testid="importFile" @input="preview = null">
             <template v-slot:prepend><q-icon name="attach_file" /></template>
           </q-file>
-          <div class="text-caption text-grey-7 q-mt-sm">Очікувані колонки CSV: <code data-guide-id="import-hint">barcode;testCode;value;unit;measuredAt;flags</code>. Роздільник — «;» або «,», кодування UTF-8.</div>
+          <div class="text-caption text-grey-7 q-mt-sm">{{ $tr('Очікувані колонки CSV:') }} <code data-guide-id="import-hint">barcode;testCode;value;unit;measuredAt;flags</code>{{ $tr('. Роздільник — «;» або «,», кодування UTF-8.') }}</div>
           <div class="row q-gutter-sm q-mt-md">
-            <q-btn outline color="primary" icon="preview" label="Перевірити (dryRun)" :disable="!file" :loading="busy" data-testid="importDryRun" @click="run(true)" />
-            <q-btn color="positive" icon="publish" label="Застосувати" :disable="!file || !preview" :loading="busy" data-testid="importApply" @click="run(false)" />
+            <q-btn outline color="primary" icon="preview" :label="$tr('Перевірити (dryRun)')" :disable="!file" :loading="busy" data-testid="importDryRun" @click="run(true)" />
+            <q-btn color="positive" icon="publish" :label="$tr('Застосувати')" :disable="!file || !preview" :loading="busy" data-testid="importApply" @click="run(false)" />
           </div>
           <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
           <div v-if="applied" class="q-mt-md">
-            <q-banner dense rounded class="bg-green-1 text-green-9"><q-icon name="check_circle" /> Імпортовано: прийнято {{ applied.accepted }}, зіставлено {{ applied.matched }}, не зіставлено {{ (applied.unmatched || []).length }}</q-banner>
+            <q-banner dense rounded class="bg-green-1 text-green-9"><q-icon name="check_circle" /> {{ $tr('Імпортовано: прийнято {0}, зіставлено {1}, не зіставлено {2}', [applied.accepted, applied.matched, (applied.unmatched || []).length]) }}</q-banner>
           </div>
         </div>
       </div>
       <div class="col-12 col-md-8">
         <div class="medlink-card">
-          <div class="medlink-card__title"><span>Попередній перегляд</span><span v-if="preview" class="text-caption text-grey-6">рядків: {{ rows.length }} · помилок: {{ errorsCount }}</span></div>
-          <q-table v-if="preview" :data="rows" :columns="columns" dense flat row-key="_i" :pagination="{ rowsPerPage: 25 }" no-data-label="Рядків немає" data-testid="importPreview">
+          <div class="medlink-card__title"><span>{{ $tr('Попередній перегляд') }}</span><span v-if="preview" class="text-caption text-grey-6">{{ $tr('рядків: {0} · помилок: {1}', [rows.length, errorsCount]) }}</span></div>
+          <q-table v-if="preview" :data="rows" :columns="columns" dense flat row-key="_i" :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Рядків немає')" data-testid="importPreview">
             <template v-slot:body="props">
               <q-tr :props="props" :class="{ 'bg-red-1': rowError(props.row), 'row-status--rejected': !rowError(props.row) && !props.row.matched && props.row.matched !== undefined }">
                 <q-td v-for="c in columns" :key="c.name" :props="props">
                   <template v-if="c.name === 'status'">
                     <q-badge v-if="rowError(props.row)" color="negative" :label="rowError(props.row)" />
-                    <q-badge v-else-if="props.row.matched === false" color="warning" text-color="dark" label="не зіставлено" />
+                    <q-badge v-else-if="props.row.matched === false" color="warning" text-color="dark" :label="$tr('не зіставлено')" />
                     <q-badge v-else color="positive" label="OK" />
                   </template>
                   <template v-else>{{ props.row[c.field] }}</template>
@@ -36,7 +36,7 @@
               </q-tr>
             </template>
           </q-table>
-          <empty-state v-else title="Завантажте файл і натисніть «Перевірити»" icon="table_view" hint="Сервер поверне розібрані рядки, зіставлення зі штрихкодами/тестами та помилки" />
+          <empty-state v-else :title="$tr('Завантажте файл і натисніть «Перевірити»')" icon="table_view" :hint="$tr('Сервер поверне розібрані рядки, зіставлення зі штрихкодами/тестами та помилки')" />
           <div v-if="preview && (preview.warnings || preview.errors) && (preview.warnings || preview.errors).length" class="q-pa-sm">
             <q-banner v-for="(w, i) in (preview.warnings || preview.errors)" :key="i" dense class="bg-orange-1 text-orange-10 q-mb-xs">{{ typeof w === 'string' ? w : (w.message || JSON.stringify(w)) }}</q-banner>
           </div>
@@ -47,6 +47,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 
 export default {
@@ -62,7 +63,7 @@ export default {
     columns () {
       const first = this.rows[0];
       const keys = first ? Object.keys(first).filter(k => !['_i', 'matched', 'error', 'errors', 'orderTestId'].includes(k)) : ['barcode', 'testCode', 'value', 'unit', 'measuredAt', 'flags'];
-      return [...keys.map(k => ({ name: k, label: k, field: k, align: 'left' })), { name: 'status', label: 'Статус', align: 'left' }];
+      return [...keys.map(k => ({ name: k, label: k, field: k, align: 'left' })), { name: 'status', label: _tr('Статус'), align: 'left' }];
     },
     errorsCount () { return this.rows.filter(r => this.rowError(r)).length; }
   },
@@ -73,8 +74,8 @@ export default {
       const fd = new FormData(); fd.append('file', this.file);
       try {
         const res = await this.$api.importResults(fd, dryRun);
-        if (dryRun) { this.preview = res; this.applied = null; } else { this.applied = res; this.notifyOk('Імпорт застосовано'); }
-      } catch (e) { this.error = e.userMessage || 'Помилка імпорту'; } finally { this.busy = false; }
+        if (dryRun) { this.preview = res; this.applied = null; } else { this.applied = res; this.notifyOk(_tr('Імпорт застосовано')); }
+      } catch (e) { this.error = e.userMessage || _tr('Помилка імпорту'); } finally { this.busy = false; }
     }
   }
 };

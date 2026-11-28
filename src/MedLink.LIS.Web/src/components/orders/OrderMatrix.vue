@@ -2,13 +2,13 @@
   <div class="order-matrix" data-testid="orderMatrix">
     <div class="row items-center q-col-gutter-sm q-mb-sm">
       <div class="col-12 col-md-5">
-        <q-input v-model="search" dense outlined clearable placeholder="Пошук: код, назва, біоматеріал…" data-testid="matrixSearch"><template v-slot:prepend><q-icon name="search" /></template></q-input>
+        <q-input v-model="search" dense outlined clearable :placeholder="$tr('Пошук: код, назва, біоматеріал…')" data-testid="matrixSearch"><template v-slot:prepend><q-icon name="search" /></template></q-input>
       </div>
       <div class="col-12 col-md-7 row items-center q-gutter-xs">
-        <span class="text-caption text-grey-7"><q-icon name="star" color="amber-7" /> Обране:</span>
+        <span class="text-caption text-grey-7"><q-icon name="star" color="amber-7" /> {{ $tr('Обране:') }}</span>
         <q-chip v-for="f in favoriteRows" :key="'fav' + f.key" dense clickable removable color="amber-1" text-color="grey-9" :icon="isSelected(f) ? 'check_box' : 'check_box_outline_blank'" @click="toggle(f)" @remove="toggleFavorite(f)">{{ f.code }}</q-chip>
-        <span v-if="!favoriteRows.length" class="text-caption text-grey-5">немає — натисніть ☆ біля рядка</span>
-        <q-btn data-guide-id="ordermatrix-mx-clear" dense flat size="sm" color="grey-7" icon="clear_all" label="Очистити вибір" :disable="!selectedKeys.length" @click="clear" />
+        <span v-if="!favoriteRows.length" class="text-caption text-grey-5">{{ $tr('немає — натисніть ☆ біля рядка') }}</span>
+        <q-btn data-guide-id="ordermatrix-mx-clear" dense flat size="sm" color="grey-7" icon="clear_all" :label="$tr('Очистити вибір')" :disable="!selectedKeys.length" @click="clear" />
       </div>
     </div>
 
@@ -18,7 +18,7 @@
     <div v-else class="matrix-scroll medlink-card" :style="{ maxHeight: height }">
       <q-markup-table dense flat class="matrix-table">
         <thead>
-          <tr><th style="width: 36px" /><th style="width: 30px" /><th class="text-left">Код</th><th class="text-left">Назва</th><th class="text-left">Біоматеріал</th><th class="text-center">Пробірка</th><th class="text-right">Ціна</th><th class="text-center">TAT</th></tr>
+          <tr><th style="width: 36px" /><th style="width: 30px" /><th class="text-left">{{ $tr('Код') }}</th><th class="text-left">{{ $tr('Назва') }}</th><th class="text-left">{{ $tr('Біоматеріал') }}</th><th class="text-center">{{ $tr('Пробірка') }}</th><th class="text-right">{{ $tr('Ціна') }}</th><th class="text-center">TAT</th></tr>
         </thead>
         <tbody>
           <template v-for="section in groupedRows">
@@ -28,16 +28,16 @@
               <tr data-guide-id="ordermatrix-mx-row" v-for="row in cat.rows" :key="row.key" :class="{ 'matrix-row--selected': isSelected(row), 'matrix-row--profile': row.kind === 'PROFILE' }" class="cursor-pointer" :data-testid="`matrix-${row.code}`" @click="toggle(row)">
                 <td @click.stop><q-checkbox :value="isSelected(row)" dense @input="toggle(row)" /></td>
                 <td @click.stop><q-icon data-testid="mxFavorite" :name="isFavorite(row) ? 'star' : 'star_border'" :color="isFavorite(row) ? 'amber-7' : 'grey-4'" size="18px" class="cursor-pointer" @click="toggleFavorite(row)" /></td>
-                <td class="mono">{{ row.code }}<q-badge v-if="row.kind === 'PROFILE'" color="primary" label="профіль" class="q-ml-xs" /></td>
+                <td class="mono">{{ row.code }}<q-badge v-if="row.kind === 'PROFILE'" color="primary" :label="$tr('профіль')" class="q-ml-xs" /></td>
                 <td><div>{{ row.name }}</div><div v-if="row.kind === 'PROFILE'" class="text-caption text-grey-6">{{ (row.memberTestCodes || []).join(', ') }}</div></td>
                 <td class="text-caption">{{ row.biomaterialName || '—' }}</td>
                 <td class="text-center"><div v-if="row.tubeColor" :style="{ background: row.tubeColor, width: '14px', height: '22px', borderRadius: '3px 3px 7px 7px', border: '1px solid #999', margin: '0 auto' }" :title="row.tubeName" /><span v-else class="text-grey-5">—</span></td>
                 <td class="text-right">{{ row.price | money }}</td>
-                <td class="text-center text-caption">{{ row.turnaroundHours ? row.turnaroundHours + ' год' : '—' }}</td>
+                <td class="text-center text-caption">{{ row.turnaroundHours ? row.turnaroundHours + (' ' + $tr('год')) : '—' }}</td>
               </tr>
             </template>
           </template>
-          <tr v-if="!groupedRows.length"><td colspan="8" class="text-center text-grey-6 q-pa-md">Нічого не знайдено</td></tr>
+          <tr v-if="!groupedRows.length"><td colspan="8" class="text-center text-grey-6 q-pa-md">{{ $tr('Нічого не знайдено') }}</td></tr>
         </tbody>
       </q-markup-table>
     </div>
@@ -46,23 +46,23 @@
     <div class="row q-col-gutter-md q-mt-sm">
       <div class="col-12 col-md-7">
         <div class="medlink-card">
-          <div class="medlink-card__title"><span><q-icon name="science" class="q-mr-xs" />План пробірок</span><span class="text-caption text-grey-6">{{ tubePlan.length }} пробірк.</span></div>
+          <div class="medlink-card__title"><span><q-icon name="science" class="q-mr-xs" />{{ $tr('План пробірок') }}</span><span class="text-caption text-grey-6">{{ $tr('{0} пробірк.', [tubePlan.length]) }}</span></div>
           <q-list v-if="tubePlan.length" dense separator>
             <q-item v-for="t in tubePlan" :key="t.key">
               <q-item-section avatar><div :style="{ background: t.color, width: '18px', height: '28px', borderRadius: '3px 3px 8px 8px', border: '1px solid #999' }" /></q-item-section>
               <q-item-section><q-item-label>{{ t.tubeName }} <span class="text-grey-7">· {{ t.biomaterialName }}</span></q-item-label><q-item-label caption>{{ t.tests.join(', ') }}</q-item-label></q-item-section>
-              <q-item-section side><q-badge color="grey-7" :label="`${t.tests.length} тест.`" /></q-item-section>
+              <q-item-section side><q-badge color="grey-7" :label="$tr('{0} тест.', [t.tests.length])" /></q-item-section>
             </q-item>
           </q-list>
-          <div v-else class="q-pa-md text-caption text-grey-6">Оберіть показники — пробірки згрупуються автоматично.</div>
+          <div v-else class="q-pa-md text-caption text-grey-6">{{ $tr('Оберіть показники — пробірки згрупуються автоматично.') }}</div>
         </div>
       </div>
       <div class="col-12 col-md-5">
         <div class="medlink-card q-pa-md" data-testid="matrixSummary">
-          <div class="row items-center justify-between"><span class="text-grey-7">Обрано рядків</span><b data-testid="matrixCount">{{ selectedKeys.length }}</b></div>
-          <div class="row items-center justify-between"><span class="text-grey-7">Показників усього</span><b>{{ allTestCodes.length }}</b></div>
+          <div class="row items-center justify-between"><span class="text-grey-7">{{ $tr('Обрано рядків') }}</span><b data-testid="matrixCount">{{ selectedKeys.length }}</b></div>
+          <div class="row items-center justify-between"><span class="text-grey-7">{{ $tr('Показників усього') }}</span><b>{{ allTestCodes.length }}</b></div>
           <q-separator class="q-my-sm" />
-          <div class="row items-center justify-between text-h6"><span>До сплати</span><span class="text-primary" data-testid="matrixTotal">{{ totalPrice | money }}</span></div>
+          <div class="row items-center justify-between text-h6"><span>{{ $tr('До сплати') }}</span><span class="text-primary" data-testid="matrixTotal">{{ totalPrice | money }}</span></div>
           <slot name="actions" />
         </div>
       </div>
@@ -71,6 +71,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 /**
  * Матриця призначень: GET /dictionaries/order-matrix → рядки { kind: PROFILE|TEST, id, code, name, section, category,
  * biomaterialName, tubeName, tubeColor, price, turnaroundHours, memberTestIds[], memberTestCodes[] }.
@@ -94,7 +95,7 @@ export default {
     groupedRows () {
       const bySection = {};
       this.filteredRows.forEach(r => {
-        const sec = r.section || 'Інше';
+        const sec = r.section || _tr('Інше');
         bySection[sec] = bySection[sec] || {};
         const cat = r.category || '';
         bySection[sec][cat] = bySection[sec][cat] || [];
@@ -126,7 +127,7 @@ export default {
         const t = testRows.find(r => r.code === code);
         if (!t) return;
         const key = `${t.biomaterialName || 'x'}|${t.tubeName || 'def'}`;
-        if (!groups[key]) groups[key] = { key, biomaterialName: t.biomaterialName || 'Біоматеріал', tubeName: t.tubeName || 'Пробірка за замовчуванням', color: t.tubeColor || '#bbb', order: t.orderOfDrawIndex || 99, tests: [] };
+        if (!groups[key]) groups[key] = { key, biomaterialName: t.biomaterialName || _tr('Біоматеріал'), tubeName: t.tubeName || _tr('Пробірка за замовчуванням'), color: t.tubeColor || '#bbb', order: t.orderOfDrawIndex || 99, tests: [] };
         groups[key].tests.push(code);
       });
       return Object.values(groups).sort((a, b) => a.order - b.order);
@@ -173,15 +174,15 @@ export default {
         const key = (isProfile ? 'P:' : 'T:') + r.id;
         if (seen.has(key)) return;
         seen.add(key);
-        out.push({ ...r, kind: isProfile ? 'PROFILE' : 'TEST', section: r.labSectionName || sectionName || 'Інше', category: '' });
+        out.push({ ...r, kind: isProfile ? 'PROFILE' : 'TEST', section: r.labSectionName || sectionName || _tr('Інше'), category: '' });
       };
       (res.sections || []).forEach(s => (s.categories || []).forEach(c => (c.tests || []).forEach(t => add(t, false, s.sectionName))));
-      if (res.other) (res.other.tests || []).forEach(t => add(t, false, 'Інше'));
+      if (res.other) (res.other.tests || []).forEach(t => add(t, false, _tr('Інше')));
       const profiles = res.allProfiles || [];
-      profiles.forEach(p => add(p, true, 'Профілі'));
+      profiles.forEach(p => add(p, true, _tr('Профілі')));
       if (!profiles.length) {
         (res.sections || []).forEach(s => (s.categories || []).forEach(c => (c.profiles || []).forEach(p => add(p, true, s.sectionName))));
-        if (res.other) (res.other.profiles || []).forEach(p => add(p, true, 'Профілі'));
+        if (res.other) (res.other.profiles || []).forEach(p => add(p, true, _tr('Профілі')));
       }
       return out;
     },
@@ -227,15 +228,15 @@ export default {
     },
     sectionOf (category) {
       const c = (category || '').toLowerCase();
-      if (c.includes('біохім')) return 'Біохімія';
-      if (c.includes('гемат')) return 'Гематологія';
-      if (c.includes('гормон') || c.includes('імун')) return 'Імунохімія';
-      if (c.includes('коагул')) return 'Коагулологія';
-      if (c.includes('сеч')) return 'Сеча';
-      if (c.includes('мікроб')) return 'Мікробіологія';
-      if (c.includes('патог') || c.includes('гістол')) return 'Патогістологія';
-      if (c.includes('цитол')) return 'Цитологія';
-      return category || 'Інше';
+      if (c.includes('біохім')) return _tr('Біохімія');
+      if (c.includes('гемат')) return _tr('Гематологія');
+      if (c.includes('гормон') || c.includes('імун')) return _tr('Імунохімія');
+      if (c.includes('коагул')) return _tr('Коагулологія');
+      if (c.includes('сеч')) return _tr('Сеча');
+      if (c.includes('мікроб')) return _tr('Мікробіологія');
+      if (c.includes('патог') || c.includes('гістол')) return _tr('Патогістологія');
+      if (c.includes('цитол')) return _tr('Цитологія');
+      return category || _tr('Інше');
     },
     async loadFavorites () {
       if (!this.employeeId) return;
@@ -255,7 +256,7 @@ export default {
       try {
         const ids = prefix => this.favorites.filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length));
         await this.$api.saveOrderMatrixFavorites(this.employeeId, this.favorites.length ? [{ name: 'Обране', profileIds: ids('PROFILE:'), testIds: ids('TEST:'), displayOrder: 1 }] : []);
-      } catch (e) { this.$q.notify({ type: 'warning', message: 'Обране не збережено на сервері: ' + (e.userMessage || '') }); }
+      } catch (e) { this.$q.notify({ type: 'warning', message: (_tr('Обране не збережено на сервері:') + ' ') + (e.userMessage || '') }); }
     }
   }
 };

@@ -1,7 +1,8 @@
+import { tr as _tr } from '@/i18n';
 import { getOperationAccessLevel } from '../services/securityService';
 
-export const RIGHT_HINT = 'Недоступно для вашого профілю';
-export const VERIFY_HINT = 'Верифікує лише лікар-лаборант (або адміністратор лабораторії)';
+export const RIGHT_HINT = _tr('Недоступно для вашого профілю');
+export const VERIFY_HINT = _tr('Верифікує лише лікар-лаборант (або адміністратор лабораторії)');
 
 export const ENTER_OPERATION = 'OrderTestEnterResult';
 export const EDIT_OPERATION = 'OrderTestEditResult';
@@ -41,12 +42,12 @@ export function enterOperation (row) {
 export function enterBlockReason (row, rights) {
   const byRight = rightBlockReason(rights, enterOperation(row));
   if (byRight) return byRight;
-  if (row && row.isCalculated) return 'Розрахунковий показник обчислюється автоматично за формулою — введіть вхідні показники';
+  if (row && row.isCalculated) return _tr('Розрахунковий показник обчислюється автоматично за формулою — введіть вхідні показники');
   const st = row && row.orderStatus;
   if (!st || ENTER_ORDER_STATUSES.includes(st)) return '';
-  if (NOT_RECEIVED.includes(st)) return `Направлення ${row.orderNumber || ''} ще не прийнято в лабораторії. Спершу відмітьте забір і прийом проби, потім вводьте результат`.replace('  ', ' ');
-  if (st === 'COMPLETED' || st === 'RELEASED') return 'Направлення вже виконано. Для зміни поверніть його в роботу в картці направлення';
-  return 'Для цього направлення введення результатів неможливе';
+  if (NOT_RECEIVED.includes(st)) return _tr('Направлення {0} ще не прийнято в лабораторії. Спершу відмітьте забір і прийом проби, потім вводьте результат', [row.orderNumber || '']).replace('  ', ' ');
+  if (st === 'COMPLETED' || st === 'RELEASED') return _tr('Направлення вже виконано. Для зміни поверніть його в роботу в картці направлення');
+  return _tr('Для цього направлення введення результатів неможливе');
 }
 
 export function resultRulesContext (store) {

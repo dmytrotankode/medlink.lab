@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 import labApi from '../../services/labApiService';
 import { getUserInfo } from '../../services/accountApiService';
 import { roleLabels } from '../../utils/statuses';
@@ -21,7 +22,7 @@ const state = {
   user: null,
   rights: null,
   authenticated: readAuthenticated(),
-  userName: 'Не авторизовано',
+  userName: _tr('Не авторизовано'),
   employeeId: null,
   employees: [],
   employee: null,
@@ -41,7 +42,7 @@ const getters = {
   currentRoles: (s, g) => (g.currentEmployee && g.currentEmployee.labRoles) || [],
   currentRole: (s, g) => g.currentRoles[0] || null,
   currentRoleLabel: (s, g) => roleLabels(g.currentRoles),
-  labName: s => (s.lab && s.lab.name) || 'Клініко-діагностична лабораторія',
+  labName: s => (s.lab && s.lab.name) || _tr('Клініко-діагностична лабораторія'),
   organizationName: s => (s.user && s.user.organizationCaption) || (s.organization && s.organization.name) || '',
   modules: s => (s.clinic && s.clinic.modules) || null,
   shellEnabled: s => s.shellHints !== false,
@@ -133,7 +134,7 @@ const actions = {
     } else if (data && data.employeeCaption) {
       commit('SET_USER_NAME', data.employeeCaption);
     } else {
-      commit('SET_USER_NAME', 'Не авторизовано');
+      commit('SET_USER_NAME', _tr('Не авторизовано'));
     }
   },
 

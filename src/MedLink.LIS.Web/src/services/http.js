@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 import axios from 'axios';
 import { standUser, oidcEnv } from '../boot/stand-auth';
 
@@ -39,7 +40,7 @@ export function getAccessToken () {
  * Перетворює помилку axios у зручний для UI вигляд (RFC 7807 ProblemDetails).
  */
 export function describeApiError (error) {
-  if (!error) return { message: 'Невідома помилка', offline: false, status: 0, fields: {} };
+  if (!error) return { message: _tr('Невідома помилка'), offline: false, status: 0, fields: {} };
   if (error.response) {
     const data = error.response.data || {};
     const fields = data.errors || {};
@@ -50,13 +51,13 @@ export function describeApiError (error) {
   }
   if (error.request) {
     return {
-      message: 'API лабораторії недоступне. Перевірте, що сервіс MedLink.LIS.Api запущено.',
+      message: _tr('API лабораторії недоступне. Перевірте, що сервіс MedLink.LIS.Api запущено.'),
       offline: true,
       status: 0,
       fields: {}
     };
   }
-  return { message: error.message || 'Помилка запиту', offline: false, status: 0, fields: {} };
+  return { message: error.message || _tr('Помилка запиту'), offline: false, status: 0, fields: {} };
 }
 
 function fileNameFromDisposition (disposition) {

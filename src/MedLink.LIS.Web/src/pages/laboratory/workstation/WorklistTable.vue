@@ -17,7 +17,7 @@
     selection="multiple"
     :style="{ height: height }"
     class="worklist-table sticky-header"
-    no-data-label="Рядків робочого листа немає"
+    :no-data-label="$tr('Рядків робочого листа немає')"
     data-testid="worklistTable"
   >
     <template v-slot:body="props">
@@ -26,20 +26,20 @@
         <q-td :colspan="tableColumns.length + 1" class="cursor-pointer" @click="toggleGroup(props.row.group)">
           <div class="row items-center no-wrap q-gutter-x-sm">
             <q-icon :name="collapsed[props.row.group.key] ? 'chevron_right' : 'expand_more'" size="20px" color="grey-8" />
-            <q-checkbox dense :value="groupSelectState(props.row.group)" toggle-indeterminate @click.native.stop @input="toggleGroupSelection(props.row.group)"><q-tooltip>Вибрати всі показники направлення</q-tooltip></q-checkbox>
-            <a href="#" class="text-primary text-weight-bold mono" @click.prevent.stop="$emit('open-order', props.row.group.rows[0])">{{ props.row.group.orderNumber || 'Без направлення' }}</a>
+            <q-checkbox dense :value="groupSelectState(props.row.group)" toggle-indeterminate @click.native.stop @input="toggleGroupSelection(props.row.group)"><q-tooltip>{{ $tr('Вибрати всі показники направлення') }}</q-tooltip></q-checkbox>
+            <a href="#" class="text-primary text-weight-bold mono" @click.prevent.stop="$emit('open-order', props.row.group.rows[0])">{{ props.row.group.orderNumber || $tr('Без направлення') }}</a>
             <cito-countdown v-if="props.row.group.isCito" :due-at="groupCito(props.row.group).citoDueAt" :overdue="groupCito(props.row.group).citoOverdue" />
             <span class="text-weight-medium ellipsis" style="max-width: 260px">{{ props.row.group.patientName }}</span>
             <span class="text-caption text-grey-7">{{ props.row.group.patientAgeGender }}</span>
-            <q-chip dense outline color="primary" icon="science" class="q-ma-none" data-testid="groupProgress">Результатів {{ props.row.group.resulted }} з {{ props.row.group.rows.length }}</q-chip>
-            <q-chip v-if="props.row.group.verified" dense outline color="green-8" icon="verified" class="q-ma-none">Верифіковано {{ props.row.group.verified }}</q-chip>
-            <q-chip v-if="props.row.group.critical" dense color="negative" text-color="white" icon="warning" class="q-ma-none">Критичні {{ props.row.group.critical }}</q-chip>
+            <q-chip dense outline color="primary" icon="science" class="q-ma-none" data-testid="groupProgress">{{ $tr('Результатів {0} з {1}', [props.row.group.resulted, props.row.group.rows.length]) }}</q-chip>
+            <q-chip v-if="props.row.group.verified" dense outline color="green-8" icon="verified" class="q-ma-none">{{ $tr('Верифіковано {0}', [props.row.group.verified]) }}</q-chip>
+            <q-chip v-if="props.row.group.critical" dense color="negative" text-color="white" icon="warning" class="q-ma-none">{{ $tr('Критичні {0}', [props.row.group.critical]) }}</q-chip>
             <q-space />
             <span class="inline-block" @click.stop>
-              <q-btn flat dense size="sm" color="primary" icon="keyboard" label="Ввести по черзі" :disable="!firstEditable(props.row.group)" data-testid="groupEnter" @click="startEdit(firstEditable(props.row.group))" />
-              <q-tooltip>{{ firstEditable(props.row.group) ? 'Введення показників цього направлення по черзі: Enter — зберегти, Tab — наступний' : 'Немає показників, що очікують результату' }}</q-tooltip>
+              <q-btn flat dense size="sm" color="primary" icon="keyboard" :label="$tr('Ввести по черзі')" :disable="!firstEditable(props.row.group)" data-testid="groupEnter" @click="startEdit(firstEditable(props.row.group))" />
+              <q-tooltip>{{ firstEditable(props.row.group) ? $tr('Введення показників цього направлення по черзі: Enter — зберегти, Tab — наступний') : $tr('Немає показників, що очікують результату') }}</q-tooltip>
             </span>
-            <q-btn flat dense size="sm" color="grey-8" icon="open_in_new" label="Картка" @click.stop="$emit('open-order', props.row.group.rows[0])"><q-tooltip>Картка направлення, вкладка «Показники»</q-tooltip></q-btn>
+            <q-btn flat dense size="sm" color="grey-8" icon="open_in_new" :label="$tr('Картка')" @click.stop="$emit('open-order', props.row.group.rows[0])"><q-tooltip>{{ $tr('Картка направлення, вкладка «Показники»') }}</q-tooltip></q-btn>
           </div>
         </q-td>
       </q-tr>
@@ -55,7 +55,7 @@
         <q-td key="barcode" :props="props">
           <span class="mono text-weight-bold">{{ props.row.barcode }}</span>
           <cito-countdown v-if="props.row.isCito" :due-at="props.row.citoDueAt" :overdue="props.row.citoOverdue" class="q-ml-xs" />
-          <q-icon v-if="props.row.isColdChainViolated" name="ac_unit" color="light-blue-8" size="16px" class="q-ml-xs" data-testid="coldChainMark"><q-tooltip>{{ (props.row.sampleWarnings || []).join('; ') || 'Порушення холодового ланцюга' }}</q-tooltip></q-icon>
+          <q-icon v-if="props.row.isColdChainViolated" name="ac_unit" color="light-blue-8" size="16px" class="q-ml-xs" data-testid="coldChainMark"><q-tooltip>{{ (props.row.sampleWarnings || []).join('; ') || $tr('Порушення холодового ланцюга') }}</q-tooltip></q-icon>
         </q-td>
         <q-td key="orderNumber" :props="props">
           <a data-guide-id="workstation-row-order-link" href="#" class="text-primary" @click.prevent.stop="$emit('open-order', props.row)">{{ props.row.orderNumber }}</a>
@@ -69,13 +69,13 @@
           <div class="text-caption text-grey-7">{{ props.row.patientAgeGender }}</div>
         </q-td>
         <q-td key="analyzer" :props="props">
-          <span>{{ props.row.analyzerName || 'ручне' }}</span>
+          <span>{{ props.row.analyzerName || $tr('ручне') }}</span>
           <q-badge v-if="props.row.isLockedOut" color="purple-6" class="q-ml-xs"><q-icon name="lock" size="10px" /> lock</q-badge>
         </q-td>
         <q-td key="test" :props="props">
           <span class="text-weight-bold">{{ props.row.testCode }}</span>
           <span class="text-grey-7 q-ml-xs">{{ props.row.testName }}</span>
-          <q-icon v-if="props.row.isConfidential" name="lock" color="purple-9" size="xs" class="q-ml-xs" data-testid="confidentialIcon"><q-tooltip>Конфіденційне дослідження{{ props.row.valueMasked ? ': значення доступне лише з правом перегляду конфіденційних результатів' : '' }}</q-tooltip></q-icon>
+          <q-icon v-if="props.row.isConfidential" name="lock" color="purple-9" size="xs" class="q-ml-xs" data-testid="confidentialIcon"><q-tooltip>{{ $tr('Конфіденційне дослідження{0}', [props.row.valueMasked ? $tr(': значення доступне лише з правом перегляду конфіденційних результатів') : '']) }}</q-tooltip></q-icon>
         </q-td>
         <q-td key="value" :props="props" class="text-right value-cell" @click.stop>
           <div v-if="editingId === props.row.orderTestId" class="row no-wrap items-center justify-end">
@@ -108,22 +108,22 @@
           <div v-else @dblclick.stop="startEdit(props.row)">
             <span :class="valueClass(props.row)">{{ displayValue(props.row) }}</span>
             <span class="text-caption text-grey-7 q-ml-xs">{{ props.row.unit }}</span>
-            <q-badge v-if="props.row.isCalculated" outline color="indigo-6" class="q-ml-xs" label="розрах." data-testid="badge-calc"><q-tooltip>Обчислено за формулою: {{ props.row.formula }}</q-tooltip></q-badge>
-            <q-badge v-if="props.row.dilutionFactor > 1" outline color="deep-purple-6" class="q-ml-xs" :label="'1:' + props.row.dilutionFactor" data-testid="badge-dilution"><q-tooltip>Зразок розведено 1:{{ props.row.dilutionFactor }}; результат перераховано на вихідний зразок</q-tooltip></q-badge>
-            <q-badge v-if="props.row.groupCode" outline color="blue-grey-6" class="q-ml-xs" :label="props.row.groupCode" data-testid="badge-group"><q-tooltip>Підпоказник групи {{ props.row.groupCode }}</q-tooltip></q-badge>
-            <q-badge v-if="props.row.methodCode" outline color="teal-6" class="q-ml-xs" :label="props.row.methodCode" data-testid="badge-method"><q-tooltip>Методика результату</q-tooltip></q-badge>
-            <q-badge v-if="props.row.rerunCount > 0 && !props.row.isCalculated" outline color="purple-6" class="q-ml-xs" label="повтор" data-testid="badge-rerun"><q-tooltip>Повторів: {{ props.row.rerunCount }}. Усі вимірювання збережено в історії</q-tooltip></q-badge>
-            <q-badge v-if="props.row.status === 'RERUN' && props.row.plannedDilution > 1" color="deep-purple-6" class="q-ml-xs" :label="'повтор з розведенням 1:' + props.row.plannedDilution" />
-            <q-badge v-if="props.row.outOfLinearity" color="orange-8" class="q-ml-xs" label="поза лінійністю"><q-tooltip>Значення вийшло за лінійний діапазон приладу</q-tooltip></q-badge>
+            <q-badge v-if="props.row.isCalculated" outline color="indigo-6" class="q-ml-xs" :label="$tr('розрах.')" data-testid="badge-calc"><q-tooltip>{{ $tr('Обчислено за формулою: {0}', [props.row.formula]) }}</q-tooltip></q-badge>
+            <q-badge v-if="props.row.dilutionFactor > 1" outline color="deep-purple-6" class="q-ml-xs" :label="'1:' + props.row.dilutionFactor" data-testid="badge-dilution"><q-tooltip>{{ $tr('Зразок розведено 1:{0}; результат перераховано на вихідний зразок', [props.row.dilutionFactor]) }}</q-tooltip></q-badge>
+            <q-badge v-if="props.row.groupCode" outline color="blue-grey-6" class="q-ml-xs" :label="props.row.groupCode" data-testid="badge-group"><q-tooltip>{{ $tr('Підпоказник групи {0}', [props.row.groupCode]) }}</q-tooltip></q-badge>
+            <q-badge v-if="props.row.methodCode" outline color="teal-6" class="q-ml-xs" :label="props.row.methodCode" data-testid="badge-method"><q-tooltip>{{ $tr('Методика результату') }}</q-tooltip></q-badge>
+            <q-badge v-if="props.row.rerunCount > 0 && !props.row.isCalculated" outline color="purple-6" class="q-ml-xs" :label="$tr('повтор')" data-testid="badge-rerun"><q-tooltip>{{ $tr('Повторів: {0}. Усі вимірювання збережено в історії', [props.row.rerunCount]) }}</q-tooltip></q-badge>
+            <q-badge v-if="props.row.status === 'RERUN' && props.row.plannedDilution > 1" color="deep-purple-6" class="q-ml-xs" :label="$tr('повтор з розведенням 1:') + props.row.plannedDilution" />
+            <q-badge v-if="props.row.outOfLinearity" color="orange-8" class="q-ml-xs" :label="$tr('поза лінійністю')"><q-tooltip>{{ $tr('Значення вийшло за лінійний діапазон приладу') }}</q-tooltip></q-badge>
           </div>
         </q-td>
         <q-td key="reference" :props="props">{{ referenceDisplay(props.row) || '—' }}</q-td>
         <q-td key="flag" :props="props" class="text-center"><flag-marker :flag="props.row.flag || 'NONE'" /></q-td>
         <q-td key="delta" :props="props" class="text-right">
           <span :class="props.row.deltaAlert ? 'text-orange-9 text-weight-bold' : 'text-grey-8'">{{ props.row.deltaPercent | pct }}</span>
-          <q-icon v-if="props.row.deltaAlert" name="trending_up" color="orange-9" size="14px"><q-tooltip>Delta-check: попереднє {{ props.row.previousValue | num }} ({{ props.row.previousAt | datetime }})</q-tooltip></q-icon>
+          <q-icon v-if="props.row.deltaAlert" name="trending_up" color="orange-9" size="14px"><q-tooltip>{{ $tr('Delta-check: попереднє {0} ({1})', [_f('num')(props.row.previousValue), _f('datetime')(props.row.previousAt)]) }}</q-tooltip></q-icon>
         </q-td>
-        <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /><q-icon v-if="props.row.isOverdue" name="schedule" color="negative" size="16px" class="q-ml-xs" data-testid="rowOverdue"><q-tooltip>Прострочено: норма часу {{ props.row.turnaroundHours }} год від прийому</q-tooltip></q-icon></q-td>
+        <q-td key="status" :props="props"><status-chip :value="props.row.status" type="test" /><q-icon v-if="props.row.isOverdue" name="schedule" color="negative" size="16px" class="q-ml-xs" data-testid="rowOverdue"><q-tooltip>{{ $tr('Прострочено: норма часу {0} год від прийому', [props.row.turnaroundHours]) }}</q-tooltip></q-icon></q-td>
         <q-td data-guide-id="workstation-row-actions" key="actions" :props="props" class="text-right no-wrap" @click.stop>
           <span v-for="a in rowActions(props.row)" :key="a.key" class="inline-block">
             <q-btn flat dense round size="sm" :icon="a.icon" :color="a.color" :disable="a.disabled" :aria-label="a.label" :data-testid="`row-${a.key}`" :to="a.to" @click="a.handler && a.handler()" />
@@ -136,6 +136,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber, parseDecimal } from '../../../utils/format';
 import { groupRowsByOrder, firstEditableRow, nextEmptyRow } from '../../../utils/worklistView';
@@ -143,7 +144,7 @@ import CitoCountdown from '../../../components/cito/CitoCountdown.vue';
 import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesContext, RERUN_OPERATION, REJECT_OPERATION, DELETE_OPERATION } from '../../../utils/resultRules';
 
 const CLOSED = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED'];
-const CLOSED_REASON = 'Результат верифіковано або відхилено. Для зміни поверніть його в роботу в картці направлення';
+const CLOSED_REASON = _tr('Результат верифіковано або відхилено. Для зміни поверніть його в роботу в картці направлення');
 
 export default {
   name: 'WorklistTable',
@@ -164,18 +165,18 @@ export default {
       saving: false,
       collapsed: {},
       columns: [
-        { name: 'barcode', label: 'Штрихкод', field: 'barcode', align: 'left', sortable: true },
-        { name: 'orderNumber', label: '№ замовл.', field: 'orderNumber', align: 'left', sortable: true },
-        { name: 'journalNumber', label: '№ журналу', field: 'journalNumber', align: 'left', sortable: true },
-        { name: 'patient', label: 'Пацієнт', field: 'patientName', align: 'left', sortable: true },
-        { name: 'analyzer', label: 'Аналізатор', field: 'analyzerName', align: 'left', sortable: true },
-        { name: 'test', label: 'Тест', field: 'testCode', align: 'left', sortable: true },
-        { name: 'value', label: 'Результат', field: 'value', align: 'right', sortable: true },
-        { name: 'reference', label: 'Норма', align: 'left' },
-        { name: 'flag', label: 'Прапорець', field: 'flag', align: 'center', sortable: true },
+        { name: 'barcode', label: _tr('Штрихкод'), field: 'barcode', align: 'left', sortable: true },
+        { name: 'orderNumber', label: _tr('№ замовл.'), field: 'orderNumber', align: 'left', sortable: true },
+        { name: 'journalNumber', label: _tr('№ журналу'), field: 'journalNumber', align: 'left', sortable: true },
+        { name: 'patient', label: _tr('Пацієнт'), field: 'patientName', align: 'left', sortable: true },
+        { name: 'analyzer', label: _tr('Аналізатор'), field: 'analyzerName', align: 'left', sortable: true },
+        { name: 'test', label: _tr('Тест'), field: 'testCode', align: 'left', sortable: true },
+        { name: 'value', label: _tr('Результат'), field: 'value', align: 'right', sortable: true },
+        { name: 'reference', label: _tr('Норма'), align: 'left' },
+        { name: 'flag', label: _tr('Прапорець'), field: 'flag', align: 'center', sortable: true },
         { name: 'delta', label: 'Δ%', field: 'deltaPercent', align: 'right', sortable: true },
-        { name: 'status', label: 'Статус', field: 'status', align: 'left', sortable: true },
-        { name: 'actions', label: 'Дії', align: 'right' }
+        { name: 'status', label: _tr('Статус'), field: 'status', align: 'left', sortable: true },
+        { name: 'actions', label: _tr('Дії'), align: 'right' }
       ]
     };
   },
@@ -211,18 +212,18 @@ export default {
       const { rights, roles, clinic } = this.rules;
       const enterReason = CLOSED.includes(row.status) ? CLOSED_REASON : enterBlockReason(row, rights);
       const verifyRight = verifyBlockReason(rights, roles, clinic);
-      const verifyState = ['RESULTED', 'NEEDS_REVIEW'].includes(row.status) ? '' : 'Верифікувати можна показник зі статусом «Є результат» або «Очікує лікаря»';
+      const verifyState = ['RESULTED', 'NEEDS_REVIEW'].includes(row.status) ? '' : _tr('Верифікувати можна показник зі статусом «Є результат» або «Очікує лікаря»');
       const rerunReason = rightBlockReason(rights, RERUN_OPERATION);
       const rejectReason = rightBlockReason(rights, REJECT_OPERATION);
       const delRight = rightBlockReason(rights, DELETE_OPERATION);
-      const delState = (row.resultId || (row.value !== undefined && row.value !== null)) ? '' : 'Результату ще немає';
+      const delState = (row.resultId || (row.value !== undefined && row.value !== null)) ? '' : _tr('Результату ще немає');
       return [
-        { key: 'edit', icon: 'edit_note', color: 'primary', label: 'Ввести результат (Enter — зберегти, Esc — скасувати)', disabled: !!enterReason, reason: enterReason, handler: () => this.startEdit(row) },
-        { key: 'verify', icon: 'how_to_reg', color: 'green-8', label: 'Верифікувати', disabled: !!(verifyRight || verifyState), reason: verifyRight || verifyState, handler: () => this.$emit('verify', row) },
-        { key: 'rerun', icon: 'replay', color: 'purple-6', label: 'Повтор', disabled: !!rerunReason, reason: rerunReason, handler: () => this.$emit('rerun', row) },
-        { key: 'reject', icon: 'block', color: 'negative', label: 'Відхилити', disabled: !!rejectReason, reason: rejectReason, handler: () => this.$emit('reject', row) },
-        { key: 'delete', icon: 'delete', color: 'grey-7', label: 'Видалити результат', disabled: !!(delRight || delState), reason: delRight || delState, handler: () => this.$emit('delete', row) },
-        { key: 'sample', icon: 'biotech', color: 'teal-7', label: 'Обробка зразка', disabled: !row.barcode, reason: 'У показника немає штрихкоду проби', to: row.barcode ? { name: 'lab-sample-processing', params: { barcode: row.barcode } } : undefined }
+        { key: 'edit', icon: 'edit_note', color: 'primary', label: _tr('Ввести результат (Enter — зберегти, Esc — скасувати)'), disabled: !!enterReason, reason: enterReason, handler: () => this.startEdit(row) },
+        { key: 'verify', icon: 'how_to_reg', color: 'green-8', label: _tr('Верифікувати'), disabled: !!(verifyRight || verifyState), reason: verifyRight || verifyState, handler: () => this.$emit('verify', row) },
+        { key: 'rerun', icon: 'replay', color: 'purple-6', label: _tr('Повтор'), disabled: !!rerunReason, reason: rerunReason, handler: () => this.$emit('rerun', row) },
+        { key: 'reject', icon: 'block', color: 'negative', label: _tr('Відхилити'), disabled: !!rejectReason, reason: rejectReason, handler: () => this.$emit('reject', row) },
+        { key: 'delete', icon: 'delete', color: 'grey-7', label: _tr('Видалити результат'), disabled: !!(delRight || delState), reason: delRight || delState, handler: () => this.$emit('delete', row) },
+        { key: 'sample', icon: 'biotech', color: 'teal-7', label: _tr('Обробка зразка'), disabled: !row.barcode, reason: _tr('У показника немає штрихкоду проби'), to: row.barcode ? { name: 'lab-sample-processing', params: { barcode: row.barcode } } : undefined }
       ];
     },
     groupKey (row) { return row.orderId || `none:${row.orderNumber || ''}`; },
@@ -251,7 +252,7 @@ export default {
     },
     testDef (row) { return this.tests.find(t => t.code === row.testCode) || null; },
     isDropdown (row) { return row.resultType === 'DROPDOWN' || (this.testDef(row) && this.testDef(row).resultType === 'DROPDOWN'); },
-    dropdownOptions (row) { return row.dropdownOptions || (this.testDef(row) && this.testDef(row).dropdownOptions) || ['Позитивний', 'Негативний', 'Сумнівний']; },
+    dropdownOptions (row) { return row.dropdownOptions || (this.testDef(row) && this.testDef(row).dropdownOptions) || [_tr('Позитивний'), _tr('Негативний'), _tr('Сумнівний')]; },
     valueClass (row) { return (row.value === null || row.value === undefined || row.value === '') ? 'val-empty' : flagMeta(row.flag || 'NONE').css + ' text-weight-bold'; },
     displayValue (row) {
       const v = row.value;
@@ -304,7 +305,7 @@ export default {
           if (next) this.startEdit(next);
         }
       } catch (e) {
-        this.$q.notify({ type: 'negative', message: e.userMessage || 'Не вдалося зберегти результат', timeout: 4000 });
+        this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Не вдалося зберегти результат'), timeout: 4000 });
       } finally {
         this.saving = false;
       }

@@ -1,25 +1,25 @@
 <template>
   <div data-testid="workByReferralsPage">
-    <page-header title="Робота за направленнями" icon="fas fa-tasks" subtitle="Черги аналізаторів, пацієнти й дослідження: що в черзі, в аналізі, з результатом, без обладнання" :breadcrumbs="[{ label: 'Робота за направленнями' }]">
-      <q-btn flat dense color="primary" icon="download" label="Завантажити в Excel" data-testid="wkExport" class="q-mr-sm" @click="$openApiFile(exportUrl)" />
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
+    <page-header :title="$tr('Робота за направленнями')" icon="fas fa-tasks" :subtitle="$tr('Черги аналізаторів, пацієнти й дослідження: що в черзі, в аналізі, з результатом, без обладнання')" :breadcrumbs="[{ label: $tr('Робота за направленнями') }]">
+      <q-btn flat dense color="primary" icon="download" :label="$tr('Завантажити в Excel')" data-testid="wkExport" class="q-mr-sm" @click="$openApiFile(exportUrl)" />
+      <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card q-pa-sm q-mb-sm row q-gutter-sm items-center">
-      <q-select data-guide-id="work-f-source" v-model="f.source" dense outlined clearable emit-value map-options :options="sourceOptions" label="Джерело" style="min-width: 180px" />
-      <q-input data-guide-id="work-f-dept" v-model="f.department" dense outlined clearable label="Відділення" placeholder="Назва відділення" style="min-width: 180px" />
-      <q-input v-model="f.q" dense outlined clearable label="№ направлення, штрихкод, пацієнт" data-testid="wkSearch" style="min-width: 300px" @keyup.enter="load" />
-      <q-toggle data-guide-id="work-f-pack" v-model="f.packagesOnly" label="Лише пакети" dense class="q-mr-sm" />
-      <q-toggle data-guide-id="work-f-cito" v-model="citoOnly" label="Лише термінові" dense color="deep-orange-6" class="q-mr-sm" />
-      <span class="text-caption text-grey-7">Показати направлення:</span>
-      <q-btn-toggle v-model="f.status" data-testid="wkStatusToggle" dense unelevated toggle-color="primary" color="grey-2" text-color="grey-9" :options="[{ label: 'Активні', value: 'active' }, { label: 'Усі', value: 'all' }]" />
+      <q-select data-guide-id="work-f-source" v-model="f.source" dense outlined clearable emit-value map-options :options="sourceOptions" :label="$tr('Джерело')" style="min-width: 180px" />
+      <q-input data-guide-id="work-f-dept" v-model="f.department" dense outlined clearable :label="$tr('Відділення')" :placeholder="$tr('Назва відділення')" style="min-width: 180px" />
+      <q-input v-model="f.q" dense outlined clearable :label="$tr('№ направлення, штрихкод, пацієнт')" data-testid="wkSearch" style="min-width: 300px" @keyup.enter="load" />
+      <q-toggle data-guide-id="work-f-pack" v-model="f.packagesOnly" :label="$tr('Лише пакети')" dense class="q-mr-sm" />
+      <q-toggle data-guide-id="work-f-cito" v-model="citoOnly" :label="$tr('Лише термінові')" dense color="deep-orange-6" class="q-mr-sm" />
+      <span class="text-caption text-grey-7">{{ $tr('Показати направлення:') }}</span>
+      <q-btn-toggle v-model="f.status" data-testid="wkStatusToggle" dense unelevated toggle-color="primary" color="grey-2" text-color="grey-9" :options="[{ label: $tr('Активні'), value: 'active' }, { label: $tr('Усі'), value: 'all' }]" />
     </div>
 
     <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8 q-mb-sm">
-      <q-tab name="analyzers" icon="fas fa-server" label="Аналізатори" data-testid="wkTabAnalyzers" />
-      <q-tab name="patients" icon="people" label="Пацієнти" data-testid="wkTabPatients" />
-      <q-tab name="services" icon="fas fa-vials" label="Дослідження" data-testid="wkTabServices" />
+      <q-tab name="analyzers" icon="fas fa-server" :label="$tr('Аналізатори')" data-testid="wkTabAnalyzers" />
+      <q-tab name="patients" icon="people" :label="$tr('Пацієнти')" data-testid="wkTabPatients" />
+      <q-tab name="services" icon="fas fa-vials" :label="$tr('Дослідження')" data-testid="wkTabServices" />
     </q-tabs>
 
     <div v-show="tab === 'analyzers'">
@@ -30,22 +30,22 @@
               <div class="text-weight-bold ellipsis">{{ a.name }}</div>
               <div class="text-caption text-grey-7 ellipsis">{{ a.location }}</div>
               <div class="row q-gutter-xs q-mt-xs">
-                <q-badge color="grey-7" :label="`У черзі: ${a.queue}`" />
-                <q-badge v-if="a.inAnalysis" color="primary" :label="`В аналізі: ${a.inAnalysis}`" />
-                <q-badge v-if="a.results" color="teal-6" :label="`Є результат: ${a.results}`" />
-                <q-badge v-if="a.cito" color="deep-orange-6" :label="`Термінових: ${a.cito}`" />
+                <q-badge color="grey-7" :label="$tr('У черзі: {0}', [a.queue])" />
+                <q-badge v-if="a.inAnalysis" color="primary" :label="$tr('В аналізі: {0}', [a.inAnalysis])" />
+                <q-badge v-if="a.results" color="teal-6" :label="$tr('Є результат: {0}', [a.results])" />
+                <q-badge v-if="a.cito" color="deep-orange-6" :label="$tr('Термінових: {0}', [a.cito])" />
               </div>
-              <div v-if="a.longOffline" class="text-caption text-negative q-mt-xs"><q-icon name="wifi_off" /> Немає зв’язку</div>
-              <div v-if="a.lockouts.length" class="text-caption text-negative"><q-icon name="lock" /> Заблоковано: {{ lockoutText(a) }}</div>
+              <div v-if="a.longOffline" class="text-caption text-negative q-mt-xs"><q-icon name="wifi_off" /> {{ $tr('Немає зв’язку') }}</div>
+              <div v-if="a.lockouts.length" class="text-caption text-negative"><q-icon name="lock" /> {{ $tr('Заблоковано: {0}', [lockoutText(a)]) }}</div>
             </q-card-section>
           </q-card>
         </div>
         <div class="col-6 col-sm-4 col-md-3 col-lg-2">
           <q-card data-guide-id="work-tile" flat bordered class="cursor-pointer an-tile an-tile--none" data-testid="wkTileNoEquipment" :class="{ 'an-tile--active': analyzerId === 'none' }" @click="openAnalyzer('none')">
             <q-card-section class="q-pa-sm">
-              <div class="text-weight-bold">Без аналізатора</div>
-              <div class="text-caption text-grey-7">зовнішня лабораторія / вручну / відхилено</div>
-              <q-badge class="q-mt-xs" :color="summary.noEquipment ? 'negative' : 'grey-5'" :label="String(summary.noEquipment || 0)"><q-tooltip>Показники, для яких немає аналізатора</q-tooltip></q-badge>
+              <div class="text-weight-bold">{{ $tr('Без аналізатора') }}</div>
+              <div class="text-caption text-grey-7">{{ $tr('зовнішня лабораторія / вручну / відхилено') }}</div>
+              <q-badge class="q-mt-xs" :color="summary.noEquipment ? 'negative' : 'grey-5'" :label="String(summary.noEquipment || 0)"><q-tooltip>{{ $tr('Показники, для яких немає аналізатора') }}</q-tooltip></q-badge>
             </q-card-section>
           </q-card>
         </div>
@@ -53,16 +53,16 @@
       <div v-if="analyzerView" class="medlink-card">
         <div class="q-pa-sm row items-center">
           <div class="text-subtitle1 text-weight-bold">{{ analyzerView.analyzer }}</div>
-          <span class="text-caption text-grey-7 q-ml-sm">{{ analyzerView.location }} · позицій {{ analyzerView.total }}</span>
+          <span class="text-caption text-grey-7 q-ml-sm">{{ $tr('{0} · позицій {1}', [analyzerView.location, analyzerView.total]) }}</span>
           <q-space />
-          <q-btn v-if="currentTile && currentTile.longOffline && analyzerView.total > 0" outline dense color="negative" icon="alt_route" label="Переназначити чергу" data-testid="wkReroute" @click="reroute" />
+          <q-btn v-if="currentTile && currentTile.longOffline && analyzerView.total > 0" outline dense color="negative" icon="alt_route" :label="$tr('Переназначити чергу')" data-testid="wkReroute" @click="reroute" />
         </div>
-        <q-table data-guide-id="work-an-table" :data="analyzerView.items" :columns="rowColumns" row-key="orderTestId" dense flat :pagination="{ rowsPerPage: 50 }" no-data-label="У черзі нічого немає">
+        <q-table data-guide-id="work-an-table" :data="analyzerView.items" :columns="rowColumns" row-key="orderTestId" dense flat :pagination="{ rowsPerPage: 50 }" :no-data-label="$tr('У черзі нічого немає')">
           <template v-slot:body-cell-order="props">
-            <q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary">{{ props.row.orderNumber }}</router-link> <q-badge v-if="props.row.isCito" color="deep-orange-6" label="Терміново" /></q-td>
+            <q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary">{{ props.row.orderNumber }}</router-link> <q-badge v-if="props.row.isCito" color="deep-orange-6" :label="$tr('Терміново')" /></q-td>
           </template>
           <template v-slot:body-cell-view="props">
-            <q-td :props="props"><q-badge :color="viewColor(props.row.view)" :label="props.row.viewLabel" /> <q-icon v-if="props.row.manual" name="pan_tool" color="orange-8" size="14px"><q-tooltip>Змінено вручну</q-tooltip></q-icon></q-td>
+            <q-td :props="props"><q-badge :color="viewColor(props.row.view)" :label="props.row.viewLabel" /> <q-icon v-if="props.row.manual" name="pan_tool" color="orange-8" size="14px"><q-tooltip>{{ $tr('Змінено вручну') }}</q-tooltip></q-icon></q-td>
           </template>
         </q-table>
       </div>
@@ -74,13 +74,13 @@
           <q-list separator dense>
             <q-item data-guide-id="work-list-item" v-for="p in patients" :key="p.patientId" clickable :active="patientView && patientView.patientId === p.patientId" active-class="bg-blue-1" @click="openPatient(p.patientId)">
               <q-item-section>
-                <q-item-label><b>{{ p.patientName }}</b> <q-badge v-if="p.cito" color="deep-orange-6" label="Терміново" /></q-item-label>
-                <q-item-label caption>{{ p.department || '—' }} · направлень {{ p.orders }}</q-item-label>
+                <q-item-label><b>{{ p.patientName }}</b> <q-badge v-if="p.cito" color="deep-orange-6" :label="$tr('Терміново')" /></q-item-label>
+                <q-item-label caption>{{ $tr('{0} · направлень {1}', [p.department || '—', p.orders]) }}</q-item-label>
               </q-item-section>
               <q-item-section side><span class="text-caption">{{ p.done }}/{{ p.total }}</span><q-linear-progress :value="p.total ? p.done / p.total : 0" color="positive" style="width: 60px" /></q-item-section>
             </q-item>
           </q-list>
-          <empty-state v-if="!patients.length" title="Немає пацієнтів" icon="people" />
+          <empty-state v-if="!patients.length" :title="$tr('Немає пацієнтів')" icon="people" />
         </div>
       </div>
       <div class="col-12 col-md-8">
@@ -89,26 +89,26 @@
             <div class="text-subtitle1 text-weight-bold">{{ patientView.patientName }}</div>
             <span class="text-caption text-grey-7 q-ml-sm">{{ patientView.ageGender }}</span>
             <q-space />
-            <q-btn data-guide-id="work-pat-cumul" flat dense color="primary" icon="timeline" label="Кумулятивний звіт" :to="{ name: 'lab-reports', query: { patient: patientView.patientId } }" />
+            <q-btn data-guide-id="work-pat-cumul" flat dense color="primary" icon="timeline" :label="$tr('Кумулятивний звіт')" :to="{ name: 'lab-reports', query: { patient: patientView.patientId } }" />
           </div>
           <div v-for="o in patientView.orders" :key="o.orderId" class="q-mb-md">
             <div class="text-weight-bold">
               <router-link :to="{ name: 'lab-order-card', params: { id: o.orderId } }" class="text-primary">{{ o.orderNumber }}</router-link>
               <span class="text-caption text-grey-7"> · {{ o.orderDatetime | datetime }} · {{ o.sourceLabel }}<span v-if="o.department"> · {{ o.department }}</span><span v-if="o.bed"> · {{ o.bed }}</span></span>
               <q-badge v-if="o.packageCode" color="purple-5" class="q-ml-xs" :label="o.packageName || o.packageCode" />
-              <q-badge v-if="o.isCito" color="deep-orange-6" class="q-ml-xs" label="Терміново" />
+              <q-badge v-if="o.isCito" color="deep-orange-6" class="q-ml-xs" :label="$tr('Терміново')" />
             </div>
             <div v-for="s in o.services" :key="s.service" class="q-ml-md q-mt-xs">
               <div class="text-caption text-weight-bold">{{ s.service }} · {{ s.done }}/{{ s.total }}</div>
               <!-- FR-WRK-010: клік по показнику — перехід до рядка на робочому столі лаборанта -->
               <span data-guide-id="work-chip" data-testid="wrTestChip" v-for="t in s.tests" :key="t.orderTestId" class="test-chip" :class="[`test-chip--${t.view}`, { 'cursor-pointer test-chip--link': canOpenWorkstation }]"
                 :tabindex="canOpenWorkstation ? 0 : undefined" @click="openWorkstation(o.orderId, o.orderNumber, t.testCode)" @keyup.enter="openWorkstation(o.orderId, o.orderNumber, t.testCode)">
-                {{ t.testCode }}<span v-if="t.value"> {{ t.value }}</span><q-tooltip>{{ t.viewLabel }}<span v-if="t.analyzer"> · {{ t.analyzer }}</span><div v-if="canOpenWorkstation">Відкрити на робочому столі</div></q-tooltip>
+                {{ t.testCode }}<span v-if="t.value"> {{ t.value }}</span><q-tooltip>{{ t.viewLabel }}<span v-if="t.analyzer"> · {{ t.analyzer }}</span><div v-if="canOpenWorkstation">{{ $tr('Відкрити на робочому столі') }}</div></q-tooltip>
               </span>
             </div>
           </div>
         </div>
-        <empty-state v-else title="Оберіть пацієнта" hint="Оберіть пацієнта зі списку ліворуч, щоб побачити його дослідження" icon="person" />
+        <empty-state v-else :title="$tr('Оберіть пацієнта')" :hint="$tr('Оберіть пацієнта зі списку ліворуч, щоб побачити його дослідження')" icon="person" />
       </div>
     </div>
 
@@ -119,11 +119,11 @@
             <q-item data-guide-id="work-list-item" v-for="s in services" :key="s.serviceCode" clickable :active="serviceView && serviceView.serviceCode === s.serviceCode" active-class="bg-blue-1" @click="openService(s.serviceCode)">
               <q-item-section>
                 <q-item-label><b>{{ s.service }}</b></q-item-label>
-                <q-item-label caption>{{ s.serviceCode }} · направлень {{ s.referrals }} · показників {{ s.indicators }}</q-item-label>
+                <q-item-label caption>{{ $tr('{0} · направлень {1} · показників {2}', [s.serviceCode, s.referrals, s.indicators]) }}</q-item-label>
                 <q-item-label caption>{{ s.byAnalyzer.map(a => `${a.analyzer}: ${a.count}`).join(' · ') }}</q-item-label>
               </q-item-section>
               <q-item-section side>
-                <q-badge v-if="s.noEquipment" color="negative" :label="`без обл. ${s.noEquipment}`" />
+                <q-badge v-if="s.noEquipment" color="negative" :label="$tr('без обл. {0}', [s.noEquipment])" />
               </q-item-section>
             </q-item>
           </q-list>
@@ -134,31 +134,32 @@
           <div class="text-subtitle1 text-weight-bold q-mb-sm">{{ serviceView.service }}</div>
           <div data-guide-id="work-matrix" class="matrix-scroll">
             <q-markup-table dense flat bordered>
-              <thead><tr><th class="text-left">Направлення</th><th class="text-left">Пацієнт</th><th v-for="c in serviceView.columns" :key="c">{{ c }}</th></tr></thead>
+              <thead><tr><th class="text-left">{{ $tr('Направлення') }}</th><th class="text-left">{{ $tr('Пацієнт') }}</th><th v-for="c in serviceView.columns" :key="c">{{ c }}</th></tr></thead>
               <tbody>
                 <tr v-for="r in serviceView.rows" :key="r.orderId">
-                  <td><router-link :to="{ name: 'lab-order-card', params: { id: r.orderId } }" class="text-primary">{{ r.orderNumber }}</router-link> <q-badge v-if="r.isCito" color="deep-orange-6" label="Терміново" /></td>
+                  <td><router-link :to="{ name: 'lab-order-card', params: { id: r.orderId } }" class="text-primary">{{ r.orderNumber }}</router-link> <q-badge v-if="r.isCito" color="deep-orange-6" :label="$tr('Терміново')" /></td>
                   <td>{{ r.patientName }}</td>
                   <td v-for="c in serviceView.columns" :key="c" class="text-center">
                     <span v-if="r.cells[c].notOrdered" class="text-grey-5">·</span>
                     <span data-guide-id="work-chip" data-testid="wrTestCell" v-else class="test-chip" :class="[`test-chip--${r.cells[c].view}`, { 'cursor-pointer test-chip--link': canOpenWorkstation }]"
                       :tabindex="canOpenWorkstation ? 0 : undefined" @click="openWorkstation(r.orderId, r.orderNumber, c)" @keyup.enter="openWorkstation(r.orderId, r.orderNumber, c)">
-                      {{ shortAnalyzer(r.cells[c].analyzer) }}<q-tooltip v-if="canOpenWorkstation">Відкрити на робочому столі</q-tooltip>
+                      {{ shortAnalyzer(r.cells[c].analyzer) }}<q-tooltip v-if="canOpenWorkstation">{{ $tr('Відкрити на робочому столі') }}</q-tooltip>
                     </span>
                   </td>
                 </tr>
               </tbody>
             </q-markup-table>
           </div>
-          <div class="text-caption text-grey-7 q-mt-xs">«·» — показник не обрано лікарем; колір — стан (черга / аналіз / результат / верифіковано / без обладнання)</div>
+          <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('«·» — показник не обрано лікарем; колір — стан (черга / аналіз / результат / верифіковано / без обладнання)') }}</div>
         </div>
-        <empty-state v-else title="Оберіть дослідження" icon="science" />
+        <empty-state v-else :title="$tr('Оберіть дослідження')" icon="science" />
       </div>
     </div>
   </div>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { testTitle } from '../../../utils/format';
 import { routeModuleEnabled, routeRightGranted } from '../../../utils/menuAccess';
@@ -171,18 +172,18 @@ export default {
       tab: 'analyzers', citoOnly: false,
       f: { source: null, department: '', q: '', packagesOnly: false, status: 'active' },
       summary: {}, analyzerId: null, analyzerView: null, patients: [], patientView: null, services: [], serviceView: null,
-      sourceOptions: [{ label: 'Стаціонар', value: 'INPATIENT' }, { label: 'Поліклініка', value: 'POLYCLINIC' }, { label: 'Е-направлення ЄСОЗ', value: 'EHEALTH' }, { label: 'Партнер', value: 'PARTNER' }, { label: 'Інше', value: 'OTHER' }],
+      sourceOptions: [{ label: _tr('Стаціонар'), value: 'INPATIENT' }, { label: _tr('Поліклініка'), value: 'POLYCLINIC' }, { label: _tr('Е-направлення ЄСОЗ'), value: 'EHEALTH' }, { label: _tr('Партнер'), value: 'PARTNER' }, { label: _tr('Інше'), value: 'OTHER' }],
       rowColumns: [
         { name: 'pos', label: '№', field: 'position', align: 'right' },
-        { name: 'order', label: 'Направлення', field: 'orderNumber', align: 'left' },
-        { name: 'barcode', label: 'Штрихкод', field: 'barcode', align: 'left', classes: 'mono' },
-        { name: 'patient', label: 'Пацієнт', field: 'patientName', align: 'left' },
-        { name: 'dept', label: 'Відділення · ліжко', field: r => [r.department, r.bed].filter(Boolean).join(' · '), align: 'left', classes: 'text-caption' },
-        { name: 'service', label: 'Дослідження', field: 'service', align: 'left' },
-        { name: 'test', label: 'Показник', field: 'testCode', align: 'left' },
-        { name: 'source', label: 'Джерело', field: 'sourceLabel', align: 'left', classes: 'text-caption' },
-        { name: 'view', label: 'Стан', field: 'view', align: 'left' },
-        { name: 'value', label: 'Результат', field: r => r.value || '', align: 'left' }
+        { name: 'order', label: _tr('Направлення'), field: 'orderNumber', align: 'left' },
+        { name: 'barcode', label: _tr('Штрихкод'), field: 'barcode', align: 'left', classes: 'mono' },
+        { name: 'patient', label: _tr('Пацієнт'), field: 'patientName', align: 'left' },
+        { name: 'dept', label: _tr('Відділення · ліжко'), field: r => [r.department, r.bed].filter(Boolean).join(' · '), align: 'left', classes: 'text-caption' },
+        { name: 'service', label: _tr('Дослідження'), field: 'service', align: 'left' },
+        { name: 'test', label: _tr('Показник'), field: 'testCode', align: 'left' },
+        { name: 'source', label: _tr('Джерело'), field: 'sourceLabel', align: 'left', classes: 'text-caption' },
+        { name: 'view', label: _tr('Стан'), field: 'view', align: 'left' },
+        { name: 'value', label: _tr('Результат'), field: r => r.value || '', align: 'left' }
       ]
     };
   },
@@ -238,8 +239,8 @@ export default {
     },
     async openService (code) { this.serviceView = await this.callApi(() => this.$api.workByService(code, this.params)); },
     reroute () {
-      this.$q.dialog({ title: 'Переназначити чергу приладу?', message: 'Тести в черзі буде перенесено на доступні прилади на зв’язку', prompt: { model: 'Прилад без зв’язку', type: 'text', label: 'Причина' }, cancel: true })
-        .onOk(async reason => { await this.callApi(() => this.$api.rerouteAnalyzer(this.analyzerId, reason), { success: 'Черга переназначена' }); this.load(); });
+      this.$q.dialog({ title: _tr('Переназначити чергу приладу?'), message: _tr('Тести в черзі буде перенесено на доступні прилади на зв’язку'), prompt: { model: _tr('Прилад без зв’язку'), type: 'text', label: _tr('Причина') }, cancel: true })
+        .onOk(async reason => { await this.callApi(() => this.$api.rerouteAnalyzer(this.analyzerId, reason), { success: _tr('Черга переназначена') }); this.load(); });
     }
   }
 };

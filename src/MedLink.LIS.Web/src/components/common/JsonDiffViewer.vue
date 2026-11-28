@@ -1,15 +1,15 @@
 <template>
   <div class="json-diff-viewer">
-    <div v-if="!hasAny" class="text-grey-6 text-caption">Немає даних «до/після»</div>
+    <div v-if="!hasAny" class="text-grey-6 text-caption">{{ $tr('Немає даних «до/після»') }}</div>
     <div v-else class="row q-col-gutter-sm">
       <div class="col-12 col-md-6">
-        <div class="text-caption text-weight-bold text-grey-7 q-mb-xs">До</div>
+        <div class="text-caption text-weight-bold text-grey-7 q-mb-xs">{{ $tr('До') }}</div>
         <div class="json-diff">
           <div v-for="line in beforeLines" :key="'b' + line.key" :class="{ 'diff-removed': line.changed }">{{ line.text }}</div>
         </div>
       </div>
       <div class="col-12 col-md-6">
-        <div class="text-caption text-weight-bold text-grey-7 q-mb-xs">Після</div>
+        <div class="text-caption text-weight-bold text-grey-7 q-mb-xs">{{ $tr('Після') }}</div>
         <div class="json-diff">
           <div v-for="line in afterLines" :key="'a' + line.key" :class="{ 'diff-added': line.changed }">{{ line.text }}</div>
         </div>

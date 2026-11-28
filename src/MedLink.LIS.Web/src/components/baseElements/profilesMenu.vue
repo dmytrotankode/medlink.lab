@@ -4,7 +4,7 @@
       <q-icon name="fas fa-user-nurse" />
     </q-item-section>
     <q-item-section v-if="isPageReady">
-      Змінити профіль
+      {{ $tr('Змінити профіль') }}
     </q-item-section>
     <q-item-section v-else class="items-center">
       <q-spinner color="primary" size="2em" :thickness="2" />
@@ -33,7 +33,7 @@
           </q-item-section>
         </q-item>
         <q-item v-if="!profiles.length">
-          <q-item-section class="text-grey">Відсутні значення</q-item-section>
+          <q-item-section class="text-grey">{{ $tr('Відсутні значення') }}</q-item-section>
         </q-item>
       </q-list>
     </q-menu>

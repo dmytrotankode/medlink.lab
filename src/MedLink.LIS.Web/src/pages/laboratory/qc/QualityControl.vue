@@ -1,35 +1,35 @@
 <template>
   <div class="qc-page" data-testid="qcPage">
-    <page-header title="Внутрішній контроль якості (ВКЯ)" icon="fas fa-chart-line" subtitle="Карти Леві-Дженнінгса, правила Вестгарда (1₂s, 1₃s, 2₂s, R₄s, 4₁s, 10ₓ), автоматичний Lockout аналізатора" :breadcrumbs="[{ label: 'Контроль якості' }]">
-      <q-btn flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="loadAll" />
-      <q-btn outline dense color="primary" icon="inventory_2" label="Матеріал" data-testid="qcNewMaterial" @click="openMaterial(null)" />
-      <q-btn unelevated dense color="primary" icon="add_chart" label="Внести точку контролю" :disable="!materialId" data-testid="qcAddPoint" @click="pointOpen = true" />
+    <page-header :title="$tr('Внутрішній контроль якості (ВКЯ)')" icon="fas fa-chart-line" :subtitle="$tr('Карти Леві-Дженнінгса, правила Вестгарда (1₂s, 1₃s, 2₂s, R₄s, 4₁s, 10ₓ), автоматичний Lockout аналізатора')" :breadcrumbs="[{ label: $tr('Контроль якості') }]">
+      <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="loadAll" />
+      <q-btn outline dense color="primary" icon="inventory_2" :label="$tr('Матеріал')" data-testid="qcNewMaterial" @click="openMaterial(null)" />
+      <q-btn unelevated dense color="primary" icon="add_chart" :label="$tr('Внести точку контролю')" :disable="!materialId" data-testid="qcAddPoint" @click="pointOpen = true" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadAll" />
 
     <q-banner data-guide-id="qc-banner" v-for="l in lockouts" :key="l.id" dense rounded class="bg-red-1 text-negative q-mb-sm" style="border-left: 5px solid #d04f45">
       <template v-slot:avatar><q-icon name="lock" color="negative" size="28px" /></template>
-      <div class="text-weight-bold">УВАГА: {{ analyzerName(l.analyzerId) }} заблоковано{{ l.testCode ? ` (тест ${l.testCode})` : '' }} — {{ l.reason }}</div>
-      <div class="text-caption text-grey-8">з {{ l.startedAt | datetime }}. Видача результатів цього аналізатора/тесту заморожена до усунення причини.</div>
-      <template v-slot:action><q-btn dense color="negative" icon="lock_open" label="Розблокувати" @click="openResolve(l)" /></template>
+      <div class="text-weight-bold">{{ $tr('УВАГА: {0} заблоковано{1} — {2}', [analyzerName(l.analyzerId), l.testCode ? (' ' + $tr('(тест {0})', [l.testCode])) : '', l.reason]) }}</div>
+      <div class="text-caption text-grey-8">{{ $tr('з {0}. Видача результатів цього аналізатора/тесту заморожена до усунення причини.', [_f('datetime')(l.startedAt)]) }}</div>
+      <template v-slot:action><q-btn dense color="negative" icon="lock_open" :label="$tr('Розблокувати')" @click="openResolve(l)" /></template>
     </q-banner>
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
-      <q-tab data-guide-id="qc-tab-chart" name="chart" icon="show_chart" label="Карта Леві-Дженнінгса" />
-      <q-tab data-guide-id="qc-tab-materials" name="materials" icon="inventory_2" :label="`Матеріали (${materials.length})`" />
+      <q-tab data-guide-id="qc-tab-chart" name="chart" icon="show_chart" :label="$tr('Карта Леві-Дженнінгса')" />
+      <q-tab data-guide-id="qc-tab-materials" name="materials" icon="inventory_2" :label="$tr('Матеріали ({0})', [materials.length])" />
       <q-tab name="lockouts" icon="lock" :label="`Lockout (${lockouts.length})`" data-testid="tab-lockouts" />
-      <q-tab data-guide-id="qc-tab-report" name="report" icon="summarize" label="Звіт ВКЯ" />
+      <q-tab data-guide-id="qc-tab-report" name="report" icon="summarize" :label="$tr('Звіт ВКЯ')" />
     </q-tabs>
 
     <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
       <!-- Карта -->
       <q-tab-panel name="chart" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-12 col-md-3"><q-select data-guide-id="qc-analyzer" v-model="analyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options @input="onAnalyzer" /></div>
-          <div class="col-12 col-md-3"><q-select v-model="materialId" dense outlined label="Контрольний матеріал / лот" :options="materialOptions" emit-value map-options data-testid="qcMaterialSelect" @input="onMaterial" /></div>
-          <div class="col-6 col-md-2"><q-select v-model="testCode" dense outlined label="Показник" :options="testOptions" emit-value map-options data-testid="qcTestSelect" @input="loadChart" /></div>
-          <div class="col-6 col-md-2"><q-select data-guide-id="qc-period" v-model="days" dense outlined label="Період" :options="[{ value: 7, label: '7 днів' }, { value: 30, label: '30 днів' }, { value: 90, label: '90 днів' }]" emit-value map-options @input="loadChart" /></div>
+          <div class="col-12 col-md-3"><q-select data-guide-id="qc-analyzer" v-model="analyzerId" dense outlined clearable :label="$tr('Аналізатор')" :options="analyzerOptions" emit-value map-options @input="onAnalyzer" /></div>
+          <div class="col-12 col-md-3"><q-select v-model="materialId" dense outlined :label="$tr('Контрольний матеріал / лот')" :options="materialOptions" emit-value map-options data-testid="qcMaterialSelect" @input="onMaterial" /></div>
+          <div class="col-6 col-md-2"><q-select v-model="testCode" dense outlined :label="$tr('Показник')" :options="testOptions" emit-value map-options data-testid="qcTestSelect" @input="loadChart" /></div>
+          <div class="col-6 col-md-2"><q-select data-guide-id="qc-period" v-model="days" dense outlined :label="$tr('Період')" :options="[{ value: 7, label: $tr('7 днів') }, { value: 30, label: $tr('30 днів') }, { value: 90, label: $tr('90 днів') }]" emit-value map-options @input="loadChart" /></div>
           <div class="col-12 col-md-2 text-right"><status-chip v-if="chart" :value="chart.currentStatus || 'OK'" type="qc" icon /></div>
         </div>
 
@@ -45,18 +45,18 @@
 
         <div class="medlink-card q-pa-md q-mb-sm">
           <div class="row items-center justify-between q-mb-xs">
-            <div class="text-subtitle2 text-weight-bold">Карта Леві-Дженнінгса <span v-if="chart" class="text-grey-7">— {{ materialLabel }}, {{ testCode }}</span></div>
-            <div class="text-caption text-grey-7">N = {{ chart ? chart.n : 0 }} · вікно Вестгарда 10 точок</div>
+            <div class="text-subtitle2 text-weight-bold">{{ $tr('Карта Леві-Дженнінгса') }} <span v-if="chart" class="text-grey-7">— {{ materialLabel }}, {{ testCode }}</span></div>
+            <div class="text-caption text-grey-7">{{ $tr('N = {0} · вікно Вестгарда 10 точок', [chart ? chart.n : 0]) }}</div>
           </div>
           <levey-jennings-chart v-if="chart" :points="chart.points || []" :mean="Number(chart.targetMean) || 0" :sd="Number(chart.targetSd) || 1" @point-click="editPoint" />
-          <empty-state v-else title="Оберіть матеріал і показник" icon="show_chart" hint="Карта будується з /qc/levey-jennings" />
+          <empty-state v-else :title="$tr('Оберіть матеріал і показник')" icon="show_chart" :hint="$tr('Карта будується з /qc/levey-jennings')" />
         </div>
 
         <div class="row q-col-gutter-sm">
           <div class="col-12 col-md-7">
             <div class="medlink-card">
-              <div class="medlink-card__title"><span>Серія вимірювань</span><span class="text-caption text-grey-6">клік по точці на графіку — редагування</span></div>
-              <q-table :data="chart ? (chart.points || []) : []" :columns="pointColumns" dense flat row-key="id" :pagination="{ rowsPerPage: 10, sortBy: 'at', descending: true }" no-data-label="Точок немає" data-testid="qcPointsTable">
+              <div class="medlink-card__title"><span>{{ $tr('Серія вимірювань') }}</span><span class="text-caption text-grey-6">{{ $tr('клік по точці на графіку — редагування') }}</span></div>
+              <q-table :data="chart ? (chart.points || []) : []" :columns="pointColumns" dense flat row-key="id" :pagination="{ rowsPerPage: 10, sortBy: 'at', descending: true }" :no-data-label="$tr('Точок немає')" data-testid="qcPointsTable">
                 <template v-slot:body-cell-at="props"><q-td :props="props">{{ props.row.at | datetime }}</q-td></template>
                 <template v-slot:body-cell-value="props"><q-td :props="props" class="text-right text-weight-bold">{{ props.row.value | num }}</q-td></template>
                 <template v-slot:body-cell-z="props"><q-td :props="props" class="text-right" :class="Math.abs(Number(props.row.z !== undefined ? props.row.z : props.row.zScore)) > 2 ? 'text-negative text-weight-bold' : ''">{{ (props.row.z !== undefined ? props.row.z : props.row.zScore) | num(2) }}</q-td></template>
@@ -73,11 +73,11 @@
           </div>
           <div class="col-12 col-md-5">
             <div class="medlink-card">
-              <div class="medlink-card__title"><span data-guide-id="qc-rules">Правила Вестгарда</span></div>
+              <div class="medlink-card__title"><span data-guide-id="qc-rules">{{ $tr('Правила Вестгарда') }}</span></div>
               <q-list dense separator>
                 <q-item v-for="r in rules" :key="r.code">
                   <q-item-section avatar><q-badge :color="r.kind === 'warning' ? 'warning' : 'negative'" :text-color="r.kind === 'warning' ? 'dark' : 'white'" :label="r.label" /></q-item-section>
-                  <q-item-section><q-item-label>{{ r.description }}</q-item-label><q-item-label caption>{{ r.kind === 'warning' ? 'попередження' : 'rejection → Lockout аналізатора/тесту' }}</q-item-label></q-item-section>
+                  <q-item-section><q-item-label>{{ r.description }}</q-item-label><q-item-label caption>{{ r.kind === 'warning' ? $tr('попередження') : $tr('rejection → Lockout аналізатора/тесту') }}</q-item-label></q-item-section>
                 </q-item>
               </q-list>
             </div>
@@ -88,14 +88,14 @@
       <!-- Матеріали -->
       <q-tab-panel name="materials" class="q-pa-none">
         <div class="medlink-card">
-          <q-table :data="materials" :columns="materialColumns" dense flat row-key="id" :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Контрольних матеріалів немає" data-testid="qcMaterialsTable">
+          <q-table :data="materials" :columns="materialColumns" dense flat row-key="id" :loading="loading" :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Контрольних матеріалів немає')" data-testid="qcMaterialsTable">
             <template v-slot:body-cell-level="props"><q-td :props="props">{{ levelLabel(props.row.level) }}</q-td></template>
             <template v-slot:body-cell-expiryDate="props"><q-td :props="props" :class="expired(props.row) ? 'text-negative text-weight-bold' : ''">{{ props.row.expiryDate | date }}</q-td></template>
             <template v-slot:body-cell-targets="props"><q-td :props="props"><q-chip v-for="t in (props.row.targets || [])" :key="t.testCode" dense size="sm" color="blue-1" text-color="primary">{{ t.testCode }}: {{ t.targetMean | num }}±{{ t.targetSd | num }}</q-chip></q-td></template>
             <template v-slot:body-cell-isActive="props"><q-td :props="props"><q-icon :name="props.row.isActive === false ? 'cancel' : 'check_circle'" :color="props.row.isActive === false ? 'grey-5' : 'positive'" /></q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn flat dense round size="sm" icon="show_chart" color="primary" @click="selectMaterial(props.row)"><q-tooltip>Карта</q-tooltip></q-btn>
+                <q-btn flat dense round size="sm" icon="show_chart" color="primary" @click="selectMaterial(props.row)"><q-tooltip>{{ $tr('Карта') }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="edit" color="primary" @click="openMaterial(props.row)" />
                 <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteMaterial(props.row)" />
               </q-td>
@@ -107,17 +107,17 @@
       <!-- Lockouts -->
       <q-tab-panel name="lockouts" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row items-center">
-          <q-toggle data-guide-id="qc-only-active" v-model="onlyActive" label="Тільки активні" color="primary" @input="loadLockouts" />
+          <q-toggle data-guide-id="qc-only-active" v-model="onlyActive" :label="$tr('Тільки активні')" color="primary" @input="loadLockouts" />
         </div>
         <div class="medlink-card">
-          <q-table :data="lockoutsAll" :columns="lockoutColumns" dense flat row-key="id" :loading="loading" :pagination="{ rowsPerPage: 25 }" no-data-label="Блокувань немає" data-testid="lockoutsTable">
+          <q-table :data="lockoutsAll" :columns="lockoutColumns" dense flat row-key="id" :loading="loading" :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Блокувань немає')" data-testid="lockoutsTable">
             <template v-slot:body-cell-analyzer="props"><q-td :props="props">{{ analyzerName(props.row.analyzerId) }}</q-td></template>
             <template v-slot:body-cell-startedAt="props"><q-td :props="props">{{ props.row.startedAt | datetime }}</q-td></template>
             <template v-slot:body-cell-resolvedAt="props"><q-td :props="props">{{ props.row.resolvedAt | datetime }}</q-td></template>
-            <template v-slot:body-cell-state="props"><q-td :props="props"><q-badge :color="props.row.resolvedAt ? 'positive' : 'negative'" :label="props.row.resolvedAt ? 'знято' : 'активне'" /></q-td></template>
+            <template v-slot:body-cell-state="props"><q-td :props="props"><q-badge :color="props.row.resolvedAt ? 'positive' : 'negative'" :label="props.row.resolvedAt ? $tr('знято') : $tr('активне')" /></q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn data-guide-id="qc-resolve-btn" v-if="!props.row.resolvedAt" dense color="negative" size="sm" icon="lock_open" label="Розблокувати" :data-testid="`resolve-${props.row.id}`" @click="openResolve(props.row)" />
+                <q-btn data-guide-id="qc-resolve-btn" v-if="!props.row.resolvedAt" dense color="negative" size="sm" icon="lock_open" :label="$tr('Розблокувати')" :data-testid="`resolve-${props.row.id}`" @click="openResolve(props.row)" />
                 <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteLockout(props.row)" />
               </q-td>
             </template>
@@ -128,13 +128,13 @@
       <!-- Звіт -->
       <q-tab-panel name="report" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-          <div class="col-12 col-md-3"><q-select data-guide-id="qc-analyzer" v-model="reportAnalyzerId" dense outlined clearable label="Аналізатор" :options="analyzerOptions" emit-value map-options /></div>
-          <div class="col-6 col-md-2"><q-input data-guide-id="qc-rep-from" v-model="reportFrom" dense outlined type="date" stack-label label="З" /></div>
-          <div class="col-6 col-md-2"><q-input v-model="reportTo" dense outlined type="date" stack-label label="По" /></div>
-          <div class="col-12 col-md-2"><q-btn data-guide-id="qc-rep-run" color="primary" icon="summarize" label="Сформувати" @click="loadReport" /></div>
+          <div class="col-12 col-md-3"><q-select data-guide-id="qc-analyzer" v-model="reportAnalyzerId" dense outlined clearable :label="$tr('Аналізатор')" :options="analyzerOptions" emit-value map-options /></div>
+          <div class="col-6 col-md-2"><q-input data-guide-id="qc-rep-from" v-model="reportFrom" dense outlined type="date" stack-label :label="$tr('З')" /></div>
+          <div class="col-6 col-md-2"><q-input v-model="reportTo" dense outlined type="date" stack-label :label="$tr('По')" /></div>
+          <div class="col-12 col-md-2"><q-btn data-guide-id="qc-rep-run" color="primary" icon="summarize" :label="$tr('Сформувати')" @click="loadReport" /></div>
         </div>
         <div class="medlink-card q-pa-md">
-          <empty-state v-if="!report" title="Зведений звіт ВКЯ" hint="Оберіть період та натисніть «Сформувати»" icon="summarize" />
+          <empty-state v-if="!report" :title="$tr('Зведений звіт ВКЯ')" :hint="$tr('Оберіть період та натисніть «Сформувати»')" icon="summarize" />
           <div v-else>
             <q-table v-if="Array.isArray(reportRows)" :data="reportRows" :columns="reportColumns" dense flat row-key="key" :pagination="{ rowsPerPage: 50 }" />
             <pre v-else class="mono" style="font-size: 12px; white-space: pre-wrap">{{ JSON.stringify(report, null, 2) }}</pre>
@@ -148,45 +148,46 @@
 
     <q-dialog v-model="pointOpen" persistent>
       <q-card style="min-width: 460px" data-testid="qcPointDialog">
-        <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="add_chart" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ point.id ? 'Редагування точки' : 'Точка контролю' }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="add_chart" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ point.id ? $tr('Редагування точки') : $tr('Точка контролю') }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
-          <div class="text-caption">Матеріал: <b>{{ materialLabel }}</b></div>
-          <q-select v-model="point.testCode" outlined dense label="Показник" :options="testOptions" emit-value map-options />
-          <q-input v-model="point.measuredValue" outlined dense label="Виміряне значення *" inputmode="decimal" autofocus data-testid="qcPointValue" @keyup.enter="savePoint" :hint="target ? `ціль ${formatNumber(target.targetMean)} ± ${formatNumber(target.targetSd)} ${target.unit || ''}` : ''" />
-          <q-input v-model="point.runAt" outlined dense type="datetime-local" stack-label label="Час вимірювання (порожньо — зараз)" />
+          <div class="text-caption">{{ $tr('Матеріал:') }} <b>{{ materialLabel }}</b></div>
+          <q-select v-model="point.testCode" outlined dense :label="$tr('Показник')" :options="testOptions" emit-value map-options />
+          <q-input v-model="point.measuredValue" outlined dense :label="$tr('Виміряне значення *')" inputmode="decimal" autofocus data-testid="qcPointValue" @keyup.enter="savePoint" :hint="target ? $tr('ціль {0} ± {1} {2}', [formatNumber(target.targetMean), formatNumber(target.targetSd), target.unit || '']) : ''" />
+          <q-input v-model="point.runAt" outlined dense type="datetime-local" stack-label :label="$tr('Час вимірювання (порожньо — зараз)')" />
           <div v-if="pointError" class="text-negative">{{ pointError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1">
-          <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn color="primary" icon="save" label="Зберегти та оцінити" :loading="saving" :disable="!point.testCode || !point.measuredValue" data-testid="qcPointSave" @click="savePoint" />
+          <q-btn flat :label="$tr('Скасувати')" v-close-popup />
+          <q-btn color="primary" icon="save" :label="$tr('Зберегти та оцінити')" :loading="saving" :disable="!point.testCode || !point.measuredValue" data-testid="qcPointSave" @click="savePoint" />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
     <q-dialog v-model="resolveOpen" persistent>
       <q-card style="min-width: 520px" data-testid="resolveDialog">
-        <q-card-section class="row items-center bg-negative text-white q-py-sm"><q-icon name="lock_open" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">Протокол зняття блокування</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="row items-center bg-negative text-white q-py-sm"><q-icon name="lock_open" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ $tr('Протокол зняття блокування') }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
           <div v-if="activeLockout" class="text-body2">{{ analyzerName(activeLockout.analyzerId) }} <span v-if="activeLockout.testCode">· {{ activeLockout.testCode }}</span> — <b>{{ activeLockout.reason }}</b></div>
-          <q-select v-model="resolve.cause" outlined dense label="Встановлена причина *" :options="causes" use-input new-value-mode="add-unique" data-testid="resolveCause" />
-          <q-select v-model="resolve.action" outlined dense label="Коригувальна дія *" :options="actions" use-input new-value-mode="add-unique" data-testid="resolveAction" />
-          <q-input v-model="resolve.comment" outlined dense autogrow label="Коментар / результат повторного контролю *" data-testid="resolveComment" />
+          <q-select v-model="resolve.cause" outlined dense :label="$tr('Встановлена причина *')" :options="causes" use-input new-value-mode="add-unique" data-testid="resolveCause" />
+          <q-select v-model="resolve.action" outlined dense :label="$tr('Коригувальна дія *')" :options="actions" use-input new-value-mode="add-unique" data-testid="resolveAction" />
+          <q-input v-model="resolve.comment" outlined dense autogrow :label="$tr('Коментар / результат повторного контролю *')" data-testid="resolveComment" />
           <div v-if="resolveError" class="text-negative">{{ resolveError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1">
-          <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn color="negative" icon="lock_open" label="Підтвердити та розблокувати" :loading="saving" :disable="!resolve.cause || !resolve.action || !resolve.comment" data-testid="resolveConfirm" @click="doResolve" />
+          <q-btn flat :label="$tr('Скасувати')" v-close-popup />
+          <q-btn color="negative" icon="lock_open" :label="$tr('Підтвердити та розблокувати')" :loading="saving" :disable="!resolve.cause || !resolve.action || !resolve.comment" data-testid="resolveConfirm" @click="doResolve" />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
-    <confirm-dialog v-model="deleteMaterialOpen" title="Видалити матеріал" message="Контрольний матеріал буде деактивовано/видалено разом із цільовими значеннями." ok-label="Видалити" color="negative" icon="delete" @confirm="doDeleteMaterial" />
-    <confirm-dialog v-model="deletePointOpen" title="Видалити точку контролю" message="Точку буде видалено; правила Вестгарда переоцінюються сервером." ok-label="Видалити" color="negative" icon="delete" @confirm="doDeletePoint" />
-    <confirm-dialog v-model="deleteLockoutOpen" title="Видалити запис Lockout" message="Запис блокування буде видалено з журналу." ok-label="Видалити" color="negative" icon="delete" @confirm="doDeleteLockout" />
+    <confirm-dialog v-model="deleteMaterialOpen" :title="$tr('Видалити матеріал')" :message="$tr('Контрольний матеріал буде деактивовано/видалено разом із цільовими значеннями.')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteMaterial" />
+    <confirm-dialog v-model="deletePointOpen" :title="$tr('Видалити точку контролю')" :message="$tr('Точку буде видалено; правила Вестгарда переоцінюються сервером.')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeletePoint" />
+    <confirm-dialog v-model="deleteLockoutOpen" :title="$tr('Видалити запис Lockout')" :message="$tr('Запис блокування буде видалено з журналу.')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteLockout" />
   </div>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import LeveyJenningsChart from '../../../components/charts/LeveyJenningsChart.vue';
 import QcMaterialDialog from './QcMaterialDialog.vue';
@@ -210,35 +211,35 @@ export default {
       resolve: { cause: null, action: null, comment: '' }, resolveError: '',
       saving: false,
       rules: WESTGARD_RULES,
-      causes: ['Реагент: новий лот / закінчення терміну', 'Калібрування: дрейф', 'Контрольний матеріал: неправильне зберігання / відкриття', 'Технічна несправність аналізатора', 'Помилка оператора', 'Температурний режим'],
-      actions: ['Перекалібровано', 'Замінено реагент', 'Відкрито новий флакон контролю', 'Проведено технічне обслуговування', 'Повторено контроль — у межах ±2SD', 'Викликано сервісного інженера'],
+      causes: [_tr('Реагент: новий лот / закінчення терміну'), _tr('Калібрування: дрейф'), _tr('Контрольний матеріал: неправильне зберігання / відкриття'), _tr('Технічна несправність аналізатора'), _tr('Помилка оператора'), _tr('Температурний режим')],
+      actions: [_tr('Перекалібровано'), _tr('Замінено реагент'), _tr('Відкрито новий флакон контролю'), _tr('Проведено технічне обслуговування'), _tr('Повторено контроль — у межах ±2SD'), _tr('Викликано сервісного інженера')],
       pointColumns: [
-        { name: 'at', label: 'Час', field: 'at', align: 'left', sortable: true },
-        { name: 'value', label: 'Значення', field: 'value', align: 'right', sortable: true },
+        { name: 'at', label: _tr('Час'), field: 'at', align: 'left', sortable: true },
+        { name: 'value', label: _tr('Значення'), field: 'value', align: 'right', sortable: true },
         { name: 'z', label: 'z', align: 'right' },
-        { name: 'rules', label: 'Правила', align: 'left' },
-        { name: 'status', label: 'Оцінка', align: 'left' },
+        { name: 'rules', label: _tr('Правила'), align: 'left' },
+        { name: 'status', label: _tr('Оцінка'), align: 'left' },
         { name: 'actions', label: '', align: 'right' }
       ],
       materialColumns: [
-        { name: 'name', label: 'Назва', field: 'name', align: 'left', sortable: true },
-        { name: 'analyzer', label: 'Аналізатор', field: r => this.analyzerName(r.analyzerId), align: 'left' },
-        { name: 'level', label: 'Рівень', field: 'level', align: 'left' },
-        { name: 'lotNumber', label: 'Лот', field: 'lotNumber', align: 'left' },
-        { name: 'manufacturer', label: 'Виробник', field: 'manufacturer', align: 'left' },
-        { name: 'expiryDate', label: 'Придатний до', field: 'expiryDate', align: 'left', sortable: true },
-        { name: 'targets', label: 'Цілі', align: 'left' },
-        { name: 'isActive', label: 'Акт.', align: 'center' },
+        { name: 'name', label: _tr('Назва'), field: 'name', align: 'left', sortable: true },
+        { name: 'analyzer', label: _tr('Аналізатор'), field: r => this.analyzerName(r.analyzerId), align: 'left' },
+        { name: 'level', label: _tr('Рівень'), field: 'level', align: 'left' },
+        { name: 'lotNumber', label: _tr('Лот'), field: 'lotNumber', align: 'left' },
+        { name: 'manufacturer', label: _tr('Виробник'), field: 'manufacturer', align: 'left' },
+        { name: 'expiryDate', label: _tr('Придатний до'), field: 'expiryDate', align: 'left', sortable: true },
+        { name: 'targets', label: _tr('Цілі'), align: 'left' },
+        { name: 'isActive', label: _tr('Акт.'), align: 'center' },
         { name: 'actions', label: '', align: 'right' }
       ],
       lockoutColumns: [
-        { name: 'analyzer', label: 'Аналізатор', align: 'left' },
-        { name: 'testCode', label: 'Тест', field: r => r.testCode || 'усі', align: 'left' },
-        { name: 'reason', label: 'Причина', field: 'reason', align: 'left' },
-        { name: 'startedAt', label: 'Початок', field: 'startedAt', align: 'left', sortable: true },
-        { name: 'resolvedAt', label: 'Знято', field: 'resolvedAt', align: 'left' },
-        { name: 'action', label: 'Дія', field: r => r.action || r.resolutionAction || '', align: 'left' },
-        { name: 'state', label: 'Стан', align: 'center' },
+        { name: 'analyzer', label: _tr('Аналізатор'), align: 'left' },
+        { name: 'testCode', label: _tr('Тест'), field: r => r.testCode || _tr('усі'), align: 'left' },
+        { name: 'reason', label: _tr('Причина'), field: 'reason', align: 'left' },
+        { name: 'startedAt', label: _tr('Початок'), field: 'startedAt', align: 'left', sortable: true },
+        { name: 'resolvedAt', label: _tr('Знято'), field: 'resolvedAt', align: 'left' },
+        { name: 'action', label: _tr('Дія'), field: r => r.action || r.resolutionAction || '', align: 'left' },
+        { name: 'state', label: _tr('Стан'), align: 'center' },
         { name: 'actions', label: '', align: 'right' }
       ]
     };
@@ -247,9 +248,9 @@ export default {
     analyzers () { return this.$store.state.laboratory.analyzers; },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
     materialsFiltered () { return this.analyzerId ? this.materials.filter(m => m.analyzerId === this.analyzerId) : this.materials; },
-    materialOptions () { return this.materialsFiltered.map(m => ({ value: m.id, label: `${m.name} · ${this.levelLabel(m.level)} · лот ${m.lotNumber}` })); },
+    materialOptions () { return this.materialsFiltered.map(m => ({ value: m.id, label: _tr('{0} · {1} · лот {2}', [m.name, this.levelLabel(m.level), m.lotNumber]) })); },
     material () { return this.materials.find(m => m.id === this.materialId) || null; },
-    materialLabel () { return this.material ? `${this.material.name} (лот ${this.material.lotNumber})` : '—'; },
+    materialLabel () { return this.material ? _tr('{0} (лот {1})', [this.material.name, this.material.lotNumber]) : '—'; },
     testOptions () { return ((this.material && this.material.targets) || []).map(t => ({ value: t.testCode, label: `${t.testCode}${t.unit ? ' · ' + t.unit : ''}` })); },
     target () { return ((this.material && this.material.targets) || []).find(t => t.testCode === (this.point.testCode || this.testCode)) || null; },
     kpis () {
@@ -258,12 +259,12 @@ export default {
       const last = (c.points || []).slice(-1)[0];
       const z = last ? Number(last.z !== undefined ? last.z : last.zScore) : null;
       return [
-        { label: 'Цільове Mean', value: formatNumber(mean), hint: this.target && this.target.unit, cls: 'kpi-tile--accent' },
-        { label: 'Цільове SD', value: `±${formatNumber(sd, 2)}`, hint: `±2SD: ${formatNumber(mean - 2 * sd, 2)}–${formatNumber(mean + 2 * sd, 2)}`, cls: '' },
-        { label: 'N / Mean факт.', value: `${c.n || 0} / ${formatNumber(c.mean, 2)}`, hint: `SD факт. ${formatNumber(c.sd, 2)}`, cls: '' },
-        { label: 'CV %', value: formatNumber(c.cvPct, 1), hint: 'коефіцієнт варіації', cls: Number(c.cvPct) > 5 ? 'kpi-tile--warning' : 'kpi-tile--positive' },
-        { label: 'Bias %', value: formatNumber(c.bias, 2), hint: 'зміщення від цілі', cls: Math.abs(Number(c.bias)) > 3 ? 'kpi-tile--warning' : '' },
-        { label: 'Поточний z', value: z === null ? '—' : formatNumber(z, 2), hint: last ? formatDateTime(last.at) : '', cls: z !== null && Math.abs(z) > 2 ? 'kpi-tile--negative' : 'kpi-tile--positive', valueCls: z !== null && Math.abs(z) > 3 ? 'text-negative' : '' }
+        { label: _tr('Цільове Mean'), value: formatNumber(mean), hint: this.target && this.target.unit, cls: 'kpi-tile--accent' },
+        { label: _tr('Цільове SD'), value: `±${formatNumber(sd, 2)}`, hint: `±2SD: ${formatNumber(mean - 2 * sd, 2)}–${formatNumber(mean + 2 * sd, 2)}`, cls: '' },
+        { label: _tr('N / Mean факт.'), value: `${c.n || 0} / ${formatNumber(c.mean, 2)}`, hint: _tr('SD факт. {0}', [formatNumber(c.sd, 2)]), cls: '' },
+        { label: 'CV %', value: formatNumber(c.cvPct, 1), hint: _tr('коефіцієнт варіації'), cls: Number(c.cvPct) > 5 ? 'kpi-tile--warning' : 'kpi-tile--positive' },
+        { label: 'Bias %', value: formatNumber(c.bias, 2), hint: _tr('зміщення від цілі'), cls: Math.abs(Number(c.bias)) > 3 ? 'kpi-tile--warning' : '' },
+        { label: _tr('Поточний z'), value: z === null ? '—' : formatNumber(z, 2), hint: last ? formatDateTime(last.at) : '', cls: z !== null && Math.abs(z) > 2 ? 'kpi-tile--negative' : 'kpi-tile--positive', valueCls: z !== null && Math.abs(z) > 3 ? 'text-negative' : '' }
       ];
     },
     reportRows () { if (!this.report) return null; if (Array.isArray(this.report)) return this.report.map((r, i) => ({ key: i, ...r })); if (Array.isArray(this.report.items)) return this.report.items.map((r, i) => ({ key: i, ...r })); if (Array.isArray(this.report.rows)) return this.report.rows.map((r, i) => ({ key: i, ...r })); return null; },
@@ -324,7 +325,7 @@ export default {
     openMaterial (m) { this.activeMaterial = m; this.materialOpen = true; },
     afterMaterial (res) { this.loadAll(); if (res && res.id) { this.materialId = res.id; this.onMaterial(); } },
     askDeleteMaterial (m) { this.activeMaterial = m; this.deleteMaterialOpen = true; },
-    async doDeleteMaterial () { try { await this.$api.deleteQcMaterial(this.activeMaterial.id); this.notifyOk('Матеріал видалено'); if (this.materialId === this.activeMaterial.id) { this.materialId = null; this.testCode = null; this.chart = null; } this.loadAll(); } catch (e) { this.notifyError(e); } },
+    async doDeleteMaterial () { try { await this.$api.deleteQcMaterial(this.activeMaterial.id); this.notifyOk(_tr('Матеріал видалено')); if (this.materialId === this.activeMaterial.id) { this.materialId = null; this.testCode = null; this.chart = null; } this.loadAll(); } catch (e) { this.notifyError(e); } },
     editPoint (p) {
       this.point = { id: p.id, testCode: p.testCode || this.testCode, measuredValue: String(p.value !== undefined ? p.value : p.measuredValue).replace('.', ','), runAt: p.at ? String(p.at).slice(0, 16) : '' };
       this.pointError = ''; this.pointOpen = true;
@@ -335,28 +336,28 @@ export default {
       try {
         const res = this.point.id ? await this.$api.updateQcResult(this.point.id, body) : await this.$api.addQcResult(body);
         const rules = (res && (res.violatedRules || res.rules)) || [];
-        if (res && (res.lockoutEnforced || res.isRejection)) this.$q.notify({ type: 'negative', icon: 'lock', message: `Порушення ${rules.map(this.ruleLabel).join(', ')} — аналізатор заблоковано (Lockout)`, timeout: 8000 });
-        else if (res && res.isWarning) this.$q.notify({ type: 'warning', message: `Попередження ${rules.map(this.ruleLabel).join(', ')} (z=${formatNumber(res.zScore, 2)})` });
+        if (res && (res.lockoutEnforced || res.isRejection)) this.$q.notify({ type: 'negative', icon: 'lock', message: _tr('Порушення {0} — аналізатор заблоковано (Lockout)', [rules.map(this.ruleLabel).join(', ')]), timeout: 8000 });
+        else if (res && res.isWarning) this.$q.notify({ type: 'warning', message: _tr('Попередження {0} (z={1})', [rules.map(this.ruleLabel).join(', '), formatNumber(res.zScore, 2)]) });
         else this.notifyOk(`Точку збережено${res && res.zScore !== undefined ? ` (z=${formatNumber(res.zScore, 2)})` : ''}`);
         this.pointOpen = false;
         this.point = { id: null, testCode: this.testCode, measuredValue: '', runAt: '' };
         this.loadChart(); this.loadAll();
-      } catch (e) { this.pointError = e.userMessage || 'Помилка збереження'; } finally { this.saving = false; }
+      } catch (e) { this.pointError = e.userMessage || _tr('Помилка збереження'); } finally { this.saving = false; }
     },
     askDeletePoint (p) { this.activePoint = p; this.deletePointOpen = true; },
-    async doDeletePoint () { try { await this.$api.deleteQcResult(this.activePoint.id); this.notifyOk('Точку видалено'); this.loadChart(); } catch (e) { this.notifyError(e); } },
+    async doDeletePoint () { try { await this.$api.deleteQcResult(this.activePoint.id); this.notifyOk(_tr('Точку видалено')); this.loadChart(); } catch (e) { this.notifyError(e); } },
     openResolve (l) { this.activeLockout = l; this.resolve = { cause: null, action: null, comment: '' }; this.resolveError = ''; this.resolveOpen = true; },
     async doResolve () {
       this.saving = true; this.resolveError = '';
       try {
         await this.$api.resolveLockout(this.activeLockout.id, { ...this.resolve });
-        this.notifyOk('Блокування знято, протокол збережено');
+        this.notifyOk(_tr('Блокування знято, протокол збережено'));
         this.resolveOpen = false;
         this.loadAll();
-      } catch (e) { this.resolveError = e.userMessage || 'Помилка'; } finally { this.saving = false; }
+      } catch (e) { this.resolveError = e.userMessage || _tr('Помилка'); } finally { this.saving = false; }
     },
     askDeleteLockout (l) { this.activeLockout = l; this.deleteLockoutOpen = true; },
-    async doDeleteLockout () { try { await this.$api.deleteLockout(this.activeLockout.id); this.notifyOk('Запис видалено'); this.loadAll(); } catch (e) { this.notifyError(e); } },
+    async doDeleteLockout () { try { await this.$api.deleteLockout(this.activeLockout.id); this.notifyOk(_tr('Запис видалено')); this.loadAll(); } catch (e) { this.notifyError(e); } },
     async loadReport () {
       const res = await this.callApi(() => this.$api.qcReport({ analyzerId: this.reportAnalyzerId, from: this.reportFrom, to: this.reportTo }));
       this.report = res || null;

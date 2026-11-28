@@ -1,34 +1,34 @@
 <template>
   <div class="medlink-card q-mb-md" data-testid="ehealthPanel">
     <div class="medlink-card__title">
-      <span><q-icon name="cloud_upload" class="q-mr-xs" />ЄСОЗ: діагностичний звіт</span>
+      <span><q-icon name="cloud_upload" class="q-mr-xs" />{{ $tr('ЄСОЗ: діагностичний звіт') }}</span>
       <q-badge :color="color" :label="info.label || '—'" data-testid="ehealthPanelStatus" />
     </div>
     <div class="q-pa-sm">
-      <div v-if="info.problems && info.problems.length" class="text-caption text-grey-7 q-mb-sm" data-testid="ehealthPanelProblems">Відправка недоступна: {{ info.problems.join('; ') }}</div>
+      <div v-if="info.problems && info.problems.length" class="text-caption text-grey-7 q-mb-sm" data-testid="ehealthPanelProblems">{{ $tr('Відправка недоступна: {0}', [info.problems.join('; ')]) }}</div>
       <div class="row q-gutter-sm">
-        <q-btn data-guide-id="orders-esoz-conclusion" v-if="can('OrderConclusionRead')" outline dense color="primary" icon="edit_note" label="Висновок звіту" data-testid="ehealthConclusion" @click="conclusionOpen = true" />
-        <q-btn v-if="info.canSubmit && can('EhealthReportSubmit') && can('EhealthReportPrepare')" unelevated dense color="primary" icon="draw" label="Підписати КЕП і відправити" :loading="busy" data-testid="ehealthSubmit" @click="submit" />
-        <q-btn v-if="info.canRetry && can('EhealthReportRetry')" outline dense color="primary" icon="replay" label="Повторити відправку" :loading="busy" data-testid="ehealthRetry" @click="retry" />
-        <q-btn data-guide-id="orders-esoz-annul" v-if="info.canAnnul && can('EhealthReportAnnul') && can('EhealthReportAnnulPrepare')" flat dense color="negative" icon="block" label="Анулювати" :loading="busy" data-testid="ehealthAnnul" @click="annul" />
-        <q-btn v-if="sessionLevel !== 'L2'" flat dense color="grey-8" icon="shield" label="Увійти в ЄСОЗ" data-testid="ehealthLogin" @click="$root.$emit('ehealth-login')" />
+        <q-btn data-guide-id="orders-esoz-conclusion" v-if="can('OrderConclusionRead')" outline dense color="primary" icon="edit_note" :label="$tr('Висновок звіту')" data-testid="ehealthConclusion" @click="conclusionOpen = true" />
+        <q-btn v-if="info.canSubmit && can('EhealthReportSubmit') && can('EhealthReportPrepare')" unelevated dense color="primary" icon="draw" :label="$tr('Підписати КЕП і відправити')" :loading="busy" data-testid="ehealthSubmit" @click="submit" />
+        <q-btn v-if="info.canRetry && can('EhealthReportRetry')" outline dense color="primary" icon="replay" :label="$tr('Повторити відправку')" :loading="busy" data-testid="ehealthRetry" @click="retry" />
+        <q-btn data-guide-id="orders-esoz-annul" v-if="info.canAnnul && can('EhealthReportAnnul') && can('EhealthReportAnnulPrepare')" flat dense color="negative" icon="block" :label="$tr('Анулювати')" :loading="busy" data-testid="ehealthAnnul" @click="annul" />
+        <q-btn v-if="sessionLevel !== 'L2'" flat dense color="grey-8" icon="shield" :label="$tr('Увійти в ЄСОЗ')" data-testid="ehealthLogin" @click="$root.$emit('ehealth-login')" />
       </div>
       <q-list v-if="info.outbox && info.outbox.length" dense separator class="q-mt-sm" data-testid="ehealthPanelTasks">
         <q-item v-for="t in info.outbox" :key="t.id" :data-testid="`ehealthPanelTask-${t.id}`">
           <q-item-section>
-            <q-item-label>{{ t.kindLabel }} · {{ t.statusLabel }}<span v-if="t.attempts"> · спроб {{ t.attempts }}</span></q-item-label>
+            <q-item-label>{{ t.kindLabel }} · {{ t.statusLabel }}<span v-if="t.attempts"> {{ $tr('· спроб {0}', [t.attempts]) }}</span></q-item-label>
             <q-item-label v-if="t.lastError" caption class="text-negative">{{ t.lastError }}</q-item-label>
           </q-item-section>
-          <q-item-section v-if="t.canCancel && can('EhealthOutboxTaskCancel')" side><q-btn flat dense size="sm" color="negative" label="Скасувати" :data-testid="`ehealthPanelCancel-${t.id}`" @click="cancelTask(t)" /></q-item-section>
+          <q-item-section v-if="t.canCancel && can('EhealthOutboxTaskCancel')" side><q-btn flat dense size="sm" color="negative" :label="$tr('Скасувати')" :data-testid="`ehealthPanelCancel-${t.id}`" @click="cancelTask(t)" /></q-item-section>
         </q-item>
       </q-list>
       <q-list v-if="info.submissions && info.submissions.length" dense separator class="q-mt-sm" data-testid="ehealthPanelHistory">
         <q-item v-for="s in info.submissions" :key="s.id">
           <q-item-section>
-            <q-item-label>{{ s.kind === 'ANNUL' ? 'Анулювання' : 'Відправка' }} · {{ s.label }}</q-item-label>
+            <q-item-label>{{ s.kind === 'ANNUL' ? $tr('Анулювання') : $tr('Відправка') }} · {{ s.label }}</q-item-label>
             <q-item-label caption>
-              <span v-if="s.signedByName">Підписав {{ s.signedByName }} {{ s.signedOn | datetime }} · {{ s.certSerial }}</span>
-              <span v-if="s.ehealthReportId"> · ID ЄСОЗ {{ s.ehealthReportId.slice(0, 8) }}…</span>
+              <span v-if="s.signedByName">{{ $tr('Підписав {0} {1} · {2}', [s.signedByName, _f('datetime')(s.signedOn), s.certSerial]) }}</span>
+              <span v-if="s.ehealthReportId"> {{ $tr('· ID ЄСОЗ {0}…', [s.ehealthReportId.slice(0, 8)]) }}</span>
             </q-item-label>
           </q-item-section>
         </q-item>
@@ -39,6 +39,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { describeApiError } from '../../services/http';
 import { getOperationAccessLevel } from '../../services/securityService';
 import ConclusionDialog from './ConclusionDialog.vue';
@@ -80,7 +81,7 @@ export default {
       }
     },
     async sign (kind, reason) {
-      if (!this.info.simulated) throw Object.assign(new Error('Підписання КЕП у бойовому режимі доступне після підключення віджета КЕП'), { apiStatus: 0 });
+      if (!this.info.simulated) throw Object.assign(new Error(_tr('Підписання КЕП у бойовому режимі доступне після підключення віджета КЕП')), { apiStatus: 0 });
       const r = await this.$api.ehealthMockSign(this.orderId, { kind, reason });
       return r.signedData;
     },
@@ -88,18 +89,18 @@ export default {
       return this.run(async () => {
         await this.$api.ehealthPrepare(this.orderId);
         return this.$api.ehealthSubmit(this.orderId, { signedData: await this.sign('submit'), signer: this.session.testCertificate });
-      }, 'Звіт поставлено в чергу відправки');
+      }, _tr('Звіт поставлено в чергу відправки'));
     },
-    retry () { return this.run(() => this.$api.ehealthRetry(this.orderId), 'Задачу повернуто в чергу'); },
-    cancelTask (t) { return this.run(() => this.$api.ehealthCancelTask(t.id), 'Задачу скасовано'); },
+    retry () { return this.run(() => this.$api.ehealthRetry(this.orderId), _tr('Задачу повернуто в чергу')); },
+    cancelTask (t) { return this.run(() => this.$api.ehealthCancelTask(t.id), _tr('Задачу скасовано')); },
     annul () {
-      this.$q.dialog({ title: 'Анулювати звіт в ЄСОЗ?', message: 'Анулювання підписується КЕП; буде створено новий звіт для повторної відправки', prompt: { model: '', type: 'text', label: 'Причина' }, cancel: true })
+      this.$q.dialog({ title: _tr('Анулювати звіт в ЄСОЗ?'), message: _tr('Анулювання підписується КЕП; буде створено новий звіт для повторної відправки'), prompt: { model: '', type: 'text', label: _tr('Причина') }, cancel: true })
         .onOk(reason => {
           if (!reason) return;
           this.run(async () => {
             await this.$api.ehealthAnnulPrepare(this.orderId, { reason });
             return this.$api.ehealthAnnul(this.orderId, { signedData: await this.sign('annul', reason), signer: this.session.testCertificate, reason });
-          }, 'Анулювання поставлено в чергу');
+          }, _tr('Анулювання поставлено в чергу'));
         });
     }
   }

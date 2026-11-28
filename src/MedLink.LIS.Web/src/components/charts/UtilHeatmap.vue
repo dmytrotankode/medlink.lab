@@ -2,9 +2,9 @@
   <div class="util-heat" data-testid="utilHeatmap">
     <div v-if="rows.length" class="util-heat__scroll">
       <div class="util-heat__grid" :style="{ gridTemplateColumns: '190px repeat(24, minmax(26px, 1fr)) 56px' }">
-        <div class="util-heat__corner">Ресурс</div>
+        <div class="util-heat__corner">{{ $tr('Ресурс') }}</div>
         <div v-for="h in hours" :key="'h' + h" class="util-heat__hour" :class="{ 'util-heat__hour--off': !isWork(h), 'util-heat__hour--peak': isPeak(h) }" :title="hourTitle(h)">{{ pad(h) }}</div>
-        <div class="util-heat__hour util-heat__total">Разом</div>
+        <div class="util-heat__hour util-heat__total">{{ $tr('Разом') }}</div>
 
         <template v-for="r in rows">
           <div :key="r.key + '-l'" class="util-heat__label" :title="r.label">{{ r.label }}</div>
@@ -12,24 +12,25 @@
           <div :key="r.key + '-t'" class="util-heat__rowtotal">{{ r.total }}</div>
         </template>
 
-        <div class="util-heat__label util-heat__label--foot">Усього за годину</div>
+        <div class="util-heat__label util-heat__label--foot">{{ $tr('Усього за годину') }}</div>
         <div v-for="h in hours" :key="'f' + h" class="util-heat__foot" :class="{ 'util-heat__foot--peak': isPeak(h) }">{{ grid.columnTotals[h] || '' }}</div>
         <div class="util-heat__rowtotal util-heat__rowtotal--foot">{{ grandTotal }}</div>
       </div>
     </div>
-    <empty-state v-else title="Даних для теплової карти немає" icon="grid_off" hint="За вибраний період немає подій для цього виду ресурсу" />
+    <empty-state v-else :title="$tr('Даних для теплової карти немає')" icon="grid_off" :hint="$tr('За вибраний період немає подій для цього виду ресурсу')" />
 
     <div v-if="rows.length" class="row items-center q-mt-sm q-gutter-sm text-caption text-grey-7">
-      <span>Менше</span>
+      <span>{{ $tr('Менше') }}</span>
       <div class="util-heat__legend"><span v-for="a in [0.08, 0.25, 0.45, 0.65, 0.85, 1]" :key="a" :style="{ background: color(a) }" /></div>
-      <span>Більше</span>
-      <span class="q-ml-md"><span class="util-heat__swatch util-heat__swatch--peak" /> пікова година</span>
-      <span><span class="util-heat__swatch util-heat__swatch--off" /> поза робочими годинами</span>
+      <span>{{ $tr('Більше') }}</span>
+      <span class="q-ml-md"><span class="util-heat__swatch util-heat__swatch--peak" /> {{ $tr('пікова година') }}</span>
+      <span><span class="util-heat__swatch util-heat__swatch--off" /> {{ $tr('поза робочими годинами') }}</span>
     </div>
   </div>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { tr } from '../../utils/text';
 import EmptyState from '../common/EmptyState.vue';
 
@@ -43,7 +44,7 @@ export default {
     max () { return Number(this.grid.max) || 0; },
     days () { return Number(this.grid.days) || 1; },
     grandTotal () { return this.rows.reduce((s, r) => s + r.total, 0); },
-    unitLabel () { return { tests: 'показників', actions: 'дій', samples: 'проб', tickets: 'талонів' }[this.grid.unit] || ''; }
+    unitLabel () { return { tests: _tr('показників'), actions: _tr('дій'), samples: _tr('проб'), tickets: _tr('талонів') }[this.grid.unit] || ''; }
   },
   methods: {
     pad (h) { return String(h).padStart(2, '0'); },

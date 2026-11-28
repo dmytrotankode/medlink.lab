@@ -3,34 +3,34 @@
     <q-card style="min-width: 520px; max-width: 96vw" data-testid="resultEditor">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
         <q-icon name="edit_note" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">Результат: {{ row.testName || row.testCode }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ $tr('Результат: {0}', [row.testName || row.testCode]) }}</div>
         <q-space />
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
       <q-card-section>
         <div class="row q-col-gutter-sm text-caption text-grey-8 q-mb-sm">
-          <div class="col-6">Пацієнт: <b>{{ row.patientName || '—' }}</b> {{ row.patientAgeGender ? `(${row.patientAgeGender})` : '' }}</div>
-          <div class="col-6">Штрихкод: <b class="mono">{{ row.barcode || '—' }}</b></div>
-          <div class="col-6">Норма: <b>{{ reference }}</b> {{ row.unit }}</div>
-          <div class="col-6" v-if="row.previousValue !== undefined && row.previousValue !== null">Попередній: <b>{{ row.previousValue | num }}</b> ({{ row.previousAt | datetime }})</div>
-          <div class="col-12" v-if="row.isLockedOut"><q-badge color="purple-6" icon="lock">Аналізатор/тест під Lockout ВКЯ — автоверифікація заблокована</q-badge></div>
+          <div class="col-6">{{ $tr('Пацієнт:') }} <b>{{ row.patientName || '—' }}</b> {{ row.patientAgeGender ? `(${row.patientAgeGender})` : '' }}</div>
+          <div class="col-6">{{ $tr('Штрихкод:') }} <b class="mono">{{ row.barcode || '—' }}</b></div>
+          <div class="col-6">{{ $tr('Норма:') }} <b>{{ reference }}</b> {{ row.unit }}</div>
+          <div class="col-6" v-if="row.previousValue !== undefined && row.previousValue !== null">{{ $tr('Попередній:') }} <b>{{ row.previousValue | num }}</b> ({{ row.previousAt | datetime }})</div>
+          <div class="col-12" v-if="row.isLockedOut"><q-badge color="purple-6" icon="lock">{{ $tr('Аналізатор/тест під Lockout ВКЯ — автоверифікація заблокована') }}</q-badge></div>
         </div>
 
         <!-- Структурований протокол (патогістологія / цитологія) -->
         <div v-if="isReport" data-testid="reportEditor">
-          <q-input v-model="report.macroDescription" outlined dense autogrow label="Макроскопічний опис" class="q-mb-sm" autofocus />
-          <q-input v-model="report.microDescription" outlined dense autogrow label="Мікроскопічний опис" class="q-mb-sm" />
-          <q-input v-model="report.conclusion" outlined dense autogrow label="Висновок *" class="q-mb-sm" :rules="[v => !!(v && v.trim()) || 'Висновок обов’язковий']" />
+          <q-input v-model="report.macroDescription" outlined dense autogrow :label="$tr('Макроскопічний опис')" class="q-mb-sm" autofocus />
+          <q-input v-model="report.microDescription" outlined dense autogrow :label="$tr('Мікроскопічний опис')" class="q-mb-sm" />
+          <q-input v-model="report.conclusion" outlined dense autogrow :label="$tr('Висновок *')" class="q-mb-sm" :rules="[v => !!(v && v.trim()) || $tr('Висновок обов’язковий')]" />
           <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-input v-model="report.icd10Code" outlined dense label="Код МКХ-10 / МКХ-О" /></div>
-            <div class="col-6"><q-input v-model="report.recommendation" outlined dense label="Рекомендації" /></div>
+            <div class="col-6"><q-input v-model="report.icd10Code" outlined dense :label="$tr('Код МКХ-10 / МКХ-О')" /></div>
+            <div class="col-6"><q-input v-model="report.recommendation" outlined dense :label="$tr('Рекомендації')" /></div>
           </div>
         </div>
         <q-select
           v-else-if="isDropdown"
           v-model="stringValue"
           outlined dense
-          label="Значення (якісний результат)"
+          :label="$tr('Значення (якісний результат)')"
           :options="dropdownOptions"
           data-testid="resultDropdown"
           autofocus
@@ -39,7 +39,7 @@
           v-else-if="isText"
           v-model="stringValue"
           outlined dense autogrow
-          label="Текстовий результат"
+          :label="$tr('Текстовий результат')"
           data-testid="resultText"
           autofocus
           @keydown.enter.exact.prevent="save"
@@ -49,7 +49,7 @@
           v-else
           v-model="numericInput"
           outlined dense
-          :label="`Числове значення${row.unit ? ', ' + row.unit : ''}`"
+          :label="$tr('Числове значення{0}', [row.unit ? ', ' + row.unit : ''])"
           inputmode="decimal"
           :hint="livePreview"
           data-testid="resultNumeric"
@@ -61,21 +61,22 @@
           <template v-slot:append><flag-marker :flag="liveFlag" /></template>
         </q-input>
 
-        <q-select v-model="methodCode" :options="methodOptions" emit-value map-options clearable outlined dense class="q-mt-sm" label="Методика" :hint="autoMethod ? 'Автовизначена: ' + autoMethod : 'Автовизначення за показником і приладом'" data-guide-id="result-method" data-testid="resultMethod" />
-        <q-input v-if="methodChanged" v-model="methodReason" outlined dense label="Причина зміни методики *" class="q-mt-sm" data-testid="resultMethodReason" />
-        <q-input v-model="comment" outlined dense autogrow label="Коментар оператора" class="q-mt-sm" data-testid="resultComment" />
-        <div class="text-caption text-grey-6 q-mt-xs">Enter — зберегти, Esc — скасувати. Норма та прапорець розраховуються сервером за каскадом норм.</div>
+        <q-select v-model="methodCode" :options="methodOptions" emit-value map-options clearable outlined dense class="q-mt-sm" :label="$tr('Методика')" :hint="autoMethod ? ($tr('Автовизначена:') + ' ') + autoMethod : 'Автовизначення за показником і приладом'" data-guide-id="result-method" data-testid="resultMethod" />
+        <q-input v-if="methodChanged" v-model="methodReason" outlined dense :label="$tr('Причина зміни методики *')" class="q-mt-sm" data-testid="resultMethodReason" />
+        <q-input v-model="comment" outlined dense autogrow :label="$tr('Коментар оператора')" class="q-mt-sm" data-testid="resultComment" />
+        <div class="text-caption text-grey-6 q-mt-xs">{{ $tr('Enter — зберегти, Esc — скасувати. Норма та прапорець розраховуються сервером за каскадом норм.') }}</div>
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
-        <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="primary" icon="save" label="Зберегти" :loading="saving" :disable="!canSave || !methodOk" data-testid="resultSave" @click="save" />
+        <q-btn flat :label="$tr('Скасувати')" v-close-popup />
+        <q-btn color="primary" icon="save" :label="$tr('Зберегти')" :loading="saving" :disable="!canSave || !methodOk" data-testid="resultSave" @click="save" />
       </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { parseDecimal, referenceDisplay, formatNumber } from '../../utils/format';
 
 export default {
@@ -102,7 +103,7 @@ export default {
     resultType () { return this.row.resultType || (this.testDef && this.testDef.resultType) || 'NUMERIC'; },
     isDropdown () { return this.resultType === 'DROPDOWN'; },
     isText () { return this.resultType === 'TEXT'; },
-    dropdownOptions () { return this.row.dropdownOptions || (this.testDef && this.testDef.dropdownOptions) || ['Позитивний', 'Негативний', 'Сумнівний']; },
+    dropdownOptions () { return this.row.dropdownOptions || (this.testDef && this.testDef.dropdownOptions) || [_tr('Позитивний'), _tr('Негативний'), _tr('Сумнівний')]; },
     reference () { return referenceDisplay(this.row) || '—'; },
     numericValue () { return parseDecimal(this.numericInput); },
     liveFlag () {
@@ -120,11 +121,11 @@ export default {
       return { CRIT_LOW: 'text-negative text-weight-bold', CRIT_HIGH: 'text-negative text-weight-bold', LOW: 'text-orange-9 text-weight-bold', HIGH: 'text-orange-9 text-weight-bold', NORMAL: 'text-green-8' }[this.liveFlag] || '';
     },
     livePreview () {
-      if (this.numericValue === null) return 'Введіть число (кома або крапка)';
+      if (this.numericValue === null) return _tr('Введіть число (кома або крапка)');
       const prev = this.row.previousValue;
       if (prev !== null && prev !== undefined && Number(prev) !== 0) {
         const d = (this.numericValue - Number(prev)) / Number(prev) * 100;
-        return `Δ до попереднього: ${d > 0 ? '+' : ''}${formatNumber(d, 1)}%`;
+        return _tr('Δ до попереднього: {0}{1}%', [d > 0 ? '+' : '', formatNumber(d, 1)]);
       }
       return '';
     },
@@ -160,17 +161,17 @@ export default {
       if (this.isReport) {
         const r = this.report;
         body.reportText = { ...r };
-        body.stringValue = [r.macroDescription && `Макроскопічно: ${r.macroDescription}`, r.microDescription && `Мікроскопічно: ${r.microDescription}`, `Висновок: ${r.conclusion}`, r.icd10Code && `МКХ: ${r.icd10Code}`, r.recommendation && `Рекомендації: ${r.recommendation}`].filter(Boolean).join('\n');
+        body.stringValue = [r.macroDescription && _tr('Макроскопічно: {0}', [r.macroDescription]), r.microDescription && _tr('Мікроскопічно: {0}', [r.microDescription]), _tr('Висновок: {0}', [r.conclusion]), r.icd10Code && _tr('МКХ: {0}', [r.icd10Code]), r.recommendation && _tr('Рекомендації: {0}', [r.recommendation])].filter(Boolean).join('\n');
       } else if (this.isDropdown || this.isText) body.stringValue = this.stringValue;
       else body.numericValue = this.numericValue;
       if (this.methodChanged) { body.methodCode = this.methodCode; body.methodReason = this.methodReason; }
       try {
         const res = await this.$api.saveResult(this.row.orderTestId || this.row.id, body);
-        this.$q.notify({ type: 'positive', message: 'Результат збережено' });
+        this.$q.notify({ type: 'positive', message: _tr('Результат збережено') });
         this.$emit('saved', res);
         this.$emit('input', false);
       } catch (e) {
-        this.error = e.userMessage || 'Не вдалося зберегти результат';
+        this.error = e.userMessage || _tr('Не вдалося зберегти результат');
       } finally {
         this.saving = false;
       }

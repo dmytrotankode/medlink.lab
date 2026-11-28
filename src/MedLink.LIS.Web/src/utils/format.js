@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 /**
  * Форматування дат (dd.MM.yyyy HH:mm), чисел (десяткова кома) та інших значень.
  */
@@ -56,7 +57,7 @@ export function formatNumber (value, digits = null) {
 
 export function formatMoney (value) {
   if (value === null || value === undefined) return '—';
-  return `${formatNumber(value, 2)} грн`;
+  return _tr('{0} грн', [formatNumber(value, 2)]);
 }
 
 export function formatPercent (value, digits = 1) {
@@ -77,12 +78,12 @@ export function parseDecimal (input) {
 export function formatMinutes (min) {
   if (min === null || min === undefined) return '—';
   const m = Math.round(Number(min));
-  if (m < 60) return `${m} хв`;
+  if (m < 60) return _tr('{0} хв', [m]);
   const h = Math.floor(m / 60);
   const rest = m % 60;
-  if (h < 24) return rest ? `${h} год ${rest} хв` : `${h} год`;
+  if (h < 24) return rest ? _tr('{0} год {1} хв', [h, rest]) : _tr('{0} год', [h]);
   const d = Math.floor(h / 24);
-  return `${d} д ${h % 24} год`;
+  return _tr('{0} д {1} год', [d, h % 24]);
 }
 
 export function ageFromBirthDate (birthDate, at = new Date()) {
@@ -102,8 +103,8 @@ export function patientDisplay (p) {
 }
 
 export function genderLabel (g) {
-  if (g === 'M') return 'Чол.';
-  if (g === 'F') return 'Жін.';
+  if (g === 'M') return _tr('Чол.');
+  if (g === 'F') return _tr('Жін.');
   return '—';
 }
 

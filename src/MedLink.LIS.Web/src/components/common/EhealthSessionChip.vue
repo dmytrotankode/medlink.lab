@@ -2,28 +2,28 @@
   <div class="row items-center no-wrap">
     <div class="header-chip cursor-pointer" :class="chipClass" data-testid="ehealthChip" @click="open">
       <q-icon :name="state === 'active' ? 'verified_user' : state === 'none' ? 'login' : 'shield'" size="15px" />
-      <span class="gt-sm">{{ status.label || 'ЄСОЗ: не підключено' }}</span>
-      <medlink-hint text="Сесія ЄСОЗ і підпис КЕП — сервіс МІС" detail="Вхід у ЄСОЗ, токени та КЕП виконує eHealth-проксі МедЛінк; лабораторія токена не бачить." />
-      <q-tooltip>Сесія ЄСОЗ користувача для підпису й відправки звітів{{ status.simulated ? ' (тестовий режим: проксі імітується)' : '' }}</q-tooltip>
+      <span class="gt-sm">{{ status.label || $tr('ЄСОЗ: не підключено') }}</span>
+      <medlink-hint text="Сесія ЄСОЗ і підпис КЕП — сервіс МІС" :detail="$tr('Вхід у ЄСОЗ, токени та КЕП виконує eHealth-проксі МедЛінк; лабораторія токена не бачить.')" />
+      <q-tooltip>{{ $tr('Сесія ЄСОЗ користувача для підпису й відправки звітів{0}', [status.simulated ? (' ' + $tr('(тестовий режим: проксі імітується)')) : '']) }}</q-tooltip>
     </div>
 
     <q-dialog v-model="dlg">
       <q-card style="width: 440px" data-testid="ehealthLoginDialog">
-        <q-card-section class="text-subtitle1 text-weight-bold"><q-icon name="shield" color="primary" class="q-mr-xs" />Сесія ЄСОЗ</q-card-section>
+        <q-card-section class="text-subtitle1 text-weight-bold"><q-icon name="shield" color="primary" class="q-mr-xs" />{{ $tr('Сесія ЄСОЗ') }}</q-card-section>
 
         <q-card-section v-if="state === 'active'" class="q-pt-none">
-          <div><q-icon name="verified_user" color="positive" /> Ви увійшли в ЄСОЗ</div>
-          <div class="text-caption text-grey-7 q-mt-xs">Токен доступу зберігає сервіс MedLink; ЛІС його не бачить. Для відправки звіту підпишіть його КЕП.</div>
+          <div><q-icon name="verified_user" color="positive" /> {{ $tr('Ви увійшли в ЄСОЗ') }}</div>
+          <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('Токен доступу зберігає сервіс MedLink; ЛІС його не бачить. Для відправки звіту підпишіть його КЕП.') }}</div>
         </q-card-section>
 
         <q-card-section v-else-if="state === 'none'" class="q-pt-none">
-          <div class="text-body2">Щоб відправляти результати в ЄСОЗ, увійдіть у свій обліковий запис ЄСОЗ.</div>
-          <div class="text-caption text-grey-7 q-mt-xs">Відкриється сторінка ЄСОЗ для входу; пароль вводиться лише там. Після входу ви повернетесь у ЛІС.</div>
-          <div v-if="status.simulated" class="text-caption text-grey-7 q-mt-xs">Тестовий режим: сторінка ЄСОЗ не відкривається, вхід виконується автоматично.</div>
+          <div class="text-body2">{{ $tr('Щоб відправляти результати в ЄСОЗ, увійдіть у свій обліковий запис ЄСОЗ.') }}</div>
+          <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('Відкриється сторінка ЄСОЗ для входу; пароль вводиться лише там. Після входу ви повернетесь у ЛІС.') }}</div>
+          <div v-if="status.simulated" class="text-caption text-grey-7 q-mt-xs">{{ $tr('Тестовий режим: сторінка ЄСОЗ не відкривається, вхід виконується автоматично.') }}</div>
           <div v-if="status.simulated && status.testCertificate" class="text-caption bg-grey-2 q-pa-sm rounded-borders q-mt-sm">
-            Тестовий сертифікат КЕП: <b>{{ status.testCertificate.name }}</b><br>ДРФО {{ status.testCertificate.drfo }} · {{ status.testCertificate.certSerial }}
+            {{ $tr('Тестовий сертифікат КЕП:') }} <b>{{ status.testCertificate.name }}</b><br>{{ $tr('ДРФО {0} · {1}', [status.testCertificate.drfo, status.testCertificate.certSerial]) }}
           </div>
-          <div v-if="status.loginAvailable === false" class="text-caption text-orange-9 q-mt-sm">Вхід ще не налаштовано: не задано адресу сторінки авторизації ЄСОЗ.</div>
+          <div v-if="status.loginAvailable === false" class="text-caption text-orange-9 q-mt-sm">{{ $tr('Вхід ще не налаштовано: не задано адресу сторінки авторизації ЄСОЗ.') }}</div>
         </q-card-section>
 
         <q-card-section v-else class="q-pt-none">
@@ -32,11 +32,11 @@
         </q-card-section>
 
         <q-card-actions align="right">
-          <q-btn v-if="state === 'active' && canLogout" flat color="negative" label="Вийти з ЄСОЗ" :loading="busy" data-testid="ehealthSignOut" @click="doLogout" />
-          <q-btn v-if="state === 'active' && canRefresh" flat label="Оновити сесію" :loading="busy" data-testid="ehealthRefresh" @click="doRefresh" />
+          <q-btn v-if="state === 'active' && canLogout" flat color="negative" :label="$tr('Вийти з ЄСОЗ')" :loading="busy" data-testid="ehealthSignOut" @click="doLogout" />
+          <q-btn v-if="state === 'active' && canRefresh" flat :label="$tr('Оновити сесію')" :loading="busy" data-testid="ehealthRefresh" @click="doRefresh" />
           <q-space />
-          <q-btn flat label="Закрити" v-close-popup data-testid="ehealthClose" />
-          <q-btn data-guide-id="orders-esoz-login" v-if="state === 'none' && canLogin" unelevated color="primary" icon="login" label="Увійти в ЄСОЗ" :loading="busy" :disable="status.loginAvailable === false" data-testid="ehealthSignIn" @click="doLogin" />
+          <q-btn flat :label="$tr('Закрити')" v-close-popup data-testid="ehealthClose" />
+          <q-btn data-guide-id="orders-esoz-login" v-if="state === 'none' && canLogin" unelevated color="primary" icon="login" :label="$tr('Увійти в ЄСОЗ')" :loading="busy" :disable="status.loginAvailable === false" data-testid="ehealthSignIn" @click="doLogin" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -44,6 +44,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { describeApiError } from '../../services/http';
 import { getOperationAccessLevel } from '../../services/securityService';
 import MedlinkHint from '../medlink-shell/MedlinkHint.vue';
@@ -96,8 +97,8 @@ export default {
         window.location.href = link.url;
       }, null);
     },
-    doRefresh () { return this.run(() => this.$api.ehealthRefresh(), 'Сесію ЄСОЗ оновлено'); },
-    doLogout () { return this.run(async () => { await this.$api.ehealthLogout(); this.dlg = false; }, 'Ви вийшли з ЄСОЗ'); }
+    doRefresh () { return this.run(() => this.$api.ehealthRefresh(), _tr('Сесію ЄСОЗ оновлено')); },
+    doLogout () { return this.run(async () => { await this.$api.ehealthLogout(); this.dlg = false; }, _tr('Ви вийшли з ЄСОЗ')); }
   }
 };
 </script>

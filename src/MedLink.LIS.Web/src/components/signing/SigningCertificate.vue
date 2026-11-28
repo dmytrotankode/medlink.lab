@@ -2,14 +2,14 @@
   <q-list dense data-testid="signingCertificate">
     <q-item>
       <q-item-section>
-        <q-item-label>Власник - <b>{{ data.subjCN }}</b></q-item-label>
-        <q-item-label class="q-pl-xs" caption>РНОКПП - <b>{{ data.subjDRFOCode }}</b></q-item-label>
+        <q-item-label>{{ $tr('Власник -') }} <b>{{ data.subjCN }}</b></q-item-label>
+        <q-item-label class="q-pl-xs" caption>{{ $tr('РНОКПП -') }} <b>{{ data.subjDRFOCode }}</b></q-item-label>
       </q-item-section>
     </q-item>
     <q-item>
       <q-item-section>
-        <q-item-label>Серійний номер - <b>{{ data.serial }}</b></q-item-label>
-        <q-item-label class="q-pl-xs" caption>ЦСК - <b>{{ data.issuerCN }}</b></q-item-label>
+        <q-item-label>{{ $tr('Серійний номер -') }} <b>{{ data.serial }}</b></q-item-label>
+        <q-item-label class="q-pl-xs" caption>{{ $tr('ЦСК -') }} <b>{{ data.issuerCN }}</b></q-item-label>
       </q-item-section>
     </q-item>
   </q-list>

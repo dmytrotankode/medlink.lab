@@ -16,8 +16,8 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="row items-center q-mb-sm q-gutter-sm">
-      <q-input v-model="search" dense outlined clearable placeholder="Пошук за назвою послуги / датою" class="col"><template v-slot:prepend><q-icon name="search" /></template></q-input>
-      <q-select v-model="statusFilter" dense outlined clearable label="Статус" :options="statusOptions" emit-value map-options style="min-width: 180px" />
+      <q-input v-model="search" dense outlined clearable :placeholder="$tr('Пошук за назвою послуги / датою')" class="col"><template v-slot:prepend><q-icon name="search" /></template></q-input>
+      <q-select v-model="statusFilter" dense outlined clearable :label="$tr('Статус')" :options="statusOptions" emit-value map-options style="min-width: 180px" />
     </div>
 
     <div v-for="o in filtered" :key="o.id" class="medlink-card q-pa-md q-mb-sm order-item cursor-pointer" :data-testid="`portal-order-${o.orderNumber}`" @click="open(o)">
@@ -28,12 +28,12 @@
       <div class="text-caption text-grey-8 q-mb-sm">{{ servicesOf(o) }}</div>
       <div v-if="progress(o)" class="row items-center q-gutter-sm q-mb-sm" :data-testid="`portal-progress-${o.orderNumber}`">
         <q-linear-progress :value="progress(o).ratio" :color="progress(o).ratio >= 1 ? 'positive' : 'primary'" size="10px" rounded class="col" />
-        <span class="text-caption text-weight-bold">{{ progress(o).released }} / {{ progress(o).total }} показн. готово</span>
+        <span class="text-caption text-weight-bold">{{ $tr('{0} / {1} показн. готово', [progress(o).released, progress(o).total]) }}</span>
       </div>
       <!-- Поетапна картина за підрозділами (FR-PORT-024) і орієнтовна готовність (FR-GAP-053) -->
       <div v-if="o.sections && o.sections.length" class="q-mb-sm" :data-testid="`portal-sections-${o.orderNumber}`">
         <q-chip v-for="s in o.sections" :key="s.section" dense square :color="s.stillWorking ? 'orange-2' : 'green-2'" text-color="grey-9" :icon="s.stillWorking ? 'hourglass_top' : 'check'">{{ s.section }}: {{ s.released }} / {{ s.total }}</q-chip>
-        <div v-if="o.promisedReadyAt" class="text-caption text-grey-8">Орієнтовна готовність: {{ o.promisedReadyAt | datetime }}</div>
+        <div v-if="o.promisedReadyAt" class="text-caption text-grey-8">{{ $tr('Орієнтовна готовність: {0}', [_f('datetime')(o.promisedReadyAt)]) }}</div>
       </div>
       <!-- Степер статусу -->
       <div class="row no-wrap items-center portal-stepper">
@@ -46,26 +46,27 @@
         </template>
       </div>
       <div class="row justify-end q-mt-sm q-gutter-xs" @click.stop>
-        <q-btn v-if="o.status === 'RELEASED'" dense outline color="primary" icon="picture_as_pdf" label="Остаточний бланк" @click="$openApiFile($api.portalPdfUrl(patientId, o.id))" />
-        <q-btn v-else-if="progress(o) && progress(o).released > 0" dense outline color="orange-8" icon="hourglass_top" label="Попередній бланк" @click="$openApiFile($api.portalPdfUrl(patientId, o.id) + '?variant=preliminary')" />
-        <q-btn dense flat color="primary" icon="visibility" label="Переглянути" @click="open(o)" />
+        <q-btn v-if="o.status === 'RELEASED'" dense outline color="primary" icon="picture_as_pdf" :label="$tr('Остаточний бланк')" @click="$openApiFile($api.portalPdfUrl(patientId, o.id))" />
+        <q-btn v-else-if="progress(o) && progress(o).released > 0" dense outline color="orange-8" icon="hourglass_top" :label="$tr('Попередній бланк')" @click="$openApiFile($api.portalPdfUrl(patientId, o.id) + '?variant=preliminary')" />
+        <q-btn dense flat color="primary" icon="visibility" :label="$tr('Переглянути')" @click="open(o)" />
       </div>
     </div>
-    <div v-if="!filtered.length && !loading" class="medlink-card"><empty-state title="Досліджень немає" icon="inbox" hint="Коли лабораторія зареєструє направлення — воно з’явиться тут" /></div>
+    <div v-if="!filtered.length && !loading" class="medlink-card"><empty-state :title="$tr('Досліджень немає')" icon="inbox" :hint="$tr('Коли лабораторія зареєструє направлення — воно з’явиться тут')" /></div>
   </div>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import { ORDER_STATUS, toOptions } from '../../utils/statuses';
 import { patientDisplay, genderLabel } from '../../utils/format';
 
 const STAGES = [
-  { key: 'registered', label: 'Зареєстровано', icon: 'assignment', statuses: ['NEW'] },
-  { key: 'collected', label: 'Матеріал забрано', icon: 'colorize', statuses: ['COLLECTED', 'IN_TRANSIT'] },
-  { key: 'inwork', label: 'У роботі', icon: 'science', statuses: ['RECEIVED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED'] },
-  { key: 'ready', label: 'Готово', icon: 'task_alt', statuses: ['COMPLETED'] },
-  { key: 'released', label: 'Видано', icon: 'verified', statuses: ['RELEASED'] }
+  { key: 'registered', label: _tr('Зареєстровано'), icon: 'assignment', statuses: ['NEW'] },
+  { key: 'collected', label: _tr('Матеріал забрано'), icon: 'colorize', statuses: ['COLLECTED', 'IN_TRANSIT'] },
+  { key: 'inwork', label: _tr('У роботі'), icon: 'science', statuses: ['RECEIVED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED'] },
+  { key: 'ready', label: _tr('Готово'), icon: 'task_alt', statuses: ['COMPLETED'] },
+  { key: 'released', label: _tr('Видано'), icon: 'verified', statuses: ['RELEASED'] }
 ];
 
 export default {
@@ -74,7 +75,7 @@ export default {
   props: { patientId: { type: String, required: true } },
   data () { return { orders: [], patient: null, search: '', statusFilter: null, statusOptions: toOptions(ORDER_STATUS), stages: STAGES }; },
   computed: {
-    patientName () { return this.patient ? patientDisplay(this.patient) : 'Пацієнт'; },
+    patientName () { return this.patient ? patientDisplay(this.patient) : _tr('Пацієнт'); },
     patientLatin () { const p = this.patient || {}; return [p.lastNameLatin, p.firstNameLatin].filter(Boolean).join(' '); },
     filtered () {
       const s = (this.search || '').toLowerCase();
@@ -84,7 +85,7 @@ export default {
   created () { this.load(); },
   methods: {
     genderLabel,
-    servicesOf (o) { const names = (o.profiles || []).map(p => p.name || p.profileName); if (names.length) return names.join(', '); const t = (o.tests || []).map(x => x.testName || x.testCode); return t.length > 5 ? `${t.slice(0, 5).join(', ')} +${t.length - 5}` : (t.join(', ') || `${o.testsCount || 0} показн.`); },
+    servicesOf (o) { const names = (o.profiles || []).map(p => p.name || p.profileName); if (names.length) return names.join(', '); const t = (o.tests || []).map(x => x.testName || x.testCode); return t.length > 5 ? `${t.slice(0, 5).join(', ')} +${t.length - 5}` : (t.join(', ') || _tr('{0} показн.', [o.testsCount || 0])); },
     isCancelled (o) { return ['CANCELLED', 'REJECTED'].includes(o.status); },
     progress (o) {
       const p = o.progress || o;
@@ -96,7 +97,7 @@ export default {
     stageIndex (o) { if (this.isCancelled(o)) return -1; const i = STAGES.findIndex(s => s.statuses.includes(o.status)); return i < 0 ? 0 : i; },
     stageMeta (o) {
       if (this.isCancelled(o)) return { color: 'grey-6', label: ORDER_STATUS[o.status].label };
-      if (o.status === 'PARTIALLY_COMPLETED') return { color: 'lime-8', label: 'Частково готово' };
+      if (o.status === 'PARTIALLY_COMPLETED') return { color: 'lime-8', label: _tr('Частково готово') };
       const s = STAGES[this.stageIndex(o)]; return { color: s.key === 'released' ? 'positive' : (s.key === 'ready' ? 'light-green-7' : 'primary'), label: s.label };
     },
     async load () {

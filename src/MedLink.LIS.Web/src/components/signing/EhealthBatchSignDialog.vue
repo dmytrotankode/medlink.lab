@@ -6,7 +6,7 @@
       <q-card style="min-width: 700px; min-height: 570px;" data-testid="ehealthBatchSignDialog">
         <q-toolbar>
           <q-avatar><q-icon name="fas fa-key" /></q-avatar>
-          <q-toolbar-title>Пакетний підпис діагностичних звітів</q-toolbar-title>
+          <q-toolbar-title>{{ $tr('Пакетний підпис діагностичних звітів') }}</q-toolbar-title>
           <q-btn flat round dense icon="close" data-testid="ehealthBatchSignClose" @click="onCloseDialog" />
         </q-toolbar>
         <q-card-section style="min-height: 450px;">
@@ -16,7 +16,7 @@
                 <q-td :props="props" :data-testid="`ehealthBatchSignStatus-${props.row.orderId}`">
                   <q-spinner-dots v-if="props.row.loading" color="primary" size="2em" />
                   <div v-else-if="props.row.error">
-                    <span>Помилка</span>
+                    <span>{{ $tr('Помилка') }}</span>
                     <q-btn dense round flat icon="error" color="primary">
                       <q-popup-proxy><div class="q-pa-sm" :data-testid="`ehealthBatchSignError-${props.row.orderId}`">{{ props.row.error }}</div></q-popup-proxy>
                     </q-btn>
@@ -28,27 +28,27 @@
           </div>
           <div v-if="signingProgress" class="text-center q-mb-xs" data-testid="ehealthBatchSignProgress">
             <q-chip v-if="!isAllProcessed">
-              <span class="q-mr-md">Відбувається процес підпису діагностичних звітів, зачекайте ({{ signingProgress }})</span>
+              <span class="q-mr-md">{{ $tr('Відбувається процес підпису діагностичних звітів, зачекайте ({0})', [signingProgress]) }}</span>
               <q-spinner-dots color="primary" size="2em" />
             </q-chip>
             <q-chip v-else>
-              <span class="q-mr-md">Оброблено діагностичних звітів ({{ signingProgress }})</span>
+              <span class="q-mr-md">{{ $tr('Оброблено діагностичних звітів ({0})', [signingProgress]) }}</span>
             </q-chip>
           </div>
         </q-card-section>
         <q-card-actions class="absolute-bottom-right q-pb-md">
-          <q-btn v-if="signMethod !== mockMethod" :disable="disableButtonSigningData" flat color="primary" label="Змінити ключ" class="q-ml-sm" data-testid="ehealthBatchSignChangeKey" @click="onPreviousStep" />
-          <q-btn :disable="disableButtonSigningData" color="primary" label="Підписати" data-testid="ehealthBatchSignStart" @click="onStartSigning" />
+          <q-btn v-if="signMethod !== mockMethod" :disable="disableButtonSigningData" flat color="primary" :label="$tr('Змінити ключ')" class="q-ml-sm" data-testid="ehealthBatchSignChangeKey" @click="onPreviousStep" />
+          <q-btn :disable="disableButtonSigningData" color="primary" :label="$tr('Підписати')" data-testid="ehealthBatchSignStart" @click="onStartSigning" />
         </q-card-actions>
 
         <q-dialog v-model="closeDialog" persistent>
           <q-card style="width: 400px;" data-testid="ehealthBatchSignCloseConfirm">
             <q-card-section class="row items-center q-pb-none">
-              <span class="q-ml-sm q-mt-md">Ви впевнені, що хочете закрити пакетний підпис діагностичних звітів? Підпис буде призупинено!</span>
+              <span class="q-ml-sm q-mt-md">{{ $tr('Ви впевнені, що хочете закрити пакетний підпис діагностичних звітів? Підпис буде призупинено!') }}</span>
             </q-card-section>
             <q-card-actions align="right">
-              <q-btn flat label="Ні" color="negative" data-testid="ehealthBatchSignCloseNo" @click="onNoCloseDialog" />
-              <q-btn glossy unelevated color="primary" label="Так" data-testid="ehealthBatchSignCloseYes" @click="onYesCloseDialog" />
+              <q-btn flat :label="$tr('Ні')" color="negative" data-testid="ehealthBatchSignCloseNo" @click="onNoCloseDialog" />
+              <q-btn glossy unelevated color="primary" :label="$tr('Так')" data-testid="ehealthBatchSignCloseYes" @click="onYesCloseDialog" />
             </q-card-actions>
           </q-card>
         </q-dialog>
@@ -58,6 +58,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import BatchSigningKeyDialog from './BatchSigningKeyDialog.vue';
 import { describeApiError } from '../../services/http';
 import { signGlobalWidget } from '../../services/signing/global-sign-widget';
@@ -76,9 +77,9 @@ export default {
     return {
       rows: [],
       columns: [
-        { name: 'order', field: 'orderNumber', label: 'Направлення в лабораторії', align: 'left' },
-        { name: 'patient', field: 'patientName', label: 'Пацієнт', align: 'left' },
-        { name: 'status', field: 'statusCaption', label: 'Статус', align: 'center' }
+        { name: 'order', field: 'orderNumber', label: _tr('Направлення в лабораторії'), align: 'left' },
+        { name: 'patient', field: 'patientName', label: _tr('Пацієнт'), align: 'left' },
+        { name: 'status', field: 'statusCaption', label: _tr('Статус'), align: 'center' }
       ],
       signingData: false,
       disableButtonSigningData: false,
@@ -163,7 +164,7 @@ export default {
         if (this.stop) break;
         try {
           await this.signOne(row.orderId, method, certificate, frame);
-          this.setRow(row.orderId, { loading: false, statusCaption: 'Поставлено в чергу відправки' });
+          this.setRow(row.orderId, { loading: false, statusCaption: _tr('Поставлено в чергу відправки') });
         } catch (e) {
           this.setRow(row.orderId, { loading: false, error: this.errorText(e) });
         }
@@ -188,7 +189,7 @@ export default {
         signedData = await signBatchData({ method, dataToSign: packageBytes(prepared.prepared.submission.package), frame });
         signer = signerOf(certificate);
       }
-      if (!signedData) throw new Error('Помилка під час підписання');
+      if (!signedData) throw new Error(_tr('Помилка під час підписання'));
       const submitted = (await this.$api.ehealthSignQueueSubmit([{ orderId, signedData, signer }])).results[0];
       if (!submitted.ok) throw new Error(submitted.error);
     }

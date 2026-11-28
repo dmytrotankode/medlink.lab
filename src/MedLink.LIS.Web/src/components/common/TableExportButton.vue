@@ -1,6 +1,6 @@
 <template>
-  <q-btn flat dense round size="sm" icon="download" color="grey-8" :loading="exporting" aria-label="Експорт таблиці" data-guide-id="table-export" data-testid="tableExport" @click.stop>
-    <q-tooltip>Експорт таблиці в Excel або CSV: видимі колонки, фільтр і сортування як на екрані</q-tooltip>
+  <q-btn flat dense round size="sm" icon="download" color="grey-8" :loading="exporting" :aria-label="$tr('Експорт таблиці')" data-guide-id="table-export" data-testid="tableExport" @click.stop>
+    <q-tooltip>{{ $tr('Експорт таблиці в Excel або CSV: видимі колонки, фільтр і сортування як на екрані') }}</q-tooltip>
     <q-menu auto-close>
       <q-list dense style="min-width: 200px">
         <q-item clickable data-testid="tableExportXlsx" @click="doExport('xlsx')">
@@ -9,7 +9,7 @@
         </q-item>
         <q-item clickable data-testid="tableExportCsv" @click="doExport('csv')">
           <q-item-section avatar><q-icon name="description" color="grey-8" /></q-item-section>
-          <q-item-section>CSV (для Excel, «;»)</q-item-section>
+          <q-item-section>{{ $tr('CSV (для Excel, «;»)') }}</q-item-section>
         </q-item>
       </q-list>
     </q-menu>
@@ -17,6 +17,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import labApi from '../../services/labApiService';
 import { buildExportPayload, toCsv, safeFileName } from '../../utils/tableExport';
 
@@ -42,8 +43,8 @@ export default {
     },
     async doExport (format) {
       const payload = buildExportPayload({ title: this.title, format, columns: this.columns, rows: this.rows });
-      if (!payload.columns.length) { this.$q.notify({ type: 'warning', message: 'У таблиці немає колонок для експорту' }); return; }
-      if (!payload.rows.length) this.$q.notify({ type: 'info', message: 'Таблиця порожня — експортується лише рядок заголовків' });
+      if (!payload.columns.length) { this.$q.notify({ type: 'warning', message: _tr('У таблиці немає колонок для експорту') }); return; }
+      if (!payload.rows.length) this.$q.notify({ type: 'info', message: _tr('Таблиця порожня — експортується лише рядок заголовків') });
       this.exporting = true;
       try {
         this.save(await labApi.exportTable(payload), safeFileName(payload.title, format));
@@ -52,7 +53,7 @@ export default {
           // сервер недоступний — CSV формується в браузері
           this.save(new Blob([toCsv(payload)], { type: 'text/csv;charset=utf-8' }), safeFileName(payload.title, 'csv'));
         } else {
-          this.$q.notify({ type: 'negative', message: 'Не вдалося сформувати XLSX: ' + ((e && e.userMessage) || 'немає зв\'язку із сервером') + '. Спробуйте CSV.' });
+          this.$q.notify({ type: 'negative', message: (_tr('Не вдалося сформувати XLSX:') + ' ') + ((e && e.userMessage) || _tr('немає зв\'язку із сервером')) + _tr('. Спробуйте CSV.') });
         }
       } finally { this.exporting = false; }
     }

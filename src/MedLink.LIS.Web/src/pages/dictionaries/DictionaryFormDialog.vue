@@ -3,12 +3,12 @@
     <q-card data-guide-id="norms-dict-dlg" style="min-width: 720px; max-width: 96vw" :data-testid="`dictForm-${name}`">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
         <q-icon :name="schema.icon" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">{{ form.id ? 'Редагування' : 'Створення' }}: {{ schema.title }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ form.id ? $tr('Редагування') : $tr('Створення') }}: {{ schema.title }}</div>
         <q-space /><q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
       <q-card-section style="max-height: 70vh; overflow: auto">
         <q-banner v-if="schema.sourceHint && (form.organizationServiceId || name === 'profiles')" dense rounded class="bg-blue-1 text-grey-9 q-mb-sm"><q-icon name="link" color="primary" /> {{ schema.sourceHint }}</q-banner>
-        <q-banner v-if="name === 'employees' && form.identityLinked" dense rounded class="bg-blue-1 text-grey-9 q-mb-sm">Обліковий запис Identity прив’язано. Вхід у лабораторію — тим самим логіном.</q-banner>
+        <q-banner v-if="name === 'employees' && form.identityLinked" dense rounded class="bg-blue-1 text-grey-9 q-mb-sm">{{ $tr('Обліковий запис Identity прив’язано. Вхід у лабораторію — тим самим логіном.') }}</q-banner>
         <div class="row q-col-gutter-sm">
           <template v-for="f in visibleFields">
             <div :key="f.name" :class="`col-12 col-md-${f.col || 12}`">
@@ -32,13 +32,13 @@
               <q-select v-else-if="f.type === 'dict'" v-model="form[f.name]" outlined dense :label="f.label + (f.required ? ' *' : '')" :options="dictOptions(f)" emit-value map-options clearable use-input input-debounce="0" @filter="(val, update) => filterDict(f, val, update)" :data-testid="`f-${f.name}`" />
               <q-select v-else-if="f.type === 'dictMulti'" v-model="form[f.name]" outlined dense multiple use-chips :label="f.label" :options="dictOptions(f)" emit-value map-options use-input input-debounce="0" @filter="(val, update) => filterDict(f, val, update)" :data-testid="`f-${f.name}`" />
               <!-- chips -->
-              <q-select v-else-if="f.type === 'chips'" v-model="form[f.name]" outlined dense multiple use-chips use-input hide-dropdown-icon new-value-mode="add-unique" :label="f.label + ' (Enter — додати)'" :options="[]" :data-testid="`f-${f.name}`" />
+              <q-select v-else-if="f.type === 'chips'" v-model="form[f.name]" outlined dense multiple use-chips use-input hide-dropdown-icon new-value-mode="add-unique" :label="f.label + (' ' + $tr('(Enter — додати)'))" :options="[]" :data-testid="`f-${f.name}`" />
               <!-- profile items -->
               <div v-else-if="f.type === 'profileItems'">
                 <div class="section-title">{{ f.label }}</div>
-                <q-select v-model="profileTestIds" outlined dense multiple use-chips use-input input-debounce="0" label="Оберіть показники" :options="testOptionsFiltered" emit-value map-options @filter="filterTests" data-testid="f-items" />
+                <q-select v-model="profileTestIds" outlined dense multiple use-chips use-input input-debounce="0" :label="$tr('Оберіть показники')" :options="testOptionsFiltered" emit-value map-options @filter="filterTests" data-testid="f-items" />
                 <q-markup-table v-if="(form.items || []).length" dense flat bordered class="q-mt-sm">
-                  <thead><tr><th>#</th><th class="text-left">Показник</th><th>Обов’язковий</th><th /></tr></thead>
+                  <thead><tr><th>#</th><th class="text-left">{{ $tr('Показник') }}</th><th>{{ $tr('Обов’язковий') }}</th><th /></tr></thead>
                   <tbody>
                     <tr v-for="(it, i) in form.items" :key="it.testId">
                       <td class="text-center">{{ i + 1 }}</td>
@@ -60,14 +60,15 @@
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
-        <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="primary" icon="save" label="Зберегти" :loading="saving" :disable="!valid" data-testid="dictSave" @click="save" />
+        <q-btn flat :label="$tr('Скасувати')" v-close-popup />
+        <q-btn color="primary" icon="save" :label="$tr('Зберегти')" :loading="saving" :disable="!valid" data-testid="dictSave" @click="save" />
       </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { DICTIONARIES } from './dictionarySchemas';
 import { parseDecimal } from '../../utils/format';
 
@@ -133,10 +134,10 @@ export default {
       const id = body.id; delete body.id;
       try {
         const res = id ? await this.$api.dictUpdate(this.name, id, body) : await this.$api.dictCreate(this.name, body);
-        this.$q.notify({ type: 'positive', message: id ? 'Запис оновлено' : 'Запис створено' });
+        this.$q.notify({ type: 'positive', message: id ? _tr('Запис оновлено') : _tr('Запис створено') });
         this.$store.dispatch('dictionaries/invalidate', this.name);
         this.$emit('saved', res); this.$emit('input', false);
-      } catch (e) { this.error = e.userMessage || 'Помилка збереження'; } finally { this.saving = false; }
+      } catch (e) { this.error = e.userMessage || _tr('Помилка збереження'); } finally { this.saving = false; }
     }
   }
 };

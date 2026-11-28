@@ -9,8 +9,8 @@
         <q-item-label>
           <b>{{ t.tubeName }}</b> <span class="text-grey-7">· {{ t.biomaterialName }}</span>
           <span v-if="t.barcode" class="mono text-primary q-ml-xs">{{ t.barcode }}</span>
-          <q-badge v-if="t.existing" color="grey-6" label="наявна пробірка" class="q-ml-xs" />
-          <q-badge v-if="t.isSeparate" color="deep-orange-5" label="окремо" class="q-ml-xs" />
+          <q-badge v-if="t.existing" color="grey-6" :label="$tr('наявна пробірка')" class="q-ml-xs" />
+          <q-badge v-if="t.isSeparate" color="deep-orange-5" :label="$tr('окремо')" class="q-ml-xs" />
         </q-item-label>
         <q-item-label caption>
           <span v-for="(c, i) in t.tests" :key="c.code" :class="c.isNew === false ? 'text-grey-5' : ''">{{ c.code }}{{ i < t.tests.length - 1 ? ', ' : '' }}</span>
@@ -20,12 +20,12 @@
         </q-item-label>
         <q-item-label v-if="t.capacityMl && t.usedVolumeMl" caption>
           <q-linear-progress :value="Math.min(1, (t.usedVolumeMl || 0) / t.capacityMl)" :color="(t.usedVolumeMl || 0) > t.capacityMl ? 'negative' : 'teal-5'" size="6px" rounded class="q-mt-xs" style="max-width: 220px" />
-          <span class="text-grey-7">{{ fmt(t.usedVolumeMl) }} / {{ fmt(t.capacityMl) }} мл матеріалу</span>
+          <span class="text-grey-7">{{ $tr('{0} / {1} мл матеріалу', [fmt(t.usedVolumeMl), fmt(t.capacityMl)]) }}</span>
         </q-item-label>
       </q-item-section>
       <q-item-section side top>
-        <q-badge color="grey-7" :label="`${t.tests.length} тест.`" />
-        <div v-if="t.inversionsCount" class="text-caption text-grey-6 q-mt-xs">інверсій: {{ t.inversionsCount }}</div>
+        <q-badge color="grey-7" :label="$tr('{0} тест.', [t.tests.length])" />
+        <div v-if="t.inversionsCount" class="text-caption text-grey-6 q-mt-xs">{{ $tr('інверсій: {0}', [t.inversionsCount]) }}</div>
         <status-chip v-if="t.status" :value="t.status" type="sample" class="q-mt-xs" />
       </q-item-section>
     </q-item>

@@ -1,27 +1,27 @@
 <template>
   <div class="dictionary-crud" :data-testid="`dict-${name}`">
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-      <div class="col-12 col-md-4"><q-input v-model="search" dense outlined clearable placeholder="Пошук…" data-testid="dictSearch"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
-      <div class="col-6 col-md-3"><q-toggle data-guide-id="dicttests-active" v-model="onlyActive" label="Тільки активні" color="primary" /></div>
+      <div class="col-12 col-md-4"><q-input v-model="search" dense outlined clearable :placeholder="$tr('Пошук…')" data-testid="dictSearch"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
+      <div class="col-6 col-md-3"><q-toggle data-guide-id="dicttests-active" v-model="onlyActive" :label="$tr('Тільки активні')" color="primary" /></div>
       <div class="col-6 col-md-5 row justify-end q-gutter-xs">
         <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-        <table-export-button :columns="columns" :rows="filtered" :title="'Довідник ' + (schema.title || name)" />
-        <q-btn-dropdown outline dense color="grey-8" icon="download" label="Експорт" no-caps data-testid="dictExport">
+        <table-export-button :columns="columns" :rows="filtered" :title="($tr('Довідник') + ' ') + (schema.title || name)" />
+        <q-btn-dropdown outline dense color="grey-8" icon="download" :label="$tr('Експорт')" no-caps data-testid="dictExport">
           <q-list dense>
-            <q-item clickable v-close-popup data-testid="dictExportCsv" @click="doExport('csv')"><q-item-section>Таблиця CSV (Excel)</q-item-section></q-item>
-            <q-item clickable v-close-popup data-testid="dictExportJson" @click="doExport('json')"><q-item-section>Файл JSON</q-item-section></q-item>
+            <q-item clickable v-close-popup data-testid="dictExportCsv" @click="doExport('csv')"><q-item-section>{{ $tr('Таблиця CSV (Excel)') }}</q-item-section></q-item>
+            <q-item clickable v-close-popup data-testid="dictExportJson" @click="doExport('json')"><q-item-section>{{ $tr('Файл JSON') }}</q-item-section></q-item>
           </q-list>
         </q-btn-dropdown>
-        <q-btn data-guide-id="dicttests-import" v-if="allowImport && canImport" outline dense color="grey-8" icon="upload_file" label="Імпорт" data-testid="dictImport" @click="openImport" />
-        <q-toggle v-if="name === 'employees' && assignableRoles.length" v-model="onlyNoRole" :label="`Без ролі (${noRoleCount})`" color="negative" data-testid="dictNoRole" />
-        <q-btn v-if="name !== 'employees' || assignableRoles.length" unelevated dense color="primary" icon="add" label="Створити" data-testid="dictCreate" @click="openForm(null)" />
+        <q-btn data-guide-id="dicttests-import" v-if="allowImport && canImport" outline dense color="grey-8" icon="upload_file" :label="$tr('Імпорт')" data-testid="dictImport" @click="openImport" />
+        <q-toggle v-if="name === 'employees' && assignableRoles.length" v-model="onlyNoRole" :label="$tr('Без ролі ({0})', [noRoleCount])" color="negative" data-testid="dictNoRole" />
+        <q-btn v-if="name !== 'employees' || assignableRoles.length" unelevated dense color="primary" icon="add" :label="$tr('Створити')" data-testid="dictCreate" @click="openForm(null)" />
       </div>
     </div>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card">
-      <q-table data-guide-id="pathdict-table" :data="filtered" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100, 0]" no-data-label="Записів немає" data-testid="dictTable" @row-click="(e, row) => openView(row)" class="cursor-pointer">
+      <q-table data-guide-id="pathdict-table" :data="filtered" :columns="columns" row-key="id" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100, 0]" :no-data-label="$tr('Записів немає')" data-testid="dictTable" @row-click="(e, row) => openView(row)" class="cursor-pointer">
         <template v-slot:body-cell="props">
           <q-td :props="props">
             <template v-if="props.col.name === 'colorCode'"><div :style="{ background: props.value || '#ccc', width: '18px', height: '18px', borderRadius: '50%', border: '1px solid #999' }" :title="props.value" /></template>
@@ -40,7 +40,7 @@
         </template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap" @click.stop>
-            <q-btn flat dense round size="sm" icon="visibility" color="grey-8" @click="openView(props.row)"><q-tooltip>Картка</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="visibility" color="grey-8" @click="openView(props.row)"><q-tooltip>{{ $tr('Картка') }}</q-tooltip></q-btn>
             <q-btn data-guide-id="dicttests-edit" v-if="canEdit(props.row)" flat dense round size="sm" icon="edit" color="primary" :data-testid="`edit-${props.row.code || props.row.id}`" @click="openForm(props.row)" />
             <q-btn data-guide-id="dicttests-delete" v-if="canDelete" flat dense round size="sm" icon="delete" color="grey-7" :data-testid="`delete-${props.row.code || props.row.id}`" @click="askDelete(props.row)" />
           </q-td>
@@ -57,38 +57,37 @@
           <q-markup-table dense flat>
             <tbody>
               <tr v-for="f in schema.fields" :key="f.name" v-show="f.type !== 'profileItems'"><td class="text-grey-7" style="width: 40%">{{ f.label }}</td><td>{{ displayValue(f, active[f.name]) }}</td></tr>
-              <tr v-if="active.items"><td class="text-grey-7">Показники</td><td>{{ (active.items || []).map(i => refLabel('testId', i.testId)).join(', ') }}</td></tr>
+              <tr v-if="active.items"><td class="text-grey-7">{{ $tr('Показники') }}</td><td>{{ (active.items || []).map(i => refLabel('testId', i.testId)).join(', ') }}</td></tr>
             </tbody>
           </q-markup-table>
-          <div v-if="name === 'tests' && usedIn.length" class="q-mt-sm text-caption">Використовується у профілях: <b>{{ usedIn.map(p => p.name || p.code).join(', ') }}</b></div>
+          <div v-if="name === 'tests' && usedIn.length" class="q-mt-sm text-caption">{{ $tr('Використовується у профілях:') }} <b>{{ usedIn.map(p => p.name || p.code).join(', ') }}</b></div>
         </q-card-section>
-        <q-card-actions align="right" class="bg-grey-1"><q-btn v-if="active && canEdit(active)" flat color="primary" icon="edit" label="Редагувати" @click="viewOpen = false; openForm(active)" /><q-btn flat label="Закрити" v-close-popup /></q-card-actions>
+        <q-card-actions align="right" class="bg-grey-1"><q-btn v-if="active && canEdit(active)" flat color="primary" icon="edit" :label="$tr('Редагувати')" @click="viewOpen = false; openForm(active)" /><q-btn flat :label="$tr('Закрити')" v-close-popup /></q-card-actions>
       </q-card>
     </q-dialog>
 
     <q-dialog v-model="importOpen">
       <q-card style="min-width: 640px; max-width: 96vw" data-testid="dictImportDialog">
-        <q-card-section class="row items-center bg-primary text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">Імпорт довідника «{{ schema.title }}»</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="row items-center bg-primary text-white q-py-sm"><div class="text-subtitle1 text-weight-bold">{{ $tr('Імпорт довідника «{0}»', [schema.title]) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
           <div class="text-caption text-grey-8">
-            Файл CSV (роздільник «;» або «,», перший рядок — назви колонок) або JSON-масив, до {{ importLimit }} рядків.
-            Записи, що вже є в довіднику, оновлюються; порожні клітинки не змінюють значення. Зразок файлу — кнопка «Експорт».
+            {{ $tr('Файл CSV (роздільник «;» або «,», перший рядок — назви колонок) або JSON-масив, до {0} рядків. Записи, що вже є в довіднику, оновлюються; порожні клітинки не змінюють значення. Зразок файлу — кнопка «Експорт».', [importLimit]) }}
           </div>
-          <q-file v-model="importFile" outlined dense label="Файл CSV або JSON" accept=".json,.csv,.txt" data-testid="dictImportFile" @input="importPreview = null"><template v-slot:prepend><q-icon name="attach_file" /></template></q-file>
+          <q-file v-model="importFile" outlined dense :label="$tr('Файл CSV або JSON')" accept=".json,.csv,.txt" data-testid="dictImportFile" @input="importPreview = null"><template v-slot:prepend><q-icon name="attach_file" /></template></q-file>
           <div class="row q-gutter-sm">
-            <q-btn outline color="primary" label="Попередній перегляд" :disable="!importFile" :loading="importing" data-testid="dictImportPreview" @click="runImport(true)" />
-            <q-btn color="primary" label="Імпортувати" :disable="!importFile || !importPreview || !importPreview.dryRun || (importPreview.create + importPreview.update) === 0" :loading="importing" data-testid="dictImportRun" @click="runImport(false)" />
+            <q-btn outline color="primary" :label="$tr('Попередній перегляд')" :disable="!importFile" :loading="importing" data-testid="dictImportPreview" @click="runImport(true)" />
+            <q-btn color="primary" :label="$tr('Імпортувати')" :disable="!importFile || !importPreview || !importPreview.dryRun || (importPreview.create + importPreview.update) === 0" :loading="importing" data-testid="dictImportRun" @click="runImport(false)" />
           </div>
           <div v-if="importPreview" data-testid="dictImportReport">
             <div class="row q-gutter-xs q-mb-xs">
-              <q-badge color="positive" :label="`Буде створено: ${importPreview.create}`" />
-              <q-badge color="primary" :label="`Буде оновлено: ${importPreview.update}`" />
-              <q-badge color="grey-7" :label="`Пропущено: ${importPreview.skip}`" />
-              <q-badge :color="importPreview.error ? 'negative' : 'grey-5'" :label="`З помилками: ${importPreview.error}`" />
+              <q-badge color="positive" :label="$tr('Буде створено: {0}', [importPreview.create])" />
+              <q-badge color="primary" :label="$tr('Буде оновлено: {0}', [importPreview.update])" />
+              <q-badge color="grey-7" :label="$tr('Пропущено: {0}', [importPreview.skip])" />
+              <q-badge :color="importPreview.error ? 'negative' : 'grey-5'" :label="$tr('З помилками: {0}', [importPreview.error])" />
             </div>
-            <div v-if="importPreview.error" class="text-caption text-negative q-mb-xs">Рядки з помилками не будуть імпортовані; решту можна завантажити.</div>
+            <div v-if="importPreview.error" class="text-caption text-negative q-mb-xs">{{ $tr('Рядки з помилками не будуть імпортовані; решту можна завантажити.') }}</div>
             <q-markup-table dense flat bordered style="max-height: 280px; overflow: auto">
-              <thead><tr><th class="text-left">Рядок</th><th class="text-left">Запис</th><th class="text-left">Дія</th><th class="text-left">Пояснення</th></tr></thead>
+              <thead><tr><th class="text-left">{{ $tr('Рядок') }}</th><th class="text-left">{{ $tr('Запис') }}</th><th class="text-left">{{ $tr('Дія') }}</th><th class="text-left">{{ $tr('Пояснення') }}</th></tr></thead>
               <tbody>
                 <tr v-for="(r, i) in importPreview.rows" :key="i" v-show="importShowAll || r.action !== 'SKIP' || i < 50">
                   <td>{{ r.line }}</td><td>{{ r.key || '—' }}</td>
@@ -102,11 +101,12 @@
       </q-card>
     </q-dialog>
 
-    <confirm-dialog v-model="deleteOpen" title="Видалити запис" :message="`«${active && (active.name || active.fullName || active.code)}» буде переміщено в кошик (Адміністрування → Службові інструменти), звідки його можна відновити; якщо запис уже використовується — його лише деактивовано.`" ok-label="Видалити" color="negative" icon="delete" @confirm="doDelete" />
+    <confirm-dialog v-model="deleteOpen" :title="$tr('Видалити запис')" :message="$tr('«{0}» буде переміщено в кошик (Адміністрування → Службові інструменти), звідки його можна відновити; якщо запис уже використовується — його лише деактивовано.', [active && (active.name || active.fullName || active.code)])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDelete" />
   </div>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import DictionaryFormDialog from './DictionaryFormDialog.vue';
 import TableExportButton from '../../components/common/TableExportButton.vue';
@@ -160,7 +160,7 @@ export default {
     selectField (col) { return (this.schema.fields || []).find(f => f.name === col && f.type === 'select' && Array.isArray(f.options) && typeof f.options[0] === 'object'); },
     displayValue (f, v) {
       if (v === null || v === undefined || v === '') return '—';
-      if (f.type === 'toggle') return v ? 'так' : 'ні';
+      if (f.type === 'toggle') return v ? _tr('так') : _tr('ні');
       if (f.type === 'dict') return this.refLabel(f.name, v) || v;
       if (f.type === 'multiSelect' && f.name === 'labRoles') return roleLabels(v) || '—';
       if (f.type === 'select' && Array.isArray(f.options)) { const o = f.options.find(x => x && x.value === v); if (o) return o.label; }
@@ -183,9 +183,9 @@ export default {
     },
     askDelete (item) { this.active = item; this.deleteOpen = true; },
     async doDelete () {
-      try { await this.$api.dictDelete(this.name, this.active.id); this.notifyOk('Запис видалено'); this.$store.dispatch('dictionaries/invalidate', this.name); this.load(); } catch (e) { this.notifyError(e); }
+      try { await this.$api.dictDelete(this.name, this.active.id); this.notifyOk(_tr('Запис видалено')); this.$store.dispatch('dictionaries/invalidate', this.name); this.load(); } catch (e) { this.notifyError(e); }
     },
-    actionLabel (a) { return { CREATE: 'Створити', UPDATE: 'Оновити', SKIP: 'Пропустити', ERROR: 'Помилка' }[a] || a; },
+    actionLabel (a) { return { CREATE: _tr('Створити'), UPDATE: _tr('Оновити'), SKIP: _tr('Пропустити'), ERROR: _tr('Помилка') }[a] || a; },
     actionColor (a) { return { CREATE: 'positive', UPDATE: 'primary', SKIP: 'grey-6', ERROR: 'negative' }[a] || 'grey'; },
     openImport () { this.importFile = null; this.importPreview = null; this.importOpen = true; },
     async doExport (format) {
@@ -203,7 +203,7 @@ export default {
         const res = await this.$api.dictImportText(this.name, text, dryRun);
         if (dryRun) this.importPreview = res;
         else {
-          this.notifyOk(`Імпорт виконано: створено ${res.created}, оновлено ${res.updated}, пропущено ${res.skipped}, з помилками ${res.errors}`);
+          this.notifyOk(_tr('Імпорт виконано: створено {0}, оновлено {1}, пропущено {2}, з помилками {3}', [res.created, res.updated, res.skipped, res.errors]));
           this.importOpen = false; this.importPreview = null; this.$store.dispatch('dictionaries/invalidate', this.name); this.load();
         }
       } catch (e) { this.notifyError(e); } finally { this.importing = false; }
@@ -212,7 +212,7 @@ export default {
       return new Promise((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => resolve(String(r.result || ''));
-        r.onerror = () => reject(new Error('Не вдалося прочитати файл'));
+        r.onerror = () => reject(new Error(_tr('Не вдалося прочитати файл')));
         r.readAsText(file, 'utf-8');
       });
     }

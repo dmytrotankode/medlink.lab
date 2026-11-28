@@ -3,26 +3,26 @@
     <q-card style="min-width: 720px; max-width: 96vw" data-testid="qcMaterialDialog">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
         <q-icon name="inventory_2" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">{{ form.id ? 'Контрольний матеріал' : 'Новий контрольний матеріал' }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ form.id ? $tr('Контрольний матеріал') : $tr('Новий контрольний матеріал') }}</div>
         <q-space /><q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
       <q-card-section class="q-gutter-y-sm">
         <div class="row q-col-gutter-sm">
-          <div class="col-6"><q-select data-guide-id="qc-mat-analyzer" v-model="form.analyzerId" outlined dense label="Аналізатор *" :options="analyzerOptions" emit-value map-options /></div>
-          <div class="col-6"><q-input v-model="form.name" outlined dense label="Назва *" data-testid="qcMaterialName" /></div>
-          <div class="col-4"><q-select data-guide-id="qc-mat-level" v-model="form.level" outlined dense label="Рівень *" :options="levels" emit-value map-options /></div>
-          <div class="col-4"><q-input data-guide-id="qc-mat-lot" v-model="form.lotNumber" outlined dense label="Лот *" /></div>
-          <div class="col-4"><q-input v-model="form.manufacturer" outlined dense label="Виробник" /></div>
-          <div class="col-4"><q-input v-model="form.expiryDate" outlined dense type="date" stack-label label="Придатний до" /></div>
-          <div class="col-4"><q-input v-model="form.openedAt" outlined dense type="date" stack-label label="Відкрито" /></div>
-          <div class="col-4 row items-center"><q-toggle v-model="form.isActive" label="Активний" color="positive" /></div>
+          <div class="col-6"><q-select data-guide-id="qc-mat-analyzer" v-model="form.analyzerId" outlined dense :label="$tr('Аналізатор *')" :options="analyzerOptions" emit-value map-options /></div>
+          <div class="col-6"><q-input v-model="form.name" outlined dense :label="$tr('Назва *')" data-testid="qcMaterialName" /></div>
+          <div class="col-4"><q-select data-guide-id="qc-mat-level" v-model="form.level" outlined dense :label="$tr('Рівень *')" :options="levels" emit-value map-options /></div>
+          <div class="col-4"><q-input data-guide-id="qc-mat-lot" v-model="form.lotNumber" outlined dense :label="$tr('Лот *')" /></div>
+          <div class="col-4"><q-input v-model="form.manufacturer" outlined dense :label="$tr('Виробник')" /></div>
+          <div class="col-4"><q-input v-model="form.expiryDate" outlined dense type="date" stack-label :label="$tr('Придатний до')" /></div>
+          <div class="col-4"><q-input v-model="form.openedAt" outlined dense type="date" stack-label :label="$tr('Відкрито')" /></div>
+          <div class="col-4 row items-center"><q-toggle v-model="form.isActive" :label="$tr('Активний')" color="positive" /></div>
         </div>
         <div class="section-title row items-center justify-between">
-          <span data-guide-id="qc-mat-targets">Цільові значення (targets)</span>
-          <q-btn data-guide-id="qc-mat-add-target" dense flat size="sm" color="primary" icon="add" label="Додати показник" @click="form.targets.push({ testCode: '', targetMean: null, targetSd: null, unit: '', teaPct: null })" />
+          <span data-guide-id="qc-mat-targets">{{ $tr('Цільові значення (targets)') }}</span>
+          <q-btn data-guide-id="qc-mat-add-target" dense flat size="sm" color="primary" icon="add" :label="$tr('Додати показник')" @click="form.targets.push({ testCode: '', targetMean: null, targetSd: null, unit: '', teaPct: null })" />
         </div>
         <q-markup-table dense flat bordered>
-          <thead><tr><th class="text-left">Тест</th><th>Mean</th><th>SD</th><th>Од.</th><th>TEa %</th><th /></tr></thead>
+          <thead><tr><th class="text-left">{{ $tr('Тест') }}</th><th>Mean</th><th>SD</th><th>{{ $tr('Од.') }}</th><th>TEa %</th><th /></tr></thead>
           <tbody>
             <tr v-for="(t, i) in form.targets" :key="i">
               <td style="min-width: 180px"><q-select v-model="t.testCode" dense borderless :options="testCodes" use-input input-debounce="0" @filter="filterTests" @input="fillUnit(t)" /></td>
@@ -32,20 +32,21 @@
               <td><q-input v-model="t.teaPct" dense borderless inputmode="decimal" input-class="text-right" /></td>
               <td class="text-right"><q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="form.targets.splice(i, 1)" /></td>
             </tr>
-            <tr v-if="!form.targets.length"><td colspan="6" class="text-grey-6 text-center">Додайте хоча б один показник із цільовим Mean/SD</td></tr>
+            <tr v-if="!form.targets.length"><td colspan="6" class="text-grey-6 text-center">{{ $tr('Додайте хоча б один показник із цільовим Mean/SD') }}</td></tr>
           </tbody>
         </q-markup-table>
         <div v-if="error" class="text-negative">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
-        <q-btn flat label="Скасувати" v-close-popup />
-        <q-btn color="primary" icon="save" label="Зберегти" :loading="saving" :disable="!form.name || !form.analyzerId || !form.lotNumber || !form.level" data-testid="qcMaterialSave" @click="save" />
+        <q-btn flat :label="$tr('Скасувати')" v-close-popup />
+        <q-btn color="primary" icon="save" :label="$tr('Зберегти')" :loading="saving" :disable="!form.name || !form.analyzerId || !form.lotNumber || !form.level" data-testid="qcMaterialSave" @click="save" />
       </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { QC_LEVELS } from '../../../utils/statuses';
 import { parseDecimal } from '../../../utils/format';
 
@@ -83,10 +84,10 @@ export default {
       delete body.id;
       try {
         const res = this.form.id ? await this.$api.updateQcMaterial(this.form.id, body) : await this.$api.createQcMaterial(body);
-        this.$q.notify({ type: 'positive', message: 'Матеріал збережено' });
+        this.$q.notify({ type: 'positive', message: _tr('Матеріал збережено') });
         this.$emit('saved', res);
         this.$emit('input', false);
-      } catch (e) { this.error = e.userMessage || 'Помилка збереження'; } finally { this.saving = false; }
+      } catch (e) { this.error = e.userMessage || _tr('Помилка збереження'); } finally { this.saving = false; }
     }
   }
 };

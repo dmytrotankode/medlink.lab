@@ -5,7 +5,7 @@
       <rect v-if="corridor" :x="pad.l" :y="corridor.y" :width="plotW" :height="corridor.h" fill="rgba(33,186,69,0.16)" />
       <line v-if="corridor" :x1="pad.l" :x2="pad.l + plotW" :y1="corridor.y" :y2="corridor.y" stroke="#21ba45" stroke-dasharray="4 4" />
       <line v-if="corridor" :x1="pad.l" :x2="pad.l + plotW" :y1="corridor.y + corridor.h" :y2="corridor.y + corridor.h" stroke="#21ba45" stroke-dasharray="4 4" />
-      <text v-if="corridor" :x="pad.l + plotW - 4" :y="corridor.y - 4" text-anchor="end" font-size="10" fill="#1e7e34">норма {{ fmt(low) }} – {{ fmt(high) }} {{ unit }}</text>
+      <text v-if="corridor" :x="pad.l + plotW - 4" :y="corridor.y - 4" text-anchor="end" font-size="10" fill="#1e7e34">{{ $tr('норма {0} – {1} {2}', [fmt(low), fmt(high), unit]) }}</text>
       <!-- осі -->
       <line :x1="pad.l" :x2="pad.l" :y1="pad.t" :y2="h - pad.b" stroke="#cbd5e1" />
       <line :x1="pad.l" :x2="pad.l + plotW" :y1="h - pad.b" :y2="h - pad.b" stroke="#cbd5e1" />
@@ -20,7 +20,7 @@
         <text :x="p.x" :y="p.y - 10" text-anchor="middle" font-size="10" font-weight="700" :fill="color(p)">{{ fmt(p.v) }}</text>
         <text v-if="showLabel(i)" :x="p.x" :y="h - pad.b + 14" text-anchor="middle" font-size="9" fill="#64748b">{{ p.label }}</text>
       </g>
-      <text v-if="!pts.length" :x="pad.l + plotW / 2" :y="h / 2" text-anchor="middle" font-size="13" fill="#9ca3af">Недостатньо даних для тренду (потрібно ≥ 2 результатів)</text>
+      <text v-if="!pts.length" :x="pad.l + plotW / 2" :y="h / 2" text-anchor="middle" font-size="13" fill="#9ca3af">{{ $tr('Недостатньо даних для тренду (потрібно ≥ 2 результатів)') }}</text>
     </svg>
   </div>
 </template>

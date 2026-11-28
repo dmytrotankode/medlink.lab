@@ -4,22 +4,22 @@
 -->
 <template>
   <div data-testid="mailCardsPage">
-    <page-header title="Пошта направлень (РМК)" icon="fas fa-envelope-open-text" subtitle="Листи з направленнями, створення направлення з вкладення, відповідь, зіставлення лікарів ЄСОЗ" :breadcrumbs="[{ label: 'Пошта направлень' }]">
-      <q-btn v-if="canProcess" data-guide-id="mail-poll" flat dense color="primary" icon="mark_email_unread" label="Отримати пошту" :loading="polling" @click="poll" />
+    <page-header :title="$tr('Пошта направлень (РМК)')" icon="fas fa-envelope-open-text" :subtitle="$tr('Листи з направленнями, створення направлення з вкладення, відповідь, зіставлення лікарів ЄСОЗ')" :breadcrumbs="[{ label: $tr('Пошта направлень') }]">
+      <q-btn v-if="canProcess" data-guide-id="mail-poll" flat dense color="primary" icon="mark_email_unread" :label="$tr('Отримати пошту')" :loading="polling" @click="poll" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8 q-mb-sm">
-      <q-tab data-guide-id="mail-tab-cards" name="cards" icon="mail" :label="`Картки (${cards.length})`" />
-      <q-tab data-guide-id="mail-tab-parties" name="parties" icon="link" :label="`Зіставлення ЄСОЗ (${parties.length})`" />
+      <q-tab data-guide-id="mail-tab-cards" name="cards" icon="mail" :label="$tr('Картки ({0})', [cards.length])" />
+      <q-tab data-guide-id="mail-tab-parties" name="parties" icon="link" :label="$tr('Зіставлення ЄСОЗ ({0})', [parties.length])" />
     </q-tabs>
 
     <div v-show="tab === 'cards'" class="row q-col-gutter-md">
       <div class="col-12 col-md-5">
-        <q-banner v-if="!configured" dense class="bg-orange-1 text-grey-9 q-mb-sm">Поштову скриньку не налаштовано (Lab:Mail:Imap). Картки можна лише переглядати.</q-banner>
+        <q-banner v-if="!configured" dense class="bg-orange-1 text-grey-9 q-mb-sm">{{ $tr('Поштову скриньку не налаштовано (Lab:Mail:Imap). Картки можна лише переглядати.') }}</q-banner>
         <div class="row q-gutter-sm q-mb-sm">
-          <q-select data-guide-id="mail-status-filter" v-model="status" dense outlined clearable emit-value map-options :options="statusOptions" label="Статус" style="min-width: 160px" @input="load" />
-          <q-input v-model="search" dense outlined clearable label="Пошук" @keyup.enter="load" />
+          <q-select data-guide-id="mail-status-filter" v-model="status" dense outlined clearable emit-value map-options :options="statusOptions" :label="$tr('Статус')" style="min-width: 160px" @input="load" />
+          <q-input v-model="search" dense outlined clearable :label="$tr('Пошук')" @keyup.enter="load" />
         </div>
         <q-list bordered separator class="medlink-card" data-testid="mailList">
           <q-item v-for="c in cards" :key="c.id" data-guide-id="mail-item" clickable :active="!!current && current.id === c.id" @click="open(c)">
@@ -29,7 +29,7 @@
             </q-item-section>
             <q-item-section side><q-badge :label="c.statusLabel" :color="c.status === 'NEW' ? 'primary' : c.status === 'PROCESSED' ? 'positive' : 'grey-7'" /></q-item-section>
           </q-item>
-          <q-item v-if="!cards.length"><q-item-section class="text-grey-7">Листів немає</q-item-section></q-item>
+          <q-item v-if="!cards.length"><q-item-section class="text-grey-7">{{ $tr('Листів немає') }}</q-item-section></q-item>
         </q-list>
       </div>
 
@@ -39,33 +39,33 @@
           <div class="text-caption text-grey-7 q-mb-sm">{{ current.number }} · від {{ current.fromName }} &lt;{{ current.fromAddress }}&gt; · {{ current.receivedAt | datetime }}</div>
           <pre class="mail-body">{{ current.bodyText }}</pre>
           <div class="q-my-sm">
-            <q-chip v-for="a in current.attachments" :key="a.id" clickable icon="attach_file" :label="`${a.fileName} (${Math.round(a.sizeBytes / 1024) || 1} КБ)`" @click="download(a)" />
+            <q-chip v-for="a in current.attachments" :key="a.id" clickable icon="attach_file" :label="$tr('{0} ({1} КБ)', [a.fileName, Math.round(a.sizeBytes / 1024) || 1])" @click="download(a)" />
           </div>
           <div class="row q-gutter-sm q-mb-sm">
-            <q-select data-guide-id="mail-card-status" v-model="current.status" :disable="!canProcess" dense outlined emit-value map-options :options="statusOptions" label="Статус" style="min-width: 170px" @input="saveStatus" />
-            <q-btn v-if="!current.orderId && canProcess" data-guide-id="mail-create-order" unelevated color="primary" icon="note_add" label="Створити направлення з вкладення" :disable="!current.attachments.length" @click="openOrderDialog" />
-            <q-chip v-else-if="current.orderId" icon="assignment_turned_in" color="positive" text-color="white" :label="`Направлення ${current.orderNumber || ''}`" />
+            <q-select data-guide-id="mail-card-status" v-model="current.status" :disable="!canProcess" dense outlined emit-value map-options :options="statusOptions" :label="$tr('Статус')" style="min-width: 170px" @input="saveStatus" />
+            <q-btn v-if="!current.orderId && canProcess" data-guide-id="mail-create-order" unelevated color="primary" icon="note_add" :label="$tr('Створити направлення з вкладення')" :disable="!current.attachments.length" @click="openOrderDialog" />
+            <q-chip v-else-if="current.orderId" icon="assignment_turned_in" color="positive" text-color="white" :label="$tr('Направлення {0}', [current.orderNumber || ''])" />
           </div>
-          <div class="text-subtitle2">Відповіді</div>
+          <div class="text-subtitle2">{{ $tr('Відповіді') }}</div>
           <div v-for="r in current.replies" :key="r.id" class="text-body2 q-mb-xs"><q-icon name="reply" /> {{ r.sentAt | datetime }} · {{ r.toAddress }} · {{ r.status }} — {{ r.body }}</div>
           <div v-if="canReply" class="row q-gutter-sm items-start q-mt-xs">
-            <q-input data-guide-id="mail-reply-text" v-model="reply" dense outlined type="textarea" autogrow label="Відповідь відправнику" class="col" />
-            <q-btn data-guide-id="mail-reply-send" unelevated color="primary" icon="send" label="Надіслати" :disable="!reply.trim()" @click="sendReply" />
+            <q-input data-guide-id="mail-reply-text" v-model="reply" dense outlined type="textarea" autogrow :label="$tr('Відповідь відправнику')" class="col" />
+            <q-btn data-guide-id="mail-reply-send" unelevated color="primary" icon="send" :label="$tr('Надіслати')" :disable="!reply.trim()" @click="sendReply" />
           </div>
         </div>
-        <div v-else class="text-grey-7 q-pa-md">Оберіть лист зі списку</div>
+        <div v-else class="text-grey-7 q-pa-md">{{ $tr('Оберіть лист зі списку') }}</div>
       </div>
     </div>
 
     <div v-show="tab === 'parties'" class="medlink-card q-pa-sm" data-testid="partiesPanel">
-      <div class="text-caption text-grey-7 q-mb-sm">Ідентифікатор лікаря чи закладу з ЄСОЗ, який збігається з довідником ЛІС, пов’язується автоматично; решту зіставляє оператор — вибір запам’ятовується.</div>
+      <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Ідентифікатор лікаря чи закладу з ЄСОЗ, який збігається з довідником ЛІС, пов’язується автоматично; решту зіставляє оператор — вибір запам’ятовується.') }}</div>
       <div v-if="canParty" class="row q-gutter-sm items-center q-mb-sm">
-        <q-select data-guide-id="party-kind" v-model="pKind" dense outlined emit-value map-options :options="[{ label: 'Лікар', value: 'DOCTOR' }, { label: 'Організація', value: 'ORGANIZATION' }]" label="Тип" style="min-width: 150px" />
-        <q-input data-guide-id="party-ehealth-id" v-model="pEhealth" dense outlined label="Ідентифікатор ЄСОЗ" style="min-width: 260px" />
-        <q-input data-guide-id="party-local-id" v-model="pLocal" dense outlined label="Ідентифікатор у ЛІС" style="min-width: 260px" />
-        <q-btn data-guide-id="party-save" unelevated color="primary" icon="save" label="Запам’ятати" :disable="!pEhealth || !pLocal" @click="remember" />
+        <q-select data-guide-id="party-kind" v-model="pKind" dense outlined emit-value map-options :options="[{ label: $tr('Лікар'), value: 'DOCTOR' }, { label: $tr('Організація'), value: 'ORGANIZATION' }]" :label="$tr('Тип')" style="min-width: 150px" />
+        <q-input data-guide-id="party-ehealth-id" v-model="pEhealth" dense outlined :label="$tr('Ідентифікатор ЄСОЗ')" style="min-width: 260px" />
+        <q-input data-guide-id="party-local-id" v-model="pLocal" dense outlined :label="$tr('Ідентифікатор у ЛІС')" style="min-width: 260px" />
+        <q-btn data-guide-id="party-save" unelevated color="primary" icon="save" :label="$tr('Запам’ятати')" :disable="!pEhealth || !pLocal" @click="remember" />
       </div>
-      <q-table :data="parties" :columns="pColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 20 }" no-data-label="Зіставлень немає">
+      <q-table :data="parties" :columns="pColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 20 }" :no-data-label="$tr('Зіставлень немає')">
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right"><q-btn v-if="canParty" flat dense size="sm" color="negative" icon="delete" @click="removeParty(props.row)" /></q-td>
         </template>
@@ -74,15 +74,15 @@
 
     <q-dialog v-model="orderDialog">
       <q-card style="min-width: 460px">
-        <q-card-section class="text-h6">Створити направлення з листа</q-card-section>
+        <q-card-section class="text-h6">{{ $tr('Створити направлення з листа') }}</q-card-section>
         <q-card-section class="q-gutter-sm">
-          <q-select v-model="att" dense outlined emit-value map-options :options="attachmentOptions" label="Вкладення (скан направлення)" />
-          <q-input data-guide-id="mail-order-patient" v-model="patientId" dense outlined label="Пацієнт (ідентифікатор)" />
-          <q-input data-guide-id="mail-order-intervention" v-model="interventionCode" dense outlined label="Код інтервенції" />
+          <q-select v-model="att" dense outlined emit-value map-options :options="attachmentOptions" :label="$tr('Вкладення (скан направлення)')" />
+          <q-input data-guide-id="mail-order-patient" v-model="patientId" dense outlined :label="$tr('Пацієнт (ідентифікатор)')" />
+          <q-input data-guide-id="mail-order-intervention" v-model="interventionCode" dense outlined :label="$tr('Код інтервенції')" />
         </q-card-section>
         <q-card-actions align="right">
-          <q-btn flat label="Скасувати" v-close-popup />
-          <q-btn data-guide-id="mail-order-save" unelevated color="primary" label="Створити" :disable="!att || !patientId || !interventionCode" @click="createOrder" />
+          <q-btn flat :label="$tr('Скасувати')" v-close-popup />
+          <q-btn data-guide-id="mail-order-save" unelevated color="primary" :label="$tr('Створити')" :disable="!att || !patientId || !interventionCode" @click="createOrder" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -90,6 +90,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { allows } from '../../../utils/resultRules';
 
@@ -101,12 +102,12 @@ export default {
       tab: 'cards', cards: [], configured: true, status: null, search: '', current: null, polling: false, reply: '',
       orderDialog: false, att: null, patientId: '', interventionCode: '',
       parties: [], pKind: 'DOCTOR', pEhealth: '', pLocal: '',
-      statusOptions: [{ label: 'Нова', value: 'NEW' }, { label: 'В роботі', value: 'IN_PROGRESS' }, { label: 'Оброблена', value: 'PROCESSED' }, { label: 'В архіві', value: 'ARCHIVED' }],
+      statusOptions: [{ label: _tr('Нова'), value: 'NEW' }, { label: _tr('В роботі'), value: 'IN_PROGRESS' }, { label: _tr('Оброблена'), value: 'PROCESSED' }, { label: _tr('В архіві'), value: 'ARCHIVED' }],
       pColumns: [
-        { name: 'kind', label: 'Тип', field: r => (r.kind === 'DOCTOR' ? 'Лікар' : 'Організація'), align: 'left' },
-        { name: 'ehealth', label: 'ЄСОЗ', field: 'ehealthId', align: 'left' },
-        { name: 'local', label: 'ЛІС', field: r => r.name || r.localId, align: 'left' },
-        { name: 'by', label: 'Спосіб', field: 'matchedBy', align: 'left' },
+        { name: 'kind', label: _tr('Тип'), field: r => (r.kind === 'DOCTOR' ? _tr('Лікар') : _tr('Організація')), align: 'left' },
+        { name: 'ehealth', label: _tr('ЄСОЗ'), field: 'ehealthId', align: 'left' },
+        { name: 'local', label: _tr('ЛІС'), field: r => r.name || r.localId, align: 'left' },
+        { name: 'by', label: _tr('Спосіб'), field: 'matchedBy', align: 'left' },
         { name: 'actions', label: '', field: 'id' }
       ]
     };
@@ -133,11 +134,11 @@ export default {
       const r = await this.callApi(() => this.$api.pollMail());
       this.polling = false;
       if (!r) return;
-      if (r.configured === false) this.$q.notify({ type: 'warning', message: 'Поштову скриньку не налаштовано' });
-      else this.$q.notify({ type: 'positive', message: `Нових карток: ${r.created || 0}` });
+      if (r.configured === false) this.$q.notify({ type: 'warning', message: _tr('Поштову скриньку не налаштовано') });
+      else this.$q.notify({ type: 'positive', message: _tr('Нових карток: {0}', [r.created || 0]) });
       this.load();
     },
-    async saveStatus (v) { if (await this.callApi(() => this.$api.updateMailCard(this.current.id, { status: v }), { success: 'Статус змінено' })) this.load(); },
+    async saveStatus (v) { if (await this.callApi(() => this.$api.updateMailCard(this.current.id, { status: v }), { success: _tr('Статус змінено') })) this.load(); },
     async download (a) {
       const blob = await this.callApi(() => this.$api.mailAttachmentBlob(this.current.id, a.id));
       if (!blob) return;
@@ -146,13 +147,13 @@ export default {
     openOrderDialog () { this.att = this.current.attachments.length ? this.current.attachments[0].id : null; this.orderDialog = true; },
     async createOrder () {
       const body = { attachmentId: this.att, referral: { context: 'AMBULATORY', source: 'PARTNER', patientId: this.patientId, items: [{ interventionCode: this.interventionCode }] } };
-      if (await this.callApi(() => this.$api.createOrderFromMail(this.current.id, body), { success: 'Направлення створено' })) { this.orderDialog = false; this.open(this.current); this.load(); }
+      if (await this.callApi(() => this.$api.createOrderFromMail(this.current.id, body), { success: _tr('Направлення створено') })) { this.orderDialog = false; this.open(this.current); this.load(); }
     },
-    async sendReply () { if (await this.callApi(() => this.$api.replyMailCard(this.current.id, { body: this.reply }), { success: 'Відповідь надіслано' })) { this.open(this.current); } },
+    async sendReply () { if (await this.callApi(() => this.$api.replyMailCard(this.current.id, { body: this.reply }), { success: _tr('Відповідь надіслано') })) { this.open(this.current); } },
     async remember () {
-      if (await this.callApi(() => this.$api.rememberParty({ kind: this.pKind, ehealthId: this.pEhealth, localId: this.pLocal }), { success: 'Зіставлення збережено' })) { this.pEhealth = ''; this.pLocal = ''; this.load(); }
+      if (await this.callApi(() => this.$api.rememberParty({ kind: this.pKind, ehealthId: this.pEhealth, localId: this.pLocal }), { success: _tr('Зіставлення збережено') })) { this.pEhealth = ''; this.pLocal = ''; this.load(); }
     },
-    async removeParty (row) { if (await this.callApi(() => this.$api.deleteParty(row.id), { success: 'Зіставлення видалено' })) this.load(); }
+    async removeParty (row) { if (await this.callApi(() => this.$api.deleteParty(row.id), { success: _tr('Зіставлення видалено') })) this.load(); }
   }
 };
 </script>

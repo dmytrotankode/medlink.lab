@@ -5,16 +5,16 @@
         <q-icon name="description" class="q-mr-sm" />
         <div class="text-subtitle1 text-weight-bold">{{ title }}</div>
         <q-space />
-        <q-btn v-if="url" flat dense no-caps icon="open_in_new" label="У новій вкладці" class="q-mr-sm" @click="$openApiFile(url)" />
+        <q-btn v-if="url" flat dense no-caps icon="open_in_new" :label="$tr('У новій вкладці')" class="q-mr-sm" @click="$openApiFile(url)" />
         <q-btn data-guide-id="reports-pdf" v-if="pdfUrl" flat dense no-caps icon="picture_as_pdf" label="PDF" class="q-mr-sm" @click="$openApiFile(pdfUrl)" />
-        <medlink-hint text="Друк і формати бланків — сервіс друку МІС" detail="Підпис КЕП і друк офіційних бланків виконує сервіс МІС; лабораторія віддає HTML/PDF бланка за адресою API." />
-        <q-btn flat dense no-caps icon="print" label="Друк" class="q-mr-sm" @click="print" />
+        <medlink-hint text="Друк і формати бланків — сервіс друку МІС" :detail="$tr('Підпис КЕП і друк офіційних бланків виконує сервіс МІС; лабораторія віддає HTML/PDF бланка за адресою API.')" />
+        <q-btn flat dense no-caps icon="print" :label="$tr('Друк')" class="q-mr-sm" @click="print" />
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
       <q-card-section class="col q-pa-none bg-grey-3">
         <div v-if="loading" class="text-center q-pa-xl"><q-spinner color="primary" size="40px" /></div>
         <div v-else-if="error" class="q-pa-lg"><api-error-banner :message="error" @retry="$emit('retry')" /></div>
-        <iframe v-else ref="frame" :srcdoc="html" class="full-width full-height" style="border: 0; min-height: calc(100vh - 56px); background: #fff" title="Попередній перегляд" />
+        <iframe v-else ref="frame" :srcdoc="html" class="full-width full-height" style="border: 0; min-height: calc(100vh - 56px); background: #fff" :title="$tr('Попередній перегляд')" />
       </q-card-section>
     </q-card>
   </q-dialog>

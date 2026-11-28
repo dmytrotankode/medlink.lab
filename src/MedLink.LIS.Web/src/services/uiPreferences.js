@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 /**
  * Персональні налаштування користувача (FR-TND-012): мова, мова бланків, тема, розмір шрифту, густина таблиць,
  * початкова сторінка. Зберігаються на сервері (GET/PUT /me/preferences/ui.*), тому діють на будь-якому ПК;
@@ -66,7 +67,7 @@ export async function load () {
 
 /** Змінити одне налаштування: миттєво в інтерфейсі, потім на сервері. */
 export async function set (name, value) {
-  if (!PREF_KEYS[name]) throw new Error('Невідоме налаштування ' + name);
+  if (!PREF_KEYS[name]) throw new Error((_tr('Невідоме налаштування') + ' ') + name);
   state[name] = value;
   if (name === 'locale') setLocale(value);
   remember();

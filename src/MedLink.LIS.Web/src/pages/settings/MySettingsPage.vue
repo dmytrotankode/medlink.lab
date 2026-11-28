@@ -73,21 +73,20 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import labApi from '../../services/labApiService';
 import uiPreferences from '../../services/uiPreferences';
 import { routeAllowed } from '../../utils/menuAccess';
-import roleMixin from '../../mixins/roleMixin';
 
 // Сторінки, які можна зробити початковими (назви маршрутів; ховаються, якщо екран недоступний ролі)
 const START_PAGES = [
-  ['lab-dashboard', 'Дашборд'], ['lab-orders', 'Реєстрація направлень'], ['lab-referrals', 'Журнал направлень'],
-  ['lab-work', 'Робота за направленнями'], ['lab-workstation', 'Робочий стіл лаборанта'], ['lab-validation', 'Валідація та критичні значення'],
-  ['lab-phlebotomy', 'Пункт забору'], ['lab-queue', 'Електронна черга'], ['lab-qc', 'Контроль якості'], ['lab-reports', 'Звіти лабораторії']
+  ['lab-dashboard', _tr('Дашборд')], ['lab-orders', _tr('Реєстрація направлень')], ['lab-referrals', _tr('Журнал направлень')],
+  ['lab-work', _tr('Робота за направленнями')], ['lab-workstation', _tr('Робочий стіл лаборанта')], ['lab-validation', _tr('Валідація та критичні значення')],
+  ['lab-phlebotomy', _tr('Пункт забору')], ['lab-queue', _tr('Електронна черга')], ['lab-qc', _tr('Контроль якості')], ['lab-reports', _tr('Звіти лабораторії')]
 ];
 
 export default {
   name: 'MySettingsPage',
-  mixins: [roleMixin],
   data () {
     return { loading: false, prefs: {}, resetDialog: false, resetKey: null };
   },
@@ -131,9 +130,9 @@ export default {
       return [{ label: this.$t('settings.densityCompact'), value: 'compact' }, { label: this.$t('settings.densityNormal'), value: 'normal' }, { label: this.$t('settings.densityComfortable'), value: 'comfortable' }];
     },
     startPageOptions () {
-      const role = this.currentLabRoles;
+      const rights = this.$store.state.context.rights;
       const modules = this.$store.getters['context/modules'];
-      return START_PAGES.filter(([name]) => routeAllowed(name, role, modules)).map(([value, label]) => ({ value, label: this.$tr(label) }));
+      return START_PAGES.filter(([name]) => routeAllowed(name, rights, modules)).map(([value, label]) => ({ value, label: this.$tr(label) }));
     },
     views () {
       return Object.keys(this.prefs)

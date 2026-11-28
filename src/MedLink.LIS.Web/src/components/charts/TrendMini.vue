@@ -3,7 +3,7 @@
     <rect v-if="corridor" :x="0" :y="corridor.y" :width="w" :height="corridor.h" fill="rgba(33,186,69,0.14)" />
     <polyline v-if="pts.length > 1" :points="pts.map(p => `${p.x},${p.y}`).join(' ')" fill="none" stroke="#4274A7" stroke-width="1.5" />
     <circle v-for="(p, i) in pts" :key="i" :cx="p.x" :cy="p.y" r="3" :fill="pointColor(p)" />
-    <text v-if="!pts.length" :x="w / 2" :y="h / 2 + 4" text-anchor="middle" font-size="10" fill="#9ca3af">немає історії</text>
+    <text v-if="!pts.length" :x="w / 2" :y="h / 2 + 4" text-anchor="middle" font-size="10" fill="#9ca3af">{{ $tr('немає історії') }}</text>
   </svg>
 </template>
 

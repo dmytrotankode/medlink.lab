@@ -15,7 +15,7 @@
             <div class="text-caption text-grey-7 ellipsis" style="font-size: 11.5px; line-height: 1.1; max-width: 260px">{{ labName }}</div>
           </div>
         </router-link>
-        <medlink-hint text="Шапка, головне меню та плитка «Лабораторія» — з МІС" detail="У реальній системі верхню смугу, перемикач профілю/організації та плитку модуля надає фронт МедЛінк; лабораторія вбудовується під нею." />
+        <medlink-hint text="Шапка, головне меню та плитка «Лабораторія» — з МІС" :detail="$tr('У реальній системі верхню смугу, перемикач профілю/організації та плитку модуля надає фронт МедЛінк; лабораторія вбудовується під нею.')" />
 
         <q-space />
 
@@ -42,7 +42,7 @@
         <router-link :to="{ name: 'lab-analyzers' }" class="header-chip gt-sm q-mr-sm" :class="gatewayClass" style="text-decoration: none" data-testid="headerGateway">
           <q-icon :name="gatewayOnline > 0 ? 'wifi' : 'wifi_off'" size="15px" />
           <span data-guide-id="header-gateway-badge">{{ $t('header.gateway') }} {{ gatewayLabel }}</span>
-          <q-tooltip>{{ $tr('Шлюз аналізаторів: приладів на зв'язку {0} з {1} активних; коннекторів онлайн {2} з {3}', [gatewayOnline, gatewayTotal, gatewayConnectorsOnline, gatewayConnectorsTotal]) }}</q-tooltip>
+          <q-tooltip>{{ $tr("Шлюз аналізаторів: приладів на зв'язку {0} з {1} активних; коннекторів онлайн {2} з {3}", [gatewayOnline, gatewayTotal, gatewayConnectorsOnline, gatewayConnectorsTotal]) }}</q-tooltip>
         </router-link>
 
         <!-- Паніка -->
@@ -85,7 +85,7 @@
           <q-tooltip>{{ $t('header.organizationTip') }}</q-tooltip>
         </div>
 
-        <medlink-hint text="Вхід і профіль — Identity МедЛінк" detail="Особу визначає токен Identity (sub → співробітник)." />
+        <medlink-hint text="Вхід і профіль — Identity МедЛінк" :detail="$tr('Особу визначає токен Identity (sub → співробітник).')" />
         <q-btn v-if="hasActiveUser" flat no-caps dense class="header-user" data-testid="headerUser">
           <q-avatar color="primary" text-color="white" size="28px" icon="person" class="q-mr-sm" />
           <div class="column items-start no-wrap text-left" style="line-height: 1.1">

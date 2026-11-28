@@ -6,21 +6,21 @@
         <div class="col-12 q-mb-sm">
           <q-chip v-if="hasKeyMedia">
             <q-avatar icon="check_circle" color="positive" text-color="white" />
-            Ключ успішно розпізнано
+            {{ $tr('Ключ успішно розпізнано') }}
           </q-chip>
           <q-chip v-else>
             <q-avatar icon="error" color="negative" text-color="white" />
-            Ключ відсутній або невалідний
+            {{ $tr('Ключ відсутній або невалідний') }}
           </q-chip>
         </div>
-        <q-select v-model="innerKeyMedia" class="col-12 q-mb-sm" dense label="Оберіть ключ *" clearable option-label="visibleName" option-value="visibleName" :options="keyMedias || []" />
-        <q-input ref="password" v-model="innerPassword" :disable="!!innerCertificateInfo" autocomplete="new-password" dense :type="isPasswordMask ? 'password' : 'text'" label="Пароль *" class="col-12 q-mb-xs-md">
+        <q-select v-model="innerKeyMedia" class="col-12 q-mb-sm" dense :label="$tr('Оберіть ключ *')" clearable option-label="visibleName" option-value="visibleName" :options="keyMedias || []" />
+        <q-input ref="password" v-model="innerPassword" :disable="!!innerCertificateInfo" autocomplete="new-password" dense :type="isPasswordMask ? 'password' : 'text'" :label="$tr('Пароль *')" class="col-12 q-mb-xs-md">
           <template v-slot:prepend>
             <q-icon :name="isPasswordMask ? 'visibility_off' : 'visibility'" class="cursor-pointer" style="font-size: 22px" @click="isPasswordMask = !isPasswordMask" />
           </template>
           <template v-slot:after>
             <q-btn v-if="!innerCertificateInfo" :disabled="isPrivateKeyReadButtonDisabled" color="primary" outline :label="privateKeyReadButtonLabel" @click="readPrivateKey" />
-            <q-btn v-else color="primary" outline label="Очистити" @click="clearCertificateInfo" />
+            <q-btn v-else color="primary" outline :label="$tr('Очистити')" @click="clearCertificateInfo" />
           </template>
         </q-input>
       </div>
@@ -33,6 +33,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import SigningCertificate from './SigningCertificate.vue';
 import SignDataControls from './SignDataControls.vue';
 import { keySigningService } from '../../services/signing/key-signing-service';
@@ -55,7 +56,7 @@ export default {
   },
   computed: {
     isPrivateKeyReadButtonDisabled () { return !this.errorMessage && (this.isPrivateKeyReading || !this.innerPassword); },
-    privateKeyReadButtonLabel () { return this.isPrivateKeyReading ? 'Зчитування...' : 'Зчитати'; },
+    privateKeyReadButtonLabel () { return this.isPrivateKeyReading ? _tr('Зчитування...') : _tr('Зчитати'); },
     hasKeyMedia () { return !!(this.keyMedias && this.keyMedias.length); },
     canSign () { return !!this.innerCertificateInfo; }
   },

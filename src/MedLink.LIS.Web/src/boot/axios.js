@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 import { Notify } from 'quasar';
 import { http, httpRoot, describeApiError, getAccessToken, openApiFile } from '../services/http';
 import labApi from '../services/labApiService';
@@ -71,10 +72,10 @@ export default ({ store, Vue }) => {
           const maxCalls = errorData.limit || 0;
           const durationInSeconds = errorData.windowSeconds || 0;
 
-          const customMessage = `Ви досягли максимальну кількість запитів за ${durationInSeconds}s, максимально - ${maxCalls} (трохи зачекайте)`;
+          const customMessage = _tr('Ви досягли максимальну кількість запитів за {0}s, максимально - {1} (трохи зачекайте)', [durationInSeconds, maxCalls]);
           message.push(customMessage);
         } else {
-          message.push('Невідома помилка');
+          message.push(_tr('Невідома помилка'));
         }
       }
 
@@ -110,7 +111,7 @@ export default ({ store, Vue }) => {
   Vue.prototype.$api = labApi;
   Vue.prototype.$apiError = describeApiError;
   Vue.prototype.$openApiFile = (url, options) => openApiFile(url, options).catch(e => {
-    Notify.create({ type: 'negative', message: e.userMessage || 'Помилка завантаження файлу' });
+    Notify.create({ type: 'negative', message: e.userMessage || _tr('Помилка завантаження файлу') });
   });
 };
 

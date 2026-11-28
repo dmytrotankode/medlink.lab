@@ -1,21 +1,21 @@
 <template>
   <div class="portal-trend" data-testid="portalTrend">
     <div class="row items-center q-mb-sm">
-      <q-btn flat dense icon="arrow_back" label="Назад" no-caps @click="$router.back()" />
+      <q-btn flat dense icon="arrow_back" :label="$tr('Назад')" no-caps @click="$router.back()" />
       <q-space />
-      <q-select v-model="code" dense outlined label="Показник" :options="testOptions" emit-value map-options style="min-width: 220px" @input="changeTest" />
+      <q-select v-model="code" dense outlined :label="$tr('Показник')" :options="testOptions" emit-value map-options style="min-width: 220px" @input="changeTest" />
     </div>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
     <div class="medlink-card q-pa-md">
       <div class="text-h6 text-weight-bold">{{ testName }} <span class="text-grey-7 text-subtitle2">({{ code }})</span></div>
-      <div class="text-caption text-grey-7 q-mb-sm">Динаміка показника в часі; зелений коридор — референтний інтервал для вас.</div>
+      <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Динаміка показника в часі; зелений коридор — референтний інтервал для вас.') }}</div>
       <!-- FR-PORT-003…005: ≥ 3 точок — графік; 2 — текстове порівняння; 1 — без графіка -->
       <q-banner v-if="view.mode === 'COMPARISON'" dense rounded class="bg-blue-1 text-blue-10 q-mb-sm" data-testid="portalTrendComparison">{{ view.comparison }}</q-banner>
-      <div v-if="view.mode === 'SINGLE'" class="text-grey-7 q-mb-sm" data-testid="portalTrendSingle">Є лише один результат — графік з'явиться після наступного дослідження.</div>
+      <div v-if="view.mode === 'SINGLE'" class="text-grey-7 q-mb-sm" data-testid="portalTrendSingle">{{ $tr('Є лише один результат — графік з\'явиться після наступного дослідження.') }}</div>
       <trend-chart v-if="view.showChart" :points="points" :unit="unit" />
-      <div v-if="view.corridorChanges" class="text-caption text-grey-7">Межі норми змінювалися між дослідженнями — у таблиці вказано коридор кожного результату.</div>
+      <div v-if="view.corridorChanges" class="text-caption text-grey-7">{{ $tr('Межі норми змінювалися між дослідженнями — у таблиці вказано коридор кожного результату.') }}</div>
       <q-markup-table dense flat class="q-mt-md">
-        <thead><tr><th data-guide-id="orders-th-date" class="text-left">Дата</th><th class="text-right">Значення</th><th class="text-left">Норма</th><th class="text-center">Оцінка</th><th class="text-right">Зміна</th></tr></thead>
+        <thead><tr><th data-guide-id="orders-th-date" class="text-left">{{ $tr('Дата') }}</th><th class="text-right">{{ $tr('Значення') }}</th><th class="text-left">{{ $tr('Норма') }}</th><th class="text-center">{{ $tr('Оцінка') }}</th><th class="text-right">{{ $tr('Зміна') }}</th></tr></thead>
         <tbody>
           <tr v-for="(p, i) in sorted" :key="i">
             <td>{{ p.at | datetime }}</td>
@@ -24,7 +24,7 @@
             <td class="text-center"><flag-marker :flag="p.flag || 'NONE'" show-label /></td>
             <td class="text-right">{{ delta(i) }}</td>
           </tr>
-          <tr v-if="!sorted.length"><td colspan="5" class="text-center text-grey-6 q-pa-md">Історії результатів ще немає</td></tr>
+          <tr v-if="!sorted.length"><td colspan="5" class="text-center text-grey-6 q-pa-md">{{ $tr('Історії результатів ще немає') }}</td></tr>
         </tbody>
       </q-markup-table>
     </div>

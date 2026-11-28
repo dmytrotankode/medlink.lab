@@ -1,22 +1,22 @@
 <template>
   <div class="queue-board" data-testid="queueBoard">
     <div class="row items-center q-px-xl q-py-md board-head">
-      <div class="text-h4 text-weight-bold">Електронна черга</div>
+      <div class="text-h4 text-weight-bold">{{ $tr('Електронна черга') }}</div>
       <q-space />
-      <q-btn data-guide-id="queue-board-sound-btn" v-if="!soundOn" flat color="white" icon="volume_up" label="Увімкнути голосовий виклик" @click="enableSound" />
+      <q-btn data-guide-id="queue-board-sound-btn" v-if="!soundOn" flat color="white" icon="volume_up" :label="$tr('Увімкнути голосовий виклик')" @click="enableSound" />
       <div class="text-h5">{{ clock }}</div>
     </div>
     <div v-if="error" class="text-h5 text-center q-pa-xl text-orange-3" data-testid="queueBoardError">{{ error }}</div>
     <div class="row q-pa-lg q-col-gutter-lg">
       <div class="col-12 col-md-8">
-        <div class="row board-row board-caption text-h5"><div class="col-6">Талон</div><div class="col-6">Кабінет</div></div>
+        <div class="row board-row board-caption text-h5"><div class="col-6">{{ $tr('Талон') }}</div><div class="col-6">{{ $tr('Кабінет') }}</div></div>
         <div data-guide-id="queue-board-calls-list" v-for="(c, i) in board.calls" :key="c.number + c.calledAt" :class="['row board-row text-h3 text-weight-bold', i === 0 ? 'board-latest' : '']" data-testid="queueBoardCall">
           <div class="col-6">{{ c.number }}</div><div class="col-6">{{ c.room }}</div>
         </div>
-        <div v-if="!board.calls.length && !error" class="text-h5 text-grey-5 q-pa-lg">Очікуйте виклику</div>
+        <div v-if="!board.calls.length && !error" class="text-h5 text-grey-5 q-pa-lg">{{ $tr('Очікуйте виклику') }}</div>
       </div>
       <div class="col-12 col-md-4">
-        <div class="text-h5 q-mb-md">Очікують</div>
+        <div class="text-h5 q-mb-md">{{ $tr('Очікують') }}</div>
         <div v-for="w in board.waiting" :key="w.code" class="row text-h5 q-py-sm board-wait">
           <div class="col">{{ w.name }}</div><div class="col-auto text-weight-bold">{{ w.count }}</div>
         </div>
@@ -26,6 +26,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 export default {
   name: 'QueueBoard',
   props: { tenantId: { type: String, required: true } },
@@ -42,11 +43,11 @@ export default {
         this.version = b.version;
         this.board = b;
       } catch (e) {
-        this.error = (e.response && e.response.status === 404) ? 'Електронну чергу вимкнено в налаштуваннях лабораторії' : 'Немає зв\'язку з сервером, повторюємо…';
+        this.error = (e.response && e.response.status === 404) ? _tr('Електронну чергу вимкнено в налаштуваннях лабораторії') : _tr('Немає зв\'язку з сервером, повторюємо…');
       }
     },
-    enableSound () { this.soundOn = true; this.say('Голосовий виклик увімкнено'); },
-    announce (c) { if (this.soundOn) this.say(`Талон ${c.number.replace('-', ' ')}. ${c.room}`); },
+    enableSound () { this.soundOn = true; this.say(_tr('Голосовий виклик увімкнено')); },
+    announce (c) { if (this.soundOn) this.say(_tr('Талон {0}. {1}', [c.number.replace('-', ' '), c.room])); },
     say (text) {
       if (!window.speechSynthesis) return;
       const u = new SpeechSynthesisUtterance(text);

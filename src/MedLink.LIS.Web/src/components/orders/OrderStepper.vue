@@ -18,7 +18,7 @@
     <div v-if="terminal" class="q-mt-xs">
       <q-badge :color="terminal === 'CANCELLED' ? 'grey-7' : 'negative'" class="q-pa-xs">
         <q-icon :name="terminal === 'CANCELLED' ? 'cancel' : 'block'" class="q-mr-xs" />
-        {{ terminal === 'CANCELLED' ? 'Замовлення скасовано' : 'Замовлення відхилено' }}
+        {{ terminal === 'CANCELLED' ? $tr('Замовлення скасовано') : $tr('Замовлення відхилено') }}
         <span v-if="terminalAt"> · {{ formatDateTime(terminalAt) }}</span>
       </q-badge>
     </div>

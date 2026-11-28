@@ -9,10 +9,10 @@
       dense
       outlined
       v-model="selectedUser"
-      :label="`Оберіть профіль для користувача ${profileUserCaption}`"
+      :label="$tr('Оберіть профіль для користувача {0}', [profileUserCaption])"
       :options="profiles"
       options-selected-class="text-primary"
-      :rules="[val => !!val || 'Обов\'язкове поле']"
+      :rules="[val => !!val || $tr('Обов\'язкове поле')]"
       class="q-mb-md text-left"
       data-testid="authProfileSelect"
     >
@@ -34,7 +34,7 @@
       </template>
       <template v-slot:no-option>
         <q-item>
-          <q-item-section class="text-grey">Відсутні значення</q-item-section>
+          <q-item-section class="text-grey">{{ $tr('Відсутні значення') }}</q-item-section>
         </q-item>
       </template>
     </q-select>
@@ -43,7 +43,7 @@
       :disable="!userIsSelected"
       unelevated
       color="primary"
-      label="увійти в систему"
+      :label="$tr('увійти в систему')"
       data-testid="authProfileLogin"
       @click="setUser"
     />

@@ -4,8 +4,8 @@
       <div>
         <q-spinner-dots color="primary" size="3em" />
       </div>
-      <p class="text-subtitle2 text-uppercase">Триває процес авторизації</p>
-      <p class="text-subtitle2 text-uppercase">Зачекайте, будь ласка</p>
+      <p class="text-subtitle2 text-uppercase">{{ $tr('Триває процес авторизації') }}</p>
+      <p class="text-subtitle2 text-uppercase">{{ $tr('Зачекайте, будь ласка') }}</p>
     </div>
 
     <auth-profiles

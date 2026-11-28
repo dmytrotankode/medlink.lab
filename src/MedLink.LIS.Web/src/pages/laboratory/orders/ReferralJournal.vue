@@ -1,7 +1,7 @@
 <template>
   <div data-testid="referralJournal">
-    <page-header title="Журнал направлень" icon="fas fa-clipboard-list" subtitle="Облік направлень за типами: е-направлення ЕСОЗ, паперові, внутрішні, клініки-партнери, самозвернення" :breadcrumbs="[{ label: 'Журнал направлень' }]">
-      <q-btn data-guide-id="referrals-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
+    <page-header :title="$tr('Журнал направлень')" icon="fas fa-clipboard-list" :subtitle="$tr('Облік направлень за типами: е-направлення ЕСОЗ, паперові, внутрішні, клініки-партнери, самозвернення')" :breadcrumbs="[{ label: $tr('Журнал направлень') }]">
+      <q-btn data-guide-id="referrals-refresh" flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
@@ -17,11 +17,11 @@
 
     <div class="medlink-card q-pa-sm">
       <div class="row q-col-gutter-sm q-mb-sm">
-        <div class="col-6 col-md-2"><q-input data-guide-id="referrals-from" v-model="filter.from" outlined dense type="date" stack-label label="З" /></div>
-        <div class="col-6 col-md-2"><q-input data-guide-id="referrals-to" v-model="filter.to" outlined dense type="date" stack-label label="По" /></div>
-        <div class="col-12 col-md-5"><q-input data-guide-id="referrals-search" v-model="filter.search" outlined dense clearable label="Пошук: № направлення, замовлення, пацієнт, направник" debounce="400" /></div>
+        <div class="col-6 col-md-2"><q-input data-guide-id="referrals-from" v-model="filter.from" outlined dense type="date" stack-label :label="$tr('З')" /></div>
+        <div class="col-6 col-md-2"><q-input data-guide-id="referrals-to" v-model="filter.to" outlined dense type="date" stack-label :label="$tr('По')" /></div>
+        <div class="col-12 col-md-5"><q-input data-guide-id="referrals-search" v-model="filter.search" outlined dense clearable :label="$tr('Пошук: № направлення, замовлення, пацієнт, направник')" debounce="400" /></div>
       </div>
-      <q-table data-guide-id="referrals-table" :data="items" :columns="columns" row-key="orderId" dense flat :loading="loading" :pagination="{ rowsPerPage: 30 }" no-data-label="Направлень немає">
+      <q-table data-guide-id="referrals-table" :data="items" :columns="columns" row-key="orderId" dense flat :loading="loading" :pagination="{ rowsPerPage: 30 }" :no-data-label="$tr('Направлень немає')">
         <template v-slot:body-cell-order="props">
           <q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary">{{ props.row.orderNumber }}</router-link></q-td>
         </template>
@@ -34,6 +34,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { formatDateTime, formatDate, formatMoney, daysAgoIso, todayIso } from '../../../utils/format';
 
@@ -46,17 +47,17 @@ export default {
       summary: [],
       items: [],
       columns: [
-        { name: 'date', label: 'Дата', field: r => formatDateTime(r.orderDatetime), align: 'left', sortable: true },
-        { name: 'order', label: '№ замовлення', field: 'orderNumber', align: 'left' },
-        { name: 'type', label: 'Тип', field: 'referralTypeName', align: 'left' },
-        { name: 'number', label: '№ направлення', field: r => r.referralNumber || '—', align: 'left' },
-        { name: 'refDate', label: 'Дата направлення', field: r => formatDate(r.referralDate), align: 'left' },
-        { name: 'patient', label: 'Пацієнт', field: 'patientName', align: 'left' },
-        { name: 'referrer', label: 'Направник', field: r => r.referrer || '—', align: 'left' },
-        { name: 'ehealth', label: 'Статус ЕСОЗ', field: r => r.ehealthStatus || '—', align: 'left' },
-        { name: 'quantity', label: 'Виписано / не отримано', field: r => (r.quantityIssued != null || r.quantityRemaining != null ? `${r.quantityIssued != null ? r.quantityIssued : '—'} / ${r.quantityRemaining != null ? r.quantityRemaining : '—'}${r.worked ? ' · вже відпрацьоване' : ''}` : '—'), align: 'left' },
-        { name: 'status', label: 'Замовлення', field: 'status', align: 'left' },
-        { name: 'sum', label: 'Сума', field: r => r.totalPrice, align: 'right', format: v => formatMoney(v) }
+        { name: 'date', label: _tr('Дата'), field: r => formatDateTime(r.orderDatetime), align: 'left', sortable: true },
+        { name: 'order', label: _tr('№ замовлення'), field: 'orderNumber', align: 'left' },
+        { name: 'type', label: _tr('Тип'), field: 'referralTypeName', align: 'left' },
+        { name: 'number', label: _tr('№ направлення'), field: r => r.referralNumber || '—', align: 'left' },
+        { name: 'refDate', label: _tr('Дата направлення'), field: r => formatDate(r.referralDate), align: 'left' },
+        { name: 'patient', label: _tr('Пацієнт'), field: 'patientName', align: 'left' },
+        { name: 'referrer', label: _tr('Направник'), field: r => r.referrer || '—', align: 'left' },
+        { name: 'ehealth', label: _tr('Статус ЕСОЗ'), field: r => r.ehealthStatus || '—', align: 'left' },
+        { name: 'quantity', label: _tr('Виписано / не отримано'), field: r => (r.quantityIssued != null || r.quantityRemaining != null ? `${r.quantityIssued != null ? r.quantityIssued : '—'} / ${r.quantityRemaining != null ? r.quantityRemaining : '—'}${r.worked ? ' · вже відпрацьоване' : ''}` : '—'), align: 'left' },
+        { name: 'status', label: _tr('Замовлення'), field: 'status', align: 'left' },
+        { name: 'sum', label: _tr('Сума'), field: r => r.totalPrice, align: 'right', format: v => formatMoney(v) }
       ]
     };
   },

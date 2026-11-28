@@ -3,7 +3,7 @@
     <q-icon name="extension" size="13px" />
     <span v-if="label" class="medlink-hint__text">{{ text }}</span>
     <q-tooltip max-width="320px" :delay="200">
-      <div class="text-weight-bold">Ця частина належить МедЛінк — вбудувати у реальний фронт</div>
+      <div class="text-weight-bold">{{ $tr('Ця частина належить МедЛінк — вбудувати у реальний фронт') }}</div>
       <div>{{ text }}</div>
       <div v-if="detail" class="q-mt-xs">{{ detail }}</div>
     </q-tooltip>

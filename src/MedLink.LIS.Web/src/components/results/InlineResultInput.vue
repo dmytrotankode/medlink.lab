@@ -31,12 +31,13 @@
       @keydown.esc="$emit('cancel')"
     />
     <span v-if="unit" class="text-caption text-grey-7 q-ml-xs">{{ unit }}</span>
-    <q-btn flat dense round size="sm" icon="check" color="positive" aria-label="Зберегти результат" :loading="saving" @click="commit(false)"><q-tooltip>Зберегти (Enter). Tab — зберегти й перейти до наступного показника</q-tooltip></q-btn>
-    <q-btn flat dense round size="sm" icon="close" color="grey-7" aria-label="Скасувати введення" @click="$emit('cancel')"><q-tooltip>Скасувати (Esc)</q-tooltip></q-btn>
+    <q-btn flat dense round size="sm" icon="check" color="positive" :aria-label="$tr('Зберегти результат')" :loading="saving" @click="commit(false)"><q-tooltip>{{ $tr('Зберегти (Enter). Tab — зберегти й перейти до наступного показника') }}</q-tooltip></q-btn>
+    <q-btn flat dense round size="sm" icon="close" color="grey-7" :aria-label="$tr('Скасувати введення')" @click="$emit('cancel')"><q-tooltip>{{ $tr('Скасувати (Esc)') }}</q-tooltip></q-btn>
   </div>
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 // Введення результату просто в рядку таблиці (картка направлення): Enter — зберегти, Tab — зберегти й перейти далі, Esc — скасувати.
 // Зберігає через той самий PUT /results/{orderTestId}, що й робочий стіл: норми, delta-check, рефлекси й прапорці рахує сервер.
 import { parseDecimal } from '../../utils/format';
@@ -86,13 +87,13 @@ export default {
       });
     },
     askComment (body, moveNext, message) {
-      this.$q.dialog({ title: 'Підтвердіть значення', message: (message || 'Значення поза фізіологічними межами') + '. Вкажіть коментар (наприклад, «перевірено повторно»).', prompt: { model: '', type: 'text', isValid: v => v.trim().length >= 3 }, cancel: true, persistent: true })
+      this.$q.dialog({ title: _tr('Підтвердіть значення'), message: (message || _tr('Значення поза фізіологічними межами')) + _tr('. Вкажіть коментар (наприклад, «перевірено повторно»).'), prompt: { model: '', type: 'text', isValid: v => v.trim().length >= 3 }, cancel: true, persistent: true })
         .onOk(async comment => {
           this.saving = true;
           try {
             const res = await this.$api.saveResult(this.orderTestId, { ...body, comment });
             this.$emit('saved', { result: res, next: moveNext });
-          } catch (e) { this.$q.notify({ type: 'negative', message: e.userMessage || 'Не вдалося зберегти результат', timeout: 5000 }); } finally { this.saving = false; }
+          } catch (e) { this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Не вдалося зберегти результат'), timeout: 5000 }); } finally { this.saving = false; }
         });
     },
     async commit (moveNext) {
@@ -100,7 +101,7 @@ export default {
       const empty = this.val === null || this.val === undefined || String(this.val).trim() === '';
       if (empty) {
         this.error = true;
-        this.$q.notify({ type: 'warning', message: 'Введіть значення результату', timeout: 2500 });
+        this.$q.notify({ type: 'warning', message: _tr('Введіть значення результату'), timeout: 2500 });
         return;
       }
       const body = {};
@@ -121,7 +122,7 @@ export default {
         if (e.response && e.response.status === 400 && e.response.data && e.response.data.errors && e.response.data.errors.comment) {
           this.askComment(body, moveNext, e.userMessage);
         } else {
-          this.$q.notify({ type: 'negative', message: e.userMessage || 'Не вдалося зберегти результат', timeout: 5000 });
+          this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Не вдалося зберегти результат'), timeout: 5000 });
         }
       } finally {
         this.saving = false;

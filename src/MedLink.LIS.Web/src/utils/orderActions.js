@@ -1,18 +1,19 @@
+import { tr as _tr } from '@/i18n';
 /**
  * Дії (переходи статусів) замовлення. Бекенд повертає `allowedActions: string[]` у DTO замовлення /
  * рядках worklist та `GET /orders/{id}/transitions`. Кнопки рендеряться для дій, на операцію яких профіль
  * має право (`rights.operationRights`); недозволені за статусом — вимкнені з підказкою. 403 ProblemDetails (українською) показується у сповіщенні.
  */
 export const ORDER_ACTIONS = {
-  COLLECT: { label: 'Забрати матеріал', icon: 'colorize', color: 'teal-6', operation: 'OrderCollect', hint: 'Забір проб із чек-листом (медсестра пункту забору)' },
-  RECEIVE: { label: 'Прийняти в лабораторії', icon: 'inbox', color: 'cyan-7', operation: 'OrderReceive', hint: 'Прийом проб у лабораторії (бракераж)' },
-  ENTER_RESULT: { label: 'Ввести результати', icon: 'edit_note', color: 'primary', operation: 'OrderEnterResult', hint: 'Ручне введення результатів на робочому столі' },
-  VERIFY: { label: 'Верифікувати', icon: 'how_to_reg', color: 'green-8', operation: 'OrderVerify', hint: 'Медична верифікація результатів (лікар-лаборант)' },
-  REJECT: { label: 'Відхилити пробу', icon: 'block', color: 'negative', operation: 'OrderReject', hint: 'Бракераж проби з причиною та повторним замовленням' },
-  RERUN: { label: 'Повторити тест', icon: 'replay', color: 'purple-6', operation: 'OrderTestRerun', hint: 'Поставити тест у чергу повтору' },
-  RELEASE: { label: 'Видати результати', icon: 'verified', color: 'positive', operation: 'OrderRelease', hint: 'Видача бланка та сповіщення пацієнта' },
-  CANCEL: { label: 'Скасувати замовлення', icon: 'cancel', color: 'grey-7', operation: 'OrderCancel', hint: 'Скасування з причиною' },
-  REOPEN: { label: 'Повернути в роботу', icon: 'undo', color: 'orange-8', operation: 'OrderReopen', hint: 'Повторне відкриття з аудитом' }
+  COLLECT: { label: _tr('Забрати матеріал'), icon: 'colorize', color: 'teal-6', operation: 'OrderCollect', hint: _tr('Забір проб із чек-листом (медсестра пункту забору)') },
+  RECEIVE: { label: _tr('Прийняти в лабораторії'), icon: 'inbox', color: 'cyan-7', operation: 'OrderReceive', hint: _tr('Прийом проб у лабораторії (бракераж)') },
+  ENTER_RESULT: { label: _tr('Ввести результати'), icon: 'edit_note', color: 'primary', operation: 'OrderEnterResult', hint: _tr('Ручне введення результатів на робочому столі') },
+  VERIFY: { label: _tr('Верифікувати'), icon: 'how_to_reg', color: 'green-8', operation: 'OrderVerify', hint: _tr('Медична верифікація результатів (лікар-лаборант)') },
+  REJECT: { label: _tr('Відхилити пробу'), icon: 'block', color: 'negative', operation: 'OrderReject', hint: _tr('Бракераж проби з причиною та повторним замовленням') },
+  RERUN: { label: _tr('Повторити тест'), icon: 'replay', color: 'purple-6', operation: 'OrderTestRerun', hint: _tr('Поставити тест у чергу повтору') },
+  RELEASE: { label: _tr('Видати результати'), icon: 'verified', color: 'positive', operation: 'OrderRelease', hint: _tr('Видача бланка та сповіщення пацієнта') },
+  CANCEL: { label: _tr('Скасувати замовлення'), icon: 'cancel', color: 'grey-7', operation: 'OrderCancel', hint: _tr('Скасування з причиною') },
+  REOPEN: { label: _tr('Повернути в роботу'), icon: 'undo', color: 'orange-8', operation: 'OrderReopen', hint: _tr('Повторне відкриття з аудитом') }
 };
 
 export const ACTION_ORDER = ['COLLECT', 'RECEIVE', 'ENTER_RESULT', 'VERIFY', 'RERUN', 'REJECT', 'RELEASE', 'REOPEN', 'CANCEL'];
@@ -59,9 +60,9 @@ export function askReason ($q, title, message) {
     $q.dialog({
       title,
       message,
-      prompt: { model: '', type: 'textarea', label: 'Причина', isValid: v => !!(v && v.trim()) },
-      ok: { label: 'Підтвердити' },
-      cancel: { label: 'Скасувати', flat: true },
+      prompt: { model: '', type: 'textarea', label: _tr('Причина'), isValid: v => !!(v && v.trim()) },
+      ok: { label: _tr('Підтвердити') },
+      cancel: { label: _tr('Скасувати'), flat: true },
       persistent: true
     }).onOk(v => resolve((v || '').trim())).onCancel(() => resolve(null));
   });

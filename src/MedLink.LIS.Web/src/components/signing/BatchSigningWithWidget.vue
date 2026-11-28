@@ -8,6 +8,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { signGlobalWidget, initializeSignWidgetFrame } from '../../services/signing/global-sign-widget';
 import { BATCH_SIGN_METHOD } from '../../services/signing/batch-sign-methods';
 
@@ -42,7 +43,7 @@ export default {
       this.$nextTick(() => {
         this.frame = signGlobalWidget.signWidget();
         if (!this.frame) {
-          this.$q.notify({ type: 'negative', message: 'Віджет КЕП не завантажено' });
+          this.$q.notify({ type: 'negative', message: _tr('Віджет КЕП не завантажено') });
           return;
         }
         this.frame.ReadPrivateKey()
@@ -51,7 +52,7 @@ export default {
             this.$emit('keyReady', { method: BATCH_SIGN_METHOD.WIDGET, certificate });
           })
           .catch(err => {
-            this.$q.notify({ type: 'negative', message: `Виникла помилка при зчитуванні ос. ключа. Опис помилки: ${(err && err.message) || err}` });
+            this.$q.notify({ type: 'negative', message: _tr('Виникла помилка при зчитуванні ос. ключа. Опис помилки: {0}', [(err && err.message) || err]) });
           });
       });
     },

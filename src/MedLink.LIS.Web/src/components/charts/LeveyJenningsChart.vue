@@ -27,12 +27,12 @@
       <!-- Вісь X -->
       <line :x1="pad.l" :x2="pad.l + plotW" :y1="h - pad.b" :y2="h - pad.b" stroke="#cbd5e1" />
       <text v-for="(p, i) in pts" :key="'x' + i" v-show="showLabel(i)" :x="p.x" :y="h - pad.b + 14" text-anchor="middle" font-size="9" fill="#64748b">{{ p.label }}</text>
-      <text v-if="!pts.length" :x="pad.l + plotW / 2" :y="h / 2" text-anchor="middle" font-size="13" fill="#9ca3af">Точок контролю за період немає</text>
+      <text v-if="!pts.length" :x="pad.l + plotW / 2" :y="h / 2" text-anchor="middle" font-size="13" fill="#9ca3af">{{ $tr('Точок контролю за період немає') }}</text>
     </svg>
     <div class="row q-gutter-md justify-end text-caption q-mt-xs">
-      <span><span class="legend-dot" style="background:#21ba45" /> у контролі (±2s)</span>
-      <span><span class="legend-dot" style="background:#f2c037" /> попередження 1₂s</span>
-      <span><span class="legend-dot" style="background:#d04f45" /> порушення (rejection) / Lockout</span>
+      <span><span class="legend-dot" style="background:#21ba45" /> {{ $tr('у контролі (±2s)') }}</span>
+      <span><span class="legend-dot" style="background:#f2c037" /> {{ $tr('попередження 1₂s') }}</span>
+      <span><span class="legend-dot" style="background:#d04f45" /> {{ $tr('порушення (rejection) / Lockout') }}</span>
     </div>
   </div>
 </template>

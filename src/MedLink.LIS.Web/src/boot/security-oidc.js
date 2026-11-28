@@ -1,3 +1,4 @@
+import { tr as _tr } from '@/i18n';
 import Oidc from 'oidc-client';
 import { Dialog } from 'quasar';
 import { oidcEnv, standUser, isStandSession, useStandLoginPage, toStandLoginPage, clearStandSession } from './stand-auth';
@@ -65,8 +66,8 @@ mgr.events.addAccessTokenExpired(function () {
   localStorage.setItem('marvel.authenticated', false);
 
   Dialog.create({
-    title: 'Сеанс завершено',
-    message: 'Перенаправлення для аутентифікації'
+    title: _tr('Сеанс завершено'),
+    message: _tr('Перенаправлення для аутентифікації')
   })
     .onOk(() => {
       mgr.signoutRedirect().catch(() => {});

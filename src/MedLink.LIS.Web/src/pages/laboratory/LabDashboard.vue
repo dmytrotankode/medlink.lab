@@ -1,8 +1,8 @@
 <template>
   <div data-testid="dashboardPage" class="lab-dashboard">
-    <page-header title="Дашборд лабораторії" icon="fas fa-tachometer-alt" :subtitle="subtitle">
-      <q-btn data-guide-id="dashboard-refresh" flat dense color="primary" icon="refresh" label="Оновити" :loading="loading" @click="load" />
-      <q-btn data-testid="dashCreateOrder" unelevated color="primary" icon="add" label="Нове направлення" :to="{ name: 'lab-orders', query: { create: 1 } }" />
+    <page-header :title="$tr('Дашборд лабораторії')" icon="fas fa-tachometer-alt" :subtitle="subtitle">
+      <q-btn data-guide-id="dashboard-refresh" flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load" />
+      <q-btn data-testid="dashCreateOrder" unelevated color="primary" icon="add" :label="$tr('Нове направлення')" :to="{ name: 'lab-orders', query: { create: 1 } }" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -28,8 +28,8 @@
       <div class="col-12 col-lg-6">
         <div class="medlink-card">
           <div class="medlink-card__title">
-            <span data-guide-id="dashboard-cito-title"><q-icon name="bolt" color="deep-orange-6" class="q-mr-xs" />Черга CITO</span>
-            <q-btn data-guide-id="dashboard-cito-all" flat dense size="sm" color="primary" label="Усі замовлення" :to="{ name: 'lab-orders', query: { cito: 'true' } }" />
+            <span data-guide-id="dashboard-cito-title"><q-icon name="bolt" color="deep-orange-6" class="q-mr-xs" />{{ $tr('Черга CITO') }}</span>
+            <q-btn data-guide-id="dashboard-cito-all" flat dense size="sm" color="primary" :label="$tr('Усі замовлення')" :to="{ name: 'lab-orders', query: { cito: 'true' } }" />
           </div>
           <q-table
             :data="citoOrders"
@@ -40,7 +40,7 @@
             hide-pagination
             :pagination="{ rowsPerPage: 8 }"
             :loading="loading"
-            no-data-label="Термінових замовлень у черзі немає"
+            :no-data-label="$tr('Термінових замовлень у черзі немає')"
             @row-click="(e, row) => $router.push({ name: 'lab-order-card', params: { id: row.id } })"
             class="cursor-pointer"
           >
@@ -58,8 +58,8 @@
       <div v-if="canReadResults" class="col-12 col-lg-6">
         <div class="medlink-card">
           <div class="medlink-card__title">
-            <span data-guide-id="dashboard-panic-title"><q-icon name="priority_high" color="negative" class="q-mr-xs" />Панічні значення без дзвінка</span>
-            <q-btn data-guide-id="dashboard-panic-log" flat dense size="sm" color="negative" label="Журнал дзвінків" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" />
+            <span data-guide-id="dashboard-panic-title"><q-icon name="priority_high" color="negative" class="q-mr-xs" />{{ $tr('Панічні значення без дзвінка') }}</span>
+            <q-btn data-guide-id="dashboard-panic-log" flat dense size="sm" color="negative" :label="$tr('Журнал дзвінків')" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" />
           </div>
           <q-table
             :data="panicPending"
@@ -70,7 +70,7 @@
             hide-pagination
             :pagination="{ rowsPerPage: 8 }"
             :loading="loading"
-            no-data-label="Усі критичні результати опрацьовано"
+            :no-data-label="$tr('Усі критичні результати опрацьовано')"
           >
             <template v-slot:body-cell-value="props">
               <q-td :props="props"><span class="val-critical">{{ props.row.value | num }} {{ props.row.unit }}</span></q-td>
@@ -80,7 +80,7 @@
             </template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props">
-                <q-btn size="sm" dense color="negative" icon="call" label="Дзвінок" :to="{ name: 'lab-validation', query: { tab: 'panic', resultId: props.row.resultId } }" />
+                <q-btn size="sm" dense color="negative" icon="call" :label="$tr('Дзвінок')" :to="{ name: 'lab-validation', query: { tab: 'panic', resultId: props.row.resultId } }" />
               </q-td>
             </template>
           </q-table>
@@ -91,20 +91,20 @@
       <div class="col-12 col-md-6 col-lg-4">
         <div class="medlink-card">
           <div class="medlink-card__title">
-            <span data-guide-id="dashboard-lockout"><q-icon name="lock" color="purple-6" class="q-mr-xs" />Блокування ВКЯ (Lockout)</span>
-            <q-btn flat dense size="sm" color="primary" label="ВКЯ" :to="{ name: 'lab-qc', query: { tab: 'lockouts' } }" />
+            <span data-guide-id="dashboard-lockout"><q-icon name="lock" color="purple-6" class="q-mr-xs" />{{ $tr('Блокування ВКЯ (Lockout)') }}</span>
+            <q-btn flat dense size="sm" color="primary" :label="$tr('ВКЯ')" :to="{ name: 'lab-qc', query: { tab: 'lockouts' } }" />
           </div>
           <q-list v-if="lockouts.length" dense separator>
             <q-item v-for="l in lockouts" :key="l.id">
               <q-item-section avatar><q-icon name="lock" color="negative" /></q-item-section>
               <q-item-section>
                 <q-item-label>{{ analyzerName(l.analyzerId) }} <span v-if="l.testCode" class="text-grey-7">· {{ l.testCode }}</span></q-item-label>
-                <q-item-label caption>{{ l.reason }} · з {{ l.startedAt | datetime }}</q-item-label>
+                <q-item-label caption>{{ $tr('{0} · з {1}', [l.reason, _f('datetime')(l.startedAt)]) }}</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
           <loading-block v-else-if="!loaded" />
-          <empty-state v-else title="Активних блокувань немає" icon="lock_open" hint="Усі аналізатори в контролі" />
+          <empty-state v-else :title="$tr('Активних блокувань немає')" icon="lock_open" :hint="$tr('Усі аналізатори в контролі')" />
         </div>
       </div>
 
@@ -112,15 +112,15 @@
       <div class="col-12 col-md-6 col-lg-4">
         <div data-testid="dashDevicesCard" class="medlink-card">
           <div class="medlink-card__title">
-            <span><q-icon name="wifi" color="teal-6" class="q-mr-xs" />Шлюз аналізаторів</span>
-            <q-btn data-guide-id="dashboard-conn" flat dense size="sm" color="primary" label="Коннектори" :to="{ name: 'lab-analyzers' }" />
+            <span><q-icon name="wifi" color="teal-6" class="q-mr-xs" />{{ $tr('Шлюз аналізаторів') }}</span>
+            <q-btn data-guide-id="dashboard-conn" flat dense size="sm" color="primary" :label="$tr('Коннектори')" :to="{ name: 'lab-analyzers' }" />
           </div>
           <q-list v-if="connectors.length || analyzers.length" dense separator>
             <q-item v-for="c in connectors" :key="'c' + c.id">
               <q-item-section avatar><q-icon :name="c.status === 'ACTIVE' ? 'wifi' : 'wifi_off'" :color="c.status === 'ACTIVE' ? 'positive' : 'negative'" /></q-item-section>
               <q-item-section>
                 <q-item-label>{{ c.name }} <span class="text-grey-6">{{ c.hostName }}</span></q-item-label>
-                <q-item-label caption>Heartbeat: {{ c.lastHeartbeatAt | datetime }} · у буфері: {{ c.bufferedCount || 0 }}</q-item-label>
+                <q-item-label caption>{{ $tr('Heartbeat: {0} · у буфері: {1}', [_f('datetime')(c.lastHeartbeatAt), c.bufferedCount || 0]) }}</q-item-label>
               </q-item-section>
               <q-item-section side><status-chip :value="c.status" type="connector" dense /></q-item-section>
             </q-item>
@@ -128,15 +128,15 @@
               <q-item-section avatar><q-icon name="memory" :color="a.isOnline ? 'positive' : 'grey-5'" /></q-item-section>
               <q-item-section>
                 <q-item-label>{{ a.name }} <span class="text-grey-6">({{ a.code }})</span></q-item-label>
-                <q-item-label caption>Останнє повідомлення: {{ a.lastMessageAt | datetime }} <span v-if="a.lastError" class="text-negative">· {{ a.lastError }}</span></q-item-label>
+                <q-item-label caption>{{ $tr('Останнє повідомлення: {0}', [_f('datetime')(a.lastMessageAt)]) }} <span v-if="a.lastError" class="text-negative">· {{ a.lastError }}</span></q-item-label>
               </q-item-section>
               <q-item-section side>
-                <q-badge :color="a.isOnline ? 'positive' : 'grey-6'" :label="a.isOnline ? 'онлайн' : 'офлайн'" />
+                <q-badge :color="a.isOnline ? 'positive' : 'grey-6'" :label="a.isOnline ? $tr('онлайн') : $tr('офлайн')" />
               </q-item-section>
             </q-item>
           </q-list>
           <loading-block v-else-if="!loaded" />
-          <empty-state v-else title="Коннектори не налаштовані" icon="router" hint="Створіть інсталяцію коннектора та додайте аналізатори" />
+          <empty-state v-else :title="$tr('Коннектори не налаштовані')" icon="router" :hint="$tr('Створіть інсталяцію коннектора та додайте аналізатори')" />
         </div>
       </div>
 
@@ -144,14 +144,14 @@
       <div class="col-12 col-lg-4">
         <div data-testid="dashTatCard" class="medlink-card">
           <div class="medlink-card__title">
-            <span><q-icon name="timer" color="indigo-5" class="q-mr-xs" />TAT сьогодні</span>
-            <q-btn data-guide-id="dashboard-tat-btn" flat dense size="sm" color="primary" label="Аналітика" :to="{ name: 'lab-analytics-tat' }" />
+            <span><q-icon name="timer" color="indigo-5" class="q-mr-xs" />{{ $tr('TAT сьогодні') }}</span>
+            <q-btn data-guide-id="dashboard-tat-btn" flat dense size="sm" color="primary" :label="$tr('Аналітика')" :to="{ name: 'lab-analytics-tat' }" />
           </div>
           <div v-if="tat" class="q-pa-md">
             <div class="row q-col-gutter-sm q-mb-sm">
               <div class="col-6">
                 <div data-testid="dashTatMedian" data-guide-id="dashboard-tiles" class="kpi-tile kpi-tile--accent">
-                  <div class="kpi-tile__label">Медіана</div>
+                  <div class="kpi-tile__label">{{ $tr('Медіана') }}</div>
                   <div class="kpi-tile__value">{{ tat.medianMin | minutes }}</div>
                 </div>
               </div>
@@ -159,7 +159,7 @@
                 <div data-guide-id="dashboard-tiles" class="kpi-tile" :class="tat.slaViolations ? 'kpi-tile--negative' : 'kpi-tile--positive'">
                   <div class="kpi-tile__label">P90</div>
                   <div class="kpi-tile__value">{{ tat.p90Min | minutes }}</div>
-                  <div class="kpi-tile__hint">порушень SLA: {{ tat.slaViolations || 0 }}</div>
+                  <div class="kpi-tile__hint">{{ $tr('порушень SLA: {0}', [tat.slaViolations || 0]) }}</div>
                 </div>
               </div>
             </div>
@@ -171,7 +171,7 @@
             </div>
           </div>
           <loading-block v-else-if="!loaded" />
-          <empty-state v-else title="Даних TAT ще немає" icon="timer_off" />
+          <empty-state v-else :title="$tr('Даних TAT ще немає')" icon="timer_off" />
         </div>
       </div>
     </div>
@@ -179,6 +179,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import { mapState } from 'vuex';
 import apiMixin from '../../mixins/apiMixin';
 import { todayIso } from '../../utils/format';
@@ -193,17 +194,17 @@ function plural (n, forms) {
 }
 
 const STAGE_LABELS = {
-  order: 'Замовлення',
-  collected: 'Забір',
-  received: 'Прийом',
-  resulted: 'Результат',
-  verified: 'Верифікація',
-  released: 'Видача',
-  'order→collected': 'Замовлення → забір',
-  'collected→received': 'Забір → прийом',
-  'received→resulted': 'Прийом → результат',
-  'resulted→verified': 'Результат → верифікація',
-  'verified→released': 'Верифікація → видача'
+  order: _tr('Замовлення'),
+  collected: _tr('Забір'),
+  received: _tr('Прийом'),
+  resulted: _tr('Результат'),
+  verified: _tr('Верифікація'),
+  released: _tr('Видача'),
+  'order→collected': _tr('Замовлення → забір'),
+  'collected→received': _tr('Забір → прийом'),
+  'received→resulted': _tr('Прийом → результат'),
+  'resulted→verified': _tr('Результат → верифікація'),
+  'verified→released': _tr('Верифікація → видача')
 };
 
 export default {
@@ -218,15 +219,15 @@ export default {
       loaded: false,
       citoColumns: [
         { name: 'orderNumber', label: '№', field: 'orderNumber', align: 'left' },
-        { name: 'patient', label: 'Пацієнт', field: r => (r.patient && (r.patient.fullName || `${r.patient.lastName || ''} ${r.patient.firstName || ''}`)) || r.patientName || '—', align: 'left' },
-        { name: 'orderDatetime', label: 'Створено', field: 'orderDatetime', align: 'left' },
-        { name: 'status', label: 'Статус', field: 'status', align: 'center' }
+        { name: 'patient', label: _tr('Пацієнт'), field: r => (r.patient && (r.patient.fullName || `${r.patient.lastName || ''} ${r.patient.firstName || ''}`)) || r.patientName || '—', align: 'left' },
+        { name: 'orderDatetime', label: _tr('Створено'), field: 'orderDatetime', align: 'left' },
+        { name: 'status', label: _tr('Статус'), field: 'status', align: 'center' }
       ],
       panicColumns: [
-        { name: 'patientName', label: 'Пацієнт', field: 'patientName', align: 'left' },
-        { name: 'testCode', label: 'Тест', field: r => r.testName || r.testCode, align: 'left' },
-        { name: 'value', label: 'Значення', field: 'value', align: 'right' },
-        { name: 'flag', label: 'Прапорець', field: 'flag', align: 'center' },
+        { name: 'patientName', label: _tr('Пацієнт'), field: 'patientName', align: 'left' },
+        { name: 'testCode', label: _tr('Тест'), field: r => r.testName || r.testCode, align: 'left' },
+        { name: 'value', label: _tr('Значення'), field: 'value', align: 'right' },
+        { name: 'flag', label: _tr('Прапорець'), field: 'flag', align: 'center' },
         { name: 'actions', label: '', align: 'right' }
       ]
     };
@@ -237,19 +238,19 @@ export default {
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     subtitle () {
       const me = this.$store.getters['context/currentEmployee'];
-      return me ? `Працюю як: ${me.fullName || me.name}` : 'Операційний стан лабораторії за сьогодні';
+      return me ? _tr('Працюю як: {0}', [me.fullName || me.name]) : _tr('Операційний стан лабораторії за сьогодні');
     },
     tiles () {
       const s = this.summary || {};
       const tiles = [
-        { key: 'pending', label: 'Очікують', value: s.pending || 0, hint: 'тестів у роботі', cls: 'kpi-tile--accent', to: { name: 'lab-workstation' } },
-        { key: 'review', label: 'Очікує лікаря', value: s.needsReview || 0, hint: 'на верифікацію', cls: 'kpi-tile--warning', to: { name: 'lab-validation' } },
-        { key: 'panic', label: 'Паніка', value: s.panic || 0, hint: 'критичних без дзвінка', cls: 'kpi-tile--negative', to: { name: 'lab-validation', query: { tab: 'panic' } } },
-        { key: 'cito', label: 'CITO', value: s.cito || 0, hint: 'термінових замовлень', cls: 'kpi-tile--negative', to: { name: 'lab-orders', query: { cito: 'true' } } },
-        { key: 'auto', label: 'Автоверифіковано', value: s.autoVerifiedToday || 0, hint: 'сьогодні', cls: 'kpi-tile--positive', to: { name: 'lab-workstation', query: { status: 'AUTO_VERIFIED' } } },
-        { key: 'lock', label: 'Lockout ВКЯ', value: this.lockouts.length, hint: 'активних блокувань', cls: 'kpi-tile--warning', to: { name: 'lab-qc', query: { tab: 'lockouts' } } },
-        { key: 'dist', label: 'Направлення МІС до розподілу', value: s.distributionPending || 0, hint: 'направлень чекають розподілу', cls: 'kpi-tile--warning', to: { name: 'lab-incoming-referrals' } },
-        { key: 'noeq', label: 'Показники без приладу', value: s.noEquipment || 0, hint: plural(s.noEquipment || 0, ['показник не закріплено', 'показники не закріплено', 'показників не закріплено']), cls: 'kpi-tile--negative', to: { name: 'lab-work' } }
+        { key: 'pending', label: _tr('Очікують'), value: s.pending || 0, hint: _tr('тестів у роботі'), cls: 'kpi-tile--accent', to: { name: 'lab-workstation' } },
+        { key: 'review', label: _tr('Очікує лікаря'), value: s.needsReview || 0, hint: _tr('на верифікацію'), cls: 'kpi-tile--warning', to: { name: 'lab-validation' } },
+        { key: 'panic', label: _tr('Паніка'), value: s.panic || 0, hint: _tr('критичних без дзвінка'), cls: 'kpi-tile--negative', to: { name: 'lab-validation', query: { tab: 'panic' } } },
+        { key: 'cito', label: 'CITO', value: s.cito || 0, hint: _tr('термінових замовлень'), cls: 'kpi-tile--negative', to: { name: 'lab-orders', query: { cito: 'true' } } },
+        { key: 'auto', label: _tr('Автоверифіковано'), value: s.autoVerifiedToday || 0, hint: _tr('сьогодні'), cls: 'kpi-tile--positive', to: { name: 'lab-workstation', query: { status: 'AUTO_VERIFIED' } } },
+        { key: 'lock', label: _tr('Lockout ВКЯ'), value: this.lockouts.length, hint: _tr('активних блокувань'), cls: 'kpi-tile--warning', to: { name: 'lab-qc', query: { tab: 'lockouts' } } },
+        { key: 'dist', label: _tr('Направлення МІС до розподілу'), value: s.distributionPending || 0, hint: _tr('направлень чекають розподілу'), cls: 'kpi-tile--warning', to: { name: 'lab-incoming-referrals' } },
+        { key: 'noeq', label: _tr('Показники без приладу'), value: s.noEquipment || 0, hint: plural(s.noEquipment || 0, [_tr('показник не закріплено'), _tr('показники не закріплено'), _tr('показників не закріплено')]), cls: 'kpi-tile--negative', to: { name: 'lab-work' } }
       ];
       return this.canReadResults ? tiles : tiles.filter(t => !['pending', 'review', 'panic', 'auto'].includes(t.key));
     }
@@ -271,13 +272,13 @@ export default {
       if (results[1].status === 'fulfilled') this.panicPending = this.asList(results[1].value);
       if (results[2].status === 'fulfilled') this.tat = results[2].value;
       const failed = results.find(r => r.status === 'rejected');
-      if (failed && !this.apiOffline) this.apiError = failed.reason.userMessage || 'Частину даних не вдалося завантажити';
+      if (failed && !this.apiOffline) this.apiError = failed.reason.userMessage || _tr('Частину даних не вдалося завантажити');
       this.loading = false;
       this.loaded = true;
     },
     analyzerName (id) {
       const a = this.analyzers.find(x => x.id === id);
-      return a ? a.name : (id || 'Аналізатор');
+      return a ? a.name : (id || _tr('Аналізатор'));
     },
     stageLabel (name) { return STAGE_LABELS[name] || name; },
     stageWidth (s) {

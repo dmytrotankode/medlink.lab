@@ -7,7 +7,7 @@
   <div v-else class="row" data-testid="batchSigningWithFile">
     <div class="col-12">
       <input id="batchAddKeyFile" ref="inputFile" type="file" accept=".dat, .pfx, .cnt, .pk8, Key-6.dat, .jks, .zs2, .pck" class="hidden" data-testid="batchSigningKeyFile" @change="loadFileData" />
-      <q-input v-model="keyText" :disable="!!innerCertificateInfo" dense autogrow class="q-mb-xs-md" :rules="[val => !!val || 'Обов\'язкове поле']" label="Оберіть ключ *" @click="$refs.inputFile.click()">
+      <q-input v-model="keyText" :disable="!!innerCertificateInfo" dense autogrow class="q-mb-xs-md" :rules="[val => !!val || $tr('Обов\'язкове поле')]" :label="$tr('Оберіть ключ *')" @click="$refs.inputFile.click()">
         <template v-slot:append>
           <q-icon name="attach_file" class="text-grey-7 cursor-pointer" style="font-size: 24px" />
         </template>
@@ -15,20 +15,20 @@
     </div>
     <div class="col-12">
       <input id="batchAddCertFile" ref="inputCertFile" type="file" accept=".cer, .crt" multiple class="hidden" @change="loadCertFileData" />
-      <q-input v-model="certText" :disable="!!innerCertificateInfo" dense autogrow class="q-mb-xs-md" label="Сертифікати (*.cer) — для Key-6.dat, якщо не зчитується" @click="$refs.inputCertFile.click()">
+      <q-input v-model="certText" :disable="!!innerCertificateInfo" dense autogrow class="q-mb-xs-md" :label="$tr('Сертифікати (*.cer) — для Key-6.dat, якщо не зчитується')" @click="$refs.inputCertFile.click()">
         <template v-slot:append>
           <q-icon name="attach_file" class="text-grey-7 cursor-pointer" style="font-size: 24px" />
         </template>
       </q-input>
     </div>
     <div class="col-12">
-      <q-input ref="password" v-model="innerPassword" :disable="!!innerCertificateInfo" autocomplete="new-password" dense :type="isPasswordMask ? 'password' : 'text'" label="Пароль *" class="q-mb-xs-md" data-testid="batchSigningPassword">
+      <q-input ref="password" v-model="innerPassword" :disable="!!innerCertificateInfo" autocomplete="new-password" dense :type="isPasswordMask ? 'password' : 'text'" :label="$tr('Пароль *')" class="q-mb-xs-md" data-testid="batchSigningPassword">
         <template v-slot:prepend>
           <q-icon :name="isPasswordMask ? 'visibility_off' : 'visibility'" class="cursor-pointer" style="font-size: 22px" @click="isPasswordMask = !isPasswordMask" />
         </template>
         <template v-slot:after>
           <q-btn v-if="!innerCertificateInfo" :disabled="isPrivateKeyReadButtonDisabled" color="primary" outline :label="privateKeyReadButtonLabel" data-testid="batchSigningReadKey" @click="readPrivateKey" />
-          <q-btn v-else color="primary" outline label="Очистити" @click="clearCertificateInfo" />
+          <q-btn v-else color="primary" outline :label="$tr('Очистити')" @click="clearCertificateInfo" />
         </template>
       </q-input>
     </div>
@@ -40,6 +40,7 @@
 </template>
 
 <script>
+import { tr as _tr } from '@/i18n';
 import SigningCertificate from './SigningCertificate.vue';
 import SignDataControls from './SignDataControls.vue';
 import { fileSigningService } from '../../services/signing/file-signing-service';
@@ -63,7 +64,7 @@ export default {
   },
   computed: {
     isPrivateKeyReadButtonDisabled () { return this.isPrivateKeyReading || !this.innerPassword || !this.keyText; },
-    privateKeyReadButtonLabel () { return this.isPrivateKeyReading ? 'Зчитування...' : 'Зчитати'; },
+    privateKeyReadButtonLabel () { return this.isPrivateKeyReading ? _tr('Зчитування...') : _tr('Зчитати'); },
     canSign () { return !!this.innerCertificateInfo; }
   },
   mounted () { this.initializeTab(); },
@@ -74,7 +75,7 @@ export default {
       try {
         await fileSigningService().initialize();
       } catch (error) {
-        this.notify('negative', (error && error.message) || 'Помилка ініціалізації підпису');
+        this.notify('negative', (error && error.message) || _tr('Помилка ініціалізації підпису'));
       } finally {
         this.isSignInitializing = false;
       }
@@ -99,11 +100,11 @@ export default {
     },
     validateInputFields () {
       if (!this.keyFiles || this.keyFiles.length === 0) {
-        this.notify('negative', 'Необхідно обрати ключ');
+        this.notify('negative', _tr('Необхідно обрати ключ'));
         return false;
       }
       if (!this.innerPassword) {
-        this.notify('negative', 'Не вказано пароль доступу до особистого ключа');
+        this.notify('negative', _tr('Не вказано пароль доступу до особистого ключа'));
         return false;
       }
       return true;
