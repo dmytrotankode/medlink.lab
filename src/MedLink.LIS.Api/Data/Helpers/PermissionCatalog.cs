@@ -459,7 +459,13 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.SystemUpdateManage)] = "lab.system_update_manage",
         [nameof(ApplicationOperations.SupportManage)] = "lab.support_manage",
         [nameof(ApplicationOperations.LegacyMigrationManage)] = "lab.legacy_migration_manage",
-        [nameof(ApplicationOperations.FleetCheckRun)] = "lab.fleet_check_run"
+        [nameof(ApplicationOperations.FleetCheckRun)] = "lab.fleet_check_run",
+        [nameof(ApplicationOperations.ServiceResourceManage)] = "lab.service_resource_manage",
+        [nameof(ApplicationOperations.RouteManage)] = "lab.route_manage",
+        [nameof(ApplicationOperations.RouteControl)] = "lab.route_control",
+        [nameof(ApplicationOperations.RouteAnalyticsExport)] = "lab.route_analytics_export",
+        [nameof(ApplicationOperations.UtilizationRead)] = "lab.utilization_read",
+        [nameof(ApplicationOperations.UtilizationExport)] = "lab.utilization_export"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

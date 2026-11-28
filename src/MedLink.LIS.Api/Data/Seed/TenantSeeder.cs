@@ -52,6 +52,21 @@ public static class TenantSeeder
                 try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<PathologyDemoSeeder>().SeedAsync()); }
                 catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних патоморфології"); }
             }
+            // пакет 3.8: ресурси послуг і технологічні карти, аналіз зайнятості (власні маркери, ідемпотентно); розширений демо-набір
+            // додає десятки направлень і талонів, тому вимкнений за замовчуванням: Lab:DemoExtended=true
+            if (configuration.GetValue<bool?>("Lab:DemoExtended") ?? false)
+            {
+            using (var scope = services.CreateScope())
+            {
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoRouteSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних маршрутів і ресурсів"); }
+            }
+            using (var scope = services.CreateScope())
+            {
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoUtilizationSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних зайнятості ресурсів"); }
+            }
+            }
         }
         await SeedGuideAsync(services, tenantId);
     }

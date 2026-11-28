@@ -49,6 +49,10 @@ export const ROUTE_OPERATIONS = {
   'lab-admin-licensing': 'SystemUpdateManage',
   'lab-admin-terralab': 'LegacyMigrationManage',
   'lab-admin-fleet': 'FleetCheckRun',
+  // Маршрути й ресурси (пакет 3.8): перегляд без окремого права, тож сторінки видно тим, хто має хоч одну дію розділу
+  'lab-service-resources': 'ServiceResourceManage',
+  'lab-route-maps': ['RouteManage', 'RouteControl', 'RouteAnalyticsExport'],
+  'lab-utilization': 'UtilizationRead',
   'lab-analytics-tat': 'ReportsRead',
   'lab-analyzer-messages': 'ResultsRead',
   'lab-audit': 'ReportsRead',

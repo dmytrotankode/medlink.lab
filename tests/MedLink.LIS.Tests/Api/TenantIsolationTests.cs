@@ -130,6 +130,15 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/monitoring/status", "GET api/v1/lab/monitoring/alerts", "POST api/v1/lab/monitoring/alerts/{id}/ack", "POST api/v1/lab/monitoring/check",
         "GET api/v1/lab/fleet/template", "GET api/v1/lab/fleet/profiles", "GET api/v1/lab/fleet/checks", "GET api/v1/lab/fleet/checks/{id}", "GET api/v1/lab/fleet/checks/{id}/report.csv", "POST api/v1/lab/fleet/checks", "GET api/v1/lab/fleet/passport",
         "GET api/v1/lab/migration/terralab/catalog", "GET api/v1/lab/migration/terralab/reports", "GET api/v1/lab/migration/terralab/reports/{id}", "POST api/v1/lab/migration/terralab/runs",
+        // Маршрути й ресурси (пакет 3.8): ресурсна модель послуги, технологічні карти, контроль маршрутів, аналіз зайнятості ресурсів.
+        "GET api/v1/lab/service-resources", "GET api/v1/lab/service-resources/rates", "PUT api/v1/lab/service-resources/rates", "DELETE api/v1/lab/service-resources/rates/{id}",
+        "GET api/v1/lab/service-resources/{testCode}", "PUT api/v1/lab/service-resources/{testCode}", "GET api/v1/lab/service-resources/{testCode}/competency-check", "GET api/v1/lab/route-maps",
+        "GET api/v1/lab/route-maps/options", "GET api/v1/lab/route-maps/{id}", "POST api/v1/lab/route-maps", "PUT api/v1/lab/route-maps/{id}",
+        "DELETE api/v1/lab/route-maps/{id}", "GET api/v1/lab/route-exec/samples/{barcode}", "POST api/v1/lab/route-exec/samples/{barcode}/reactions", "GET api/v1/lab/route-control/monitor",
+        "POST api/v1/lab/route-control/run", "GET api/v1/lab/route-deviations", "PUT api/v1/lab/route-deviations/{id}/reason", "POST api/v1/lab/route-deviations/{id}/resolve",
+        "POST api/v1/lab/route-deviations/{id}/escalate", "GET api/v1/lab/route-analytics/bottlenecks", "GET api/v1/lab/route-analytics/compare", "GET api/v1/lab/route-analytics/what-if",
+        "GET api/v1/lab/route-analytics/events.csv", "GET api/v1/lab/utilization/equipment", "GET api/v1/lab/utilization/staff", "GET api/v1/lab/utilization/collection-points",
+        "GET api/v1/lab/utilization/forecast/reagents", "GET api/v1/lab/utilization/recommendations", "GET api/v1/lab/utilization/heatmap",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
         // Преаналітика-хвиля (пакет 3.5): пункти забору, PWA кур'єра, простій ЛІС, робочі штативи, офлайн-синхронізація, політика зберігання зразків; PWA-ресурси з кореня.
@@ -387,6 +396,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["checks/{id}"] = "SELECT id FROM lab_fleet_check WHERE tenant_id = @a",
         ["terralab/reports/{id}"] = "SELECT id FROM lab_migration_run WHERE tenant_id = @a",
         ["support-bots/{channel}/{tenantId}"] = "SELECT id::text FROM tn_tenant WHERE id = @a",
+        ["service-resources/rates/{id}"] = "SELECT id FROM lab_resource_rate WHERE tenant_id = @a",
+        ["service-resources/{testCode}"] = "SELECT test_code FROM lab_service_resource WHERE tenant_id = @a",
+        ["route-maps/{id}"] = "SELECT id FROM lab_route_map WHERE tenant_id = @a",
+        ["route-exec/samples/{barcode}"] = "SELECT barcode FROM lab_order_sample WHERE tenant_id = @a",
+        ["route-deviations/{id}"] = "SELECT id FROM lab_route_deviation WHERE tenant_id = @a",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
@@ -881,6 +895,16 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             if (!await db.SupportRequests.AnyAsync()) db.SupportRequests.Add(new LabSupportRequest { Number = "SUP-ISO-001", Subject = "Звернення ізоляції", Description = "Опис звернення ізоляції", AuthorId = DemoDataSeeder.Admin, ResponseDueAt = DateTime.UtcNow.AddDays(1) });
             if (!await db.MigrationRuns.AnyAsync()) db.MigrationRuns.Add(new LabMigrationRun { SourceSha256 = "iso" });
             if (!await db.FleetChecks.AnyAsync()) db.FleetChecks.Add(new LabFleetCheck { Name = "Звірка ізоляції" });
+            // Маршрути й ресурси (пакет 3.8): по одному об'єкту організації A для параметрів нових маршрутів
+            if (!await db.ResourceRates.AnyAsync()) db.ResourceRates.Add(new LabResourceRate { Kind = RateKinds.Position, Code = "ISO-POS", Name = "Посада ізоляції", HourlyRate = 100 });
+            if (!await db.ServiceResources.AnyAsync()) db.ServiceResources.Add(new LabServiceResource { TestCode = "GLU", Kind = ResourceKinds.Personnel, Stage = ResourceStages.Analysis, ResourceCode = "ISO-POS", Minutes = 5 });
+            if (!await db.RouteMaps.AnyAsync())
+            {
+                var route = new LabRouteMap { Code = "ISO-ROUTE", Name = "Маршрут ізоляції" };
+                db.RouteMaps.Add(route);
+                db.RouteSteps.Add(new LabRouteStep { RouteId = route.Id, Seq = 1, StageCode = "RECEIVED", Name = "Приймання" });
+                db.RouteDeviations.Add(new LabRouteDeviation { SampleId = orderTest.SampleId!, RouteId = route.Id, StageCode = "RECEIVED", Kind = RouteDeviationKinds.Overdue });
+            }
             await db.SaveChangesAsync();
         });
     }

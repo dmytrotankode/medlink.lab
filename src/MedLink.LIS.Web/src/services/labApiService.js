@@ -947,7 +947,34 @@ const labApi = {
   monitoringStatus: () => data(http.get('/monitoring/status')),
   monitoringAlerts: (open = false) => data(http.get('/monitoring/alerts', { params: { open } })),
   monitoringCheck: () => data(http.post('/monitoring/check')),
-  monitoringAck: id => data(http.post(`/monitoring/alerts/${id}/ack`))
+  monitoringAck: id => data(http.post(`/monitoring/alerts/${id}/ack`)),
+  // ---------- Ресурсна модель послуги (FR-RES), технологічні карти (FR-ROU), зайнятість ресурсів (FR-UTL); пакет 3.8 ----------
+  utilization: (section, params = {}) => data(http.get(`/utilization/${section}`, { params: clean(params) })),
+  utilizationUrl: (section, format, params = {}) => absoluteUrl(`/utilization/${section}?${new URLSearchParams(clean({ ...params, format })).toString()}`),
+  serviceResources: params => data(http.get('/service-resources', { params: clean(params) })),
+  serviceResourceRates: kind => data(http.get('/service-resources/rates', { params: clean({ kind }) })),
+  serviceResourceSaveRate: body => data(http.put('/service-resources/rates', body)),
+  serviceResourceDeleteRate: id => data(http.delete(`/service-resources/rates/${id}`)),
+  serviceResourceCard: testCode => data(http.get(`/service-resources/${encodeURIComponent(testCode)}`)),
+  serviceResourceSave: (testCode, list) => data(http.put(`/service-resources/${encodeURIComponent(testCode)}`, list)),
+  serviceResourceCompetency: (testCode, employeeId) => data(http.get(`/service-resources/${encodeURIComponent(testCode)}/competency-check`, { params: clean({ employeeId }) })),
+  routeMaps: () => data(http.get('/route-maps')),
+  routeMapOptions: () => data(http.get('/route-maps/options')),
+  routeMap: id => data(http.get(`/route-maps/${id}`)),
+  routeMapSave: (id, body) => data(id ? http.put(`/route-maps/${id}`, body) : http.post('/route-maps', body)),
+  routeMapDelete: id => data(http.delete(`/route-maps/${id}`)),
+  routeExecution: barcode => data(http.get(`/route-exec/samples/${encodeURIComponent(barcode)}`)),
+  routeReaction: (barcode, body) => data(http.post(`/route-exec/samples/${encodeURIComponent(barcode)}/reactions`, body)),
+  routeMonitor: params => data(http.get('/route-control/monitor', { params: clean(params) })),
+  routeRun: () => data(http.post('/route-control/run', {})),
+  routeDeviations: params => data(http.get('/route-deviations', { params: clean(params) })),
+  routeDeviationReason: (id, reason) => data(http.put(`/route-deviations/${id}/reason`, { reason })),
+  routeDeviationResolve: (id, note) => data(http.post(`/route-deviations/${id}/resolve`, { note })),
+  routeDeviationEscalate: id => data(http.post(`/route-deviations/${id}/escalate`, {})),
+  routeBottlenecks: params => data(http.get('/route-analytics/bottlenecks', { params: clean(params) })),
+  routeCompare: params => data(http.get('/route-analytics/compare', { params: clean(params) })),
+  routeWhatIf: params => data(http.get('/route-analytics/what-if', { params: clean(params) })),
+  routeEventsUrl: params => absoluteUrl(`/route-analytics/events.csv?${new URLSearchParams(clean(params) || {}).toString()}`)
 };
 
 export default labApi;

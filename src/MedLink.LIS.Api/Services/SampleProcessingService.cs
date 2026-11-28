@@ -38,10 +38,11 @@ public sealed class SampleProcessingService
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
     private readonly SampleService _samples;
+    private readonly RouteControlService _route;
 
-    public SampleProcessingService(LisDbContext db, IAuditService audit, ICurrentEmployee current, SampleService samples)
+    public SampleProcessingService(LisDbContext db, IAuditService audit, ICurrentEmployee current, SampleService samples, RouteControlService route)
     {
-        _db = db; _audit = audit; _current = current; _samples = samples;
+        _db = db; _audit = audit; _current = current; _samples = samples; _route = route;
     }
 
     public static string ChildBarcode(string parentBarcode, string derivationType, int index, string? stainCode) => derivationType switch
@@ -215,6 +216,9 @@ public sealed class SampleProcessingService
         else if (code is "ARCHIVED") sample.Status = SampleStatuses.Stored;
         else if (sample.Status == SampleStatuses.Received && newIdx > 0) sample.Status = SampleStatuses.Processing;
         _audit.Log("STAGE", "lab_sample_stage_event", ev.Id, new { stage = before }, new { sample.Barcode, code, req.Note, req.Temperature, req.InstrumentId, retainUntil });
+        // FR-ROU: контроль за технологічною картою (пропуски, порядок, прилад, допуск, прострочення попереднього етапу); фіксацію етапу не блокує
+        var deviationReason = req.Data != null && req.Data.TryGetValue("deviationReason", out var dr) ? dr?.ToString() : null;
+        await _route.OnStageRecordedAsync(sample, ev, deviationReason);
         await _db.SaveChangesAsync();
         return new { sampleId = sample.Id, sample.Barcode, template = template.Code, currentStage = sample.CurrentStage, sampleStatus = sample.Status, eventId = ev.Id, at = ev.At, retainUntil,
             nextStages = stages.Skip(newIdx + 1).Where(s => stages[newIdx].AllowedNext.Count == 0 || stages[newIdx].AllowedNext.Contains(s.Code)).Select(s => new { s.Code, s.Name, s.IsRequired }) };

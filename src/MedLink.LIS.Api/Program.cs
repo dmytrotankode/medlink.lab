@@ -170,6 +170,14 @@ builder.Services.AddScoped<OfflineSyncService>(); // офлайн-синхрон
 builder.Services.AddScoped<RetentionService>(); // політика зберігання зразків, «до утилізації», акти утилізації, FR-GAP-050
 builder.Services.AddScoped<DictionaryToolsService>(); // кошик, експорт таблиць, нумератори й кольори статусів (FR-TND-003/007/013)
 builder.Services.AddScoped<FirstRunService>(); // майстер першого запуску (FR-ADM-007)
+builder.Services.AddScoped<ServiceResourceService>(); // ресурсна модель послуги: персонал, обладнання, приміщення, ставки (FR-RES)
+builder.Services.AddScoped<RouteService>(); // технологічні карти — маршрути виконання (FR-ROU)
+builder.Services.AddScoped<RouteControlService>();
+builder.Services.AddScoped<RouteAnalyticsService>();
+builder.Services.AddScoped<UtilizationService>(); // аналіз зайнятості обладнання, персоналу, пунктів забору (FR-UTL)
+builder.Services.AddScoped<DemoRouteSeeder>();
+builder.Services.AddScoped<DemoUtilizationSeeder>();
+builder.Services.AddHostedService<RouteEscalationWorker>(); // ескалація прострочених етапів маршрутів по організаціях (FR-ROU-007)
 builder.Services.AddScoped<ConnectorService>();
 MedLink.LIS.Api.Services.Platform.PlatformRegistration.AddPlatformServices(builder.Services); // пакет 3.10 «Платформа»: моніторинг, обслуговування БД, оновлення, підтримка, звірка парку, міграція з TerraLab
 builder.Services.AddScoped<ConnectorApiKeyFilter>();

@@ -1,0 +1,971 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "w4route",
+      "caption": "Ресурси послуг і технологічні карти",
+      "icon": "alt_route",
+      "sortOrder": 80
+    },
+    {
+      "code": "ut-utilization",
+      "caption": "Зайнятість ресурсів",
+      "icon": "grid_on",
+      "sortOrder": 81
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.w4.resources",
+      "folderCode": "w4route",
+      "caption": "Ресурси послуги: ставки, персонал, обладнання, собівартість",
+      "description": "Ставки години посад, приладів і приміщень; ресурси показника (хвилини на етапах); матеріали беруться з норм витрат складу; перевірка допусків персоналу.",
+      "icon": "people",
+      "startRoute": "/laboratory/service-resources",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "ресурси",
+        "собівартість",
+        "ставка",
+        "допуск"
+      ],
+      "estMinutes": 5,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Вкладки",
+          "body": "Вкладка «Послуги» містить показники з підсумком вартості ресурсів, «Ставки» — ставки за годину.",
+          "route": "/laboratory/service-resources",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладки. Вкладка «Послуги» містить показники з підсумком вартості ресурсів, «Ставки» — ставки за годину.",
+          "anchor": {
+            "code": "lab.x.w4.res-tabs",
+            "caption": "Вкладки ресурсів",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"res-tabs\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Вкладки ресурсів"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Ставки",
+          "body": "Відкрийте вкладку «Ставки»: тут задаються ставки посад, приладів і приміщень.",
+          "route": "/laboratory/service-resources",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Ставки. Відкрийте вкладку «Ставки»: тут задаються ставки посад, приладів і приміщень.",
+          "anchor": {
+            "code": "lab.x.w4.res-tab-rates",
+            "caption": "Вкладка Ставки",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"res-tab-rates\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Вкладка Ставки"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Нова ставка",
+          "body": "Додайте ставку: вид, код (посада, тип приладу), назва й сума за годину.",
+          "route": "/laboratory/service-resources",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Нова ставка. Додайте ставку: вид, код (посада, тип приладу), назва й сума за годину.",
+          "anchor": {
+            "code": "lab.x.w4.res-rate-add",
+            "caption": "Кнопка Нова ставка",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"res-rate-add\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Кнопка Нова ставка"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "click",
+          "title": "Послуги",
+          "body": "Поверніться до вкладки «Послуги» і відкрийте показник, щоб задати ресурси.",
+          "route": "/laboratory/service-resources",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Послуги. Поверніться до вкладки «Послуги» і відкрийте показник, щоб задати ресурси.",
+          "anchor": {
+            "code": "lab.x.w4.res-tab-services",
+            "caption": "Вкладка Послуги",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"res-tab-services\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Вкладка Послуги"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Список показників",
+          "body": "Клацніть рядок показника: відкриється картка з персоналом, обладнанням, приміщеннями, матеріалами й собівартістю.",
+          "route": "/laboratory/service-resources",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Список показників. Клацніть рядок показника: відкриється картка з персоналом, обладнанням, приміщеннями, матеріалами й собівартістю.",
+          "anchor": {
+            "code": "lab.x.w4.res-services-table",
+            "caption": "Таблиця показників",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"res-services-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Таблиця показників"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.w4.routes",
+      "folderCode": "w4route",
+      "caption": "Технологічна карта: етапи, контроль прострочень, аналіз",
+      "description": "Маршрут виконання з нормами часу, допусками, чек-листом і реакціями; контроль прострочених етапів у реальному часі, відхилення й ескалація; аналіз вузьких місць, сценарій «що буде, якщо», журнал подій у CSV.",
+      "icon": "alt_route",
+      "startRoute": "/laboratory/route-maps",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "маршрут",
+        "етапи",
+        "відхилення",
+        "вузькі місця"
+      ],
+      "estMinutes": 6,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Вкладки",
+          "body": "Карти, контроль, проба й аналіз — чотири вкладки екрана.",
+          "route": "/laboratory/route-maps",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладки. Карти, контроль, проба й аналіз — чотири вкладки екрана.",
+          "anchor": {
+            "code": "lab.x.w4.rt-tabs",
+            "caption": "Вкладки технологічних карт",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"rt-tabs\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Вкладки технологічних карт"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "click",
+          "title": "Список карт",
+          "body": "Клацніть карту, щоб побачити її етапи, норми часу, допуски й реакції.",
+          "route": "/laboratory/route-maps",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Список карт. Клацніть карту, щоб побачити її етапи, норми часу, допуски й реакції.",
+          "anchor": {
+            "code": "lab.x.w4.rt-maps-table",
+            "caption": "Таблиця карт",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"rt-maps-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Таблиця карт"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "click",
+          "title": "Контроль",
+          "body": "Вкладка «Контроль» показує прострочені етапи та порушення маршруту.",
+          "route": "/laboratory/route-maps",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Контроль. Вкладка «Контроль» показує прострочені етапи та порушення маршруту.",
+          "anchor": {
+            "code": "lab.x.w4.rt-tab-control",
+            "caption": "Вкладка Контроль",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"rt-tab-control\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Вкладка Контроль"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Прострочені етапи",
+          "body": "Етап прострочено, коли тривалість перевищила норму, очікування й допуск; ескалація йде автоматично.",
+          "route": "/laboratory/route-maps",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Прострочені етапи. Етап прострочено, коли тривалість перевищила норму, очікування й допуск; ескалація йде автоматично.",
+          "anchor": {
+            "code": "lab.x.w4.rt-monitor-table",
+            "caption": "Таблиця прострочень",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"rt-monitor-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Таблиця прострочень"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Проба»",
+          "body": "Введіть штрихкод проби, щоб побачити виконання її маршруту.",
+          "route": "/laboratory/route-maps",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладка «Проба». Введіть штрихкод проби, щоб побачити виконання її маршруту.",
+          "anchor": {
+            "code": "lab.x.w4.rt-tab-sample",
+            "caption": "Вкладка Проба",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"rt-tab-sample\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Вкладка Проба"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        },
+        {
+          "stepType": "click",
+          "title": "Вкладка «Аналіз»",
+          "body": "Вузькі місця, порівняння маршрутів, сценарій «що буде, якщо» та експорт журналу подій.",
+          "route": "/laboratory/route-maps",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Вкладка «Аналіз». Вузькі місця, порівняння маршрутів, сценарій «що буде, якщо» та експорт журналу подій.",
+          "anchor": {
+            "code": "lab.x.w4.rt-tab-analysis",
+            "caption": "Вкладка Аналіз",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-guide-id=\"rt-tab-analysis\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "label": "Вкладка Аналіз"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 60
+        }
+      ]
+    },
+    {
+      "code": "lab.ut.overview",
+      "folderCode": "ut-utilization",
+      "caption": "Оцінити завантаженість приладів і знайти простої",
+      "description": "Відкрийте «Зайнятість ресурсів», оберіть період і прочитайте завантаженість приладів: показники на годину, години роботи, простої, ТО й блокування за ВКЯ.",
+      "icon": "precision_manufacturing",
+      "startRoute": "/laboratory/utilization",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "зайнятість",
+        "обладнання",
+        "завантаженість",
+        "простій"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Зведені показники",
+          "body": "Плитки зверху показують середню завантаженість і доступність приладів, дії персоналу, проби пунктів забору, реагенти та кількість рекомендацій за період.",
+          "transcript": "Зведені показники. Плитки зверху показують середню завантаженість і доступність приладів, дії персоналу, проби пунктів забору, реагенти та кількість рекомендацій за період.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.kpi",
+            "caption": "Зведені плитки",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-kpi\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Вкладка «Обладнання»",
+          "body": "Розділ відкрито за замовчуванням: кожен прилад — окремий рядок.",
+          "transcript": "Вкладка «Обладнання». Розділ відкрито за замовчуванням: кожен прилад — окремий рядок.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.eq-tab",
+            "caption": "Вкладка «Обладнання»",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-tab-equipment\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Таблиця приладів",
+          "body": "Завантаженість — частка від потужності приладу в робочі години. Червоний колір — вище верхньої межі, сірий — нижче нижньої. «Доступність» знижують простої, ТО та блокування за ВКЯ (наведіть вказівник, щоб побачити розкладку).",
+          "transcript": "Таблиця приладів. Завантаженість — частка від потужності приладу в робочі години. Червоний колір — вище верхньої межі, сірий — нижче нижньої. «Доступність» знижують простої, ТО та блокування за ВКЯ (наведіть вказівник, щоб побачити розкладку).",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.eq-table",
+            "caption": "Таблиця приладів",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-equipment-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-equipment\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Експорт",
+          "body": "Кнопка «Експорт» вивантажує поточний розділ у CSV або XLSX — так само, як звіти лабораторії.",
+          "transcript": "Експорт. Кнопка «Експорт» вивантажує поточний розділ у CSV або XLSX — так само, як звіти лабораторії.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.export",
+            "caption": "Кнопка «Експорт»",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-export\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.ut.params",
+      "folderCode": "ut-utilization",
+      "caption": "Налаштувати період і параметри аналізу",
+      "description": "Змініть період, робочі години, потужність приладу, норму хвилин на дію та межі змін: усі розділи перераховуються разом.",
+      "icon": "tune",
+      "startRoute": "/laboratory/utilization",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "зайнятість",
+        "параметри",
+        "період"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Початок періоду",
+          "body": "Вкажіть дату «З». Типово — останні 14 діб; максимальний період — 92 доби.",
+          "transcript": "Початок періоду. Вкажіть дату «З». Типово — останні 14 діб; максимальний період — 92 доби.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.from",
+            "caption": "Поле «З»",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-from\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Кінець періоду",
+          "body": "Дата «По» входить у розрахунок повністю — весь день.",
+          "transcript": "Кінець періоду. Дата «По» входить у розрахунок повністю — весь день.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.to",
+            "caption": "Поле «По»",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-to\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Параметри аналізу",
+          "body": "Відкрийте «Параметри»: робочі години, потужність приладу (показників на годину), норма хвилин на дію, тривалість змін, пороги «низького» й «високого» завантаження, вікно темпу реагентів.",
+          "transcript": "Параметри аналізу. Відкрийте «Параметри»: робочі години, потужність приладу (показників на годину), норма хвилин на дію, тривалість змін, пороги «низького» й «високого» завантаження, вікно темпу реагентів.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.params-toggle",
+            "caption": "Кнопка «Параметри»",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-params-toggle\"]",
+                "weight": 100
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Поля параметрів",
+          "body": "Після зміни значення розділи оновлюються. «Типові значення» повертає стандартні налаштування.",
+          "transcript": "Поля параметрів. Після зміни значення розділи оновлюються. «Типові значення» повертає стандартні налаштування.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.params",
+            "caption": "Поля параметрів",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-params\"]",
+                "weight": 100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.ut.staff-points",
+      "folderCode": "ut-utilization",
+      "caption": "Переглянути навантаження персоналу, пунктів забору й реагенти",
+      "description": "Порівняйте зміни за завантаженістю, подивіться піки пунктів забору та електронної черги й прогноз закінчення реагентів.",
+      "icon": "groups",
+      "startRoute": "/laboratory/utilization",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "зайнятість",
+        "персонал",
+        "пункти забору",
+        "реагенти"
+      ],
+      "estMinutes": 5,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Зміни",
+          "body": "Для кожної зміни — відсоток зайнятості: оціночні хвилини (кількість дій × норма) відносно тривалості зміни всіх, хто в ній працював.",
+          "transcript": "Зміни. Для кожної зміни — відсоток зайнятості: оціночні хвилини (кількість дій × норма) відносно тривалості зміни всіх, хто в ній працював.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.staff-shifts",
+            "caption": "Плитки змін",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-staff-shifts\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-staff\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Співробітники",
+          "body": "Таблиця показує дії, оціночні хвилини, робочі дні, зайнятість і пікову годину кожного співробітника; у підказці — розбивка за видами дій.",
+          "transcript": "Співробітники. Таблиця показує дії, оціночні хвилини, робочі дні, зайнятість і пікову годину кожного співробітника; у підказці — розбивка за видами дій.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.staff-table",
+            "caption": "Таблиця співробітників",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-staff-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-staff\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Пункти забору",
+          "body": "Скільки проб зібрано на кожному пункті, у яку годину пік, скільки забраковано й скільки часу проби йшли до лабораторії.",
+          "transcript": "Пункти забору. Скільки проб зібрано на кожному пункті, у яку годину пік, скільки забраковано й скільки часу проби йшли до лабораторії.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.points-table",
+            "caption": "Таблиця пунктів забору",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-points-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-points\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Електронна черга",
+          "body": "Стовпчик — талони за годину, червона частина — порушення нормативу очікування (SLA).",
+          "transcript": "Електронна черга. Стовпчик — талони за годину, червона частина — порушення нормативу очікування (SLA).",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.queue-chart",
+            "caption": "Діаграма черги",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-queue-chart\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-points\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Прогноз реагентів",
+          "body": "Темп витрати за вікно, залишок лотів, дата вичерпання й рекомендована заявка на горизонт прогнозу; критичні лоти — зверху.",
+          "transcript": "Прогноз реагентів. Темп витрати за вікно, залишок лотів, дата вичерпання й рекомендована заявка на горизонт прогнозу; критичні лоти — зверху.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.reagents",
+            "caption": "Таблиця реагентів",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-reagent-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-reagents\"]",
+                "weight": 50
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "lab.ut.heatmap-recommendations",
+      "folderCode": "ut-utilization",
+      "caption": "Прочитати теплову карту й рекомендації щодо розкладу",
+      "description": "Теплова карта «година × ресурс» показує піки й простої; рекомендації підказують, де посилити зміну й куди перенести ТО.",
+      "icon": "grid_on",
+      "startRoute": "/laboratory/utilization",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR"
+      ],
+      "tags": [
+        "зайнятість",
+        "теплова карта",
+        "рекомендації",
+        "ТО"
+      ],
+      "estMinutes": 4,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Вид теплової карти",
+          "body": "Оберіть ресурс: прилади, персонал, пункти забору або черга.",
+          "transcript": "Вид теплової карти. Оберіть ресурс: прилади, персонал, пункти забору або черга.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.heat-kind",
+            "caption": "Перемикач виду карти",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-heat-kind\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-heatmap\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Теплова карта",
+          "body": "Рядок — ресурс, стовпчик — година доби (за Києвом). Чим темніший колір, тим більше подій; оранжева риска — пікова година, сірі години — поза робочим днем.",
+          "transcript": "Теплова карта. Рядок — ресурс, стовпчик — година доби (за Києвом). Чим темніший колір, тим більше подій; оранжева риска — пікова година, сірі години — поза робочим днем.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.heatmap",
+            "caption": "Теплова карта",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-heatmap\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-heatmap\"]",
+                "weight": 50
+              }
+            ]
+          }
+        },
+        {
+          "stepType": "info",
+          "title": "Рекомендації",
+          "body": "Прості правила: пікові години, простої, ТО у пікові години, блокування за ВКЯ, перевантажені зміни, порушення SLA черги, реагенти, що закінчуються. Спершу — критичні.",
+          "transcript": "Рекомендації. Прості правила: пікові години, простої, ТО у пікові години, блокування за ВКЯ, перевантажені зміни, порушення SLA черги, реагенти, що закінчуються. Спершу — критичні.",
+          "route": "/laboratory/utilization",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.ut.recs",
+            "caption": "Список рекомендацій",
+            "routePattern": "/laboratory/utilization",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"util-recs\"]",
+                "weight": 100
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"util-tab-recs\"]",
+                "weight": 50
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
