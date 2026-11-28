@@ -45,6 +45,25 @@
     b.onclick = onClick;
     return b;
   }
+  // Швидкий вибір ролі: перший співробітник з кожною роллю (порядок — за зростанням повноважень).
+  var quickRoles = ['LAB_TECHNICIAN', 'LAB_DOCTOR', 'LAB_ADMIN'];
+  function quickPick (users) {
+    var box = document.getElementById('quick');
+    box.textContent = '';
+    quickRoles.forEach(function (code) {
+      var u = users.filter(function (x) { return (x.roles || []).indexOf(code) >= 0; })[0];
+      if (!u) return;
+      var b = document.createElement('button');
+      b.setAttribute('data-testid', 'stand-role-' + code);
+      var t = document.createElement('span');
+      t.textContent = roles[code];
+      var sm = document.createElement('small');
+      sm.textContent = u.name + (u.tenant ? ' · ' + u.tenant : '');
+      b.appendChild(t); b.appendChild(sm);
+      b.onclick = function () { login(u.employeeId); };
+      box.appendChild(b);
+    });
+  }
   function login (employeeId) {
     fail('');
     fetch(base + 'api/stand/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ employeeId: employeeId }) })
@@ -73,6 +92,7 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (users) {
         var list = document.getElementById('list');
+        quickPick(users);
         list.textContent = '';
         users.forEach(function (u) {
           var badges = (u.roles || []).map(function (code) { return roles[code] || code; });

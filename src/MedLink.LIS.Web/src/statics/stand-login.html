@@ -18,7 +18,13 @@
   .roles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: 10px; }
   .role { font-size: 12px; color: #1d4e89; background: #e8f0fa; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
   .err { color: #b91c1c; font-size: 13px; }
-  [hidden] { display: none !important; }
+  .variant { border: 1px solid #e5e7eb; border-radius: 8px; padding: 4px 16px 12px; margin: 14px 0; }
+  .badge { font-size: 11px; font-weight: 500; color: #92400e; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 10px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
+  .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin: 8px 0; }
+  .quick button { margin: 0; flex-direction: column; align-items: flex-start; }
+  .quick small { color: #6b7280; font-size: 12px; margin-top: 2px; }
+  details summary { cursor: pointer; font-size: 13px; color: #1d4e89; margin: 8px 0; }
+  code { background: #f3f4f6; padding: 0 4px; border-radius: 3px; }  [hidden] { display: none !important; }
   @media (max-width: 640px) { .card { margin: 16px; padding: 18px; } button { flex-direction: column; align-items: flex-start; } .roles { margin: 6px 0 0; justify-content: flex-start; } }
 </style>
 <script src="../api/auth/config.js"></script>
@@ -26,18 +32,22 @@
 <body>
 <div class="card">
   <h1>MedLink LIS</h1>
-  <section id="medlink" hidden>
-    <h2>Вхід через MedLink</h2>
-    <p class="note">Обліковий запис сервера ідентифікації MedLink.</p>
-    <button class="primary" id="medlink-login" data-testid="login-medlink">Увійти через MedLink</button>
+  <p class="note">Оберіть спосіб входу.</p>
+  <section id="stub" class="variant" hidden data-testid="login-variant-direct">
+    <h2>Вхід для аналітика (без identity) <span class="badge" data-testid="test-mode-badge">тестовий режим</span></h2>
+    <p class="note">Прямий вхід без зовнішньої ідентифікації: оберіть роль одним кліком. Паролі не потрібні й не зберігаються. Доступно лише на стенді, де сервер увімкнув <code>Stand:LoginEnabled</code>; на продуктиві цього варіанта немає.</p>
+    <div id="quick" class="quick"></div>
+    <details>
+      <summary>Усі співробітники</summary>
+      <div id="list">Завантаження…</div>
+    </details>
   </section>
-  <section id="stub" hidden>
-    <h2>Тестовий вхід стенду</h2>
-    <p class="note">Лише для стенду розробки (Stand:LoginEnabled=true): токен видає сервер лабораторії так само, як сервер ідентифікації, далі працює звичайний вибір профілю.</p>
-    <div id="list">Завантаження…</div>
+  <section id="medlink" class="variant" hidden data-testid="login-variant-identity">
+    <h2>Вхід через identity (тест)</h2>
+    <p class="note">Сервер ідентифікації MedLink (клієнт LabFront, код авторизації + PKCE). Потрібен обліковий запис identity.</p>
+    <button class="primary" id="medlink-login" data-testid="login-medlink">Увійти через identity</button>
   </section>
   <p class="err" id="err"></p>
-</div>
-<script src="stand-login.js"></script>
+</div><script src="stand-login.js"></script>
 </body>
 </html>
