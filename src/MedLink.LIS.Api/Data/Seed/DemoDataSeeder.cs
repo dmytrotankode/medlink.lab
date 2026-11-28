@@ -31,7 +31,10 @@ public sealed class DemoDataSeeder
         GlobalAdminEmployee = "0e000000-0000-0000-0000-0000000000aa", GlobalAdminPerson = "0a000000-0000-0000-0000-0000000000aa",
         GlobalAdminIdentityUserId = "a6accf55-44db-4816-b0e7-53b6c2ab9d3b",
         Nurse = "0e000000-0000-0000-0000-000000000004", Courier = "0e000000-0000-0000-0000-000000000005", Registrar = "0e000000-0000-0000-0000-000000000006",
-        Pathologist = "0e000000-0000-0000-0000-00000000000d", Histotechnician = "0e000000-0000-0000-0000-00000000000e";
+        Pathologist = "0e000000-0000-0000-0000-00000000000d", Histotechnician = "0e000000-0000-0000-0000-00000000000e",
+        // Окремі співробітники для ролей, яких раніше не було в демо (по одному на кожну з 12 ролей). Courier (…05) — це LOGISTICS_MAN; справжній кур'єр — CourierMan.
+        SeniorNurse = "0e000000-0000-0000-0000-00000000000f", CourierMan = "0e000000-0000-0000-0000-000000000010",
+        PathologyRegistrar = "0e000000-0000-0000-0000-000000000011", Financier = "0e000000-0000-0000-0000-000000000012";
     public const string DeptCode = "LAB-MAIN", CollectionPointCode = "CP-1";
     public const string SysmexCode = "SYSMEX-XN-1", MindrayCode = "MINDRAY_BS240";
     private static string Pat(int n) => $"0b000000-0000-0000-0000-00000000000{n}";
