@@ -56,7 +56,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "меню",
@@ -469,7 +471,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "результати",
@@ -728,7 +731,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "BACTERIOLOGIST"
       ],
       "tags": [
         "верифікація",
@@ -935,7 +940,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "BACTERIOLOGIST"
       ],
       "tags": [
         "критичні значення",
@@ -1131,7 +1138,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD"
       ],
       "tags": [
         "МІС",
@@ -1273,7 +1281,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "requiredModule": "qc",
       "tags": [
@@ -1491,7 +1501,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "направлення",
@@ -1694,7 +1705,9 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "штрихкод",

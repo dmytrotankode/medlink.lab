@@ -25,7 +25,10 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "звіт",
@@ -184,7 +187,10 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "звіт",
@@ -325,7 +331,10 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "звіт",

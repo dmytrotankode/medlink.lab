@@ -141,7 +141,8 @@
       "startRoute": "/laboratory/orders",
       "requiredRoles": [
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "прилад",
@@ -334,7 +335,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "бланк",
@@ -489,7 +491,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "requiredModule": "biobank",
       "tags": [
@@ -625,7 +628,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "ліміт",

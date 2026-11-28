@@ -89,7 +89,9 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "дашборд",
@@ -390,7 +392,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "дашборд",
@@ -525,7 +529,9 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "дашборд",
@@ -657,7 +663,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "дашборд",
@@ -773,7 +781,9 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "дашборд",
@@ -897,7 +907,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "направлення",
@@ -1243,7 +1254,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "направлення",
@@ -1488,7 +1500,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "направлення",
@@ -1702,7 +1715,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "направлення",
@@ -1909,7 +1923,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "пацієнт",
@@ -2158,7 +2173,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "направлення",
@@ -2288,7 +2304,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "платник",
@@ -2492,7 +2509,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "пробірки",
@@ -2655,7 +2673,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "матриця",
@@ -2785,7 +2804,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "пошук",
@@ -3035,7 +3055,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "грід",
@@ -3228,7 +3249,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "етикетки",
@@ -3404,7 +3426,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "відстеження",
@@ -3641,7 +3664,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "картка",
@@ -3835,7 +3859,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "замовлення",
@@ -4112,7 +4137,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "скасування",
@@ -4297,7 +4323,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "картка",
@@ -4529,7 +4556,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "бланк",
@@ -4675,7 +4703,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "етикетки",
@@ -4817,7 +4846,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "журнал",
@@ -4983,7 +5013,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "журнал",
@@ -5195,7 +5226,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD"
       ],
       "tags": [
         "вхідні",
@@ -5458,7 +5490,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD"
       ],
       "tags": [
         "вхідні",
@@ -5653,7 +5686,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD"
       ],
       "tags": [
         "вхідні",
@@ -5805,7 +5839,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD"
       ],
       "tags": [
         "вхідні",
@@ -6205,7 +6240,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD"
       ],
       "tags": [
         "вхідні",
@@ -6343,7 +6379,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "матриця",
@@ -6605,7 +6642,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "матриця",
@@ -6769,7 +6807,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "матриця",
@@ -8220,7 +8259,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "приймання",
@@ -8467,7 +8507,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "бракераж",
@@ -9663,7 +9704,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -9901,7 +9943,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -10110,7 +10153,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -10414,7 +10458,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -10602,7 +10647,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -10742,7 +10788,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "send-out",
@@ -11145,7 +11192,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "send-out",
@@ -11283,7 +11331,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "send-out",
@@ -11524,7 +11573,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "send-out",
@@ -11782,7 +11832,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "send-out",
@@ -11950,7 +12001,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "send-out",
@@ -12097,7 +12149,8 @@
         "LAB_TECHNICIAN",
         "REGISTRAR",
         "COURIER",
-        "LOGISTICS_MAN"
+        "LOGISTICS_MAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "send-out",
@@ -12798,7 +12851,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "підрозділи",
@@ -13149,7 +13203,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "підрозділи"
@@ -13307,7 +13362,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "журнал",

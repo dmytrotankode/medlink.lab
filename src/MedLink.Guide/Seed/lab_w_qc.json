@@ -24,7 +24,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "Sigma",
@@ -202,7 +204,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "невизначеність",
@@ -340,7 +344,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "EWMA",
@@ -477,7 +483,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "ЗОЯ",
@@ -703,7 +711,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "зіставність",

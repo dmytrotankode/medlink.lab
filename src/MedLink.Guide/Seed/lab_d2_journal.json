@@ -37,7 +37,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD"
       ],
       "requiredModule": "blood_group_journal",
       "tags": [
@@ -451,7 +452,8 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "замовлення",

@@ -23,7 +23,8 @@
       "startRoute": "/laboratory/ehealth",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "ЄСОЗ",

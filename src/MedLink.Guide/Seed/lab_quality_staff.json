@@ -145,7 +145,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "BACTERIOLOGIST"
       ],
       "tags": [
         "критичні",
@@ -262,7 +264,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "BACTERIOLOGIST"
       ],
       "tags": [
         "СОП",
@@ -367,7 +371,10 @@
       "startRoute": "/laboratory/quality",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "допуск",
@@ -614,7 +621,10 @@
       "startRoute": "/laboratory/quality",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "СОП",
@@ -812,7 +822,10 @@
       "icon": "verified_user",
       "startRoute": "/laboratory/quality",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "пацієнт",

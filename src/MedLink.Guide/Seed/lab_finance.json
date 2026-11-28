@@ -76,7 +76,8 @@
         "PHLEBOTOMIST",
         "REGISTRAR",
         "SENIOR_NURSE",
-        "FINANCIER"
+        "FINANCIER",
+        "LAB_HEAD"
       ],
       "requiredModule": "finance",
       "tags": [
@@ -559,7 +560,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "FINANCIER"
+        "FINANCIER",
+        "LAB_HEAD"
       ],
       "requiredModule": "finance",
       "tags": [
@@ -735,7 +737,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "FINANCIER"
+        "FINANCIER",
+        "LAB_HEAD"
       ],
       "requiredModule": "finance",
       "tags": [
@@ -941,7 +944,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "FINANCIER"
+        "FINANCIER",
+        "LAB_HEAD"
       ],
       "requiredModule": "finance",
       "tags": [

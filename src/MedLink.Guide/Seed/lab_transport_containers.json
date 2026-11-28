@@ -29,7 +29,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -566,7 +567,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -979,7 +981,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -1214,7 +1217,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",
@@ -1382,7 +1386,8 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "логістика",

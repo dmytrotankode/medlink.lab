@@ -214,7 +214,8 @@
         "PHLEBOTOMIST",
         "LAB_TECHNICIAN",
         "LAB_DOCTOR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "requiredModule": "preanalytics",
       "tags": [
@@ -375,7 +376,8 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "COURIER",
-        "LOGISTICS_MAN"
+        "LOGISTICS_MAN",
+        "LAB_HEAD"
       ],
       "requiredModule": "preanalytics",
       "tags": [

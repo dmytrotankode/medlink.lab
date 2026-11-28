@@ -35,9 +35,14 @@
         "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
-      "tags": ["пошук", "штрихкод"],
+      "tags": [
+        "пошук",
+        "штрихкод"
+      ],
       "estMinutes": 1,
       "sortOrder": 10,
       "publish": true,
@@ -118,9 +123,13 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE"
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
-      "tags": ["направлення", "замовлення"],
+      "tags": [
+        "направлення",
+        "замовлення"
+      ],
       "estMinutes": 3,
       "sortOrder": 10,
       "publish": true,

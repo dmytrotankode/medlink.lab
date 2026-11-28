@@ -40,7 +40,8 @@
         "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN"
+        "HISTOTECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "підпис",
@@ -163,7 +164,8 @@
         "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN"
+        "HISTOTECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "WSI",
@@ -398,7 +400,8 @@
         "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN"
+        "HISTOTECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "send-out",
@@ -611,7 +614,8 @@
         "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN"
+        "HISTOTECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "пристрій",
@@ -773,7 +777,8 @@
         "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN"
+        "HISTOTECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "контроль якості",
@@ -913,7 +918,8 @@
         "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN"
+        "HISTOTECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "аналітика",
