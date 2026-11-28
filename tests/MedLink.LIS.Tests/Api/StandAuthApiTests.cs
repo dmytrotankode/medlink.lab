@@ -57,6 +57,60 @@ public class StandAuthApiTests : IClassFixture<StandLoginLisApiFactory>
         var cfg = JsonNode.Parse(await _f.CreateClient().GetStringAsync("/api/auth/config"))!;
         Assert.True(cfg["stubEnabled"]!.GetValue<bool>());
     }
+
+    [Theory]
+    [InlineData(DemoDataSeeder.Technician, "LAB_TECHNICIAN")]
+    [InlineData(DemoDataSeeder.Doctor, "LAB_DOCTOR")]
+    public async Task Direct_login_issues_a_session_for_the_chosen_role(string employeeId, string role)
+    {
+        var anon = _f.CreateClient();
+        var users = JsonNode.Parse(await anon.GetStringAsync("/api/stand/users"))!.AsArray();
+        var u = users.Single(x => x!["employeeId"]!.GetValue<string>() == employeeId)!;
+        Assert.Contains(role, u["roles"]!.AsArray().Select(r => r!.GetValue<string>()));
+
+        var login = await anon.PostAsJsonAsync("/api/stand/login", new { employeeId });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var token = JsonNode.Parse(await login.Content.ReadAsStringAsync())!;
+        var c = _f.WithToken(token["access_token"]!.GetValue<string>());
+        var me = JsonNode.Parse(await c.GetStringAsync("/api/v1/lab/context/me"))!;
+        Assert.Equal(employeeId, me["employee"]!["id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Role_switch_gives_a_different_identity_without_logout()
+    {
+        var anon = _f.CreateClient();
+        async Task<string> Sub(string id) => JsonNode.Parse(await (await anon.PostAsJsonAsync("/api/stand/login", new { employeeId = id })).Content.ReadAsStringAsync())!["sub"]!.GetValue<string>();
+        Assert.NotEqual(await Sub(DemoDataSeeder.Technician), await Sub(DemoDataSeeder.Doctor));
+    }
+}
+
+/// <summary>Прямий вхід без identity у продуктивній конфігурації вимкнений: у файлах налаштувань (типово і Docker-Prod) прапорець false.</summary>
+public class StandAuthShippedConfigTests
+{
+    private static string ApiDir()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "MedLink.LIS.Api"))) dir = dir.Parent;
+        return Path.Combine(dir!.FullName, "src", "MedLink.LIS.Api");
+    }
+
+    [Theory]
+    [InlineData("appsettings.json")]
+    [InlineData("appsettings.Docker-Prod.json")]
+    public void Direct_login_flag_is_off_in_shipped_prod_settings(string file)
+    {
+        var cfg = JsonNode.Parse(File.ReadAllText(Path.Combine(ApiDir(), file)))!;
+        var flag = cfg["Stand"]?["LoginEnabled"];
+        Assert.False(flag != null && flag.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Docker_prod_states_the_flag_explicitly()
+    {
+        var cfg = JsonNode.Parse(File.ReadAllText(Path.Combine(ApiDir(), "appsettings.Docker-Prod.json")))!;
+        Assert.NotNull(cfg["Stand"]?["LoginEnabled"]);
+    }
 }
 
 /// <summary>Конфігурація за замовчуванням: входу стенду немає.</summary>
