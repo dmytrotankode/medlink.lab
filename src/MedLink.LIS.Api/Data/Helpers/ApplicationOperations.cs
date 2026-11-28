@@ -1274,6 +1274,24 @@ public static class ApplicationOperations
     [Display(Name = "Конструктор інструкцій: Завантажити медіа", Description = "Конструктор інструкцій: Завантажити медіа")]
     public static readonly string GuideMediaUpload = "Конструктор інструкцій: Завантажити медіа";
 
+    [Display(Name = "Ресурси послуги: ведення", Description = "Ставки посад, приладів і приміщень; персонал, обладнання, приміщення й умови на одне виконання показника")]
+    public static readonly string ServiceResourceManage = "Ресурси послуги: ведення";
+
+    [Display(Name = "Технологічні карти: ведення", Description = "Маршрути виконання послуг: етапи, нормативи часу, чек-листи, реакції")]
+    public static readonly string RouteManage = "Технологічні карти: ведення";
+
+    [Display(Name = "Контроль маршрутів", Description = "Причини відхилень, закриття порушень, ручна ескалація, фіксація реакцій етапу, запуск проходу ескалації")]
+    public static readonly string RouteControl = "Контроль маршрутів";
+
+    [Display(Name = "Журнал подій маршрутів: експорт", Description = "Вивантаження журналу подій виконання (CSV) для аналізу процесів")]
+    public static readonly string RouteAnalyticsExport = "Журнал подій маршрутів: експорт";
+
+    [Display(Name = "Зайнятість ресурсів: перегляд", Description = "Аналіз завантаженості приладів, персоналу, пунктів забору, прогноз реагентів, теплові карти й рекомендації (FR-UTL-001…010)")]
+    public static readonly string UtilizationRead = "Зайнятість ресурсів: перегляд";
+
+    [Display(Name = "Зайнятість ресурсів: експорт", Description = "Вивантаження аналітики зайнятості ресурсів у CSV/XLSX (FR-UTL-009)")]
+    public static readonly string UtilizationExport = "Зайнятість ресурсів: експорт";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

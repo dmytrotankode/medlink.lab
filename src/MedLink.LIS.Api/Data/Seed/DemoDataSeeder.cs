@@ -323,7 +323,7 @@ public sealed class DemoDataSeeder
         _logger.LogInformation("Демо розд. 21–23: направлення МІС створено");
     }
 
-    private async Task CollectReceive(OrderDto o)
+    internal async Task CollectReceive(OrderDto o)
     {
         foreach (var s in o.Samples)
         {
@@ -332,7 +332,7 @@ public sealed class DemoDataSeeder
         }
     }
 
-    private async Task Enter(OrderDto o, Dictionary<string, double> values, string? analyzerId)
+    internal async Task Enter(OrderDto o, Dictionary<string, double> values, string? analyzerId)
     {
         var order = await _orders.LoadAsync(o.Id);
         foreach (var (code, value) in values)

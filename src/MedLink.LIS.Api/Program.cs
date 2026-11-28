@@ -150,6 +150,14 @@ builder.Services.AddScoped<MicrobiologyExtService>(); // WHONET, експерт�
 builder.Services.AddScoped<BacteriologyStatsService>(); // статистика бактеріологічних результатів (FR-TND-019)
 builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
 builder.Services.AddScoped<PlateAssayService>(); // ПЛР/ІФА: протоколи, серії, інтерпретація (FR-TL-031/032)
+builder.Services.AddScoped<ServiceResourceService>(); // ресурсна модель послуги: персонал, обладнання, приміщення, ставки (FR-RES)
+builder.Services.AddScoped<RouteService>(); // технологічні карти — маршрути виконання (FR-ROU)
+builder.Services.AddScoped<RouteControlService>();
+builder.Services.AddScoped<RouteAnalyticsService>();
+builder.Services.AddScoped<UtilizationService>(); // аналіз зайнятості обладнання, персоналу, пунктів забору (FR-UTL)
+builder.Services.AddScoped<DemoRouteSeeder>();
+builder.Services.AddScoped<DemoUtilizationSeeder>();
+builder.Services.AddHostedService<RouteEscalationWorker>(); // ескалація прострочених етапів маршрутів по організаціях (FR-ROU-007)
 builder.Services.AddScoped<ConnectorService>();
 builder.Services.AddScoped<ConnectorApiKeyFilter>();
 builder.Services.AddScoped<AnalyzerService>();

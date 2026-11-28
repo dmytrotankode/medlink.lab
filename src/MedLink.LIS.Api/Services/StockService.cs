@@ -599,6 +599,11 @@ public sealed class StockService
         var norms = await _db.CostNorms.AsNoTracking().ToListAsync();
         if (!string.IsNullOrWhiteSpace(testCode)) norms = norms.Where(n => n.TestCode == testCode.Trim()).ToList();
         var codes = norms.Select(n => n.TestCode).Distinct().ToList();
+        // FR-RES-006: показники з налаштованими ресурсами (персонал, обладнання, приміщення) потрапляють у звіт і без норм матеріалів
+        var configured = await ServiceResourceService.ConfiguredCodesAsync(_db);
+        if (!string.IsNullOrWhiteSpace(testCode)) configured = configured.Where(c => c == testCode.Trim()).ToList();
+        codes = codes.Union(configured).Distinct().ToList();
+        var resourceCosts = await ServiceResourceService.CostsAsync(_db, codes);
         var units = await UnitValuesAsync(norms.Select(n => n.ItemId).Distinct().ToList());
         var stats = await _db.Results.AsNoTracking().Where(r => r.EnteredAt >= from && r.EnteredAt < end && codes.Contains(r.OrderTest!.TestCode))
             .GroupBy(r => r.OrderTest!.TestCode).Select(g => new { g.Key, Tests = g.Count(), Reruns = g.Sum(r => r.OrderTest!.RerunCount) }).ToDictionaryAsync(x => x.Key);
@@ -614,14 +619,15 @@ public sealed class StockService
             var rerunPct = patient == 0 ? 0m : (decimal)(s!.Reruns) / patient;
             var controlRuns = qc.GetValueOrDefault(code) + cal.GetValueOrDefault(code);
             var qcShare = patient == 0 ? 0m : controlRuns * materials / patient;
-            var cost = materials * (1 + rerunPct) + qcShare;
+            var rc = resourceCosts.GetValueOrDefault(code) ?? ResourceCost.Empty;
+            var cost = (materials + rc.Total) * (1 + rerunPct) + qcShare;
             var t = tests.FirstOrDefault(x => x.Code == code);
             decimal? price = t != null && prices.TryGetValue(t.Id, out var p) ? p : null;
             return new
             {
                 testCode = code, testName = t?.Name, patientTests = patient, reruns = s?.Reruns ?? 0, rerunPct = Math.Round(rerunPct * 100, 2),
                 qcRuns = qc.GetValueOrDefault(code), calibrations = cal.GetValueOrDefault(code),
-                materialsPerTest = Math.Round(materials, 4), qcSharePerTest = Math.Round(qcShare, 4), costPerTest = Math.Round(cost, 2),
+                materialsPerTest = Math.Round(materials, 4), personnelPerTest = Math.Round(rc.Personnel, 4), equipmentPerTest = Math.Round(rc.Equipment, 4), roomPerTest = Math.Round(rc.Room, 4), qcSharePerTest = Math.Round(qcShare, 4), costPerTest = Math.Round(cost, 2),
                 price, margin = price.HasValue ? Math.Round(price.Value - cost, 2) : (decimal?)null,
                 marginPct = price is > 0 ? Math.Round((price.Value - cost) / price.Value * 100, 1) : (decimal?)null,
                 totalCost = Math.Round(cost * patient, 2)
@@ -669,7 +675,7 @@ public sealed class StockService
     private async Task<decimal> UnitValueAsync(LabStockItem item) => (await UnitValuesAsync(new List<string> { item.Id })).GetValueOrDefault(item.Id);
 
     /// <summary>Ціна одиниці: остання прибуткова накладна з ненульовою ціною, інакше ціна упаковки / кратність.</summary>
-    private async Task<Dictionary<string, decimal>> UnitValuesAsync(List<string> itemIds)
+    public async Task<Dictionary<string, decimal>> UnitValuesAsync(List<string> itemIds)
     {
         var receipts = await _db.StockMovements.AsNoTracking().Where(m => itemIds.Contains(m.ItemId) && m.Kind == StockMovementKinds.Receipt && m.UnitValue > 0)
             .GroupBy(m => m.ItemId).Select(g => new { g.Key, Last = g.OrderByDescending(m => m.At).Select(m => m.UnitValue).First() }).ToListAsync();

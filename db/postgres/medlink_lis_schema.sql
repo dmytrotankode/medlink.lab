@@ -3932,6 +3932,25 @@ CREATE TABLE IF NOT EXISTS lab_report_template (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_report_template_tenant_id_variant_version ON lab_report_template (tenant_id, variant, version);
 
+-- [ЛІС] lab_resource_rate (LabResourceRate)
+CREATE TABLE IF NOT EXISTS lab_resource_rate (
+    id uuid NOT NULL,
+    code varchar(64) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    hourly_rate numeric(18,2) NOT NULL,
+    is_active boolean NOT NULL,
+    kind varchar(16) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    note varchar(512),
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_resource_rate PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_resource_rate_tenant_id_kind_code ON lab_resource_rate (tenant_id, kind, code);
+
 -- [ЛІС] lab_result_access_log (LabResultAccessLog)
 CREATE TABLE IF NOT EXISTS lab_result_access_log (
     id uuid NOT NULL,
@@ -4086,6 +4105,87 @@ CREATE TABLE IF NOT EXISTS lab_result_interpretation (
     CONSTRAINT pk_lab_result_interpretation PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_result_interpretation_tenant_id_order_id_order_test_id ON lab_result_interpretation (tenant_id, order_id, order_test_id);
+
+-- [ЛІС] lab_route_deviation (LabRouteDeviation)
+CREATE TABLE IF NOT EXISTS lab_route_deviation (
+    id uuid NOT NULL,
+    analyzer_id uuid,
+    barcode varchar(32),
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    detected_at timestamp without time zone NOT NULL,
+    escalated_at timestamp without time zone,
+    escalated_to_role varchar(64),
+    escalation_level integer NOT NULL,
+    executor_id uuid,
+    kind varchar(16) NOT NULL,
+    minutes_over integer NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_id uuid,
+    reason varchar(512),
+    record_state integer NOT NULL DEFAULT 2,
+    resolution_note varchar(512),
+    resolved_at timestamp without time zone,
+    resolved_by_id uuid,
+    route_id uuid NOT NULL,
+    sample_id uuid NOT NULL,
+    stage_code varchar(32) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_route_deviation PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_route_deviation_tenant_id_resolved_at_detected_at ON lab_route_deviation (tenant_id, resolved_at, detected_at);
+CREATE INDEX IF NOT EXISTS ix_lab_route_deviation_tenant_id_sample_id_stage_code_kind ON lab_route_deviation (tenant_id, sample_id, stage_code, kind);
+
+-- [ЛІС] lab_route_map (LabRouteMap)
+CREATE TABLE IF NOT EXISTS lab_route_map (
+    id uuid NOT NULL,
+    code varchar(32) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    escalation_minutes integer NOT NULL,
+    is_active boolean NOT NULL,
+    is_default boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    note varchar(1024),
+    record_state integer NOT NULL DEFAULT 2,
+    section_code varchar(64),
+    tenant_id uuid NOT NULL,
+    test_code varchar(64),
+    CONSTRAINT pk_lab_route_map PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_route_map_tenant_id_code ON lab_route_map (tenant_id, code);
+
+-- [ЛІС] lab_route_step (LabRouteStep)
+CREATE TABLE IF NOT EXISTS lab_route_step (
+    id uuid NOT NULL,
+    alt_analyzer_ids varchar(512),
+    analyzer_id uuid,
+    checklist_json text NOT NULL,
+    competency_code varchar(64),
+    competency_kind varchar(16),
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    division_id uuid,
+    is_required boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    norm_minutes integer NOT NULL,
+    norm_wait_minutes integer NOT NULL,
+    reactions_json text NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    role_code varchar(64),
+    route_id uuid NOT NULL,
+    seq integer NOT NULL,
+    stage_code varchar(32) NOT NULL,
+    tenant_id uuid NOT NULL,
+    tolerance_minutes integer NOT NULL,
+    CONSTRAINT pk_lab_route_step PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_route_step_tenant_id_route_id_seq ON lab_route_step (tenant_id, route_id, seq);
 
 -- [ЛІС] lab_routing_log (LabRoutingLog)
 CREATE TABLE IF NOT EXISTS lab_routing_log (
@@ -4318,6 +4418,30 @@ CREATE TABLE IF NOT EXISTS lab_service_package (
     CONSTRAINT pk_lab_service_package PRIMARY KEY (id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_service_package_tenant_id_code ON lab_service_package (tenant_id, code);
+
+-- [ЛІС] lab_service_resource (LabServiceResource)
+CREATE TABLE IF NOT EXISTS lab_service_resource (
+    id uuid NOT NULL,
+    analyzer_id uuid,
+    competency_code varchar(64),
+    competency_kind varchar(16),
+    conditions varchar(512),
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    kind varchar(16) NOT NULL,
+    minutes numeric(18,2) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(512),
+    positions_per_series integer NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    resource_code varchar(64) NOT NULL,
+    stage varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    test_code varchar(64) NOT NULL,
+    CONSTRAINT pk_lab_service_resource PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_service_resource_tenant_id_test_code_kind ON lab_service_resource (tenant_id, test_code, kind);
 
 -- [ЛІС] lab_settings (LabSettings)
 CREATE TABLE IF NOT EXISTS lab_settings (

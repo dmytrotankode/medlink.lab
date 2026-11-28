@@ -37,6 +37,10 @@ export const ROUTE_OPERATIONS = {
   'lab-stock': ['StockManage', 'StockMovement'],
   'lab-equipment': ['EquipmentManage', 'EquipmentEventCreate'],
   'lab-plate-assays': ['PlateAssaySettings', 'PlateAssayRun'],
+  // Маршрути й ресурси (пакет 3.8): перегляд без окремого права, тож сторінки видно тим, хто має хоч одну дію розділу
+  'lab-service-resources': 'ServiceResourceManage',
+  'lab-route-maps': ['RouteManage', 'RouteControl', 'RouteAnalyticsExport'],
+  'lab-utilization': 'UtilizationRead',
   'lab-analytics-tat': 'ReportsRead',
   'lab-analyzer-messages': 'ResultsRead',
   'lab-audit': 'ReportsRead',

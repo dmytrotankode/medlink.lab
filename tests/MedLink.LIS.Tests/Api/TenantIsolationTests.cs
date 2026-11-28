@@ -111,6 +111,15 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "PUT api/v1/lab/microbiology/instrument-profiles/{id}", "POST api/v1/lab/microbiology/instrument-import", "GET api/v1/lab/microbiology/statistics",
         "GET api/v1/lab/plate-assays/protocols", "POST api/v1/lab/plate-assays/protocols", "PUT api/v1/lab/plate-assays/protocols/{id}", "GET api/v1/lab/plate-assays/runs", "GET api/v1/lab/plate-assays/runs/{id}", "POST api/v1/lab/plate-assays/runs",
         "POST api/v1/lab/plate-assays/runs/{id}/apply", "GET api/v1/lab/genetics-virology/catalog", "POST api/v1/lab/genetics-virology/provision", "POST api/v1/lab/genetics-virology/interpret", "POST api/v1/lab/genetics-virology/consent-check",
+        // Маршрути й ресурси (пакет 3.8): ресурсна модель послуги, технологічні карти, контроль маршрутів, аналіз зайнятості ресурсів.
+        "GET api/v1/lab/service-resources", "GET api/v1/lab/service-resources/rates", "PUT api/v1/lab/service-resources/rates", "DELETE api/v1/lab/service-resources/rates/{id}",
+        "GET api/v1/lab/service-resources/{testCode}", "PUT api/v1/lab/service-resources/{testCode}", "GET api/v1/lab/service-resources/{testCode}/competency-check", "GET api/v1/lab/route-maps",
+        "GET api/v1/lab/route-maps/options", "GET api/v1/lab/route-maps/{id}", "POST api/v1/lab/route-maps", "PUT api/v1/lab/route-maps/{id}",
+        "DELETE api/v1/lab/route-maps/{id}", "GET api/v1/lab/route-exec/samples/{barcode}", "POST api/v1/lab/route-exec/samples/{barcode}/reactions", "GET api/v1/lab/route-control/monitor",
+        "POST api/v1/lab/route-control/run", "GET api/v1/lab/route-deviations", "PUT api/v1/lab/route-deviations/{id}/reason", "POST api/v1/lab/route-deviations/{id}/resolve",
+        "POST api/v1/lab/route-deviations/{id}/escalate", "GET api/v1/lab/route-analytics/bottlenecks", "GET api/v1/lab/route-analytics/compare", "GET api/v1/lab/route-analytics/what-if",
+        "GET api/v1/lab/route-analytics/events.csv", "GET api/v1/lab/utilization/equipment", "GET api/v1/lab/utilization/staff", "GET api/v1/lab/utilization/collection-points",
+        "GET api/v1/lab/utilization/forecast/reagents", "GET api/v1/lab/utilization/recommendations", "GET api/v1/lab/utilization/heatmap",
         // CITO КДЛ наживо (строк видачі, залишок часу).
         "GET api/v1/lab/cito/sla",
         "GET api/v1/lab/distribution/inbox", "GET api/v1/lab/distribution/{orderId}", "PUT api/v1/lab/distribution/{orderId}", "POST api/v1/lab/distribution/{orderId}/auto", "POST api/v1/lab/distribution/{orderId}/confirm",
@@ -322,6 +331,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["instrument-profiles/{id}"] = "SELECT id FROM lab_micro_instrument_profile WHERE tenant_id = @a",
         ["plate-assays/protocols/{id}"] = "SELECT id FROM lab_assay_protocol WHERE tenant_id = @a",
         ["plate-assays/runs/{id}"] = "SELECT id FROM lab_plate_run WHERE tenant_id = @a",
+        ["service-resources/rates/{id}"] = "SELECT id FROM lab_resource_rate WHERE tenant_id = @a",
+        ["service-resources/{testCode}"] = "SELECT test_code FROM lab_service_resource WHERE tenant_id = @a",
+        ["route-maps/{id}"] = "SELECT id FROM lab_route_map WHERE tenant_id = @a",
+        ["route-exec/samples/{barcode}"] = "SELECT barcode FROM lab_order_sample WHERE tenant_id = @a",
+        ["route-deviations/{id}"] = "SELECT id FROM lab_route_deviation WHERE tenant_id = @a",
         ["employees/{employeeId}"] = "SELECT e.id FROM org_employee e JOIN lab_employee_settings s ON s.employee_id = e.id WHERE e.tenant_id = @a",
         ["distribution/{orderId}"] = "SELECT id FROM lab_order WHERE tenant_id = @a AND mis_referral_id IS NOT NULL",
         ["queue/services/{id}"] = "SELECT id FROM lab_queue_service WHERE tenant_id = @a",
@@ -776,6 +790,16 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 var protocol = new LabAssayProtocol { Code = "ISO-PCR", Name = "Протокол ізоляції" };
                 db.AssayProtocols.Add(protocol);
                 db.PlateRuns.Add(new LabPlateRun { Number = "PCR-ISO-1", ProtocolId = protocol.Id });
+            }
+            // Маршрути й ресурси (пакет 3.8): по одному об'єкту організації A для параметрів нових маршрутів
+            if (!await db.ResourceRates.AnyAsync()) db.ResourceRates.Add(new LabResourceRate { Kind = RateKinds.Position, Code = "ISO-POS", Name = "Посада ізоляції", HourlyRate = 100 });
+            if (!await db.ServiceResources.AnyAsync()) db.ServiceResources.Add(new LabServiceResource { TestCode = "GLU", Kind = ResourceKinds.Personnel, Stage = ResourceStages.Analysis, ResourceCode = "ISO-POS", Minutes = 5 });
+            if (!await db.RouteMaps.AnyAsync())
+            {
+                var route = new LabRouteMap { Code = "ISO-ROUTE", Name = "Маршрут ізоляції" };
+                db.RouteMaps.Add(route);
+                db.RouteSteps.Add(new LabRouteStep { RouteId = route.Id, Seq = 1, StageCode = "RECEIVED", Name = "Приймання" });
+                db.RouteDeviations.Add(new LabRouteDeviation { SampleId = orderTest.SampleId!, RouteId = route.Id, StageCode = "RECEIVED", Kind = RouteDeviationKinds.Overdue });
             }
             await db.SaveChangesAsync();
         });

@@ -317,6 +317,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     protected override void OnModelCreating(ModelBuilder mb)
     {
         base.OnModelCreating(mb);
+        ModelRouteResources(mb); // пакет 3.8: ресурсна модель і технологічні карти
 
         // Унікальні індекси та індекси для швидких вибірок робочого листа
         mb.Entity<LabOrder>().HasIndex(o => o.OrderNumber).IsUnique();
