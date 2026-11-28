@@ -65,7 +65,12 @@ public sealed class ResultPublicationService
         return true;
     }
 
-    public static void ResetOnReopen(LabOrder order) { order.PublishPending = false; order.PublishedAt = null; }
+    public static void ResetOnReopen(LabOrder order)
+    {
+        order.PublishPending = false; order.PublishedAt = null;
+        // Повернення в роботу відкликає результати від пацієнта: тести знову відкриються при наступній видачі (PublishAsync) або верифікації.
+        foreach (var t in order.Tests) t.ReleasedAt = null;
+    }
 
     private async Task PublishAsync(LabOrder order, DateTime now, string trigger, string mode)
     {
