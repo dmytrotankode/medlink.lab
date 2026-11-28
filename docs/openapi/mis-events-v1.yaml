@@ -15,7 +15,7 @@ paths:
         - { name: X-MedLink-Event-Id, in: header, required: true, schema: { type: string } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
         - { name: X-MedLink-Event, in: header, required: true, schema: { type: string, enum: [RESULT_VALUES, RESULT_CORRECTED, CRITICAL_RESULT, SAMPLE_REJECTED, COLLECTED, IN_PROGRESS, DICTIONARY_CHANGED, RECEIVED, RESULT_READY, COMPLETED, CANCELLED, RESULT_ANNULLED] } }
-        - { name: X-MedLink-Timestamp, in: header, required: true, schema: { type: string } }
+        - { name: X-MedLink-Timestamp, in: header, required: true, description: "Unix-секунди UTC (рядок). Міняється при кожній спробі доставки (повторі), на відміну від Idempotency-Key, який незмінний для події.", schema: { type: string, example: "1764321302" } }
         - { name: X-MedLink-Signature, in: header, required: true, schema: { type: string, example: "sha256=ab12…" } }
       requestBody:
         required: true
@@ -43,8 +43,14 @@ components:
             - $ref: "#/components/schemas/InProgress"
             - $ref: "#/components/schemas/Collected"
             - $ref: "#/components/schemas/DictionaryChanged"
+            - $ref: "#/components/schemas/Received"
+            - $ref: "#/components/schemas/ResultReady"
+            - $ref: "#/components/schemas/Completed"
+            - $ref: "#/components/schemas/Cancelled"
+            - $ref: "#/components/schemas/ResultAnnulled"
+            - $ref: "#/components/schemas/ResultCorrectedMinimal"
     ResultValues:
-      description: RESULT_VALUES (kind PARTIAL|FINAL) і RESULT_CORRECTED (kind CORRECTION).
+      description: "RESULT_VALUES (kind PARTIAL|FINAL) і RESULT_CORRECTED у формі зі значеннями (kind CORRECTION; діє, коли ввімкнено Lab:MedLink:ResultValues:Enabled, мінімальна форма в цьому режимі не емітується)."
       type: object
       properties:
         schemaVersion: { type: string, example: "1" }
@@ -94,7 +100,7 @@ components:
         fingerprint: { type: string }
         isConfidential: { type: boolean }
     CriticalCalled:
-      description: CRITICAL_RESULT, phase CALLED (phase DETECTED — без call/value).
+      description: "CRITICAL_RESULT: phase DETECTED (критичне введено, без call/value) або CALLED (після дзвінка з read-back)."
       type: object
       properties:
         schemaVersion: { type: string }
@@ -152,3 +158,46 @@ components:
         total: { type: integer }
         truncated: { type: boolean }
         items: { type: array, items: { type: object, properties: { code: { type: string }, op: { type: string, enum: [CREATED, UPDATED, DELETED] }, fields: { type: array, items: { type: string } } } } }
+    Received:
+      description: "RECEIVED. noEquipment є лише в події після підтвердження розподілу: масив кодів тестів без обладнання (може бути порожнім); у ранній події поля немає."
+      type: object
+      required: [orderNumber]
+      properties:
+        orderNumber: { type: string }
+        noEquipment: { type: array, items: { type: string }, description: "Коди тестів зі статусом маршрутизації NO_EQUIPMENT" }
+    ResultReady:
+      description: "RESULT_READY: по одній події на кожну активну позицію направлення при завершенні замовлення."
+      type: object
+      properties:
+        interventionCode: { type: string }
+        diagnosticReportId: { type: string, nullable: true }
+    Completed:
+      description: "COMPLETED: одна подія на замовлення."
+      type: object
+      properties:
+        orderNumber: { type: string }
+        diagnosticReportId: { type: string, nullable: true }
+    Cancelled:
+      description: "CANCELLED."
+      type: object
+      properties:
+        reason: { type: string, nullable: true }
+    ResultAnnulled:
+      description: "RESULT_ANNULLED (анулювання результату). previousValue (число рядком з InvariantCulture або текст) віддається БЕЗ перевірки конфіденційності/критичності. ВІДКРИТЕ ПИТАННЯ: рішення власника продукту ще не прийнято, поведінка може змінитися."
+      type: object
+      properties:
+        orderNumber: { type: string }
+        orderTestId: { type: string }
+        testCode: { type: string }
+        testName: { type: string }
+        reason: { type: string }
+        annulledAt: { type: string, format: date-time }
+        previousValue: { type: string, nullable: true, description: "Відкрите питання: віддається без перевірки конфіденційності/критичності" }
+    ResultCorrectedMinimal:
+      description: "RESULT_CORRECTED, мінімальна форма (без schemaVersion і значень): нова версія бланка AMENDED (v2+), лише за Lab:MedLink:Enabled=true і вимкнених ResultValues. Друга форма RESULT_CORRECTED описана в ResultValues (kind=CORRECTION)."
+      type: object
+      properties:
+        orderNumber: { type: string }
+        reportVersion: { type: integer, minimum: 2 }
+        correctedAt: { type: string, format: date-time }
+        reason: { type: string, nullable: true }
