@@ -66,7 +66,10 @@ public sealed class QcSignatureService
     public static string? RoleCaption(string? role) => role switch
     {
         "LAB_ADMIN" => "Адміністратор лабораторії", "LAB_DOCTOR" => "Лікар-лаборант", "LAB_TECHNICIAN" => "Фельдшер-лаборант",
-        "PHLEBOTOMIST" => "Медсестра пункту забору", "REGISTRAR" => "Реєстратор", "LOGISTICS_COURIER" => "Кур'єр", _ => role
+        "PHLEBOTOMIST" => "Медсестра пункту забору", "REGISTRAR" => "Реєстратор", "COURIER" => "Кур'єр", "LOGISTICS_MAN" => "Логіст",
+        "PATHOLOGIST" => "Лікар-патологоанатом", "HISTOTECHNICIAN" => "Лаборант-гістолог", "SENIOR_NURSE" => "Старша медсестра",
+        "PATHOLOGY_REGISTRAR" => "Реєстратор прийому патоморфології", "FINANCIER" => "Фінансист",
+        "LAB_HEAD" => "Завідувач лабораторії", "QUALITY_MANAGER" => "Менеджер якості", "BACTERIOLOGIST" => "Лікар-бактеріолог", "AUDITOR" => "Аудитор", _ => role
     };
 }
 

@@ -25,7 +25,8 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD"
       ],
       "tags": [
         "е-направлення",
@@ -105,7 +106,8 @@
       "startRoute": "/laboratory/orders",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "ЄСОЗ",

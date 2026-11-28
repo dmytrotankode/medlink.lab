@@ -578,7 +578,8 @@
       "icon": "rocket_launch",
       "startRoute": "/laboratory/dashboard",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "AUDITOR"
       ],
       "tags": [
         "перший запуск",

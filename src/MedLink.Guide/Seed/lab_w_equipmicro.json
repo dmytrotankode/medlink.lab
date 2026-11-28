@@ -24,7 +24,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "обладнання",
@@ -344,7 +345,8 @@
       "startRoute": "/laboratory/equipment",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "обладнання",
@@ -621,7 +623,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "склад",
@@ -892,7 +895,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "собівартість",
@@ -1101,7 +1105,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "BACTERIOLOGIST"
       ],
       "tags": [
         "мікробіологія",
@@ -1367,7 +1373,9 @@
       "startRoute": "/laboratory/microbiology/tools",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "BACTERIOLOGIST"
       ],
       "tags": [
         "мікробіологія",
@@ -1603,7 +1611,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "ПЛР",

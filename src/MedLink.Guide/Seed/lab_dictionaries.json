@@ -23,7 +23,8 @@
       "startRoute": "/laboratory/dictionaries/biomaterials",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "довідники",
@@ -111,7 +112,8 @@
       "startRoute": "/laboratory/dictionaries/tests",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "довідники",
@@ -233,7 +235,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "довідники",
@@ -288,7 +291,8 @@
       "startRoute": "/laboratory/dictionaries/biomaterials",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "довідники",
@@ -343,7 +347,8 @@
       "startRoute": "/laboratory/dictionaries/test-synonyms",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "синоніми",
@@ -398,7 +403,8 @@
       "startRoute": "/laboratory/dictionaries/work-calendar",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "календар",
@@ -452,7 +458,8 @@
       "icon": "description",
       "startRoute": "/laboratory/report-templates",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "бланки",
@@ -540,7 +547,8 @@
       "startRoute": "/laboratory/dictionaries/units",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "довідники",

@@ -33,9 +33,16 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
-      "tags": ["пошук", "штрихкод"],
+      "tags": [
+        "пошук",
+        "штрихкод"
+      ],
       "estMinutes": 1,
       "sortOrder": 10,
       "publish": true,
@@ -115,9 +122,14 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
-      "tags": ["направлення", "замовлення"],
+      "tags": [
+        "направлення",
+        "замовлення"
+      ],
       "estMinutes": 3,
       "sortOrder": 10,
       "publish": true,

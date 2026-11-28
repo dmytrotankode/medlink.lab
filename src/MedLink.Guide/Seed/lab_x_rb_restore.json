@@ -93,7 +93,11 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "навігація",
@@ -413,7 +417,10 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "невідповідність",
@@ -886,7 +893,10 @@
       "startRoute": "/laboratory/nonconformities",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "невідповідність",
@@ -1559,7 +1569,10 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "невідповідність",
@@ -2136,7 +2149,10 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "налаштування",
@@ -2402,7 +2418,10 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "налаштування",
@@ -3655,7 +3674,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "масове введення",
@@ -3815,7 +3835,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "штрихкод",
@@ -3914,7 +3935,8 @@
       "startRoute": "/laboratory/workstation",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "інтерпретація",
@@ -4106,7 +4128,8 @@
       "startRoute": "/laboratory/plate-assays",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "ПЛР",
@@ -4306,7 +4329,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "ПЛР",
@@ -4574,7 +4598,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "ЗОЯ",
@@ -4734,7 +4760,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "ЗОЯ",
@@ -4928,7 +4956,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "ЗОЯ",
@@ -5122,7 +5152,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "обладнання",
@@ -5315,7 +5346,8 @@
       "startRoute": "/laboratory/equipment",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "паспорт",
@@ -5483,7 +5515,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "ТО",
@@ -5744,7 +5777,8 @@
       "startRoute": "/laboratory/equipment",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "документи",
@@ -5904,7 +5938,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "простій",
@@ -6132,7 +6167,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "REGISTRAR",
-        "PHLEBOTOMIST"
+        "PHLEBOTOMIST",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "каса",
@@ -6862,7 +6898,8 @@
       "startRoute": "/laboratory/finance",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "рахунок",
@@ -7328,7 +7365,8 @@
       "startRoute": "/laboratory/finance",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "взаєморозрахунки",
@@ -7660,7 +7698,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "страхова",
@@ -7924,7 +7964,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "страхова",
@@ -8458,7 +8500,8 @@
       "startRoute": "/laboratory/finance",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "фінансові звіти",
@@ -8857,7 +8900,8 @@
       "startRoute": "/laboratory/finance",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "постачальник",
@@ -9189,7 +9233,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "черга",
@@ -9453,7 +9499,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "черга",
@@ -9717,7 +9765,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "черга",
@@ -9855,7 +9905,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "черга",
@@ -9949,7 +10001,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "черга",
@@ -10008,7 +10062,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "черга",
@@ -10104,7 +10160,10 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "портал пацієнта",
@@ -10162,7 +10221,9 @@
         "LAB_ADMIN",
         "REGISTRAR",
         "PHLEBOTOMIST",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "черга",
@@ -10292,7 +10353,10 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "портал",
@@ -10490,7 +10554,10 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "портал",
@@ -10976,7 +11043,8 @@
       "startRoute": "/laboratory/stock",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "склад",
@@ -11146,7 +11214,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "склад",
@@ -11399,7 +11468,8 @@
       "startRoute": "/laboratory/stock",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "склад",
@@ -11573,7 +11643,8 @@
       "startRoute": "/laboratory/stock",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "склад",
@@ -11710,7 +11781,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "штатив",
@@ -12008,7 +12080,9 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "простій",
@@ -12446,7 +12520,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "кур’єр",
@@ -12539,7 +12615,10 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "doc",
@@ -12637,7 +12716,10 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "doc",
@@ -12795,7 +12877,10 @@
       "startRoute": "/laboratory/analytics-tat",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "статистика",
@@ -13018,7 +13103,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "патоморфологія",
@@ -13516,7 +13602,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "патоморфологія",
@@ -13686,7 +13773,10 @@
       "icon": "forward_to_inbox",
       "startRoute": "/laboratory/report-tools",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "звіти",
@@ -13881,7 +13971,10 @@
       "startRoute": "/laboratory/report-tools",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "звіти",
@@ -14042,7 +14135,10 @@
       "startRoute": "/laboratory/nonconformities",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "CAPA",
@@ -14251,7 +14347,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "диспетчер",
@@ -14478,7 +14576,9 @@
       "icon": "tune",
       "startRoute": "/laboratory/dispatch",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "диспетчер",

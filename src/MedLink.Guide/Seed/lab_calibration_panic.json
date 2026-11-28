@@ -24,7 +24,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "калібрування",
@@ -184,7 +186,9 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD",
+        "BACTERIOLOGIST"
       ],
       "tags": [
         "критичні значення",

@@ -142,7 +142,7 @@ export default {
   created () { this.load(); },
   methods: {
     roleLabels (r) { return roleLabels(r); },
-    canEdit () { return true; },
+    canEdit () { return this.name !== 'employees' || getOperationAccessLevel(this.$store.state.context.rights, 'EmployeeSave') > 0; },
     testWithName (code) {
       if (!code) return '—';
       const t = this.$store.getters['dictionaries/items']('tests').find(x => x.code === code);

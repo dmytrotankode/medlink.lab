@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
+using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -76,7 +77,8 @@ public class RightsMapRolesTests
 
         var logisticsMan = (await EmployeeAsync(LabRoles.LogisticsMan)).Client;
         await Json(await logisticsMan.GetAsync("/api/v1/lab/logistics/containers"));
-        Assert.NotEqual(HttpStatusCode.Forbidden, (await logisticsMan.PostAsJsonAsync("/api/v1/lab/logistics/container-types", new { })).StatusCode);
+        await Refused(await logisticsMan.PostAsJsonAsync("/api/v1/lab/logistics/container-types", new { }));
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await logisticsMan.PostAsJsonAsync("/api/v1/lab/logistics/containers", new { })).StatusCode);
         await Refused(await logisticsMan.GetAsync("/api/v1/lab/critical-alerts"));
 
         var pathologyRegistrar = (await EmployeeAsync(LabRoles.PathologyRegistrar)).Client;
@@ -87,6 +89,68 @@ public class RightsMapRolesTests
         Assert.NotEqual(HttpStatusCode.Forbidden, (await financier.DeleteAsync($"/api/v1/lab/price-lists/{Guid.NewGuid()}")).StatusCode);
         await Json(await financier.GetAsync("/api/v1/lab/orders"));
         await Refused(await financier.GetAsync("/api/v1/lab/worklist"));
+    }
+
+    [Fact]
+    public async Task Lab_head_quality_manager_bacteriologist_and_auditor_hold_their_own_rights_and_are_refused_the_others()
+    {
+        var head = (await EmployeeAsync(LabRoles.LabHead)).Client;
+        await Json(await head.GetAsync("/api/v1/lab/audit"));
+        await Json(await head.GetAsync("/api/v1/lab/dispatch/board"));
+        await Json(await head.GetAsync("/api/v1/lab/calibrations"));
+        await Refused(await head.PutAsJsonAsync("/api/v1/lab/settings/lab", new { }));
+        await Refused(await head.GetAsync("/api/v1/lab/pathology/cases"));
+
+        var quality = (await EmployeeAsync(LabRoles.QualityManager)).Client;
+        await Json(await quality.GetAsync("/api/v1/lab/calibrations"));
+        await Json(await quality.GetAsync("/api/v1/lab/nonconformities"));
+        await Json(await quality.GetAsync("/api/v1/lab/orders"));
+        await Json(await quality.GetAsync("/api/v1/lab/audit")); // журнал аудиту — ReportsRead, зміст результатів вирізається
+        await Refused(await quality.GetAsync("/api/v1/lab/dispatch/board"));
+        await Refused(await quality.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000001", testIds = new[] { "GLU" } }));
+
+        var bacteriologist = (await EmployeeAsync(LabRoles.Bacteriologist)).Client;
+        await Json(await bacteriologist.GetAsync("/api/v1/lab/microbiology/cultures"));
+        await Json(await bacteriologist.GetAsync("/api/v1/lab/orders"));
+        await Json(await bacteriologist.GetAsync("/api/v1/lab/audit"));
+        await Refused(await bacteriologist.GetAsync("/api/v1/lab/calibrations"));
+        await Refused(await bacteriologist.GetAsync("/api/v1/lab/settings/users"));
+
+        var auditor = (await EmployeeAsync(LabRoles.Auditor)).Client;
+        await Json(await auditor.GetAsync("/api/v1/lab/audit"));
+        await Json(await auditor.GetAsync("/api/v1/lab/orders"));
+        await Json(await auditor.GetAsync("/api/v1/lab/dispatch/board"));
+        await Refused(await auditor.PostAsJsonAsync("/api/v1/lab/orders", new { patientId = "0b000000-0000-0000-0000-000000000001", testIds = new[] { "GLU" } }));
+        await Refused(await auditor.PutAsJsonAsync("/api/v1/lab/settings/lab", new { }));
+        await Refused(await auditor.GetAsync("/api/v1/lab/settings/users"));
+
+        // Роль лише читає: жодної операції запису (крім особистого прогресу довідки) і жодного адміністративного права.
+        var security = MedLink.LIS.Api.Data.Seed.RightsSeedHelper.Security;
+        var writes = security.OperationsOf(LabRoles.Auditor).Where(o => !o.EndsWith("Read", StringComparison.Ordinal)).ToList();
+        Assert.Equal(new[] { "GuideProgressSave", "OrderPrintReport" }, writes.OrderBy(x => x));
+        Assert.Contains(nameof(ApplicationOperations.ReportsRead), security.OperationsOf(LabRoles.Auditor));
+        Assert.DoesNotContain(nameof(ApplicationOperations.LabSettingsUpdate), security.OperationsOf(LabRoles.LabHead));
+        Assert.Contains(nameof(ApplicationOperations.ReportsRead), security.OperationsOf(LabRoles.LabHead));
+        Assert.DoesNotContain(nameof(ApplicationOperations.OrderEnterResult), security.OperationsOf(LabRoles.QualityManager));
+    }
+
+    [Fact]
+    public async Task Reading_employees_reagents_and_clients_needs_the_right_of_the_page()
+    {
+        var pathologist = (await EmployeeAsync(LabRoles.Pathologist)).Client;
+        await Refused(await pathologist.GetAsync("/api/v1/lab/clients"));
+        await Refused(await pathologist.GetAsync("/api/v1/lab/reagents/lots"));
+        await Refused(await pathologist.GetAsync("/api/v1/lab/reagents/alerts"));
+        await Refused(await pathologist.GetAsync("/api/v1/lab/settings/users"));
+
+        var technician = (await EmployeeAsync(LabRoles.Technician)).Client;
+        await Json(await technician.GetAsync("/api/v1/lab/reagents/lots"));
+        await Json(await technician.GetAsync("/api/v1/lab/clients"));
+        await Refused(await technician.GetAsync("/api/v1/lab/settings/users"));
+
+        await Json(await _f.As(DemoDataSeeder.Doctor).GetAsync("/api/v1/lab/settings/users"));
+        await Json(await _f.As(DemoDataSeeder.Registrar).GetAsync("/api/v1/lab/clients"));
+        await Json(await _f.As(DemoDataSeeder.Admin).GetAsync("/api/v1/lab/settings/users"));
     }
 
     [Fact]

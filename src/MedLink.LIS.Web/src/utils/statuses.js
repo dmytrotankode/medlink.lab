@@ -119,7 +119,11 @@ export const ROLE = {
   LOGISTICS_MAN: _tr('Логіст'),
   REGISTRAR: _tr('Реєстратор'),
   PATHOLOGY_REGISTRAR: _tr('Реєстратор прийому патоморфології'),
-  FINANCIER: _tr('Фінансист')
+  FINANCIER: _tr('Фінансист'),
+  LAB_HEAD: _tr('Завідувач лабораторії'),
+  QUALITY_MANAGER: _tr('Менеджер якості'),
+  BACTERIOLOGIST: _tr('Лікар-бактеріолог'),
+  AUDITOR: _tr('Аудитор')
 };
 
 export function roleLabels (roles) {

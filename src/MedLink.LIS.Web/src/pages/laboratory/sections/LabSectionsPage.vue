@@ -3,7 +3,7 @@
     <page-header :title="$tr('Підрозділи лабораторії')" icon="fas fa-sitemap" :subtitle="$tr('Секції (біохімія, гематологія, патогістологія…): маска журнального номера, період скидання, автовидача, шаблон робочого процесу')" :breadcrumbs="[{ label: $tr('Підрозділи лабораторії') }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn outline dense color="primary" icon="book" :label="$tr('Журнал відділення')" :to="{ name: 'lab-section-journal' }" />
-      <q-btn unelevated dense color="primary" icon="add" :label="$tr('Новий підрозділ')" data-testid="sectionCreate" @click="openForm(null)" />
+      <q-btn :disable="!can('SectionCreate')" unelevated dense color="primary" icon="add" :label="$tr('Новий підрозділ')" data-testid="sectionCreate" @click="openForm(null)" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -18,8 +18,8 @@
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
             <q-btn flat dense round size="sm" icon="book" color="primary" :to="{ name: 'lab-section-journal', query: { sectionId: props.row.id } }"><q-tooltip>{{ $tr('Журнал') }}</q-tooltip></q-btn>
-            <q-btn data-guide-id="sections-edit" flat dense round size="sm" icon="edit" color="primary" :data-testid="`sectionEdit-${props.row.code}`" @click="openForm(props.row)" />
-            <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDelete(props.row)" />
+            <q-btn :disable="!can('SectionUpdate')" data-guide-id="sections-edit" flat dense round size="sm" icon="edit" color="primary" :data-testid="`sectionEdit-${props.row.code}`" @click="openForm(props.row)" />
+            <q-btn :disable="!can('SectionDelete')" flat dense round size="sm" icon="delete" color="grey-7" @click="askDelete(props.row)" />
           </q-td>
         </template>
       </q-table>
@@ -64,11 +64,12 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import canMixin from '../../../mixins/canMixin';
 import { LAB_SECTIONS } from '../../../utils/statuses';
 
 export default {
   name: 'LabSectionsPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, canMixin],
   data () {
     return {
       rows: [], formOpen: false, deleteOpen: false, form: {}, formError: '', saving: false, previewing: false, preview: '', previewNote: '', active: null,

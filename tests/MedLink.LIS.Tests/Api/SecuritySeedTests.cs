@@ -74,7 +74,8 @@ public sealed class SecuritySeedTests : IDisposable
             Assert.Equal(seed.ForRole(Assert.Single(employee.LabSettings!.LabRoles))!.Caption, (await db.SecurityProfiles!.AsNoTracking().FirstAsync(p => p.Id == link.ProfileId)).Caption);
         }
         var seededEmployees = seed.UserProfiles.Select(u => u.EmployeeId).ToList();
-        Assert.Equal(new[] { LabRoles.Admin, LabRoles.Doctor, LabRoles.Pathologist, LabRoles.Technician, LabRoles.Histotechnician, LabRoles.Phlebotomist, LabRoles.LogisticsMan, LabRoles.Registrar }.OrderBy(x => x),
+        // По одному демо-співробітнику на кожну з ролей security.json (FR-DEMO-014).
+        Assert.Equal(seed.LabRoles.Select(r => r.Code).OrderBy(x => x),
             (await db.Employees.AsNoTracking().Where(e => seededEmployees.Contains(e.Id)).ToListAsync()).SelectMany(e => e.LabSettings!.LabRoles).OrderBy(x => x));
     }
 

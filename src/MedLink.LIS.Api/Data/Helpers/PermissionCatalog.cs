@@ -262,6 +262,7 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.ResultAnnul)] = "results.annul",
         [nameof(ApplicationOperations.OrderConsentManage)] = "orders.consent_manage",
         [nameof(ApplicationOperations.AccessRulesManage)] = "access_rules.manage",
+        [nameof(ApplicationOperations.DispatchRead)] = "dispatch.read",
         [nameof(ApplicationOperations.DispatchConfigure)] = "dispatch.configure",
         [nameof(ApplicationOperations.ConfidentialResultsRead)] = "confidential_results.read",
         [nameof(ApplicationOperations.ConfidentialResultsIssue)] = "confidential_results.issue",

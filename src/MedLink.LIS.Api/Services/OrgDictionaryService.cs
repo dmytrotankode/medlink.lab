@@ -104,10 +104,10 @@ public sealed class OrgDictionaryService
     /// <summary>Тип посади MedLink (OrgPositionType) за роллю ЛІС.</summary>
     public static string PositionTypeCodeFor(string labRole) => labRole switch
     {
-        LabRoles.Doctor or LabRoles.Admin or LabRoles.Pathologist => "0002",
+        LabRoles.Doctor or LabRoles.Admin or LabRoles.Pathologist or LabRoles.LabHead or LabRoles.Bacteriologist => "0002",
         LabRoles.Technician or LabRoles.Histotechnician => "0003",
         LabRoles.Phlebotomist or LabRoles.SeniorNurse => "0005",
-        LabRoles.Courier or LabRoles.LogisticsMan or LabRoles.Registrar or LabRoles.PathologyRegistrar or LabRoles.Financier or LabRoles.System => "0001",
+        LabRoles.Courier or LabRoles.LogisticsMan or LabRoles.Registrar or LabRoles.PathologyRegistrar or LabRoles.Financier or LabRoles.QualityManager or LabRoles.Auditor or LabRoles.System => "0001",
         _ => throw new InvalidOperationException($"Роль {labRole}: код OrgPositionType не визначено")
     };
 

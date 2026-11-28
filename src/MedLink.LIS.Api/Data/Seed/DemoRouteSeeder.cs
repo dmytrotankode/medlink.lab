@@ -110,7 +110,7 @@ public sealed class DemoRouteSeeder
             Step("REGISTERED", "Реєстрація", 5, 5, 5, role: "REGISTRAR", checklist: new[] { "Перевірено ПІБ і дату народження", "Підтверджено перелік досліджень" }),
             Step("COLLECTED", "Забір", 10, 20, 10, role: "NURSE", checklist: new[] { "Ідентифікацію пацієнта підтверджено", "Пробірку марковано біля пацієнта", "Дотримано правильної пробірки й порядку забору" },
                 reactions: new RouteReaction { Trigger = RouteReactionTriggers.Cito, Action = RouteReactionActions.Priority, Note = "Термінове: забір поза чергою" }),
-            Step("IN_TRANSIT", "Транспортування", 15, 15, 10, required: false, role: "LOGISTICS_COURIER", checklist: new[] { "Температурний режим збережено" }),
+            Step("IN_TRANSIT", "Транспортування", 15, 15, 10, required: false, role: "COURIER", checklist: new[] { "Температурний режим збережено" }),
             Step("RECEIVED", "Приймання в лабораторії", 5, 10, 5, role: "LAB_TECH", checklist: new[] { "Перевірено цілісність і об'єм", "Відсутні ознаки гемолізу" },
                 reactions: new[] { new RouteReaction { Trigger = RouteReactionTriggers.Hemolysis, Action = RouteReactionActions.Recollect, Note = "Гемоліз: повторний забір" } }),
             Step("CENTRIFUGED", "Центрифугування", 10, 5, 5, role: "LAB_TECH"),

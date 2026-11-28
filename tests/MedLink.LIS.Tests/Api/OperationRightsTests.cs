@@ -303,7 +303,7 @@ public class OperationRightsTests
         var caption = CaptionOf(LabRoles.Technician);
         await Denied(await technician.PostAsJsonAsync("/api/v1/lab/settings/users", new { fullName = "Без Права Тест", labRole = LabRoles.Courier, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode) }), caption, nameof(ApplicationOperations.EmployeeSave));
         await Denied(await technician.PutAsJsonAsync($"/api/v1/lab/dictionaries/employees/{DemoDataSeeder.Courier}", new { phone = "+380000000000" }), caption, nameof(ApplicationOperations.EmployeeSave));
-        Assert.Equal(new[] { LabRoles.Admin, LabRoles.Doctor }, RightsSeedHelper.Security.OperationRoles[nameof(ApplicationOperations.EmployeeSave)]);
+        Assert.Equal(new[] { LabRoles.Admin, LabRoles.Doctor, "LAB_HEAD" }, RightsSeedHelper.Security.OperationRoles[nameof(ApplicationOperations.EmployeeSave)]);   // завідувач успадковує права лікаря
     }
 
     [Fact]

@@ -2,8 +2,8 @@
   <div class="qc-page" data-testid="qcPage">
     <page-header :title="$tr('Внутрішній контроль якості (ВКЯ)')" icon="fas fa-chart-line" :subtitle="$tr('Карти Леві-Дженнінгса, правила Вестгарда (1₂s, 1₃s, 2₂s, R₄s, 4₁s, 10ₓ), автоматичний Lockout аналізатора')" :breadcrumbs="[{ label: $tr('Контроль якості') }]">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="loadAll" />
-      <q-btn outline dense color="primary" icon="inventory_2" :label="$tr('Матеріал')" data-testid="qcNewMaterial" @click="openMaterial(null)" />
-      <q-btn unelevated dense color="primary" icon="add_chart" :label="$tr('Внести точку контролю')" :disable="!materialId" data-testid="qcAddPoint" @click="pointOpen = true" />
+      <q-btn :disable="!can('QcMaterialCreate')" outline dense color="primary" icon="inventory_2" :label="$tr('Матеріал')" data-testid="qcNewMaterial" @click="openMaterial(null)" />
+      <q-btn unelevated dense color="primary" icon="add_chart" :label="$tr('Внести точку контролю')" :disable="!can('QcResultAdd') || !materialId" data-testid="qcAddPoint" @click="pointOpen = true" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadAll" />
@@ -12,7 +12,7 @@
       <template v-slot:avatar><q-icon name="lock" color="negative" size="28px" /></template>
       <div class="text-weight-bold">{{ $tr('УВАГА: {0} заблоковано{1} — {2}', [analyzerName(l.analyzerId), l.testCode ? (' ' + $tr('(тест {0})', [l.testCode])) : '', l.reason]) }}</div>
       <div class="text-caption text-grey-8">{{ $tr('з {0}. Видача результатів цього аналізатора/тесту заморожена до усунення причини.', [_f('datetime')(l.startedAt)]) }}</div>
-      <template v-slot:action><q-btn dense color="negative" icon="lock_open" :label="$tr('Розблокувати')" @click="openResolve(l)" /></template>
+      <template v-slot:action><q-btn :disable="!can('LockoutResolve')" dense color="negative" icon="lock_open" :label="$tr('Розблокувати')" @click="openResolve(l)" /></template>
     </q-banner>
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
@@ -64,8 +64,8 @@
                 <template v-slot:body-cell-status="props"><q-td :props="props"><status-chip :value="pointStatus(props.row)" type="qc" /></q-td></template>
                 <template v-slot:body-cell-actions="props">
                   <q-td :props="props" class="text-right no-wrap">
-                    <q-btn flat dense round size="sm" icon="edit" color="primary" @click="editPoint(props.row)" />
-                    <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeletePoint(props.row)" />
+                    <q-btn :disable="!can('QcResultUpdate')" flat dense round size="sm" icon="edit" color="primary" @click="editPoint(props.row)" />
+                    <q-btn :disable="!can('QcResultDelete')" flat dense round size="sm" icon="delete" color="grey-7" @click="askDeletePoint(props.row)" />
                   </q-td>
                 </template>
               </q-table>
@@ -96,8 +96,8 @@
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
                 <q-btn flat dense round size="sm" icon="show_chart" color="primary" @click="selectMaterial(props.row)"><q-tooltip>{{ $tr('Карта') }}</q-tooltip></q-btn>
-                <q-btn flat dense round size="sm" icon="edit" color="primary" @click="openMaterial(props.row)" />
-                <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteMaterial(props.row)" />
+                <q-btn :disable="!can('QcMaterialUpdate')" flat dense round size="sm" icon="edit" color="primary" @click="openMaterial(props.row)" />
+                <q-btn :disable="!can('QcMaterialDelete')" flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteMaterial(props.row)" />
               </q-td>
             </template>
           </q-table>
@@ -117,8 +117,8 @@
             <template v-slot:body-cell-state="props"><q-td :props="props"><q-badge :color="props.row.resolvedAt ? 'positive' : 'negative'" :label="props.row.resolvedAt ? $tr('знято') : $tr('активне')" /></q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
-                <q-btn data-guide-id="qc-resolve-btn" v-if="!props.row.resolvedAt" dense color="negative" size="sm" icon="lock_open" :label="$tr('Розблокувати')" :data-testid="`resolve-${props.row.id}`" @click="openResolve(props.row)" />
-                <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteLockout(props.row)" />
+                <q-btn :disable="!can('LockoutResolve')" data-guide-id="qc-resolve-btn" v-if="!props.row.resolvedAt" dense color="negative" size="sm" icon="lock_open" :label="$tr('Розблокувати')" :data-testid="`resolve-${props.row.id}`" @click="openResolve(props.row)" />
+                <q-btn :disable="!can('LockoutDelete')" flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteLockout(props.row)" />
               </q-td>
             </template>
           </q-table>
@@ -189,6 +189,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import canMixin from '../../../mixins/canMixin';
 import LeveyJenningsChart from '../../../components/charts/LeveyJenningsChart.vue';
 import QcMaterialDialog from './QcMaterialDialog.vue';
 import { WESTGARD_RULES, QC_LEVELS } from '../../../utils/statuses';
@@ -196,7 +197,7 @@ import { formatNumber, parseDecimal, daysAgoIso, todayIso, formatDateTime } from
 
 export default {
   name: 'QualityControl',
-  mixins: [apiMixin],
+  mixins: [apiMixin, canMixin],
   components: { LeveyJenningsChart, QcMaterialDialog },
   data () {
     return {

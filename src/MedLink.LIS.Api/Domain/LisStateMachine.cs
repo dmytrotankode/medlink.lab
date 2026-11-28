@@ -25,7 +25,11 @@ public static class LabRoles
     public const string Registrar = "REGISTRAR";
     public const string PathologyRegistrar = "PATHOLOGY_REGISTRAR";
     public const string Financier = "FINANCIER";
-    public static readonly string[] All = { Admin, Doctor, Pathologist, Technician, Histotechnician, Phlebotomist, SeniorNurse, Courier, LogisticsMan, Registrar, PathologyRegistrar, Financier };
+    public const string LabHead = "LAB_HEAD";
+    public const string QualityManager = "QUALITY_MANAGER";
+    public const string Bacteriologist = "BACTERIOLOGIST";
+    public const string Auditor = "AUDITOR";
+    public static readonly string[] All = { Admin, Doctor, Pathologist, Technician, Histotechnician, Phlebotomist, SeniorNurse, Courier, LogisticsMan, Registrar, PathologyRegistrar, Financier, LabHead, QualityManager, Bacteriologist, Auditor };
     public static List<string> Ordered(IEnumerable<string>? roles) => roles == null ? new() : All.Where(roles.Contains).ToList();
     /// <summary>Технічний актор (коннектор/система) — не підлягає рольовим обмеженням.</summary>
     public const string System = "SYSTEM";

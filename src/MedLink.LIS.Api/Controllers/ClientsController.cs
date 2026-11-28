@@ -19,10 +19,10 @@ public sealed class ClientsController : LisControllerBase
     [HttpDelete("clients/{id}")] [OperationRight(nameof(ApplicationOperations.PayerDelete))] public async Task<IActionResult> DeleteClient(string id) => Ok(await _billing.DeletePayerAsync(id, PayerKinds.Clinic));
 
     /// <summary>Клініки-клієнти (платники kind=CLINIC) зі статистикою замовлень і невиставлених сум.</summary>
-    [HttpGet("clients")] public async Task<IActionResult> Clients() => Ok(await _svc.ClientsAsync());
+    [HttpGet("clients")] [OperationRight(nameof(ApplicationOperations.OrdersRead))] public async Task<IActionResult> Clients() => Ok(await _svc.ClientsAsync());
 
     /// <summary>Замовлення клієнта зі статусами результатів і посиланнями на бланки (основа порталу клієнта).</summary>
-    [HttpGet("clients/{id}/orders")] public async Task<IActionResult> Orders(string id, [FromQuery] DateTime? from, [FromQuery] DateTime? to) => Ok(await _svc.OrdersAsync(id, from, to));
+    [HttpGet("clients/{id}/orders")] [OperationRight(nameof(ApplicationOperations.OrdersRead))] public async Task<IActionResult> Orders(string id, [FromQuery] DateTime? from, [FromQuery] DateTime? to) => Ok(await _svc.OrdersAsync(id, from, to));
 
     /// <summary>Імпорт реєстру замовлень клініки (CSV/XLSX). dryRun=true — перевірка без створення.</summary>
     [HttpPost("clients/{id}/registry")]

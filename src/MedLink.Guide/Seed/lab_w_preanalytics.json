@@ -26,7 +26,9 @@
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "простій",
@@ -232,7 +234,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR"
+        "REGISTRAR",
+        "SENIOR_NURSE"
       ],
       "tags": [
         "простій",
@@ -389,7 +392,8 @@
       "startRoute": "/laboratory/downtime",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "простій",
@@ -622,7 +626,9 @@
       "startRoute": "/laboratory/courier-scan",
       "requiredRoles": [
         "COURIER",
-        "PHLEBOTOMIST"
+        "PHLEBOTOMIST",
+        "SENIOR_NURSE",
+        "LOGISTICS_MAN"
       ],
       "tags": [
         "кур'єр",
@@ -727,7 +733,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "утилізація",
@@ -931,7 +938,8 @@
       "startRoute": "/laboratory/biobank/retention",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD"
       ],
       "tags": [
         "зберігання",

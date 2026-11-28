@@ -107,6 +107,86 @@
       "departmentCode": "LAB-MAIN",
       "positionName": "Лаборант-гістолог",
       "specialityName": "Гістологія"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-00000000000f",
+      "fullName": "Кравченко Людмила Анатоліївна",
+      "phone": "+380671000009",
+      "email": "kravchenko@medlink.ua",
+      "labRole": "SENIOR_NURSE",
+      "departmentCode": "CP-1",
+      "positionName": "Старша медична сестра",
+      "specialityName": "Сестринська справа"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000010",
+      "fullName": "Мазур Дмитро Олегович",
+      "phone": "+380671000010",
+      "email": "mazur@medlink.ua",
+      "labRole": "COURIER",
+      "departmentCode": "CP-1",
+      "positionName": "Кур'єр",
+      "specialityName": "Логістика"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000011",
+      "fullName": "Поліщук Ірина Андріївна",
+      "phone": "+380671000011",
+      "email": "polishchuk@medlink.ua",
+      "labRole": "PATHOLOGY_REGISTRAR",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Реєстратор прийому патоморфології",
+      "specialityName": "Реєстратура"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000012",
+      "fullName": "Руденко Світлана Миколаївна",
+      "phone": "+380671000012",
+      "email": "rudenko@medlink.ua",
+      "labRole": "FINANCIER",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Фінансист",
+      "specialityName": "Фінанси й облік"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000013",
+      "fullName": "Остапенко Віктор Миколайович",
+      "phone": "+380671000013",
+      "email": "ostapenko@medlink.ua",
+      "labRole": "LAB_HEAD",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Завідувач клініко-діагностичної лабораторії",
+      "specialityName": "Клінічна лабораторна діагностика"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000014",
+      "fullName": "Дорошенко Алла Петрівна",
+      "phone": "+380671000014",
+      "email": "doroshenko@medlink.ua",
+      "labRole": "QUALITY_MANAGER",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Менеджер з якості",
+      "specialityName": "Управління якістю"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000015",
+      "fullName": "Приходько Максим Андрійович",
+      "phone": "+380671000015",
+      "email": "prykhodko@medlink.ua",
+      "labRole": "BACTERIOLOGIST",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Лікар-бактеріолог",
+      "specialityName": "Мікробіологія"
+    },
+    {
+      "id": "0e000000-0000-0000-0000-000000000016",
+      "fullName": "Волошин Ігор Васильович",
+      "phone": "+380671000016",
+      "email": "voloshyn@medlink.ua",
+      "labRole": "AUDITOR",
+      "departmentCode": "LAB-MAIN",
+      "positionName": "Внутрішній аудитор",
+      "specialityName": "Аудит і контроль якості"
     }
   ],
   "patients": [

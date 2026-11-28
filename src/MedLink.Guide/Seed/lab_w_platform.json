@@ -776,7 +776,10 @@
         "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "LOGISTICS_COURIER"
+        "COURIER",
+        "LOGISTICS_MAN",
+        "SENIOR_NURSE",
+        "LAB_HEAD"
       ],
       "tags": [
         "підтримка",

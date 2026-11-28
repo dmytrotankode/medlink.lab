@@ -31,7 +31,7 @@ dotnet run --project src/MedLink.LIS.Api --urls http://127.0.0.1:5055
 | `Lab:SeedDemoData` | створювати демо-замовлення/ВКЯ/біобанк |
 | `Lab:MessageRetentionDays`, `Lab:ConnectorLogRetentionDays`, `Lab:RetentionCleanupIntervalMinutes` | фонове очищення журналів (`RetentionCleanupService`) |
 
-Ролі демо-співробітників: `0e000000-0000-0000-0000-00000000000{1..6}` = LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, LOGISTICS_COURIER, REGISTRAR.
+Ролі демо-співробітників (16 ролей, по одному співробітнику; `DemoDataSeeder`): `0e000000-0000-0000-0000-00000000000{1..6}` = LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, PHLEBOTOMIST, LOGISTICS_MAN, REGISTRAR; `…00000d`…`…000016` = PATHOLOGIST, HISTOTECHNICIAN, SENIOR_NURSE, COURIER, PATHOLOGY_REGISTRAR, FINANCIER, LAB_HEAD, QUALITY_MANAGER, BACTERIOLOGIST, AUDITOR.
 Вхід: глобальний адміністратор тестового сервера ідентифікації (`admin`, `DemoDataSeeder.GlobalAdminIdentityUserId`) → співробітник
 `…00aa`, «Глобальний адміністратор» (`SeedService.EnsureGlobalAdminAsync`). З локальним сервером
 ідентифікації — `lab.admin@medlink.local` (`00000000-0000-4000-8000-00000000a001`) → співробітник `…0001`.

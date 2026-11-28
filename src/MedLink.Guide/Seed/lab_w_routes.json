@@ -30,7 +30,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "ресурси",
@@ -210,7 +211,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN"
+        "LAB_TECHNICIAN",
+        "LAB_HEAD"
       ],
       "tags": [
         "маршрут",
@@ -420,7 +422,9 @@
       "startRoute": "/laboratory/utilization",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "зайнятість",
@@ -553,7 +557,9 @@
       "startRoute": "/laboratory/utilization",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "зайнятість",
@@ -680,7 +686,9 @@
       "startRoute": "/laboratory/utilization",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "зайнятість",
@@ -859,7 +867,9 @@
       "startRoute": "/laboratory/utilization",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "AUDITOR"
       ],
       "tags": [
         "зайнятість",

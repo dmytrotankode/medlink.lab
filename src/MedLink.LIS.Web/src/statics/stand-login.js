@@ -22,7 +22,11 @@
     LOGISTICS_MAN: 'Логіст',
     REGISTRAR: 'Реєстратор',
     PATHOLOGY_REGISTRAR: 'Реєстратор прийому патоморфології',
-    FINANCIER: 'Фінансист'
+    FINANCIER: 'Фінансист',
+    LAB_HEAD: 'Завідувач лабораторії',
+    QUALITY_MANAGER: 'Менеджер якості',
+    BACTERIOLOGIST: 'Лікар-бактеріолог',
+    AUDITOR: 'Аудитор'
   };
   function fail (msg) { document.getElementById('err').textContent = msg; }
   function button (testId, title, badges, onClick) {
@@ -45,8 +49,10 @@
     b.onclick = onClick;
     return b;
   }
-  // Швидкий вибір ролі: перший співробітник з кожною роллю (порядок — за зростанням повноважень).
-  var quickRoles = ['LAB_TECHNICIAN', 'LAB_DOCTOR', 'LAB_ADMIN'];
+  // Швидкий вибір ролі: перший співробітник з кожною з 16 ролей (порядок: найчастіші ролі першими, далі решта).
+  var quickRoles = ['LAB_TECHNICIAN', 'LAB_DOCTOR', 'LAB_ADMIN', 'PHLEBOTOMIST', 'SENIOR_NURSE', 'REGISTRAR',
+    'PATHOLOGIST', 'HISTOTECHNICIAN', 'PATHOLOGY_REGISTRAR', 'COURIER', 'LOGISTICS_MAN', 'FINANCIER',
+    'LAB_HEAD', 'QUALITY_MANAGER', 'BACTERIOLOGIST', 'AUDITOR'];
   function quickPick (users) {
     var box = document.getElementById('quick');
     box.textContent = '';

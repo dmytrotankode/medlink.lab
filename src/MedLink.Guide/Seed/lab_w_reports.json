@@ -24,7 +24,10 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "REGISTRAR"
+        "REGISTRAR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "звіти",
@@ -217,7 +220,10 @@
       "startRoute": "/laboratory/report-tools",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "звіти",
@@ -341,7 +347,10 @@
       "icon": "label",
       "startRoute": "/laboratory/report-tools",
       "requiredRoles": [
-        "LAB_ADMIN"
+        "LAB_ADMIN",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "етикетки",
@@ -465,7 +474,10 @@
       "startRoute": "/laboratory/documents",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR"
+        "LAB_DOCTOR",
+        "LAB_HEAD",
+        "QUALITY_MANAGER",
+        "AUDITOR"
       ],
       "tags": [
         "документи",
