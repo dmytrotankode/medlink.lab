@@ -1,0 +1,810 @@
+{
+  "format": "medlink-guide-bundle",
+  "version": 1,
+  "app": {
+    "code": "lab",
+    "caption": "MedLink LIS"
+  },
+  "folders": [
+    {
+      "code": "fbgap-live",
+      "caption": "Додаткові сторінки лабораторії",
+      "icon": "playlist_add_check",
+      "sortOrder": 90
+    },
+    {
+      "code": "fbgap-ref",
+      "caption": "Довідки: інтеграції й API",
+      "icon": "integration_instructions",
+      "sortOrder": 91
+    }
+  ],
+  "scenarios": [
+    {
+      "code": "lab.cito.live",
+      "folderCode": "fbgap-live",
+      "caption": "CITO наживо: прострочені термінові замовлення",
+      "description": "Сторінка показує відкриті CITO-замовлення, залишок часу до строку видачі та поступ показників; оновлюється кожні 30 секунд.",
+      "icon": "bolt",
+      "startRoute": "/laboratory/cito",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "CITO",
+        "строк",
+        "TAT",
+        "ескалація"
+      ],
+      "estMinutes": 2,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Лічильники",
+          "body": "Відкриті — усі невидані CITO-замовлення; прострочені — ті, що перейшли строк видачі (за налаштуванням «Строк CITO»). Прострочені показуються першими.",
+          "route": "/laboratory/cito",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Лічильники. Відкриті — усі невидані CITO-замовлення; прострочені — ті, що перейшли строк видачі (за налаштуванням «Строк CITO»). Прострочені показуються першими.",
+          "anchor": {
+            "code": "lab.x.cito.summary",
+            "caption": "Лічильники CITO",
+            "routePattern": "/laboratory/cito",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"cito-summary\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "cito-summary"
+              },
+              "label": "Лічильники CITO"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Таблиця CITO",
+          "body": "У колонці «Строк» — зворотний відлік до видачі, у «Показники» — скільки показників мають результат і скільки верифіковано, в «Ескалація» — час повідомлення завідувача про порушення строку. Номер замовлення відкриває картку.",
+          "route": "/laboratory/cito",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Таблиця CITO. У колонці «Строк» — зворотний відлік до видачі, у «Показники» — скільки показників мають результат і скільки верифіковано, в «Ескалація» — час повідомлення завідувача про порушення строку. Номер замовлення відкриває картку.",
+          "anchor": {
+            "code": "lab.x.cito.table",
+            "caption": "Таблиця CITO",
+            "routePattern": "/laboratory/cito",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"cito-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "cito-table"
+              },
+              "label": "Таблиця CITO"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Оновлення",
+          "body": "Сторінка оновлюється кожні 30 с; кнопка «Оновити» робить це негайно.",
+          "route": "/laboratory/cito",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Оновлення. Сторінка оновлюється кожні 30 с; кнопка «Оновити» робить це негайно.",
+          "anchor": {
+            "code": "lab.x.cito.refresh",
+            "caption": "Кнопка «Оновити»",
+            "routePattern": "/laboratory/cito",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"cito-refresh\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "cito-refresh"
+              },
+              "label": "Кнопка «Оновити»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.prean.points-profile",
+      "folderCode": "fbgap-live",
+      "caption": "Пункти забору: профіль пункту",
+      "description": "Адреса, графік роботи та відповідальна медсестра пункту забору; редагує лише адміністратор лабораторії.",
+      "icon": "place",
+      "startRoute": "/laboratory/preanalytics-setup",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "пункт забору",
+        "графік",
+        "медсестра",
+        "преаналітика"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Список пунктів",
+          "body": "Тут перелік пунктів забору закладу. Кнопка олівця відкриває профіль пункту (доступна адміністратору).",
+          "route": "/laboratory/preanalytics-setup",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Список пунктів. Тут перелік пунктів забору закладу. Кнопка олівця відкриває профіль пункту (доступна адміністратору).",
+          "anchor": {
+            "code": "lab.x.prean.points-table",
+            "caption": "Таблиця пунктів забору",
+            "routePattern": "/laboratory/preanalytics-setup",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"points-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "points-table"
+              },
+              "label": "Таблиця пунктів забору"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Редагувати профіль",
+          "body": "Натисніть олівець у рядку пункту — відкриється діалог профілю.",
+          "route": "/laboratory/preanalytics-setup",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Редагувати профіль. Натисніть олівець у рядку пункту — відкриється діалог профілю.",
+          "anchor": {
+            "code": "lab.x.prean.point-edit",
+            "caption": "Кнопка «Редагувати профіль»",
+            "routePattern": "/laboratory/preanalytics-setup",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"point-edit\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "point-edit"
+              },
+              "label": "Кнопка «Редагувати профіль»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Адреса й графік",
+          "body": "Вкажіть адресу та графік роботи пункту.",
+          "route": "/laboratory/preanalytics-setup",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Адреса й графік. Вкажіть адресу та графік роботи пункту.",
+          "anchor": {
+            "code": "lab.x.prean.point-address",
+            "caption": "Адреса пункту",
+            "routePattern": "/laboratory/preanalytics-setup",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"point-address\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "point-address"
+              },
+              "label": "Адреса пункту"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Відповідальна медсестра",
+          "body": "Оберіть відповідальну медсестру пункту зі списку співробітників; поле можна очистити.",
+          "route": "/laboratory/preanalytics-setup",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Відповідальна медсестра. Оберіть відповідальну медсестру пункту зі списку співробітників; поле можна очистити.",
+          "anchor": {
+            "code": "lab.x.prean.point-nurse",
+            "caption": "Відповідальна медсестра",
+            "routePattern": "/laboratory/preanalytics-setup",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"point-nurse\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "point-nurse"
+              },
+              "label": "Відповідальна медсестра"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 40
+        },
+        {
+          "stepType": "info",
+          "title": "Збереження",
+          "body": "«Зберегти» записує профіль пункту; «Скасувати» закриває діалог без змін.",
+          "route": "/laboratory/preanalytics-setup",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "transcript": "Збереження. «Зберегти» записує профіль пункту; «Скасувати» закриває діалог без змін.",
+          "anchor": {
+            "code": "lab.x.prean.point-save",
+            "caption": "Кнопка «Зберегти»",
+            "routePattern": "/laboratory/preanalytics-setup",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"point-save\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "point-save"
+              },
+              "label": "Кнопка «Зберегти»"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 50
+        }
+      ]
+    },
+    {
+      "code": "lab.result-access.log",
+      "folderCode": "fbgap-live",
+      "caption": "Журнал доступу до результатів",
+      "description": "Видача кодованого результату за PIN і журнал переглядів, друку та вивантажень конфіденційних результатів.",
+      "icon": "user-secret",
+      "startRoute": "/laboratory/result-access",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "конфіденційні",
+        "PIN",
+        "журнал доступу",
+        "аудит"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Видача за PIN",
+          "body": "Введіть код із талона й PIN пацієнта та натисніть «Видати». Видача можлива один раз; після 5 невдалих спроб її заблоковано до відновлення PIN лікарем-лаборантом. Блок видно лише за наявності права видачі.",
+          "route": "/laboratory/result-access",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Видача за PIN. Введіть код із талона й PIN пацієнта та натисніть «Видати». Видача можлива один раз; після 5 невдалих спроб її заблоковано до відновлення PIN лікарем-лаборантом. Блок видно лише за наявності права видачі.",
+          "anchor": {
+            "code": "lab.x.al.issue",
+            "caption": "Видача кодованого результату",
+            "routePattern": "/laboratory/result-access",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"al-issue\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "al-issue"
+              },
+              "label": "Видача кодованого результату"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Фільтри журналу",
+          "body": "Оберіть період, дію (перегляд, друк, вивантаження, видача) або лише конфіденційні записи. Журнал бачать лише ролі з правом читання журналу доступу.",
+          "route": "/laboratory/result-access",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Фільтри журналу. Оберіть період, дію (перегляд, друк, вивантаження, видача) або лише конфіденційні записи. Журнал бачать лише ролі з правом читання журналу доступу.",
+          "anchor": {
+            "code": "lab.x.al.filters",
+            "caption": "Фільтри журналу доступу",
+            "routePattern": "/laboratory/result-access",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"al-filters\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "al-filters"
+              },
+              "label": "Фільтри журналу доступу"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Журнал і експорт",
+          "body": "У таблиці — хто й коли переглядав, друкував чи вивантажував результати. Кнопки XLSX і PDF вивантажують журнал за поточними фільтрами.",
+          "route": "/laboratory/result-access",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Журнал і експорт. У таблиці — хто й коли переглядав, друкував чи вивантажував результати. Кнопки XLSX і PDF вивантажують журнал за поточними фільтрами.",
+          "anchor": {
+            "code": "lab.x.al.table",
+            "caption": "Таблиця журналу доступу",
+            "routePattern": "/laboratory/result-access",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"al-table\"]",
+                "weight": 100
+              }
+            ],
+            "fingerprint": {
+              "attrs": {
+                "data-guide-id": "al-table"
+              },
+              "label": "Таблиця журналу доступу"
+            },
+            "parentLevels": 0
+          },
+          "sortOrder": 30
+        }
+      ]
+    },
+    {
+      "code": "lab.ref.patient-app-keys",
+      "folderCode": "fbgap-ref",
+      "caption": "Довідка (API): застосунок пацієнта — ключ PATIENT_APP і черга прив'язок",
+      "description": "Ключі інтеграції застосунку пацієнта й черга ручного підтвердження прив'язок керуються через API; окремого екрана в ЛІС немає.",
+      "icon": "phonelink_lock",
+      "startRoute": "/laboratory/partner-access",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "застосунок пацієнта",
+        "PATIENT_APP",
+        "прив'язка",
+        "API"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 10,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Де ключі PATIENT_APP",
+          "body": "Ключ застосунку пацієнта (kind=PATIENT_APP, формат mla_…) не показується на екрані ключів партнерів і не потрапляє в GET /partner-keys. Його видають і ведуть через API: GET/POST /patient-app-keys (право адміністратора LAB_ADMIN). Ключ показується один раз у відповіді на створення; у базі лише хеш.",
+          "route": "/laboratory/partner-access",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Де ключі PATIENT_APP. Ключ застосунку пацієнта (kind=PATIENT_APP, формат mla_…) не показується на екрані ключів партнерів і не потрапляє в GET /partner-keys. Його видають і ведуть через API: GET/POST /patient-app-keys (право адміністратора LAB_ADMIN). Ключ показується один раз у відповіді на створення; у базі лише хеш.",
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Ротація й відкликання",
+          "body": "POST /patient-app-keys/{id}/rotate видає новий ключ тієї ж інтеграції, прив'язки профілів зберігаються, старий діє ще graceHours (0–168, типово 24). POST /patient-app-keys/{id}/revoke відкликає ключ. Заголовок для застосунку — X-MedLink-Patient-App-Key.",
+          "route": "/laboratory/partner-access",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Ротація й відкликання. POST /patient-app-keys/{id}/rotate видає новий ключ тієї ж інтеграції, прив'язки профілів зберігаються, старий діє ще graceHours (0–168, типово 24). POST /patient-app-keys/{id}/revoke відкликає ключ. Заголовок для застосунку — X-MedLink-Patient-App-Key.",
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Прив'язка профілю",
+          "body": "Застосунок прив'язує профіль через POST /integration/patient-app/link лише за парою ІПН + дата народження та зі згодою. Однозначний збіг — прив'язка створюється; кілька карток або явний patientId без ІПН — запит іде в чергу реєстратора. За ПІБ збігу немає.",
+          "route": "/laboratory/partner-access",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Прив'язка профілю. Застосунок прив'язує профіль через POST /integration/patient-app/link лише за парою ІПН + дата народження та зі згодою. Однозначний збіг — прив'язка створюється; кілька карток або явний patientId без ІПН — запит іде в чергу реєстратора. За ПІБ збігу немає.",
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Черга прив'язок реєстратора",
+          "body": "Реєстратор (LAB_ADMIN і REGISTRAR) бачить запити GET /patient-app-links/requests (ІПН лише маскований) і вирішує їх: POST …/requests/{id}/resolve з карткою пацієнта або …/reject. Прив'язку можна відкликати: POST /patient-app-links/{id}/revoke.",
+          "route": "/laboratory/partner-access",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Черга прив'язок реєстратора. Реєстратор (LAB_ADMIN і REGISTRAR) бачить запити GET /patient-app-links/requests (ІПН лише маскований) і вирішує їх: POST …/requests/{id}/resolve з карткою пацієнта або …/reject. Прив'язку можна відкликати: POST /patient-app-links/{id}/revoke.",
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.ref.portal-stages",
+      "folderCode": "fbgap-ref",
+      "caption": "Довідка (API): стадії замовлення в кабінеті пацієнта, версії бланка й відкликання при reopen",
+      "description": "Поля етапу A кабінету пацієнта (stage, collectedAt, publishedAt, hasCritical, reportVersion), версії PDF і наслідки повернення замовлення в роботу.",
+      "icon": "timeline",
+      "startRoute": "/laboratory/orders",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "портал пацієнта",
+        "stage",
+        "версія бланка",
+        "reopen",
+        "API"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 20,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Стадії замовлення",
+          "body": "Кабінет пацієнта (GET /portal/{patientId}/orders) повертає stage: ORDERED, COLLECTED, IN_PROGRESS, PARTIAL (відкрито частину показників), READY (повна видача), CANCELLED, REJECTED. Поле status і формат масиву не змінено. Додатково: collectedAt, completedAt, publishedAt, statusChangedAt, hasCritical (лише прапорець) і reportVersion.",
+          "route": "/laboratory/orders",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Стадії замовлення. Кабінет пацієнта (GET /portal/{patientId}/orders) повертає stage: ORDERED, COLLECTED, IN_PROGRESS, PARTIAL (відкрито частину показників), READY (повна видача), CANCELLED, REJECTED. Поле status і формат масиву не змінено. Додатково: collectedAt, completedAt, publishedAt, statusChangedAt, hasCritical (лише прапорець) і reportVersion.",
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Опитування змін",
+          "body": "Для синхронізації використовуйте updatedSince (суворо пізніше statusChangedAt), status, from/to і envelope=1 — тоді відповідь {items, nextCursor, hasMore, serverTime} з курсорною пагінацією (типово 100, максимум 500).",
+          "route": "/laboratory/orders",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Опитування змін. Для синхронізації використовуйте updatedSince (суворо пізніше statusChangedAt), status, from/to і envelope=1 — тоді відповідь {items, nextCursor, hasMore, serverTime} з курсорною пагінацією (типово 100, максимум 500).",
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Версії бланка",
+          "body": "GET /portal/{patientId}/orders/{id}/report.pdf?version=N віддає збережену копію версії з архіву бланків (заголовки X-Report-Version і X-MedLink-Content-Hash); без параметра — поточний бланк. Виправлення бланка (анулювання, зміна прапорця, інтерпретація) створює нову версію й сповіщення пацієнту «Результати оновлено» без значень.",
+          "route": "/laboratory/orders",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Версії бланка. GET /portal/{patientId}/orders/{id}/report.pdf?version=N віддає збережену копію версії з архіву бланків (заголовки X-Report-Version і X-MedLink-Content-Hash); без параметра — поточний бланк. Виправлення бланка (анулювання, зміна прапорця, інтерпретація) створює нову версію й сповіщення пацієнту «Результати оновлено» без значень.",
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Повернення в роботу (reopen)",
+          "body": "POST /results/{orderTestId}/reopen (і повернення замовлення в роботу) відкликає результати від пацієнта: публікація скидається, а повторна видача відкриває їх знову. Для закритих замовлень із увімкненим «lockClosedOrders» reopen повертає 409 ORDER_CLOSED.",
+          "route": "/laboratory/orders",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Повернення в роботу (reopen). POST /results/{orderTestId}/reopen (і повернення замовлення в роботу) відкликає результати від пацієнта: публікація скидається, а повторна видача відкриває їх знову. Для закритих замовлень із увімкненим «lockClosedOrders» reopen повертає 409 ORDER_CLOSED.",
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.ref.mis-events",
+      "folderCode": "fbgap-ref",
+      "caption": "Довідка (API): події МІС зі значеннями результатів",
+      "description": "Додаткові події вебхука МІС (RESULT_VALUES, RESULT_CORRECTED, SAMPLE_REJECTED, DICTIONARY_CHANGED тощо) вимкнено за замовчуванням і вмикаються налаштуванням.",
+      "icon": "webhook",
+      "startRoute": "/laboratory/mis-operations",
+      "requiredRoles": [
+        "LAB_ADMIN",
+        "LAB_DOCTOR",
+        "LAB_TECHNICIAN"
+      ],
+      "tags": [
+        "МІС",
+        "події",
+        "RESULT_VALUES",
+        "вебхук",
+        "API"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 30,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Увімкнення",
+          "body": "Нові події (COLLECTED, IN_PROGRESS, SAMPLE_REJECTED, CRITICAL_RESULT з фазою CALLED, DICTIONARY_CHANGED) вмикає Lab:MedLink:Enabled=true; значення результатів — Lab:MedLink:ResultValues:Enabled=true (потрібне й перше). Налаштування задає адміністратор у конфігурації сервера; екрана для них немає.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Увімкнення. Нові події (COLLECTED, IN_PROGRESS, SAMPLE_REJECTED, CRITICAL_RESULT з фазою CALLED, DICTIONARY_CHANGED) вмикає Lab:MedLink:Enabled=true; значення результатів — Lab:MedLink:ResultValues:Enabled=true (потрібне й перше). Налаштування задає адміністратор у конфігурації сервера; екрана для них немає.",
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "RESULT_VALUES",
+          "body": "Подія створюється в момент видачі показника для замовлень з misReferralId й містить лише верифіковані й видані показники з результатом, не анульовані. Конфіденційні й анонімні показники не передаються (кількість — у withheld.confidential), якщо не дозволено ConfidentialExternalAllowed.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "RESULT_VALUES. Подія створюється в момент видачі показника для замовлень з misReferralId й містить лише верифіковані й видані показники з результатом, не анульовані. Конфіденційні й анонімні показники не передаються (кількість — у withheld.confidential), якщо не дозволено ConfidentialExternalAllowed.",
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "RESULT_CORRECTED",
+          "body": "Нова версія бланка (виправлення після видачі) дає одну подію RESULT_CORRECTED на факт; у режимі зі значеннями вона замінює «пласку» подію вебхука.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "RESULT_CORRECTED. Нова версія бланка (виправлення після видачі) дає одну подію RESULT_CORRECTED на факт; у режимі зі значеннями вона замінює «пласку» подію вебхука.",
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Повтор замовлення",
+          "body": "За Lab:Mis:DuplicateMode=BLOCK повторне замовлення за 24 год без підтвердження відхиляється 409 duplicate-order-24h; у режимі WARN лише попереджає.",
+          "route": "/laboratory/mis-operations",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Повтор замовлення. За Lab:Mis:DuplicateMode=BLOCK повторне замовлення за 24 год без підтвердження відхиляється 409 duplicate-order-24h; у режимі WARN лише попереджає.",
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "code": "lab.ref.onco-import",
+      "folderCode": "fbgap-ref",
+      "caption": "Довідка (API і консоль): імпорт довідників Онкоцентру",
+      "description": "Імпорт лабораторних довідників з вивантаження lik_kha_oco виконується через API або консоль адміністратором; екрана імпорту немає.",
+      "icon": "upload_file",
+      "startRoute": "/laboratory/admin/tools",
+      "requiredRoles": [
+        "LAB_ADMIN"
+      ],
+      "tags": [
+        "імпорт",
+        "Онкоцентр",
+        "довідники",
+        "консоль",
+        "API"
+      ],
+      "estMinutes": 3,
+      "sortOrder": 40,
+      "publish": true,
+      "variables": [],
+      "steps": [
+        {
+          "stepType": "info",
+          "title": "Що імпортується",
+          "body": "Файли 1_local_analyzer_services.json і 2_ehealth_lab_services.json: методики, біоматеріали, пробірки, типи й приклади приладів, показники, профілі, референтні шари та відповідність параметрів приладів. Записи з тим самим кодом, створені не імпортом, не змінюються.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Що імпортується. Файли 1_local_analyzer_services.json і 2_ehealth_lab_services.json: методики, біоматеріали, пробірки, типи й приклади приладів, показники, профілі, референтні шари та відповідність параметрів приладів. Записи з тим самим кодом, створені не імпортом, не змінюються.",
+          "sortOrder": 10
+        },
+        {
+          "stepType": "info",
+          "title": "Пробний прогін",
+          "body": "POST /api/v1/lab/dictionaries/import/onco?dryRun=true (типово) виконує повний прогін у транзакції й відкочує її; звіт показує створено/оновлено/відхилено. Потрібні права «Імпорт довідника», «Створення запису спільного довідника» та «Норми: редагування».",
+          "route": "/laboratory/admin/tools",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Пробний прогін. POST /api/v1/lab/dictionaries/import/onco?dryRun=true (типово) виконує повний прогін у транзакції й відкочує її; звіт показує створено/оновлено/відхилено. Потрібні права «Імпорт довідника», «Створення запису спільного довідника» та «Норми: редагування».",
+          "sortOrder": 20
+        },
+        {
+          "stepType": "info",
+          "title": "Застосування",
+          "body": "dryRun=false застосовує зміни; повторний імпорт ідемпотентний. Спершу виконайте пробний прогін на копії бази або стенді й перегляньте звіт.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Застосування. dryRun=false застосовує зміни; повторний імпорт ідемпотентний. Спершу виконайте пробний прогін на копії бази або стенді й перегляньте звіт.",
+          "sortOrder": 30
+        },
+        {
+          "stepType": "info",
+          "title": "Консоль",
+          "body": "Без запуску сервера: dotnet run --project src/MedLink.LIS.Api -- --onco-import --local <файл> --ehealth <файл> [--tenant GUID] [--apply] [--analyze-only] [--report файл]. Без --apply — пробний прогін; --analyze-only не звертається до БД.",
+          "route": "/laboratory/admin/tools",
+          "highlight": "none",
+          "parentLevels": 0,
+          "placement": "auto",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "transcript": "Консоль. Без запуску сервера: dotnet run --project src/MedLink.LIS.Api -- --onco-import --local <файл> --ehealth <файл> [--tenant GUID] [--apply] [--analyze-only] [--report файл]. Без --apply — пробний прогін; --analyze-only не звертається до БД.",
+          "sortOrder": 40
+        }
+      ]
+    }
+  ]
+}

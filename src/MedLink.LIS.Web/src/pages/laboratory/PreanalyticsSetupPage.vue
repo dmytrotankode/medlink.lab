@@ -6,7 +6,7 @@
 
     <div class="q-mt-sm">
         <div class="medlink-card">
-          <q-table :data="points" :columns="pointColumns" row-key="divisionId" dense flat :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Пунктів забору немає')" data-testid="pointsTable">
+          <q-table :data="points" :columns="pointColumns" row-key="divisionId" data-guide-id="points-table" dense flat :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Пунктів забору немає')" data-testid="pointsTable">
             <template v-slot:body-cell-actions="props"><q-td :props="props" class="text-right"><q-btn flat dense round size="sm" icon="edit" color="primary" :aria-label="$tr('Редагувати профіль')" :disable="!isAdmin" data-guide-id="point-edit" @click="editPoint(props.row)" /></q-td></template>
           </q-table>
         </div>

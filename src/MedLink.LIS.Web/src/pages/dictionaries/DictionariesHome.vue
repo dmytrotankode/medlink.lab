@@ -17,7 +17,7 @@
       </div>
       <div class="col-12 col-sm-6 col-lg-4">
         <router-link :to="{ name: 'lab-norms' }" style="text-decoration: none">
-          <div data-guide-id="dicts-card" class="medlink-card q-pa-md dict-card">
+          <div data-guide-id="dicts-card" data-testid="dictCard-lab-norms" class="medlink-card q-pa-md dict-card">
             <div class="row items-center no-wrap">
               <q-avatar color="teal-1" text-color="teal-8" icon="fas fa-sliders-h" size="44px" class="q-mr-md" />
               <div><div class="text-subtitle1 text-weight-bold text-grey-9">{{ $tr('Норми та каскад референсів') }}</div><div class="text-caption text-grey-7">{{ $tr('Картка послуги, шари норм за статтю/віком/вагітністю/МКХ-10, резолвер') }}</div></div>
