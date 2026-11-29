@@ -27,10 +27,16 @@ public class TenancyErrorMappingTests : IClassFixture<LisApiFactory>
     {
         var context = new DefaultHttpContext();
         context.Response.Body = new MemoryStream();
-        await new ProblemDetailsMiddleware(_ => throw exception, NullLogger<ProblemDetailsMiddleware>.Instance, new ConfigurationBuilder().Build()).InvokeAsync(context);
+        await new ProblemDetailsMiddleware(_ => throw exception, NullLogger<ProblemDetailsMiddleware>.Instance, HiddenStackTraceConfiguration()).InvokeAsync(context);
         context.Response.Body.Position = 0;
         return (context.Response.StatusCode, JsonNode.Parse(await new StreamReader(context.Response.Body).ReadToEndAsync())!);
     }
+
+    private static IConfiguration HiddenStackTraceConfiguration() =>
+        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [ProblemDetailsMiddleware.IncludeStackTraceKey] = "false"
+        }).Build();
 
     public static TheoryData<string> NotFoundExceptions => new() { "mismatch", "department", "rls", "wrapped-mismatch" };
 
