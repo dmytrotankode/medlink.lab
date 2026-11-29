@@ -122,10 +122,14 @@ export default class SecurityService {
   signOut () {
     const self = this;
     this.getSignedIn().then(isSignedIn => {
-      if (isSignedIn) {
-        self.clearOidcState();
-        mgr.signoutRedirect();
+      if (!isSignedIn) {
+        window.location.replace(postLogoutRedirectUri() || '/');
+        return;
       }
+      mgr.signoutRedirect({ post_logout_redirect_uri: postLogoutRedirectUri() }).catch(() => {
+        self.clearOidcState();
+        window.location.replace(postLogoutRedirectUri() || '/');
+      });
     });
   }
 
