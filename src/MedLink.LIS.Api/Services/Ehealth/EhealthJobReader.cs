@@ -16,7 +16,7 @@ public static class EhealthJobReader
 
     private static bool LooksLikeJob(JsonNode? json)
     {
-        var data = ((json as JsonObject)?["data"] as JsonObject) ?? json as JsonObject;
+        var data = EhealthEnvelope.Data(json) as JsonObject ?? json as JsonObject;
         if (data == null) return false;
         if ((data["links"] as JsonArray)?.OfType<JsonObject>().Any(l => string.Equals(Str(l["entity"]), "job", StringComparison.OrdinalIgnoreCase)) == true) return true;
         return Str(data["status"])?.ToLowerInvariant() is "pending" or "processed" or "failed" or "failed_with_error";
@@ -25,7 +25,7 @@ public static class EhealthJobReader
     public static EhealthJob Parse(JsonNode? json, int httpStatus)
     {
         var root = json as JsonObject;
-        var data = (root?["data"] as JsonObject) ?? root;
+        var data = EhealthEnvelope.Data(root) as JsonObject ?? root;
         var links = new List<EhealthLink>();
         foreach (var arr in new[] { data?["links"] as JsonArray, root?["links"] as JsonArray })
             if (arr != null)

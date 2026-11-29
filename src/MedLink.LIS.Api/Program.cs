@@ -50,6 +50,14 @@ builder.Services.AddGuide(builder.Configuration, o =>
 builder.Services.AddMemoryCache();
 builder.Services.AddStackExchangeRedisCache(o => o.Configuration = builder.Configuration.GetConnectionString("Redis"));
 builder.Services.AddHttpContextAccessor();
+builder.Services.Configure<MedLink.LIS.Api.Services.Mis.MisOptions>(builder.Configuration.GetSection(MedLink.LIS.Api.Services.Mis.MisOptions.SectionName));
+builder.Services.AddHttpClient(nameof(MedLink.LIS.Api.Services.Mis.EvomisMisDirectory));
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.EvomisMisDirectory>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.IMisDirectory, MedLink.LIS.Api.Services.Mis.ConfiguredMisDirectory>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.OrganizationImportService>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.EmployeeImportService>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.MisRoleCatalog>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.MisDirectoryRefreshService>();
 builder.Services.AddHttpClient<IIdentityAccountDirectory, IdentityAccountDirectory>(client =>
 {
     var authority = builder.Configuration["Identity:Authority"];

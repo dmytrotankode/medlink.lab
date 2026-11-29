@@ -8,18 +8,18 @@ const OIDC_USER = {
   expires_at: Math.floor(Date.now() / 1000) + 24 * 3600
 };
 
-function userInfo (rights) {
-  return { id: 'e2e-user', userId: USER_ID, profileId: PROFILE_ID, employeeId: USER_ID, employeeCaption: 'Тестовий співробітник', profileCaption: 'Тестовий профіль', rights };
+function userInfo (rights, isGlobalAdmin) {
+  return { id: 'e2e-user', userId: USER_ID, profileId: PROFILE_ID, employeeId: USER_ID, employeeCaption: 'Тестовий співробітник', profileCaption: 'Тестовий профіль', isGlobalAdmin: isGlobalAdmin === true, rights };
 }
 
-async function signedIn (page, { rights, labRole, clinic, api = {}, passThrough = false, organization = { name: 'Тестовий тенант' } }) {
+async function signedIn (page, { rights, labRole, clinic, api = {}, passThrough = false, organization = { name: 'Тестовий тенант' }, isGlobalAdmin = false }) {
   await page.addInitScript(([authority, clientId, user]) => {
     window.localStorage.setItem(`oidc.user:${authority}:${clientId}`, JSON.stringify(user));
     window.localStorage.setItem('marvel.authenticated', 'true');
   }, [AUTHORITY, CLIENT_ID, OIDC_USER]);
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === '/api/account/info') return route.fulfill({ json: userInfo(rights) });
+    if (path === '/api/account/info') return route.fulfill({ json: userInfo(rights, isGlobalAdmin) });
     if (path === '/api/v1/lab/context/me') {
       return route.fulfill({ json: { employee: { id: USER_ID, fullName: 'Тестовий співробітник', labRoles: labRole ? [labRole] : [] }, organization, clinic, shellHints: true, roles: [], assignableRoles: [] } });
     }

@@ -33,10 +33,11 @@ public static class EhealthServiceCollectionExtensions
         s.AddSingleton<IEhealthExchangeLog, DbEhealthExchangeLog>();
         s.AddSingleton<EhealthIdentity>();
         s.AddScoped<IEhealthTenantIdentity, EhealthTenantIdentity>();
+        s.AddSingleton<EhealthProfileMemory>();
+        s.AddScoped<LaboratoryEhealthProfileResolver>();
         s.AddScoped<EhealthClient>();
-        s.AddScoped<MedLinkEhealthGateway>();
-        s.AddScoped<IEhealthGateway>(sp => sp.GetRequiredService<EhealthOptions>().IsSdk ? sp.GetRequiredService<MedLinkEhealthGateway>() : sp.GetRequiredService<EhealthClient>());
-        s.AddScoped<IEhealthClient>(sp => sp.GetRequiredService<IEhealthGateway>());
+        s.AddScoped<IEhealthGateway>(sp => sp.GetRequiredService<EhealthClient>());
+        s.AddScoped<IEhealthClient>(sp => sp.GetRequiredService<EhealthClient>());
         s.AddSingleton<EhealthMockSignSessions>();
         s.AddScoped<EhealthSignerFactory>();
         s.AddScoped<IEhealthSigner>(sp => sp.GetRequiredService<EhealthSignerFactory>().Resolve());

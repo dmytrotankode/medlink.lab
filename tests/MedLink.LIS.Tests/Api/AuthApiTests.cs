@@ -12,6 +12,7 @@ using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Dto.Administration;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Api.Services.Ehealth;
 using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -85,6 +86,20 @@ public class AuthApiTests
             await db.SaveChangesAsync();
         });
         return (identity, employeeId, profiles);
+    }
+
+    [Fact]
+    public async Task Account_info_marks_only_the_global_admin()
+    {
+        var admin = _f.AsIdentity(DemoDataSeeder.GlobalAdminIdentityUserId);
+        var signedIn = await Json(await admin.PostAsync("/api/account/try-authenticate/", null));
+        Assert.True(signedIn["isGlobalAdmin"]!.GetValue<bool>());
+        var info = await Json(await admin.GetAsync("/api/account/info"));
+        Assert.True(info["isGlobalAdmin"]!.GetValue<bool>());
+
+        var technician = _f.As(DemoDataSeeder.Technician);
+        var ordinary = await Json(await technician.GetAsync("/api/account/info"));
+        Assert.False(ordinary["isGlobalAdmin"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -424,5 +439,68 @@ public class AuthApiTests
         var job = _f.Services.GetRequiredService<RetentionCleanupService>();
         var (messages, logs) = await job.RunOnceAsync();
         Assert.True(messages >= 0 && logs >= 0);
+    }
+
+    [Fact]
+    public async Task Authenticate_without_an_esoz_organization_stays_signed_out()
+    {
+        var tenant = await _f.CreateTenantAsync();
+        _f.Services.GetRequiredService<EhealthMockState>().GrantSession(EhealthClient.SimulatedLegalEntityId(tenant.TenantId), tenant.IdentityUserId);
+        var auth = await Json(await _f.AsIdentity(tenant.IdentityUserId).PostAsJsonAsync("/api/account/authenticate/", new { profileId = tenant.ProfileId, userId = tenant.EmployeeId }));
+        Assert.False(auth["isAuthInEhealth"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Authenticate_reports_the_esoz_token_role_and_speciality()
+    {
+        var signedIn = await PrepareEsozProfileAsync(grantSession: true);
+        var auth = await Json(await _f.AsIdentity(signedIn.Tenant.IdentityUserId).PostAsJsonAsync("/api/account/authenticate/", new { profileId = signedIn.ProfileId, userId = signedIn.Tenant.EmployeeId, email = "lab@example.com" }));
+        Assert.True(auth["isAuthInEhealth"]!.GetValue<bool>());
+        Assert.Equal("SPECIALIST", auth["ehealthInfo"]!["roleName"]!.GetValue<string>());
+        Assert.Equal("BIOLOGY", auth["ehealthInfo"]!["specialityCode"]!.GetValue<string>());
+
+        var signedOut = await PrepareEsozProfileAsync(grantSession: false);
+        var denied = await Json(await _f.AsIdentity(signedOut.Tenant.IdentityUserId).PostAsJsonAsync("/api/account/authenticate/", new { profileId = signedOut.ProfileId, userId = signedOut.Tenant.EmployeeId }));
+        Assert.False(denied["isAuthInEhealth"]!.GetValue<bool>());
+        Assert.Equal("SPECIALIST", denied["ehealthInfo"]!["roleName"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Authenticate_logs_out_of_esoz_when_the_profile_email_changed()
+    {
+        var prepared = await PrepareEsozProfileAsync(grantSession: true);
+        var memory = _f.Services.GetRequiredService<EhealthProfileMemory>();
+        memory.Set(prepared.Tenant.IdentityUserId, new MedLink.LIS.Api.Dto.Ehealth.ehd.NotMappedDto.EhealthInfoDto { Email = "previous@example.com" });
+        var auth = await Json(await _f.AsIdentity(prepared.Tenant.IdentityUserId).PostAsJsonAsync("/api/account/authenticate/", new { profileId = prepared.ProfileId, userId = prepared.Tenant.EmployeeId, email = "next@example.com" }));
+        Assert.False(auth["isAuthInEhealth"]!.GetValue<bool>());
+        Assert.False(_f.Services.GetRequiredService<EhealthMockState>().Sessions.ContainsKey(EhealthMockState.SessionKey(prepared.ClientId, prepared.Tenant.IdentityUserId)));
+    }
+
+    private async Task<(TestTenant Tenant, Guid ProfileId, string ClientId)> PrepareEsozProfileAsync(bool grantSession)
+    {
+        var tenant = await _f.CreateTenantAsync();
+        var clientId = Guid.NewGuid().ToString();
+        var profileId = Guid.NewGuid();
+        var typeId = Guid.Parse(DeterministicGuid.For("EhealthRoles:eHealth_Specialist"));
+        var rowId = Guid.NewGuid().ToString();
+        using (var scope = _f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            await db.RunAsTenantAsync(tenant.TenantId, async () =>
+            {
+                db.TenantSettings.Add(new TnSettings { TenantId = tenant.TenantId, EhealthClientId = clientId });
+                db.SecurityProfiles!.Add(new SecurityProfile { Id = profileId, Caption = "Спеціаліст входу", IsActive = true, TypeId = typeId });
+                db.UserProfiles!.Add(new SecurityUserProfile { Id = Guid.NewGuid(), UserId = Guid.Parse(tenant.EmployeeId), ProfileId = profileId });
+                db.EhdEmployees.Add(new EhdEmployee
+                {
+                    Id = rowId, EmployeeId = tenant.EmployeeId, OrganizationId = tenant.TenantId, PartyId = Guid.NewGuid().ToString(),
+                    EmployeeTypeCode = "SPECIALIST", EhealthId = Guid.NewGuid().ToString(), Status = (int)EhealthEmployeeStatus.APPROVED, RecordState = RecordStates.Active
+                });
+                db.EhdSpecialities.Add(new EhdSpeciality { EntityId = rowId, OrganizationId = tenant.TenantId, SpecialityCode = "BIOLOGY", SpecialityOfficio = true, RecordState = RecordStates.Active });
+                await db.SaveChangesAsync();
+            });
+        }
+        if (grantSession) _f.Services.GetRequiredService<EhealthMockState>().GrantSession(clientId, tenant.IdentityUserId);
+        return (tenant, profileId, clientId);
     }
 }

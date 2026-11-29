@@ -77,6 +77,7 @@ export default [
 
       // ----- Адміністрування -----
       lab('admin/settings', 'lab-admin-settings', 'Налаштування лабораторії', () => import('pages/admin/LabSettings.vue')),
+      lab('admin/organizations', 'lab-global-admin', 'Організації та співробітники', () => import('pages/admin/GlobalAdminPage.vue')),
       lab('admin/users', 'lab-admin-users', 'Співробітники', () => import('pages/admin/EmployeesAdmin.vue')),
       lab('audit', 'lab-audit', 'Аудит', () => import('pages/admin/AuditLog.vue'))
     ]

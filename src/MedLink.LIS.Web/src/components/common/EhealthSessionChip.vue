@@ -23,7 +23,8 @@
           <div v-if="status.simulated && status.testCertificate" class="text-caption bg-grey-2 q-pa-sm rounded-borders q-mt-sm">
             Тестовий сертифікат КЕП: <b>{{ status.testCertificate.name }}</b><br>ДРФО {{ status.testCertificate.drfo }} · {{ status.testCertificate.certSerial }}
           </div>
-          <div v-if="status.loginAvailable === false" class="text-caption text-orange-9 q-mt-sm">Вхід ще не налаштовано: не задано адресу сторінки авторизації ЄСОЗ.</div>
+          <div v-if="status.detail" class="text-caption text-orange-9 q-mt-sm">{{ status.detail }}</div>
+          <div v-else-if="status.loginAvailable === false" class="text-caption text-orange-9 q-mt-sm">Вхід ще не налаштовано: не задано адресу сторінки авторизації ЄСОЗ.</div>
         </q-card-section>
 
         <q-card-section v-else class="q-pt-none">
@@ -92,6 +93,7 @@ export default {
       return this.run(async () => {
         const link = await this.$api.ehealthAuthLink();
         if (link.simulated) { await this.$api.ehealthAuthCallback({ code: link.code }); return; }
+        if (!link.url) throw new Error('Адреса входу в ЄСОЗ порожня');
         try { sessionStorage.setItem('ehealthReturn', this.$route.fullPath); } catch (e) { }
         window.location.href = link.url;
       }, null);
