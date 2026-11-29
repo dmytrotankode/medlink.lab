@@ -20,13 +20,19 @@ public class LocalizedProblemDetailsTests : IClassFixture<LisApiFactory>
 
     public LocalizedProblemDetailsTests(LisApiFactory f) => _f = f;
 
+    private static IConfiguration HiddenStackTraceConfiguration() =>
+        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [ProblemDetailsMiddleware.IncludeStackTraceKey] = "false"
+        }).Build();
+
     private static async Task<(int Status, JsonNode Body, string Raw)> MapAsync(Exception exception)
     {
         var context = new DefaultHttpContext();
         context.Request.Path = "/api/v1/lab/orders";
         context.Request.Method = "POST";
         context.Response.Body = new MemoryStream();
-        await new ProblemDetailsMiddleware(_ => throw exception, NullLogger<ProblemDetailsMiddleware>.Instance, new ConfigurationBuilder().Build()).InvokeAsync(context);
+        await new ProblemDetailsMiddleware(_ => throw exception, NullLogger<ProblemDetailsMiddleware>.Instance, HiddenStackTraceConfiguration()).InvokeAsync(context);
         context.Response.Body.Position = 0;
         var raw = await new StreamReader(context.Response.Body).ReadToEndAsync();
         return (context.Response.StatusCode, JsonNode.Parse(raw)!, raw);
