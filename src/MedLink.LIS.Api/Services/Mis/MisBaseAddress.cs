@@ -1,6 +1,7 @@
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services.Mis;
@@ -13,10 +14,10 @@ namespace MedLink.LIS.Api.Services.Mis;
 public static class MisBaseAddress
 {
     public const string SettingName = "Mis:DefaultBaseUrl";
-    public const string SettingCaption = "Наша МІС";
+    public static string SettingCaption => ApiText.Mis.MessageDefaultAddressCaption;
     public const string DefaultValue = "https://mis-test.medlink.healthcare/link/api";
-    public const string AddressIsRequired = "Вкажіть адресу МІС";
-    public const string AddressIsInvalid = "Некоректна адреса МІС";
+    public static string AddressIsRequired => ApiText.Mis.ValidationAddressRequired;
+    public static string AddressIsInvalid => ApiText.Mis.ValidationAddressInvalid;
     /// <summary>Довжина колонки mis_organization_address.base_url.</summary>
     public const int MaxLength = 512;
 

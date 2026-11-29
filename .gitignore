@@ -42,3 +42,12 @@ installers/**/Output/
 
 # Video artifacts are generated
 artifacts/
+
+# Cursor local secrets. Rules under .cursor/rules stay tracked.
+.cursor/db-connections.md
+.cursor/grafana-connections.md
+.cursor/pganalyze-connections.md
+.cursor/qa-accounts.md
+.cursor/tmp/
+.cursor/tmp_*
+.cursor-tmp/

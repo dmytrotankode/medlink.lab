@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 
 namespace MedLink.LIS.Api.Services.Mis;
 
@@ -11,7 +12,7 @@ namespace MedLink.LIS.Api.Services.Mis;
 /// </summary>
 public sealed class EvomisMisDirectory : IMisDirectory
 {
-    public const string AddressIsNotConfigured = "Не налаштовано адресу МІС";
+    public static string AddressIsNotConfigured => ApiText.Mis.MessageAddressNotConfigured;
     private const int PageSize = 100;
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(3);
 
@@ -77,7 +78,6 @@ public sealed class EvomisMisDirectory : IMisDirectory
             .Concat(MisJson.Children(json, "licensedUnits").Where(MisJson.IsActive).Select(row => MapDivision(row, id, "EhealthLicensedUnit")))
             .Where(row => !string.IsNullOrEmpty(row.Id)).ToList();
 
-        // Співробітники вже є в пакеті: окремих запитів на організацію чи на людину немає.
         var employeeRows = MisJson.Children(json, "employees").Where(MisJson.ApprovedEmployee).ToList();
         var employees = employeeRows
             .Select(row => MapEmployeeBundle(row, id, MisJson.Str(row, "employeeId") ?? MisJson.IdOf(row)))
@@ -130,10 +130,14 @@ public sealed class EvomisMisDirectory : IMisDirectory
         {
             MapOwnerStaff(bundle, employees, organizationId);
         }
-        // Ролі власника приходять окремими кореневими полями пакета; якщо власника немає серед співробітників,
-        // беремо їх звідти, щоб роль власника теж потрапила в лабораторію.
         if (bundle.Roles.Count == 0)
             bundle.Roles = MisJson.Children(root, "ownerProfiles").Select(MapRole).Where(item => !string.IsNullOrEmpty(item.Code)).ToList();
+        bundle.OwnerEmployeeSpecialities = MisJson.Children(root, "ownerSpecialities").Concat(MisJson.Children(root, "ownerEmployeeSpecialities"))
+            .Select(item => MapEmployeeSpeciality(item, bundle.OwnerEmployee?.Id ?? ""))
+            .Where(item => !string.IsNullOrEmpty(item.Id) && !string.IsNullOrEmpty(item.SpecialityId)).ToList();
+        bundle.OwnerEhealthSpecialities = MisJson.Children(root, "ownerEhealthSpecialities").Concat(MisJson.Children(root, "ownerEhdSpecialities"))
+            .Select(item => MapEhdSpeciality(item, organizationId, bundle.OwnerEhdEmployee?.Id ?? ""))
+            .Where(item => !string.IsNullOrEmpty(item.Id)).ToList();
         if (string.IsNullOrEmpty(bundle.Owner?.EntityId) && bundle.OwnerParty != null) bundle.Owner ??= bundle.OwnerParty;
     }
 
@@ -149,7 +153,6 @@ public sealed class EvomisMisDirectory : IMisDirectory
         var match = rows.FirstOrDefault(row => Belongs(row, organizationId) && MisJson.ApprovedEmployee(row) &&
             (MisJson.Same(MisJson.Str(row, "employeeId"), employeeId) || MisJson.Same(MisJson.IdOf(row), employeeId)));
         if (match.ValueKind == JsonValueKind.Undefined) return null;
-        // Картку читаємо лише тут: це імпорт одного співробітника на вимогу, а не оновлення довідника.
         var card = await GetObjectAsync(baseUrl, $"api/EhealthEmployee/Ext/{MisJson.IdOf(match)}", cancellationToken) ?? match;
         return MapEmployeeBundle(card, organizationId, employeeId);
     }
@@ -191,7 +194,7 @@ public sealed class EvomisMisDirectory : IMisDirectory
     private async Task<JsonElement> GetJsonAsync(string? baseUrl, string path, IReadOnlyDictionary<string, string?>? query, int? page, CancellationToken cancellationToken)
     {
         var root = baseUrl?.Trim().TrimEnd('/') ?? "";
-        if (root.Length == 0) throw new LisException(400, "МІС", AddressIsNotConfigured);
+        if (root.Length == 0) throw new LisException(400, ApiText.Common.Mis, AddressIsNotConfigured);
 
         var parts = new List<string>();
         if (page != null)
@@ -216,15 +219,14 @@ public sealed class EvomisMisDirectory : IMisDirectory
         using var response = await client.SendAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            // Одна повторна спроба з повагою до Retry-After: МІС обмежує частоту, і цикли тут неприпустимі.
             var wait = RetryDelay(response);
             if (wait > TimeSpan.Zero) await Task.Delay(wait, cancellationToken);
             using var retry = await client.SendAsync(Clone(request), cancellationToken);
             if (retry.IsSuccessStatusCode) return await ReadJsonAsync(retry, cancellationToken);
-            throw new LisException((int)retry.StatusCode, "МІС", "МІС повернула помилку " + (int)retry.StatusCode);
+            throw new LisException((int)retry.StatusCode, ApiText.Common.Mis, ApiText.Mis.MessageMisRequestFailed((int)retry.StatusCode));
         }
         if (!response.IsSuccessStatusCode)
-            throw new LisException((int)response.StatusCode, "МІС", "МІС повернула помилку " + (int)response.StatusCode);
+            throw new LisException((int)response.StatusCode, ApiText.Common.Mis, ApiText.Mis.MessageMisRequestFailed((int)response.StatusCode));
         return await ReadJsonAsync(response, cancellationToken);
     }
 
@@ -357,7 +359,6 @@ public sealed class EvomisMisDirectory : IMisDirectory
     private static decimal Coordinate(decimal value, decimal limit)
     {
         if (value < -limit || value > limit) return 0m;
-        // numeric(18,2): більше двох знаків після коми не влазить у колонку.
         if (decimal.Round(value, 2) != value) return 0m;
         return value;
     }
@@ -394,7 +395,6 @@ public sealed class EvomisMisDirectory : IMisDirectory
             match = Find(employees, row => MisJson.Same(MisJson.Str(row, "personId"), bundle.Owner.EntityId) || MisJson.Same(PersonId(row), bundle.Owner.EntityId));
         if (match == null && !string.IsNullOrEmpty(bundle.EhealthOrganization?.OwnerId))
         {
-            // Запасний шлях тієї ж ідентичності: власник картки збігається з ehd_person, у якого є entity_id.
             var ownerId = bundle.EhealthOrganization.OwnerId;
             match = Find(employees, row => MisJson.ApprovedEmployee(row) &&
                 (MisJson.Same(MisJson.Str(row, "personId"), ownerId) || MisJson.Same(PersonId(row), ownerId)));
@@ -460,9 +460,8 @@ public sealed class EvomisMisDirectory : IMisDirectory
         };
         if (string.IsNullOrEmpty(ehd.Id)) ehd.Id = Guid.NewGuid().ToString();
         var bundle = new MisEmployeeBundle { Person = person, Employee = employeeRow, EhdEmployee = ehd, Party = party };
-        // Ролі (профілі МІС): код типу + eHealth-тип. Порожній список, якщо МІС їх не повернула.
         bundle.Roles = MisJson.Children(row, "profiles").Select(MapRole).Where(item => !string.IsNullOrEmpty(item.Code)).ToList();
-        bundle.EhealthSpecialities = MisJson.Children(row, "specialities").Concat(MisJson.Children(row, "ehealthSpecialities"))
+        bundle.EhealthSpecialities = MisJson.Children(row, "ehealthSpecialities")
             .Concat(MisJson.Children(row, "ehdSpecialities"))
             .Select(item => MapEhdSpeciality(item, organizationId, ehd.Id)).Where(item => !string.IsNullOrEmpty(item.Id)).ToList();
         bundle.EmployeeSpecialities = MisJson.Children(row, "employeeSpecialities").Concat(MisJson.Children(row, "specialities"))
@@ -504,13 +503,18 @@ public sealed class EvomisMisDirectory : IMisDirectory
     };
 
     /// <summary>Роль МІС з елемента пакета: id профілю, назва, код типу та eHealth-тип.</summary>
-    private static MisRoleRow MapRole(JsonElement row) => new()
+    private static MisRoleRow MapRole(JsonElement row)
     {
-        Id = MisJson.IdOf(row),
-        Caption = MisJson.Str(row, "caption"),
-        Code = MisJson.Str(row, "code") ?? MisJson.Str(row, "ehealthType") ?? "",
-        EhealthType = MisJson.Str(row, "ehealthType")
-    };
+        var code = MisJson.Str(row, "code");
+        var ehealthType = MisJson.Str(row, "ehealthType");
+        return new MisRoleRow
+        {
+            Id = MisJson.IdOf(row),
+            Caption = MisJson.Str(row, "caption"),
+            Code = string.IsNullOrWhiteSpace(code) ? ehealthType ?? "" : code,
+            EhealthType = ehealthType
+        };
+    }
 
     private static MisCmnPersonRow MapCmnPerson(JsonElement row) => new()
     {
@@ -632,6 +636,9 @@ public sealed class EvomisMisDirectory : IMisDirectory
     {
         var speciality = MisJson.Child(row, "speciality");
         var specialityId = MisJson.Str(row, "specialityId") ?? (speciality == null ? null : MisJson.IdOf(speciality.Value));
+        var flat = speciality == null
+            ? new MisSpecialityRow { Id = specialityId ?? "", Caption = MisJson.Str(row, "caption"), Code = MisJson.Str(row, "code") }
+            : new MisSpecialityRow { Id = specialityId ?? "", Caption = MisJson.Str(speciality.Value, "caption"), Code = MisJson.Str(speciality.Value, "code") };
         return new MisEmployeeSpecialityRow
         {
             Id = MisJson.IdOf(row),
@@ -639,12 +646,7 @@ public sealed class EvomisMisDirectory : IMisDirectory
             EmployeeId = MisJson.Str(row, "employeeId") ?? employeeId,
             SpecialityId = specialityId ?? "",
             IsMainSpeciality = MisJson.Bool(row, "isMainSpeciality"),
-            Speciality = speciality == null || string.IsNullOrEmpty(specialityId) ? null : new MisSpecialityRow
-            {
-                Id = specialityId,
-                Caption = MisJson.Str(speciality.Value, "caption"),
-                Code = MisJson.Str(speciality.Value, "code")
-            }
+            Speciality = string.IsNullOrEmpty(specialityId) ? null : flat
         };
     }
 

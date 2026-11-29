@@ -1,4 +1,5 @@
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using Microsoft.Extensions.Options;
 
 namespace MedLink.LIS.Api.Services.Mis;
@@ -6,7 +7,7 @@ namespace MedLink.LIS.Api.Services.Mis;
 /// <summary>Обирає реалізацію МІС. Друга МІС — окремий клас, без змін EvomisMisDirectory.</summary>
 public sealed class ConfiguredMisDirectory : IMisDirectory
 {
-    public const string UnknownProvider = "Невідомий постачальник МІС";
+    public static string UnknownProvider => ApiText.Mis.MessageUnknownProvider;
 
     private readonly MisOptions _options;
     private readonly EvomisMisDirectory _evomis;
@@ -36,6 +37,6 @@ public sealed class ConfiguredMisDirectory : IMisDirectory
     {
         var provider = string.IsNullOrWhiteSpace(_options.Provider) ? MisProviders.Evomis : _options.Provider.Trim();
         if (string.Equals(provider, MisProviders.Evomis, StringComparison.OrdinalIgnoreCase)) return _evomis;
-        throw new LisException(400, "МІС", UnknownProvider);
+        throw new LisException(400, ApiText.Common.Mis, UnknownProvider);
     }
 }

@@ -36,7 +36,7 @@ public static class TenantIds
 
 public sealed class TenantNotSetException : InvalidOperationException
 {
-    public TenantNotSetException() : base("Організацію не визначено: доступ до даних організації без контексту організації заборонено") { }
+    public TenantNotSetException() : base(Localization.ApiText.Errors.TenantRequiredDetail) { }
 }
 
 public sealed class TenantMismatchException : InvalidOperationException

@@ -130,8 +130,26 @@ public sealed class GlobalAdminEmployeeListItem
     public List<string> MisRoleCodes { get; set; } = new();
     /// <summary>Назви ролей МІС для показу.</summary>
     public List<string> MisRoleCaptions { get; set; } = new();
+    /// <summary>Усі ролі МІС працівника: код, назва та eHealth-тип.</summary>
+    public List<GlobalAdminMisRole> MisRoles { get; set; } = new();
+    /// <summary>Усі спеціальності працівника; основна — першою.</summary>
+    public List<GlobalAdminMisSpeciality> Specialities { get; set; } = new();
     /// <summary>Назва основної спеціальності.</summary>
     public string? MainSpeciality { get; set; }
+}
+
+public sealed class GlobalAdminMisRole
+{
+    public string Code { get; set; } = "";
+    public string Caption { get; set; } = "";
+    public string? EhealthType { get; set; }
+}
+
+public sealed class GlobalAdminMisSpeciality
+{
+    public string Id { get; set; } = "";
+    public string Caption { get; set; } = "";
+    public bool IsMain { get; set; }
 }
 
 public sealed class GlobalAdminEmployeeCreate

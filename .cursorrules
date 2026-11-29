@@ -1,0 +1,12 @@
+# MedLink LIS, branch feedback (legacy pointer)
+
+Rules: `.cursor/rules/*.mdc`. Do not duplicate them here.
+Standards cache: MCP `project-standards` (`.setting/config.json` in this repo). Do not call `generate_cursorrules` with `save: true`. If that cache describes SQLite, no login, or EducationSystem, discard it.
+
+If `.mdc` rules did not load:
+- Chat in Russian. Code and `.cursor/` files stay English. UI text stays Ukrainian.
+- This branch is not the SQLite module. Runtime DB is PostgreSQL `lis` on localhost:5434. Login is OIDC against https://localhost:5001. SPA dev port is 8085.
+- Shared evomis Postgres passwords stay in `.cursor/db-connections.md`. Do not use them as the LIS connection string.
+- Before the first edit, AskQuestion `Где делать задачу`: current checkout, recreate from `origin/feedback`, or `laboratory-wt`. Medium or large work uses the pipeline in `.cursor/agents/` (skill `task-pipeline`): planner → worker → code-security-reviewer → qa → committer. The main chat does not implement that work itself.
+- `dotnet test` and `dotnet build` are allowed. Do not push `feedback` or `main`. Do not push evomis `phrm-prod`, `phrm-prod-candidate`, or `phrm-test`.
+- No comments in code. A file the agent edits loses its plain `//`, `/* */`, `<!-- -->` and commented-out blocks; `///` XML docs in `src/MedLink.LIS.Api` stay for Swagger. Rule: `.cursor/rules/no-comments.mdc`.

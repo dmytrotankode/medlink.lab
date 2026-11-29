@@ -1,5 +1,6 @@
 using Core.Services;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Api.Services.Mis;
 using Microsoft.AspNetCore.Authorization;
@@ -13,16 +14,16 @@ namespace MedLink.LIS.Api.Controllers.adm;
 [Produces("application/json")]
 public sealed class GlobalAdminController : ControllerBase
 {
-    public const string OrganizationForbidden = "Створення організації доступне лише глобальному адміністратору.";
-    public const string MisAddressForbidden = "Зміна адреси МІС доступна лише глобальному адміністратору.";
-    public const string EmployeeForbidden = "Створення співробітника доступне лише глобальному адміністратору.";
+    public static string OrganizationForbidden => ApiText.GlobalAdmin.ForbiddenOrganization;
+    public static string MisAddressForbidden => ApiText.GlobalAdmin.ForbiddenMisAddress;
+    public static string EmployeeForbidden => ApiText.GlobalAdmin.ForbiddenEmployee;
     /// <summary>POST із порожнім ідентифікатором організації.</summary>
-    public const string OrganizationNotSpecified = "Не вказано організацію";
+    public static string OrganizationNotSpecified => ApiText.GlobalAdmin.ValidationOrganizationNotSpecified;
     /// <summary>DELETE/архів із ідентифікатором, що не є GUID.</summary>
-    public const string OrganizationIdInvalid = "Некоректний ідентифікатор організації";
+    public static string OrganizationIdInvalid => ApiText.GlobalAdmin.ValidationOrganizationIdInvalid;
     /// <summary>Спільна причина для архіву, коли організації немає або її не вдалося архівувати.</summary>
-    public const string OrganizationMissing = "Організацію не знайдено і не вдалося архівувати.";
-    public const string OrganizationArchived = "Організацію архівовано";
+    public static string OrganizationMissing => ApiText.GlobalAdmin.ValidationOrganizationMissing;
+    public static string OrganizationArchived => ApiText.GlobalAdmin.MessageOrganizationArchived;
 
     private readonly IUserInfoService _users;
     private readonly OrganizationImportService _organizations;
@@ -89,6 +90,8 @@ public sealed class GlobalAdminController : ControllerBase
             HasAccount = row.HasAccount || !row.UserIdIsEmpty,
             LabRoles = row.LabRoles, IsOwner = row.IsOwner,
             Login = row.Login, MisRoleCodes = row.MisRoleCodes, MisRoleCaptions = row.MisRoleCaptions,
+            MisRoles = row.MisRoles.Select(role => new GlobalAdminMisRole { Code = role.Code, Caption = role.Caption, EhealthType = role.EhealthType }).ToList(),
+            Specialities = row.MisSpecialities.Select(item => new GlobalAdminMisSpeciality { Id = item.Id, Caption = item.Caption, IsMain = item.IsMain }).ToList(),
             MainSpeciality = row.MainSpeciality
         }).ToList();
     }
@@ -98,7 +101,7 @@ public sealed class GlobalAdminController : ControllerBase
     {
         await RequireAsync(EmployeeForbidden);
         var employeeId = body?.EmployeeId?.Trim();
-        if (string.IsNullOrEmpty(employeeId)) throw new NotFoundException("Співробітника не знайдено або він не зареєстрований в ЕСОЗ");
+        if (string.IsNullOrEmpty(employeeId)) throw new NotFoundException(ApiText.GlobalAdmin.ValidationEmployeeNotFound);
         var created = await _employees.ImportAsync(id, employeeId, body?.IdentityLogin, body?.IdentityPassword, body?.LabRole, cancellationToken);
         return new GlobalAdminEmployeeCreated { EmployeeId = created.EmployeeId, EhealthId = created.EhealthId, UserId = created.UserId, Note = created.Note };
     }

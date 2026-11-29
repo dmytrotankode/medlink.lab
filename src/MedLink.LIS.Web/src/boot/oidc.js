@@ -1,10 +1,7 @@
 import Oidc from 'oidc-client';
+import { buildSettings } from '../config/oidcSettings';
 
 export default ({ Vue }) => {
-  const oidc = new Oidc.UserManager({
-    userStore: new Oidc.WebStorageStateStore({ store: window.localStorage }),
-    authority: process.env.OIDC_AUTHORITY,
-    client_id: process.env.OIDC_CLIENTID
-  });
+  const oidc = new Oidc.UserManager(buildSettings(Oidc));
   Vue.prototype.$oidc = oidc;
 };

@@ -44,12 +44,20 @@ import qboot_Bootcomponents from 'boot/components'
 
 import qboot_Bootguide from 'boot/guide'
 
+import qboot_Booti18n from 'boot/i18n'
 
 
 
 
 
 
+
+Vue.config.devtools = true
+Vue.config.productionTip = false
+
+
+
+console.info('[Quasar] Running SPA.')
 
 
 
@@ -68,7 +76,7 @@ async function start () {
   }
 
   const urlPath = window.location.href.replace(window.location.origin, '')
-  const bootFiles = [qboot_Bootfonts,qboot_Bootaxios,qboot_Bootoidc,qboot_Bootcomponents,qboot_Bootguide]
+  const bootFiles = [qboot_Bootfonts,qboot_Bootaxios,qboot_Bootoidc,qboot_Bootcomponents,qboot_Bootguide,qboot_Booti18n]
 
   for (let i = 0; routeUnchanged === true && i < bootFiles.length; i++) {
     if (typeof bootFiles[i] !== 'function') {

@@ -36,7 +36,7 @@ public class EmployeeImportSyncTests
         current.Set(new OrgEmployee { Id = author, Caption = "Автор синхронізації" }, author, null);
         await new OrganizationImportService(db, current).UpsertAsync(organization);
         var service = new EmployeeImportService(db, _f.Directory, _f.Identity, current, scope.ServiceProvider.GetRequiredService<OrgDictionaryService>(),
-            scope.ServiceProvider.GetRequiredService<MisRoleCatalog>(), NullLogger<EmployeeImportService>.Instance);
+            scope.ServiceProvider.GetRequiredService<MisRoleCatalog>(), new EmployeeProfileReader(db), NullLogger<EmployeeImportService>.Instance);
 
         await service.SyncAsync(organizationId, new[] { kept, linked }, ownerEmployeeId);
         Assert.Same(before, _f.Identity.Last);
@@ -75,6 +75,74 @@ public class EmployeeImportSyncTests
         Assert.Equal(RecordStates.Active, restored.RecordState);
         Assert.Equal(withoutUser, restored.Id);
         Assert.Same(before, _f.Identity.Last);
+    }
+
+    [Fact]
+    public async Task Sync_stores_every_mis_role_and_soft_deletes_the_removed_one()
+    {
+        var organizationId = Guid.NewGuid().ToString();
+        var organization = GlobalAdminOrganizationApiTests.OrganizationBundle(organizationId);
+        var ownerEmployeeId = organization.OwnerEmployee!.Id;
+        var employeeId = Guid.NewGuid().ToString();
+        var bundle = Employee(employeeId, "Дві ролі", null, "eh-two-roles", Guid.NewGuid().ToString());
+        bundle.Roles = new List<MisRoleRow>
+        {
+            new() { Id = Guid.NewGuid().ToString(), Caption = "Лікар", Code = "SPECIALIST", EhealthType = "DOCTOR" },
+            new() { Id = Guid.NewGuid().ToString(), Caption = "Асистент", Code = "ASSISTANT", EhealthType = "ASSISTANT" }
+        };
+
+        using var scope = _f.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        var current = new CurrentEmployee();
+        var author = Guid.NewGuid().ToString();
+        current.Set(new OrgEmployee { Id = author, Caption = "Автор синхронізації" }, author, null);
+        await new OrganizationImportService(db, current).UpsertAsync(organization);
+        var service = new EmployeeImportService(db, _f.Directory, _f.Identity, current, scope.ServiceProvider.GetRequiredService<OrgDictionaryService>(),
+            scope.ServiceProvider.GetRequiredService<MisRoleCatalog>(), new EmployeeProfileReader(db), NullLogger<EmployeeImportService>.Instance);
+
+        await service.SyncAsync(organizationId, new[] { bundle }, ownerEmployeeId);
+
+        var stored = await db.RunAsTenantAsync(organizationId, () => db.EhdEmployeeProfiles.AsNoTracking()
+            .Where(p => p.EmployeeId == employeeId && p.RecordState == RecordStates.Active)
+            .OrderBy(p => p.Code).ToListAsync());
+        Assert.Equal(new[] { "ASSISTANT", "SPECIALIST" }, stored.Select(p => p.Code).ToArray());
+        Assert.Equal("DOCTOR", stored.Single(p => p.Code == "SPECIALIST").EhealthType);
+        Assert.All(stored, row => Assert.Equal(organizationId, row.OrganizationId));
+
+        bundle.Roles = new List<MisRoleRow> { new() { Id = stored[1].Id, Caption = "Лікар", Code = "SPECIALIST", EhealthType = "DOCTOR" } };
+        await service.SyncAsync(organizationId, new[] { bundle }, ownerEmployeeId);
+
+        var after = await db.RunAsTenantAsync(organizationId, () => db.EhdEmployeeProfiles.AsNoTracking()
+            .Where(p => p.EmployeeId == employeeId).ToListAsync());
+        Assert.Equal(RecordStates.Active, after.Single(p => p.Code == "SPECIALIST").RecordState);
+        Assert.Equal(RecordStates.Deleted, after.Single(p => p.Code == "ASSISTANT").RecordState);
+    }
+
+    [Fact]
+    public async Task Sync_soft_deletes_profiles_of_a_removed_employee()
+    {
+        var organizationId = Guid.NewGuid().ToString();
+        var organization = GlobalAdminOrganizationApiTests.OrganizationBundle(organizationId);
+        var ownerEmployeeId = organization.OwnerEmployee!.Id;
+        var employeeId = Guid.NewGuid().ToString();
+        var bundle = Employee(employeeId, "Працівник", null, "eh-profile-removed", Guid.NewGuid().ToString());
+        bundle.Roles = new List<MisRoleRow> { new() { Id = Guid.NewGuid().ToString(), Caption = "Лікар", Code = "SPECIALIST", EhealthType = "SPECIALIST" } };
+
+        using var scope = _f.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        var current = new CurrentEmployee();
+        var author = Guid.NewGuid().ToString();
+        current.Set(new OrgEmployee { Id = author, Caption = "Автор синхронізації" }, author, null);
+        await new OrganizationImportService(db, current).UpsertAsync(organization);
+        var service = new EmployeeImportService(db, _f.Directory, _f.Identity, current, scope.ServiceProvider.GetRequiredService<OrgDictionaryService>(),
+            scope.ServiceProvider.GetRequiredService<MisRoleCatalog>(), new EmployeeProfileReader(db), NullLogger<EmployeeImportService>.Instance);
+
+        await service.SyncAsync(organizationId, new[] { bundle }, ownerEmployeeId);
+        await service.SyncAsync(organizationId, Array.Empty<MisEmployeeBundle>(), ownerEmployeeId);
+
+        var stored = await db.RunAsTenantAsync(organizationId, () => db.EhdEmployeeProfiles.AsNoTracking()
+            .Where(p => p.EmployeeId == employeeId).ToListAsync());
+        Assert.Equal(RecordStates.Deleted, Assert.Single(stored).RecordState);
     }
 
     private static MisEmployeeBundle Employee(string employeeId, string caption, string? userId, string ehealthId, string phoneId)

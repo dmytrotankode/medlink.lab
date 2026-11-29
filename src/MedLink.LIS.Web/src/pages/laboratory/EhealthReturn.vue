@@ -1,11 +1,11 @@
 <template>
-  <q-page padding class="flex flex-center" data-testid="ehealthCallbackPage">
+  <q-page padding class="flex flex-center" data-testid="ehealthReturnPage">
     <div class="text-center" style="max-width: 460px">
       <q-spinner v-if="busy" size="40px" color="primary" />
       <q-icon v-else-if="ok" name="verified_user" size="44px" color="positive" />
       <q-icon v-else name="error_outline" size="44px" color="negative" />
-      <div class="text-subtitle1 q-mt-md" data-testid="ehealthCallbackText">{{ message }}</div>
-      <q-btn v-if="!busy" class="q-mt-md" unelevated color="primary" :label="ok ? 'Продовжити' : 'До робочого столу'" data-testid="ehealthCallbackBack" @click="back" />
+      <div class="text-subtitle1 q-mt-md" data-testid="ehealthReturnText">{{ message }}</div>
+      <q-btn v-if="!busy" class="q-mt-md" unelevated color="primary" :label="ok ? 'Продовжити' : 'До робочого столу'" data-testid="ehealthReturnBack" @click="back" />
     </div>
   </q-page>
 </template>
@@ -14,7 +14,7 @@
 import { describeApiError } from '../../services/http';
 
 export default {
-  name: 'EhealthCallback',
+  name: 'EhealthReturn',
   data () { return { busy: true, ok: false, message: 'Завершуємо вхід в ЄСОЗ…' }; },
   async created () {
     const q = this.$route.query || {};
@@ -27,7 +27,6 @@ export default {
       await this.$api.ehealthAuthCallback({ code: String(q.code) });
       this.ok = true;
       this.message = 'Вхід в ЄСОЗ виконано. Тепер можна підписувати й відправляти звіти.';
-      this.$root.$emit('ehealth-refresh');
       this.$root.$emit('ehealth-status', { state: 'active' });
       this.closePopup();
     } catch (e) {
@@ -43,8 +42,12 @@ export default {
       return true;
     },
     back () {
-      let to = '/laboratory/dashboard';
-      try { const saved = sessionStorage.getItem('ehealthReturn'); if (saved) { to = saved; sessionStorage.removeItem('ehealthReturn'); } } catch (e) { }
+      const q = this.$route.query || {};
+      let to = q.returnUrl && String(q.returnUrl).startsWith('/laboratory/') ? String(q.returnUrl) : '/laboratory/dashboard';
+      try {
+        const saved = sessionStorage.getItem('ehealthReturn');
+        if (saved) { to = saved; sessionStorage.removeItem('ehealthReturn'); }
+      } catch (e) { }
       this.$router.replace(to).catch(() => {});
     }
   }

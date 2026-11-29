@@ -5,6 +5,7 @@ using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Services.Identity;
 using MedLink.LIS.Api.Services.Mis;
 using Microsoft.AspNetCore.Hosting;
@@ -157,7 +158,7 @@ public class GlobalAdminOrganizationApiTests
         // Організація лишається в лабораторії, тому рядок у списку є, але позначений як відсутній у МІС.
         var missing = OrganizationRows(hidden).Single(row => row!["id"]!.GetValue<string>() == organizationId)!;
         Assert.False(missing["inMis"]!.GetValue<bool>());
-        Assert.Equal("Організації немає в списку МІС", missing["missingReason"]!.GetValue<string>());
+        Assert.Equal(ApiText.Mis.ValidationOrganizationMissingInMis, missing["missingReason"]!.GetValue<string>());
         using (var scope = _f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
@@ -200,7 +201,7 @@ public class GlobalAdminOrganizationApiTests
         await Problem(
             await admin.PutAsJsonAsync($"/api/global-admin/organizations/{organizationId}/mis", new { baseUrl = "   " }),
             HttpStatusCode.BadRequest,
-            "Вкажіть адресу МІС");
+            MisBaseAddress.AddressIsRequired);
 
         var saved = await Json(await admin.PutAsJsonAsync($"/api/global-admin/organizations/{organizationId}/mis", new { baseUrl = "  " + otherMis + "  " }));
         Assert.Equal(otherMis, saved["misBaseUrl"]!.GetValue<string>());
@@ -349,7 +350,7 @@ public class GlobalAdminOrganizationApiTests
             await Problem(
                 await admin.PutAsJsonAsync($"/api/global-admin/organizations/{neverImportedId}/mis", new { baseUrl = "   " }),
                 HttpStatusCode.BadRequest,
-                "Вкажіть адресу МІС");
+                MisBaseAddress.AddressIsRequired);
 
             var saved = await Json(await admin.PutAsJsonAsync($"/api/global-admin/organizations/{neverImportedId}/mis", new { baseUrl = address }));
             Assert.Equal(address, saved["misBaseUrl"]!.GetValue<string>());
@@ -422,10 +423,10 @@ public class GlobalAdminOrganizationApiTests
         var admin = await _f.GlobalAdminAsync();
 
         var empty = await admin.PostAsJsonAsync("/api/global-admin/organizations", new { organizationId = "   " });
-        await Problem(empty, HttpStatusCode.NotFound, "Не вказано організацію");
+        await Problem(empty, HttpStatusCode.NotFound, ApiText.GlobalAdmin.ValidationOrganizationNotSpecified);
 
         var missing = await admin.PostAsJsonAsync("/api/global-admin/organizations", new { });
-        await Problem(missing, HttpStatusCode.NotFound, "Не вказано організацію");
+        await Problem(missing, HttpStatusCode.NotFound, ApiText.GlobalAdmin.ValidationOrganizationNotSpecified);
     }
 
     internal static MisEmployeeBundle BadEmployeeBundle(string departmentId) => new()
@@ -481,9 +482,9 @@ public class GlobalAdminOrganizationApiTests
 
 internal static class GlobalAdminControllerForbidden
 {
-    public const string Organization = "Створення організації доступне лише глобальному адміністратору.";
-    public const string MisAddress = "Зміна адреси МІС доступна лише глобальному адміністратору.";
-    public const string Employee = "Створення співробітника доступне лише глобальному адміністратору.";
+    public static string Organization => ApiText.GlobalAdmin.ForbiddenOrganization;
+    public static string MisAddress => ApiText.GlobalAdmin.ForbiddenMisAddress;
+    public static string Employee => ApiText.GlobalAdmin.ForbiddenEmployee;
 }
 
 [Collection("global-admin")]
@@ -569,7 +570,7 @@ public class GlobalAdminEmployeeApiTests
 
         await GlobalAdminOrganizationApiTests.Problem(
             await admin.PostAsJsonAsync($"/api/global-admin/organizations/{organizationId}/employees", new { employeeId = needsLoginId, labRole = "REGISTRAR" }),
-            HttpStatusCode.BadRequest, "Логін користувача є обов'язковим");
+            HttpStatusCode.BadRequest, EmployeeImportService.LoginIsRequired);
         Assert.Same(before, _f.Identity.Last);
 
         var created = await GlobalAdminOrganizationApiTests.Json(await admin.PostAsJsonAsync($"/api/global-admin/organizations/{organizationId}/employees", new { employeeId = needsLoginId, labRole = "REGISTRAR", identityLogin = "new.lab.user", identityPassword = "Secret1" }));

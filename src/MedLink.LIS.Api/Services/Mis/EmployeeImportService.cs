@@ -2,6 +2,7 @@ using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Services.Ehealth;
 using MedLink.LIS.Api.Services.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -15,16 +16,17 @@ public sealed record OwnerAccountResult(string? UserId, string? Note);
 
 public sealed class EmployeeImportService
 {
-    public const string LoginIsRequired = "Логін користувача є обов'язковим";
+    public static string LoginIsRequired => ApiText.GlobalAdmin.ValidationLoginRequired;
     private readonly LisDbContext _db;
     private readonly IMisDirectory _directory;
     private readonly IIdentityAccountDirectory _identity;
     private readonly ICurrentEmployee _current;
     private readonly OrgDictionaryService _employees;
     private readonly MisRoleCatalog _roleCatalog;
+    private readonly EmployeeProfileReader _profileReader;
     private readonly ILogger<EmployeeImportService> _logger;
 
-    public EmployeeImportService(LisDbContext db, IMisDirectory directory, IIdentityAccountDirectory identity, ICurrentEmployee current, OrgDictionaryService employees, MisRoleCatalog roleCatalog, ILogger<EmployeeImportService> logger)
+    public EmployeeImportService(LisDbContext db, IMisDirectory directory, IIdentityAccountDirectory identity, ICurrentEmployee current, OrgDictionaryService employees, MisRoleCatalog roleCatalog, EmployeeProfileReader profileReader, ILogger<EmployeeImportService> logger)
     {
         _db = db;
         _directory = directory;
@@ -32,6 +34,7 @@ public sealed class EmployeeImportService
         _current = current;
         _employees = employees;
         _roleCatalog = roleCatalog;
+        _profileReader = profileReader;
         _logger = logger;
     }
 
@@ -40,9 +43,6 @@ public sealed class EmployeeImportService
         await RequireOrganizationAsync(organizationId, cancellationToken);
         var baseUrl = await MisBaseAddress.ForOrganizationAsync(_db, organizationId, cancellationToken);
         var fromMis = await _directory.EmployeesWithoutAccountAsync(organizationId, baseUrl, cancellationToken);
-        // МІС не повертає людей, у яких уже є user_id, тому власник із обліковим записом зникав зі списку.
-        // Беремо працівників лабораторії, яким ще не призначено роль, і власника організації — завжди,
-        // навіть коли роль уже є: адміністратор має бачити його обліковий запис і роль.
         var local = await _db.RunAsTenantAsync(organizationId, () => _db.Employees.AsNoTracking()
             .Where(e => e.OrganizationId == organizationId && e.RecordState == RecordStates.Active)
             .Select(e => new
@@ -53,9 +53,6 @@ public sealed class EmployeeImportService
                 Roles = e.LabSettings != null && e.LabSettings.IsActive ? e.LabSettings.LabRoles : new List<string>()
             })
             .ToListAsync(cancellationToken), cancellationToken);
-        // Ознака власника — через ідентичність, а не employee_type_code: МІС не надсилає 'OWNER',
-        // у власника там 'SPECIALIST'. Основний шлях: ehd_organization.owner_id -> ehd_person.entity_id -> org_employee.person_id.
-        // Запасний (старі рядки, де entity_id порожній): працівник із ehd_employee.employee_type_code = 'OWNER'.
         var ownerPersonIds = await _db.RunAsTenantAsync(organizationId, async () =>
         {
             var ownerIds = await _db.EhdOrganizations.AsNoTracking()
@@ -97,14 +94,12 @@ public sealed class EmployeeImportService
                 Id = row.Id, Name = row.Name, Department = row.Department, EhealthId = row.EhealthId,
                 EmployeeTypeCode = row.EmployeeTypeCode, UserIdIsEmpty = row.UserIdIsEmpty, HasAccount = !row.UserIdIsEmpty
             };
-        // Власник — завжди; решта — лише ті, кому роль ще не призначено.
         foreach (var row in local.Where(row => owners.Contains(row.Id) || row.Roles.Count == 0))        {
             var hasAccount = !MisJson.UserIdEmpty(row.UserId);
             var roles = LabRoles.Ordered(row.Roles);
             var isOwner = owners.Contains(row.Id);
             if (byId.TryGetValue(row.Id, out var existing))
             {
-                // Уже є в списку МІС: збагачуємо, не дублюємо.
                 existing.HasAccount = existing.HasAccount || hasAccount;
                 existing.UserIdIsEmpty = !existing.HasAccount;
                 if (existing.LabRoles.Count == 0) existing.LabRoles = roles;
@@ -126,59 +121,16 @@ public sealed class EmployeeImportService
     }
 
     /// <summary>
-    /// Доповнює рядки тим, що лабораторія вже знає: коди й назви ролей МІС, основна спеціальність
-    /// і логін облікового запису. Логін читається з сервера ідентифікації одним набором запитів на список,
-    /// а не по одному на рядок.
+    /// Доповнює рядки тим, що лабораторія вже знає: коди, назви й eHealth-типи ролей МІС, усі спеціальності
+    /// з ознакою основної і логін облікового запису. Ролі, спеціальності й облікові записи читаються пакетно
+    /// на весь список; логін запитується в сервера ідентифікації окремо для кожного user_id.
     /// </summary>
     private async Task EnrichAsync(string organizationId, List<MisEmployeeSummary> rows, CancellationToken cancellationToken)
     {
         if (rows.Count == 0) return;
         var ids = rows.Select(row => row.Id).ToList();
+        var profiles = await _profileReader.ReadAsync(organizationId, ids, cancellationToken);
 
-        // Лабораторні ролі вже прочитані в ListAsync; тут — ролі МІС з ehd_employee і спеціальності.
-        var roleInfo = await _db.RunAsTenantAsync(organizationId, async () =>
-        {
-            var ehdRoles = await _db.EhdEmployees.AsNoTracking()
-                .Where(e => ids.Contains(e.EmployeeId) && e.OrganizationId == organizationId && e.RecordState == RecordStates.Active)
-                .Select(e => new { e.EmployeeId, e.EmployeeTypeCode })
-                .ToListAsync(cancellationToken);
-            var roleCodes = ehdRoles
-                .Where(row => !string.IsNullOrWhiteSpace(row.EmployeeTypeCode))
-                .GroupBy(row => row.EmployeeId)
-                .ToDictionary(group => group.Key, group => group.Select(row => row.EmployeeTypeCode!).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
-
-            var links = await _db.EmployeeSpecialities.AsNoTracking()
-                .Where(s => ids.Contains(s.EmployeeId))
-                .Select(s => new { s.EmployeeId, s.SpecialityId, s.IsMainSpeciality })
-                .ToListAsync(cancellationToken);
-            var specialityIds = links.Select(s => s.SpecialityId).Where(MisJson.HasIdentifier).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var captions = specialityIds.Count == 0
-                ? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
-                : await _db.Specialities.AsNoTracking()
-                    .Where(s => specialityIds.Contains(s.Id))
-                    .Select(s => new { s.Id, s.Caption })
-                    .ToDictionaryAsync(s => s.Id, s => s.Caption, StringComparer.OrdinalIgnoreCase, cancellationToken);
-
-            var specialityByEmployee = links
-                .GroupBy(link => link.EmployeeId)
-                .ToDictionary(
-                    group => group.Key,
-                    group => group.OrderByDescending(link => link.IsMainSpeciality)
-                        .Select(link => captions.GetValueOrDefault(link.SpecialityId))
-                        .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)));
-
-            // Коди ролей МІС: ehd_employee.employee_type_code -> cmn_enum_record (EhealthRoles).
-            var roleTypes = await _db.EnumRecords.AsNoTracking()
-                .Where(r => r.EnumType == MisRoleCatalog.EnumType)
-                .Select(r => new { r.Code, r.Caption })
-                .ToListAsync(cancellationToken);
-            var captionByCode = roleTypes.Where(r => !string.IsNullOrWhiteSpace(r.Code))
-                .ToDictionary(r => r.Code, r => r.Caption, StringComparer.OrdinalIgnoreCase);
-
-            return (roleCodes, specialityByEmployee, captionByCode);
-        }, cancellationToken);
-
-        // Логін — по одному запиту на кожного з обліковим записом, але не більше ніж на список.
         var userIds = await _db.RunAsTenantAsync(organizationId, () => _db.Employees.AsNoTracking()
             .Where(e => ids.Contains(e.Id) && e.OrganizationId == organizationId)
             .Select(e => new { e.Id, UserId = e.Person != null ? e.Person.UserId : null })
@@ -192,23 +144,28 @@ public sealed class EmployeeImportService
 
         foreach (var row in rows)
         {
-            if (roleInfo.roleCodes.TryGetValue(row.Id, out var codes))
+            var roles = profiles.Roles.GetValueOrDefault(row.Id);
+            if (roles != null && roles.Count > 0)
             {
-                row.MisRoleCodes = codes;
-                row.MisRoleCaptions = codes
-                    .Select(code => roleInfo.captionByCode.TryGetValue(code, out var caption) && !string.IsNullOrWhiteSpace(caption) ? caption : code)
-                    .ToList();
+                row.MisRoles = roles;
+                row.MisRoleCodes = roles.Select(item => item.Code).ToList();
+                row.MisRoleCaptions = roles.Select(item => item.Caption).ToList();
+                if (string.IsNullOrWhiteSpace(row.EmployeeTypeCode)) row.EmployeeTypeCode = roles[0].Code;
             }
-            if (roleInfo.specialityByEmployee.TryGetValue(row.Id, out var speciality)) row.MainSpeciality = speciality;
+            var specialities = profiles.Specialities.GetValueOrDefault(row.Id);
+            if (specialities != null && specialities.Count > 0)
+            {
+                row.MisSpecialities = specialities;
+                row.MainSpeciality = specialities[0].Caption;
+            }
             if (userIdByEmployee.TryGetValue(row.Id, out var userId)) row.Login = logins.GetValueOrDefault(userId);
         }
     }
 
     public async Task<EmployeeImportResult> ImportAsync(string organizationId, string employeeId, string? identityLogin, string? identityPassword, string? labRole, CancellationToken cancellationToken = default)
     {
-        // Роль не обов'язкова: якщо адміністратор її не вибрав, беремо типову з ролей МІС співробітника.
         if (!string.IsNullOrWhiteSpace(labRole) && !LabRoles.All.Contains(labRole))
-            throw ValidationException.Field("labRole", $"Роль має бути однією з: {string.Join(", ", LabRoles.All)}");
+            throw ValidationException.Field("labRole", ApiText.Format("GlobalAdmin.Validation.LabRole", string.Join(", ", LabRoles.All)));
         await RequireOrganizationAsync(organizationId, cancellationToken);
         if (Guid.TryParse(_current.EmployeeId, out _)) _db.CurrentUserId = _current.EmployeeId;
         var existingUserId = await _db.RunAsTenantAsync(organizationId, () => _db.Employees.AsNoTracking()
@@ -217,9 +174,8 @@ public sealed class EmployeeImportService
         var bundle = await _directory.EmployeeAsync(organizationId, employeeId, baseUrl, cancellationToken);
         var exists = existingUserId != null || await _db.RunAsTenantAsync(organizationId, () => _db.Employees.AnyAsync(e => e.Id == employeeId, cancellationToken), cancellationToken);
         if (!exists && (bundle == null || string.IsNullOrWhiteSpace(bundle.EhdEmployee.EhealthId)))
-            throw new NotFoundException("Співробітника не знайдено або він не зареєстрований в ЕСОЗ");
+            throw new NotFoundException(ApiText.GlobalAdmin.ValidationEmployeeNotFound);
 
-        // Ролі МІС: каталог лабораторії та типова лабораторна роль, коли адміністратор не вибрав.
         if (bundle != null) await _roleCatalog.EnsureRolesAsync(bundle.Roles, cancellationToken);
         if (string.IsNullOrWhiteSpace(labRole)) labRole = MisRoleCatalog.DefaultLaboratoryRole(bundle?.Roles) ?? LabRoles.Technician;
         _logger.LogInformation("МІС: працівнику {EmployeeId} призначено лабораторну роль {LabRole} (ролі МІС: {MisRoleCodes})",
@@ -231,8 +187,6 @@ public sealed class EmployeeImportService
         string? loginNote = null;
         if (userId != null && requestedLogin.Length > 0)
         {
-            // Обліковий запис уже є: другий не створюємо, але введений логін не ігноруємо мовчки.
-            // Людина змінила логін лише тоді, коли він справді інший.
             var existingLogin = await _identity.LoginOfAsync(userId, cancellationToken);
             if (string.IsNullOrEmpty(existingLogin)) loginNote = OwnerLoginUnknown;
             else if (!string.Equals(existingLogin, requestedLogin, StringComparison.OrdinalIgnoreCase)) loginNote = OwnerExistingLogin(existingLogin);
@@ -248,7 +202,7 @@ public sealed class EmployeeImportService
                 return (Edrpou: requisites?.Edrpou?.Trim(), requisites?.LegalName, requisites?.Email, TenantName: tenantName);
             }, cancellationToken);
             if (string.IsNullOrEmpty(subject.Edrpou))
-                throw ValidationException.Field("identityLogin", "У реквізитах закладу не вказано ЄДРПОУ");
+                throw ValidationException.Field("identityLogin", ApiText.GlobalAdmin.ValidationEdrpouMissing);
             var draftPerson = bundle?.Person;
             var link = await _identity.EnsureAsync(new IdentityAccountDraft(
                 login, identityPassword, draftPerson?.Email, draftPerson?.Phone, draftPerson?.Name, draftPerson?.LastName, draftPerson?.MiddleName,
@@ -319,7 +273,14 @@ public sealed class EmployeeImportService
             var ehd = OrganizationImportService.ToEhdEmployee(bundle.EhdEmployee, organizationId, employeeId);
             _db.EhdEmployees.Add(ehd);
 
-            var specialityRows = bundle.EmployeeSpecialities.Select(row => row.Speciality).Where(row => row != null && MisJson.HasIdentifier(row.Id)).GroupBy(row => row!.Id, StringComparer.OrdinalIgnoreCase).Select(group => group.First()!).ToList();
+            var specialityRows = bundle.EmployeeSpecialities.Select(row => new
+                {
+                    Id = MisJson.HasIdentifier(row.Speciality?.Id) ? row.Speciality!.Id : row.SpecialityId,
+                    Caption = row.Speciality?.Caption ?? row.Caption,
+                    Code = row.Speciality?.Code
+                })
+                .Where(row => MisJson.HasIdentifier(row.Id))
+                .GroupBy(row => row.Id, StringComparer.OrdinalIgnoreCase).Select(group => group.First()).ToList();
             var specialityIds = specialityRows.Select(row => row.Id).ToList();
             var knownSpecialities = (await _db.Specialities.AsNoTracking().Where(s => specialityIds.Contains(s.Id)).Select(s => s.Id).ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var speciality in specialityRows)
@@ -329,13 +290,17 @@ public sealed class EmployeeImportService
             }
             foreach (var speciality in bundle.EmployeeSpecialities)
             {
-                if (string.IsNullOrEmpty(speciality.Id) || !MisJson.HasIdentifier(speciality.SpecialityId)) continue;
+                if (string.IsNullOrEmpty(speciality.Id)) continue;
+                var catalogueId = MisJson.HasIdentifier(speciality.Speciality?.Id) ? speciality.Speciality!.Id : speciality.SpecialityId;
+                if (!MisJson.HasIdentifier(catalogueId)) continue;
                 _db.EmployeeSpecialities.Add(new CdnEmployeeSpeciality
                 {
-                    Id = speciality.Id, Caption = speciality.Caption, EmployeeId = employeeId, SpecialityId = speciality.SpecialityId,
+                    Id = speciality.Id, Caption = speciality.Caption, EmployeeId = employeeId, SpecialityId = catalogueId,
                     IsMainSpeciality = speciality.IsMainSpeciality, RecordState = RecordStates.Active
                 });
             }
+            UpsertProfiles(new List<EhdEmployeeProfile>(), employeeId, organizationId, bundle.Roles);
+            if (string.IsNullOrWhiteSpace(ehd.EmployeeTypeCode)) ehd.EmployeeTypeCode = PrimaryEhealthType(bundle.Roles);
             foreach (var row in bundle.EhealthSpecialities.Where(s => !string.IsNullOrEmpty(s.Id)))
             {
                 _db.EhdSpecialities.Add(new EhdSpeciality
@@ -401,12 +366,12 @@ public sealed class EmployeeImportService
         }, cancellationToken);
     }
 
-    public const string OwnerRoleWithoutLogin = "Роль власника вказана без логіна";
+    public static string OwnerRoleWithoutLogin => ApiText.GlobalAdmin.ValidationOwnerRoleWithoutLogin;
     /// <summary>Запасна ознака власника для рядків, де ehd_person.entity_id порожній (старі імпорти).</summary>
     private const string LegacyOwnerTypeCode = "OWNER";
-    public const string OwnerLoginWithoutRole = "Логін власника вказано без ролі лабораторії";
-    public const string OwnerRoleNotAssigned = "Обліковий запис власника створено, але роль лабораторії не призначено: у власника немає працівника в лабораторії.";
-    public const string OwnerLoginUnknown = "Власник вже має обліковий запис, логін не вдалося визначити";
+    public static string OwnerLoginWithoutRole => ApiText.GlobalAdmin.ValidationOwnerLoginWithoutRole;
+    public static string OwnerRoleNotAssigned => ApiText.GlobalAdmin.MessageOwnerRoleNotAssigned;
+    public static string OwnerLoginUnknown => ApiText.GlobalAdmin.MessageOwnerLoginUnknown;
 
     /// <summary>
     /// Чи має працівник уже призначену лабораторну роль. Повторна синхронізація не перезаписує її.
@@ -419,8 +384,7 @@ public sealed class EmployeeImportService
     }
 
     /// <summary>Український текст: власник має інший обліковий запис, використано його.</summary>
-    public static string OwnerExistingLogin(string login) =>
-        $"Власник вже має обліковий запис у системі ідентифікації: {login}. Використано його.";
+    public static string OwnerExistingLogin(string login) => ApiText.Format("GlobalAdmin.Message.OwnerExistingLogin", login);
 
     /// <summary>
     /// Призначає власнику обліковий запис і роль у лабораторії. Викликається в тій самій транзакції, що й імпорт
@@ -430,18 +394,15 @@ public sealed class EmployeeImportService
     {
         var login = identityLogin?.Trim() ?? "";
         var role = labRole?.Trim() ?? "";
-        // Роль без логіна перевіряє контролер лише для явно надісланих полів. Тут роль може бути
-        // виведена з ролей МІС, тому така комбінація припустима: логін не створюється, роль призначається.
         if (login.Length > 0 && role.Length == 0) throw ValidationException.Field("ownerLabRole", OwnerLoginWithoutRole);
         if (role.Length > 0 && !LabRoles.All.Contains(role))
-            throw ValidationException.Field("ownerLabRole", $"Роль має бути однією з: {string.Join(", ", LabRoles.All)}");
+            throw ValidationException.Field("ownerLabRole", ApiText.Format("GlobalAdmin.Validation.LabRole", string.Join(", ", LabRoles.All)));
         if (Guid.TryParse(_current.EmployeeId, out _)) _db.CurrentUserId = _current.EmployeeId;
 
         return await _db.RunAsTenantAsync(organizationId, async () =>
         {
             var staff = await _db.Employees.Include(e => e.Person).Include(e => e.Membership).Include(e => e.LabSettings)
                 .FirstOrDefaultAsync(e => e.Id == ownerEmployeeId, cancellationToken);
-            // Власника без працівника лабораторії не вигадуємо: лише повідомляємо, що роль призначити нікому.
             if (staff == null) return new OwnerAccountResult(null, OwnerRoleNotAssigned);
 
             var personId = MisJson.HasIdentifier(staff.PersonId) ? staff.PersonId : staff.Person?.Id;
@@ -453,8 +414,6 @@ public sealed class EmployeeImportService
             }
             if (person == null) return new OwnerAccountResult(null, OwnerRoleNotAssigned);
 
-            // Уже має обліковий запис: другий не створюємо і user_id не перезаписуємо.
-            // Але введений адміністратором логін не можна мовчки проігнорувати — інакше йому назвуть логін, який не працює.
             var userId = MisJson.UserIdEmpty(person.UserId) ? null : person.UserId!.Trim();
             string? note = null;
             if (userId != null && login.Length > 0)
@@ -472,7 +431,7 @@ public sealed class EmployeeImportService
                     return (Edrpou: requisites?.Edrpou?.Trim(), requisites?.LegalName, requisites?.Email, TenantName: tenantName);
                 }, cancellationToken);
                 if (string.IsNullOrEmpty(subject.Edrpou))
-                    throw ValidationException.Field("ownerIdentityLogin", "У реквізитах закладу не вказано ЄДРПОУ");
+                    throw ValidationException.Field("ownerIdentityLogin", ApiText.GlobalAdmin.ValidationEdrpouMissing);
                 var link = await _identity.EnsureAsync(new IdentityAccountDraft(
                     login, identityPassword, person.Email, person.Phone, person.Name, person.LastName, person.MiddleName,
                     subject.Edrpou, string.IsNullOrWhiteSpace(subject.LegalName) ? subject.TenantName ?? subject.Edrpou : subject.LegalName, subject.Email), cancellationToken);
@@ -510,6 +469,7 @@ public sealed class EmployeeImportService
             var employeeIds = employees.Select(e => e.Id).ToList();
             var ehdIds = ehdRows.Select(e => e.Id).ToList();
             var cdnLinks = employeeIds.Count == 0 ? new List<CdnEmployeeSpeciality>() : await _db.EmployeeSpecialities.Where(s => employeeIds.Contains(s.EmployeeId)).ToListAsync(cancellationToken);
+            var profileRows = await _db.EhdEmployeeProfiles.Where(p => p.OrganizationId == organizationId).ToListAsync(cancellationToken);
             var ehdSpecialities = await _db.EhdSpecialities.Where(s => s.OrganizationId == organizationId).ToListAsync(cancellationToken);
             var serviceLinks = ehdIds.Count == 0 ? new List<EhdEmployeeHealthCareService>() : await _db.EhdEmployeeHealthCareServices.Where(s => ehdIds.Contains(s.EmployeeId)).ToListAsync(cancellationToken);
             var divisionIds = (await _db.Divisions.AsNoTracking().Select(d => d.Id).ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -547,7 +507,6 @@ public sealed class EmployeeImportService
                         Person = person,
                         TenantId = organizationId,
                         OrganizationId = organizationId,
-                        // Зовнішній ключ org_employee.membership_id вимагає рядок. Ролі лабораторії в ньому немає.
                         Membership = new IdMembership { Id = item.EmployeeId, TenantId = organizationId, UserId = person.Id, IsActive = true }
                     };
                     _db.Employees.Add(employee);
@@ -590,14 +549,24 @@ public sealed class EmployeeImportService
                     ehdRows.Add(ehd);
                 }
                 else ApplySyncedEhd(ehd, mapped);
+                if (string.IsNullOrWhiteSpace(ehd.EmployeeTypeCode)) ehd.EmployeeTypeCode = PrimaryEhealthType(bundle.Roles);
+                UpsertProfiles(profileRows, item.EmployeeId, organizationId, bundle.Roles);
 
                 var specialityIdsOfEmployee = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var row in bundle.EmployeeSpecialities.Where(s => !string.IsNullOrEmpty(s.Id) && MisJson.HasIdentifier(s.SpecialityId)))
                 {
+                    var catalogueId = MisJson.HasIdentifier(row.Speciality?.Id) ? row.Speciality!.Id : row.SpecialityId;
+                    if (!MisJson.HasIdentifier(catalogueId)) continue;
                     specialityIdsOfEmployee.Add(row.Id);
-                    if (row.Speciality != null && MisJson.HasIdentifier(row.Speciality.Id) && !knownSpecialities.ContainsKey(row.Speciality.Id))
+                    if (!knownSpecialities.ContainsKey(catalogueId))
                     {
-                        var created = new CdnSpeciality { Id = row.Speciality.Id, Caption = row.Speciality.Caption, Code = row.Speciality.Code, RecordState = RecordStates.Active };
+                        var created = new CdnSpeciality
+                        {
+                            Id = catalogueId,
+                            Caption = row.Speciality?.Caption ?? row.Caption,
+                            Code = row.Speciality?.Code,
+                            RecordState = RecordStates.Active
+                        };
                         _db.Specialities.Add(created);
                         knownSpecialities[created.Id] = created;
                     }
@@ -608,9 +577,9 @@ public sealed class EmployeeImportService
                         _db.EmployeeSpecialities.Add(link);
                         cdnLinks.Add(link);
                     }
-                    link.Caption = row.Caption;
+                    link.Caption = row.Caption ?? row.Speciality?.Caption;
                     link.EmployeeId = item.EmployeeId;
-                    link.SpecialityId = row.SpecialityId;
+                    link.SpecialityId = catalogueId;
                     link.IsMainSpeciality = row.IsMainSpeciality;
                     link.RecordState = RecordStates.Active;
                 }
@@ -741,6 +710,7 @@ public sealed class EmployeeImportService
                     foreach (var link in serviceLinks.Where(s => MisJson.Same(s.EmployeeId, profile.Id))) link.RecordState = RecordStates.Deleted;
                 }
                 foreach (var speciality in cdnLinks.Where(s => MisJson.Same(s.EmployeeId, employee.Id))) speciality.RecordState = RecordStates.Deleted;
+                foreach (var profile in profileRows.Where(p => MisJson.Same(p.EmployeeId, employee.Id))) profile.RecordState = RecordStates.Deleted;
                 if (employee.LabSettings != null)
                 {
                     employee.LabSettings.RecordState = RecordStates.Deleted;
@@ -760,6 +730,130 @@ public sealed class EmployeeImportService
 
             await _db.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
+    }
+
+    public async Task ApplyOwnerProfileAsync(string organizationId, string? ownerEmployeeId, IEnumerable<MisRoleRow>? roles, IEnumerable<MisEmployeeSpecialityRow>? specialities, IEnumerable<MisEhdSpecialityRow>? ehealthSpecialities, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(ownerEmployeeId)) return;
+        var roleRows = (roles ?? Array.Empty<MisRoleRow>()).ToList();
+        var specialityRows = (specialities ?? Array.Empty<MisEmployeeSpecialityRow>()).ToList();
+        var ehealthRows = (ehealthSpecialities ?? Array.Empty<MisEhdSpecialityRow>()).Where(row => !string.IsNullOrEmpty(row.Id)).ToList();
+        if (roleRows.Count == 0 && specialityRows.Count == 0 && ehealthRows.Count == 0) return;
+        if (Guid.TryParse(_current.EmployeeId, out _)) _db.CurrentUserId = _current.EmployeeId;
+
+        await _db.RunAsTenantAsync(organizationId, async () =>
+        {
+            if (!await _db.Employees.AnyAsync(e => e.Id == ownerEmployeeId, cancellationToken)) return;
+            if (roleRows.Count > 0)
+            {
+                var profiles = await _db.EhdEmployeeProfiles.Where(p => p.OrganizationId == organizationId).ToListAsync(cancellationToken);
+                UpsertProfiles(profiles, ownerEmployeeId, organizationId, roleRows);
+            }
+
+            if (specialityRows.Count > 0)
+            {
+                var links = await _db.EmployeeSpecialities.Where(s => s.EmployeeId == ownerEmployeeId).ToListAsync(cancellationToken);
+                var catalogueIds = specialityRows.Select(row => MisJson.HasIdentifier(row.Speciality?.Id) ? row.Speciality!.Id : row.SpecialityId)
+                    .Where(MisJson.HasIdentifier).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var known = (await _db.Specialities.Where(s => catalogueIds.Contains(s.Id)).Select(s => s.Id).ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var row in specialityRows)
+                {
+                    if (string.IsNullOrEmpty(row.Id) || !kept.Add(row.Id)) continue;
+                    var catalogueId = MisJson.HasIdentifier(row.Speciality?.Id) ? row.Speciality!.Id : row.SpecialityId;
+                    if (!MisJson.HasIdentifier(catalogueId)) continue;
+                    if (known.Add(catalogueId))
+                        _db.Specialities.Add(new CdnSpeciality { Id = catalogueId, Caption = row.Speciality?.Caption ?? row.Caption, Code = row.Speciality?.Code, RecordState = RecordStates.Active });
+                    var link = links.FirstOrDefault(item => MisJson.Same(item.Id, row.Id));
+                    if (link == null)
+                    {
+                        link = new CdnEmployeeSpeciality { Id = row.Id, EmployeeId = ownerEmployeeId };
+                        _db.EmployeeSpecialities.Add(link);
+                        links.Add(link);
+                    }
+                    link.Caption = row.Caption ?? row.Speciality?.Caption;
+                    link.SpecialityId = catalogueId;
+                    link.IsMainSpeciality = row.IsMainSpeciality;
+                    link.RecordState = RecordStates.Active;
+                }
+                foreach (var link in links.Where(item => MisJson.Same(item.EmployeeId, ownerEmployeeId) && !kept.Contains(item.Id)))
+                    link.RecordState = RecordStates.Deleted;
+            }
+
+            if (ehealthRows.Count > 0)
+            {
+                var ehd = await _db.EhdEmployees.FirstOrDefaultAsync(e => e.EmployeeId == ownerEmployeeId && e.OrganizationId == organizationId, cancellationToken);
+                if (ehd != null)
+                {
+                    var stored = await _db.EhdSpecialities.Where(s => s.EntityId == ehd.Id && s.OrganizationId == organizationId).ToListAsync(cancellationToken);
+                    var keptEhealth = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var row in ehealthRows)
+                    {
+                        if (!keptEhealth.Add(row.Id)) continue;
+                        var item = stored.FirstOrDefault(s => MisJson.Same(s.Id, row.Id));
+                        if (item == null)
+                        {
+                            item = new EhdSpeciality { Id = row.Id };
+                            _db.EhdSpecialities.Add(item);
+                            stored.Add(item);
+                        }
+                        item.Caption = row.Caption;
+                        item.SpecialityCode = row.SpecialityCode;
+                        item.SpecialityOfficio = row.SpecialityOfficio;
+                        item.LevelCode = row.LevelCode;
+                        item.QualificationTypeCode = row.QualificationTypeCode;
+                        item.AttestationName = row.AttestationName;
+                        item.AttestationDate = row.AttestationDate;
+                        item.ValidToDate = row.ValidToDate;
+                        item.CertificateNumber = row.CertificateNumber;
+                        item.EntityId = ehd.Id;
+                        item.OrganizationId = organizationId;
+                        item.RecordState = RecordStates.Active;
+                    }
+                    foreach (var item in stored.Where(s => !keptEhealth.Contains(s.Id)))
+                        item.RecordState = RecordStates.Deleted;
+                }
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+    }
+
+    private void UpsertProfiles(List<EhdEmployeeProfile> stored, string employeeId, string organizationId, IEnumerable<MisRoleRow>? roles)
+    {
+        var rows = (roles ?? Array.Empty<MisRoleRow>())
+            .Where(row => !string.IsNullOrWhiteSpace(row.Code))
+            .GroupBy(row => row.Code.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToList();
+        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var role in rows)
+        {
+            var code = role.Code.Trim();
+            if (!kept.Add(code)) continue;
+            var row = stored.FirstOrDefault(item => MisJson.Same(item.EmployeeId, employeeId) && string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase));
+            if (row == null)
+            {
+                row = new EhdEmployeeProfile { Id = Guid.NewGuid().ToString(), EmployeeId = employeeId, Code = code };
+                _db.EhdEmployeeProfiles.Add(row);
+                stored.Add(row);
+            }
+            row.Caption = role.Caption;
+            row.Code = code;
+            row.EhealthType = role.EhealthType;
+            row.OrganizationId = organizationId;
+            row.RecordState = RecordStates.Active;
+        }
+        foreach (var row in stored.Where(item => MisJson.Same(item.EmployeeId, employeeId) && !kept.Contains(item.Code)))
+            row.RecordState = RecordStates.Deleted;
+    }
+
+    private static string PrimaryEhealthType(IEnumerable<MisRoleRow>? roles)
+    {
+        var first = (roles ?? Array.Empty<MisRoleRow>())
+            .FirstOrDefault(role => !string.IsNullOrWhiteSpace(role.EhealthType) || !string.IsNullOrWhiteSpace(role.Code));
+        if (first == null) return "";
+        return !string.IsNullOrWhiteSpace(first.EhealthType) ? first.EhealthType!.Trim() : first.Code.Trim();
     }
 
     private static string EmployeeIdOf(MisEmployeeBundle bundle)
@@ -841,6 +935,6 @@ public sealed class EmployeeImportService
     private async Task RequireOrganizationAsync(string organizationId, CancellationToken cancellationToken)
     {
         if (!await _db.MisOrganizations.AsNoTracking().AnyAsync(o => o.Id == organizationId && o.RecordState == RecordStates.Active, cancellationToken))
-            throw new NotFoundException("Організацію не знайдено або вона неактивна");
+            throw new NotFoundException(ApiText.Mis.ValidationOrganizationMissing);
     }
 }

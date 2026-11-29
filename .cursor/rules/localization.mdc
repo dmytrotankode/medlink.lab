@@ -1,0 +1,72 @@
+---
+description: Ukrainian user text from resource files, English code
+globs: src/**/*.{cs,vue,js},tests/**/*.cs
+alwaysApply: false
+---
+
+# Localization
+
+User-facing text is never a literal in code. Backend text lives in `.resx`, SPA text in `uk.json`, and both are addressed by key. Identifiers, comments and `.cursor/` files stay English.
+
+## Where the resources live
+
+Neutral resources are written in Ukrainian. There is no satellite assembly, no English neutral file and no culture fallback to English. A key belongs to the assembly that produces the text.
+
+| Assembly | Resource file | Facade |
+| --- | --- | --- |
+| `MedLink.LIS.Api` | `src/MedLink.LIS.Api/Localization/ApiText.resx` | `MedLink.LIS.Api.Localization.ApiText` |
+| `MedLink.LIS.Core` | `src/MedLink.LIS.Core/Localization/CoreText.resx` | `MedLink.LIS.Core.Localization.CoreText` |
+| `MedLink.Guide` | `src/MedLink.Guide/Localization/GuideText.resx` | `MedLink.LIS.Guide.Localization.GuideText` |
+| `MedLink.LabConnector` | `src/MedLink.LabConnector/Localization/ConnectorText.resx` | `MedLink.LabConnector.Localization.ConnectorText` |
+| SPA | `src/MedLink.LIS.Web/src/i18n/locales/uk.json` | `src/MedLink.LIS.Web/src/i18n/index.js` |
+
+Only `ApiText` exists today; a resource file is created with the first key the assembly needs, not in advance. `ApiText` is a hand-written sealed class, not a `Designer.cs`: a private `ResourceManager`, `Text(key)`, `Format(key, args)` and one nested static class per key group with a property per key.
+
+## Key convention
+
+- Two or more PascalCase segments joined by dots: `Common.Close`, `Errors.NotFound.Title`, `GlobalAdmin.Validation.OrganizationMissing`, `Verify.PageTitle`.
+- Characters are `[A-Za-z0-9.]` only. No spaces, hyphens or Ukrainian letters in a key.
+- Reserved groups: `Errors.*` for problem details and failures, `Validation.*` for field and model validation, `Common.*` for verbs and labels shared across screens, `<Area>.*` for a screen or module (`GlobalAdmin.*`, `Account.*`, `Api.*`, `Swagger.*`, `Verify.*`, `Mis.*`).
+- The last segment names the message kind where it matters: `.Title`, `.Detail`, `.Body`, `.Label`, `.Message`.
+- A key exists once. Never reuse one key for two different phrases, and never build a key from data or a loop counter.
+
+## Placeholders
+
+- C# messages use `{0}`, `{1}` and `ApiText.Format(key, arg0, arg1)` with `CultureInfo.InvariantCulture`.
+- SPA messages use `{name}` and `t('Key', { name })`.
+- A placeholder count is part of the key's contract: `ResourceCatalogTests` fails when the text and the call site disagree.
+
+## Dynamic keys are forbidden
+
+`t(someVariable)`, `Text(variable)`, `$t('Prefix.' + kind)` and template literals in a key position are not allowed. Only a literal in `Text("...")`, `Format("...", ...)` or `t('...')` / `$t('...')` resolves. A phrase that varies by state is several keys chosen by a literal, not one interpolated key.
+
+## A file in the diff loses its literals
+
+Any file that enters a change moves its user-facing Ukrainian text into the resource for its assembly in the same change. The reviewer treats a new Ukrainian literal under `src/` as **Critical**, and a component or controller that still carries a Ukrainian literal while being edited is **Critical** too. A key used in code but absent from the resource is **Critical**, and so is a key present in the resource with no call site.
+
+Exceptions stay literals and are listed in `tools/i18n/exemptions.json` with a reason: EF migrations, seed data and JSON reference data, `Data/Helpers/ApplicationOperations.cs`, `Core.Security` `[Display(Name = ...)]` arguments (attribute arguments need a constant), static assets, and `db/**`.
+
+## Tests
+
+- A test asserts against the resource, never against a copied phrase: `ApiText.Errors.NotFoundTitle` in C#, `t('Common.Close')` in JS. A second copy of the Ukrainian string in a test drifts as soon as the text changes.
+- `ResourceContentTests` is the only place allowed to hold a few important Ukrainian strings; it pins the exact wording of the messages a user sees on a failure path.
+- `ApiTextTests` proves the facade resolves through `IStringLocalizer<ApiText>` with the same value, and that a missing key throws instead of returning the key.
+- `SpaCatalogTests` parses `uk.json`, checks every key against the convention, and requires that every `t('...')` in `src/` has a key and every key has a call site.
+- `ResourceCatalogTests` does the same for the `.resx` catalogs: convention, no duplicate key, no empty value, placeholder counts, no orphan and no missing key.
+
+## Guard and baseline
+
+`LocalizationGuardTests` walks `src/**/*.{cs,vue,js}` (minus `obj`, `bin`, `node_modules` and the exemptions) and fails when a Cyrillic literal appears in a file that is not in `tools/i18n/literals-baseline.json`. The failure names the file, the literal and the refresh command.
+
+- The baseline is the frozen set of literals that have not been migrated yet. It only shrinks.
+- After extracting text, refresh it: `node tools/i18n/refresh-baseline.mjs --write`. The file is written with `\n` and sorted keys, so a clean tree produces no diff.
+- Growth is refused. The tool exits `1` and lists every file whose count grew, so a new literal cannot reach a commit by regenerating the baseline. Accepting growth requires an explicit `--allow-growth --reason "<why>"` and belongs in the same merge request as the code that needed it; a plain `--write` never allows it. `LocalizationGuardTests.Refresh_script_refuses_to_launder_a_new_literal` proves the refusal.
+- A migrated file must have count `0` or be absent from the baseline.
+- Exemption patterns in `tools/i18n/exemptions.json` are matched against the path relative to the repository root (`**/Migrations/**`, `db/**`). A pattern that matches no real file fails `LocalizationGuardTests`.
+
+## Language
+
+- Identifiers and `.cursor/` files: English.
+- Text a user reads: Ukrainian, from the resource.
+- Do not log tokens, secrets, connection strings, or patient names, and never put them into a resource value.
+- No comments in code. See `no-comments.mdc`. `///` XML docs in `src/MedLink.LIS.Api` stay because Swagger reads them.

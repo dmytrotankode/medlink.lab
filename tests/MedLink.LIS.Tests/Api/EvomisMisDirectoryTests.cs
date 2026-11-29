@@ -362,6 +362,111 @@ public class EvomisMisDirectoryTests
         Assert.Equal(30.52m, bundle.Divisions.Single(row => row.Id == "div-good").LocationLongitude);
     }
 
+    [Fact]
+    public async Task Package_maps_flat_and_nested_specialities_and_profiles()
+    {
+        var handler = new MisHandler { Body = request => request.RequestUri!.AbsolutePath != "/api/AdminOrganization/package" ? "[]" : """
+            {
+              "organization": {"id":"org-1","caption":"Клініка","recordState":2},
+              "employees": [
+                {
+                  "id":"card-a","employeeId":"emp-a","caption":"А","ehealthId":"eh-a","employeeTypeCode":"SPECIALIST","status":1,"recordState":2,"organizationId":"org-1",
+                  "profiles":[
+                    {"id":"profile-1","caption":"Лікар","code":"SPECIALIST","ehealthType":"DOCTOR"},
+                    {"id":"profile-2","caption":"Асистент","ehealthType":"ASSISTANT"}
+                  ],
+                  "specialities":[
+                    {"id":"link-nested","employeeId":"emp-a","isMainSpeciality":true,"speciality":{"id":"spec-nested","caption":"Лікар-лаборант","code":"LAB_DOC"}},
+                    {"id":"link-flat","employeeId":"emp-a","specialityId":"spec-flat","caption":"Бактеріолог","code":"BACT","isMainSpeciality":false}
+                  ]
+                }
+              ]
+            }
+            """ };
+
+        var package = await Create(handler).OrganizationPackageAsync("org-1", MisRoot);
+        var employee = package!.Employees.Single();
+
+        Assert.Equal(new[] { "SPECIALIST", "ASSISTANT" }, employee.Roles.Select(row => row.Code).ToArray());
+        Assert.Equal("DOCTOR", employee.Roles[0].EhealthType);
+
+        var nested = employee.EmployeeSpecialities.Single(row => row.Id == "link-nested");
+        Assert.Equal("spec-nested", nested.SpecialityId);
+        Assert.Equal("LAB_DOC", nested.Speciality!.Code);
+        Assert.True(nested.IsMainSpeciality);
+
+        var flat = employee.EmployeeSpecialities.Single(row => row.Id == "link-flat");
+        Assert.Equal("spec-flat", flat.SpecialityId);
+        Assert.Equal("Бактеріолог", flat.Speciality!.Caption);
+        Assert.Equal("BACT", flat.Speciality!.Code);
+
+        Assert.DoesNotContain(employee.EhealthSpecialities, row => row.Id == "link-nested" || row.Id == "link-flat");
+    }
+
+    [Fact]
+    public async Task Package_maps_the_nested_speciality_shape()
+    {
+        var handler = new MisHandler { Body = request => request.RequestUri!.AbsolutePath != "/api/AdminOrganization/package" ? "[]" : """
+            {
+              "organization": {"id":"org-1","caption":"Клініка","recordState":2},
+              "employees": [
+                {
+                  "id":"card-b","employeeId":"emp-b","caption":"Б","ehealthId":"eh-b","employeeTypeCode":"SPECIALIST","status":1,"recordState":2,"organizationId":"org-1",
+                  "specialities":[
+                    {"id":"link-b","employeeId":"emp-b","specialityId":"spec-b","speciality":{"id":"spec-b","caption":"Хірург","code":"SURG"}}
+                  ],
+                  "ehealthSpecialities":[
+                    {"id":"ehd-b","caption":"Хірург","specialityCode":"SURG","specialityOfficio":true,"levelCode":"SECOND"}
+                  ]
+                }
+              ]
+            }
+            """ };
+
+        var employee = (await Create(handler).OrganizationPackageAsync("org-1", MisRoot))!.Employees.Single();
+
+        var link = Assert.Single(employee.EmployeeSpecialities);
+        Assert.Equal("spec-b", link.SpecialityId);
+        Assert.Equal("Хірург", link.Speciality!.Caption);
+        Assert.Equal("SURG", link.Speciality!.Code);
+        Assert.Empty(employee.EhealthSpecialities.Where(row => row.Id == "link-b"));
+        var ehealth = Assert.Single(employee.EhealthSpecialities);
+        Assert.Equal("SECOND", ehealth.LevelCode);
+    }
+
+    [Fact]
+    public async Task Owner_roles_and_specialities_come_from_the_root_blocks()
+    {
+        var handler = new MisHandler { Body = request => request.RequestUri!.AbsolutePath != "/api/AdminOrganization/package" ? "[]" : """
+            {
+              "organization": {"id":"org-1","caption":"Клініка","recordState":2},
+              "owner": {"id":"owner-1","firstName":"Іван","discriminator":"EhealthOrganizationOwner","recordState":2},
+              "ownerPerson": {"id":"p-owner","lastName":"Власник","name":"Іван","caption":"Власник Іван"},
+              "ownerEmployee": {"id":"emp-owner","caption":"Власник Іван","personId":"p-owner"},
+              "ownerProfiles": [
+                {"id":"owner-profile","caption":"Власник","code":"OWNER","ehealthType":"OWNER"},
+                {"id":"owner-profile-2","caption":"Лікар","code":"SPECIALIST","ehealthType":"SPECIALIST"}
+              ],
+              "ownerSpecialities": [
+                {"id":"owner-link","specialityId":"owner-spec","caption":"Терапевт","code":"THER","isMainSpeciality":true}
+              ],
+              "ownerEhealthSpecialities": [
+                {"id":"owner-ehd","caption":"Терапевт","specialityCode":"THER","levelCode":"FIRST"}
+              ]
+            }
+            """ };
+
+        var bundle = (await Create(handler).OrganizationPackageAsync("org-1", MisRoot))!.Bundle;
+
+        Assert.Equal(new[] { "OWNER", "SPECIALIST" }, bundle.Roles.Select(row => row.Code).ToArray());
+        var speciality = Assert.Single(bundle.OwnerEmployeeSpecialities);
+        Assert.Equal("owner-spec", speciality.SpecialityId);
+        Assert.Equal("THER", speciality.Speciality!.Code);
+        Assert.True(speciality.IsMainSpeciality);
+        var ehealth = Assert.Single(bundle.OwnerEhealthSpecialities);
+        Assert.Equal("FIRST", ehealth.LevelCode);
+    }
+
     /// <summary>Відповідь МІС у формі зафіксованого контракту GET api/AdminOrganization/package.</summary>
     private static string PackageBody(HttpRequestMessage request)
     {

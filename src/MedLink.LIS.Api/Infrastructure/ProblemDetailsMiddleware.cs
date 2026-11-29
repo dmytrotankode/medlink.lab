@@ -1,5 +1,5 @@
-// Глобальна обробка винятків у форматі RFC 7807
 using System.Text.Json;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +35,7 @@ public sealed class ProblemDetailsMiddleware
         }
         catch (Exception ex) when (Find<TenantNotSetException>(ex) != null || Find<PostgresException>(ex)?.SqlState == PostgresErrorCodes.UndefinedObject)
         {
-            await WriteAsync(context, 400, TenantRequiredTitle, new TenantNotSetException().Message, null, TenantRequiredCode);
+            await WriteAsync(context, 400, TenantRequiredTitle, ApiText.Errors.TenantRequiredDetail, null, TenantRequiredCode);
         }
         catch (Exception ex) when (Find<TenantMismatchException>(ex) != null || Find<DepartmentNotAllowedException>(ex) != null || IsRowLevelSecurityViolation(ex))
         {
@@ -43,22 +43,21 @@ public sealed class ProblemDetailsMiddleware
         }
         catch (DbUpdateException ex)
         {
-            // Технічний DETAIL лишається лише в журналі: адміністратор бачить українське повідомлення.
-            _logger.LogWarning(ex, "Помилка збереження у БД");
-            await WriteAsync(context, 409, "Помилка збереження", SaveFailedDetail, null);
+            _logger.LogWarning(ex, "Database save failed");
+            await WriteAsync(context, 409, ApiText.Errors.SaveFailedTitle, SaveFailedDetail, null);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Необроблена помилка {Path}", context.Request.Path);
-            await WriteAsync(context, 500, "Внутрішня помилка сервера", "Сталася непередбачена помилка. Спробуйте ще раз або зверніться до адміністратора.", null, null, ex);
+            _logger.LogError(ex, "Unhandled error on {Path}", context.Request.Path);
+            await WriteAsync(context, 500, ApiText.Errors.InternalTitle, ApiText.Errors.InternalDetail, null, null, ex);
         }
     }
 
-    public const string TenantRequiredTitle = "Організацію не визначено";
+    public static string TenantRequiredTitle => ApiText.Errors.TenantRequiredTitle;
     public const string TenantRequiredCode = "tenant_required";
-    public const string NotFoundTitle = "Не знайдено";
-    public const string NotFoundDetail = "Об'єкт не знайдено";
-    public const string SaveFailedDetail = "Не вдалося зберегти дані. Перевірте введені значення або зверніться до адміністратора.";
+    public static string NotFoundTitle => ApiText.Errors.NotFoundTitle;
+    public static string NotFoundDetail => ApiText.Errors.NotFoundDetail;
+    public static string SaveFailedDetail => ApiText.Errors.SaveFailedDetail;
 
     private static T? Find<T>(Exception? ex) where T : Exception
     {

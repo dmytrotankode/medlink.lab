@@ -18,7 +18,8 @@ module.exports = function (ctx) {
       'axios',
       'oidc',
       'components',
-      'guide'
+      'guide',
+      'i18n'
     ],
 
     css: [

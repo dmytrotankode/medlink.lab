@@ -291,6 +291,25 @@ CREATE TABLE IF NOT EXISTS ehd_employee_health_care_service (
 CREATE INDEX IF NOT EXISTS ix_ehd_employee_health_care_service_employee_id ON ehd_employee_health_care_service (employee_id);
 CREATE INDEX IF NOT EXISTS ix_ehd_employee_health_care_service_health_care_service_id ON ehd_employee_health_care_service (health_care_service_id);
 
+-- [ЛІС] ehd_employee_profile (EhdEmployeeProfile)
+CREATE TABLE IF NOT EXISTS ehd_employee_profile (
+    id uuid NOT NULL,
+    caption text,
+    code varchar(64) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    ehealth_type varchar(64),
+    employee_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    organization_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    CONSTRAINT pk_ehd_employee_profile PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_employee_profile_employee_id ON ehd_employee_profile (employee_id);
+CREATE INDEX IF NOT EXISTS ix_ehd_employee_profile_organization_id ON ehd_employee_profile (organization_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_ehd_employee_profile_organization_id_employee_id_code ON ehd_employee_profile (organization_id, employee_id, code);
+
 -- [ЛІС] ehd_health_care_service (EhdHealthCareService)
 CREATE TABLE IF NOT EXISTS ehd_health_care_service (
     id uuid NOT NULL,
@@ -459,7 +478,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_id_membership_tenant_id_user_id ON id_membe
 CREATE TABLE IF NOT EXISTS id_membership_division (
     membership_id uuid NOT NULL,
     division_id uuid NOT NULL,
-    id uuid NOT NULL,
     tenant_id uuid NOT NULL,
     CONSTRAINT pk_id_membership_division PRIMARY KEY (membership_id, division_id)
 );
@@ -4293,6 +4311,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_d
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_employee_employee_id') THEN ALTER TABLE ehd_employee ADD CONSTRAINT fk_ehd_employee_employee_id FOREIGN KEY (employee_id) REFERENCES org_employee (id); END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_employee_health_care_service_employee_id') THEN ALTER TABLE ehd_employee_health_care_service ADD CONSTRAINT fk_ehd_employee_health_care_service_employee_id FOREIGN KEY (employee_id) REFERENCES ehd_employee (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_employee_health_care_service_health_care_service_id') THEN ALTER TABLE ehd_employee_health_care_service ADD CONSTRAINT fk_ehd_employee_health_care_service_health_care_service_id FOREIGN KEY (health_care_service_id) REFERENCES ehd_health_care_service (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_employee_profile_employee_id') THEN ALTER TABLE ehd_employee_profile ADD CONSTRAINT fk_ehd_employee_profile_employee_id FOREIGN KEY (employee_id) REFERENCES org_employee (id); END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_license_organization_id') THEN ALTER TABLE ehd_license ADD CONSTRAINT fk_ehd_license_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_organization_accreditation_id') THEN ALTER TABLE ehd_organization ADD CONSTRAINT fk_ehd_organization_accreditation_id FOREIGN KEY (accreditation_id) REFERENCES ehd_accreditation (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_organization_organization_id') THEN ALTER TABLE ehd_organization ADD CONSTRAINT fk_ehd_organization_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]

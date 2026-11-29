@@ -1,6 +1,7 @@
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services.Mis;
@@ -21,7 +22,7 @@ public sealed class OrganizationImportService
     public async Task<OrganizationImportResult> UpsertAsync(MisOrganizationBundle bundle, CancellationToken cancellationToken = default)
     {
         var organizationId = bundle.Organization.Id?.Trim() ?? "";
-        if (organizationId.Length == 0) throw new NotFoundException("Організацію не знайдено або вона неактивна");
+        if (organizationId.Length == 0) throw new NotFoundException(ApiText.Mis.ValidationOrganizationMissing);
         if (Guid.TryParse(_current.EmployeeId, out _)) _db.CurrentUserId = _current.EmployeeId;
 
         return await _db.RunAsTenantAsync(organizationId, async () =>
@@ -210,14 +211,10 @@ public sealed class OrganizationImportService
     public async Task<string> SetMisBaseUrlAsync(string organizationId, string? baseUrl, CancellationToken cancellationToken = default)
     {
         var value = baseUrl?.Trim() ?? "";
-        if (value.Length == 0) throw new LisException(400, "МІС", MisBaseAddress.AddressIsRequired);
-        // Адреса — лише абсолютний http/https без облікових даних, параметрів і фрагмента.
-        if (!IsValidMisAddress(value)) throw new LisException(400, "МІС", MisBaseAddress.AddressIsInvalid);
+        if (value.Length == 0) throw new LisException(400, ApiText.Common.Mis, MisBaseAddress.AddressIsRequired);
+        if (!IsValidMisAddress(value)) throw new LisException(400, ApiText.Common.Mis, MisBaseAddress.AddressIsInvalid);
         if (Guid.TryParse(_current.EmployeeId, out _)) _db.CurrentUserId = _current.EmployeeId;
-        // Ідентифікатор організації — GUID МІС. Інакше всі некоректні значення злиплися б в один рядок.
-        if (!Guid.TryParse(organizationId, out _)) throw new NotFoundException("Організацію не знайдено");
-        // Адреса зберігається в mis_organization_address: рядок org_organization тут не створюється,
-        // тому збережена адреса не робить організацію імпортованою.
+        if (!Guid.TryParse(organizationId, out _)) throw new NotFoundException(ApiText.Mis.ValidationOrganizationNotFound);
         return await MisBaseAddress.SaveAsync(_db, organizationId, value, cancellationToken);
     }
 
@@ -240,7 +237,7 @@ public sealed class OrganizationImportService
         foreach (var org in stale) await DeactivateRowAsync(org, cancellationToken);
     }
 
-    public const string OrganizationMissing = "Організацію не знайдено або вона неактивна";
+    public static string OrganizationMissing => ApiText.Mis.ValidationOrganizationMissing;
 
     /// <summary>
     /// Архівує одну організацію: організацію, її підрозділи з парними підрозділами лабораторії,
@@ -289,14 +286,14 @@ public sealed class OrganizationImportService
             person = bundle.OwnerPerson;
             employee = bundle.OwnerEmployee;
             if (person == null || employee == null || !string.Equals(person.Id, owner.EntityId, StringComparison.OrdinalIgnoreCase))
-                throw new NotFoundException("Власника організації не знайдено");
+                throw new NotFoundException(ApiText.Mis.ValidationOwnerNotFound);
         }
         else
         {
             person = bundle.OwnerPerson;
             employee = bundle.OwnerEmployee;
             if (person == null || employee == null || !string.Equals(bundle.OwnerEhdEmployee?.EmployeeTypeCode, "OWNER", StringComparison.OrdinalIgnoreCase))
-                throw new NotFoundException("Власника організації не знайдено");
+                throw new NotFoundException(ApiText.Mis.ValidationOwnerNotFound);
         }
 
         if (!string.IsNullOrEmpty(person.GenderId) && !await _db.EnumRecords.AnyAsync(r => r.Id == person.GenderId, cancellationToken))
@@ -697,7 +694,7 @@ public sealed class OrganizationImportService
             .OrderBy(r => r.Code)
             .Select(r => r.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        if (string.IsNullOrEmpty(id)) throw new NotFoundException("У довіднику немає типу підрозділу");
+        if (string.IsNullOrEmpty(id)) throw new NotFoundException(ApiText.Mis.ValidationDepartmentTypeMissing);
         return id;
     }
 
