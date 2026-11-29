@@ -11,6 +11,7 @@
           </div>
         </router-link>
         <q-space />
+        <q-btn flat dense no-caps icon="open_in_new" label="MedLink - PIS" class="gt-xs" type="a" href="https://med-one.avowiz.com/login" target="_blank" rel="noopener" data-testid="openMedOnePatient"><q-tooltip>{{ $tr('Кабінет пацієнта MedOne (нова вкладка)') }}</q-tooltip></q-btn>
         <q-btn v-if="patientId" flat dense no-caps icon="list_alt" :label="$tr('Дослідження')" class="gt-xs" :to="{ name: 'portal-orders', params: { patientId } }" />
         <q-btn v-if="patientId" flat dense round icon="notifications" :to="{ name: 'portal-notifications', params: { patientId } }">
           <q-tooltip>{{ $tr('Сповіщення') }}</q-tooltip>

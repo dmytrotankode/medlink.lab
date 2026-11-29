@@ -7,6 +7,7 @@
         <div class="text-caption text-grey-7">{{ $tr('MedLink LIS · результати лабораторії') }}</div>
       </div>
       <q-space />
+      <q-btn flat no-caps icon="open_in_new" label="MedLink - MedDoctor" type="a" href="https://med-one.avowiz.com/doctor-app" target="_blank" rel="noopener" data-testid="openMedDoctor"><q-tooltip>{{ $tr('Веб-версія MedDoctor (нова вкладка)') }}</q-tooltip></q-btn>
       <q-btn data-guide-id="partner-logout-btn" v-if="me" flat no-caps icon="logout" :label="$tr('Вийти')" @click="logout" />
     </div>
 
