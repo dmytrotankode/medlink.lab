@@ -2,6 +2,7 @@ using Core.Security;
 using Core.Services;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Filters;
+using MedLink.LIS.Api.Localization;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
@@ -55,7 +56,7 @@ public sealed class PortalAccessFilter : IAsyncActionFilter
         var tenantId = await _db.RunAsPortalPatientAsync(patientId, () => _db.Patients.IgnoreQueryFilters().AsNoTracking()
             .Where(p => p.Id == patientId)
             .Select(p => p.TenantId)
-            .FirstOrDefaultAsync(ct), ct) ?? throw NotFoundException.For("Пацієнт", patientId);
+            .FirstOrDefaultAsync(ct), ct) ?? throw NotFoundException.For(ApiText.Common.Patient, patientId);
         await _db.RunAsTenantAsync(tenantId, async () => { await next(); }, ct);
     }
 }

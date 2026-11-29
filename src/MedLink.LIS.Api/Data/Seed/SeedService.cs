@@ -449,6 +449,9 @@ public sealed class SeedService
         }
         await _db.SaveChangesAsync();
 
+        await new MisRoleCatalog(_db, Microsoft.Extensions.Logging.Abstractions.NullLogger<MisRoleCatalog>.Instance)
+            .EnsureProfileTypesAsync(sec.LabRoles.Select(r => r.Code));
+
         foreach (var userProfile in sec.UserProfiles)
         {
             var employee = await _db.Employees.Include(e => e.LabSettings).FirstOrDefaultAsync(e => e.Id == userProfile.EmployeeId);

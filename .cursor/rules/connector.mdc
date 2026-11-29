@@ -1,0 +1,11 @@
+---
+description: Analyzer connector and codecs
+globs: src/MedLink.LabConnector/**,src/MedLink.LIS.Core/Protocols/**
+alwaysApply: false
+---
+
+# Connector
+
+Codecs stay in `MedLink.LIS.Core`. The worker talks to LIS with the install key and does not reimplement ASTM/HL7 framing.
+
+Status page `http://localhost:5088`. Do not log the install key or patient identifiers. A wire change needs a sample or a unit test. Installers change only when the user asks to ship them.

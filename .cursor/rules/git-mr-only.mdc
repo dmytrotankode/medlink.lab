@@ -1,0 +1,14 @@
+---
+description: MR only — do not push feedback or main
+alwaysApply: true
+---
+
+# Git
+
+Remote: `https://gitlab.phrm.pro/it4med/laboratory/laboratory.git`. Current integration branch: `feedback`. `main` is the previous line.
+
+Do not commit on `feedback` or `main` unless the user asked to commit there. Do not `git push` those branches and do not force-push. Push a working branch and open a merge request. The agent does not merge it.
+
+Cyrillic MR text goes out as UTF-8 bytes (`UTF8Encoding($false)` to a temp file). PowerShell 5.1 string bodies turn it into `?`.
+
+Commit subject: a short English sentence. Prefix with the branch name when the branch is a Jira key.

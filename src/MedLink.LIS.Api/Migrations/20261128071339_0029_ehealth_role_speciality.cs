@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using MedLink.LIS.Api.Data;
 using Microsoft.EntityFrameworkCore.Migrations;
 

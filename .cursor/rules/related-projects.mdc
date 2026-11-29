@@ -1,0 +1,17 @@
+---
+description: evomis and identity-server beside branch feedback
+alwaysApply: false
+---
+
+# Neighbors
+
+## evomis — `C:\Users\Bridge\source\repos\evomis`
+MIS monolith. API port 5051, SPA port 8080. Its `.cursor/rules` apply only when you edit that repo (no `dotnet build` there, branches `phrm-*`). LIS on this branch does not share that database. Mirror shapes still follow evomis names and `record_state`.
+
+## identity-server — `C:\Users\Bridge\source\repos\identity-server`
+The product identity server. Test databases `identity-test` and `evomis-test` are in `.cursor/db-connections.md`.
+
+Branch `feedback` also runs a local identity container from this repo's `docker-compose.yml` at `https://localhost:5001` (database `identity` inside compose, Redis `localhost:6390`). Prefer that for local LIS login. Change the identity-server repo only when the user asks.
+
+## ehealth-service — `C:\Users\Bridge\source\repos\ehealth-service`
+Read-only unless the user asks. LIS ESOZ calls must stay compatible with evomis `App.EhealthSdk`.

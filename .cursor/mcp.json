@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "project-standards": {
+      "command": "npx",
+      "args": ["-y", "@liangshanli/mcp-server-project-standards"],
+      "env": {
+        "PROJECT_PATH": "C:\\Users\\Bridge\\source\\repos\\laboratory",
+        "CONFIG_DIR": "./.setting",
+        "PROJECT_NAME": "MedLink-LIS",
+        "API_DEBUG_ALLOWED_METHODS": "GET,POST,PUT,DELETE,PATCH"
+      }
+    }
+  }
+}

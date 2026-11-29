@@ -2,6 +2,7 @@ using System.Text.Json;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Services.Mis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,7 +47,7 @@ public class MisDirectoryRefreshTests
         // Збереженої організації немає в списку МІС — вона лишається з українською причиною.
         var stored = Assert.Single(result.Organizations, row => row.Id == storedOnlyId);
         Assert.False(stored.InMis);
-        Assert.Equal("Організації немає в списку МІС", stored.MissingReason);
+        Assert.Equal(ApiText.Mis.ValidationOrganizationMissingInMis, stored.MissingReason);
         Assert.Equal("Збережена клініка", stored.Caption);
         Assert.True(stored.ExistsInLaboratory);
 
@@ -122,8 +123,8 @@ public class MisDirectoryRefreshTests
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
 
         var error = await Assert.ThrowsAsync<NotFoundException>(() => Create(scope.ServiceProvider, db, directory).PackageAsync(organizationId));
-        Assert.Equal("Не вдалося прочитати організацію з МІС (429)", error.Message);
-        Assert.DoesNotContain("МІС повернула помилку 429", error.Message, StringComparison.Ordinal);
+        Assert.Equal(MisDirectoryRefreshService.UnreadOrganization + " (429)", error.Message);
+        Assert.DoesNotContain(ApiText.Mis.MessageMisRequestFailed(429), error.Message, StringComparison.Ordinal);
         Assert.Equal(1, directory.PackageCalls[organizationId]);
     }
 
@@ -243,21 +244,22 @@ public class MisDirectoryRefreshTests
     }
 
     [Theory]
-    [InlineData(typeof(TaskCanceledException), "Не вдалося прочитати організацію з МІС: перевищено час очікування")]
-    [InlineData(typeof(TimeoutException), "Не вдалося прочитати організацію з МІС: перевищено час очікування")]
-    [InlineData(typeof(JsonException), "Не вдалося прочитати організацію з МІС: некоректна відповідь МІС")]
+    [InlineData(typeof(TaskCanceledException), "{0}: {1}")]
+    [InlineData(typeof(TimeoutException), "{0}: {1}")]
+    [InlineData(typeof(JsonException), "{0}: {2}")]
     public void Unread_reason_names_a_timeout_and_an_invalid_response(Type exceptionType, string expected)
     {
         var exception = (Exception)Activator.CreateInstance(exceptionType)!;
-        Assert.Equal(expected, MisDirectoryRefreshService.UnreadReason(exception));
+        Assert.Equal(string.Format(expected, MisDirectoryRefreshService.UnreadOrganization, MisDirectoryRefreshService.TimeoutReason, MisDirectoryRefreshService.InvalidResponseReason),
+            MisDirectoryRefreshService.UnreadReason(exception));
     }
 
     [Fact]
     public void Unread_reason_keeps_the_status_for_a_transport_error()
     {
-        Assert.Equal("Не вдалося прочитати організацію з МІС (400)",
+        Assert.Equal(MisDirectoryRefreshService.UnreadOrganization + " (400)",
             MisDirectoryRefreshService.UnreadReason(new HttpRequestException("МІС", null, System.Net.HttpStatusCode.BadRequest)));
-        Assert.Equal("Не вдалося прочитати організацію з МІС",
+        Assert.Equal(MisDirectoryRefreshService.UnreadOrganization,
             MisDirectoryRefreshService.UnreadReason(new InvalidOperationException("Немає адреси")));
     }
 

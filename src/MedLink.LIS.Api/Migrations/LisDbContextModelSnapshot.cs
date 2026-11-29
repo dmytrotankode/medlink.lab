@@ -1942,6 +1942,80 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("ehd_employee_health_care_service");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdEmployeeProfile", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EhealthType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_type");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_employee_profile");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_ehd_employee_profile_employee_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_employee_profile_organization_id");
+
+                    b.HasIndex("OrganizationId", "EmployeeId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ehd_employee_profile_organization_id_employee_id_code");
+
+                    b.ToTable("ehd_employee_profile");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdHealthCareService", b =>
                 {
                     b.Property<string>("Id")
@@ -19532,6 +19606,18 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Employee");
 
                     b.Navigation("HealthCareService");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdEmployeeProfile", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgEmployee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_employee_profile_employee_id");
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdLicense", b =>

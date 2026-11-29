@@ -1,0 +1,15 @@
+---
+description: Which docs to trust on branch feedback
+globs: docs/**,README.md,CLAUDE.md,src/MedLink.LIS.Api/Controllers/**
+alwaysApply: false
+---
+
+# Sources on branch feedback
+
+- `README.md` — how to run: compose, ports, OIDC, tests.
+- Controllers and `src/MedLink.LIS.Api/Models` — the live HTTP contract.
+- `docs/API_CONTRACT.md` — older contract. If it disagrees with the controller, the controller wins and the doc is updated only when the user asks to refresh it.
+- `CLAUDE.md` — still describes the no-auth SQLite module. Do not follow it for auth, database, or "do not read the contract".
+- `docs/ТЗ_ЛІС_MedLink_v4.md` is cursorignored. Search a heading with terminal `rg` when a requirement is unclear.
+
+Screenshots for a visible change go to `docs/screenshots` when that folder is part of the task. PNG files are already outside the Cursor index.

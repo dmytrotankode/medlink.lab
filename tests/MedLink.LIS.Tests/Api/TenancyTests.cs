@@ -227,7 +227,7 @@ public class TenancyTests
         Assert.Empty(await ReadStringsAsync(connection, $"SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id' AND (data_type <> 'uuid' OR (is_nullable <> 'NO' AND table_name NOT IN ({SharedSystemDictionaryList})))"));
         Assert.Equal(new[]
         {
-            "ehd_accreditation", "ehd_address", "ehd_archive", "ehd_division", "ehd_document", "ehd_employee", "ehd_health_care_service",
+            "ehd_accreditation", "ehd_address", "ehd_archive", "ehd_division", "ehd_document", "ehd_employee", "ehd_employee_profile", "ehd_health_care_service",
             "ehd_license", "ehd_organization", "ehd_person", "ehd_phone", "ehd_speciality", "org_department"
         }, (await ReadStringsAsync(connection, """
             SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -265,6 +265,37 @@ public class TenancyTests
               AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
               AND NOT EXISTS (SELECT 1 FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] WHERE i.indrelid = c.oid AND a.attname = 'tenant_id')
             """));
+    }
+
+    [Fact]
+    public async Task Employee_profiles_are_isolated_by_organization()
+    {
+        var tenantB = await _f.CreateTenantAsync();
+        await using var connection = new NpgsqlConnection(AppConnection("tenancy-employee-profile"));
+        await connection.OpenAsync();
+        await using var owner = new NpgsqlConnection(_f.OwnerConnectionString);
+        await owner.OpenAsync();
+
+        var profileId = Guid.NewGuid().ToString();
+        await ExecuteAsync(owner, $"""
+            INSERT INTO ehd_employee_profile (id, caption, employee_id, code, ehealth_type, organization_id, created_on, created_by, modified_on, modified_by, record_state)
+            VALUES ('{profileId}', 'Лікар', '{tenantB.EmployeeId}', 'SPECIALIST', 'DOCTOR', '{tenantB.TenantId}', now(), '{Guid.Empty}', NULL, '{Guid.Empty}', 2);
+            """);
+
+        Assert.Equal(new[] { profileId }, await InTenantAsync(connection, tenantB.TenantId, "SELECT id::text FROM ehd_employee_profile"));
+        Assert.Empty(await InTenantAsync(connection, TenantA, "SELECT id::text FROM ehd_employee_profile"));
+
+        var foreign = await Assert.ThrowsAsync<PostgresException>(() => InTenantAsync(connection, TenantA, $"""
+            INSERT INTO ehd_employee_profile (id, caption, employee_id, code, ehealth_type, organization_id, created_on, created_by, modified_on, modified_by, record_state)
+            VALUES ('{Guid.NewGuid()}', 'Чужий', '{tenantB.EmployeeId}', 'ADMIN', 'ADMIN', '{tenantB.TenantId}', now(), '{Guid.Empty}', NULL, '{Guid.Empty}', 2) RETURNING id
+            """));
+        Assert.Contains(foreign.SqlState, new[] { PostgresErrorCodes.InsufficientPrivilege, PostgresErrorCodes.ForeignKeyViolation });
+
+        using (var scope = _f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            Assert.Empty(await db.RunAsTenantAsync(TenantA, () => db.EhdEmployeeProfiles.AsNoTracking().Where(p => p.OrganizationId == tenantB.TenantId).ToListAsync()));
+        }
     }
 
     [Fact]
@@ -337,7 +368,7 @@ public class TenancyTests
     {
         using var db = Context(_f.AppConnectionString);
         var global = new HashSet<Type> { typeof(CmnEnumRecord), typeof(CmnPerson), typeof(EheServiceCatalogService), typeof(TnTenant), typeof(IdUser), typeof(IdPermission), typeof(LabBiomaterialType), typeof(LabTubeType), typeof(LabMethodType), typeof(LabAnalyzerType), typeof(LabMicroOrganism), typeof(LabAntibiotic), typeof(CdnSpeciality), typeof(EhdDictionary), typeof(CdnSpecialityEhealthEvomisMap), typeof(SysApplicationSetting), typeof(OrgOrganization), typeof(MisOrganizationAddress) };
-        var organizationScoped = new HashSet<Type> { typeof(EhdEmployee), typeof(EhdSpeciality), typeof(EhdHealthCareService), typeof(OrgDepartment), typeof(EhdOrganization), typeof(EhdDivision), typeof(EhdPerson), typeof(EhdAddress), typeof(EhdPhone), typeof(EhdDocument), typeof(EhdAccreditation), typeof(EhdLicense), typeof(EhdArchive) };
+        var organizationScoped = new HashSet<Type> { typeof(EhdEmployee), typeof(EhdEmployeeProfile), typeof(EhdSpeciality), typeof(EhdHealthCareService), typeof(OrgDepartment), typeof(EhdOrganization), typeof(EhdDivision), typeof(EhdPerson), typeof(EhdAddress), typeof(EhdPhone), typeof(EhdDocument), typeof(EhdAccreditation), typeof(EhdLicense), typeof(EhdArchive) };
         var failures = new List<string>();
         foreach (var entity in db.Model.GetEntityTypes().Where(e => e.ClrType.Namespace == typeof(TnTenant).Namespace && e.GetTableName() != null && !e.IsOwned()))
         {

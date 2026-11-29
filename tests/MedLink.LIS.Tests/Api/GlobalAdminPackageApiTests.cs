@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using MedLink.LIS.Api.Controllers.adm;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Services.Mis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -100,7 +102,7 @@ public class GlobalAdminPackageApiTests
             Assert.Null(listed["missingReason"]);
             var missing = rows.Single(row => row!["id"]!.GetValue<string>() == storedOnlyId)!;
             Assert.False(missing["inMis"]!.GetValue<bool>());
-            Assert.Equal("Організації немає в списку МІС", missing["missingReason"]!.GetValue<string>());
+            Assert.Equal(ApiText.Mis.ValidationOrganizationMissingInMis, missing["missingReason"]!.GetValue<string>());
             Assert.DoesNotContain("failures", body.AsObject().Select(pair => pair.Key));
 
             using (var scope = _f.Services.CreateScope())
@@ -236,7 +238,7 @@ public class GlobalAdminPackageApiTests
             await GlobalAdminOrganizationApiTests.Problem(
                 await admin.PostAsJsonAsync("/api/global-admin/organizations", body),
                 HttpStatusCode.BadRequest,
-                withLogin ? "Логін власника вказано без ролі лабораторії" : "Роль власника вказана без логіна");
+                withLogin ? EmployeeImportService.OwnerLoginWithoutRole : EmployeeImportService.OwnerRoleWithoutLogin);
 
             using var scope = _f.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
@@ -490,7 +492,7 @@ public class GlobalAdminPackageApiTests
             var before = await GlobalAdminOrganizationApiTests.Json(await admin.GetAsync("/api/global-admin/organizations"));
             var row = GlobalAdminOrganizationApiTests.OrganizationRows(before).Single(item => item!["id"]!.GetValue<string>() == organizationId)!;
             Assert.False(row["inMis"]!.GetValue<bool>());
-            Assert.Equal("Організації немає в списку МІС", row["missingReason"]!.GetValue<string>());
+            Assert.Equal(ApiText.Mis.ValidationOrganizationMissingInMis, row["missingReason"]!.GetValue<string>());
 
             var technician = _f.As(DemoDataSeeder.Technician);
             await GlobalAdminOrganizationApiTests.Problem(
@@ -500,15 +502,14 @@ public class GlobalAdminPackageApiTests
             await GlobalAdminOrganizationApiTests.Problem(
                 await admin.DeleteAsync($"/api/global-admin/organizations/{Guid.NewGuid()}"),
                 HttpStatusCode.NotFound,
-                "Організацію не знайдено");
-            // Не-GUID ідентифікатор — окреме повідомлення, а не повідомлення про відсутню організацію.
+                ApiText.Mis.ValidationOrganizationMissing);
             await GlobalAdminOrganizationApiTests.Problem(
                 await admin.DeleteAsync("/api/global-admin/organizations/not-a-guid"),
                 HttpStatusCode.NotFound,
-                "Некоректний ідентифікатор організації");
+                GlobalAdminController.OrganizationIdInvalid);
 
             var archived = await GlobalAdminOrganizationApiTests.Json(await admin.DeleteAsync($"/api/global-admin/organizations/{organizationId}"));
-            Assert.Equal("Організацію архівовано", archived["message"]!.GetValue<string>());
+            Assert.Equal(GlobalAdminController.OrganizationArchived, archived["message"]!.GetValue<string>());
 
             using (var scope = _f.Services.CreateScope())
             {
@@ -639,7 +640,7 @@ public class GlobalAdminPackageApiTests
             var row = GlobalAdminOrganizationApiTests.OrganizationRows(list).SingleOrDefault(item => item!["id"]!.GetValue<string>() == organizationId);
             Assert.NotNull(row);
             Assert.False(row!["inMis"]!.GetValue<bool>());
-            Assert.Equal("Організації немає в списку МІС", row["missingReason"]!.GetValue<string>());
+            Assert.Equal(ApiText.Mis.ValidationOrganizationMissingInMis, row["missingReason"]!.GetValue<string>());
             Assert.Equal("https://only-address.example/api", row["misBaseUrl"]!.GetValue<string>());
             // Лише адреса — не імпорт: рядок не має вдавати імпортовану організацію.
             Assert.False(row["existsInLaboratory"]!.GetValue<bool>());
@@ -704,7 +705,7 @@ public class GlobalAdminPackageApiTests
             await GlobalAdminOrganizationApiTests.Json(await admin.PutAsJsonAsync($"/api/global-admin/organizations/{organizationId}/mis", new { baseUrl = "https://archived.example/api" }));
 
             var archived = await GlobalAdminOrganizationApiTests.Json(await admin.DeleteAsync($"/api/global-admin/organizations/{organizationId}"));
-            Assert.Equal("Організацію архівовано", archived["message"]!.GetValue<string>());
+            Assert.Equal(GlobalAdminController.OrganizationArchived, archived["message"]!.GetValue<string>());
 
             // Адреса лишається, щоб організацію можна було відновити.
             using (var scope = _f.Services.CreateScope())
@@ -1064,6 +1065,262 @@ public class GlobalAdminPackageApiTests
             var row = listed.AsArray().SingleOrDefault(item => item!["id"]!.GetValue<string>() == employeeId);
             Assert.NotNull(row);
             Assert.Equal("Лікар-лаборант", row!["mainSpeciality"]!.GetValue<string>());
+        }
+        finally
+        {
+            _f.Directory.AccountlessEmployees.Remove(organizationId);
+            foreach (var key in _f.Directory.EmployeeBundles.Keys.Where(k => k.StartsWith(organizationId + ":", StringComparison.OrdinalIgnoreCase)).ToList())
+                _f.Directory.EmployeeBundles.Remove(key);
+            Cleanup(organizationId);
+        }
+    }
+
+    [Fact]
+    public async Task Employee_list_shows_every_stored_role_and_speciality()
+    {
+        var organizationId = Guid.NewGuid().ToString();
+        var bundle = GlobalAdminOrganizationApiTests.OrganizationBundle(organizationId);
+        _f.Directory.Bundles[organizationId] = bundle;
+        var employeeId = Guid.NewGuid().ToString();
+        var employee = Employee(employeeId, Guid.NewGuid().ToString());
+        employee.Roles = new List<MisRoleRow>
+        {
+            new() { Id = Guid.NewGuid().ToString(), Caption = "Лікар", Code = "SPECIALIST", EhealthType = "SPECIALIST" },
+            new() { Id = Guid.NewGuid().ToString(), Caption = "Асистент", Code = "ASSISTANT", EhealthType = "ASSISTANT" }
+        };
+        var mainSpecialityId = Guid.NewGuid().ToString();
+        var secondSpecialityId = Guid.NewGuid().ToString();
+        employee.EmployeeSpecialities = new List<MisEmployeeSpecialityRow>
+        {
+            new()
+            {
+                Id = Guid.NewGuid().ToString(), EmployeeId = employeeId, SpecialityId = secondSpecialityId, Caption = "Бактеріолог",
+                Speciality = new MisSpecialityRow { Id = secondSpecialityId, Caption = "Бактеріолог", Code = "BACT" }
+            },
+            new()
+            {
+                Id = Guid.NewGuid().ToString(), EmployeeId = employeeId, SpecialityId = mainSpecialityId, IsMainSpeciality = true, Caption = "Лікар-лаборант",
+                Speciality = new MisSpecialityRow { Id = mainSpecialityId, Caption = "Лікар-лаборант", Code = "LAB_DOC" }
+            }
+        };
+        _f.Directory.EmployeeBundles[organizationId + ":" + employeeId] = employee;
+        _f.Directory.AccountlessEmployees[organizationId] = new List<MisEmployeeSummary>
+        {
+            new() { Id = employeeId, Name = "Працівник Тест", Department = "Приймання", UserIdIsEmpty = true }
+        };
+        try
+        {
+            var admin = await _f.GlobalAdminAsync();
+            await GlobalAdminOrganizationApiTests.Json(await admin.PostAsJsonAsync("/api/global-admin/organizations", new { organizationId }));
+
+            var listed = await GlobalAdminOrganizationApiTests.Json(await admin.GetAsync($"/api/global-admin/organizations/{organizationId}/employees"));
+            var row = listed.AsArray().Single(item => item!["id"]!.GetValue<string>() == employeeId)!;
+
+            var roles = row["misRoles"]!.AsArray();
+            Assert.Equal(new[] { "ASSISTANT", "SPECIALIST" }, roles.Select(item => item!["code"]!.GetValue<string>()).ToArray());
+            Assert.Equal("Асистент", roles[0]!["caption"]!.GetValue<string>());
+            Assert.Equal("ASSISTANT", roles[0]!["ehealthType"]!.GetValue<string>());
+
+            var specialities = row["specialities"]!.AsArray();
+            Assert.Equal(2, specialities.Count);
+            Assert.True(specialities[0]!["isMain"]!.GetValue<bool>());
+            Assert.Equal("Лікар-лаборант", specialities[0]!["caption"]!.GetValue<string>());
+            Assert.Equal("Бактеріолог", specialities[1]!["caption"]!.GetValue<string>());
+
+            Assert.Equal("Лікар-лаборант", row["mainSpeciality"]!.GetValue<string>());
+            Assert.Equal(new[] { "ASSISTANT", "SPECIALIST" }, row["misRoleCodes"]!.AsArray().Select(code => code!.GetValue<string>()).ToArray());
+            Assert.Equal(new[] { "Асистент", "Лікар" }, row["misRoleCaptions"]!.AsArray().Select(code => code!.GetValue<string>()).ToArray());
+            Assert.Contains(row["misRoleCodes"]!.AsArray().Select(code => code!.GetValue<string>()), code => code == row["employeeTypeCode"]!.GetValue<string>());
+        }
+        finally
+        {
+            _f.Directory.AccountlessEmployees.Remove(organizationId);
+            foreach (var key in _f.Directory.EmployeeBundles.Keys.Where(k => k.StartsWith(organizationId + ":", StringComparison.OrdinalIgnoreCase)).ToList())
+                _f.Directory.EmployeeBundles.Remove(key);
+            Cleanup(organizationId);
+        }
+    }
+
+    [Fact]
+    public async Task Employee_list_returns_every_role_and_speciality_in_a_stable_order()
+    {
+        var organizationId = Guid.NewGuid().ToString();
+        var bundle = GlobalAdminOrganizationApiTests.OrganizationBundle(organizationId);
+        bundle.Roles.Clear();
+        _f.Directory.Bundles[organizationId] = bundle;
+        var ownerEmployeeId = bundle.OwnerEmployee!.Id;
+        _f.Directory.AccountlessEmployees[organizationId] = new List<MisEmployeeSummary>();
+        try
+        {
+            var admin = await _f.GlobalAdminAsync();
+            await GlobalAdminOrganizationApiTests.Json(await admin.PostAsJsonAsync("/api/global-admin/organizations", new { organizationId }));
+
+            var listed = await GlobalAdminOrganizationApiTests.Json(await admin.GetAsync($"/api/global-admin/organizations/{organizationId}/employees"));
+            var row = listed.AsArray().Single(item => item!["id"]!.GetValue<string>() == ownerEmployeeId)!;
+            Assert.NotNull(row["misRoles"]);
+            Assert.NotNull(row["specialities"]);
+            Assert.NotNull(row["misRoleCodes"]);
+            Assert.False(string.IsNullOrWhiteSpace(row["employeeTypeCode"]!.GetValue<string>()));
+            Assert.Contains(row["misRoles"]!.AsArray(), item => item!["code"]!.GetValue<string>() == row["employeeTypeCode"]!.GetValue<string>());
+
+            using (var scope = _f.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+                var stored = await db.RunAsTenantAsync(organizationId, () => db.EhdEmployees.AsNoTracking()
+                    .Where(e => e.EmployeeId == ownerEmployeeId && e.RecordState == RecordStates.Active).Select(e => e.EmployeeTypeCode).ToListAsync());
+                Assert.Equal(new[] { "OWNER" }, stored.ToArray());
+            }
+        }
+        finally
+        {
+            _f.Directory.AccountlessEmployees.Remove(organizationId);
+            Cleanup(organizationId);
+        }
+    }
+
+    [Fact]
+    public async Task Owner_roles_survive_a_package_that_carries_only_owner_specialities()
+    {
+        var organizationId = Guid.NewGuid().ToString();
+        var bundle = GlobalAdminOrganizationApiTests.OrganizationBundle(organizationId);
+        _f.Directory.Bundles[organizationId] = bundle;
+        var ownerEmployeeId = bundle.OwnerEmployee!.Id;
+        var specialityId = Guid.NewGuid().ToString();
+        var role = new MisRoleRow { Id = Guid.NewGuid().ToString(), Caption = "Лікар", Code = "SPECIALIST", EhealthType = "SPECIALIST" };
+        _f.Directory.AccountlessEmployees[organizationId] = new List<MisEmployeeSummary>();
+        try
+        {
+            var admin = await _f.GlobalAdminAsync();
+            await GlobalAdminOrganizationApiTests.Json(await admin.PostAsJsonAsync("/api/global-admin/organizations", new { organizationId }));
+
+            using (var scope = _f.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+                var import = scope.ServiceProvider.GetRequiredService<EmployeeImportService>();
+                await import.ApplyOwnerProfileAsync(organizationId, ownerEmployeeId, new[] { role }, Array.Empty<MisEmployeeSpecialityRow>(), Array.Empty<MisEhdSpecialityRow>());
+                await import.ApplyOwnerProfileAsync(organizationId, ownerEmployeeId, Array.Empty<MisRoleRow>(), new[]
+                {
+                    new MisEmployeeSpecialityRow
+                    {
+                        Id = Guid.NewGuid().ToString(), EmployeeId = ownerEmployeeId, SpecialityId = specialityId, IsMainSpeciality = true, Caption = "Терапевт",
+                        Speciality = new MisSpecialityRow { Id = specialityId, Caption = "Терапевт", Code = "THER" }
+                    }
+                }, Array.Empty<MisEhdSpecialityRow>());
+
+                var active = await db.RunAsTenantAsync(organizationId, () => db.EhdEmployeeProfiles.AsNoTracking()
+                    .Where(p => p.EmployeeId == ownerEmployeeId && p.RecordState == RecordStates.Active).Select(p => p.Code).ToListAsync());
+                Assert.Contains(role.Code, active);
+            }
+        }
+        finally
+        {
+            _f.Directory.AccountlessEmployees.Remove(organizationId);
+            Cleanup(organizationId);
+        }
+    }
+
+    [Fact]
+    public async Task Owner_gets_every_role_and_speciality_from_the_root_package_blocks()
+    {
+        var organizationId = Guid.NewGuid().ToString();
+        var bundle = GlobalAdminOrganizationApiTests.OrganizationBundle(organizationId);
+        _f.Directory.Bundles[organizationId] = bundle;
+        var ownerEmployeeId = bundle.OwnerEmployee!.Id;
+        var specialityId = Guid.NewGuid().ToString();
+        bundle.OwnerEmployeeSpecialities = new List<MisEmployeeSpecialityRow>
+        {
+            new()
+            {
+                Id = Guid.NewGuid().ToString(), EmployeeId = ownerEmployeeId, SpecialityId = specialityId, IsMainSpeciality = true, Caption = "Терапевт",
+                Speciality = new MisSpecialityRow { Id = specialityId, Caption = "Терапевт", Code = "THER" }
+            }
+        };
+        _f.Directory.AccountlessEmployees[organizationId] = new List<MisEmployeeSummary>();
+        try
+        {
+            var admin = await _f.GlobalAdminAsync();
+            await GlobalAdminOrganizationApiTests.Json(await admin.PostAsJsonAsync("/api/global-admin/organizations", new { organizationId }));
+
+            using (var scope = _f.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+                var profiles = await db.RunAsTenantAsync(organizationId, () => db.EhdEmployeeProfiles.AsNoTracking()
+                    .Where(p => p.EmployeeId == ownerEmployeeId && p.RecordState == RecordStates.Active).Select(p => p.Code).ToListAsync());
+                Assert.Contains("SPECIALIST", profiles);
+                var link = await db.RunAsTenantAsync(organizationId, () => db.EmployeeSpecialities.AsNoTracking().SingleAsync(s => s.EmployeeId == ownerEmployeeId && s.SpecialityId == specialityId));
+                Assert.True(link.IsMainSpeciality);
+                Assert.Equal("Терапевт", (await db.Specialities.AsNoTracking().SingleAsync(s => s.Id == specialityId)).Caption);
+            }
+
+            var listed = await GlobalAdminOrganizationApiTests.Json(await admin.GetAsync($"/api/global-admin/organizations/{organizationId}/employees"));
+            var row = listed.AsArray().Single(item => item!["id"]!.GetValue<string>() == ownerEmployeeId)!;
+            Assert.Contains(row["misRoles"]!.AsArray(), item => item!["code"]!.GetValue<string>() == "SPECIALIST");
+            Assert.Contains(row["specialities"]!.AsArray(), item => item!["caption"]!.GetValue<string>() == "Терапевт");
+            Assert.Equal("Терапевт", row["mainSpeciality"]!.GetValue<string>());
+        }
+        finally
+        {
+            _f.Directory.AccountlessEmployees.Remove(organizationId);
+            Cleanup(organizationId);
+        }
+    }
+
+    [Fact]
+    public async Task Employee_type_is_filled_from_the_first_mis_role_when_the_package_has_none()
+    {
+        var organizationId = Guid.NewGuid().ToString();
+        var bundle = GlobalAdminOrganizationApiTests.OrganizationBundle(organizationId);
+        _f.Directory.Bundles[organizationId] = bundle;
+        var employeeId = Guid.NewGuid().ToString();
+        var employee = Employee(employeeId, Guid.NewGuid().ToString());
+        employee.EhdEmployee.EmployeeTypeCode = null;
+        employee.Roles = new List<MisRoleRow> { new() { Id = Guid.NewGuid().ToString(), Caption = "Лікар", Code = "eHealth_Specialist", EhealthType = "SPECIALIST" } };
+        _f.Directory.EmployeeBundles[organizationId + ":" + employeeId] = employee;
+        _f.Directory.AccountlessEmployees[organizationId] = new List<MisEmployeeSummary>();
+        try
+        {
+            var admin = await _f.GlobalAdminAsync();
+            await GlobalAdminOrganizationApiTests.Json(await admin.PostAsJsonAsync("/api/global-admin/organizations", new { organizationId }));
+
+            using var scope = _f.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            var ehd = await db.RunAsTenantAsync(organizationId, () => db.EhdEmployees.AsNoTracking().SingleAsync(e => e.EmployeeId == employeeId));
+            Assert.Equal("SPECIALIST", ehd.EmployeeTypeCode);
+        }
+        finally
+        {
+            _f.Directory.AccountlessEmployees.Remove(organizationId);
+            foreach (var key in _f.Directory.EmployeeBundles.Keys.Where(k => k.StartsWith(organizationId + ":", StringComparison.OrdinalIgnoreCase)).ToList())
+                _f.Directory.EmployeeBundles.Remove(key);
+            Cleanup(organizationId);
+        }
+    }
+
+    [Fact]
+    public async Task Flat_speciality_creates_the_catalogue_row_before_the_link()
+    {
+        var organizationId = Guid.NewGuid().ToString();
+        var bundle = GlobalAdminOrganizationApiTests.OrganizationBundle(organizationId);
+        _f.Directory.Bundles[organizationId] = bundle;
+        var employeeId = Guid.NewGuid().ToString();
+        var employee = Employee(employeeId, Guid.NewGuid().ToString());
+        var specialityId = Guid.NewGuid().ToString();
+        employee.EmployeeSpecialities = new List<MisEmployeeSpecialityRow>
+        {
+            new() { Id = Guid.NewGuid().ToString(), EmployeeId = employeeId, SpecialityId = specialityId, Caption = "Хірург", Speciality = null }
+        };
+        _f.Directory.EmployeeBundles[organizationId + ":" + employeeId] = employee;
+        _f.Directory.AccountlessEmployees[organizationId] = new List<MisEmployeeSummary>();
+        try
+        {
+            var admin = await _f.GlobalAdminAsync();
+            await GlobalAdminOrganizationApiTests.Json(await admin.PostAsJsonAsync("/api/global-admin/organizations", new { organizationId }));
+
+            using var scope = _f.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            Assert.Equal("Хірург", (await db.Specialities.AsNoTracking().SingleAsync(s => s.Id == specialityId)).Caption);
+            var link = await db.RunAsTenantAsync(organizationId, () => db.EmployeeSpecialities.AsNoTracking().SingleAsync(s => s.EmployeeId == employeeId && s.SpecialityId == specialityId));
+            Assert.Equal("Хірург", link.Caption);
         }
         finally
         {

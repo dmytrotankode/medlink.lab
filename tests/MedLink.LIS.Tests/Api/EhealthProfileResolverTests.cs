@@ -63,6 +63,6 @@ public class EhealthProfileResolverTests
 
         var labType = await database.SecurityProfiles!.AsNoTracking().Where(p => p.Id == tenant.ProfileId).Select(p => p.TypeId).SingleAsync();
         var plain = await database.RunAsTenantAsync(tenant.TenantId, () => resolver.ResolveAsync(tenant.EmployeeId, tenant.ProfileId, labType));
-        Assert.Equal("", plain.RoleName);
+        Assert.False(string.IsNullOrWhiteSpace(plain.RoleName));
     }
 }

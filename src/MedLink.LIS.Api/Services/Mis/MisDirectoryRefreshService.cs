@@ -3,6 +3,7 @@ using System.Text.Json;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -33,13 +34,13 @@ public sealed class MisDirectoryRefreshService
         _roleCatalog = roleCatalog;
     }
 
-    public const string UnreadOrganization = "Не вдалося прочитати організацію з МІС";
-    public const string OrganizationMissingInMis = "Організації немає в списку МІС";
-    public const string PackageNotFound = "Не вдалося прочитати організацію з МІС";
-    public const string OrganizationNotSpecified = "Не вказано організацію";
-    public const string TimeoutReason = "перевищено час очікування";
-    public const string InvalidResponseReason = "некоректна відповідь МІС";
-    public const string UnreachableReason = "немає зв'язку з МІС";
+    public static string UnreadOrganization => ApiText.Mis.MessageUnreadOrganization;
+    public static string OrganizationMissingInMis => ApiText.Mis.ValidationOrganizationMissingInMis;
+    public static string PackageNotFound => ApiText.Mis.MessageUnreadOrganization;
+    public static string OrganizationNotSpecified => ApiText.Mis.ValidationOrganizationNotSpecified;
+    public static string TimeoutReason => ApiText.Mis.MessageTimeoutReason;
+    public static string InvalidResponseReason => ApiText.Mis.MessageInvalidResponseReason;
+    public static string UnreachableReason => ApiText.Mis.MessageUnreachableReason;
     private const string SavepointName = "lis_mis_organization";
 
     /// <summary>
@@ -53,25 +54,17 @@ public sealed class MisDirectoryRefreshService
             .Where(row => !string.IsNullOrWhiteSpace(row.Id))
             .ToList();
 
-        // Імпортовані організації рахуються одним спільним правилом зі списком (див. ImportedOrganizationIdsAsync),
-        // тому список і картка не можуть розійтися.
-        // Архівований рядок довідника читається окремо: адміністратор має бачити назву, щоб відновити організацію.
         var catalog = await _db.MisOrganizations.AsNoTracking()
             .Select(o => new { o.Id, o.Caption, o.RecordState })
             .ToListAsync(cancellationToken);
         var catalogById = catalog.ToDictionary(o => o.Id, StringComparer.OrdinalIgnoreCase);
         var importedIds = await ImportedOrganizationIdsAsync(
-            // Підрозділи закриті RLS і EF-фільтром поточної організації, тому їх читає саме перелік.
             catalog.Where(o => o.RecordState == RecordStates.Active).Select(o => o.Id).ToList(), cancellationToken);
-        // Збережені адреси читаються з окремої таблиці: рядок адреси не означає імпортовану організацію.
         var addresses = await _db.MisOrganizationAddresses.AsNoTracking()
             .Select(a => new { a.OrganizationId, a.BaseUrl })
             .ToListAsync(cancellationToken);
         var addressById = addresses.ToDictionary(a => a.OrganizationId, a => a.BaseUrl, StringComparer.OrdinalIgnoreCase);
 
-        // Картки eHealth показують ЄДРПОУ та ehealthId. Політика RLS на ehd_organization обмежує вибірку
-        // поточною організацією адміністратора, тому картки інших організацій тут не видні — і IgnoreQueryFilters
-        // цього не змінює. ЄДРПОУ в списку береться з відповіді МІС, а не з цієї таблиці.
         var importedIdList = importedIds.ToList();
         var cards = importedIdList.Count == 0
             ? new List<(string OrganizationId, string? Edrpou, string? EhealthId)>()
@@ -101,10 +94,6 @@ public sealed class MisDirectoryRefreshService
                 Archived = archived
             };
         }
-        // Архівованої, імпортованої або збереженої за адресою організації немає в списку МІС —
-        // рядок лишається з українською причиною, щоб її можна було архівувати або відновити.
-        // ExistsInLaboratory відрізняє імпортовану організацію від самого лише рядка адреси,
-        // а Caption для архівованої береться з довідника, інакше рядок був би без назви.
         foreach (var id in catalogById.Keys.Concat(addressById.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (rows.ContainsKey(id)) continue;
@@ -146,7 +135,6 @@ public sealed class MisDirectoryRefreshService
         catch (Exception ex) when (IsMisFailure(ex) && !cancellationToken.IsCancellationRequested)
         {
             var reason = UnreadReason(ex);
-            // Лише ідентифікатор і українська причина: ні токенів, ні тіла відповіді, ні персональних даних.
             _logger.LogWarning("МІС: пакет організації {OrganizationId} не прочитано: {Reason}", id, reason);
             throw new NotFoundException(reason);
         }
@@ -195,8 +183,6 @@ public sealed class MisDirectoryRefreshService
         var id = organizationId?.Trim() ?? "";
         if (!Guid.TryParse(id, out _))
             throw new NotFoundException(OrganizationNotSpecified);
-        // Логін без ролі і роль без логіна — помилка валідації ще до звернення до МІС.
-        // Перевіряються лише явно надіслані адміністратором поля: роль, виведена з ролей МІС, не є його вибором.
         var ownerLogin = owner?.OwnerIdentityLogin?.Trim() ?? "";
         var ownerRole = owner?.OwnerLabRole?.Trim() ?? "";
         if (ownerLogin.Length > 0 && ownerRole.Length == 0) throw ValidationException.Field("ownerLabRole", EmployeeImportService.OwnerLoginWithoutRole);
@@ -217,8 +203,6 @@ public sealed class MisDirectoryRefreshService
         if (package == null) throw new NotFoundException(OrganizationImportService.OrganizationMissing);
 
         var bundle = package.Bundle;
-        // Організація і співробітники пишуться разом: збій синхронізації відкочує і організацію.
-        // В API запит уже йде в транзакції TenantResolutionMiddleware, тому там беремо точку збереження.
         var outer = _db.Database.CurrentTransaction;
         var own = outer == null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         var current = outer ?? own!;
@@ -235,24 +219,18 @@ public sealed class MisDirectoryRefreshService
                 }
                 catch (Exception savepointError)
                 {
-                    // Точку збереження створити не вдалося, але ще нічого не записано:
-                    // піднімаємо помилку далі, щоб запит завершився без частково застосованого запису.
                     _logger.LogError(savepointError, "МІС: не вдалося створити точку збереження для організації {OrganizationId}", id);
                     throw;
                 }
             }
             mayHaveWritten = true;
             var imported = await _organizations.UpsertAsync(bundle, cancellationToken);
-            // Каталог ролей МІС: рядки ролей і профілів створюються тут, щоб власник і працівники їх мали.
             await _roleCatalog.EnsureRolesAsync(bundle.Roles, cancellationToken);
             await _roleCatalog.EnsureRolesAsync(package.Employees.SelectMany(row => row.Roles), cancellationToken);
             await _employees.SyncAsync(imported.OrganizationId, package.Employees, bundle.OwnerEmployee?.Id, cancellationToken);
-            // Обліковий запис власника — у тій самій транзакції: збій сервера ідентифікації відкочує організацію.
+            await _employees.ApplyOwnerProfileAsync(imported.OrganizationId, bundle.OwnerEmployee?.Id, bundle.Roles, bundle.OwnerEmployeeSpecialities, bundle.OwnerEhealthSpecialities, cancellationToken);
             string? ownerUserId = null;
             string? ownerNote = null;
-            // Роль власника не обов'язкова: без вибору адміністратора беремо типову з ролей МІС.
-            // Повторна синхронізація не сміє перезаписати роль, яку адміністратор уже призначив:
-            // тоді роль не передаємо зовсім і чіпаємо лише обліковий запис.
             var derivedOwnerRole = string.IsNullOrEmpty(ownerRole) ? MisRoleCatalog.DefaultLaboratoryRole(bundle.Roles) ?? "" : "";
             if (derivedOwnerRole.Length > 0 && await _employees.HasLaboratoryRoleAsync(imported.OrganizationId, bundle.OwnerEmployee?.Id, cancellationToken))
                 derivedOwnerRole = "";
@@ -286,15 +264,11 @@ public sealed class MisDirectoryRefreshService
             {
                 try
                 {
-                    // Точка збереження є — відкочуємо лише цю організацію.
-                    // Її немає (не підтримується або не створилась) — відкочуємо транзакцію цілком,
-                    // аби жоден рядок організації не лишився.
                     if (hasSavepoint) await current.RollbackToSavepointAsync(SavepointName, CancellationToken.None);
                     else await current.RollbackAsync(CancellationToken.None);
                 }
                 catch (Exception rollbackError)
                 {
-                    // Відкат не вдався: вихідний виняток важливіший, транзакцію закриє middleware запиту.
                     _logger.LogError(rollbackError, "МІС: не вдалося відкотити створення організації {OrganizationId}", id);
                 }
             }
@@ -302,7 +276,6 @@ public sealed class MisDirectoryRefreshService
         }
         finally
         {
-            // Сервіси імпорту працюють на цьому ж scoped DbContext: після спроби відкату слід забути відстежені сутності.
             if (mayHaveWritten) _db.ChangeTracker.Clear();
             if (own != null) await own.DisposeAsync();
         }
@@ -318,7 +291,6 @@ public sealed class MisDirectoryRefreshService
         var active = await _db.MisOrganizations.AsNoTracking()
             .AnyAsync(o => o.Id == organizationId && o.RecordState == RecordStates.Active, cancellationToken);
         if (!active) return false;
-        // Те саме спільне правило, що й у списку.
         var imported = await ImportedOrganizationIdsAsync(new[] { organizationId }, cancellationToken);
         return imported.Contains(organizationId);
     }
@@ -333,9 +305,6 @@ public sealed class MisDirectoryRefreshService
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (candidates.Count == 0) return result;
 
-        // Тенант і підрозділи закриті RLS поточною організацією, тому читаються в режимі переліку:
-        // два набори запитів на весь список, без запиту в циклі. Для підрозділів знімається ще й
-        // EF-фільтр поточної організації — доступ до чужих рядків дає саме політика переліку.
         var (tenants, departments) = await _db.RunAsTenantEnumerationAsync(async () =>
         {
             var tenantRows = await _db.Tenants.AsNoTracking()

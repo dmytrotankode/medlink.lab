@@ -1,0 +1,22 @@
+---
+description: LIS Postgres on port 5434 versus shared evomis Postgres
+globs: src/MedLink.LIS.Api/Data/**,src/MedLink.LIS.Api/Migrations/**,db/**,**/*.sql
+alwaysApply: false
+---
+
+# Database (branch feedback)
+
+| Store | Where | Use |
+|---|---|---|
+| LIS | Postgres `lis` on `localhost:5434` | This app. Users in `appsettings.json`. |
+| Identity local | Postgres service `identity-db` in `docker-compose.yml` | Only the local identity container. |
+| MIS test/prod | `.cursor/db-connections.md` | Read evomis when a column must match the MIS. Not the LIS connection string. |
+
+## LIS changes
+- Edit the entity and add an EF migration. Startup applies migrations; do not recreate the database with `EnsureCreated`.
+- Seed catalogs live in `db/seed/*.json` and are embedded resources. `reference_layers.json` is large: search it, do not read it whole.
+- `db/postgres/medlink_lis_schema.sql` and `lis-db/01_schema_data.sql` are generated dumps. Search, do not read whole.
+- `record_state`: 2 active, 4 deleted. Do not hard-delete tenant data.
+
+## Shared Postgres
+SELECT without asking. A write needs a yes, and a prod write needs the user to say prod. Never print a password. After `psql`, clear `PGPASSWORD`.

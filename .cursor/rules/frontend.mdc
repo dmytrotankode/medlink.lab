@@ -1,0 +1,31 @@
+---
+description: LIS Vue 2 app on branch feedback — OIDC, port 8085
+globs: src/MedLink.LIS.Web/**
+alwaysApply: false
+---
+
+# Frontend (branch feedback)
+
+Vue 2.6 Options API, Quasar 1.15.3, Vuex, Vue Router history mode, Axios, `oidc-client`. Quasar `lang: 'uk'`.
+
+## Text
+
+- Ukrainian UI text comes from `src/MedLink.LIS.Web/src/i18n/locales/uk.json` through `$t('Area.Key')` in a template or `t('Area.Key', params)` in a script. Rule: `localization.mdc`.
+- The i18n module is our own (`src/i18n/index.js`), registered by `boot/i18n.js` as `Vue.prototype.$t`. Do not add `vue-i18n` or another npm i18n package, and do not add `$tc` until a plural string exists.
+- The key is always a literal. A dynamic key (`$t(prefix + kind)`), a template literal key, or a Ukrainian literal left in a component is **Critical** in review.
+- A component that enters a change moves its text into `uk.json` in the same change. `SpaCatalogTests` fails on a literal or an unused key.
+
+## What is different from `main`
+- Dev server port **8085** (`quasar.conf.js`, override `LAB_DEV_PORT`). Proxy `/api` to `http://localhost:5055`.
+- Boot files: `fonts`, `axios`, `oidc`, `components`, `guide`, `i18n`.
+- OIDC settings: `src/MedLink.LIS.Web/config/envparser.js`. Authority `https://localhost:5001`, client `MisFront`, redirect `{origin}/callback`.
+- Account calls go through `services/accountApiService.js` (`/api/account`). Lab calls stay in `services/labApiService.js`.
+- Rights: `utils/menuAccess.js`. Do not show a menu item the rights map denies.
+- Guide pages use the `@guide` alias to `src/MedLink.Guide.Web`.
+- Signing helpers live in `services/signing/`. Do not log key material.
+
+## Rules
+- Options API. HTTP only from `services/`. Shared state only in Vuex.
+- Do not remove the login flow or replace it with `X-MedLink-Employee-Id`.
+- Do not upgrade Vue or Quasar. Node still needs `NODE_OPTIONS=--openssl-legacy-provider`.
+- Check the running `quasar dev` terminal. Browser check is `http://localhost:8085`. Do not `npm run build` unless the user asks.

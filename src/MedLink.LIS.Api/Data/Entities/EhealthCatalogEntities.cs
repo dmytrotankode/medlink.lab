@@ -1,5 +1,3 @@
-// Довідники ролей і спеціальностей ЄСОЗ у тих самих таблицях і колонках, що в evomis.
-// Ключ — рядок GUID (varchar(64)), як у org_employee. tenant_id немає: співробітник фільтрується за organization_id.
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -84,6 +82,19 @@ public class EhdEmployee : GuidEntity, IOrganizationScoped
     public DateTime? EhealthUpdatedAt { get; set; }
     public bool IsSyncedWithEhealth { get; set; }
     [MaxLength(64)] public string? EhealthPartyId { get; set; }
+
+    [ForeignKey(nameof(EmployeeId))] public OrgEmployee? Employee { get; set; }
+}
+
+/// <summary>ehd_employee_profile — усі ролі (профілі) співробітника з МІС. Організація в organization_id, без tenant_id.</summary>
+[Table("ehd_employee_profile")]
+public class EhdEmployeeProfile : GuidEntity, IOrganizationScoped
+{
+    public string? Caption { get; set; }
+    [MaxLength(64)] public string EmployeeId { get; set; } = "";
+    [MaxLength(64)] public string Code { get; set; } = "";
+    [MaxLength(64)] public string? EhealthType { get; set; }
+    [MaxLength(64)] public string OrganizationId { get; set; } = "";
 
     [ForeignKey(nameof(EmployeeId))] public OrgEmployee? Employee { get; set; }
 }

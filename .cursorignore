@@ -1,0 +1,51 @@
+# MedLink LIS branch feedback — do not index secrets or generated dumps.
+# Terminal and psql can still read these paths.
+
+**/.env
+**/.env.*
+**/*credentials*
+**/*.pem
+**/*.key
+**/*.p7b
+.cursor/db-connections.md
+.cursor/grafana-connections.md
+.cursor/pganalyze-connections.md
+.cursor/qa-accounts.md
+
+**/bin/
+**/obj/
+**/node_modules/
+**/.vs/
+**/dist/
+**/.quasar/
+**/TestResults/
+**/logs/
+**/*.log
+src/MedLink.LIS.Api/wwwroot/**
+src/MedLink.LIS.Web/test-results/
+src/MedLink.LIS.Web/playwright-report/
+
+**/*.db
+src/MedLink.LIS.Api/App_Data/
+src/MedLink.LabConnector/data/
+
+.cursor/tmp/
+.cursor/tmp_*
+
+# Generated or huge. Search with rg in the terminal.
+src/MedLink.LIS.Api/Migrations/**/*.Designer.cs
+src/MedLink.LIS.Api/Migrations/LisDbContextModelSnapshot.cs
+lis-db/**
+db/postgres/medlink_lis_schema.sql
+db/seed/reference_layers.json
+docs/ТЗ_ЛІС_MedLink_v4.md
+docs/ТЗ_ЛІС_MedLink_v4.html
+docs/swagger.json
+legacy/**
+docs/analysis/**
+
+# Archived docs, screenshots, and demo dumps. Search with rg in the terminal.
+mis-module-docs/**
+presentations/**
+openspec/**
+tools/demo/**/data/**

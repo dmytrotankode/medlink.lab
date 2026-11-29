@@ -1,4 +1,4 @@
-﻿using MedLink.LIS.Api.Data;
+using MedLink.LIS.Api.Data;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable

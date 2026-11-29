@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "node .cursor/hooks/restore-cursorignore.js",
+        "timeout": 10
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "node .cursor/hooks/protect-cursorignore.js",
+        "failClosed": true,
+        "timeout": 10
+      },
+      {
+        "command": "node .cursor/hooks/block-protected-git.js",
+        "failClosed": true,
+        "timeout": 15
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "node .cursor/hooks/allow-worktree-edits.js",
+        "matcher": "[Ww]rite|[Ss]tr[Rr]eplace|[Mm]ulti[Ss]tr[Rr]eplace|[Aa]pply[Pp]atch|[Dd]elete|[Ee]dit|[Cc]reate|[Cc]reate[Ff]ile|[Ss]ave",
+        "failClosed": false,
+        "timeout": 10
+      }
+    ]
+  }
+}

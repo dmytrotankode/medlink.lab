@@ -28,6 +28,10 @@ public sealed class MisEmployeeSummary
     public List<string> MisRoleCodes { get; set; } = new();
     /// <summary>Назви ролей МІС для показу.</summary>
     public List<string> MisRoleCaptions { get; set; } = new();
+    /// <summary>Усі ролі МІС із кодом, назвою та eHealth-типом.</summary>
+    public List<MisRoleDisplay> MisRoles { get; set; } = new();
+    /// <summary>Усі спеціальності працівника; основна — першою.</summary>
+    public List<MisSpecialityDisplay> MisSpecialities { get; set; } = new();
     /// <summary>Назва основної спеціальності.</summary>
     public string? MainSpeciality { get; set; }
 }
@@ -361,6 +365,10 @@ public sealed class MisOrganizationBundle
     public MisEhdPersonRow? OwnerParty { get; set; }
     /// <summary>Ролі МІС власника, якщо МІС віддала їх окремим блоком пакета.</summary>
     public List<MisRoleRow> Roles { get; set; } = new();
+    /// <summary>Спеціальності власника з кореневого блока пакета.</summary>
+    public List<MisEmployeeSpecialityRow> OwnerEmployeeSpecialities { get; set; } = new();
+    /// <summary>eHealth-спеціальності власника з кореневого блока пакета.</summary>
+    public List<MisEhdSpecialityRow> OwnerEhealthSpecialities { get; set; } = new();
 }
 
 public sealed class MisEmployeeBundle

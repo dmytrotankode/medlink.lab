@@ -8,6 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services.Ehealth;
 
+public sealed class EhealthAuthLinkRequest
+{
+    public string? ReturnUrl { get; set; }
+}
+
 public sealed class EhealthAuthCallbackRequest
 {
     public string Code { get; set; } = "";
@@ -125,14 +130,14 @@ public sealed partial class EhealthSignService
         return await _profiles.ResolveAsync(_current.EmployeeId, _current.ProfileId, typeId);
     }
 
-    public async Task<object> AuthLinkAsync()
+    public async Task<object> AuthLinkAsync(string? returnUrl = null)
     {
         try
         {
             if (_options.Simulated)
             {
                 var mock = await _client.GetAuthLinkAsync();
-                return new { simulated = true, url = (string?)null, code = "mock-" + Guid.NewGuid().ToString("N")[..12], mock.Scopes };
+                return new { simulated = true, url = (string?)null, code = "mock-" + Guid.NewGuid().ToString("N")[..12], mock.Scopes, laboratoryReturnUrl = LaboratoryReturnUrl(returnUrl) };
             }
             var profile = await CurrentEhealthProfileAsync();
             if (string.IsNullOrWhiteSpace(profile.RoleName))
@@ -144,9 +149,20 @@ public sealed partial class EhealthSignService
             if (string.IsNullOrWhiteSpace(redirect))
                 throw Problem(409, "ehealth-redirect-not-configured", "Вхід в ЄСОЗ не налаштовано", "Не задано зареєстрований redirect_uri, сервіс ЄСОЗ його не повернув");
             var url = $"{_options.LoginPageUrl!.TrimEnd('?')}?client_id={Uri.EscapeDataString(link.ClientId)}&redirect_uri={Uri.EscapeDataString(redirect)}&scope={Uri.EscapeDataString(link.Scopes)}";
-            return new { simulated = false, url, code = (string?)null, link.Scopes };
+            var laboratoryReturnUrl = LaboratoryReturnUrl(returnUrl);
+            if (laboratoryReturnUrl != null) url += "&state=" + Uri.EscapeDataString(laboratoryReturnUrl);
+            return new { simulated = false, url, code = (string?)null, link.Scopes, laboratoryReturnUrl };
         }
         catch (EhealthException ex) { throw ProxyProblem(ex); }
+    }
+
+    private string? LaboratoryReturnUrl(string? returnUrl)
+    {
+        var baseUrl = (_options.ReturnBaseUrl ?? string.Empty).TrimEnd('/');
+        if (baseUrl.Length == 0) return null;
+        var path = string.IsNullOrWhiteSpace(returnUrl) ? "/laboratory/dashboard" : returnUrl.Trim();
+        if (!path.StartsWith("/laboratory/", StringComparison.OrdinalIgnoreCase)) path = "/laboratory/dashboard";
+        return baseUrl + "/laboratory/ehealth-return?returnUrl=" + Uri.EscapeDataString(path);
     }
 
     public async Task<object> AuthCallbackAsync(EhealthAuthCallbackRequest req)

@@ -1,4 +1,4 @@
-﻿using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Services.Mis;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -22,7 +22,7 @@ namespace MedLink.LIS.Api.Migrations
             var id = MisBaseAddress.SettingId;
             migrationBuilder.Sql($"""
                 INSERT INTO sys_application_setting (id, caption, name, type, type_name, is_enabled, value, created_on, created_by, modified_by, record_state)
-                SELECT '{id}', '{MisBaseAddress.SettingCaption}', '{MisBaseAddress.SettingName}', 'System.String', 'System.String', TRUE, '{MisBaseAddress.DefaultValue}', TIMESTAMP '2026-11-28 00:00:00', '{MedLinkEnums.EmptyGuid}', '{MedLinkEnums.EmptyGuid}', {RecordStates.Active}
+                SELECT '{id}', 'Наша МІС', '{MisBaseAddress.SettingName}', 'System.String', 'System.String', TRUE, '{MisBaseAddress.DefaultValue}', TIMESTAMP '2026-11-28 00:00:00', '{MedLinkEnums.EmptyGuid}', '{MedLinkEnums.EmptyGuid}', {RecordStates.Active}
                 WHERE NOT EXISTS (
                     SELECT 1 FROM sys_application_setting WHERE id = '{id}' OR name = '{MisBaseAddress.SettingName}'
                 );

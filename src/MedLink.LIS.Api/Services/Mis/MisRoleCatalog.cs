@@ -3,6 +3,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using CoreRecordState = Core.Base.Data.RecordState;
 
 namespace MedLink.LIS.Api.Services.Mis;
 
@@ -35,6 +36,86 @@ public sealed class MisRoleCatalog
         ["HR"] = LabRoles.Financier
     };
 
+    /// <summary>
+    /// Лабораторна роль → код cmn_enum_record (enum_type = EhealthRoles).
+    /// Сам код має вигляд eHealth_*; роль ЄСОЗ EhealthSignService бере зі значення
+    /// sys_application_setting 'EhealthRoles:{code}' (ADMIN, SPECIALIST, …).
+    /// </summary>
+    private static readonly Dictionary<string, string> LabRoleToEhealthCode = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [LabRoles.Admin] = "eHealth_Admin_Outpatient",
+        [LabRoles.Doctor] = "eHealth_Specialist",
+        [LabRoles.Pathologist] = "eHealth_Specialist",
+        [LabRoles.Technician] = "eHealth_Assistant",
+        [LabRoles.Histotechnician] = "eHealth_Assistant",
+        [LabRoles.Phlebotomist] = "eHealth_Assistant",
+        [LabRoles.SeniorNurse] = "eHealth_Assistant",
+        [LabRoles.Courier] = "eHealth_Assistant",
+        [LabRoles.LogisticsMan] = "eHealth_Assistant",
+        [LabRoles.Registrar] = "eHealth_Receptionist_Outpatient",
+        [LabRoles.PathologyRegistrar] = "eHealth_Receptionist_Outpatient",
+        [LabRoles.Financier] = "eHealth_HR_Outpatient"
+    };
+
+    /// <summary>Код eHealth-ролі для лабораторної ролі; порожньо, якщо відповідності немає.</summary>
+    public static string EhealthCodeFor(string? labRole) =>
+        labRole != null && LabRoleToEhealthCode.TryGetValue(labRole.Trim(), out var code) ? code : "";
+
+    /// <summary>
+    /// Прив'язує профілі лабораторії до ролей eHealth: sys_profile.type_id → cmn_enum_record (EhealthRoles).
+    /// Ідемпотентно за назвою профілю; рядок enum-запису створюється тим самим шляхом, що й каталог ролей.
+    /// </summary>
+    public async Task<int> EnsureProfileTypesAsync(IEnumerable<string> labRoles, CancellationToken cancellationToken = default)
+    {
+        var roles = (labRoles ?? Array.Empty<string>())
+            .Where(role => !string.IsNullOrWhiteSpace(role))
+            .Select(role => role.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (roles.Count == 0) return 0;
+
+        await EnsureRolesAsync(roles.Select(role => new MisRoleRow { Code = EhealthCodeFor(role), Caption = role }), cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var codes = roles.Select(EhealthCodeFor).Where(code => code.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var enumByCode = (await _db.EnumRecords.AsNoTracking()
+            .Where(r => r.EnumType == EnumType && codes.Contains(r.Code) && r.RecordState == RecordStates.Active)
+            .ToListAsync(cancellationToken))
+            .GroupBy(r => r.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+
+        var profiles = await (
+            from link in _db.ProfileRoles!.AsNoTracking()
+            join role in _db.Roles!.AsNoTracking() on link.RoleId equals role.Id
+            where link.RecordState == CoreRecordState.Active && role.RecordState == CoreRecordState.Active
+            select new { link.ProfileId, role.Caption }).ToListAsync(cancellationToken);
+
+        var seed = Data.Seed.RightsSeedHelper.Security;
+        var captionToRole = seed.LabRoles.ToDictionary(r => r.Caption, r => r.Code, StringComparer.OrdinalIgnoreCase);
+        foreach (var labRole in seed.LabRoles)
+            foreach (var former in labRole.FormerCaptions ?? new List<string>())
+                if (!captionToRole.ContainsKey(former)) captionToRole[former] = labRole.Code;
+        var profileCode = profiles
+            .Where(row => row.Caption != null && captionToRole.ContainsKey(row.Caption))
+            .GroupBy(row => row.ProfileId)
+            .ToDictionary(g => g.Key, g => captionToRole[g.First().Caption!]);
+        if (profileCode.Count == 0) return 0;
+
+        var byId = (await _db.SecurityProfiles!.Where(p => profileCode.Keys.Contains(p.Id)).ToListAsync(cancellationToken))
+            .ToDictionary(p => p.Id);
+        var updated = 0;
+        foreach (var pair in profileCode)
+        {
+            if (!enumByCode.TryGetValue(EhealthCodeFor(pair.Value), out var typeId)) continue;
+            if (!Guid.TryParse(typeId, out var parsed) || !byId.TryGetValue(pair.Key, out var profile)) continue;
+            if (profile.TypeId == parsed) continue;
+            profile.TypeId = parsed;
+            updated++;
+        }
+        if (updated > 0) await _db.SaveChangesAsync(cancellationToken);
+        return updated;
+    }
+
     private readonly LisDbContext _db;
     private readonly ILogger<MisRoleCatalog> _logger;
 
@@ -64,7 +145,6 @@ public sealed class MisRoleCatalog
         if (rows.Count == 0) return 0;
 
         var codes = rows.Select(row => row.Code.Trim()).ToList();
-        // Local потрібен для повторного імпорту в одному контексті: щойно додані ролі ще не в базі.
         var known = _db.EnumRecords.Local.Where(r => r.EnumType == EnumType && codes.Contains(r.Code)).ToList();
         known.AddRange(await _db.EnumRecords
             .Where(r => r.EnumType == EnumType && codes.Contains(r.Code) && !known.Select(k => k.Id).Contains(r.Id))
@@ -77,7 +157,6 @@ public sealed class MisRoleCatalog
             var code = row.Code.Trim();
             if (!byCode.TryGetValue(code, out var record))
             {
-                // Ідентифікатор МІС зберігаємо, коли він є GUID: такі самі рядки в обох системах.
                 var id = Guid.TryParse(row.Id, out var parsed) && !await _db.EnumRecords.AnyAsync(r => r.Id == row.Id, cancellationToken)
                     ? row.Id
                     : Guid.NewGuid().ToString();
@@ -103,7 +182,6 @@ public sealed class MisRoleCatalog
             }
 
             var settingName = SettingPrefix + code;
-            // Повторний імпорт в одному контексті: рядок міг бути доданий цим же запитом, тому спершу — у відстежуваних.
             var setting = _db.ApplicationSettings.Local.FirstOrDefault(s => string.Equals(s.Name, settingName, StringComparison.OrdinalIgnoreCase))
                 ?? await _db.ApplicationSettings.FirstOrDefaultAsync(s => s.Name == settingName, cancellationToken);
             if (setting == null)
@@ -125,14 +203,11 @@ public sealed class MisRoleCatalog
                 if (!string.IsNullOrWhiteSpace(row.EhealthType)) setting.Value = row.EhealthType;
             }
 
-            // Профіль із тією самою назвою, як у ролі МІС: так із ролі можна вивести профіль користувача.
-            // TypeId у лабораторній сутності Profile не мапиться, тому зв'язок тримаємо за назвою.
-            // Перевіряємо й додані в цьому ж контексті рядки, інакше повторний виклик створив би дубль
-            // і наступний SingleOrDefault у сідері впав би на «більше одного елемента».
             var caption = record.Caption ?? code;
             var knownProfile = _db.SecurityProfiles!.Local.Any(p => string.Equals(p.Caption, caption, StringComparison.Ordinal))
                 || await _db.SecurityProfiles!.AnyAsync(p => p.Caption == caption, cancellationToken);
-            if (!knownProfile) Data.Seed.RightsSeedHelper.CreateProfileIfAbsent(_db, caption);
+            var profile = knownProfile ? null : Data.Seed.RightsSeedHelper.CreateProfileIfAbsent(_db, caption);
+            if (profile != null && Guid.TryParse(record.Id, out var profileTypeId)) profile.TypeId = profileTypeId;
         }
         return added;
     }

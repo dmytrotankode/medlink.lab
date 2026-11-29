@@ -1,0 +1,14 @@
+---
+description: Project MCP project-standards for branch feedback
+alwaysApply: true
+---
+
+# Project Standards MCP
+
+Use `project-standards` from this repo's `.cursor/mcp.json`. `PROJECT_PATH` is `C:\Users\Bridge\source\repos\laboratory`. Cache: `.setting/config.json`.
+
+Call one tool only when a rule does not already answer. Do not call `generate_cursorrules` with `save: true`.
+
+Discard a result that says SQLite, no user login, port 8080, EducationSystem, Angular, or `src/App.Api`. That is the old `main` cache or another repo. Do not disable the MCP.
+
+Passwords are not in the cache. LIS connection is `appsettings.json`. Shared MIS passwords are `.cursor/db-connections.md`.
