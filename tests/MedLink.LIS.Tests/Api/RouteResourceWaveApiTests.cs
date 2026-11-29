@@ -155,7 +155,7 @@ public class RouteResourceWaveMapTests
         var sec = await Json(await Admin.PostAsJsonAsync($"{Base}/sections", new { code = "RS" + U(), name = "Підрозділ маршруту " + U(), sectionType = "CLINICAL_BIOCHEM", journalMask = "R{yy}-{seq4}", journalResetPeriod = "YEAR", autoReleaseVerified = false, workflowTemplateCode = tpl }));
         var test = await NewCustomTest(_f);
         await Db(async db => { var t = await db.Tests.FirstAsync(x => x.Code == test); t.LabSectionId = S(sec["id"]); return await db.SaveChangesAsync(); });
-        var analyzers = await Db(db => db.Analyzers.AsNoTracking().OrderBy(a => a.Code).Select(a => a.Id).Take(2).ToListAsync());
+        var analyzers = await Db(db => db.Analyzers.AsNoTracking().Where(a => a.IsActive && a.ServiceStatus == AnalyzerServiceStatuses.Active && a.OfflineSince == null).OrderBy(a => a.Code).Select(a => a.Id).Take(2).ToListAsync());
         var route = await Json(await Admin.PostAsJsonAsync($"{Base}/route-maps", new
         {
             code = "RT-" + U(), name = "Маршрут тесту", sectionCode = S(sec["code"]), isDefault = true, escalationMinutes,

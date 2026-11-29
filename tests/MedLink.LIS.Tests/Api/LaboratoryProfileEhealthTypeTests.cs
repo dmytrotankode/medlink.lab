@@ -58,24 +58,38 @@ public class LaboratoryProfileEhealthTypeTests
     {
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        string? clientId = null, legalEntityId = null;
         await db.RunAsTenantAsync(_f.TenantId, async () =>
         {
             var settings = await db.TenantSettings.FirstAsync();
+            (clientId, legalEntityId) = (settings.EhealthClientId, settings.EhealthLegalEntityId);
             settings.EhealthClientId = "c91e2184-ade0-49aa-8132-a28164f6dbac";
             settings.EhealthLegalEntityId = "c91e2184-ade0-49aa-8132-a28164f6dbac";
             await db.SaveChangesAsync();
         });
+        try
+        {
+            var doctor = _f.As(DemoDataSeeder.Doctor);
+            var response = await doctor.PostAsJsonAsync("/api/v1/lab/ehealth/session/link", new { returnUrl = "/laboratory/orders" });
+            var text = await response.Content.ReadAsStringAsync();
+            Assert.True(response.StatusCode != HttpStatusCode.Conflict, $"{(int)response.StatusCode} {text}");
 
-        var doctor = _f.As(DemoDataSeeder.Doctor);
-        var response = await doctor.PostAsJsonAsync("/api/v1/lab/ehealth/session/link", new { returnUrl = "/laboratory/orders" });
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode != HttpStatusCode.Conflict, $"{(int)response.StatusCode} {text}");
-
-        if (!response.IsSuccessStatusCode) return;
-        var link = JsonNode.Parse(text)!;
-        if (link["simulated"]?.GetValue<bool>() == true) return;
-        var url = link["url"]!.GetValue<string>();
-        Assert.Contains("client_id=", url);
-        Assert.DoesNotContain("Для профілю не визначено роль", text);
+            if (!response.IsSuccessStatusCode) return;
+            var link = JsonNode.Parse(text)!;
+            if (link["simulated"]?.GetValue<bool>() == true) return;
+            var url = link["url"]!.GetValue<string>();
+            Assert.Contains("client_id=", url);
+            Assert.DoesNotContain("Для профілю не визначено роль", text);
+        }
+        finally
+        {
+            // the fixture is shared by the "api" collection: other tests expect the tenant's own (simulated) eHealth facility
+            await db.RunAsTenantAsync(_f.TenantId, async () =>
+            {
+                var settings = await db.TenantSettings.FirstAsync();
+                (settings.EhealthClientId, settings.EhealthLegalEntityId) = (clientId, legalEntityId);
+                await db.SaveChangesAsync();
+            });
+        }
     }
 }

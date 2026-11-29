@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Seed;
+using MedLink.LIS.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -43,9 +44,33 @@ public class EhealthMedLinkSessionTests
         var status = await Json(await doctor.GetAsync("/api/v1/lab/ehealth/session"));
         Assert.True(status["loginAvailable"]!.GetValue<bool>());
 
-        var link = await doctor.PostAsync("/api/v1/lab/ehealth/session/link", null);
-        var body = await link.Content.ReadAsStringAsync();
-        Assert.Equal(HttpStatusCode.Conflict, link.StatusCode);
+        // З ML-7441 профілі лабораторії мають тип ролі ЄСОЗ (sys_profile.type_id); профіль без ролі моделюємо, знявши тип.
+        var profileId = _f.ProfileId(LabRoles.Doctor);
+        Guid? typeId;
+        using (var setup = _f.Services.CreateScope())
+        {
+            var setupDb = setup.ServiceProvider.GetRequiredService<LisDbContext>();
+            var profile = await setupDb.SecurityProfiles!.FirstAsync(p => p.Id == profileId);
+            typeId = profile.TypeId;
+            profile.TypeId = null;
+            await setupDb.SaveChangesAsync();
+        }
+        string body;
+        HttpStatusCode code;
+        try
+        {
+            var link = await doctor.PostAsync("/api/v1/lab/ehealth/session/link", null);
+            body = await link.Content.ReadAsStringAsync();
+            code = link.StatusCode;
+        }
+        finally
+        {
+            using var restore = _f.Services.CreateScope();
+            var restoreDb = restore.ServiceProvider.GetRequiredService<LisDbContext>();
+            (await restoreDb.SecurityProfiles!.FirstAsync(p => p.Id == profileId)).TypeId = typeId;
+            await restoreDb.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Conflict, code);
         var problem = JsonNode.Parse(body)!;
         Assert.Contains("Для профілю не визначено роль ЄСОЗ", problem["detail"]?.GetValue<string>() ?? problem.ToJsonString());
 

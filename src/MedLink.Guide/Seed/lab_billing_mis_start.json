@@ -9199,7 +9199,7 @@
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"ehealthCallbackText\"]",
+                "value": "[data-testid=\"ehealthReturnText\"]",
                 "weight": 100
               }
             ]

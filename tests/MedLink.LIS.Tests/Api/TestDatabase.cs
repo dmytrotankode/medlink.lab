@@ -17,7 +17,7 @@ internal static class TestDatabase
         "ALTER TABLE tn_settings ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN time_zone SET DEFAULT 'Europe/Kyiv', ALTER COLUMN report_language SET DEFAULT 'uk';" +
         "ALTER TABLE tn_requisites ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "';" +
         "ALTER TABLE id_membership ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "';" +
-        "ALTER TABLE id_membership_division ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN id SET DEFAULT '00000000-0000-4000-8000-00000000e001';";
+        "ALTER TABLE id_membership_division ALTER COLUMN created_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN modified_by SET DEFAULT '" + TestUserId + "', ALTER COLUMN id SET DEFAULT gen_random_uuid();";
 
     private static readonly string AppConnectionString = new ConfigurationBuilder()
         .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Tests.json"))

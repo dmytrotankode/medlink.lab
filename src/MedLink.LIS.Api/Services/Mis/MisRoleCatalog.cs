@@ -54,7 +54,12 @@ public sealed class MisRoleCatalog
         [LabRoles.LogisticsMan] = "eHealth_Assistant",
         [LabRoles.Registrar] = "eHealth_Receptionist_Outpatient",
         [LabRoles.PathologyRegistrar] = "eHealth_Receptionist_Outpatient",
-        [LabRoles.Financier] = "eHealth_HR_Outpatient"
+        [LabRoles.Financier] = "eHealth_HR_Outpatient",
+        // ролі лінії feedback-tanko: клінічні — як лікар-лаборант, аудитор — як немедичний (фінансист)
+        [LabRoles.LabHead] = "eHealth_Specialist",
+        [LabRoles.QualityManager] = "eHealth_Specialist",
+        [LabRoles.Bacteriologist] = "eHealth_Specialist",
+        [LabRoles.Auditor] = "eHealth_HR_Outpatient"
     };
 
     /// <summary>Код eHealth-ролі для лабораторної ролі; порожньо, якщо відповідності немає.</summary>
