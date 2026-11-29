@@ -83,7 +83,7 @@ export default {
 
     // logout user
     logOut () {
-      localStorage.setItem('LOG_OUT_CALLBACK', this.$route.fullPath);
+      try { localStorage.removeItem('LOG_OUT_CALLBACK'); } catch (e) { }
       this.authProcessIsOn = true;
       Promise.resolve(this.setAuthenticated(false))
         .then(() => logout().catch(() => null))

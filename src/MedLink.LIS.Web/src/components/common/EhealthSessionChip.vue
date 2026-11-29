@@ -68,13 +68,25 @@ export default {
     this.timer = setInterval(this.refresh, 60000);
     this.$root.$on('ehealth-login', this.open);
     this.$root.$on('ehealth-refresh', this.refresh);
+    window.addEventListener('message', this.onWindowMessage);
   },
   beforeDestroy () {
     clearInterval(this.timer);
+    this.stopWaiting();
     this.$root.$off('ehealth-login', this.open);
     this.$root.$off('ehealth-refresh', this.refresh);
+    window.removeEventListener('message', this.onWindowMessage);
   },
   methods: {
+    onWindowMessage (event) {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data || {};
+      if (data.type !== 'ehealth-auth-complete') return;
+      this.stopWaiting();
+      this.dlg = false;
+      this.refresh();
+      this.$q.notify({ type: 'positive', message: 'ЄСОЗ: авторизовано', timeout: 4000 });
+    },
     async refresh () {
       try { this.status = await this.$api.ehealthSession(); this.$root.$emit('ehealth-status', this.status); } catch (e) { this.status = {}; }
     },

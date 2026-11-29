@@ -28,11 +28,20 @@ export default {
       this.ok = true;
       this.message = 'Вхід в ЄСОЗ виконано. Тепер можна підписувати й відправляти звіти.';
       this.$root.$emit('ehealth-refresh');
+      this.$root.$emit('ehealth-status', { state: 'active' });
+      this.closePopup();
     } catch (e) {
       this.message = describeApiError(e).message;
     } finally { this.busy = false; }
   },
   methods: {
+    closePopup () {
+      const opener = window.opener;
+      if (!opener || opener.closed) { return false; }
+      try { opener.postMessage({ type: 'ehealth-auth-complete' }, window.location.origin); } catch (e) { }
+      setTimeout(() => { try { window.close(); } catch (e) { } }, 300);
+      return true;
+    },
     back () {
       let to = '/laboratory/dashboard';
       try { const saved = sessionStorage.getItem('ehealthReturn'); if (saved) { to = saved; sessionStorage.removeItem('ehealthReturn'); } } catch (e) { }
