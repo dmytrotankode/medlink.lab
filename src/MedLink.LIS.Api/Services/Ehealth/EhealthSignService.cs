@@ -47,12 +47,14 @@ public sealed partial class EhealthSignService
     private readonly IEhealthSigner _signer;
     private readonly EhealthSignerFactory _signers;
     private readonly EhealthIdentity _identity;
+    private readonly LaboratoryEhealthProfileResolver _profiles;
 
     public EhealthSignService(LisDbContext db, ICurrentEmployee current, IAuditService audit, EhealthOptions options, IEhealthTokenProvider tokens, IEhealthGateway client,
-        EhealthPackageBuilder builder, EhealthOutboxService outbox, EhealthOutboxEngine engine, EhealthMockState mock, IEhealthSigner signer, EhealthSignerFactory signers, EhealthIdentity identity)
+        EhealthPackageBuilder builder, EhealthOutboxService outbox, EhealthOutboxEngine engine, EhealthMockState mock, IEhealthSigner signer, EhealthSignerFactory signers, EhealthIdentity identity,
+        LaboratoryEhealthProfileResolver profiles)
     {
         _db = db; _current = current; _audit = audit; _options = options; _tokens = tokens; _client = client;
-        _builder = builder; _outbox = outbox; _engine = engine; _mock = mock; _signer = signer; _signers = signers; _identity = identity;
+        _builder = builder; _outbox = outbox; _engine = engine; _mock = mock; _signer = signer; _signers = signers; _identity = identity; _profiles = profiles;
     }
 
     private static LisException Problem(int status, string code, string title, string detail) => new(status, title, detail) { Code = code };
@@ -103,7 +105,7 @@ public sealed partial class EhealthSignService
                 "notConfigured" => "ЄСОЗ: не налаштовано",
                 _ => "ЄСОЗ: не підключено"
             },
-            loginAvailable = sim || _options.IsProxy && !string.IsNullOrWhiteSpace(_options.Proxy.AuthPortalUrl),
+            loginAvailable = _options.LoginConfigured,
             testCertificate = sim ? await TestCertificateAsync() : null,
             operations = _options.IsReal ? _options.Operations : null
         };
@@ -116,18 +118,32 @@ public sealed partial class EhealthSignService
         ResponseJson = response == null ? null : JsonSerializer.Serialize(response, LogJson)
     });
 
+    private async Task<LaboratoryEhealthProfile> CurrentEhealthProfileAsync()
+    {
+        if (!_current.IsResolved || _current.ProfileId == Guid.Empty) return new LaboratoryEhealthProfile();
+        var typeId = await _db.SecurityProfiles!.AsNoTracking().Where(p => p.Id == _current.ProfileId).Select(p => p.TypeId).FirstOrDefaultAsync();
+        return await _profiles.ResolveAsync(_current.EmployeeId, _current.ProfileId, typeId);
+    }
+
     public async Task<object> AuthLinkAsync()
     {
         try
         {
-            var link = await _client.GetAuthLinkAsync();
-            if (_options.Simulated) return new { simulated = true, url = (string?)null, code = "mock-" + Guid.NewGuid().ToString("N")[..12], link.Scopes };
-            if (string.IsNullOrWhiteSpace(_options.Proxy.AuthPortalUrl))
-                throw Problem(409, "ehealth-auth-portal-not-configured", "Вхід в ЄСОЗ не налаштовано", "Не задано адресу сторінки авторизації ЄСОЗ (Ehealth:Proxy:AuthPortalUrl)");
-            var redirect = !string.IsNullOrWhiteSpace(_options.Proxy.RedirectUri) ? _options.Proxy.RedirectUri! : link.RedirectUri;
+            if (_options.Simulated)
+            {
+                var mock = await _client.GetAuthLinkAsync();
+                return new { simulated = true, url = (string?)null, code = "mock-" + Guid.NewGuid().ToString("N")[..12], mock.Scopes };
+            }
+            var profile = await CurrentEhealthProfileAsync();
+            if (string.IsNullOrWhiteSpace(profile.RoleName))
+                throw Problem(409, "ehealth-role-missing", EhealthClient.MissingRoleMessage, EhealthClient.MissingRoleMessage);
+            var link = await _client.GetAuthLinkAsync(profile.RoleName, profile.OwnerType, profile.IsReorganized);
+            if (string.IsNullOrWhiteSpace(_options.LoginPageUrl))
+                throw Problem(409, "ehealth-auth-portal-not-configured", "Вхід в ЄСОЗ не налаштовано", "Не задано адресу сторінки авторизації ЄСОЗ");
+            var redirect = !string.IsNullOrWhiteSpace(_options.RegisteredRedirectUri) ? _options.RegisteredRedirectUri! : link.RedirectUri;
             if (string.IsNullOrWhiteSpace(redirect))
-                throw Problem(409, "ehealth-redirect-not-configured", "Вхід в ЄСОЗ не налаштовано", "Не задано зареєстрований redirect_uri (Ehealth:Proxy:RedirectUri), проксі його не повернув");
-            var url = $"{_options.Proxy.AuthPortalUrl!.TrimEnd('?')}?client_id={Uri.EscapeDataString(link.ClientId)}&redirect_uri={Uri.EscapeDataString(redirect)}&scope={Uri.EscapeDataString(link.Scopes)}";
+                throw Problem(409, "ehealth-redirect-not-configured", "Вхід в ЄСОЗ не налаштовано", "Не задано зареєстрований redirect_uri, сервіс ЄСОЗ його не повернув");
+            var url = $"{_options.LoginPageUrl!.TrimEnd('?')}?client_id={Uri.EscapeDataString(link.ClientId)}&redirect_uri={Uri.EscapeDataString(redirect)}&scope={Uri.EscapeDataString(link.Scopes)}";
             return new { simulated = false, url, code = (string?)null, link.Scopes };
         }
         catch (EhealthException ex) { throw ProxyProblem(ex); }
@@ -136,7 +152,9 @@ public sealed partial class EhealthSignService
     public async Task<object> AuthCallbackAsync(EhealthAuthCallbackRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Code)) throw ValidationException.Field("code", "Не передано код авторизації ЄСОЗ");
-        try { await _client.AuthByCodeAsync(req.Code.Trim(), req.Role); }
+        var role = req.Role;
+        if (string.IsNullOrWhiteSpace(role) && !_options.Simulated) role = (await CurrentEhealthProfileAsync()).RoleName;
+        try { await _client.AuthByCodeAsync(req.Code.Trim(), role); }
         catch (EhealthException ex) when (ex.Kind == EhealthErrorKind.Auth) { throw Problem(422, "ehealth-invalid-code", "Код авторизації недійсний", "Код авторизації ЄСОЗ недійсний або прострочений: повторіть вхід"); }
         catch (EhealthException ex) { throw ProxyProblem(ex); }
         Log("POST", "auth (обмін коду авторизації через проксі)", new { role = req.Role ?? _options.Proxy.Role }, 200, new { signedIn = true });

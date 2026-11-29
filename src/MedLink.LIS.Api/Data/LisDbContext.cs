@@ -59,6 +59,27 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     // --- [MedLink] дзеркало таблиць evomis (структура як в evomis) ---
     public DbSet<CmnEnumRecord> EnumRecords => Set<CmnEnumRecord>();
+    public DbSet<CdnSpeciality> Specialities => Set<CdnSpeciality>();
+    public DbSet<EhdDictionary> EhdDictionaries => Set<EhdDictionary>();
+    public DbSet<CdnSpecialityEhealthEvomisMap> SpecialityEhealthMaps => Set<CdnSpecialityEhealthEvomisMap>();
+    public DbSet<SysApplicationSetting> ApplicationSettings => Set<SysApplicationSetting>();
+    public DbSet<EhdEmployee> EhdEmployees => Set<EhdEmployee>();
+    public DbSet<EhdSpeciality> EhdSpecialities => Set<EhdSpeciality>();
+    public DbSet<CdnEmployeeSpeciality> EmployeeSpecialities => Set<CdnEmployeeSpeciality>();
+    public DbSet<EhdHealthCareService> EhdHealthCareServices => Set<EhdHealthCareService>();
+    public DbSet<EhdEmployeeHealthCareService> EhdEmployeeHealthCareServices => Set<EhdEmployeeHealthCareService>();
+    public DbSet<OrgOrganization> MisOrganizations => Set<OrgOrganization>();
+    public DbSet<MisOrganizationAddress> MisOrganizationAddresses => Set<MisOrganizationAddress>();
+    public DbSet<OrgDepartment> MisDepartments => Set<OrgDepartment>();
+    public DbSet<EhdOrganization> EhdOrganizations => Set<EhdOrganization>();
+    public DbSet<EhdDivision> EhdDivisions => Set<EhdDivision>();
+    public DbSet<EhdPerson> EhdPersons => Set<EhdPerson>();
+    public DbSet<EhdAddress> EhdAddresses => Set<EhdAddress>();
+    public DbSet<EhdPhone> EhdPhones => Set<EhdPhone>();
+    public DbSet<EhdDocument> EhdDocuments => Set<EhdDocument>();
+    public DbSet<EhdAccreditation> EhdAccreditations => Set<EhdAccreditation>();
+    public DbSet<EhdLicense> EhdLicenses => Set<EhdLicense>();
+    public DbSet<EhdArchive> EhdArchives => Set<EhdArchive>();
     public DbSet<CmnPerson> Persons => Set<CmnPerson>();
     public DbSet<TnTenant> Tenants => Set<TnTenant>();
     public DbSet<OrdPatient> Patients => Set<OrdPatient>();
@@ -251,6 +272,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     protected override void OnModelCreating(ModelBuilder mb)
     {
         base.OnModelCreating(mb);
+        ApplyEhealthCatalog(mb);
+        ApplyMisOrganizations(mb);
 
         // Унікальні індекси та індекси для швидких вибірок робочого листа
         mb.Entity<LabOrder>().HasIndex(o => o.OrderNumber).IsUnique();
@@ -749,6 +772,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     public override int SaveChanges()
     {
+        StampOrganization();
         StampTenant();
         EnsureReferencesInTenantAsync(false, CancellationToken.None).GetAwaiter().GetResult();
         StampAudit();
@@ -757,10 +781,93 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        StampOrganization();
         StampTenant();
         await EnsureReferencesInTenantAsync(true, cancellationToken);
         StampAudit();
         return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void ApplyEhealthCatalog(ModelBuilder mb)
+    {
+        mb.Entity<CdnSpeciality>().HasOne(s => s.Parent).WithMany().HasForeignKey(s => s.ParentId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<CdnSpecialityEhealthEvomisMap>().HasOne(m => m.EvoSpeciality).WithMany().HasForeignKey(m => m.EvoSpecialityId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<CdnSpecialityEhealthEvomisMap>().HasOne(m => m.EhealthSpeciality).WithMany().HasForeignKey(m => m.EhealthSpecialityId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdEmployee>().HasOne(e => e.Employee).WithMany().HasForeignKey(e => e.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdSpeciality>().HasOne(s => s.Employee).WithMany().HasForeignKey(s => s.EntityId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<CdnEmployeeSpeciality>().HasOne(s => s.Employee).WithMany().HasForeignKey(s => s.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<CdnEmployeeSpeciality>().HasOne(s => s.Speciality).WithMany().HasForeignKey(s => s.SpecialityId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdEmployeeHealthCareService>().HasOne(s => s.Employee).WithMany().HasForeignKey(s => s.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdEmployeeHealthCareService>().HasOne(s => s.HealthCareService).WithMany().HasForeignKey(s => s.HealthCareServiceId).OnDelete(DeleteBehavior.Restrict);
+
+        mb.Entity<EhdEmployee>().HasIndex(e => e.OrganizationId);
+        mb.Entity<EhdSpeciality>().HasIndex(e => e.OrganizationId);
+        mb.Entity<EhdHealthCareService>().HasIndex(e => e.OrganizationId);
+        mb.Entity<EhdEmployee>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdSpeciality>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdHealthCareService>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdEmployeeHealthCareService>().HasQueryFilter(e => EhdEmployees.Any(x => x.Id == e.EmployeeId));
+        mb.Entity<CdnEmployeeSpeciality>().HasQueryFilter(s => Employees.Any(e => e.Id == s.EmployeeId));
+    }
+
+    private void ApplyMisOrganizations(ModelBuilder mb)
+    {
+        // Таблиця адрес МІС: ключ — ідентифікатор організації МІС, без tenant_id і record_state.
+        mb.Entity<MisOrganizationAddress>(e =>
+        {
+            e.HasKey(a => a.OrganizationId);
+            e.Property(a => a.OrganizationId).HasMaxLength(64);
+            e.Property(a => a.BaseUrl).HasMaxLength(512).IsRequired();
+        });
+        mb.Entity<OrgOrganization>().HasOne(o => o.Parent).WithMany().HasForeignKey(o => o.ParentId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<OrgDepartment>().HasOne(d => d.Parent).WithMany().HasForeignKey(d => d.ParentId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<OrgDepartment>().HasOne(d => d.DepartmentType).WithMany().HasForeignKey(d => d.DepartmentTypeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<OrgDepartment>().HasOne(d => d.Organization).WithMany().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdOrganization>().HasOne(o => o.Owner).WithMany().HasForeignKey(o => o.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdOrganization>().HasOne(o => o.Accreditation).WithMany().HasForeignKey(o => o.AccreditationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdOrganization>().HasOne(o => o.Organization).WithMany().HasForeignKey(o => o.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdDivision>().HasOne(d => d.Department).WithMany().HasForeignKey(d => d.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdDivision>().HasOne(d => d.Organization).WithMany().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdPerson>().HasOne(p => p.Organization).WithMany().HasForeignKey(p => p.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdAddress>().HasOne(a => a.Organization).WithMany().HasForeignKey(a => a.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdPhone>().HasOne(p => p.Organization).WithMany().HasForeignKey(p => p.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdDocument>().HasOne(d => d.Organization).WithMany().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdAccreditation>().HasOne(a => a.Organization).WithMany().HasForeignKey(a => a.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdLicense>().HasOne(l => l.Organization).WithMany().HasForeignKey(l => l.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdArchive>().HasOne(a => a.Organization).WithMany().HasForeignKey(a => a.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<OrgEmployee>().HasIndex(e => e.OrganizationId);
+
+        foreach (var entity in new[]
+        {
+            typeof(OrgDepartment), typeof(EhdOrganization), typeof(EhdDivision), typeof(EhdPerson),
+            typeof(EhdAddress), typeof(EhdPhone), typeof(EhdDocument), typeof(EhdAccreditation), typeof(EhdLicense), typeof(EhdArchive)
+        })
+        {
+            mb.Entity(entity).HasIndex(nameof(IOrganizationScoped.OrganizationId));
+        }
+
+        mb.Entity<OrgDepartment>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdOrganization>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdDivision>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdPerson>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdAddress>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdPhone>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdDocument>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdAccreditation>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdLicense>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdArchive>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+    }
+
+    private void StampOrganization()
+    {
+        foreach (var entry in ChangeTracker.Entries<IOrganizationScoped>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified)) continue;
+            var organizationId = CurrentTenantId;
+            if (string.IsNullOrEmpty(entry.Entity.OrganizationId)) entry.Entity.OrganizationId = organizationId;
+            else if (!string.Equals(entry.Entity.OrganizationId, organizationId, StringComparison.OrdinalIgnoreCase))
+                throw new TenantMismatchException(entry.Metadata.GetTableName());
+        }
     }
 
     private static readonly MethodInfo CountInTenantMethod =
@@ -812,6 +919,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             var tenantId = CurrentTenantId;
             if (entry.State == EntityState.Added && string.IsNullOrEmpty(entry.Entity.TenantId)) entry.Entity.TenantId = tenantId;
             else if (entry.Entity.TenantId != tenantId) throw new TenantMismatchException(entry.Metadata.GetTableName());
+            if (entry.Entity is OrgEmployee employee && string.IsNullOrEmpty(employee.OrganizationId))
+                employee.OrganizationId = employee.TenantId;
             if (entry.Entity is LabOrder order && AllowedDepartmentIds is { } allowed && (order.DepartmentId == null || !allowed.Contains(order.DepartmentId)))
                 throw new DepartmentNotAllowedException(order.DepartmentId);
         }

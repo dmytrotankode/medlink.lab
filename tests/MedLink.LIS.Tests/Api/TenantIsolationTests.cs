@@ -130,7 +130,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "PUT api/v1/guide/scenarios/{id}/steps", "PUT api/v1/guide/scenarios/{id}/variables", "POST api/v1/guide/scenarios/{id}/publish", "POST api/v1/guide/scenarios/{id}/unpublish",
         "GET api/v1/guide/scenarios/{id}/export", "POST api/v1/guide/apps/{appCode}/import", "GET api/v1/guide/apps/{appCode}/sets", "POST api/v1/guide/sets", "PUT api/v1/guide/sets/{id}",
         "DELETE api/v1/guide/sets/{id}", "PUT api/v1/guide/sets/{id}/items", "GET api/v1/guide/apps/{appCode}/anchors", "PUT api/v1/guide/anchors/{id}", "GET api/v1/guide/apps/{appCode}/anchors/health",
-        "POST api/v1/guide/anchor-reports/{id}/accept", "POST api/v1/guide/media"
+        "POST api/v1/guide/anchor-reports/{id}/accept", "POST api/v1/guide/media",
+        "GET api/global-admin/organizations", "POST api/global-admin/organizations",
+        "GET api/global-admin/organizations/{id}/package", "DELETE api/global-admin/organizations/{id}",
+        "PUT api/global-admin/organizations/{id}/mis",
+        "GET api/global-admin/organizations/{id}/employees", "POST api/global-admin/organizations/{id}/employees"
     };
 
     private static readonly HashSet<string> PublicTokenEndpoints = new()
@@ -247,7 +251,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["guide/sets/{id}"] = "SELECT id::text FROM guide.gd_set WHERE tenant_id = @a AND code = 'iso-guide.set'",
         ["guide/anchors/{id}"] = "SELECT id::text FROM guide.gd_anchor WHERE tenant_id = @a AND code = 'iso-guide.anchor'",
         ["guide/anchor-reports/{id}"] = "SELECT id::text FROM guide.gd_anchor_report WHERE tenant_id = @a",
-        ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active"
+        ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active",
+        ["organizations/{id}"] = "SELECT id::text FROM tn_tenant WHERE id = @a"
     };
 
     private static readonly Dictionary<string, string> FixedParameters = new() { ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide",["presentations/{code}/{kind}"] = "video" };
@@ -643,6 +648,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             var a = await SendAsync(client, call.Method, call.UrlA);
             var leaked = markers.Where(m => !call.Sent.Contains(m) && a.Body.Contains(m, StringComparison.Ordinal)).Take(3).ToList();
             if (leaked.Count > 0) failures.Add($"{call.Endpoint}: response contains tenant A data ({string.Join(", ", leaked)})");
+            if (call.Endpoint.Contains("api/global-admin/"))
+            {
+                if (a.Status != HttpStatusCode.Forbidden) failures.Add($"{call.Endpoint}: {(int)a.Status} instead of 403 for a profile that is not the global admin");
+                continue;
+            }
             if ((int)a.Status >= 500) failures.Add($"{call.Endpoint}: {(int)a.Status} {a.Body[..Math.Min(300, a.Body.Length)]}");
             if (!call.HasObject || PublicTokenEndpoints.Contains(call.Endpoint)) continue;
             var random = await SendAsync(client, call.Method, call.UrlRandom);

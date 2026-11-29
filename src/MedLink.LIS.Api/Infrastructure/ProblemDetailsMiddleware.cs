@@ -39,8 +39,9 @@ public sealed class ProblemDetailsMiddleware
         }
         catch (DbUpdateException ex)
         {
+            // Технічний DETAIL лишається лише в журналі: адміністратор бачить українське повідомлення.
             _logger.LogWarning(ex, "Помилка збереження у БД");
-            await WriteAsync(context, 409, "Помилка збереження", "Порушення цілісності даних: " + (ex.InnerException?.Message ?? ex.Message), null);
+            await WriteAsync(context, 409, "Помилка збереження", SaveFailedDetail, null);
         }
         catch (Exception ex)
         {
@@ -53,6 +54,7 @@ public sealed class ProblemDetailsMiddleware
     public const string TenantRequiredCode = "tenant_required";
     public const string NotFoundTitle = "Не знайдено";
     public const string NotFoundDetail = "Об'єкт не знайдено";
+    public const string SaveFailedDetail = "Не вдалося зберегти дані. Перевірте введені значення або зверніться до адміністратора.";
 
     private static T? Find<T>(Exception? ex) where T : Exception
     {

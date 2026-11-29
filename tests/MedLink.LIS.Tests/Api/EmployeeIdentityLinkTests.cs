@@ -24,6 +24,12 @@ public sealed class ScriptedIdentityDirectory : IIdentityAccountDirectory
         if (Handle != null) return Task.FromResult(Handle(draft));
         return Task.FromResult(new IdentityAccountLink(PickedUserId, true, "picked@example.test", "+380509998877", "Петренко", "Петро", "Петрович"));
     }
+
+    /// <summary>Логін наявного облікового запису; за замовчуванням — останній створений у тесті.</summary>
+    public string? ExistingLogin { get; set; } = "owner.existing";
+
+    public Task<string?> LoginOfAsync(string userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<string?>(ExistingLogin);
 }
 
 public sealed class EmployeeIdentityFactory : LisApiFactory

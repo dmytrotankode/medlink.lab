@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-11-25. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-11-29. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -18,9 +18,12 @@ BEGIN;
 -- [MedLink] ehe_service_catalog_service: id, caption, code, created_by, created_on, ehealth_id, inserted_at_in_ehealth, is_active, is_composition, medical_referral_category_id, modified_by, modified_on, name, record_state, request_allowed
 -- [MedLink] mis_diagnostic_report: id, caption, comment, created_by, created_on, description, diagnostic_report_category_id, division_id, document_type_id, effective_date_time_end, effective_date_time_start, ehealth_id, ehealth_incoming_medical_referral_id, ehealth_service_catalog_service_id, is_performer_string, is_primary_source, issued_at, legal_entity_id, modified_by, modified_on, patient_card_id, performer_id, performer_string, record_state, recorded_by_id, reg_date, reg_number, status, tenant_id
 -- [MedLink] mis_patient_insurance: id, created_by, created_on, is_active, modified_by, modified_on, note, patient_card_id, payer_id, policy_number, record_state, tenant_id, valid_from, valid_to
--- [MedLink] org_employee: id, caption, created_by, created_on, department_id, department_section_id, has_schedule_with_partner, membership_id, modified_by, modified_on, person_id, position_type_id, record_state, tenant_id, working_start_date
+-- [MedLink] org_department: id, caption, category, code, created_by, created_on, department_type_id, description, full_name, location, modified_by, modified_on, organization_id, parent_id, record_state, zip_code
+-- [MedLink] org_employee: id, caption, created_by, created_on, department_id, department_section_id, has_schedule_with_partner, membership_id, modified_by, modified_on, organization_id, person_id, position_type_id, record_state, tenant_id, working_start_date
+-- [MedLink] org_organization: id, allows_operating_without_ehealth, caption, category, code, created_by, created_on, description, full_name, modified_by, modified_on, parent_id, record_state
 -- [MedLink] org_organization_service: id, caption, duration, price, profile_id, tenant_id
 -- [MedLink] sys_application_row_level_right: id, caption, created_by, created_on, entity_name, hierarchy_field_name, is_active, is_hierarchical, modified_by, modified_on, record_state
+-- [MedLink] sys_application_setting: id, caption, created_by, created_on, is_enabled, modified_by, modified_on, name, record_state, type, type_name, value
 -- [MedLink] sys_field_right: id, access_level, caption, created_by, created_on, field_name, modified_by, modified_on, record_state, right_id
 -- [MedLink] sys_operation_right: id, access_level, caption, created_by, created_on, is_active, modified_by, modified_on, operation_name, record_state
 -- [MedLink] sys_profile: id, caption, created_by, created_on, is_active, modified_by, modified_on, record_state, type_id
@@ -35,6 +38,58 @@ BEGIN;
 -- [MedLink] sys_row_level_security_object: id, created_by, created_on, entity_id, modified_by, modified_on, record_state, row_level_right_id
 -- [MedLink] sys_user_default_value: id, created_by, created_on, entity_name, modified_by, modified_on, record_state, user_id, value_id
 -- [MedLink] sys_user_profile: id, created_by, created_on, modified_by, modified_on, profile_id, record_state, user_id
+
+-- [ЛІС] cdn_employee_speciality (CdnEmployeeSpeciality)
+CREATE TABLE IF NOT EXISTS cdn_employee_speciality (
+    id uuid NOT NULL,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    employee_id uuid NOT NULL,
+    is_main_speciality boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    speciality_id uuid NOT NULL,
+    CONSTRAINT pk_cdn_employee_speciality PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_cdn_employee_speciality_employee_id ON cdn_employee_speciality (employee_id);
+CREATE INDEX IF NOT EXISTS ix_cdn_employee_speciality_speciality_id ON cdn_employee_speciality (speciality_id);
+
+-- [ЛІС] cdn_speciality (CdnSpeciality)
+CREATE TABLE IF NOT EXISTS cdn_speciality (
+    id uuid NOT NULL,
+    caption text,
+    code text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    description text,
+    for_telemedicine boolean NOT NULL,
+    gender integer NOT NULL,
+    maturity integer NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    parent_id uuid,
+    record_state integer NOT NULL DEFAULT 2,
+    CONSTRAINT pk_cdn_speciality PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_cdn_speciality_parent_id ON cdn_speciality (parent_id);
+
+-- [ЛІС] cdn_speciality_ehealth_evomis_map (CdnSpecialityEhealthEvomisMap)
+CREATE TABLE IF NOT EXISTS cdn_speciality_ehealth_evomis_map (
+    id uuid NOT NULL,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    ehealth_speciality_id uuid NOT NULL,
+    evo_speciality_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    CONSTRAINT pk_cdn_speciality_ehealth_evomis_map PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_cdn_speciality_ehealth_evomis_map_ehealth_speciality_id ON cdn_speciality_ehealth_evomis_map (ehealth_speciality_id);
+CREATE INDEX IF NOT EXISTS ix_cdn_speciality_ehealth_evomis_map_evo_speciality_id ON cdn_speciality_ehealth_evomis_map (evo_speciality_id);
 
 -- [ЛІС] dct_icdo (LabIcdo)
 CREATE TABLE IF NOT EXISTS dct_icdo (
@@ -52,6 +107,341 @@ CREATE TABLE IF NOT EXISTS dct_icdo (
     CONSTRAINT pk_dct_icdo PRIMARY KEY (id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_dct_icdo_tenant_id_axis_code ON dct_icdo (tenant_id, axis, code);
+
+-- [ЛІС] ehd_accreditation (EhdAccreditation)
+CREATE TABLE IF NOT EXISTS ehd_accreditation (
+    id uuid NOT NULL,
+    caption text,
+    category_code text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    expiry_date timestamp without time zone,
+    issued_date timestamp without time zone,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_date timestamp without time zone,
+    order_no text,
+    organization_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    CONSTRAINT pk_ehd_accreditation PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_accreditation_organization_id ON ehd_accreditation (organization_id);
+
+-- [ЛІС] ehd_address (EhdAddress)
+CREATE TABLE IF NOT EXISTS ehd_address (
+    id uuid NOT NULL,
+    apartment text,
+    area text,
+    area_id text,
+    building text,
+    caption text,
+    country_code text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    entity_id varchar(64),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    organization_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    region text,
+    region_id text,
+    settlement text,
+    settlement_id text,
+    settlement_type_code text,
+    street text,
+    street_id text,
+    street_type_code text,
+    type_code text,
+    zip text,
+    CONSTRAINT pk_ehd_address PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_address_organization_id ON ehd_address (organization_id);
+
+-- [ЛІС] ehd_archive (EhdArchive)
+CREATE TABLE IF NOT EXISTS ehd_archive (
+    id uuid NOT NULL,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    date timestamp without time zone,
+    entity_id varchar(64),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    organization_id uuid NOT NULL,
+    place text,
+    record_state integer NOT NULL DEFAULT 2,
+    CONSTRAINT pk_ehd_archive PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_archive_organization_id ON ehd_archive (organization_id);
+
+-- [ЛІС] ehd_dictionary (EhdDictionary)
+CREATE TABLE IF NOT EXISTS ehd_dictionary (
+    id uuid NOT NULL,
+    caption text,
+    code text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    hidden boolean NOT NULL,
+    is_active boolean NOT NULL,
+    is_own boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name text,
+    record_state integer NOT NULL DEFAULT 2,
+    value text,
+    CONSTRAINT pk_ehd_dictionary PRIMARY KEY (id)
+);
+
+-- [ЛІС] ehd_division (EhdDivision)
+CREATE TABLE IF NOT EXISTS ehd_division (
+    id uuid NOT NULL,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    department_id uuid NOT NULL,
+    discriminator text,
+    ehealth_id uuid,
+    email text,
+    external_id text,
+    is_fully_synced boolean NOT NULL,
+    is_synced_with_ehealth boolean NOT NULL,
+    legal_entity_id uuid,
+    location_latitude numeric(18,2) NOT NULL,
+    location_longitude numeric(18,2) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name text,
+    organization_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    status integer NOT NULL,
+    type_code text,
+    CONSTRAINT pk_ehd_division PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_division_department_id ON ehd_division (department_id);
+CREATE INDEX IF NOT EXISTS ix_ehd_division_organization_id ON ehd_division (organization_id);
+
+-- [ЛІС] ehd_document (EhdDocument)
+CREATE TABLE IF NOT EXISTS ehd_document (
+    id uuid NOT NULL,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    entity_id varchar(64),
+    issued_at timestamp without time zone,
+    issued_by text,
+    issuing_country varchar(2),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    number text,
+    organization_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    type_code text,
+    CONSTRAINT pk_ehd_document PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_document_organization_id ON ehd_document (organization_id);
+
+-- [ЛІС] ehd_employee (EhdEmployee)
+CREATE TABLE IF NOT EXISTS ehd_employee (
+    id uuid NOT NULL,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    division_id uuid,
+    ehealth_id uuid,
+    ehealth_party_id uuid,
+    ehealth_request_id uuid,
+    ehealth_updated_at timestamp without time zone,
+    employee_id uuid NOT NULL,
+    employee_type_code text,
+    end_date timestamp without time zone,
+    is_fully_synced boolean NOT NULL,
+    is_synced_with_ehealth boolean NOT NULL,
+    legal_entity_id uuid,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    organization_id uuid NOT NULL,
+    party_id uuid NOT NULL,
+    position_code text,
+    record_state integer NOT NULL DEFAULT 2,
+    request_status integer NOT NULL,
+    start_date timestamp without time zone,
+    status integer NOT NULL,
+    CONSTRAINT pk_ehd_employee PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_employee_employee_id ON ehd_employee (employee_id);
+CREATE INDEX IF NOT EXISTS ix_ehd_employee_organization_id ON ehd_employee (organization_id);
+
+-- [ЛІС] ehd_employee_health_care_service (EhdEmployeeHealthCareService)
+CREATE TABLE IF NOT EXISTS ehd_employee_health_care_service (
+    id uuid NOT NULL,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    ehealth_id uuid,
+    employee_id uuid NOT NULL,
+    end_date timestamp without time zone,
+    health_care_service_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    record_state integer NOT NULL DEFAULT 2,
+    start_date timestamp without time zone,
+    status_id uuid NOT NULL,
+    CONSTRAINT pk_ehd_employee_health_care_service PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_employee_health_care_service_employee_id ON ehd_employee_health_care_service (employee_id);
+CREATE INDEX IF NOT EXISTS ix_ehd_employee_health_care_service_health_care_service_id ON ehd_employee_health_care_service (health_care_service_id);
+
+-- [ЛІС] ehd_health_care_service (EhdHealthCareService)
+CREATE TABLE IF NOT EXISTS ehd_health_care_service (
+    id uuid NOT NULL,
+    caption text,
+    category_code text,
+    comment text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    ehealth_id uuid,
+    is_active boolean NOT NULL,
+    is_synced_with_ehealth boolean NOT NULL,
+    license_id uuid,
+    licensed_status text,
+    licensed_unit_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    organization_id uuid NOT NULL,
+    providing_condition_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    speciality_type_id uuid NOT NULL,
+    status integer NOT NULL,
+    type_code text,
+    CONSTRAINT pk_ehd_health_care_service PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_health_care_service_organization_id ON ehd_health_care_service (organization_id);
+
+-- [ЛІС] ehd_license (EhdLicense)
+CREATE TABLE IF NOT EXISTS ehd_license (
+    id uuid NOT NULL,
+    active_from_date timestamp without time zone,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    entity_id varchar(64),
+    expiry_date timestamp without time zone,
+    is_primary boolean NOT NULL,
+    issued_by text,
+    issued_date timestamp without time zone,
+    license_number text,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_no text,
+    organization_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    type_code text,
+    what_licensed text,
+    CONSTRAINT pk_ehd_license PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_license_organization_id ON ehd_license (organization_id);
+
+-- [ЛІС] ehd_organization (EhdOrganization)
+CREATE TABLE IF NOT EXISTS ehd_organization (
+    id uuid NOT NULL,
+    accreditation_id uuid,
+    beneficiary text,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    edrpou text,
+    ehealth_id uuid,
+    email text,
+    employee_request_id uuid,
+    is_updated_data_in_ehealth boolean NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    no_tax_id boolean NOT NULL,
+    organization_id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    public_offer_consent boolean NOT NULL,
+    public_offer_consent_text text,
+    receiver_funds_code text,
+    record_state integer NOT NULL DEFAULT 2,
+    security_client_id uuid,
+    security_redirect_uri text,
+    status integer NOT NULL,
+    type_code text,
+    website text,
+    CONSTRAINT pk_ehd_organization PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_organization_accreditation_id ON ehd_organization (accreditation_id);
+CREATE INDEX IF NOT EXISTS ix_ehd_organization_organization_id ON ehd_organization (organization_id);
+CREATE INDEX IF NOT EXISTS ix_ehd_organization_owner_id ON ehd_organization (owner_id);
+
+-- [ЛІС] ehd_person (EhdPerson)
+CREATE TABLE IF NOT EXISTS ehd_person (
+    id uuid NOT NULL,
+    birth_date timestamp without time zone,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    discriminator text,
+    ehealth_id uuid,
+    email varchar(129),
+    email_verified boolean NOT NULL,
+    entity_id varchar(64),
+    first_name varchar(100),
+    gender_code varchar(10),
+    last_name varchar(100),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    no_tax_id boolean,
+    organization_id uuid NOT NULL,
+    person_request_status integer NOT NULL,
+    position_code varchar(50),
+    record_state integer NOT NULL DEFAULT 2,
+    second_name varchar(100),
+    tax_id varchar(10),
+    CONSTRAINT pk_ehd_person PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_person_organization_id ON ehd_person (organization_id);
+
+-- [ЛІС] ehd_phone (EhdPhone)
+CREATE TABLE IF NOT EXISTS ehd_phone (
+    id uuid NOT NULL,
+    caption text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    entity_id varchar(64) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    number varchar(20),
+    organization_id uuid NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    type_code varchar(20),
+    CONSTRAINT pk_ehd_phone PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_phone_organization_id ON ehd_phone (organization_id);
+
+-- [ЛІС] ehd_speciality (EhdSpeciality)
+CREATE TABLE IF NOT EXISTS ehd_speciality (
+    id uuid NOT NULL,
+    attestation_date timestamp without time zone,
+    attestation_name text,
+    caption text,
+    certificate_number text,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    entity_id uuid,
+    level_code text,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    organization_id uuid NOT NULL,
+    qualification_type_code text,
+    record_state integer NOT NULL DEFAULT 2,
+    speciality_code text,
+    speciality_officio boolean NOT NULL,
+    valid_to_date timestamp without time zone,
+    CONSTRAINT pk_ehd_speciality PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_ehd_speciality_entity_id ON ehd_speciality (entity_id);
+CREATE INDEX IF NOT EXISTS ix_ehd_speciality_organization_id ON ehd_speciality (organization_id);
 
 -- [ЛІС] id_membership (IdMembership)
 CREATE TABLE IF NOT EXISTS id_membership (
@@ -3710,6 +4100,15 @@ CREATE TABLE IF NOT EXISTS lab_worklist_batch (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_worklist_batch_tenant_id ON lab_worklist_batch (tenant_id);
 
+-- [MedLink-new] mis_organization_address (MisOrganizationAddress)
+CREATE TABLE IF NOT EXISTS mis_organization_address (
+    mis_organization_id varchar(64) NOT NULL,
+    base_url varchar(512) NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    modified_on timestamp without time zone,
+    CONSTRAINT pk_mis_organization_address PRIMARY KEY (mis_organization_id)
+);
+
 -- [ЛІС] ord_order_identifier (OrdOrderIdentifier)
 CREATE TABLE IF NOT EXISTS ord_order_identifier (
     id uuid NOT NULL,
@@ -3880,6 +4279,27 @@ CREATE TABLE IF NOT EXISTS tn_tenant (
 );
 
 -- ----------------------------------------------------------------------------- зовнішні ключі
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_cdn_employee_speciality_employee_id') THEN ALTER TABLE cdn_employee_speciality ADD CONSTRAINT fk_cdn_employee_speciality_employee_id FOREIGN KEY (employee_id) REFERENCES org_employee (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_cdn_employee_speciality_speciality_id') THEN ALTER TABLE cdn_employee_speciality ADD CONSTRAINT fk_cdn_employee_speciality_speciality_id FOREIGN KEY (speciality_id) REFERENCES cdn_speciality (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_cdn_speciality_parent_id') THEN ALTER TABLE cdn_speciality ADD CONSTRAINT fk_cdn_speciality_parent_id FOREIGN KEY (parent_id) REFERENCES cdn_speciality (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_cdn_speciality_ehealth_evomis_map_ehealth_speciality_id') THEN ALTER TABLE cdn_speciality_ehealth_evomis_map ADD CONSTRAINT fk_cdn_speciality_ehealth_evomis_map_ehealth_speciality_id FOREIGN KEY (ehealth_speciality_id) REFERENCES ehd_dictionary (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_cdn_speciality_ehealth_evomis_map_evo_speciality_id') THEN ALTER TABLE cdn_speciality_ehealth_evomis_map ADD CONSTRAINT fk_cdn_speciality_ehealth_evomis_map_evo_speciality_id FOREIGN KEY (evo_speciality_id) REFERENCES cdn_speciality (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_accreditation_organization_id') THEN ALTER TABLE ehd_accreditation ADD CONSTRAINT fk_ehd_accreditation_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_address_organization_id') THEN ALTER TABLE ehd_address ADD CONSTRAINT fk_ehd_address_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_archive_organization_id') THEN ALTER TABLE ehd_archive ADD CONSTRAINT fk_ehd_archive_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_division_department_id') THEN ALTER TABLE ehd_division ADD CONSTRAINT fk_ehd_division_department_id FOREIGN KEY (department_id) REFERENCES org_department (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_division_organization_id') THEN ALTER TABLE ehd_division ADD CONSTRAINT fk_ehd_division_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_document_organization_id') THEN ALTER TABLE ehd_document ADD CONSTRAINT fk_ehd_document_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_employee_employee_id') THEN ALTER TABLE ehd_employee ADD CONSTRAINT fk_ehd_employee_employee_id FOREIGN KEY (employee_id) REFERENCES org_employee (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_employee_health_care_service_employee_id') THEN ALTER TABLE ehd_employee_health_care_service ADD CONSTRAINT fk_ehd_employee_health_care_service_employee_id FOREIGN KEY (employee_id) REFERENCES ehd_employee (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_employee_health_care_service_health_care_service_id') THEN ALTER TABLE ehd_employee_health_care_service ADD CONSTRAINT fk_ehd_employee_health_care_service_health_care_service_id FOREIGN KEY (health_care_service_id) REFERENCES ehd_health_care_service (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_license_organization_id') THEN ALTER TABLE ehd_license ADD CONSTRAINT fk_ehd_license_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_organization_accreditation_id') THEN ALTER TABLE ehd_organization ADD CONSTRAINT fk_ehd_organization_accreditation_id FOREIGN KEY (accreditation_id) REFERENCES ehd_accreditation (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_organization_organization_id') THEN ALTER TABLE ehd_organization ADD CONSTRAINT fk_ehd_organization_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_organization_owner_id') THEN ALTER TABLE ehd_organization ADD CONSTRAINT fk_ehd_organization_owner_id FOREIGN KEY (owner_id) REFERENCES ehd_person (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_person_organization_id') THEN ALTER TABLE ehd_person ADD CONSTRAINT fk_ehd_person_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_phone_organization_id') THEN ALTER TABLE ehd_phone ADD CONSTRAINT fk_ehd_phone_organization_id FOREIGN KEY (organization_id) REFERENCES org_organization (id); END IF; END $$; -- → [MedLink]
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ehd_speciality_entity_id') THEN ALTER TABLE ehd_speciality ADD CONSTRAINT fk_ehd_speciality_entity_id FOREIGN KEY (entity_id) REFERENCES ehd_employee (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_tenant_id') THEN ALTER TABLE id_membership ADD CONSTRAINT fk_id_membership_tenant_id FOREIGN KEY (tenant_id) REFERENCES tn_tenant (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_division_division_id') THEN ALTER TABLE id_membership_division ADD CONSTRAINT fk_id_membership_division_division_id FOREIGN KEY (division_id) REFERENCES tn_division (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_id_membership_division_membership_id') THEN ALTER TABLE id_membership_division ADD CONSTRAINT fk_id_membership_division_membership_id FOREIGN KEY (membership_id) REFERENCES id_membership (id) ON DELETE CASCADE; END IF; END $$;

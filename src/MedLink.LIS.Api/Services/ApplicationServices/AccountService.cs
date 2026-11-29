@@ -10,6 +10,7 @@ using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Dto.Administration;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Api.Services.Ehealth;
 using MedLink.LIS.Api.Dto.Ehealth.ehd.NotMappedDto;
 using Microsoft.EntityFrameworkCore;
 using CoreRecordState = Core.Base.Data.RecordState;
@@ -31,12 +32,18 @@ public sealed class AccountService
     private readonly LisDbContext _db;
     private readonly IUserInfoService _userService;
     private readonly ILogger<AccountService> _logger;
+    private readonly LaboratoryEhealthProfileResolver _ehealthProfiles;
+    private readonly IEhealthGateway _ehealth;
+    private readonly EhealthProfileMemory _ehealthMemory;
 
-    public AccountService(LisDbContext db, IUserInfoService userService, ILogger<AccountService> logger)
+    public AccountService(LisDbContext db, IUserInfoService userService, ILogger<AccountService> logger, LaboratoryEhealthProfileResolver ehealthProfiles, IEhealthGateway ehealth, EhealthProfileMemory ehealthMemory)
     {
         _db = db;
         _userService = userService;
         _logger = logger;
+        _ehealthProfiles = ehealthProfiles;
+        _ehealth = ehealth;
+        _ehealthMemory = ehealthMemory;
     }
 
     public BaseUserInfo? CurrentUser => _userService.GetCurrentUserInfo();
@@ -66,8 +73,61 @@ public sealed class AccountService
 
         _userService.UpdateCurrentUserInfo(userProfileData.PersonId, userId, profileId);
 
-        return new { userProfileData, ehealthInfo = new EhealthInfoDto(), isAuthInEhealth = false };
+        var previous = _ehealthMemory.Get(user.Id);
+        var emailChanged = previous != null && !string.Equals(email ?? "", previous.Email ?? "", StringComparison.Ordinal);
+        var organizationKey = userProfileData.OrganizationId is { } organizationId && organizationId != Guid.Empty ? organizationId.ToString() : null;
+        LaboratoryEhealthProfile resolved;
+        var isAuthInEhealth = false;
+        if (organizationKey != null)
+        {
+            (resolved, isAuthInEhealth) = await _db.RunAsTenantAsync(organizationKey, async () =>
+            {
+                var profile = await _ehealthProfiles.ResolveAsync(userProfileData.UserId.ToString(), userProfileData.ProfileId, userProfileData.TypeId);
+                if (!profile.EhealthOrganizationId.HasValue) return (profile, false);
+                try
+                {
+                    if (emailChanged) await _ehealth.LogoutAsync();
+                    return (profile, await _ehealth.HasAccessTokenAsync());
+                }
+                catch (EhealthException)
+                {
+                    return (profile, false);
+                }
+            });
+        }
+        else resolved = await _ehealthProfiles.ResolveAsync(userProfileData.UserId.ToString(), userProfileData.ProfileId, userProfileData.TypeId);
+        ApplyEhealthProfile(userProfileData, resolved);
+        var ehealthInfo = ToEhealthInfo(userProfileData, resolved, string.IsNullOrEmpty(email) ? userProfileData.Email : email);
+        _ehealthMemory.Set(user.Id, ehealthInfo);
+        return new { userProfileData, ehealthInfo, isAuthInEhealth, isGlobalAdmin = user.IsInGlobalAdminRole() };
     }
+
+    private static void ApplyEhealthProfile(UserProfileLoginDto login, LaboratoryEhealthProfile profile)
+    {
+        login.RoleName = profile.RoleName;
+        login.EhealthEmployeeId = profile.EhealthEmployeeId;
+        login.EhealthSpecialityId = profile.EhealthSpecialityId;
+        login.EhealthSpecialityCode = profile.SpecialityCode;
+        login.EhealthOrganizationId = profile.EhealthOrganizationId;
+        login.EhealthOrganizationTypeCode = profile.OwnerType ?? "";
+        login.EhealthEmployeeStatus = profile.EmployeeStatus;
+    }
+
+    private static EhealthInfoDto ToEhealthInfo(UserProfileLoginDto login, LaboratoryEhealthProfile profile, string? email) => new()
+    {
+        RoleName = profile.RoleName,
+        TypeCode = profile.TypeCode,
+        EhealthEmployeeId = profile.EhealthEmployeeId,
+        EhealthSpecialityId = profile.EhealthSpecialityId,
+        SpecialityCode = profile.SpecialityCode,
+        EhealthOrganizationId = profile.EhealthOrganizationId,
+        OrganizationEhealthId = profile.EhealthOrganizationId,
+        OrganizationId = login.OrganizationId,
+        TypeId = login.TypeId,
+        Email = email,
+        EmployeeStatus = profile.EmployeeStatus,
+        EhealthEmployeeCaption = login.EhealthEmployeeCaption
+    };
 
     public async Task<List<UserProfileSelectLoginDto>> GetUserDataAsync(bool onePerEmployee = false)
     {
@@ -138,7 +198,7 @@ public sealed class AccountService
         if (user.ProfileId == Guid.Empty || user.UserId == Guid.Empty)
         {
             _logger.LogWarning("Security profile is not set to current user, try relogin. User id at identity server: {IdentityUserId}", user.Id);
-            return new UserFullProfileDto();
+            return new UserFullProfileDto { IsGlobalAdmin = user.IsInGlobalAdminRole() };
         }
         if (_db.Tenant.TenantId == null) return null;
 
@@ -167,6 +227,7 @@ public sealed class AccountService
             ProfileId = profile?.Id ?? Guid.Empty,
             ProfileCaption = profile?.Caption ?? "",
             UserId = person?.UserId ?? "",
+            IsGlobalAdmin = user.IsInGlobalAdminRole(),
             SubscribedToNotifications = person?.SubscribedToNotifications ?? false,
             PersonId = ParseGuid(person?.Id) ?? Guid.Empty,
             Rights = (user as UserInfo)?.Rights
