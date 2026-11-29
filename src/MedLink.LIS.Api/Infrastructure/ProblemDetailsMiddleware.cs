@@ -1,5 +1,5 @@
-// Глобальна обробка винятків у форматі RFC 7807
 using System.Text.Json;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,14 +9,18 @@ namespace MedLink.LIS.Api.Infrastructure;
 
 public sealed class ProblemDetailsMiddleware
 {
+    public const string IncludeStackTraceKey = "ErrorHandling:IncludeStackTraceInResponse";
+
     private readonly RequestDelegate _next;
     private readonly ILogger<ProblemDetailsMiddleware> _logger;
+    private readonly bool _includeStackTrace;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
-    public ProblemDetailsMiddleware(RequestDelegate next, ILogger<ProblemDetailsMiddleware> logger)
+    public ProblemDetailsMiddleware(RequestDelegate next, ILogger<ProblemDetailsMiddleware> logger, IConfiguration configuration)
     {
         _next = next;
         _logger = logger;
+        _includeStackTrace = configuration.GetValue(IncludeStackTraceKey, defaultValue: true);
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -31,7 +35,7 @@ public sealed class ProblemDetailsMiddleware
         }
         catch (Exception ex) when (Find<TenantNotSetException>(ex) != null || Find<PostgresException>(ex)?.SqlState == PostgresErrorCodes.UndefinedObject)
         {
-            await WriteAsync(context, 400, TenantRequiredTitle, new TenantNotSetException().Message, null, TenantRequiredCode);
+            await WriteAsync(context, 400, TenantRequiredTitle, ApiText.Errors.TenantRequiredDetail, null, TenantRequiredCode);
         }
         catch (Exception ex) when (Find<TenantMismatchException>(ex) != null || Find<DepartmentNotAllowedException>(ex) != null || IsRowLevelSecurityViolation(ex))
         {
@@ -39,20 +43,21 @@ public sealed class ProblemDetailsMiddleware
         }
         catch (DbUpdateException ex)
         {
-            _logger.LogWarning(ex, "Помилка збереження у БД");
-            await WriteAsync(context, 409, "Помилка збереження", "Порушення цілісності даних: " + (ex.InnerException?.Message ?? ex.Message), null);
+            _logger.LogWarning(ex, "Database save failed");
+            await WriteAsync(context, 409, ApiText.Errors.SaveFailedTitle, SaveFailedDetail, null);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Необроблена помилка {Path}", context.Request.Path);
-            await WriteAsync(context, 500, "Внутрішня помилка сервера", ex.Message, null);
+            _logger.LogError(ex, "Unhandled error on {Path}", context.Request.Path);
+            await WriteAsync(context, 500, ApiText.Errors.InternalTitle, ApiText.Errors.InternalDetail, null, null, ex);
         }
     }
 
-    public const string TenantRequiredTitle = "Організацію не визначено";
+    public static string TenantRequiredTitle => ApiText.Errors.TenantRequiredTitle;
     public const string TenantRequiredCode = "tenant_required";
-    public const string NotFoundTitle = "Не знайдено";
-    public const string NotFoundDetail = "Об'єкт не знайдено";
+    public static string NotFoundTitle => ApiText.Errors.NotFoundTitle;
+    public static string NotFoundDetail => ApiText.Errors.NotFoundDetail;
+    public static string SaveFailedDetail => ApiText.Errors.SaveFailedDetail;
 
     private static T? Find<T>(Exception? ex) where T : Exception
     {
@@ -63,7 +68,7 @@ public sealed class ProblemDetailsMiddleware
 
     private static bool IsRowLevelSecurityViolation(Exception ex) => Find<PostgresException>(ex)?.SqlState == PostgresErrorCodes.InsufficientPrivilege;
 
-    private static async Task WriteAsync(HttpContext ctx, int status, string title, string detail, IDictionary<string, string[]>? errors, string? code = null)
+    private async Task WriteAsync(HttpContext ctx, int status, string title, string detail, IDictionary<string, string[]>? errors, string? code = null, Exception? exception = null)
     {
         if (ctx.Response.HasStarted) return;
         ctx.Response.Clear();
@@ -95,6 +100,11 @@ public sealed class ProblemDetailsMiddleware
         }
         if (errors != null) pd.Extensions["errors"] = errors;
         pd.Extensions["traceId"] = ctx.TraceIdentifier;
+        if (exception != null && _includeStackTrace)
+        {
+            pd.Extensions["exception"] = exception.GetType().FullName;
+            pd.Extensions["stackTrace"] = exception.ToString();
+        }
         await ctx.Response.WriteAsync(JsonSerializer.Serialize(pd, JsonOptions));
     }
 }

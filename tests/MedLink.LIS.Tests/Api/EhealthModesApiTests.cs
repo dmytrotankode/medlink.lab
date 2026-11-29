@@ -70,7 +70,7 @@ public class EhealthModesApiTests
         var lookup = await Json(await _f.As(DemoDataSeeder.Registrar).GetAsync($"/api/v1/lab/referrals/ehealth/lookup?number={numberA}&patientId={Patient}"));
         Assert.True(lookup["canUse"]!.GetValue<bool>());
         Assert.Equal(refId, mock.For(_f.TenantId).ServiceRequests[refId].Id);
-        Assert.Contains($"GET /patients/service_requests | {EhealthClient.SimulatedLegalEntityId(_f.TenantId)} | {DemoDataSeeder.Registrar}", mock.Identities);
+        Assert.Contains($"GET /patients/service_requests | {EhealthClient.SimulatedLegalEntityId(_f.TenantId)} | {LisApiFactory.IdentityFor(DemoDataSeeder.Registrar)}", mock.Identities);
 
         var tenantB = await _f.CreateTenantAsync();
         var numberB = "T26B-" + Guid.NewGuid().ToString("N")[..8];

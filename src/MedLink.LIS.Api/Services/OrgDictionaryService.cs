@@ -343,6 +343,35 @@ public sealed class OrgDictionaryService
         return new { id = entityId, deleted = true };
     }
 
+    public async Task ApplyLaboratoryRoleAsync(OrgEmployee employee, CmnPerson person, string labRole)
+    {
+        if (string.IsNullOrWhiteSpace(labRole) || !LabRoles.All.Contains(labRole))
+            throw ValidationException.Field("labRole", string.IsNullOrWhiteSpace(labRole)
+                ? "Роль лабораторії є обов'язковою"
+                : $"Роль має бути однією з: {string.Join(", ", LabRoles.All)}");
+        var roles = LabRoles.Ordered(new[] { labRole });
+        employee.PositionTypeIds = new List<string> { await _db.EnumRecordIdAsync("OrgPositionType", PositionTypeCodeFor(labRole)) };
+        if (employee.LabSettings == null)
+            employee.LabSettings = new LabEmployeeSettings { EmployeeId = employee.Id, TenantId = employee.TenantId, LabRoles = roles, IsActive = true };
+        else
+        {
+            employee.LabSettings.TenantId = employee.TenantId;
+            employee.LabSettings.LabRoles = roles;
+            employee.LabSettings.IsActive = true;
+        }
+        await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, employee.Id, roles);
+        var membershipRoleIds = await MembershipRoleIdsAsync(roles);
+        if (employee.Membership == null)
+            employee.Membership = new IdMembership { Id = employee.Id, TenantId = employee.TenantId, UserId = person.Id, RoleIds = membershipRoleIds, IsActive = true };
+        else
+        {
+            employee.Membership.TenantId = employee.TenantId;
+            employee.Membership.UserId = person.Id;
+            employee.Membership.RoleIds = membershipRoleIds;
+            employee.Membership.IsActive = true;
+        }
+    }
+
     /// <summary>Накладає присутні в тілі запиту поля на поточний вигляд.</summary>
     private static T Merge<T>(T current, JsonElement body)
     {

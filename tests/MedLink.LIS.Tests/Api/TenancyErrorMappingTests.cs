@@ -5,11 +5,13 @@ using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Services;
 using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
@@ -25,10 +27,16 @@ public class TenancyErrorMappingTests : IClassFixture<LisApiFactory>
     {
         var context = new DefaultHttpContext();
         context.Response.Body = new MemoryStream();
-        await new ProblemDetailsMiddleware(_ => throw exception, NullLogger<ProblemDetailsMiddleware>.Instance).InvokeAsync(context);
+        await new ProblemDetailsMiddleware(_ => throw exception, NullLogger<ProblemDetailsMiddleware>.Instance, HiddenStackTraceConfiguration()).InvokeAsync(context);
         context.Response.Body.Position = 0;
         return (context.Response.StatusCode, JsonNode.Parse(await new StreamReader(context.Response.Body).ReadToEndAsync())!);
     }
+
+    private static IConfiguration HiddenStackTraceConfiguration() =>
+        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [ProblemDetailsMiddleware.IncludeStackTraceKey] = "false"
+        }).Build();
 
     public static TheoryData<string> NotFoundExceptions => new() { "mismatch", "department", "rls", "wrapped-mismatch" };
 
@@ -46,8 +54,8 @@ public class TenancyErrorMappingTests : IClassFixture<LisApiFactory>
     {
         var (status, body) = await MapAsync(Create(kind));
         Assert.Equal(404, status);
-        Assert.Equal(ProblemDetailsMiddleware.NotFoundTitle, body["title"]!.GetValue<string>());
-        Assert.Equal(ProblemDetailsMiddleware.NotFoundDetail, body["detail"]!.GetValue<string>());
+        Assert.Equal(ApiText.Errors.NotFoundTitle, body["title"]!.GetValue<string>());
+        Assert.Equal(ApiText.Errors.NotFoundDetail, body["detail"]!.GetValue<string>());
         Assert.DoesNotContain("lab_order", body.ToJsonString());
         Assert.DoesNotContain("0d000000", body.ToJsonString());
     }

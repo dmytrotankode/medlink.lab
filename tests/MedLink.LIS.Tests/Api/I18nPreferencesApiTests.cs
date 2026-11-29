@@ -146,6 +146,34 @@ public class I18nPreferencesApiTests
     private static Dictionary<string, string> Dict(string lang) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(DictDir(), lang + ".json")))!.AsObject().ToDictionary(kv => kv.Key, kv => (string)kv.Value!);
 
+    /// <summary>Каталог ключів $t (locales/{lang}.json, модель ML-7441).</summary>
+    private static Dictionary<string, string> Keys(string lang) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(DictDir(), "locales", lang + ".json")))!.AsObject().ToDictionary(kv => kv.Key, kv => (string)kv.Value!);
+
+    /// <summary>Усе, що бачить інтерфейс: словник перекладу за текстом і каталог ключів.</summary>
+    private static Dictionary<string, string> AllTexts(string lang)
+    {
+        var all = Dict(lang);
+        foreach (var (k, v) in Keys(lang)) all[k] = v;
+        return all;
+    }
+
+    [Fact, Trait("TZ", "FR-TND-011")]
+    public void Key_catalogs_have_identical_keys_and_placeholders()
+    {
+        var uk = Keys("uk"); var en = Keys("en");
+        Assert.Empty(uk.Keys.Except(en.Keys));
+        Assert.Empty(en.Keys.Except(uk.Keys));
+        foreach (var (k, u) in uk)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(en[k]), $"порожній англійський текст {k}");
+            var ph = new Func<string, string[]>(s => Regex.Matches(s, @"\{\w+\}").Select(m => m.Value).OrderBy(x => x).ToArray());
+            Assert.Equal(ph(u), ph(en[k]));
+        }
+        // ключ живе в одному каталозі: або locales (виклик $t), або словник перекладу за текстом
+        Assert.Empty(uk.Keys.Intersect(Dict("uk").Keys));
+    }
+
     [Fact, Trait("TZ", "FR-TND-011")]
     public void Web_dictionaries_have_identical_keys_and_placeholders()
     {
@@ -167,7 +195,7 @@ public class I18nPreferencesApiTests
     [Fact, Trait("TZ", "FR-TND-011")]
     public void Web_dictionaries_cover_every_menu_item_and_ui_enum()
     {
-        var uk = Dict("uk");
+        var uk = AllTexts("uk");
         var drawer = File.ReadAllText(Path.Combine(DictDir(), "..", "components", "baseElements", "menuDrawer.vue"));
         var labels = Regex.Matches(drawer, @"\{ name: '[\w-]+', label: (?:_tr\()?""?'?([^'""]+?)['""]?\)?, icon:").Select(m => m.Groups[1].Value).ToList();
         Assert.True(labels.Count >= 75, $"знайдено лише {labels.Count} пунктів меню");

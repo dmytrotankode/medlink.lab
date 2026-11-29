@@ -30,6 +30,7 @@ public sealed class EhealthProxyOptions
     public string Role { get; set; } = "DOCTOR";
     public string? AuthPortalUrl { get; set; }
     public string? RedirectUri { get; set; }
+    public string? ReturnBaseUrl { get; set; }
     public bool IsReorganized { get; set; }
     public string? ServiceUserId { get; set; }
     public EhealthOperationFlags Operations { get; set; } = new();
@@ -39,6 +40,9 @@ public sealed class EhealthMedLinkSdkOptions
 {
     public string? BaseUrl { get; set; }
     public string? UserId { get; set; }
+    public string? AuthPortalUrl { get; set; }
+    public string? RedirectUri { get; set; }
+    public string? ReturnBaseUrl { get; set; }
     public EhealthOperationFlags Operations { get; set; } = new();
 }
 
@@ -137,6 +141,16 @@ public sealed class EhealthOptions
     public EhealthOperationFlags Operations => IsSdk ? MedLink.Operations : IsProxy ? Proxy.Operations : Live.Operations;
 
     public string? ServiceUserIdValue => IsSdk ? MedLink.UserId : Proxy.ServiceUserId;
+
+    public string? LoginPageUrl => IsSdk ? MedLink.AuthPortalUrl : Proxy.AuthPortalUrl;
+
+    public string? RegisteredRedirectUri => IsSdk ? MedLink.RedirectUri : Proxy.RedirectUri;
+
+    public string? ReturnBaseUrl => IsSdk ? MedLink.ReturnBaseUrl : Proxy.ReturnBaseUrl;
+
+    public string? ServiceBaseUrl => IsSdk ? MedLink.BaseUrl : IsProxy ? Proxy.BaseUrl : null;
+
+    public bool LoginConfigured => Simulated || ((IsProxy || IsSdk) && !string.IsNullOrWhiteSpace(ServiceBaseUrl) && !string.IsNullOrWhiteSpace(LoginPageUrl));
 
     public bool IsAllowed(EhealthOperation op) => !IsReal || Operations.IsEnabled(op);
 }

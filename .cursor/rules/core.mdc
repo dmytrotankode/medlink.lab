@@ -1,0 +1,59 @@
+---
+description: MedLink LIS rules for branch feedback (always applied)
+alwaysApply: true
+---
+
+# MedLink LIS — branch feedback
+
+Laboratory product on branch `feedback`. .NET 8 API (`src/MedLink.LIS.Api`), clinical library (`src/MedLink.LIS.Core`), in-app guide (`src/MedLink.Guide`), analyzer connector (`src/MedLink.LabConnector`), Quasar 1.15.3 + Vue 2 (`src/MedLink.LIS.Web`).
+
+This is not the old SQLite build. Do not add a SQLite file, `EnsureCreated` as the schema path, or a no-login employee switcher.
+
+## What changed relative to `main`
+- Database: PostgreSQL `lis` on `localhost:5434` via `ConnectionStrings:DefaultConnection`. EF migrations in `src/MedLink.LIS.Api/Migrations`. Seed JSON is embedded from `db/seed`.
+- Auth: OIDC client `MisFront` against identity-server `https://localhost:5001`. API expects `Authorization: Bearer` (JWT or reference token, Redis `IDS:*` on port 6390, introspection client `MisApiScope`). Flow: login, then `POST /api/account/try-authenticate/`.
+- SPA dev port is **8085**, not 8080. API stays **5055**. evomis API stays **5051**.
+- Data is tenant-scoped (`src/MedLink.LIS.Api/Tenancy`). A query without a tenant is a bug.
+- Rights and КЕП signing exist. Do not bypass them with a hardcoded employee id.
+- `CLAUDE.md` in this branch still says there is no authentication and that `docs/API_CONTRACT.md` is obsolete. The running code and `README.md` win. Do not reintroduce the no-auth module from that file.
+
+## Hard prohibitions
+- Do not change solution layout, Vue 2, Quasar 1.15.3, or `net8.0`.
+- Do not point LIS at `evomis-test` or prod evomis. Those servers are for MIS questions. Credentials: `.cursor/db-connections.md`.
+- Do not edit evomis or `C:\Users\Bridge\source\repos\identity-server` unless the user asked. Local identity for this branch is the `identity-server` service in this repo's `docker-compose.yml`.
+- Do not push `feedback`, `main`, or evomis `phrm-prod` / `phrm-prod-candidate` / `phrm-test`. Open a GitLab MR. The user merges.
+- Git inspection here: `feedback`, the current branch, `origin/feedback`.
+
+## Permissions
+- Ask before git writes and before Postgres writes (local `lis`, and evomis-test or prod only when the user asked a MIS question).
+- SELECT / EXPLAIN / `\d` on local `lis` (`localhost:5434`) do not need a question. Client: `C:\Program Files\PostgreSQL\18\bin\psql.exe`. Read the connection string from `src/MedLink.LIS.Api/appsettings.json` inside the shell. Do not print it. Do not point a LIS query at evomis-test or prod.
+- Before the first edit, planner, or worker, AskQuestion `Где делать задачу`: `current` (this checkout), `recreate` (new branch from `origin/feedback` on the primary clone), `worktree` (`C:\Users\Bridge\source\repos\laboratory-wt`). Skill: `git-worktree`. Skip only when this chat already has an answer for this task, or the user already named the place.
+
+## Agent pipeline
+Medium or large work (several files or layers, a migration, a non-trivial bug, a new endpoint) is not implemented in the main chat. Skill: `task-pipeline`. Playbooks: `.cursor/agents/`.
+
+- A better approach → AskQuestion `Есть вариант лучше` (`as_asked` / `better`) before the planner. No better way → no card.
+- Order: planner (read-only, T1…Tn) → worker (no commit; the worker writes tests in `tests/MedLink.LIS.Tests`) → code-security-reviewer (the review runs `dotnet test MedLink.LIS.sln`; a missing or red test is Critical) → qa → committer. Critical findings go back to the worker (max 2 loops, then ask the user). The combined review is mandatory before a commit.
+- After each subagent, one short Russian note. At the end, one summary (files, what changed, risks, how to test). Do not paste a subagent's full report into the next prompt. Do not pass `model` on Task unless the user named one.
+- `qa` runs when the change is user-visible and a target is chosen. AskQuestion `Где тестировать QA`: `local` (`http://localhost:8085`, API `5055`) or `skip`. There is no LIS stand in this pipeline. On `laboratory-wt` offer only `skip` — port 8085 serves the primary checkout. Playbook: `.cursor/agents/qa.md`. Read `.cursor/agents/qa-ehealth.md` only when the prompt says `ESOZ: yes`.
+- `database` writes SQL and applies approved scripts. `grafana` and `pganalyze` stay off unless the user reported an incident or asked for Grafana or slow SQL. `release` does not assemble evomis `phrm-*` branches from this repo.
+- Do not commit on `feedback` or `main`. The committer opens a GitLab MR from a working branch. The user merges.
+- Git inspection: `origin/feedback`, the current branch, and the branch it was created from. Never `--all` or evomis `phrm-*`.
+
+## Builds
+`dotnet test MedLink.LIS.sln` and `dotnet build MedLink.LIS.sln` are allowed. Do not start a second API if 5055 is taken. Do not `dotnet build` inside the evomis repo. Do not `npm run build` unless the user asks. Frontend check is the Quasar dev server on 8085.
+
+## Mandatory
+- Ukrainian UI and API messages, English identifiers. Text a user reads comes only from the resource for its assembly (`ApiText` over `.resx` in the API, `uk.json` through `$t()` in the SPA), never from a literal in code. Rule: `localization.mdc`. A new Ukrainian literal under `src/` is **Critical** in review.
+- `record_state = 2` for active rows. Soft-delete sets `4`. Some dictionaries also use `is_deleted`. Match the entity you are editing.
+- DTOs out of controllers, not entities. Page lists. No query in a loop.
+- New behavior gets a test in `tests/MedLink.LIS.Tests`. E2E that needs a user uses `X-Test-User`, not the local identity password.
+- Never log tokens, introspection secrets, connection strings, or patient names.
+- No comments in code: no `//`, `/* */`, `<!-- -->`, `// TODO`, or commented-out blocks. A file the agent edits loses its plain comments in the same pass. Keep `///` XML docs in `src/MedLink.LIS.Api` (Swagger reads them), pragmas, and comments recording an external constraint. Rule: `.cursor/rules/no-comments.mdc`.
+
+## Read on demand
+- One MCP call to this repo's `project-standards` only when a fact is missing. Cache: `.setting/config.json`. Discard a payload about SQLite, EducationSystem, or `src/App.Api`.
+- Do not read whole files: `src/MedLink.LIS.Api/Migrations/**/*.Designer.cs`, `LisDbContextModelSnapshot.cs`, `lis-db/`, `db/postgres/medlink_lis_schema.sql`, `db/seed/reference_layers.json`, `docs/ТЗ_ЛІС_MedLink_v4.md`. Search with `rg`.
+
+## Communication
+User-facing chat is Russian. For a non-trivial change: files, what changed, risks, how to test (API 5055, SPA 8085, identity 5001, database `lis` on 5434).

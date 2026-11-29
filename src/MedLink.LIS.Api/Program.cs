@@ -1,7 +1,3 @@
-// =============================================================================
-// MedLink LIS 4.0 — ASP.NET Core 8 Web API (PostgreSQL, EF Core 8). Автентифікація та профілі:
-// гібридний JWT/introspection + Redis, ApiAuthorizationFilter на всіх контролерах.
-// =============================================================================
 using System.Text.Json.Serialization;
 using Core.Security.Models;
 using Core.Services;
@@ -14,6 +10,7 @@ using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Filters;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Services;
 using MedLink.LIS.Api.Services.ApplicationServices;
 using MedLink.LIS.Api.Services.Identity;
@@ -21,6 +18,7 @@ using MedLink.LIS.Api.Services.Parsing;
 using MedLink.LIS.Api.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.OpenApi.Models;
@@ -48,8 +46,18 @@ builder.Services.AddGuide(builder.Configuration, o =>
 });
 
 builder.Services.AddMemoryCache();
+builder.Services.AddLocalization();
 builder.Services.AddStackExchangeRedisCache(o => o.Configuration = builder.Configuration.GetConnectionString("Redis"));
 builder.Services.AddHttpContextAccessor();
+builder.Services.Configure<MedLink.LIS.Api.Services.Mis.MisOptions>(builder.Configuration.GetSection(MedLink.LIS.Api.Services.Mis.MisOptions.SectionName));
+builder.Services.AddHttpClient(nameof(MedLink.LIS.Api.Services.Mis.EvomisMisDirectory));
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.EvomisMisDirectory>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.IMisDirectory, MedLink.LIS.Api.Services.Mis.ConfiguredMisDirectory>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.OrganizationImportService>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.EmployeeImportService>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.MisRoleCatalog>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.EmployeeProfileReader>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Mis.MisDirectoryRefreshService>();
 builder.Services.AddHttpClient<IIdentityAccountDirectory, IdentityAccountDirectory>(client =>
 {
     var authority = builder.Configuration["Identity:Authority"];
@@ -64,7 +72,6 @@ builder.Services.AddScoped<ISecurityDbContext>(sp => sp.GetRequiredService<LisDb
 builder.Services.AddScoped<IUserInfoService, UserInfoService>();
 builder.Services.AddScoped<AccountService>();
 
-// --- MVC / JSON / ProblemDetails ---
 builder.Services.AddControllers(o => { o.Filters.Add<ApiAuthorizationFilter>(); o.Filters.Add<AccessRulesFilter>(); o.Filters.Add<MedLink.LIS.Api.Services.Platform.UsageTrackingFilter>(); }) // AccessRulesFilter: права за підрозділами, групами, довідниками, звітами (FR-TND-014)
     .AddJsonOptions(o =>
     {
@@ -77,9 +84,11 @@ builder.Services.AddControllers(o => { o.Filters.Add<ApiAuthorizationFilter>(); 
     {
         o.InvalidModelStateResponseFactory = ctx =>
         {
+            var localizer = ctx.HttpContext.RequestServices.GetRequiredService<IStringLocalizer<ApiText>>();
+            var invalidValue = localizer["Errors.Validation.InvalidValue"].Value;
             var errors = ctx.ModelState.Where(kv => kv.Value?.Errors.Count > 0)
-                .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors.Select(e => string.IsNullOrEmpty(e.ErrorMessage) ? "Некоректне значення" : e.ErrorMessage).ToArray());
-            var pd = new ProblemDetails { Type = "https://httpstatuses.com/400", Title = "Помилка валідації", Status = 400, Detail = "Перевірте поля запиту", Instance = ctx.HttpContext.Request.Path };
+                .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors.Select(e => string.IsNullOrEmpty(e.ErrorMessage) ? invalidValue : e.ErrorMessage).ToArray());
+            var pd = new ProblemDetails { Type = "https://httpstatuses.com/400", Title = localizer["Errors.Validation.Title"].Value, Status = 400, Detail = localizer["Errors.Validation.Detail"].Value, Instance = ctx.HttpContext.Request.Path };
             pd.Extensions["errors"] = errors;
             return new BadRequestObjectResult(pd) { ContentTypes = { "application/problem+json" } };
         };
@@ -89,9 +98,9 @@ builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "MedLink LIS 4.0 API",
+        Title = ApiText.Swagger.ApiTitle,
         Version = "v1",
-        Description = "Лабораторна інформаційна система для МІС MedLink (evomis): замовлення, проби, робочий лист, каскад норм Simplex, ВКЯ (Вестгард), коннектор аналізаторів, біобанк, мікробіологія (EUCAST), аналітика TAT. Вхід — через сервер ідентифікації (Authorization: Bearer), далі вибір профілю: /api/account/try-authenticate/ або /api/account/authenticate/. Коннектор — X-MedLink-ApiKey."
+        Description = ApiText.Swagger.ApiDescription
     });
     c.OperationFilter<SwaggerHeaderFilter>();
     var xml = Path.Combine(AppContext.BaseDirectory, "MedLink.LIS.Api.xml");
@@ -99,7 +108,6 @@ builder.Services.AddSwaggerGen(c =>
     c.CustomSchemaIds(t => t.FullName!.Replace("+", "."));
 });
 
-// --- Сервіси домену ---
 builder.Services.AddScoped<ICurrentEmployee, CurrentEmployee>();
 builder.Services.AddScoped<IClinicSettings, ClinicSettings>();
 builder.Services.AddScoped<IRolePolicy, RolePolicy>();
@@ -247,7 +255,6 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<RetentionCleanupSe
 
 var app = builder.Build();
 
-// --- Експорт DDL PostgreSQL для перенесення в MedLink: --export-pg-ddl <файл> (без запуску сервера) ---
 var ddlArg = Array.IndexOf(args, "--export-pg-ddl");
 if (ddlArg >= 0)
 {
@@ -255,7 +262,7 @@ if (ddlArg >= 0)
     var target = ddlArg + 1 < args.Length ? args[ddlArg + 1] : "medlink_lis_schema.sql";
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
     File.WriteAllText(target, PostgresDdlGenerator.Generate(ddlScope.ServiceProvider.GetRequiredService<LisDbContext>()), new System.Text.UTF8Encoding(false));
-    Console.WriteLine($"DDL PostgreSQL збережено: {Path.GetFullPath(target)}");
+    Console.WriteLine($"PostgreSQL DDL written to {Path.GetFullPath(target)}");
     return;
 }
 
@@ -266,14 +273,13 @@ if (args.Contains(MedLink.LIS.Api.Services.Integ.Onco.OncoImportCli.Flag))
     return;
 }
 
-// --- Сід (ідемпотентно, лише порожні таблиці) ---
 using (var scope = app.Services.CreateScope())
 {
     var seedDb = scope.ServiceProvider.GetRequiredService<LisDbContext>();
     if (pgQuery.Collation != null)
     {
         var have = await seedDb.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_collation WHERE collname = {0}", pgQuery.Collation).ToListAsync();
-        if (have.FirstOrDefault() == 0) { app.Logger.LogWarning("Колація {Collation} відсутня в кластері PostgreSQL — сортування за колацією БД", pgQuery.Collation); pgQuery.Collation = null; }
+        if (have.FirstOrDefault() == 0) { app.Logger.LogWarning("Collation {Collation} is missing in the PostgreSQL cluster, falling back to the database collation", pgQuery.Collation); pgQuery.Collation = null; }
     }
 }
 await TenantSeeder.SeedAllAsync(app.Services, app.Configuration, app.Logger);
@@ -289,7 +295,7 @@ app.UseMiddleware<MedLink.LIS.Api.Services.ApiMetricsMiddleware>(); // лічи�
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseSwagger();
-app.UseSwaggerUI(c => { c.SwaggerEndpoint("/swagger/v1/swagger.json", "MedLink LIS 4.0 API v1"); c.RoutePrefix = "swagger"; c.DocumentTitle = "MedLink LIS 4.0 — API"; });
+app.UseSwaggerUI(c => { c.SwaggerEndpoint("/swagger/v1/swagger.json", "MedLink LIS 4.0 API v1"); c.RoutePrefix = "swagger"; c.DocumentTitle = ApiText.Swagger.DocumentTitle; });
 app.UseRouting();
 app.UseCors(CorsPolicyName(app.Configuration));
 app.UseAuthentication();
@@ -298,7 +304,6 @@ app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseMiddleware<CurrentEmployeeMiddleware>();
 app.MapControllers();
 
-// Health
 app.MapGet("/health", async (LisDbContext db, MedLink.LIS.Api.Services.Notifications.NotifyOptions notify, MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions mis) =>
 {
     var ok = await db.Database.CanConnectAsync();
@@ -312,13 +317,12 @@ app.MapGet("/health", async (LisDbContext db, MedLink.LIS.Api.Services.Notificat
 
 MedLink.LIS.Api.Services.Platform.PlatformRegistration.MapPlatformEndpoints(app); // GET /metrics (Prometheus, лише з токеном)
 
-// Публічна сторінка верифікації бланка за QR (без ПІБ): /verify/{token}
 app.MapGet("/verify/{token}", async (string token, OrderService orders) =>
 {
     var result = await orders.VerifyByTokenAsync(token);
     var ok = result != null;
-    var html = $"<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><title>Перевірка бланка</title><style>body{{font-family:Arial,sans-serif;background:#f4f6f9;margin:0}}.c{{max-width:520px;margin:12vh auto;background:#fff;padding:28px 36px;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.08)}}h1{{color:{(ok ? "#15803d" : "#b91c1c")};font-size:20px}}</style></head><body><div class=\"c\"><h1>{(ok ? "Бланк автентичний ✔" : "Бланк не знайдено ✖")}</h1>" +
-               (ok ? $"<p>Номер замовлення: <b>{System.Net.WebUtility.HtmlEncode(result!.GetType().GetProperty("orderNumber")!.GetValue(result)?.ToString())}</b><br>Видано: {result.GetType().GetProperty("releasedAt")!.GetValue(result)}<br>Лабораторія: {System.Net.WebUtility.HtmlEncode(result.GetType().GetProperty("lab")!.GetValue(result)?.ToString())}</p>" : "<p>Токен недійсний або результати ще не видано.</p>") +
+    var html = $"<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><title>{ApiText.Verify.PageTitle}</title><style>body{{font-family:Arial,sans-serif;background:#f4f6f9;margin:0}}.c{{max-width:520px;margin:12vh auto;background:#fff;padding:28px 36px;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.08)}}h1{{color:{(ok ? "#15803d" : "#b91c1c")};font-size:20px}}</style></head><body><div class=\"c\"><h1>{(ok ? ApiText.Verify.Authentic : ApiText.Verify.NotFound)}</h1>" +
+               (ok ? $"<p>{ApiText.Verify.OrderNumberLabel} <b>{System.Net.WebUtility.HtmlEncode(result!.GetType().GetProperty("orderNumber")!.GetValue(result)?.ToString())}</b><br>{ApiText.Verify.ReleasedAtLabel} {result.GetType().GetProperty("releasedAt")!.GetValue(result)}<br>{ApiText.Verify.LabLabel} {System.Net.WebUtility.HtmlEncode(result.GetType().GetProperty("lab")!.GetValue(result)?.ToString())}</p>" : $"<p>{ApiText.Verify.InvalidToken}</p>") +
                "</div></body></html>";
     return Results.Content(html, "text/html; charset=utf-8", statusCode: ok ? 200 : 404);
 });
@@ -333,23 +337,22 @@ app.MapGet("/pwa-sw.js", (HttpContext ctx) =>
 app.MapGet("/pwa.webmanifest", (HttpContext ctx) =>
     Results.Content(MedLink.LIS.Api.Infrastructure.PwaAssets.Manifest(ctx.Request.PathBase.HasValue ? ctx.Request.PathBase.Value! : ""), "application/manifest+json; charset=utf-8")).AllowAnonymous();
 
-// SPA fallback: усе, що не /api, не /swagger і не файл → wwwroot/index.html; невідомі /api → 404 ProblemDetails
 app.MapFallback(async ctx =>
 {
     if (ctx.Request.Path.StartsWithSegments("/api"))
     {
         ctx.Response.StatusCode = 404;
         ctx.Response.ContentType = "application/problem+json; charset=utf-8";
-        await ctx.Response.WriteAsJsonAsync(new ProblemDetails { Type = "https://httpstatuses.com/404", Title = "Не знайдено", Status = 404, Detail = $"Маршрут {ctx.Request.Path} не існує", Instance = ctx.Request.Path });
+        await ctx.Response.WriteAsJsonAsync(new ProblemDetails { Type = "https://httpstatuses.com/404", Title = ApiText.Errors.NotFoundTitle, Status = 404, Detail = ApiText.Format("Errors.RouteNotFound", ctx.Request.Path), Instance = ctx.Request.Path });
         return;
     }
     var index = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html");
     if (File.Exists(index)) { ctx.Response.ContentType = "text/html; charset=utf-8"; await ctx.Response.SendFileAsync(index); }
-    else { ctx.Response.StatusCode = 404; await ctx.Response.WriteAsync("Фронтенд не зібрано (wwwroot/index.html відсутній)"); }
+    else { ctx.Response.StatusCode = 404; await ctx.Response.WriteAsync(ApiText.Api.FallbackFrontendNotBuilt); }
 });
 
 var dbConnection = new Npgsql.NpgsqlConnectionStringBuilder(ConnectionString(app.Configuration));
-app.Logger.LogInformation("MedLink LIS 4.0 API запущено. Swagger: /swagger · БД: {Db}", $"{dbConnection.Host}:{dbConnection.Port}/{dbConnection.Database}");
+app.Logger.LogInformation("MedLink LIS 4.0 API started. Swagger: /swagger, database: {Db}", $"{dbConnection.Host}:{dbConnection.Port}/{dbConnection.Database}");
 await app.RunAsync();
 
 static string CorsPolicyName(IConfiguration cfg) => cfg.GetValue<string>("Cors:PolicyName") ?? "Default";

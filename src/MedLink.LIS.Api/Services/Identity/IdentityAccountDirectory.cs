@@ -33,6 +33,12 @@ public sealed record IdentityAccountLink(
 public interface IIdentityAccountDirectory
 {
     Task<IdentityAccountLink> EnsureAsync(IdentityAccountDraft draft, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Логін наявного облікового запису за його ідентифікатором. Порожньо, якщо сервер ідентифікації
+    /// не знає такого користувача або не повернув логін.
+    /// </summary>
+    Task<string?> LoginOfAsync(string userId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -227,8 +233,59 @@ public sealed class IdentityAccountDirectory : IIdentityAccountDirectory
         }
     }
 
-    private async Task<IdentityProfile?> TryGetProfileAsync(string userId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Логін наявного облікового запису. GetUserInfo віддає UserLogin, але місце в ньому могло змінитися,
+    /// тому передбачено запасний пошук через MisUsers/Get за id.
+    /// </summary>
+    public async Task<string?> LoginOfAsync(string userId, CancellationToken cancellationToken = default)
     {
+        var id = userId?.Trim() ?? "";
+        if (id.Length == 0) return null;
+        var response = await SendAsync(HttpMethod.Get, "MisUsers/GetUserInfo?userId=" + Uri.EscapeDataString(id), null, cancellationToken);
+        if (response.Status == HttpStatusCode.OK && TryReadLogin(response.Body, out var login) && login.Length > 0) return login;
+        var byId = await SendAsync(HttpMethod.Get, "MisUsers/Get?id=" + Uri.EscapeDataString(id), null, cancellationToken);
+        if (byId.Status == HttpStatusCode.OK && TryReadLoginFromArray(byId.Body, out var found)) return found;
+        return null;
+    }
+
+    private static bool TryReadLogin(string? body, out string login)
+    {
+        login = "";
+        if (string.IsNullOrWhiteSpace(body)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
+            var value = StringProp(doc.RootElement, "userLogin") ?? StringProp(doc.RootElement, "login");
+            login = value?.Trim() ?? "";
+            return login.Length > 0;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryReadLoginFromArray(string? body, out string login)
+    {
+        login = "";
+        if (string.IsNullOrWhiteSpace(body)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0) return false;
+            var first = doc.RootElement[0];
+            if (first.ValueKind != JsonValueKind.Object) return false;
+            login = (StringProp(first, "login") ?? StringProp(first, "userLogin") ?? "").Trim();
+            return login.Length > 0;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private async Task<IdentityProfile?> TryGetProfileAsync(string userId, CancellationToken cancellationToken)    {
         try
         {
             var response = await SendAsync(HttpMethod.Get, "MisUsers/GetUserInfo?userId=" + Uri.EscapeDataString(userId), null, cancellationToken);

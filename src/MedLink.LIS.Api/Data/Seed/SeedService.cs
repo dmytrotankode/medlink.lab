@@ -3,6 +3,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Api.Services.Mis;
 using MedLink.LIS.Core.Barcodes;
 using Core.Security;
 using CoreRecordState = Core.Base.Data.RecordState;
@@ -52,6 +53,8 @@ public sealed class SeedService
         RightsSeedHelper.RenameFormerCaptions(_db);
         await _db.SaveChangesAsync();
         await SeedOrgAsync();
+        await SeedEhealthCatalogAsync();
+        await EnsureMisDefaultBaseUrlAsync();
         await SeedSecurityAsync();
         await SeedPermissionsAsync();
         await SeedDictionariesAsync();
@@ -445,6 +448,9 @@ public sealed class SeedService
             RightsSeedHelper.CreateUpdateRoleOperationRightsIfDiffer(_db, role.Id, roleRights);
         }
         await _db.SaveChangesAsync();
+
+        await new MisRoleCatalog(_db, Microsoft.Extensions.Logging.Abstractions.NullLogger<MisRoleCatalog>.Instance)
+            .EnsureProfileTypesAsync(sec.LabRoles.Select(r => r.Code));
 
         foreach (var userProfile in sec.UserProfiles)
         {
@@ -841,5 +847,116 @@ public sealed class SeedService
         if (!await _db.Numerators.AnyAsync(n => n.Code == NumeratorService.BatchNumerator))
             _db.Numerators.Add(new LabNumerator { Code = NumeratorService.BatchNumerator, Name = "Код робочого листа", Mask = "WL-{yyMMdd}-{000}", ResetByPeriod = true });
         await _db.SaveChangesAsync();
+    }
+
+    /// <summary>Один запасний адрес МІС. Повторний виклик не змінює збережене значення.</summary>
+    private async Task EnsureMisDefaultBaseUrlAsync()
+    {
+        var id = MisBaseAddress.SettingId;
+        if (await _db.ApplicationSettings.AnyAsync(s => s.Id == id || s.Name == MisBaseAddress.SettingName)) return;
+        _db.ApplicationSettings.Add(new SysApplicationSetting
+        {
+            Id = id,
+            RecordState = RecordStates.Active,
+            Caption = MisBaseAddress.SettingCaption,
+            Name = MisBaseAddress.SettingName,
+            Type = "System.String",
+            TypeName = "System.String",
+            IsEnabled = true,
+            Value = MisBaseAddress.DefaultValue
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    /// <summary>Ролі та спеціальності ЄСОЗ з літералів SQL evomis. Повторний виклик не дублює рядки.</summary>
+    public async Task SeedEhealthCatalogAsync()
+    {
+        var catalog = ReadResource<JsonElement>("ehealth_catalog.json");
+        await AddMissingSpecialitiesAsync(catalog);
+        await AddMissingDictionariesAsync(catalog);
+        await AddMissingRolesAsync(catalog);
+        if (_db.ChangeTracker.HasChanges()) await _db.SaveChangesAsync();
+    }
+
+    private async Task AddMissingSpecialitiesAsync(JsonElement catalog)
+    {
+        var incoming = catalog.GetProperty("specialities").EnumerateArray().ToList();
+        var ids = incoming.Select(s => s.GetProperty("id").GetString()!).ToList();
+        var existing = await _db.Specialities.AsNoTracking().Where(s => ids.Contains(s.Id)).Select(s => s.Id).ToListAsync();
+        var known = existing.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var el in incoming)
+        {
+            var id = el.GetProperty("id").GetString()!;
+            if (!known.Add(id)) continue;
+            _db.Specialities.Add(new CdnSpeciality
+            {
+                Id = id,
+                RecordState = el.GetProperty("recordState").GetInt32(),
+                Caption = Str(el, "caption"),
+                Description = Str(el, "description"),
+                ParentId = Str(el, "parentId"),
+                Code = Str(el, "code"),
+                Gender = el.GetProperty("gender").GetInt32(),
+                Maturity = el.GetProperty("maturity").GetInt32(),
+                ForTelemedicine = el.GetProperty("forTelemedicine").GetBoolean()
+            });
+        }
+    }
+
+    private async Task AddMissingDictionariesAsync(JsonElement catalog)
+    {
+        var incoming = catalog.GetProperty("dictionaries").EnumerateArray().ToList();
+        var ids = incoming.Select(s => s.GetProperty("id").GetString()!).ToList();
+        var existing = await _db.EhdDictionaries.AsNoTracking().Where(d => ids.Contains(d.Id)).Select(d => d.Id).ToListAsync();
+        var known = existing.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var el in incoming)
+        {
+            var id = el.GetProperty("id").GetString()!;
+            if (!known.Add(id)) continue;
+            _db.EhdDictionaries.Add(new EhdDictionary
+            {
+                Id = id,
+                RecordState = el.GetProperty("recordState").GetInt32(),
+                Caption = Str(el, "caption"),
+                Name = Str(el, "name"),
+                IsActive = el.GetProperty("isActive").GetBoolean(),
+                Code = Str(el, "code"),
+                Value = Str(el, "value"),
+                IsOwn = el.GetProperty("isOwn").GetBoolean(),
+                Hidden = el.GetProperty("hidden").GetBoolean()
+            });
+        }
+    }
+
+    private async Task AddMissingRolesAsync(JsonElement catalog)
+    {
+        var roles = catalog.GetProperty("roles").EnumerateArray().Select(el => new
+        {
+            Code = el.GetProperty("code").GetString()!,
+            Caption = el.GetProperty("caption").GetString()!,
+            ValueType = el.GetProperty("valueType").GetInt32(),
+            SettingCaption = el.GetProperty("settingCaption").GetString()!,
+            Value = el.GetProperty("value").GetString()!
+        }).ToList();
+        var ids = roles.Select(r => DeterministicGuid.For("EhealthRoles:" + r.Code)).ToList();
+        var storedEnums = await _db.EnumRecords.Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id, StringComparer.OrdinalIgnoreCase);
+        var settingIds = await _db.ApplicationSettings.AsNoTracking().Where(s => ids.Contains(s.Id)).Select(s => s.Id).ToListAsync();
+        var knownSettings = settingIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var role in roles)
+        {
+            var id = DeterministicGuid.For("EhealthRoles:" + role.Code);
+            if (storedEnums.TryGetValue(id, out var stored))
+            {
+                if (stored.ValueType != role.ValueType) stored.ValueType = role.ValueType;
+            }
+            else
+                _db.EnumRecords.Add(new CmnEnumRecord { Id = id, RecordState = RecordStates.Active, Caption = role.Caption, EnumType = "EhealthRoles", Code = role.Code, ValueType = role.ValueType });
+            if (knownSettings.Add(id))
+                _db.ApplicationSettings.Add(new SysApplicationSetting
+                {
+                    Id = id, RecordState = RecordStates.Active, Caption = role.SettingCaption, Name = "EhealthRoles:" + role.Code,
+                    Type = "System.String", TypeName = "Core.Security.Models.Profile", IsEnabled = true, Value = role.Value
+                });
+        }
     }
 }

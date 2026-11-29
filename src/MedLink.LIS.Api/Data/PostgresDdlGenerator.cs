@@ -20,8 +20,14 @@ public static class PostgresDdlGenerator
     /// <summary>Рядкові *Id, що не є uuid (вільні ідентифікатори журналів, приладів).</summary>
     private static readonly HashSet<string> NonUuidIds = new(StringComparer.OrdinalIgnoreCase) { "UserId", "EntityId", "InstrumentId", "OperatorId", "ActorId", "ById" };
 
+    /// <summary>
+    /// Колонки, які EF створює як character varying(64), а не uuid. Ім'я властивості тут не годиться:
+    /// OrganizationId є майже в кожній тенантній таблиці, тож перевіряти треба саме колонку.
+    /// </summary>
+    private static readonly HashSet<string> NonUuidColumns = new(StringComparer.OrdinalIgnoreCase) { "mis_organization_id" };
+
     /// <summary>[MedLink-new] — нові загальні сутності МІС, які пропонується додати до ядра MedLink (створюються скриптом).</summary>
-    public static readonly HashSet<string> MedLinkNewTables = new();
+    public static readonly HashSet<string> MedLinkNewTables = new(StringComparer.OrdinalIgnoreCase) { "mis_organization_address" };
 
     public static bool IsMedLinkTable(string table) => !MedLinkNewTables.Contains(table) &&
         (table.StartsWith("cmn_") || table.StartsWith("org_") || table.StartsWith("mis_") || table.StartsWith("ehe_") || table.StartsWith("sys_"));
@@ -114,6 +120,8 @@ public static class PostgresDdlGenerator
         if (clr == typeof(string))
         {
             var max = p.GetMaxLength();
+            var column = p.GetColumnName() ?? p.Name;
+            if (NonUuidColumns.Contains(column)) return max.HasValue ? $"varchar({max})" : "text";
             var isId = p.IsPrimaryKey() || p.IsForeignKey() || ((p.Name.EndsWith("Id") || p.Name is "CreatedBy" or "ModifiedBy") && !NonUuidIds.Contains(p.Name));
             if (isId && max == 64) return "uuid";
             return max.HasValue ? $"varchar({max})" : "text";

@@ -1,6 +1,7 @@
 import { tr as _tr } from '@/i18n';
 import axios from 'axios';
 import { standUser, oidcEnv } from '../boot/stand-auth';
+import { t } from '../i18n';
 
 export const API_BASE = process.env.API_BASE || '/api/v1/lab';
 export const ACCOUNT_API_BASE = process.env.ACCOUNT_API_BASE || '/api/account';
@@ -36,28 +37,25 @@ export function getAccessToken () {
   }
 }
 
-/**
- * Перетворює помилку axios у зручний для UI вигляд (RFC 7807 ProblemDetails).
- */
 export function describeApiError (error) {
-  if (!error) return { message: _tr('Невідома помилка'), offline: false, status: 0, fields: {} };
+  if (!error) return { message: t('Common.UnknownError'), offline: false, status: 0, fields: {} };
   if (error.response) {
     const data = error.response.data || {};
     const fields = data.errors || {};
-    let message = data.detail || data.title || error.response.statusText || `HTTP ${error.response.status}`;
+    let message = data.detail || data.title || error.response.statusText || t('Errors.HttpStatus', { status: error.response.status });
     const fieldMessages = Object.keys(fields).map(k => `${k}: ${[].concat(fields[k]).join(', ')}`);
     if (fieldMessages.length) message += ' — ' + fieldMessages.join('; ');
     return { message, offline: false, status: error.response.status, fields, raw: data };
   }
   if (error.request) {
     return {
-      message: _tr('API лабораторії недоступне. Перевірте, що сервіс MedLink.LIS.Api запущено.'),
+      message: t('Errors.ApiUnavailable.ServiceDown'),
       offline: true,
       status: 0,
       fields: {}
     };
   }
-  return { message: error.message || _tr('Помилка запиту'), offline: false, status: 0, fields: {} };
+  return { message: error.message || t('Errors.RequestFailed'), offline: false, status: 0, fields: {} };
 }
 
 function fileNameFromDisposition (disposition) {

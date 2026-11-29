@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "projectName": "MedLink-LIS",
+    "developmentLanguage": "C# (.NET 8) and JavaScript (Vue 2 + Quasar 1.15.3)",
+    "basicInfo": "Branch feedback. ASP.NET Core 8 API in src/MedLink.LIS.Api uses EF Core PostgreSQL database lis on localhost:5434, OIDC via identity-server at https://localhost:5001 (client MisFront, Bearer, Redis localhost:6390). SPA src/MedLink.LIS.Web dev port 8085 proxies to API 5055. Tenancy in src/MedLink.LIS.Api/Tenancy. Guide in src/MedLink.Guide. Connector src/MedLink.LabConnector port 5088. Not SQLite. Not the no-auth module. Do not upgrade net8.0, Vue 2, or Quasar."
+  },
+  "project_structure": [
+    { "path": "src/MedLink.LIS.Api", "description": "REST, OIDC auth, LisDbContext, EF migrations, tenancy. Port 5055." },
+    { "path": "src/MedLink.LIS.Core", "description": "Clinical rules, barcodes, ASTM/HL7. No EF." },
+    { "path": "src/MedLink.Guide", "description": "In-app guide. Quasar alias @guide." },
+    { "path": "src/MedLink.LabConnector", "description": "Analyzer worker. Status port 5088." },
+    { "path": "src/MedLink.LIS.Web", "description": "Vue 2 SPA. Dev port 8085. oidc-client, account API, rights, signing." },
+    { "path": "tests/MedLink.LIS.Tests", "description": "xUnit. X-Test-User. Postgres on port 5434." },
+    { "path": "docker-compose.yml", "description": "Local identity-server, identity-db, Redis 6390, lab-db 5434." },
+    { "path": "README.md", "description": "How to run this branch. Prefer it over CLAUDE.md." }
+  ],
+  "api_standards": {
+    "interfaceType": "REST JSON. Lab prefix /api/v1/lab. Account prefix /api/account.",
+    "successStructure": "DTOs from src/MedLink.LIS.Api/Models. Never EF entities.",
+    "errorStructure": "ProblemDetails. Ukrainian title and detail.",
+    "basicHeaders": [
+      "Authorization: Bearer",
+      "X-Test-User: employee id (tests only)"
+    ],
+    "requirements": [
+      "Do not remove OIDC or replace it with X-MedLink-Employee-Id.",
+      "Resolve the tenant before reading tenant rows.",
+      "Paginate lists. Filter record_state = 2.",
+      "Do not log tokens or patient personal data."
+    ]
+  },
+  "development_standards": [
+    "Chat in Russian. Code and .cursor files in English. UI in Ukrainian.",
+    "Branch feedback uses PostgreSQL and OIDC. Discard any instruction that says SQLite or no login.",
+    "dotnet test and dotnet build of MedLink.LIS.sln are allowed. Do not dotnet build the evomis repo.",
+    "Do not push feedback or main. Open a GitLab MR and do not merge it.",
+    "SPA dev port is 8085. API is 5055. Identity is https://localhost:5001."
+  ],
+  "database_standards": [
+    "LIS database lis on localhost port 5434. ConnectionStrings:DefaultConnection in appsettings.json. EF migrations in src/MedLink.LIS.Api/Migrations.",
+    "Do not read Designer files, LisDbContextModelSnapshot.cs, lis-db/, or db/postgres/medlink_lis_schema.sql whole.",
+    "record_state 2 is active, 4 is deleted.",
+    "evomis-test and prod are in .cursor/db-connections.md. SELECT without asking. They are not the LIS database.",
+    "psql: C:\\Program Files\\PostgreSQL\\18\\bin\\psql.exe. Do not print passwords."
+  ]
+}

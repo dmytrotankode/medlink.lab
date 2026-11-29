@@ -38,7 +38,7 @@ public class EhealthSessionApiTests
     public async Task Status_after_sign_in_shows_signed_in_and_logout_ends_the_session_per_tenant_and_user()
     {
         var doctor = _f.As(DemoDataSeeder.Doctor);
-        var key = EhealthMockState.SessionKey(EhealthClient.SimulatedLegalEntityId(_f.TenantId), DemoDataSeeder.Doctor);
+        var key = EhealthMockState.SessionKey(EhealthClient.SimulatedLegalEntityId(_f.TenantId), LisApiFactory.IdentityFor(DemoDataSeeder.Doctor));
         Mock.Sessions.TryRemove(key, out _);
         var before = await Json(await doctor.GetAsync("/api/v1/lab/ehealth/session"));
         Assert.Equal(("MOCK", true, "L0", "none", "ЄСОЗ: не підключено", true), (S(before["mode"]), before["simulated"]!.GetValue<bool>(), S(before["level"]), S(before["state"]), S(before["label"]), before["loginAvailable"]!.GetValue<bool>()));
@@ -66,7 +66,7 @@ public class EhealthSessionApiTests
         Assert.Equal("none", S((await Json(await b.GetAsync("/api/v1/lab/ehealth/session")))["state"]));
         var linkB = await Json(await b.PostAsync("/api/v1/lab/ehealth/session/link", null));
         Assert.Equal("active", S((await Json(await b.PostAsJsonAsync("/api/v1/lab/ehealth/session/callback", new { code = S(linkB["code"]) })))["state"]));
-        Assert.True(Mock.Sessions.ContainsKey(EhealthMockState.SessionKey(EhealthClient.SimulatedLegalEntityId(tenantB.TenantId), tenantB.EmployeeId)));
+        Assert.True(Mock.Sessions.ContainsKey(EhealthMockState.SessionKey(EhealthClient.SimulatedLegalEntityId(tenantB.TenantId), tenantB.IdentityUserId)));
         Assert.DoesNotContain((await Json(await b.GetAsync("/api/v1/lab/ehealth/exchange-log?take=200")))["items"]!.AsArray(), l => S(l!["url"]).Contains(DemoDataSeeder.Doctor));
 
         Assert.Equal(HttpStatusCode.NoContent, (await doctor.DeleteAsync("/api/v1/lab/ehealth/session")).StatusCode);

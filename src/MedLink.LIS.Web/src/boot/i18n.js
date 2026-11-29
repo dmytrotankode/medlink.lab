@@ -1,13 +1,19 @@
 /**
- * Boot: двомовний інтерфейс (FR-TND-011) і персональні налаштування вигляду (FR-TND-012).
- * Реєструє $t/$tr/фільтр tr, мову компонентів Quasar і застосовує збережені налаштування до сторінки.
+ * Boot: двомовний інтерфейс і персональні налаштування вигляду.
+ * Реєструє $t (ключі locales/*.json), $tr і фільтр tr (переклад за українським текстом), $locale,
+ * мову компонентів Quasar і застосовує збережені налаштування до сторінки.
  */
 import Quasar from 'quasar';
-import I18n, { setQuasarLangLoader, setLocale, getLocale } from '../i18n';
+import { t, tr, setQuasarLangLoader, setLocale, getLocale, bindLocaleState } from '../i18n';
 import uiPreferences from '../services/uiPreferences';
 
 export default ({ Vue }) => {
-  Vue.use(I18n);
+  const state = Vue.observable({ locale: getLocale() });
+  bindLocaleState(state);
+  Vue.prototype.$t = t;
+  Vue.prototype.$tr = tr;
+  Object.defineProperty(Vue.prototype, '$locale', { get () { return state.locale; } });
+  Vue.filter('tr', tr);
 
   // Підписи компонентів Quasar (пагінація таблиць, діалоги): українська вбудована, англійська підвантажується
   setQuasarLangLoader(locale => {

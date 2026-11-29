@@ -9,6 +9,7 @@ using MedLink.LIS.Api.Configuration;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Helpers;
 using MedLink.LIS.Api.Domain;
+using MedLink.LIS.Api.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -18,11 +19,11 @@ namespace MedLink.LIS.Api.Filters;
 
 public class ApiAuthorizationFilter : IAsyncAuthorizationFilter
 {
-    public const string NotAuthorizedTitle = ApiUnauthorizedResponseWriter.UnauthorizedTitle;
-    public const string NotAuthorizedDetail = ApiUnauthorizedResponseWriter.UnauthorizedDetail;
-    public const string NoProfileTitle = "Помилка авторизації";
-    public const string NoProfileDetail = "Авторизований користувач не має профілю безпеки або строк дії сесії минув. Увійдіть повторно";
-    public const string OperationDeniedTitle = "Операція відхилена";
+    public static string NotAuthorizedTitle => ApiUnauthorizedResponseWriter.UnauthorizedTitle;
+    public static string NotAuthorizedDetail => ApiUnauthorizedResponseWriter.UnauthorizedDetail;
+    public static string NoProfileTitle => ApiText.Errors.NoProfileTitle;
+    public static string NoProfileDetail => ApiText.Errors.NoProfileDetail;
+    public static string OperationDeniedTitle => ApiText.Errors.OperationDeniedTitle;
 
     private static readonly ConcurrentDictionary<string, string[]> _controllerOperations = new();
     private readonly ILogger<ApiAuthorizationFilter> _logger;
@@ -35,7 +36,7 @@ public class ApiAuthorizationFilter : IAsyncAuthorizationFilter
     public static string OperationDeniedDetail(string operationName, string? profileCaption)
     {
         var caption = ApplicationOperations.GetDeclaredOperations().FirstOrDefault(o => o.OperationName == operationName)?.OperationCaption ?? operationName;
-        return $"Користувач з профілем \"{profileCaption}\" не має прав на здійснення функції «{caption}»";
+        return ApiText.Format("Errors.OperationDenied.Detail", profileCaption, caption);
     }
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)

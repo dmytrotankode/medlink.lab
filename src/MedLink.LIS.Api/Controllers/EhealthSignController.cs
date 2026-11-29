@@ -16,7 +16,7 @@ public sealed class EhealthSignController : LisControllerBase
 
     [HttpPost("ehealth/session/link")]
     [OperationRight(nameof(ApplicationOperations.EhealthSessionLink))]
-    public async Task<IActionResult> AuthLink() => Ok(await _svc.AuthLinkAsync());
+    public async Task<IActionResult> AuthLink([FromBody] EhealthAuthLinkRequest? body) => Ok(await _svc.AuthLinkAsync(body?.ReturnUrl));
 
     [HttpPost("ehealth/session/callback")]
     [OperationRight(nameof(ApplicationOperations.EhealthSessionCallback))]

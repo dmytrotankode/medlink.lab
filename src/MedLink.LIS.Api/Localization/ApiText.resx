@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Errors.NotFound.Title" xml:space="preserve">
+    <value>Не знайдено</value>
+  </data>
+  <data name="Errors.NotFound.Detail" xml:space="preserve">
+    <value>Об'єкт не знайдено</value>
+  </data>
+  <data name="Errors.NotFoundWithId" xml:space="preserve">
+    <value>{0} з ідентифікатором '{1}' не знайдено</value>
+  </data>
+  <data name="Errors.TenantRequired.Title" xml:space="preserve">
+    <value>Організацію не визначено</value>
+  </data>
+  <data name="Errors.TenantRequired.Detail" xml:space="preserve">
+    <value>Організацію не визначено: доступ до даних організації без контексту організації заборонено</value>
+  </data>
+  <data name="Errors.SaveFailed.Title" xml:space="preserve">
+    <value>Помилка збереження</value>
+  </data>
+  <data name="Errors.SaveFailed.Detail" xml:space="preserve">
+    <value>Не вдалося зберегти дані. Перевірте введені значення або зверніться до адміністратора.</value>
+  </data>
+  <data name="Errors.Internal.Title" xml:space="preserve">
+    <value>Внутрішня помилка сервера</value>
+  </data>
+  <data name="Errors.Internal.Detail" xml:space="preserve">
+    <value>Сталася непередбачена помилка. Спробуйте ще раз або зверніться до адміністратора.</value>
+  </data>
+  <data name="Errors.Validation.Title" xml:space="preserve">
+    <value>Помилка валідації</value>
+  </data>
+  <data name="Errors.Validation.Detail" xml:space="preserve">
+    <value>Перевірте поля запиту</value>
+  </data>
+  <data name="Errors.Validation.InvalidValue" xml:space="preserve">
+    <value>Некоректне значення</value>
+  </data>
+  <data name="Errors.Unauthorized.Title" xml:space="preserve">
+    <value>Не авторизовано</value>
+  </data>
+  <data name="Errors.Unauthorized.Detail" xml:space="preserve">
+    <value>Користувача не авторизовано або строк дії авторизації минув</value>
+  </data>
+  <data name="Errors.NoProfile.Title" xml:space="preserve">
+    <value>Помилка авторизації</value>
+  </data>
+  <data name="Errors.NoProfile.Detail" xml:space="preserve">
+    <value>Авторизований користувач не має профілю безпеки або строк дії сесії минув. Увійдіть повторно</value>
+  </data>
+  <data name="Errors.OperationDenied.Title" xml:space="preserve">
+    <value>Операція відхилена</value>
+  </data>
+  <data name="Errors.OperationDenied.Detail" xml:space="preserve">
+    <value>Користувач з профілем "{0}" не має прав на здійснення функції «{1}»</value>
+  </data>
+  <data name="Errors.Conflict.Title" xml:space="preserve">
+    <value>Конфлікт стану</value>
+  </data>
+  <data name="Errors.Forbidden.Title" xml:space="preserve">
+    <value>Дія заборонена для ролі</value>
+  </data>
+  <data name="Errors.ConnectorUnauthorized.Title" xml:space="preserve">
+    <value>Коннектор не авторизований</value>
+  </data>
+  <data name="Common.Patient" xml:space="preserve">
+    <value>Пацієнт</value>
+  </data>
+  <data name="Common.Mis" xml:space="preserve">
+    <value>МІС</value>
+  </data>
+  <data name="GlobalAdmin.Forbidden.Organization" xml:space="preserve">
+    <value>Створення організації доступне лише глобальному адміністратору.</value>
+  </data>
+  <data name="GlobalAdmin.Forbidden.MisAddress" xml:space="preserve">
+    <value>Зміна адреси МІС доступна лише глобальному адміністратору.</value>
+  </data>
+  <data name="GlobalAdmin.Forbidden.Employee" xml:space="preserve">
+    <value>Створення співробітника доступне лише глобальному адміністратору.</value>
+  </data>
+  <data name="GlobalAdmin.Validation.OrganizationNotSpecified" xml:space="preserve">
+    <value>Не вказано організацію</value>
+  </data>
+  <data name="GlobalAdmin.Validation.OrganizationIdInvalid" xml:space="preserve">
+    <value>Некоректний ідентифікатор організації</value>
+  </data>
+  <data name="GlobalAdmin.Validation.OrganizationMissing" xml:space="preserve">
+    <value>Організацію не знайдено і не вдалося архівувати.</value>
+  </data>
+  <data name="GlobalAdmin.Validation.EmployeeNotFound" xml:space="preserve">
+    <value>Співробітника не знайдено або він не зареєстрований в ЕСОЗ</value>
+  </data>
+  <data name="GlobalAdmin.Message.OrganizationArchived" xml:space="preserve">
+    <value>Організацію архівовано</value>
+  </data>
+  <data name="GlobalAdmin.Validation.LoginRequired" xml:space="preserve">
+    <value>Логін користувача є обов'язковим</value>
+  </data>
+  <data name="GlobalAdmin.Validation.EdrpouMissing" xml:space="preserve">
+    <value>У реквізитах закладу не вказано ЄДРПОУ</value>
+  </data>
+  <data name="GlobalAdmin.Validation.OwnerRoleWithoutLogin" xml:space="preserve">
+    <value>Роль власника вказана без логіна</value>
+  </data>
+  <data name="GlobalAdmin.Validation.OwnerLoginWithoutRole" xml:space="preserve">
+    <value>Логін власника вказано без ролі лабораторії</value>
+  </data>
+  <data name="GlobalAdmin.Validation.LabRole" xml:space="preserve">
+    <value>Роль має бути однією з: {0}</value>
+  </data>
+  <data name="GlobalAdmin.Message.OwnerRoleNotAssigned" xml:space="preserve">
+    <value>Обліковий запис власника створено, але роль лабораторії не призначено: у власника немає працівника в лабораторії.</value>
+  </data>
+  <data name="GlobalAdmin.Message.OwnerLoginUnknown" xml:space="preserve">
+    <value>Власник вже має обліковий запис, логін не вдалося визначити</value>
+  </data>
+  <data name="GlobalAdmin.Message.OwnerExistingLogin" xml:space="preserve">
+    <value>Власник вже має обліковий запис у системі ідентифікації: {0}. Використано його.</value>
+  </data>
+  <data name="Mis.Validation.OrganizationMissing" xml:space="preserve">
+    <value>Організацію не знайдено або вона неактивна</value>
+  </data>
+  <data name="Mis.Validation.AddressRequired" xml:space="preserve">
+    <value>Вкажіть адресу МІС</value>
+  </data>
+  <data name="Mis.Validation.AddressInvalid" xml:space="preserve">
+    <value>Некоректна адреса МІС</value>
+  </data>
+  <data name="Mis.Message.AddressNotConfigured" xml:space="preserve">
+    <value>Не налаштовано адресу МІС</value>
+  </data>
+  <data name="Mis.Message.UnreadOrganization" xml:space="preserve">
+    <value>Не вдалося прочитати організацію з МІС</value>
+  </data>
+  <data name="Mis.Message.TimeoutReason" xml:space="preserve">
+    <value>перевищено час очікування</value>
+  </data>
+  <data name="Mis.Message.InvalidResponseReason" xml:space="preserve">
+    <value>некоректна відповідь МІС</value>
+  </data>
+  <data name="Mis.Message.UnreachableReason" xml:space="preserve">
+    <value>немає зв'язку з МІС</value>
+  </data>
+  <data name="Mis.Message.UnknownProvider" xml:space="preserve">
+    <value>Невідомий постачальник МІС</value>
+  </data>
+  <data name="Mis.Message.RequestFailed" xml:space="preserve">
+    <value>МІС повернула помилку {0}</value>
+  </data>
+  <data name="Mis.Validation.OrganizationNotFound" xml:space="preserve">
+    <value>Організацію не знайдено</value>
+  </data>
+  <data name="Mis.Validation.OwnerNotFound" xml:space="preserve">
+    <value>Власника організації не знайдено</value>
+  </data>
+  <data name="Mis.Message.DefaultAddressCaption" xml:space="preserve">
+    <value>Наша МІС</value>
+  </data>
+  <data name="Mis.Validation.DepartmentTypeMissing" xml:space="preserve">
+    <value>У довіднику немає типу підрозділу</value>
+  </data>
+  <data name="Mis.Validation.OrganizationMissingInMis" xml:space="preserve">
+    <value>Організації немає в списку МІС</value>
+  </data>
+  <data name="Mis.Validation.OrganizationNotSpecified" xml:space="preserve">
+    <value>Не вказано організацію</value>
+  </data>
+  <data name="Errors.RouteNotFound" xml:space="preserve">
+    <value>Маршрут {0} не існує</value>
+  </data>
+  <data name="Api.Fallback.FrontendNotBuilt" xml:space="preserve">
+    <value>Фронтенд не зібрано (wwwroot/index.html відсутній)</value>
+  </data>
+  <data name="Swagger.ApiTitle" xml:space="preserve">
+    <value>MedLink LIS 4.0 API</value>
+  </data>
+  <data name="Swagger.DocumentTitle" xml:space="preserve">
+    <value>MedLink LIS 4.0 — API</value>
+  </data>
+  <data name="Swagger.ApiDescription" xml:space="preserve">
+    <value>Лабораторна інформаційна система для МІС MedLink (evomis): замовлення, проби, робочий лист, каскад норм Simplex, ВКЯ (Вестгард), коннектор аналізаторів, біобанк, мікробіологія (EUCAST), аналітика TAT. Вхід — через сервер ідентифікації (Authorization: Bearer), далі вибір профілю: /api/account/try-authenticate/ або /api/account/authenticate/. Коннектор — X-MedLink-ApiKey.</value>
+  </data>
+  <data name="Verify.PageTitle" xml:space="preserve">
+    <value>Перевірка бланка</value>
+  </data>
+  <data name="Verify.Authentic" xml:space="preserve">
+    <value>Бланк автентичний ✔</value>
+  </data>
+  <data name="Verify.NotFound" xml:space="preserve">
+    <value>Бланк не знайдено ✖</value>
+  </data>
+  <data name="Verify.OrderNumberLabel" xml:space="preserve">
+    <value>Номер замовлення:</value>
+  </data>
+  <data name="Verify.ReleasedAtLabel" xml:space="preserve">
+    <value>Видано:</value>
+  </data>
+  <data name="Verify.LabLabel" xml:space="preserve">
+    <value>Лабораторія:</value>
+  </data>
+  <data name="Verify.InvalidToken" xml:space="preserve">
+    <value>Токен недійсний або результати ще не видано.</value>
+  </data>
+  <data name="Portal.PatientNotLinked" xml:space="preserve">
+    <value>Пацієнта не прив'язано до ключа</value>
+  </data>
+</root>

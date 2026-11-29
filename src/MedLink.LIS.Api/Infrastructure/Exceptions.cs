@@ -1,4 +1,5 @@
-// Доменні винятки → RFC 7807 ProblemDetails (повідомлення українською)
+using MedLink.LIS.Api.Localization;
+
 namespace MedLink.LIS.Api.Infrastructure;
 
 public class LisException : Exception
@@ -18,25 +19,25 @@ public class LisException : Exception
 
 public sealed class NotFoundException : LisException
 {
-    public NotFoundException(string detail) : base(404, "Не знайдено", detail) { }
-    public static NotFoundException For(string entity, string? id) => new($"{entity} з ідентифікатором '{id}' не знайдено");
+    public NotFoundException(string detail) : base(404, ApiText.Errors.NotFoundTitle, detail) { }
+    public static NotFoundException For(string entity, string? id) => new(ApiText.Format("Errors.NotFoundWithId", entity, id));
 }
 
 public sealed class ConflictException : LisException
 {
-    public ConflictException(string detail) : base(409, "Конфлікт стану", detail) { }
+    public ConflictException(string detail) : base(409, ApiText.Errors.ConflictTitle, detail) { }
 }
 
 public sealed class ValidationException : LisException
 {
-    public ValidationException(string detail, IDictionary<string, string[]>? errors = null) : base(400, "Помилка валідації", detail, errors) { }
+    public ValidationException(string detail, IDictionary<string, string[]>? errors = null) : base(400, ApiText.Errors.ValidationTitle, detail, errors) { }
     public static ValidationException Field(string field, string message) =>
         new(message, new Dictionary<string, string[]> { [field] = new[] { message } });
 }
 
 public sealed class ForbiddenException : LisException
 {
-    public ForbiddenException(string detail) : base(403, "Дія заборонена для ролі", detail) { }
+    public ForbiddenException(string detail) : base(403, ApiText.Errors.ForbiddenTitle, detail) { }
 }
 
 public sealed class OperationDeniedException : LisException
@@ -46,5 +47,5 @@ public sealed class OperationDeniedException : LisException
 
 public sealed class ForbiddenConnectorException : LisException
 {
-    public ForbiddenConnectorException(string detail) : base(401, "Коннектор не авторизований", detail) { }
+    public ForbiddenConnectorException(string detail) : base(401, ApiText.Errors.ConnectorUnauthorizedTitle, detail) { }
 }

@@ -879,6 +879,197 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("sys_user_profile");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.CdnEmployeeSpeciality", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("employee_id");
+
+                    b.Property<bool>("IsMainSpeciality")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_main_speciality");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("SpecialityId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("speciality_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cdn_employee_speciality");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_cdn_employee_speciality_employee_id");
+
+                    b.HasIndex("SpecialityId")
+                        .HasDatabaseName("ix_cdn_employee_speciality_speciality_id");
+
+                    b.ToTable("cdn_employee_speciality");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.CdnSpeciality", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("ForTelemedicine")
+                        .HasColumnType("boolean")
+                        .HasColumnName("for_telemedicine");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("integer")
+                        .HasColumnName("gender");
+
+                    b.Property<int>("Maturity")
+                        .HasColumnType("integer")
+                        .HasColumnName("maturity");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("ParentId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cdn_speciality");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_cdn_speciality_parent_id");
+
+                    b.ToTable("cdn_speciality");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.CdnSpecialityEhealthEvomisMap", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EhealthSpecialityId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_speciality_id");
+
+                    b.Property<string>("EvoSpecialityId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("evo_speciality_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cdn_speciality_ehealth_evomis_map");
+
+                    b.HasIndex("EhealthSpecialityId")
+                        .HasDatabaseName("ix_cdn_speciality_ehealth_evomis_map_ehealth_speciality_id");
+
+                    b.HasIndex("EvoSpecialityId")
+                        .HasDatabaseName("ix_cdn_speciality_ehealth_evomis_map_evo_speciality_id");
+
+                    b.ToTable("cdn_speciality_ehealth_evomis_map");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.CmnEnumRecord", b =>
                 {
                     b.Property<string>("Id")
@@ -1047,6 +1238,1380 @@ namespace MedLink.LIS.Api.Migrations
                         .HasDatabaseName("ix_cmn_person_last_name_name");
 
                     b.ToTable("cmn_person");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdAccreditation", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CategoryCode")
+                        .HasColumnType("text")
+                        .HasColumnName("category_code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<DateTime?>("ExpiryDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("expiry_date");
+
+                    b.Property<DateTime?>("IssuedDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("issued_date");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<DateTime?>("OrderDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("order_date");
+
+                    b.Property<string>("OrderNo")
+                        .HasColumnType("text")
+                        .HasColumnName("order_no");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_accreditation");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_accreditation_organization_id");
+
+                    b.ToTable("ehd_accreditation");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdAddress", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Apartment")
+                        .HasColumnType("text")
+                        .HasColumnName("apartment");
+
+                    b.Property<string>("Area")
+                        .HasColumnType("text")
+                        .HasColumnName("area");
+
+                    b.Property<string>("AreaId")
+                        .HasColumnType("text")
+                        .HasColumnName("area_id");
+
+                    b.Property<string>("Building")
+                        .HasColumnType("text")
+                        .HasColumnName("building");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CountryCode")
+                        .HasColumnType("text")
+                        .HasColumnName("country_code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("Region")
+                        .HasColumnType("text")
+                        .HasColumnName("region");
+
+                    b.Property<string>("RegionId")
+                        .HasColumnType("text")
+                        .HasColumnName("region_id");
+
+                    b.Property<string>("Settlement")
+                        .HasColumnType("text")
+                        .HasColumnName("settlement");
+
+                    b.Property<string>("SettlementId")
+                        .HasColumnType("text")
+                        .HasColumnName("settlement_id");
+
+                    b.Property<string>("SettlementTypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("settlement_type_code");
+
+                    b.Property<string>("Street")
+                        .HasColumnType("text")
+                        .HasColumnName("street");
+
+                    b.Property<string>("StreetId")
+                        .HasColumnType("text")
+                        .HasColumnName("street_id");
+
+                    b.Property<string>("StreetTypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("street_type_code");
+
+                    b.Property<string>("TypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("type_code");
+
+                    b.Property<string>("Zip")
+                        .HasColumnType("text")
+                        .HasColumnName("zip");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_address");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_address_organization_id");
+
+                    b.ToTable("ehd_address");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdArchive", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<DateTime?>("Date")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("date");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Place")
+                        .HasColumnType("text")
+                        .HasColumnName("place");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_archive");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_archive_organization_id");
+
+                    b.ToTable("ehd_archive");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdDictionary", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hidden");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsOwn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_own");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_dictionary");
+
+                    b.ToTable("ehd_dictionary");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdDivision", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("DepartmentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Discriminator")
+                        .HasColumnType("text")
+                        .HasColumnName("discriminator");
+
+                    b.Property<string>("EhealthId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_id");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("text")
+                        .HasColumnName("external_id");
+
+                    b.Property<bool>("IsFullySynced")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_fully_synced");
+
+                    b.Property<bool>("IsSyncedWithEhealth")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_synced_with_ehealth");
+
+                    b.Property<string>("LegalEntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("legal_entity_id");
+
+                    b.Property<decimal>("LocationLatitude")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("location_latitude");
+
+                    b.Property<decimal>("LocationLongitude")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("location_longitude");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("type_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_division");
+
+                    b.HasIndex("DepartmentId")
+                        .HasDatabaseName("ix_ehd_division_department_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_division_organization_id");
+
+                    b.ToTable("ehd_division");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdDocument", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_id");
+
+                    b.Property<DateTime?>("IssuedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<string>("IssuedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("issued_by");
+
+                    b.Property<string>("IssuingCountry")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("issuing_country");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Number")
+                        .HasColumnType("text")
+                        .HasColumnName("number");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("TypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("type_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_document");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_document_organization_id");
+
+                    b.ToTable("ehd_document");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdEmployee", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("DivisionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("division_id");
+
+                    b.Property<string>("EhealthId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_id");
+
+                    b.Property<string>("EhealthPartyId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_party_id");
+
+                    b.Property<string>("EhealthRequestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_request_id");
+
+                    b.Property<DateTime?>("EhealthUpdatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("ehealth_updated_at");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("EmployeeTypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("employee_type_code");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("end_date");
+
+                    b.Property<bool>("IsFullySynced")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_fully_synced");
+
+                    b.Property<bool>("IsSyncedWithEhealth")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_synced_with_ehealth");
+
+                    b.Property<string>("LegalEntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("legal_entity_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("PartyId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("PositionCode")
+                        .HasColumnType("text")
+                        .HasColumnName("position_code");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<int>("RequestStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("request_status");
+
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("start_date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_employee");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_ehd_employee_employee_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_employee_organization_id");
+
+                    b.ToTable("ehd_employee");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdEmployeeHealthCareService", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EhealthId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_id");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("HealthCareServiceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("health_care_service_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("StatusId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("status_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_employee_health_care_service");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_ehd_employee_health_care_service_employee_id");
+
+                    b.HasIndex("HealthCareServiceId")
+                        .HasDatabaseName("ix_ehd_employee_health_care_service_health_care_service_id");
+
+                    b.ToTable("ehd_employee_health_care_service");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdEmployeeProfile", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EhealthType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_type");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_employee_profile");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_ehd_employee_profile_employee_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_employee_profile_organization_id");
+
+                    b.HasIndex("OrganizationId", "EmployeeId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ehd_employee_profile_organization_id_employee_id_code");
+
+                    b.ToTable("ehd_employee_profile");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdHealthCareService", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CategoryCode")
+                        .HasColumnType("text")
+                        .HasColumnName("category_code");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EhealthId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsSyncedWithEhealth")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_synced_with_ehealth");
+
+                    b.Property<string>("LicenseId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("license_id");
+
+                    b.Property<string>("LicensedStatus")
+                        .HasColumnType("text")
+                        .HasColumnName("licensed_status");
+
+                    b.Property<string>("LicensedUnitId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("licensed_unit_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("ProvidingConditionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("providing_condition_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("SpecialityTypeId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("speciality_type_id");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("type_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_health_care_service");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_health_care_service_organization_id");
+
+                    b.ToTable("ehd_health_care_service");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdLicense", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActiveFromDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("active_from_date");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_id");
+
+                    b.Property<DateTime?>("ExpiryDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("expiry_date");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_primary");
+
+                    b.Property<string>("IssuedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("issued_by");
+
+                    b.Property<DateTime?>("IssuedDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("issued_date");
+
+                    b.Property<string>("LicenseNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("license_number");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrderNo")
+                        .HasColumnType("text")
+                        .HasColumnName("order_no");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("TypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("type_code");
+
+                    b.Property<string>("WhatLicensed")
+                        .HasColumnType("text")
+                        .HasColumnName("what_licensed");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_license");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_license_organization_id");
+
+                    b.ToTable("ehd_license");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdOrganization", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccreditationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("accreditation_id");
+
+                    b.Property<string>("Beneficiary")
+                        .HasColumnType("text")
+                        .HasColumnName("beneficiary");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("Edrpou")
+                        .HasColumnType("text")
+                        .HasColumnName("edrpou");
+
+                    b.Property<string>("EhealthId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_id");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<string>("EmployeeRequestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("employee_request_id");
+
+                    b.Property<bool>("IsUpdatedDataInEhealth")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_updated_data_in_ehealth");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<bool>("NoTaxId")
+                        .HasColumnType("boolean")
+                        .HasColumnName("no_tax_id");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("owner_id");
+
+                    b.Property<bool>("PublicOfferConsent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("public_offer_consent");
+
+                    b.Property<string>("PublicOfferConsentText")
+                        .HasColumnType("text")
+                        .HasColumnName("public_offer_consent_text");
+
+                    b.Property<string>("ReceiverFundsCode")
+                        .HasColumnType("text")
+                        .HasColumnName("receiver_funds_code");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("SecurityClientId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("security_client_id");
+
+                    b.Property<string>("SecurityRedirectUri")
+                        .HasColumnType("text")
+                        .HasColumnName("security_redirect_uri");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("type_code");
+
+                    b.Property<string>("Website")
+                        .HasColumnType("text")
+                        .HasColumnName("website");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_organization");
+
+                    b.HasIndex("AccreditationId")
+                        .HasDatabaseName("ix_ehd_organization_accreditation_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_organization_organization_id");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_ehd_organization_owner_id");
+
+                    b.ToTable("ehd_organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdPerson", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("BirthDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("birth_date");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("Discriminator")
+                        .HasColumnType("text")
+                        .HasColumnName("discriminator");
+
+                    b.Property<string>("EhealthId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ehealth_id");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(129)
+                        .HasColumnType("character varying(129)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("EmailVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_verified");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("FirstName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("first_name");
+
+                    b.Property<string>("GenderCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("gender_code");
+
+                    b.Property<string>("LastName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("last_name");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<bool?>("NoTaxId")
+                        .HasColumnType("boolean")
+                        .HasColumnName("no_tax_id");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("PersonRequestStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("person_request_status");
+
+                    b.Property<string>("PositionCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("position_code");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("SecondName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("second_name");
+
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tax_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_person");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_person_organization_id");
+
+                    b.ToTable("ehd_person");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdPhone", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("TypeCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_phone");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_phone_organization_id");
+
+                    b.ToTable("ehd_phone");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdSpeciality", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AttestationDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("attestation_date");
+
+                    b.Property<string>("AttestationName")
+                        .HasColumnType("text")
+                        .HasColumnName("attestation_name");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CertificateNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("certificate_number");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("LevelCode")
+                        .HasColumnType("text")
+                        .HasColumnName("level_code");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("QualificationTypeCode")
+                        .HasColumnType("text")
+                        .HasColumnName("qualification_type_code");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("SpecialityCode")
+                        .HasColumnType("text")
+                        .HasColumnName("speciality_code");
+
+                    b.Property<bool>("SpecialityOfficio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("speciality_officio");
+
+                    b.Property<DateTime?>("ValidToDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("valid_to_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ehd_speciality");
+
+                    b.HasIndex("EntityId")
+                        .HasDatabaseName("ix_ehd_speciality_entity_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_ehd_speciality_organization_id");
+
+                    b.ToTable("ehd_speciality");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EheIncomingMedicalReferral", b =>
@@ -1630,10 +3195,6 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<Guid>("DivisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("division_id");
-
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -26313,6 +27874,33 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("mis_diagnostic_report");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.MisOrganizationAddress", b =>
+                {
+                    b.Property<string>("OrganizationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("mis_organization_id");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("base_url");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.HasKey("OrganizationId")
+                        .HasName("pk_mis_organization_address");
+
+                    b.ToTable("mis_organization_address");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.MisPatientInsurance", b =>
                 {
                     b.Property<string>("Id")
@@ -26792,6 +28380,96 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("ord_requester");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.OrgDepartment", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("text")
+                        .HasColumnName("category");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("DepartmentTypeId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("department_type_id");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("FullName")
+                        .HasColumnType("text")
+                        .HasColumnName("full_name");
+
+                    b.Property<string>("Location")
+                        .HasColumnType("text")
+                        .HasColumnName("location");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("ParentId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("ZipCode")
+                        .HasColumnType("text")
+                        .HasColumnName("zip_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_org_department");
+
+                    b.HasIndex("DepartmentTypeId")
+                        .HasDatabaseName("ix_org_department_department_type_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_org_department_organization_id");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_org_department_parent_id");
+
+                    b.ToTable("org_department");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.OrgEmployee", b =>
                 {
                     b.Property<string>("Id")
@@ -26842,6 +28520,12 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("modified_on");
 
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("organization_id");
+
                     b.Property<string>("PersonId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -26881,10 +28565,80 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasIndex("PositionTypeIds")
                         .HasDatabaseName("ix_org_employee_position_type_ids");
 
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("ix_org_employee_tenant_id");
+                    b.HasIndex("TenantId", "OrganizationId")
+                        .HasDatabaseName("ix_org_employee_tenant_id_organization_id");
 
                     b.ToTable("org_employee");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.OrgOrganization", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowsOperatingWithoutEhealth")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allows_operating_without_ehealth");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("text")
+                        .HasColumnName("category");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("FullName")
+                        .HasColumnType("text")
+                        .HasColumnName("full_name");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("ParentId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_org_organization");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_org_organization_parent_id");
+
+                    b.ToTable("org_organization");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.OrgOrganizationService", b =>
@@ -26923,6 +28677,67 @@ namespace MedLink.LIS.Api.Migrations
                         .HasDatabaseName("ix_org_organization_service_tenant_id");
 
                     b.ToTable("org_organization_service");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.SysApplicationSetting", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("Type")
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.Property<string>("TypeName")
+                        .HasColumnType("text")
+                        .HasColumnName("type_name");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sys_application_setting");
+
+                    b.ToTable("sys_application_setting");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.TnDivision", b =>
@@ -27319,6 +29134,59 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Profile");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.CdnEmployeeSpeciality", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgEmployee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cdn_employee_speciality_employee_id");
+
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.CdnSpeciality", "Speciality")
+                        .WithMany()
+                        .HasForeignKey("SpecialityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cdn_employee_speciality_speciality_id");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Speciality");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.CdnSpeciality", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.CdnSpeciality", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cdn_speciality_parent_id");
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.CdnSpecialityEhealthEvomisMap", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.EhdDictionary", "EhealthSpeciality")
+                        .WithMany()
+                        .HasForeignKey("EhealthSpecialityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cdn_speciality_ehealth_evomis_map_ehealth_speciality_id");
+
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.CdnSpeciality", "EvoSpeciality")
+                        .WithMany()
+                        .HasForeignKey("EvoSpecialityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cdn_speciality_ehealth_evomis_map_evo_speciality_id");
+
+                    b.Navigation("EhealthSpeciality");
+
+                    b.Navigation("EvoSpeciality");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.CmnPerson", b =>
                 {
                     b.HasOne("MedLink.LIS.Api.Data.Entities.CmnEnumRecord", "Gender")
@@ -27327,6 +29195,196 @@ namespace MedLink.LIS.Api.Migrations
                         .HasConstraintName("fk_cmn_person_gender_id");
 
                     b.Navigation("Gender");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdAccreditation", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_accreditation_organization_id");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdAddress", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_address_organization_id");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdArchive", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_archive_organization_id");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdDivision", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgDepartment", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_division_department_id");
+
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_division_organization_id");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdDocument", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_document_organization_id");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdEmployee", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgEmployee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_employee_employee_id");
+
+                    b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdEmployeeHealthCareService", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.EhdEmployee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_employee_health_care_service_employee_id");
+
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.EhdHealthCareService", "HealthCareService")
+                        .WithMany()
+                        .HasForeignKey("HealthCareServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_employee_health_care_service_health_care_service_id");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("HealthCareService");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdEmployeeProfile", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgEmployee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_employee_profile_employee_id");
+
+                    b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdLicense", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_license_organization_id");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdOrganization", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.EhdAccreditation", "Accreditation")
+                        .WithMany()
+                        .HasForeignKey("AccreditationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ehd_organization_accreditation_id");
+
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_organization_organization_id");
+
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.EhdPerson", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_organization_owner_id");
+
+                    b.Navigation("Accreditation");
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdPerson", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_person_organization_id");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdPhone", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ehd_phone_organization_id");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EhdSpeciality", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.EhdEmployee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EntityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ehd_speciality_entity_id");
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.EheIncomingMedicalReferral", b =>
@@ -29161,6 +31219,34 @@ namespace MedLink.LIS.Api.Migrations
                         .HasConstraintName("fk_ord_requester_tenant_id");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.OrgDepartment", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.CmnEnumRecord", "DepartmentType")
+                        .WithMany()
+                        .HasForeignKey("DepartmentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_org_department_department_type_id");
+
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_org_department_organization_id");
+
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgDepartment", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_org_department_parent_id");
+
+                    b.Navigation("DepartmentType");
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("Parent");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.OrgEmployee", b =>
                 {
                     b.HasOne("MedLink.LIS.Api.Data.Entities.TnDivision", "Department")
@@ -29187,6 +31273,17 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Membership");
 
                     b.Navigation("Person");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.OrgOrganization", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.OrgOrganization", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_org_organization_parent_id");
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.TnDivision", b =>

@@ -3,6 +3,7 @@ using Core.Services;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Filters;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Api.Localization;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
@@ -62,7 +63,7 @@ public sealed class PortalAccessFilter : IAsyncActionFilter
         var tenantId = await _db.RunAsPortalPatientAsync(patientId, () => _db.Patients.IgnoreQueryFilters().AsNoTracking()
             .Where(p => p.Id == patientId)
             .Select(p => p.TenantId)
-            .FirstOrDefaultAsync(ct), ct) ?? throw NotFoundException.For("Пацієнт", patientId);
+            .FirstOrDefaultAsync(ct), ct) ?? throw NotFoundException.For(ApiText.Common.Patient, patientId);
         await _db.RunAsTenantAsync(tenantId, async () => { await next(); }, ct);
     }
 
@@ -80,7 +81,7 @@ public sealed class PortalAccessFilter : IAsyncActionFilter
             var path = http.Request.Path.Value ?? "";
             if (!Guid.TryParse(patientId, out _) || await svc.LinkedPatientAsync(access, patientId) == null)
             {
-                await svc.AuditCallAsync(access, PatientAppService.ActionDenied, http.Request.Method, path, Guid.TryParse(patientId, out _) ? patientId : null, "Пацієнта не прив'язано до ключа");
+                await svc.AuditCallAsync(access, PatientAppService.ActionDenied, http.Request.Method, path, Guid.TryParse(patientId, out _) ? patientId : null, ApiText.Portal.PatientNotLinked);
                 var e = PatientAppService.NotLinked();
                 context.Result = PatientAppAccess.Problem(http, e.StatusCode, e.Title, e.Message, e.Code);
                 return;

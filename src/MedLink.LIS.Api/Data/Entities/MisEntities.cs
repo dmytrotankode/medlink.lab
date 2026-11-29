@@ -61,6 +61,8 @@ public class OrgEmployee : GuidEntity, ITenantScoped
     public string? Caption { get; set; }
     [MaxLength(64)] public string PersonId { get; set; } = "";
     public string TenantId { get; set; } = "";
+    /// <summary>Ідентифікатор організації МІС. Збігається з tenant_id; tenant_id не прибирається.</summary>
+    [MaxLength(64)] public string OrganizationId { get; set; } = "";
     public string MembershipId { get; set; } = "";
     public string? DepartmentId { get; set; }
     [MaxLength(64)] public string? DepartmentSectionId { get; set; }

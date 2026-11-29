@@ -315,21 +315,21 @@ public class EhealthContractTests
     }
 
     [Fact]
-    public async Task Medlink_provider_gateway_is_a_stub_that_reports_not_ready_and_never_calls_the_network()
+    public async Task Medlink_mode_uses_the_existing_client_and_does_not_answer_501()
     {
-        var o = new EhealthOptions { Provider = EhealthModes.MedLinkSdk, MedLink = new EhealthMedLinkSdkOptions { Operations = new EhealthOperationFlags { SearchRead = true } } };
-        IEhealthGateway gw = new MedLinkEhealthGateway(o);
-        var info = gw.Describe();
-        Assert.False(info.Ready);
-        Assert.Equal("MEDLINK", info.Provider);
-        Assert.Contains("Ehealth:MedLink:BaseUrl", info.Missing);
-        var notConnected = await Assert.ThrowsAsync<EhealthException>(() => gw.SearchServiceRequestsAsync("AX1"));
-        Assert.Equal((EhealthErrorKind.Config, 501), (notConnected.Kind, notConnected.StatusCode));
-        Assert.Equal(EhealthErrorKind.Disabled, (await Assert.ThrowsAsync<EhealthException>(() => gw.UseServiceRequestAsync("sr", "e", "l"))).Kind);
-        Assert.Equal(EhealthErrorKind.Config, (await Assert.ThrowsAsync<EhealthException>(() => gw.FindServiceRequestsAsync(new EhealthReferralLookup(ServiceRequestId: "sr-1")))).Kind);
-        Assert.Equal(EhealthErrorKind.Validation, (await Assert.ThrowsAsync<EhealthException>(() => gw.FindServiceRequestsAsync(new EhealthReferralLookup(PatientIpn: "12345")))).Kind);
-        Assert.Equal(EhealthErrorKind.Validation, (await Assert.ThrowsAsync<EhealthException>(() => gw.FindServiceRequestsAsync(new EhealthReferralLookup()))).Kind);
-        Assert.True((await gw.WaitForJobAsync(new EhealthJob("", EhealthJobStatus.Processed))).IsProcessed);
+        var (c, h, _) = Make((_, _) => Json(200, """{"data":[{"id":"sr-1","requisition":"AX1","status":"active"}]}"""), o =>
+        {
+            o.Provider = EhealthModes.MedLinkSdk;
+            o.MedLink.BaseUrl = "https://ehealth-service.test/";
+            o.MedLink.UserId = "identity-1";
+            o.MedLink.Operations = new EhealthOperationFlags { SearchRead = true };
+        });
+        var found = await c.SearchServiceRequestsAsync("AX1");
+        Assert.Equal("sr-1", Assert.Single(found).Id);
+        Assert.Equal("/patients/service_requests?requisition=AX1&status=active&page=1&page_size=50", h.Requests[0].Url);
+        var missing = new EhealthClient(new StubFactory(new StubHandler((_, _) => Json(200, "{}"))), new EhealthOptions { Provider = EhealthModes.MedLinkSdk }, new CapturingLog(), new StaticEhealthTokenProvider(new EhealthOptions()), null, null, new FixedEhealthIdentity("client-1"));
+        Assert.Contains("Ehealth:MedLink:BaseUrl", missing.Describe().Missing);
+        Assert.Equal(EhealthErrorKind.Disabled, (await Assert.ThrowsAsync<EhealthException>(() => c.UseServiceRequestAsync("sr", "e", "l"))).Kind);
     }
 
     [Fact]
@@ -390,11 +390,11 @@ public class EhealthContractTests
             "/auth/hasAccessToken" => Json(200, "true"),
             _ => Json(200, "\"ok\"")
         });
-        var link = await c.GetAuthLinkAsync();
+        var link = await c.GetAuthLinkAsync("DOCTOR");
         Assert.Equal(("service_request:read job:read", "6f1b2a80-3c4d-4e5f-8a9b-0c1d2e3f4a5b", "https://lis.test/cb"), (link.Scopes, link.ClientId, link.RedirectUri));
         Assert.Equal("/auth/EhealthUILink/DOCTOR?isReorganized=false", h.Requests[0].Url);
 
-        await c.AuthByCodeAsync("SECRET-CODE-123");
+        await c.AuthByCodeAsync("SECRET-CODE-123", "DOCTOR");
         Assert.Equal((HttpMethod.Post, "/auth"), (h.Requests[1].Method, h.Requests[1].Url));
         var body = JsonNode.Parse(h.Requests[1].Body)!;
         Assert.Equal("SECRET-CODE-123", body["code"]!.GetValue<string>());
@@ -426,7 +426,7 @@ public class EhealthContractTests
     public async Task Auth_link_without_client_in_the_proxy_is_a_configuration_error()
     {
         var (c, _, _) = Make((_, _) => Json(200, """{"scopes":"x","client_id":"00000000-0000-0000-0000-000000000000"}"""));
-        Assert.Equal(EhealthErrorKind.Config, (await Assert.ThrowsAsync<EhealthException>(() => c.GetAuthLinkAsync())).Kind);
+        Assert.Equal(EhealthErrorKind.Config, (await Assert.ThrowsAsync<EhealthException>(() => c.GetAuthLinkAsync("DOCTOR"))).Kind);
     }
 
     [Fact]

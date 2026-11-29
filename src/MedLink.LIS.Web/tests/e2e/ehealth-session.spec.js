@@ -29,10 +29,10 @@ test('сторінка повернення з ЄСОЗ передає код і
   const callbacks = [];
   await page.route('**/api/v1/lab/ehealth/session/callback', route => { callbacks.push(route.request().postDataJSON()); return route.fulfill({ json: ACTIVE }); });
   await page.goto('/laboratory/ehealth-callback?code=XYZ-777');
-  await expect(page.getByTestId('ehealthCallbackText')).toContainText('Вхід в ЄСОЗ виконано');
+  await expect(page.getByTestId('ehealthReturnText')).toContainText('Вхід в ЄСОЗ виконано');
   expect(callbacks).toEqual([{ code: 'XYZ-777' }]);
   await page.goto('/laboratory/ehealth-callback?error=access_denied');
-  await expect(page.getByTestId('ehealthCallbackText')).toContainText('ЄСОЗ відхилила вхід.');
+  await expect(page.getByTestId('ehealthReturnText')).toContainText('ЄСОЗ відхилила вхід.');
   expect(callbacks.length).toBe(1);
 });
 

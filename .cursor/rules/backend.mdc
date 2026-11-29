@@ -1,0 +1,29 @@
+---
+description: LIS API on branch feedback — PostgreSQL, OIDC, tenants
+globs: src/**/*.cs,tests/**/*.cs
+alwaysApply: false
+---
+
+# Backend (branch feedback)
+
+## Where code lives
+- `src/MedLink.LIS.Api/Controllers` — thin HTTP. No EF in the action.
+- `src/MedLink.LIS.Api/Services` — use-cases. ESOZ under `Services/Ehealth`.
+- `src/MedLink.LIS.Api/Configuration/AuthenticationExtensions.cs` — JWT, reference token, Redis active-token check.
+- `src/MedLink.LIS.Api/Tenancy` — tenant and division context. Do not query tenant data outside `RunInTenantAsync` / the tenant filter.
+- `src/MedLink.LIS.Api/Data/LisDbContext.cs` — the only EF context. Npgsql. Migrations beside it.
+- `src/MedLink.LIS.Api/Models` — public DTOs.
+- `src/MedLink.LIS.Core` — clinical rules and codecs. No EF and no HTTP.
+- `src/MedLink.Guide` — in-app guide. Web alias `@guide` in the Quasar app.
+- `tests/MedLink.LIS.Tests` — xUnit. `tests/MedLink.LIS.E2eHost` — API against a temporary `lis` database.
+
+## Auth
+Production requests use `Authorization: Bearer`. Do not add a second login and do not remove `[Authorize]` to "make it like main". Tests send `X-Test-User` (`tests/MedLink.LIS.Tests/Api/TestAuth.cs`). That header is for tests, not for the SPA.
+
+`Identity:Authority` is required. Outside Development the host checks unsafe settings in `StartupConfigCheck`. Do not put the introspection secret into a log or a Vue bundle.
+
+## Data
+Active rows: `record_state = 2`. Soft-delete is `4`. Project to DTOs. Page lists. New schema is an EF migration under `Migrations/`, not a hand-written SQLite updater. Read the small `Up`/`Down` file. Do not open `*.Designer.cs` or `LisDbContextModelSnapshot.cs` whole.
+
+## Tests
+`dotnet test MedLink.LIS.sln` after a behavior change. The test database settings are in `tests/MedLink.LIS.Tests/appsettings.Tests.json` (local `lab-db`, port 5434).

@@ -23,7 +23,8 @@ export default [
       lab('orders', 'lab-orders', 'Реєстрація направлень', () => import('pages/laboratory/orders/OrdersQueue.vue')),
       lab('referrals', 'lab-referrals', 'Журнал направлень', () => import('pages/laboratory/orders/ReferralJournal.vue')),
       lab('refs', 'lab-incoming-referrals', 'Вхідні направлення', () => import('pages/laboratory/mis/IncomingReferralsPage.vue')),
-      lab('ehealth-callback', 'lab-ehealth-callback', 'Вхід в ЄСОЗ', () => import('pages/laboratory/EhealthCallback.vue')),
+      lab('ehealth-callback', 'lab-ehealth-callback', 'Вхід в ЄСОЗ', () => import('pages/laboratory/EhealthReturn.vue')),
+      lab('ehealth-return', 'lab-ehealth-return', 'Повернення з ЄСОЗ', () => import('pages/laboratory/EhealthReturn.vue')),
       lab('work', 'lab-work', 'Робота за направленнями', () => import('pages/laboratory/mis/WorkByReferralsPage.vue')),
       lab('dispatch', 'lab-dispatch', 'Диспетчерський пост', () => import('pages/laboratory/DispatchPost.vue')),
       lab('cito', 'lab-cito-live', 'CITO наживо', () => import('pages/laboratory/CitoLivePage.vue')),
@@ -100,6 +101,7 @@ export default [
 
       // ----- Адміністрування -----
       lab('admin/settings', 'lab-admin-settings', 'Налаштування лабораторії', () => import('pages/admin/LabSettings.vue')),
+      lab('admin/organizations', 'lab-global-admin', 'Організації та співробітники', () => import('pages/admin/GlobalAdminPage.vue')),
       lab('admin/users', 'lab-admin-users', 'Співробітники', () => import('pages/admin/EmployeesAdmin.vue')),
       lab('admin/access', 'lab-admin-access', 'Права доступу', () => import('pages/admin/AccessRightsPage.vue')),
       lab('audit', 'lab-audit', 'Аудит', () => import('pages/admin/AuditLog.vue')),

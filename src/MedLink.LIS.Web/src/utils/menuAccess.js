@@ -65,6 +65,7 @@ export const ROUTE_OPERATIONS = {
   'lab-admin-access': 'AccessRulesManage', // права за підрозділами, звітами, довідниками, групами функцій
   'lab-incoming-referrals': 'DistributionRead',
   'lab-ehealth-callback': 'EhealthSessionCallback',
+  'lab-ehealth-return': 'EhealthSessionCallback',
   'lab-ehealth': 'EhealthSubmissionsRead',
   'lab-referrals': 'ReferralsRead',
   'lab-report-templates': 'ReportTemplatesRead',
@@ -143,6 +144,7 @@ export function routeRightGranted (routeName, rights) {
   return Array.isArray(operation) ? operation.some(granted) : granted(operation);
 }
 
-export function routeAllowed (routeName, rights, modules) {
+export function routeAllowed (routeName, rights, modules, user) {
+  if (routeName === 'lab-global-admin' && !(user && user.isGlobalAdmin)) return false;
   return routeModuleEnabled(routeName, modules) && routeRightGranted(routeName, rights);
 }

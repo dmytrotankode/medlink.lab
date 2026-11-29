@@ -1,0 +1,9 @@
+{
+  "**/Migrations/**": "EF migrations are generated code and the SQL strings inside them are not shown to a user.",
+  "**/Data/Seed/**": "Demo and reference seed values are data, not user interface text.",
+  "**/Data/Helpers/ApplicationOperations.cs": "Operation captions are stored in the database and edited by an administrator.",
+  "**/Core.Security/**": "Security attribute arguments (Display(Name)) must be compile-time constants.",
+  "**/Resources/*.json": "Reference data JSON mirrors the upstream MIS catalogue.",
+  "**/src/statics/**": "Static assets served as-is.",
+  "db/**": "SQL schema and seed scripts run outside the application."
+}

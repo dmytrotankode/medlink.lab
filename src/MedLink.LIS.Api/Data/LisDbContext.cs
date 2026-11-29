@@ -1,8 +1,3 @@
-// =============================================================================
-// MedLink LIS 4.0 — DbContext. Іменування як в evomis: snake_case таблиць/колонок,
-// ключі — рядкові GUID, службові колонки created_on/created_by/modified_on/modified_by/is_deleted.
-// Усі типи сумісні з PostgreSQL: перехід на evomis = UseNpgsql + вказати DbSet на реальні таблиці.
-// =============================================================================
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -61,8 +56,29 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         optionsBuilder.AddInterceptors(TenantTransactionInterceptor.Instance);
     }
 
-    // --- [MedLink] дзеркало таблиць evomis (структура як в evomis) ---
     public DbSet<CmnEnumRecord> EnumRecords => Set<CmnEnumRecord>();
+    public DbSet<CdnSpeciality> Specialities => Set<CdnSpeciality>();
+    public DbSet<EhdDictionary> EhdDictionaries => Set<EhdDictionary>();
+    public DbSet<CdnSpecialityEhealthEvomisMap> SpecialityEhealthMaps => Set<CdnSpecialityEhealthEvomisMap>();
+    public DbSet<SysApplicationSetting> ApplicationSettings => Set<SysApplicationSetting>();
+    public DbSet<EhdEmployee> EhdEmployees => Set<EhdEmployee>();
+    public DbSet<EhdEmployeeProfile> EhdEmployeeProfiles => Set<EhdEmployeeProfile>();
+    public DbSet<EhdSpeciality> EhdSpecialities => Set<EhdSpeciality>();
+    public DbSet<CdnEmployeeSpeciality> EmployeeSpecialities => Set<CdnEmployeeSpeciality>();
+    public DbSet<EhdHealthCareService> EhdHealthCareServices => Set<EhdHealthCareService>();
+    public DbSet<EhdEmployeeHealthCareService> EhdEmployeeHealthCareServices => Set<EhdEmployeeHealthCareService>();
+    public DbSet<OrgOrganization> MisOrganizations => Set<OrgOrganization>();
+    public DbSet<MisOrganizationAddress> MisOrganizationAddresses => Set<MisOrganizationAddress>();
+    public DbSet<OrgDepartment> MisDepartments => Set<OrgDepartment>();
+    public DbSet<EhdOrganization> EhdOrganizations => Set<EhdOrganization>();
+    public DbSet<EhdDivision> EhdDivisions => Set<EhdDivision>();
+    public DbSet<EhdPerson> EhdPersons => Set<EhdPerson>();
+    public DbSet<EhdAddress> EhdAddresses => Set<EhdAddress>();
+    public DbSet<EhdPhone> EhdPhones => Set<EhdPhone>();
+    public DbSet<EhdDocument> EhdDocuments => Set<EhdDocument>();
+    public DbSet<EhdAccreditation> EhdAccreditations => Set<EhdAccreditation>();
+    public DbSet<EhdLicense> EhdLicenses => Set<EhdLicense>();
+    public DbSet<EhdArchive> EhdArchives => Set<EhdArchive>();
     public DbSet<CmnPerson> Persons => Set<CmnPerson>();
     public DbSet<TnTenant> Tenants => Set<TnTenant>();
     public DbSet<OrdPatient> Patients => Set<OrdPatient>();
@@ -76,7 +92,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<EheMedicalReferralCategory> ReferralCategories => Set<EheMedicalReferralCategory>();
     public DbSet<OrgOrganizationService> OrganizationServices => Set<OrgOrganizationService>();
 
-    // --- [ЛІС] лабораторні атрибути сутностей MedLink ---
     public DbSet<LabEmployeeSettings> EmployeeSettings => Set<LabEmployeeSettings>();
     public DbSet<IdUser> LabUsers => Set<IdUser>();
     public DbSet<IdMembership> Memberships => Set<IdMembership>();
@@ -89,7 +104,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<TnSettings> TenantSettings => Set<TnSettings>();
     public DbSet<TnSequence> Sequences => Set<TnSequence>();
 
-    // --- dictionaries ---
     public DbSet<LabBiomaterialType> BiomaterialTypes => Set<LabBiomaterialType>();
     public DbSet<LabTubeType> TubeTypes => Set<LabTubeType>();
     public DbSet<LabMethodType> MethodTypes => Set<LabMethodType>();
@@ -146,7 +160,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabConclusionTemplate> ConclusionTemplates => Set<LabConclusionTemplate>();
     public DbSet<LabReportConclusion> ReportConclusions => Set<LabReportConclusion>();
 
-    // --- workflow ---
     public DbSet<LabOrder> Orders => Set<LabOrder>();
     public DbSet<OrdOrderIdentifier> OrderIdentifiers => Set<OrdOrderIdentifier>();
     public DbSet<OrdRequester> Requesters => Set<OrdRequester>();
@@ -159,7 +172,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabUnmatchedResult> UnmatchedResults => Set<LabUnmatchedResult>();
     public DbSet<LabPatientNotification> Notifications => Set<LabPatientNotification>();
 
-    // --- QC ---
     public DbSet<LabQcMaterial> QcMaterials => Set<LabQcMaterial>();
     public DbSet<LabQcTarget> QcTargets => Set<LabQcTarget>();
     public DbSet<LabQcResult> QcResults => Set<LabQcResult>();
@@ -180,7 +192,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabQcRisk> QcRisks => Set<LabQcRisk>();
     public DbSet<LabAnalyzerLockout> Lockouts => Set<LabAnalyzerLockout>();
 
-    // --- logistics / biobank / reagents ---
     public DbSet<LabSampleLogistics> Logistics => Set<LabSampleLogistics>();
     public DbSet<LabSampleLogisticsItem> LogisticsItems => Set<LabSampleLogisticsItem>();
     public DbSet<LabArchiveRack> Racks => Set<LabArchiveRack>();
@@ -194,12 +205,10 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabTransportContainerItem> ContainerItems => Set<LabTransportContainerItem>();
     public DbSet<LabTransportContainerEvent> ContainerEvents => Set<LabTransportContainerEvent>();
 
-    // --- microbiology ---
     public DbSet<LabCultureOrder> Cultures => Set<LabCultureOrder>();
     public DbSet<LabIsolate> Isolates => Set<LabIsolate>();
     public DbSet<LabSusceptibilityResult> Susceptibilities => Set<LabSusceptibilityResult>();
 
-    // --- connector ---
     public DbSet<LabConnectorInstallation> Connectors => Set<LabConnectorInstallation>();
     public DbSet<LabAnalyzer> Analyzers => Set<LabAnalyzer>();
     public DbSet<LabAnalyzerParameterMap> AnalyzerParameters => Set<LabAnalyzerParameterMap>();
@@ -207,7 +216,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabConnectorLog> ConnectorLogs => Set<LabConnectorLog>();
     public DbSet<LabConnectorCommand> ConnectorCommands => Set<LabConnectorCommand>();
 
-    // --- sections / journals / processing ---
     public DbSet<LabSection> Sections => Set<LabSection>();
     /// <summary>Згоди пацієнта на передачу даних замовлення третім сторонам (FR-REF-005).</summary>
     public DbSet<LabOrderConsent> OrderConsents => Set<LabOrderConsent>();
@@ -216,7 +224,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabSampleStageEvent> StageEvents => Set<LabSampleStageEvent>();
     public DbSet<LabOrderFavorite> OrderFavorites => Set<LabOrderFavorite>();
 
-    // --- зовнішні лабораторії (send-out) ---
     public DbSet<LabPerformer> Performers => Set<LabPerformer>();
     public DbSet<LabPerformerTest> PerformerTests => Set<LabPerformerTest>();
     public DbSet<LabSendOut> SendOuts => Set<LabSendOut>();
@@ -224,7 +231,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabOrderAttachment> Attachments => Set<LabOrderAttachment>();
     public DbSet<LabEhealthExchangeLog> EhealthExchangeLog => Set<LabEhealthExchangeLog>();
 
-    // --- оплата (FR-GAP-060) ---
     public DbSet<LabPriceList> PriceLists => Set<LabPriceList>();
     public DbSet<LabPriceListItem> PriceListItems => Set<LabPriceListItem>();
     public DbSet<LabPricePackage> PricePackages => Set<LabPricePackage>();
@@ -272,7 +278,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabPathCytoItem> PathCytoItems => Set<LabPathCytoItem>();
     public DbSet<LabPathPrice> PathPriceItems => Set<LabPathPrice>();
 
-    // --- system ---
     public DbSet<LabAuditLog> AuditLog => Set<LabAuditLog>();
     public DbSet<LabSettings> Settings => Set<LabSettings>();
     public DbSet<LabNumerator> Numerators => Set<LabNumerator>();
@@ -337,8 +342,9 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         base.OnModelCreating(mb);
         ConfigurePlatform(mb); // пакет 3.10 «Платформа» (LisDbContext.Platform.cs)
         ModelRouteResources(mb); // пакет 3.8: ресурсна модель і технологічні карти
+        ApplyEhealthCatalog(mb);
+        ApplyMisOrganizations(mb);
 
-        // Унікальні індекси та індекси для швидких вибірок робочого листа
         mb.Entity<LabOrder>().HasIndex(o => o.OrderNumber).IsUnique();
         mb.Entity<LabOrder>().HasIndex(o => o.Status);
         mb.Entity<LabOrder>().HasIndex(o => o.PatientId);
@@ -442,7 +448,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabOrderSample>().HasOne(s => s.ParentSample).WithMany().HasForeignKey(s => s.ParentSampleId).OnDelete(DeleteBehavior.Restrict);
         mb.Entity<LabOrderTest>().HasIndex(t => t.ReleasedAt);
 
-        // [MedLink] персона та лабораторні атрибути завантажуються разом із карткою/співробітником/підрозділом
         mb.Entity<LabEhealthExchangeLog>().HasIndex(l => l.At);
         mb.Entity<LabPriceList>().HasIndex(p => p.Code).IsUnique();
         mb.Entity<LabPriceListItem>().HasIndex(i => new { i.PriceListId, i.ProfileId, i.TestId });
@@ -722,7 +727,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabOrder>().HasMany(o => o.Samples).WithOne(s => s.Order).HasForeignKey(s => s.OrderId).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<LabOrder>().HasMany(o => o.Tests).WithOne(t => t.Order).HasForeignKey(t => t.OrderId).OnDelete(DeleteBehavior.Cascade);
 
-        // Довідники з явними int-ключами (сід задає id)
         mb.Entity<LabBiomaterialType>().Property(e => e.Id).ValueGeneratedNever();
         mb.Entity<LabTubeType>().Property(e => e.Id).ValueGeneratedNever();
         mb.Entity<LabMethodType>().Property(e => e.Id).ValueGeneratedNever();
@@ -746,7 +750,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<IdMembership>().HasIndex(m => new { m.TenantId, m.UserId }).IsUnique();
         mb.Entity<IdMembershipDivision>().HasKey(d => new { d.MembershipId, d.DivisionId });
         mb.Entity<IdMembershipDivision>().HasIndex(d => new { d.TenantId, d.MembershipId, d.DivisionId }).IsUnique();
-        mb.Entity<IdMembershipDivision>().Property<Guid>("Id").HasColumnName("id").HasValueGenerator<Microsoft.EntityFrameworkCore.ValueGeneration.GuidValueGenerator>();
         mb.Entity<IdRole>().HasIndex(r => new { r.TenantId, r.Code }).IsUnique();
         mb.Entity<IdRolePermission>().HasIndex(r => new { r.TenantId, r.RoleId, r.PermissionCode }).IsUnique();
         mb.Entity<IdMembershipRole>().HasIndex(r => new { r.TenantId, r.MembershipId, r.RoleId }).IsUnique();
@@ -808,7 +811,6 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
         foreach (var entity in mb.Model.GetEntityTypes())
         {
-            // snake_case для таблиць без атрибуту [Table] та для всіх колонок
             var tableAttr = entity.ClrType.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.Schema.TableAttribute), false);
             var mappedTable = entity.GetTableName();
             if (mappedTable != null)
@@ -832,13 +834,11 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             foreach (var fk in entity.GetForeignKeys())
             {
                 fk.SetConstraintName(ToSnakeCase($"fk_{entity.GetTableName()}_{string.Join("_", fk.Properties.Select(p => p.Name))}"));
-                // Для довідкових зв'язків не каскадувати видалення
                 if (fk.DeleteBehavior == DeleteBehavior.Cascade && !fk.IsRequired) fk.DeleteBehavior = DeleteBehavior.SetNull;
             }
             foreach (var ix in entity.GetIndexes())
                 ix.SetDatabaseName(ToSnakeCase($"ix_{entity.GetTableName()}_{string.Join("_", ix.Properties.Select(p => p.Name))}"));
         }
-        mb.Entity<IdMembershipDivision>().Property<Guid>("Id").HasConversion((ValueConverter?)null).HasColumnType("uuid").Metadata.SetMaxLength(null);
     }
 
     private void SetTenantFilter<TEntity>(ModelBuilder mb) where TEntity : class, ITenantScoped =>
@@ -955,6 +955,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public override int SaveChanges()
     {
         Services.MisDictionaryEvents.Collect(this);
+        StampOrganization();
         StampTenant();
         EnsureReferencesInTenantAsync(false, CancellationToken.None).GetAwaiter().GetResult();
         StampAudit();
@@ -964,10 +965,96 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         Services.MisDictionaryEvents.Collect(this);
+        StampOrganization();
         StampTenant();
         await EnsureReferencesInTenantAsync(true, cancellationToken);
         StampAudit();
         return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void ApplyEhealthCatalog(ModelBuilder mb)
+    {
+        mb.Entity<CdnSpeciality>().HasOne(s => s.Parent).WithMany().HasForeignKey(s => s.ParentId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<CdnSpecialityEhealthEvomisMap>().HasOne(m => m.EvoSpeciality).WithMany().HasForeignKey(m => m.EvoSpecialityId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<CdnSpecialityEhealthEvomisMap>().HasOne(m => m.EhealthSpeciality).WithMany().HasForeignKey(m => m.EhealthSpecialityId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdEmployee>().HasOne(e => e.Employee).WithMany().HasForeignKey(e => e.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdEmployeeProfile>().HasOne(p => p.Employee).WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdSpeciality>().HasOne(s => s.Employee).WithMany().HasForeignKey(s => s.EntityId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<CdnEmployeeSpeciality>().HasOne(s => s.Employee).WithMany().HasForeignKey(s => s.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<CdnEmployeeSpeciality>().HasOne(s => s.Speciality).WithMany().HasForeignKey(s => s.SpecialityId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdEmployeeHealthCareService>().HasOne(s => s.Employee).WithMany().HasForeignKey(s => s.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdEmployeeHealthCareService>().HasOne(s => s.HealthCareService).WithMany().HasForeignKey(s => s.HealthCareServiceId).OnDelete(DeleteBehavior.Restrict);
+
+        mb.Entity<EhdEmployee>().HasIndex(e => e.OrganizationId);
+        mb.Entity<EhdEmployeeProfile>().HasIndex(p => p.OrganizationId);
+        mb.Entity<EhdEmployeeProfile>().HasIndex(p => new { p.OrganizationId, p.EmployeeId, p.Code }).IsUnique();
+        mb.Entity<EhdSpeciality>().HasIndex(e => e.OrganizationId);
+        mb.Entity<EhdHealthCareService>().HasIndex(e => e.OrganizationId);
+        mb.Entity<EhdEmployee>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdEmployeeProfile>().HasQueryFilter(p => p.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdSpeciality>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdHealthCareService>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdEmployeeHealthCareService>().HasQueryFilter(e => EhdEmployees.Any(x => x.Id == e.EmployeeId));
+        mb.Entity<CdnEmployeeSpeciality>().HasQueryFilter(s => Employees.Any(e => e.Id == s.EmployeeId));
+    }
+
+    private void ApplyMisOrganizations(ModelBuilder mb)
+    {
+        mb.Entity<MisOrganizationAddress>(e =>
+        {
+            e.HasKey(a => a.OrganizationId);
+            e.Property(a => a.OrganizationId).HasMaxLength(64);
+            e.Property(a => a.BaseUrl).HasMaxLength(512).IsRequired();
+        });
+        mb.Entity<OrgOrganization>().HasOne(o => o.Parent).WithMany().HasForeignKey(o => o.ParentId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<OrgDepartment>().HasOne(d => d.Parent).WithMany().HasForeignKey(d => d.ParentId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<OrgDepartment>().HasOne(d => d.DepartmentType).WithMany().HasForeignKey(d => d.DepartmentTypeId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<OrgDepartment>().HasOne(d => d.Organization).WithMany().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdOrganization>().HasOne(o => o.Owner).WithMany().HasForeignKey(o => o.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdOrganization>().HasOne(o => o.Accreditation).WithMany().HasForeignKey(o => o.AccreditationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdOrganization>().HasOne(o => o.Organization).WithMany().HasForeignKey(o => o.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdDivision>().HasOne(d => d.Department).WithMany().HasForeignKey(d => d.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdDivision>().HasOne(d => d.Organization).WithMany().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdPerson>().HasOne(p => p.Organization).WithMany().HasForeignKey(p => p.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdAddress>().HasOne(a => a.Organization).WithMany().HasForeignKey(a => a.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdPhone>().HasOne(p => p.Organization).WithMany().HasForeignKey(p => p.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdDocument>().HasOne(d => d.Organization).WithMany().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdAccreditation>().HasOne(a => a.Organization).WithMany().HasForeignKey(a => a.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdLicense>().HasOne(l => l.Organization).WithMany().HasForeignKey(l => l.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<EhdArchive>().HasOne(a => a.Organization).WithMany().HasForeignKey(a => a.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<OrgEmployee>().HasIndex(e => e.OrganizationId);
+
+        foreach (var entity in new[]
+        {
+            typeof(OrgDepartment), typeof(EhdOrganization), typeof(EhdDivision), typeof(EhdPerson),
+            typeof(EhdAddress), typeof(EhdPhone), typeof(EhdDocument), typeof(EhdAccreditation), typeof(EhdLicense), typeof(EhdArchive)
+        })
+        {
+            mb.Entity(entity).HasIndex(nameof(IOrganizationScoped.OrganizationId));
+        }
+
+        mb.Entity<OrgDepartment>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdOrganization>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdDivision>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdPerson>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdAddress>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdPhone>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdDocument>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdAccreditation>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdLicense>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+        mb.Entity<EhdArchive>().HasQueryFilter(e => e.OrganizationId == CurrentTenantId);
+    }
+
+    private void StampOrganization()
+    {
+        foreach (var entry in ChangeTracker.Entries<IOrganizationScoped>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified)) continue;
+            var organizationId = CurrentTenantId;
+            if (string.IsNullOrEmpty(entry.Entity.OrganizationId)) entry.Entity.OrganizationId = organizationId;
+            else if (!string.Equals(entry.Entity.OrganizationId, organizationId, StringComparison.OrdinalIgnoreCase))
+                throw new TenantMismatchException(entry.Metadata.GetTableName());
+        }
     }
 
     private static readonly MethodInfo CountInTenantMethod =
@@ -1019,6 +1106,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
             var tenantId = CurrentTenantId;
             if (entry.State == EntityState.Added && string.IsNullOrEmpty(entry.Entity.TenantId)) entry.Entity.TenantId = tenantId;
             else if (entry.Entity.TenantId != tenantId) throw new TenantMismatchException(entry.Metadata.GetTableName());
+            if (entry.Entity is OrgEmployee employee && string.IsNullOrEmpty(employee.OrganizationId))
+                employee.OrganizationId = employee.TenantId;
             if (entry.Entity is LabOrder order && AllowedDepartmentIds is { } allowed && (order.DepartmentId == null || !allowed.Contains(order.DepartmentId)))
                 throw new DepartmentNotAllowedException(order.DepartmentId);
         }

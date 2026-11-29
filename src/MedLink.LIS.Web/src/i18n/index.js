@@ -1,23 +1,26 @@
 /**
- * Двомовний інтерфейс (FR-TND-011): мінімальний i18n-сервіс для Vue 2 (vue-i18n у залежностях немає).
- * Словники — i18n/uk.json та i18n/en.json (плоскі «ключ → текст», набори ключів мусять збігатися — це перевіряє тест API).
+ * Двомовний інтерфейс (uk/en): власний мінімальний модуль перекладу, без сторонніх бібліотек.
  *
- *   $t('menu.orders')            — переклад за ключем; параметри {name}: $t('x', { name: 'A' })
- *   $tr('Реєстрація направлень') — переклад за українським текстом (зворотний пошук у словнику); тексти без запису лишаються як є
- *   {{ text | tr }}              — те саме фільтром
+ * Каталоги:
+ *   locales/uk.json, locales/en.json — ключі виду Розділ.Підрозділ.Назва; виклик t / $t з ключем (модель ML-7441);
+ *   uk.json, en.json                 — словник перекладу за українським текстом для tr / $tr і фільтра tr
+ *                                       (набори ключів uk.json і en.json мусять збігатися — це перевіряє тест API).
  *
- * Українська — мова за замовчуванням: без запису в словнику показується вихідний (український) текст.
- * Вибір мови зберігається в localStorage (щоб перший екран до входу вже був потрібною мовою) і на сервері
- * (особисте налаштування ui.locale, див. services/uiPreferences.js).
+ * Українська — мова за замовчуванням. Вибір мови зберігається в localStorage (щоб перший екран до входу вже був
+ * потрібною мовою) і на сервері (особисте налаштування ui.locale, див. services/uiPreferences.js).
+ * Реактивність перемикання мови вмикає boot/i18n.js (bindLocaleState); модуль від Vue не залежить.
  */
-import Vue from 'vue';
-import uk from './uk.json';
-import en from './en.json';
+import ukKeys from './locales/uk.json';
+import enKeys from './locales/en.json';
+import ukText from './uk.json';
+import enText from './en.json';
 
 export const LOCALES = ['uk', 'en'];
 export const DEFAULT_LOCALE = 'uk';
 const STORAGE_KEY = 'medlink.lis.locale';
-const DICTS = { uk, en };
+const UK = { ...ukText, ...ukKeys };
+const EN = { ...enText, ...enKeys };
+const DICTS = { uk: UK, en: EN };
 
 function readStored () {
   try {
@@ -28,29 +31,38 @@ function readStored () {
   }
 }
 
-const state = Vue.observable({ locale: readStored() });
+let state = { locale: readStored() };
 
-// український текст → ключ (для $tr)
+/** Підміняє стан мови реактивним об'єктом (Vue.observable з boot/i18n.js), щоб інтерфейс перемальовувався при зміні мови. */
+export function bindLocaleState (reactive) {
+  reactive.locale = state.locale;
+  state = reactive;
+}
+
+// український текст → ключ (для tr)
 let reverse = null;
 function reverseIndex () {
   if (!reverse) {
     reverse = {};
-    Object.keys(uk).forEach(k => { if (reverse[uk[k]] === undefined) reverse[uk[k]] = k; });
+    Object.keys(UK).forEach(k => { if (reverse[UK[k]] === undefined) reverse[UK[k]] = k; });
   }
   return reverse;
 }
 
 function format (text, params) {
   if (!params) return text;
-  return text.replace(/\{(\w+)\}/g, (m, name) => (params[name] !== undefined ? String(params[name]) : m));
+  return text.replace(/\{(\w+)\}/g, (match, name) => {
+    const value = params[name];
+    return value === undefined || value === null ? match : String(value);
+  });
 }
 
 export function getLocale () { return state.locale; }
 
-/** Переклад за ключем; відсутній ключ → українське значення → сам ключ. */
+/** Переклад за ключем; відсутній ключ → українське значення → сам ключ. Параметри {name} підставляються з params. */
 export function t (key, params) {
-  const d = DICTS[state.locale] || uk;
-  const text = d[key] !== undefined ? d[key] : (uk[key] !== undefined ? uk[key] : key);
+  const d = DICTS[state.locale] || UK;
+  const text = d[key] !== undefined ? d[key] : (UK[key] !== undefined ? UK[key] : key);
   return format(text, params);
 }
 
@@ -60,7 +72,7 @@ export function tr (text, params) {
   let out = text;
   if (state.locale !== DEFAULT_LOCALE) {
     const key = reverseIndex()[text];
-    if (key !== undefined && en[key] !== undefined) out = en[key];
+    if (key !== undefined && EN[key] !== undefined) out = EN[key];
   }
   return params ? format(out, params) : out;
 }
@@ -82,12 +94,3 @@ export function setLocale (locale) {
 export function acceptLanguage () { return state.locale === 'en' ? 'en,uk;q=0.5' : 'uk'; }
 
 export const dictionaries = DICTS;
-
-export default {
-  install (VueCtor) {
-    VueCtor.prototype.$t = t;
-    VueCtor.prototype.$tr = tr;
-    Object.defineProperty(VueCtor.prototype, '$locale', { get () { return state.locale; } });
-    VueCtor.filter('tr', tr);
-  }
-};

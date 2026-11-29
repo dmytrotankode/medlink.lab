@@ -38,6 +38,120 @@ public class TenancyTests
 
     private static LisDbContext Context(string connectionString) => TestDatabase.Context(connectionString);
 
+    [Fact]
+    public async Task Enumeration_opens_a_read_of_another_tenant_departments_but_never_a_write_or_a_delete()
+    {
+        // Це тест на межу RLS: перелік дає глобальному адміністратору читати підрозділи всіх організацій,
+        // але не дає видаляти, змінювати чи вставляти чужі рядки. На попередній політиці
+        // (гілка переліку в USING) DELETE нижче повертав «DELETE 1» і тест падав.
+        var tenantB = await _f.CreateTenantAsync();
+        var departmentA = await SeedDepartmentAsync(TenantA, "Підрозділ A для переліку");
+        var departmentB = await SeedDepartmentAsync(tenantB.TenantId, "Підрозділ B для переліку");
+        Assert.NotEqual(departmentA, departmentB);
+
+        await using var connection = new NpgsqlConnection(AppConnection("tenancy-enumeration"));
+        await connection.OpenAsync();
+
+        // Читання чужого підрозділу працює (окрема транзакція, бо наступні операції можуть її прервати).
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            await SetSessionAsync(connection, transaction);
+            await using var select = new NpgsqlCommand("SELECT count(*) FROM org_department WHERE id = @id", connection, transaction);
+            select.Parameters.AddWithValue("id", departmentB);
+            Assert.Equal(1L, (long)(await select.ExecuteScalarAsync())!);
+            await transaction.RollbackAsync();
+        }
+
+        // Вставка рядка чужої організації заборонена політикою запису (42501).
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            await SetSessionAsync(connection, transaction);
+            await using var insert = new NpgsqlCommand(
+                "INSERT INTO org_department (id, organization_id, created_on, created_by, modified_by, record_state) VALUES (@id, @organization, now(), @by, @by, 2)", connection, transaction);
+            insert.Parameters.AddWithValue("id", Guid.NewGuid().ToString());
+            insert.Parameters.AddWithValue("organization", tenantB.TenantId);
+            insert.Parameters.AddWithValue("by", MedLinkEnums.EmptyGuid);
+            var error = await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync());
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+            await transaction.RollbackAsync();
+        }
+
+        // Зміна чужого рядка не проходить: або 42501 від WITH CHECK, або 0 змінених рядків.
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            await SetSessionAsync(connection, transaction);
+            await using var update = new NpgsqlCommand("UPDATE org_department SET caption = 'зіпсовано' WHERE id = @id", connection, transaction);
+            update.Parameters.AddWithValue("id", departmentB);
+            var error = await Record.ExceptionAsync(() => update.ExecuteNonQueryAsync());
+            if (error != null) Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, Assert.IsType<PostgresException>(error).SqlState);
+            else Assert.Equal(0, await CountChangedAsync(connection, transaction, departmentB));
+            await transaction.RollbackAsync();
+        }
+
+        // Видалення чужого рядка не зачіпає ЖОДНОГО рядка — саме тут ламалася попередня політика
+        // (гілка переліку в USING давала «DELETE 1»). Тому перевіряємо кількість видалених рядків.
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            await SetSessionAsync(connection, transaction);
+            await using var delete = new NpgsqlCommand("DELETE FROM org_department WHERE id = @id", connection, transaction);
+            delete.Parameters.AddWithValue("id", departmentB);
+            int affected;
+            try
+            {
+                affected = await delete.ExecuteNonQueryAsync();
+            }
+            catch (PostgresException error)
+            {
+                Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+                affected = 0;
+            }
+            Assert.Equal(0, affected);
+            await transaction.RollbackAsync();
+        }
+
+        // Рядок цілий і належить своїй організації.
+        await using var owner = new NpgsqlConnection(_f.OwnerConnectionString);
+        await owner.OpenAsync();
+        Assert.Equal(new[] { tenantB.TenantId }, await ReadStringsAsync(owner, $"SELECT organization_id FROM org_department WHERE id = '{departmentB}'"));
+        Assert.Equal(new[] { "Підрозділ B для переліку" }, await ReadStringsAsync(owner, $"SELECT caption FROM org_department WHERE id = '{departmentB}'"));
+    }
+
+    /// <summary>Тенант A і ввімкнений перелік у межах поточної транзакції.</summary>
+    private async Task SetSessionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
+    {
+        await using var set = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, true), set_config('app.tenant_enumeration', 'on', true)", connection, transaction);
+        set.Parameters.AddWithValue("tenant", TenantA);
+        await set.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Скільки рядків цього підрозділу видно в поточній транзакції (для перевірки «нічого не змінено»).</summary>
+    private static async Task<long> CountChangedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string departmentId)
+    {
+        await using var count = new NpgsqlCommand("SELECT count(*) FROM org_department WHERE id = @id AND caption = 'зіпсовано'", connection, transaction);
+        count.Parameters.AddWithValue("id", departmentId);
+        return (long)(await count.ExecuteScalarAsync())!;
+    }
+
+    /// <summary>Створює довідник організації (якщо треба) і підрозділ org_department у вказаному тенанті.</summary>
+    private async Task<string> SeedDepartmentAsync(string tenantId, string caption)
+    {
+        using var scope = _f.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        var id = Guid.NewGuid().ToString();
+        // org_department.organization_id має зовнішній ключ на org_organization, тому довідник потрібен і для нового тенанта.
+        if (!await db.MisOrganizations.AnyAsync(o => o.Id == tenantId))
+        {
+            db.MisOrganizations.Add(new OrgOrganization { Id = tenantId, Caption = caption, RecordState = RecordStates.Active });
+            await db.SaveChangesAsync();
+        }
+        await db.RunAsTenantAsync(tenantId, async () =>
+        {
+            db.MisDepartments.Add(new OrgDepartment { Id = id, OrganizationId = tenantId, Caption = caption, Code = "ENUM-" + id[..8] });
+            await db.SaveChangesAsync();
+        });
+        return id;
+    }
+
     private static async Task<List<string>> ReadStringsAsync(NpgsqlConnection connection, string sql)
     {
         await using var command = new NpgsqlCommand(sql, connection);
@@ -111,13 +225,77 @@ public class TenancyTests
               AND NOT (c.relrowsecurity AND c.relforcerowsecurity AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation'))
             """));
         Assert.Empty(await ReadStringsAsync(connection, $"SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id' AND (data_type <> 'uuid' OR (is_nullable <> 'NO' AND table_name NOT IN ({SharedSystemDictionaryList})))"));
-        Assert.Empty(await ReadStringsAsync(connection, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'organization_id'"));
+        Assert.Equal(new[]
+        {
+            "ehd_accreditation", "ehd_address", "ehd_archive", "ehd_division", "ehd_document", "ehd_employee", "ehd_employee_profile", "ehd_health_care_service",
+            "ehd_license", "ehd_organization", "ehd_person", "ehd_phone", "ehd_speciality", "org_department"
+        }, (await ReadStringsAsync(connection, """
+            SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> 'org_employee'
+              AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped)
+            ORDER BY 1
+            """)).ToArray());
+        Assert.Empty(await ReadStringsAsync(connection, """
+            SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped
+            WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> 'org_employee'
+              AND NOT (c.relrowsecurity AND c.relforcerowsecurity
+                AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation' AND p.qual LIKE '%organization_id%' AND p.qual NOT LIKE '%tenant_id%')
+                AND EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indkey[0] = a.attnum))
+            """));
+        Assert.Empty(await ReadStringsAsync(connection, """
+            SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = 'org_employee'
+              AND (
+                NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped)
+                OR NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation' AND p.qual LIKE '%tenant_id%')
+                OR EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname <> 'tenant_isolation' AND p.qual LIKE '%organization_id%')
+              )
+            """));
+        Assert.Equal(new[] { "0" }, await ReadStringsAsync(connection, "SELECT count(*)::text FROM org_employee WHERE organization_id IS DISTINCT FROM tenant_id::text"));
+        Assert.Empty(await ReadStringsAsync(connection, """
+            SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname IN ('cdn_speciality', 'ehd_dictionary', 'cdn_speciality_ehealth_evomis_map', 'sys_application_setting')
+              AND (c.relrowsecurity OR c.relforcerowsecurity
+                OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
+            """));
         Assert.Empty(await ReadStringsAsync(connection, """
             SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public' AND c.relkind = 'r'
               AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
               AND NOT EXISTS (SELECT 1 FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] WHERE i.indrelid = c.oid AND a.attname = 'tenant_id')
             """));
+    }
+
+    [Fact]
+    public async Task Employee_profiles_are_isolated_by_organization()
+    {
+        var tenantB = await _f.CreateTenantAsync();
+        await using var connection = new NpgsqlConnection(AppConnection("tenancy-employee-profile"));
+        await connection.OpenAsync();
+        await using var owner = new NpgsqlConnection(_f.OwnerConnectionString);
+        await owner.OpenAsync();
+
+        var profileId = Guid.NewGuid().ToString();
+        await ExecuteAsync(owner, $"""
+            INSERT INTO ehd_employee_profile (id, caption, employee_id, code, ehealth_type, organization_id, created_on, created_by, modified_on, modified_by, record_state)
+            VALUES ('{profileId}', 'Лікар', '{tenantB.EmployeeId}', 'SPECIALIST', 'DOCTOR', '{tenantB.TenantId}', now(), '{Guid.Empty}', NULL, '{Guid.Empty}', 2);
+            """);
+
+        Assert.Equal(new[] { profileId }, await InTenantAsync(connection, tenantB.TenantId, "SELECT id::text FROM ehd_employee_profile"));
+        Assert.Empty(await InTenantAsync(connection, TenantA, "SELECT id::text FROM ehd_employee_profile"));
+
+        var foreign = await Assert.ThrowsAsync<PostgresException>(() => InTenantAsync(connection, TenantA, $"""
+            INSERT INTO ehd_employee_profile (id, caption, employee_id, code, ehealth_type, organization_id, created_on, created_by, modified_on, modified_by, record_state)
+            VALUES ('{Guid.NewGuid()}', 'Чужий', '{tenantB.EmployeeId}', 'ADMIN', 'ADMIN', '{tenantB.TenantId}', now(), '{Guid.Empty}', NULL, '{Guid.Empty}', 2) RETURNING id
+            """));
+        Assert.Contains(foreign.SqlState, new[] { PostgresErrorCodes.InsufficientPrivilege, PostgresErrorCodes.ForeignKeyViolation });
+
+        using (var scope = _f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            Assert.Empty(await db.RunAsTenantAsync(TenantA, () => db.EhdEmployeeProfiles.AsNoTracking().Where(p => p.OrganizationId == tenantB.TenantId).ToListAsync()));
+        }
     }
 
     [Fact]
@@ -177,18 +355,20 @@ public class TenancyTests
     }
 
     [Fact]
-    public async Task Schema_has_none_of_the_replaced_organization_department_settings_counter_and_patient_card_tables()
+    public async Task Schema_keeps_the_mis_organization_catalog_and_has_none_of_the_removed_placeholder_tables()
     {
         await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
         await connection.OpenAsync();
-        Assert.Empty(await ReadStringsAsync(connection, "SELECT table_schema || '.' || table_name FROM information_schema.tables WHERE table_name IN ('org_organization', 'org_department', 'lab_department_settings', 'lab_counter', 'mis_patient_card')"));
+        Assert.Equal(new[] { "public.org_department", "public.org_organization" }, (await ReadStringsAsync(connection, "SELECT table_schema || '.' || table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('org_organization', 'org_department') ORDER BY table_name")).ToArray());
+        Assert.Empty(await ReadStringsAsync(connection, "SELECT table_schema || '.' || table_name FROM information_schema.tables WHERE table_name IN ('lab_department_settings', 'lab_counter', 'mis_patient_card')"));
     }
 
     [Fact]
     public void Every_tenant_scoped_entity_has_a_required_uuid_tenant_column_that_leads_an_index_and_a_query_filter()
     {
         using var db = Context(_f.AppConnectionString);
-        var global = new HashSet<Type> { typeof(CmnEnumRecord), typeof(CmnPerson), typeof(EheServiceCatalogService), typeof(TnTenant), typeof(IdUser), typeof(IdPermission), typeof(LabBiomaterialType), typeof(LabTubeType), typeof(LabMethodType), typeof(LabAnalyzerType), typeof(LabMicroOrganism), typeof(LabAntibiotic) };
+        var global = new HashSet<Type> { typeof(CmnEnumRecord), typeof(CmnPerson), typeof(EheServiceCatalogService), typeof(TnTenant), typeof(IdUser), typeof(IdPermission), typeof(LabBiomaterialType), typeof(LabTubeType), typeof(LabMethodType), typeof(LabAnalyzerType), typeof(LabMicroOrganism), typeof(LabAntibiotic), typeof(CdnSpeciality), typeof(EhdDictionary), typeof(CdnSpecialityEhealthEvomisMap), typeof(SysApplicationSetting), typeof(OrgOrganization), typeof(MisOrganizationAddress) };
+        var organizationScoped = new HashSet<Type> { typeof(EhdEmployee), typeof(EhdEmployeeProfile), typeof(EhdSpeciality), typeof(EhdHealthCareService), typeof(OrgDepartment), typeof(EhdOrganization), typeof(EhdDivision), typeof(EhdPerson), typeof(EhdAddress), typeof(EhdPhone), typeof(EhdDocument), typeof(EhdAccreditation), typeof(EhdLicense), typeof(EhdArchive) };
         var failures = new List<string>();
         foreach (var entity in db.Model.GetEntityTypes().Where(e => e.ClrType.Namespace == typeof(TnTenant).Namespace && e.GetTableName() != null && !e.IsOwned()))
         {
@@ -197,6 +377,27 @@ public class TenancyTests
             if (global.Contains(entity.ClrType))
             {
                 if (scoped) failures.Add($"{table}: global table must not be tenant-scoped");
+                if (entity.FindProperty(nameof(ITenantScoped.TenantId)) != null) failures.Add($"{table}: global table must not have tenant_id");
+                continue;
+            }
+            if (organizationScoped.Contains(entity.ClrType))
+            {
+                if (scoped) failures.Add($"{table}: organization table must not have tenant_id");
+                var organization = entity.FindProperty(nameof(IOrganizationScoped.OrganizationId));
+                if (organization == null) failures.Add($"{table}: no organization_id");
+                else
+                {
+                    if (organization.GetColumnName(StoreObjectIdentifier.Table(table, null)) != "organization_id") failures.Add($"{table}: organization column is not organization_id");
+                    if (organization.IsNullable) failures.Add($"{table}: organization_id is nullable");
+                    if (!entity.GetIndexes().Any(i => i.Properties[0] == organization)) failures.Add($"{table}: no index starts with organization_id");
+                }
+                if (entity.GetQueryFilter() == null) failures.Add($"{table}: no organization query filter");
+                continue;
+            }
+            if (entity.ClrType == typeof(EhdEmployeeHealthCareService) || entity.ClrType == typeof(CdnEmployeeSpeciality))
+            {
+                if (scoped || entity.FindProperty(nameof(ITenantScoped.TenantId)) != null) failures.Add($"{table}: employee link must not have tenant_id");
+                if (entity.GetQueryFilter() == null) failures.Add($"{table}: no query filter through the employee");
                 continue;
             }
             if (!scoped)
@@ -369,7 +570,9 @@ public class TenancyTests
             Assert.Equal(new[] { "Лабораторія переносу|12345678|Київ, вул. Тестова 1|LIC-1" }, await ReadStringsAsync(connection, "SELECT legal_name || '|' || edrpou || '|' || address || '|' || license_number FROM tn_requisites"));
             Assert.Equal(new[] { "Europe/Kyiv|uk" }, await ReadStringsAsync(connection, "SELECT time_zone || '|' || report_language FROM tn_settings"));
             Assert.Equal(new[] { "lab_order_number|2610|7", "lab_tube_barcode_ean8|ALL|4800", "static|ALL|3" }, await ReadStringsAsync(connection, "SELECT key || '|' || scope_key || '|' || value FROM tn_sequence ORDER BY key"));
-            Assert.Empty(await ReadStringsAsync(connection, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('org_organization', 'org_department', 'lab_department_settings', 'lab_employee_department', 'mis_patient_card', 'lab_counter')"));
+            Assert.Empty(await ReadStringsAsync(connection, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('lab_department_settings', 'lab_employee_department', 'mis_patient_card', 'lab_counter')"));
+            Assert.Equal(new[] { "org_department", "org_organization" }, (await ReadStringsAsync(connection, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('org_organization', 'org_department') ORDER BY table_name")).ToArray());
+            Assert.Empty(await ReadStringsAsync(connection, "SELECT id FROM org_organization"));
             Assert.Empty(await ReadStringsAsync(connection, "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'lab_settings' AND column_name IN ('name', 'edrpou', 'address')"));
 
             await using (var db = Context(owner)) await db.GetService<IMigrator>().MigrateAsync(Migration0002);

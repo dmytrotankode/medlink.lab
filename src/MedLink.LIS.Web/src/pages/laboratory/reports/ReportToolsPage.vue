@@ -4,13 +4,13 @@
 -->
 <template>
   <div data-testid="reportToolsPage">
-    <page-header :title="t('Видача й автоматизація звітів')" icon="fas fa-print" :subtitle="t('Пакетний друк бланків, автовідправка, конструктор звітів, розклад, етикетки')" :breadcrumbs="[{ label: t('Видача й автоматизація звітів') }]" />
+    <page-header :title="$tr('Видача й автоматизація звітів')" icon="fas fa-print" :subtitle="$tr('Пакетний друк бланків, автовідправка, конструктор звітів, розклад, етикетки')" :breadcrumbs="[{ label: $tr('Видача й автоматизація звітів') }]" />
     <q-tabs v-model="tab" dense align="left" class="text-primary q-mb-sm" active-color="primary" indicator-color="primary" data-guide-id="rt-tabs">
-      <q-tab v-if="can('ReportBatchIssue')" name="batch" :label="t('Пакетна видача')" data-guide-id="rt-tab-batch" />
-      <q-tab v-if="can('ReportDeliverySettings')" name="delivery" :label="t('Автовідправка')" data-guide-id="rt-tab-delivery" />
-      <q-tab v-if="can('ReportsRead')" name="designer" :label="t('Конструктор звітів')" data-guide-id="rt-tab-designer" />
-      <q-tab v-if="can('ReportSchedules')" name="schedules" :label="t('Розклад')" data-guide-id="rt-tab-schedules" />
-      <q-tab v-if="can('LabelTemplates')" name="labels" :label="t('Етикетки')" data-guide-id="rt-tab-labels" />
+      <q-tab v-if="can('ReportBatchIssue')" name="batch" :label="$tr('Пакетна видача')" data-guide-id="rt-tab-batch" />
+      <q-tab v-if="can('ReportDeliverySettings')" name="delivery" :label="$tr('Автовідправка')" data-guide-id="rt-tab-delivery" />
+      <q-tab v-if="can('ReportsRead')" name="designer" :label="$tr('Конструктор звітів')" data-guide-id="rt-tab-designer" />
+      <q-tab v-if="can('ReportSchedules')" name="schedules" :label="$tr('Розклад')" data-guide-id="rt-tab-schedules" />
+      <q-tab v-if="can('LabelTemplates')" name="labels" :label="$tr('Етикетки')" data-guide-id="rt-tab-labels" />
     </q-tabs>
     <q-tab-panels v-model="tab" animated keep-alive>
       <q-tab-panel name="batch" class="q-pa-none"><batch-issue-panel /></q-tab-panel>
@@ -30,7 +30,6 @@ import ReportSchedulesPanel from './ReportSchedulesPanel.vue';
 import LabelDesignerPanel from './LabelDesignerPanel.vue';
 import { allows } from '../../../utils/resultRules';
 
-const t = (text, args = []) => String(text).replace(/\{(\d+)\}/g, (m, i) => (args[i] != null ? args[i] : ''));
 
 export default {
   name: 'ReportToolsPage',

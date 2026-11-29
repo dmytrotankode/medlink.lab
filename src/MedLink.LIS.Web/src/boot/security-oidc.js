@@ -1,66 +1,21 @@
 import { tr as _tr } from '@/i18n';
 import Oidc from 'oidc-client';
 import { Dialog } from 'quasar';
-import { oidcEnv, standUser, isStandSession, useStandLoginPage, toStandLoginPage, clearStandSession } from './stand-auth';
+import { standUser, isStandSession, useStandLoginPage, toStandLoginPage, clearStandSession } from './stand-auth';
+import { buildSettings, clientId, laboratoryLoginUrl, postLogoutRedirectUri, redirectUri } from '../config/oidcSettings';
 
-const env = oidcEnv(process.env);
-
-/** IdentityServer4 token URL; required when response_type is normalized to `code`. */
-const resolveTokenEndpoint = () => {
-  const explicit = (env.OIDC_TOKEN_ENDPOINT || '').trim();
-  if (explicit) {
-    return explicit;
-  }
-  const authority = (env.OIDC_AUTHORITY || '').trim().replace(/\/$/, '');
-  return authority ? `${authority}/connect/token` : undefined;
-};
-
-const normalizeResponseType = (responseType) => {
-  const raw = (responseType || '').trim();
-  if (!raw) {
-    return 'code';
-  }
-
-  const lower = raw.toLowerCase();
-  // Current oidc-client rejects hybrid values ("code id_token", etc.); use code-only flow.
-  if (lower.includes(' ')) {
-    return 'code';
-  }
-
-  return lower;
-};
-
-const oidcSettings = {
-  userStore: new Oidc.WebStorageStateStore({ store: window.localStorage }),
-  monitorSession: false,
-  authority: env.OIDC_AUTHORITY,
-  client_id: env.OIDC_CLIENTID,
-  redirect_uri: env.OIDC_REDIRECT_URI,
-  post_logout_redirect_uri: env.OIDC_POST_LOGOUT_REDIRECT_URI,
-  response_type: normalizeResponseType(env.OIDC_RESPONSE_TYPE || 'id_token token'),
-  scope: env.OIDC_SCOPE,
-  silent_redirect_uri: window.location.origin + env.OIDC_SILENT_REDIREC_URI,
-  accessTokenExpiringNotificationTime: 2,
-  automaticSilentRenew: true,
-  filterProtocolClaims: true,
-  loadUserInfo: true,
-  clockSkew: 900,
-  silentRequestTimeout: 2,
-  metadata: {
-    issuer: env.OIDC_ISSUER,
-    authorization_endpoint: env.OIDC_AUTH_ENDPOINT,
-    token_endpoint: resolveTokenEndpoint(),
-    userinfo_endpoint: env.OIDC_USERINFO_ENDPOINT,
-    end_session_endpoint: env.OIDC_END_SESSION_ENDPOINT,
-    jwks_uri: env.OIDC_JWKS_URI
-  },
-  revokeAccessTokenOnSignout: true
-};
-
-const mgr = new Oidc.UserManager(oidcSettings);
+const mgr = new Oidc.UserManager(buildSettings(Oidc));
 
 Oidc.Log.logger = console;
 Oidc.Log.level = Oidc.Log.WARN;
+
+/* Laboratory identity is its own page with client LabFront; MIS keeps the generic identity page. */
+const laboratoryAuthorizeUrl = () => {
+  const authorizationEndpoint = (process.env.OIDC_AUTH_ENDPOINT || '').trim();
+  if (!authorizationEndpoint) return undefined;
+  if (!/\/account\/login\/?$/i.test(authorizationEndpoint)) return undefined;
+  return laboratoryLoginUrl();
+};
 
 mgr.events.addAccessTokenExpired(function () {
   localStorage.setItem('marvel.authenticated', false);
@@ -121,9 +76,7 @@ export default class SecurityService {
 
   signIn () {
     if (useStandLoginPage()) return toStandLoginPage();
-    mgr.signinRedirect().catch(function () {
-      /* redirect may fail if popup blocked; avoid noisy logs */
-    });
+    mgr.signinRedirect().catch(function () {});
   }
 
   signOut () {
@@ -133,12 +86,16 @@ export default class SecurityService {
       return toStandLoginPage();
     }
     this.getSignedIn().then(isSignedIn => {
-      if (isSignedIn) {
-        // Після виходу — знову вибір способу входу, якщо сторінку стенду увімкнено.
-        localStorage.removeItem('lab.auth.mode');
-        self.clearOidcState();
-        mgr.signoutRedirect();
+      // Після виходу — знову вибір способу входу, якщо сторінку стенду увімкнено.
+      localStorage.removeItem('lab.auth.mode');
+      if (!isSignedIn) {
+        window.location.replace(postLogoutRedirectUri() || '/');
+        return;
       }
+      mgr.signoutRedirect({ post_logout_redirect_uri: postLogoutRedirectUri() }).catch(() => {
+        self.clearOidcState();
+        window.location.replace(postLogoutRedirectUri() || '/');
+      });
     });
   }
 
@@ -215,3 +172,5 @@ export default class SecurityService {
       });
   }
 }
+
+export { clientId, redirectUri, laboratoryLoginUrl, laboratoryAuthorizeUrl };

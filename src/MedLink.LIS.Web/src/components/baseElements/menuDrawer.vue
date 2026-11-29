@@ -81,7 +81,7 @@ export default {
   computed: {
     ...mapGetters('laboratory', ['panicCount', 'citoCount', 'needsReviewCount', 'lockoutCount']),
     ...mapState('laboratory', ['lastRefreshAt', 'summary']),
-    ...mapState('context', ['rights']),
+    ...mapState('context', ['rights', 'user']),
     groups () {
       const groups = [
         {
@@ -188,6 +188,7 @@ export default {
           title: _tr('Адміністрування'),
           items: [
             { name: 'settings', label: _tr('Налаштування лабораторії'), icon: 'fas fa-cog', to: { name: 'lab-admin-settings' } },
+            { name: 'organizations', label: _tr('Організації'), icon: 'fas fa-hospital', to: { name: 'lab-global-admin' }, globalAdmin: true },
             { name: 'users', label: _tr('Співробітники'), icon: 'fas fa-users', to: { name: 'lab-admin-users' } },
             { name: 'access', label: _tr('Права доступу'), icon: 'fas fa-user-lock', to: { name: 'lab-admin-access' } },
             { name: 'audit', label: _tr('Аудит'), icon: 'fas fa-history', to: { name: 'lab-audit' } },
@@ -208,7 +209,7 @@ export default {
         }
       ];
       const modules = this.$store.getters['context/modules'];
-      return groups.map(g => ({ ...g, items: g.items.filter(i => routeAllowed(i.to && i.to.name, this.rights, modules)) })).filter(g => g.items.length);
+      return groups.map(g => ({ ...g, items: g.items.filter(i => (i.globalAdmin !== true || (this.user && this.user.isGlobalAdmin)) && routeAllowed(i.to && i.to.name, this.rights, modules, this.user)) })).filter(g => g.items.length);
     }
   },
   methods: {

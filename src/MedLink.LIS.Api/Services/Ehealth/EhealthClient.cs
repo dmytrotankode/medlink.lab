@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
+using Core.Services;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
@@ -79,7 +80,7 @@ public interface IEhealthClient
     Task<EhealthJob> GetJobAsync(string jobId, CancellationToken ct = default);
     Task<EhealthJob> WaitForJobAsync(EhealthJob job, CancellationToken ct = default);
 
-    Task<EhealthAuthLink> GetAuthLinkAsync(string? role = null, CancellationToken ct = default);
+    Task<EhealthAuthLink> GetAuthLinkAsync(string? role = null, string? ownerType = null, bool isReorganized = false, CancellationToken ct = default);
     Task AuthByCodeAsync(string code, string? role = null, CancellationToken ct = default);
     Task<bool> HasAccessTokenAsync(CancellationToken ct = default);
     Task RefreshAccessTokenAsync(CancellationToken ct = default);
@@ -99,13 +100,16 @@ public sealed class EhealthClient : IEhealthGateway
     private readonly EhealthOptions _options;
     private readonly IEhealthExchangeLog _log;
     private readonly IEhealthTokenProvider _tokens;
-    private readonly ICurrentEmployee? _current;
     private readonly ITenantContext? _tenant;
     private readonly IEhealthTenantIdentity? _identity;
+    private readonly IUserInfoService? _users;
 
-    public EhealthClient(IHttpClientFactory factory, EhealthOptions options, IEhealthExchangeLog log, IEhealthTokenProvider tokens, ICurrentEmployee? current = null, ITenantContext? tenant = null, IEhealthTenantIdentity? identity = null)
+    public const string MissingRoleMessage = "Для профілю не визначено роль ЄСОЗ";
+
+    public EhealthClient(IHttpClientFactory factory, EhealthOptions options, IEhealthExchangeLog log, IEhealthTokenProvider tokens, ICurrentEmployee? current = null, ITenantContext? tenant = null, IEhealthTenantIdentity? identity = null, IUserInfoService? users = null)
     {
-        _factory = factory; _options = options; _log = log; _tokens = tokens; _current = current; _tenant = tenant; _identity = identity;
+        _ = current;
+        _factory = factory; _options = options; _log = log; _tokens = tokens; _tenant = tenant; _identity = identity; _users = users;
     }
 
     public const string ClientIdSettingHint = "налаштування тенанта ehealthClientId або ehealthLegalEntityId";
@@ -129,6 +133,7 @@ public sealed class EhealthClient : IEhealthGateway
     public EhealthGatewayInfo Describe()
     {
         var missing = new List<string>();
+        if (_options.IsSdk && string.IsNullOrWhiteSpace(_options.MedLink.BaseUrl)) missing.Add("Ehealth:MedLink:BaseUrl");
         if (_options.IsProxy && string.IsNullOrWhiteSpace(_options.Proxy.BaseUrl)) missing.Add("Ehealth:Proxy:BaseUrl");
         if (_options.IsReal && string.IsNullOrWhiteSpace(TenantClientId())) missing.Add(ClientIdSettingHint);
         if (_options.IsReal && string.IsNullOrWhiteSpace(_options.DivisionId)) missing.Add("Ehealth:DivisionId");
@@ -140,7 +145,7 @@ public sealed class EhealthClient : IEhealthGateway
         try
         {
             var r = await SendAsync(HttpMethod.Get, $"{Prefix}service_requests/{Uri.EscapeDataString(serviceRequestId)}", null, EhealthOperation.SearchRead, idempotent: true, ct: ct);
-            return r.Json?["data"] is JsonObject d ? ReadServiceRequest(d, "") : null;
+            return ObjectOf(r.Json) is { } d ? ReadServiceRequest(d, "") : null;
         }
         catch (EhealthException ex) when (ex.Kind == EhealthErrorKind.NotFound) { return null; }
     }
@@ -150,7 +155,7 @@ public sealed class EhealthClient : IEhealthGateway
         var url = $"{Prefix}service_requests?requisition={Uri.EscapeDataString(requisition)}" + (string.IsNullOrEmpty(status) ? "" : $"&status={Uri.EscapeDataString(status)}") + $"&page=1&page_size={_options.PageSize}";
         var r = await SendAsync(HttpMethod.Get, url, null, EhealthOperation.SearchRead, idempotent: true, ct: ct);
         var list = new List<EhealthServiceRequest>();
-        foreach (var d in (r.Json?["data"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()) list.Add(ReadServiceRequest(d, requisition));
+        foreach (var d in ListOf(r.Json).OfType<JsonObject>()) list.Add(ReadServiceRequest(d, requisition));
         return list;
     }
 
@@ -197,7 +202,7 @@ public sealed class EhealthClient : IEhealthGateway
         try
         {
             var r = await SendAsync(HttpMethod.Get, $"patients/{Uri.EscapeDataString(patientId)}/diagnostic_reports/{Uri.EscapeDataString(reportId)}", null, EhealthOperation.SubmitDr, true, ct: ct);
-            var d = r.Json?["data"] as JsonObject;
+            var d = ObjectOf(r.Json);
             return d == null ? null : new EhealthDiagnosticReport(Str(d["id"]) ?? reportId, Str(d["status"]) ?? "", patientId);
         }
         catch (EhealthException ex) when (ex.Kind == EhealthErrorKind.NotFound) { return null; }
@@ -214,7 +219,7 @@ public sealed class EhealthClient : IEhealthGateway
         if (!string.IsNullOrEmpty(status)) body["status"] = status;
         var r = await SendAsync(HttpMethod.Post, PatientSearchPath, body, EhealthOperation.SearchRead, idempotent: true, ct: ct);
         var list = new List<EhealthServiceRequest>();
-        foreach (var d in (r.Json?["data"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()) list.Add(ReadServiceRequest(d, ""));
+        foreach (var d in ListOf(r.Json).OfType<JsonObject>()) list.Add(ReadServiceRequest(d, ""));
         return list;
     }
 
@@ -243,7 +248,7 @@ public sealed class EhealthClient : IEhealthGateway
         try
         {
             var r = await SendAsync(HttpMethod.Get, $"patients/{Uri.EscapeDataString(patientId)}/specimens/{Uri.EscapeDataString(specimenId)}", null, EhealthOperation.Specimen, true, ct: ct);
-            if (r.Json?["data"] is not JsonObject d) return null;
+            if (ObjectOf(r.Json) is not JsonObject d) return null;
             DateTime? received = Str(d["received_time"]) is { } rt && DateTime.TryParse(rt, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var x) ? x : null;
             return new EhealthSpecimen(Str(d["id"]) ?? specimenId, Str(d["status"]) ?? "", patientId, Str(d["accession_identifier"]), received);
         }
@@ -282,10 +287,12 @@ public sealed class EhealthClient : IEhealthGateway
         return job;
     }
 
-    public async Task<EhealthAuthLink> GetAuthLinkAsync(string? role = null, CancellationToken ct = default)
+    public async Task<EhealthAuthLink> GetAuthLinkAsync(string? role = null, string? ownerType = null, bool isReorganized = false, CancellationToken ct = default)
     {
         EnsureProxyContract();
-        var url = $"auth/EhealthUILink/{Uri.EscapeDataString(string.IsNullOrWhiteSpace(role) ? _options.Proxy.Role : role)}?isReorganized={(_options.Proxy.IsReorganized ? "true" : "false")}";
+        var resolved = ResolveRole(role);
+        var url = $"auth/EhealthUILink/{Uri.EscapeDataString(resolved)}?isReorganized={(isReorganized ? "true" : "false")}";
+        if (!string.IsNullOrWhiteSpace(ownerType)) url += $"&ownerType={Uri.EscapeDataString(ownerType)}";
         var r = await SendAsync(HttpMethod.Get, url, null, null, true, ct: ct);
         var d = r.Json as JsonObject ?? throw new EhealthException(502, "Проксі не повернув параметрів посилання на вхід в ЕСОЗ", EhealthErrorKind.Transient, r.Text);
         var clientId = Str(d["client_id"]) ?? Str(d["ClientId"]) ?? "";
@@ -297,7 +304,7 @@ public sealed class EhealthClient : IEhealthGateway
     public async Task AuthByCodeAsync(string code, string? role = null, CancellationToken ct = default)
     {
         EnsureProxyContract();
-        var body = new JsonObject { ["code"] = code, ["role_name"] = string.IsNullOrWhiteSpace(role) ? _options.Proxy.Role : role };
+        var body = new JsonObject { ["code"] = code, ["role_name"] = ResolveRole(role) };
         await SendAsync(HttpMethod.Post, "auth", body, null, false, ct: ct);
     }
 
@@ -359,6 +366,17 @@ public sealed class EhealthClient : IEhealthGateway
         return decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var q) ? q : null;
     }
 
+    private string ResolveRole(string? role)
+    {
+        if (!string.IsNullOrWhiteSpace(role)) return role;
+        if (_options.Simulated && !string.IsNullOrWhiteSpace(_options.Proxy.Role)) return _options.Proxy.Role;
+        throw new EhealthException(0, MissingRoleMessage, EhealthErrorKind.Config);
+    }
+
+    private static JsonObject? ObjectOf(JsonNode? json) => EhealthEnvelope.Data(json) as JsonObject;
+
+    private static JsonArray ListOf(JsonNode? json) => EhealthEnvelope.Data(json) as JsonArray ?? new JsonArray();
+
     private static string? Str(JsonNode? n) => n is JsonValue v ? (v.TryGetValue<string>(out var s) ? s : v.ToString()) : null;
 
     private sealed record Response(int Status, JsonNode? Json, string Text);
@@ -389,7 +407,13 @@ public sealed class EhealthClient : IEhealthGateway
         var client = TenantClientId();
         if (string.IsNullOrWhiteSpace(client))
             throw new EhealthException(0, $"Не налаштовано ClientId: id закладу в ЕСОЗ ({ClientIdSettingHint})", EhealthErrorKind.Config);
-        var user = EhealthCallContext.UserId ?? (_current is { IsResolved: true } ? _current.EmployeeId : null) ?? (string.IsNullOrWhiteSpace(_options.ServiceUserIdValue) ? null : _options.ServiceUserIdValue) ?? (_options.Simulated ? "system" : null);
+        string? identityUser = null;
+        if (string.IsNullOrWhiteSpace(EhealthCallContext.UserId))
+        {
+            identityUser = _users?.GetCurrentUserInfo()?.Id;
+            if (string.IsNullOrWhiteSpace(identityUser)) identityUser = null;
+        }
+        var user = EhealthCallContext.UserId ?? identityUser ?? (string.IsNullOrWhiteSpace(_options.ServiceUserIdValue) ? null : _options.ServiceUserIdValue) ?? (_options.Simulated ? "system" : null);
         if (string.IsNullOrWhiteSpace(user))
             throw new EhealthException(0, "Не визначено користувача для проксі (заголовок UserId): виклик без співробітника і не задано Ehealth:Proxy:ServiceUserId", EhealthErrorKind.Config);
         return (client, user);
@@ -495,6 +519,12 @@ public static class EhealthEnvelope
 {
     public static JsonNode? Child(JsonNode? node, string name) =>
         node is JsonObject o ? o.FirstOrDefault(kv => string.Equals(kv.Key, name, StringComparison.OrdinalIgnoreCase)).Value : null;
+
+    public static JsonNode? Data(JsonNode? node)
+    {
+        if (node is not JsonObject o) return null;
+        return o["data"] ?? o["Data"];
+    }
 
     public static bool TryRead(JsonNode? node, out int status, out string? internalMessage)
     {

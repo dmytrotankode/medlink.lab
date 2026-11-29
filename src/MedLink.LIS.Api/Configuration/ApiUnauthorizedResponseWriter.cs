@@ -1,12 +1,13 @@
 using System.Text.Json;
+using MedLink.LIS.Api.Localization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MedLink.LIS.Api.Configuration;
 
 internal static class ApiUnauthorizedResponseWriter
 {
-    public const string UnauthorizedTitle = "Не авторизовано";
-    public const string UnauthorizedDetail = "Користувача не авторизовано або строк дії авторизації минув";
+    public static string UnauthorizedTitle => ApiText.Errors.UnauthorizedTitle;
+    public static string UnauthorizedDetail => ApiText.Errors.UnauthorizedDetail;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 

@@ -19,6 +19,7 @@ public sealed class UserFullProfileDto
     public Guid ProfileId { get; set; }
     public string ProfileCaption { get; set; } = "";
     public string UserId { get; set; } = "";
+    public bool IsGlobalAdmin { get; set; }
     [JsonConverter(typeof(NumericEnumJsonConverter<UserApplicationRights>))]
     public UserApplicationRights? Rights { get; set; }
     public bool SubscribedToNotifications { get; set; }
