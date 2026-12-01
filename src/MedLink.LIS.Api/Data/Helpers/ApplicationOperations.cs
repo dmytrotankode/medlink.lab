@@ -1405,6 +1405,15 @@ public static class ApplicationOperations
     [Display(Name = "Зайнятість ресурсів: експорт", Description = "Вивантаження аналітики зайнятості ресурсів у CSV/XLSX (FR-UTL-009)")]
     public static readonly string UtilizationExport = "Зайнятість ресурсів: експорт";
 
+    [Display(Name = "Масове надходження: реєстрація", Description = "Швидка реєстрація тимчасових карток постраждалих з CITO-панеллю, пачка етикеток, ідентифікація тимчасової картки")]
+    public static readonly string MassCasualtyRegister = "Масове надходження: реєстрація";
+
+    [Display(Name = "Масове надходження: склад панелі", Description = "Налаштування складу CITO-панелі «Травма»")]
+    public static readonly string MassCasualtyPanelEdit = "Масове надходження: склад панелі";
+
+    [Display(Name = "Пульт показу", Description = "Скидання демонстраційних даних стенду та сценарні події показу (лише адміністратор стенду)")]
+    public static readonly string StandConsoleManage = "Пульт показу";
+
     static ApplicationOperations()
     {
         var type = typeof(ApplicationOperations);

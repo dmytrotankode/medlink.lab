@@ -1,0 +1,335 @@
+// =============================================================================
+// Демо-організація «Обласна клінічна лікарня» (окремий тенант). Вмикається конфігурацією Lab:Hokl:Enabled=true.
+// Структура (ідемпотентно, маркер hokl.org): реквізити, org_organization/org_department (як в evomis) і tn_division, лабораторні
+// підрозділи, персонал з ролями, районні лікарні-замовники з договірним прайсом, парк приладів з картою каналів ABL800 і коннектором,
+// критичні значення, панель «Травма», склад і лоти реагентів з цінами закупівель.
+// Історія (маркер hokl.history): замовлення, проби, результати, критичні дзвінки, посіви з антибіотикограмою за Lab:Hokl:Days діб
+// з добовим профілем і розподілом за відділеннями; CITO переважно з приймального й реанімацій; нарахування районним лікарням.
+// Скидання (ResetAsync) видаляє транзакційні дані тенанта (замовлення, пацієнтів і все, що на них посилається) і будує історію заново.
+// =============================================================================
+using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Domain;
+using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Services;
+using MedLink.LIS.Core.Clinical;
+using Microsoft.EntityFrameworkCore;
+
+namespace MedLink.LIS.Api.Data.Seed.Hokl;
+
+public sealed class HoklDemoSeeder
+{
+    public const string DefaultTenantId = "0c0f1a00-0000-4000-8000-0000000000c1";
+    public const string OrgMarker = "hokl.org", HistoryMarker = "hokl.history";
+    public const string ConnectorName = "Коннектор ургентної лабораторії";
+    public const string DistrictPriceList = "OKL-DISTRICT";
+
+    private readonly LisDbContext _db;
+    private readonly IConfiguration _cfg;
+    private readonly ICurrentEmployee _current;
+    private readonly CriticalValueService _critical;
+    private readonly MassCasualtyService _mass;
+    private readonly ILogger<HoklDemoSeeder> _log;
+
+    public HoklDemoSeeder(LisDbContext db, IConfiguration cfg, ICurrentEmployee current, CriticalValueService critical, MassCasualtyService mass, ILogger<HoklDemoSeeder> log)
+    {
+        _db = db; _cfg = cfg; _current = current; _critical = critical; _mass = mass; _log = log;
+    }
+
+    public static bool Enabled(IConfiguration cfg) => cfg.GetValue<bool>("Lab:Hokl:Enabled");
+    public static string TenantIdOf(IConfiguration cfg) => cfg["Lab:Hokl:TenantId"] is { Length: > 0 } id ? id : DefaultTenantId;
+    public static string EmployeeId(string key) => DeterministicGuid.For("hokl:employee:" + key);
+    private int Days => Math.Clamp(_cfg.GetValue<int?>("Lab:Hokl:Days") ?? 90, 1, 400);
+    private int OrdersPerDay => Math.Clamp(_cfg.GetValue<int?>("Lab:Hokl:OrdersPerDay") ?? 450, 1, 5000);
+    private int RandomSeed => _cfg.GetValue<int?>("Lab:Hokl:Seed") ?? 20261201;
+
+    public bool IsHoklTenant => _db.CurrentTenantId == TenantIdOf(_cfg);
+
+    /// <summary>Під час старту: створює тенант, сіє довідники (як для будь-якої організації) і дані ХОКЛ.</summary>
+    public static async Task RunOnStartupAsync(IServiceProvider services, IConfiguration cfg, ILogger logger)
+    {
+        if (!Enabled(cfg)) return;
+        var tenantId = TenantIdOf(cfg);
+        try
+        {
+            await EnsureTenantAsync(services, tenantId);
+            await TenantSeeder.SeedTenantAsync(services, tenantId, cfg, logger);
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            await db.RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<HoklDemoSeeder>().SeedAsync());
+        }
+        catch (Exception ex) { logger.LogError(ex, "Демо-організацію ХОКЛ не створено"); }
+    }
+
+    public static async Task EnsureTenantAsync(IServiceProvider services, string tenantId)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        await db.RunAsTenantAsync(tenantId, async () =>
+        {
+            if (await db.Tenants.AnyAsync(t => t.Id == tenantId)) return;
+            db.Tenants.Add(new TnTenant { Id = tenantId, Name = HoklData.TenantName, Type = TenantTypes.Laboratory });
+            db.TenantSettings.Add(new TnSettings { TenantId = tenantId });
+            await db.SaveChangesAsync();
+        });
+    }
+
+    private Task<bool> MarkedAsync(string marker) => _db.SeedMarkers.AnyAsync(m => m.Code == SeedService.MarkerCode(marker));
+
+    private async Task MarkAsync(string marker, string note)
+    {
+        _db.SeedMarkers.Add(new LabSeedMarker { Code = SeedService.MarkerCode(marker), Note = note, AppliedOn = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+    }
+
+    /// <summary>Ідемпотентне заповнення (у контексті тенанта ХОКЛ).</summary>
+    public async Task SeedAsync()
+    {
+        if (!IsHoklTenant) throw new InvalidOperationException("Сідер ХОКЛ виконується лише в тенанті ХОКЛ");
+        if (!await MarkedAsync(OrgMarker))
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await SeedOrganizationAsync();
+            await MarkAsync(OrgMarker, "Структура демо-організації ХОКЛ");
+            _log.LogInformation("ХОКЛ: структуру створено за {Ms} мс", sw.ElapsedMilliseconds);
+        }
+        await ActAsAdminAsync();
+        if (!await MarkedAsync(HistoryMarker))
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var n = await new HoklHistoryGenerator(_db, Days, OrdersPerDay, RandomSeed, DateTime.UtcNow).RunAsync();
+            await MarkAsync(HistoryMarker, $"Історія ХОКЛ: {n} замовлень");
+            _log.LogInformation("ХОКЛ: історію ({Orders} замовлень) створено за {Ms} мс", n, sw.ElapsedMilliseconds);
+        }
+    }
+
+    private async Task ActAsAdminAsync()
+    {
+        var admin = await _db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == EmployeeId("admin"));
+        if (admin == null) return;
+        _current.Set(admin, admin.Id, "seed");
+        _db.CurrentUserId = admin.Id;
+    }
+
+    // ------------------------------------------------------------------ структура
+
+    private async Task SeedOrganizationAsync()
+    {
+        var tenantId = _db.CurrentTenantId;
+        var tenant = await _db.Tenants.FirstAsync(t => t.Id == tenantId);
+        tenant.Name = HoklData.TenantName;
+        var settings = await _db.Settings.FirstOrDefaultAsync();
+        if (settings != null)
+        {
+            settings.Name = HoklData.LabName; settings.Edrpou = HoklData.Edrpou; settings.Address = HoklData.Address;
+            settings.ReagentWriteOff = true;
+        }
+        var req = await _db.Requisites.FirstOrDefaultAsync();
+        if (req == null) _db.Requisites.Add(req = new TnRequisites { TenantId = tenantId });
+        req.LegalName = HoklData.LegalName; req.Edrpou = HoklData.Edrpou; req.Address = HoklData.Address;
+
+        // Організація і відділення в структурах evomis
+        if (!await _db.MisOrganizations.AnyAsync(o => o.Id == tenantId))
+            _db.MisOrganizations.Add(new OrgOrganization { Id = tenantId, Caption = HoklData.TenantName, FullName = HoklData.LegalName, Code = HoklData.Edrpou, Category = "hospital" });
+        await _db.SaveChangesAsync();
+
+        var clinicalType = await _db.EnumRecordIdAsync("DepartmentType", OrgDictionaryService.DepartmentTypeCodeFor(DivisionTypes.Clinical));
+        var labType = await _db.EnumRecordIdAsync("DepartmentType", OrgDictionaryService.DepartmentTypeCodeFor(DivisionTypes.Laboratory));
+        var existing = (await _db.Divisions.Select(d => d.Code).ToListAsync()).ToHashSet();
+        foreach (var (code, name) in HoklData.LabDivisions)
+            AddDivision(code, name, DivisionTypes.Laboratory, labType, existing);
+        foreach (var d in HoklData.Departments)
+            AddDivision(d.Code, d.Name, d.Inpatient ? DivisionTypes.Clinical : DivisionTypes.CollectionPoint, clinicalType, existing);
+        var emd = HoklData.Departments.First(d => d.Code == "EMD");
+        AddDivision(MassCasualtyService.EmergencyDivisionCode, emd.Name, DivisionTypes.Clinical, clinicalType, existing);
+        await _db.SaveChangesAsync();
+
+        // Персонал (вигадані імена)
+        var divisions = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Code, d => d.Id);
+        foreach (var s in HoklData.Staff) await AddEmployeeAsync(s, divisions[s.Division]);
+        await _db.SaveChangesAsync();
+        foreach (var s in HoklData.Staff) await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, EmployeeId(s.Key), new[] { s.Role });
+        await _db.SaveChangesAsync();
+        await ActAsAdminAsync();
+
+        await SeedAnalyzersAsync(divisions);
+        await SeedDistrictsAsync();
+        await SeedStockAsync();
+        await SeedMicroTestAsync();
+        await _mass.EnsurePanelAsync();
+        if (!await _db.CriticalValues.AnyAsync()) await _critical.ImportDefaultsAsync();
+        await _db.SaveChangesAsync();
+    }
+
+    private void AddDivision(string code, string name, string type, string departmentTypeId, HashSet<string> existing)
+    {
+        if (!existing.Add(code)) return;
+        var id = DeterministicGuid.For("hokl:division:" + code);
+        _db.Divisions.Add(new TnDivision { Id = id, Code = code, Name = name, Type = type, DepartmentTypeId = departmentTypeId, Address = HoklData.Address });
+        _db.MisDepartments.Add(new OrgDepartment { Id = id, Caption = name, FullName = name, Code = code, OrganizationId = _db.CurrentTenantId, DepartmentTypeId = departmentTypeId, Location = HoklData.Address });
+    }
+
+    private async Task AddEmployeeAsync(HoklStaff s, string divisionId)
+    {
+        var id = EmployeeId(s.Key);
+        if (await _db.Employees.AnyAsync(e => e.Id == id)) return;
+        var person = new CmnPerson { Id = DeterministicGuid.For("hokl:person:" + s.Key), LastName = s.LastName, Name = s.FirstName, MiddleName = s.MiddleName, NoIpn = true };
+        person.Caption = CmnPerson.BuildCaption(person.LastName, person.Name, person.MiddleName);
+        _db.Persons.Add(person);
+        _db.Employees.Add(new OrgEmployee
+        {
+            Id = id, Person = person, PersonId = person.Id, Caption = person.Caption, TenantId = _db.CurrentTenantId, DepartmentId = divisionId,
+            Membership = new IdMembership { Id = id, TenantId = _db.CurrentTenantId, UserId = person.Id, RoleIds = await RightsSeedHelper.RoleIdsAsync(_db, new[] { s.Role }) },
+            PositionTypeIds = new List<string> { await _db.EnumRecordIdAsync("OrgPositionType", OrgDictionaryService.PositionTypeCodeFor(s.Role)) },
+            WorkingStartDate = new DateTime(2018, 9, 1, 0, 0, 0, DateTimeKind.Utc),
+            LabSettings = new LabEmployeeSettings { EmployeeId = id, TenantId = _db.CurrentTenantId, LabRoles = new List<string> { s.Role }, PositionName = s.Position, IsActive = true }
+        });
+    }
+
+    private async Task SeedAnalyzersAsync(Dictionary<string, string> divisions)
+    {
+        var types = await _db.AnalyzerTypes.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Id, StringComparer.OrdinalIgnoreCase);
+        var fallback = types.Values.First();
+        var connector = await _db.Connectors.FirstOrDefaultAsync(c => c.Name == ConnectorName);
+        if (connector == null)
+        {
+            connector = new LabConnectorInstallation { Name = ConnectorName, InstallKey = Guid.NewGuid().ToString("N"), Status = "PENDING", HostName = "urg-lab-pc" };
+            _db.Connectors.Add(connector);
+        }
+        var codes = (await _db.Analyzers.Select(a => a.Code).ToListAsync()).ToHashSet();
+        foreach (var a in HoklData.Analyzers)
+        {
+            if (!codes.Add(a.Code)) continue;
+            var an = new LabAnalyzer
+            {
+                Id = DeterministicGuid.For("hokl:analyzer:" + a.Code), Code = a.Code, Name = a.Name, AnalyzerTypeId = types.GetValueOrDefault(a.TypeCode, fallback),
+                DepartmentId = divisions[a.Division], Location = a.Location, AvgTatMinutes = a.AvgTatMinutes, Kind = a.Kind, ConnectionMode = "TCP", IsActive = true,
+                ConnectorId = a.Code.StartsWith("OKL-ABL800") ? connector.Id : null
+            };
+            if (a.Code.StartsWith("OKL-ABL800"))
+                foreach (var (channel, test) in HoklData.Abl800Map)
+                    an.ParameterMap.Add(new LabAnalyzerParameterMap { AnalyzerId = an.Id, AnalyzerCode = channel, TestCode = test, Factor = 1, IsEnabled = true });
+            _db.Analyzers.Add(an);
+        }
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task SeedDistrictsAsync()
+    {
+        var list = await _db.PriceLists.FirstOrDefaultAsync(l => l.Code == DistrictPriceList);
+        if (list == null)
+        {
+            list = new LabPriceList { Code = DistrictPriceList, Name = "Договірний прайс для районних лікарень", ValidFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), IsActive = true };
+            var profiles = await _db.Profiles.AsNoTracking().ToDictionaryAsync(p => p.Code, p => p.Id);
+            var tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Id);
+            foreach (var p in HoklData.Panels)
+            {
+                if (p.ProfileCode != null && profiles.TryGetValue(p.ProfileCode, out var pid)) list.Items.Add(new LabPriceListItem { PriceListId = list.Id, ProfileId = pid, Price = p.Price });
+                else if (p.Tests.Length == 1 && tests.TryGetValue(p.Tests[0], out var tid)) list.Items.Add(new LabPriceListItem { PriceListId = list.Id, TestId = tid, Price = p.Price });
+            }
+            _db.PriceLists.Add(list);
+            await _db.SaveChangesAsync();
+        }
+        var codes = (await _db.Payers.Select(p => p.Code).ToListAsync()).ToHashSet();
+        foreach (var d in HoklData.Districts)
+        {
+            if (!codes.Add(d.Code)) continue;
+            _db.Payers.Add(new LabPayer
+            {
+                Id = DeterministicGuid.For("hokl:payer:" + d.Code), Code = d.Code, Name = d.Organization, Kind = PayerKinds.Clinic, OrganizationName = d.Organization + " (" + d.Name + ")",
+                ContractNumber = d.Contract, ContractDate = new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc), ContractValidTo = new DateTime(2026, 12, 31, 0, 0, 0, DateTimeKind.Utc),
+                PriceListId = list.Id, CoveragePct = 100, IsActive = true
+            });
+        }
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task SeedStockAsync()
+    {
+        var analyzers = await _db.Analyzers.AsNoTracking().ToDictionaryAsync(a => a.Code, a => a.Id);
+        var items = (await _db.StockItems.Select(i => i.Code).ToListAsync()).ToHashSet();
+        var now = DateTime.UtcNow;
+        var k = 0;
+        foreach (var r in HoklData.Reagents)
+        {
+            if (!items.Add(r.Code)) continue;
+            k++;
+            var packPrice = Math.Round(r.Amount / r.Packs, 2);
+            var item = new LabStockItem { Code = r.Code, Name = r.Name, Category = StockCategories.Reagent, Unit = "уп.", PackSize = 1, Supplier = r.Supplier, CatalogNumber = r.Tender, PackPrice = packPrice, IsActive = true };
+            _db.StockItems.Add(item);
+            var lot = $"{r.Code[6..]}-{2600 + k}";
+            _db.StockMovements.Add(new LabStockMovement
+            {
+                ItemId = item.Id, Kind = StockMovementKinds.Receipt, Qty = r.Packs, LotNumber = lot, ExpiryDate = now.Date.AddMonths(10 + k % 6), UnitValue = packPrice,
+                DocumentNumber = r.Tender, Reason = "Поставка за договором закупівлі", At = now.Date.AddDays(-80 + k * 3)
+            });
+            _db.StockMovements.Add(new LabStockMovement
+            {
+                ItemId = item.Id, Kind = StockMovementKinds.WriteOff, Qty = -Math.Max(1, r.Packs / 3), LotNumber = lot, UnitValue = packPrice, Reason = "TEST", At = now.Date.AddDays(-5)
+            });
+            if (!analyzers.TryGetValue(r.Analyzer, out var analyzerId)) continue;
+            var total = r.Packs * r.TestsPerPack;
+            _db.ReagentLots.Add(new LabReagentLot
+            {
+                AnalyzerId = analyzerId, TestCode = r.TestCode, ReagentName = r.Name, LotNumber = lot, Manufacturer = r.Supplier, TestsInitial = total,
+                TestsRemaining = (int)(total * (0.25 + 0.1 * (k % 5))), MinimumTests = Math.Max(20, total / 10), ExpiryDate = now.Date.AddMonths(10 + k % 6),
+                OpenedAt = now.Date.AddDays(-30 - k), OnboardStabilityDays = 60, IsActive = true
+            });
+        }
+        await _db.SaveChangesAsync();
+    }
+
+    public const string CultureTestCode = "CULTURE_AST";
+
+    private async Task SeedMicroTestAsync()
+    {
+        if (await _db.Tests.AnyAsync(t => t.Code == CultureTestCode)) return;
+        var section = await _db.Sections.AsNoTracking().Where(s => s.Code == "MICRO").Select(s => s.Id).FirstOrDefaultAsync();
+        var tube = await _db.TubeTypes.AsNoTracking().Where(t => t.Code == "SWAB").Select(t => (int?)t.Id).FirstOrDefaultAsync();
+        var bio = await _db.BiomaterialTypes.AsNoTracking().Where(b => b.Code == "BM_12").Select(b => (int?)b.Id).FirstOrDefaultAsync()
+                  ?? await _db.BiomaterialTypes.AsNoTracking().Select(b => b.Id).FirstAsync();
+        _db.Tests.Add(new LabTestDefinition
+        {
+            Code = CultureTestCode, Name = "Бактеріологічний посів з визначенням чутливості до антибіотиків", ShortName = "Посів", ResultType = "TEXT", Category = "MICROBIOLOGY",
+            Unit = "", DecimalPlaces = 0, LabSectionId = section, TubeTypeId = tube, BiomaterialTypeId = bio, TurnaroundHours = 72, RequiresManualVerification = true, IsQcTracked = false, Price = 420, IsActive = true
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    // ------------------------------------------------------------------ лічильники і скидання
+
+    public async Task<Dictionary<string, int>> CountsAsync() => new()
+    {
+        ["departments"] = await _db.Divisions.CountAsync(),
+        ["employees"] = await _db.Employees.CountAsync(),
+        ["analyzers"] = await _db.Analyzers.CountAsync(),
+        ["districts"] = await _db.Payers.CountAsync(p => p.Kind == PayerKinds.Clinic),
+        ["reagentLots"] = await _db.ReagentLots.CountAsync(),
+        ["patients"] = await _db.Patients.CountAsync(),
+        ["orders"] = await _db.Orders.CountAsync(),
+        ["citoOrders"] = await _db.Orders.CountAsync(o => o.IsUrgentCito),
+        ["tests"] = await _db.OrderTests.CountAsync(),
+        ["results"] = await _db.Results.CountAsync(),
+        ["panicCalls"] = await _db.PanicCalls.CountAsync(),
+        ["isolates"] = await _db.Isolates.CountAsync(),
+        ["charges"] = await _db.OrderCharges.CountAsync()
+    };
+
+    /// <summary>Повертає дані ХОКЛ до вихідного стану: видаляє замовлення, пацієнтів і залежні записи тенанта, будує історію заново.</summary>
+    public async Task<Dictionary<string, int>> ResetAsync()
+    {
+        if (!IsHoklTenant) throw new ConflictException("Скидання доступне лише для демо-організації ХОКЛ") { Code = "NOT_DEMO_TENANT" };
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var marker = SeedService.MarkerCode(HistoryMarker);
+        await using (var tx = await _db.Database.BeginTransactionAsync())
+        {
+            await TenantPurge.DeleteDependentsAsync(_db, new[] { "lab_order", "ord_patient" }, new[] { "lab_panic_call", "lab_patient_merge", "lab_invoice" });
+            await _db.SeedMarkers.Where(m => m.Code == marker).ExecuteDeleteAsync();
+            await tx.CommitAsync();
+        }
+        _db.ChangeTracker.Clear();
+        await _db.ReagentLots.ExecuteUpdateAsync(s => s.SetProperty(l => l.TestsRemaining, l => l.TestsInitial / 2));
+        await SeedAsync();
+        _log.LogInformation("ХОКЛ: дані скинуто до вихідного стану за {Ms} мс", sw.ElapsedMilliseconds);
+        return await CountsAsync();
+    }
+}

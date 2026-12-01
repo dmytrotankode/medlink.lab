@@ -1548,5 +1548,7 @@
     "maxTestsPerTube": null,
     "requiredVolumeMl": null,
     "tubeCompatibilityGroup": null
-  }
+  },
+  {"code": "BLOOD_ABO", "name": "Група крові (АВ0)", "nameEn": "Blood group (ABO)", "shortName": "Група крові", "loincCode": "882-1", "unit": "", "decimalPlaces": 0, "resultType": "DROPDOWN", "labSectionCode": "HEMA", "category": "HEMATOLOGY", "biomaterialCode": "BM_18", "tubeCode": "EDTA_CBC", "methodCode": null, "deltaCheckMaxPct": null, "deltaCheckHours": 72, "requiresManualVerification": true, "price": 180, "normText": null, "dropdownOptions": ["0 (I)", "A (II)", "B (III)", "AB (IV)"], "isQcTracked": false, "requiresSeparateTube": false, "maxTestsPerTube": null, "requiredVolumeMl": null, "tubeCompatibilityGroup": null},
+  {"code": "RH_FACTOR", "name": "Резус-фактор (RhD)", "nameEn": "Rh factor (RhD)", "shortName": "Резус", "loincCode": "10331-7", "unit": "", "decimalPlaces": 0, "resultType": "DROPDOWN", "labSectionCode": "HEMA", "category": "HEMATOLOGY", "biomaterialCode": "BM_18", "tubeCode": "EDTA_CBC", "methodCode": null, "deltaCheckMaxPct": null, "deltaCheckHours": 72, "requiresManualVerification": true, "price": 180, "normText": null, "dropdownOptions": ["Rh+ (позитивний)", "Rh- (негативний)"], "isQcTracked": false, "requiresSeparateTube": false, "maxTestsPerTube": null, "requiredVolumeMl": null, "tubeCompatibilityGroup": null}
 ]

@@ -484,7 +484,10 @@
     "SystemUpdateManage": ["LAB_ADMIN"],
     "SupportManage": ["LAB_ADMIN"],
     "LegacyMigrationManage": ["LAB_ADMIN"],
-    "FleetCheckRun": ["LAB_ADMIN"]
+    "FleetCheckRun": ["LAB_ADMIN"],
+    "MassCasualtyRegister": ["LAB_ADMIN", "REGISTRAR", "LAB_TECHNICIAN", "LAB_DOCTOR", "LAB_HEAD"],
+    "MassCasualtyPanelEdit": ["LAB_ADMIN", "LAB_HEAD"],
+    "StandConsoleManage": ["LAB_ADMIN"]
   },
   "userProfiles": [
     { "employeeId": "0e000000-0000-0000-0000-000000000001" },
