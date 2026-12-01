@@ -1729,3 +1729,80 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 Консольний режим API (без запуску сервера): `dotnet run --project src/MedLink.LIS.Api -- --onco-import --local <файл> --ehealth <файл> [--tenant <GUID>] [--apply] [--analyze-only] [--no-observation-tests] [--report <файл>]`; без `--apply` — dry-run, `--analyze-only` не звертається до БД.
 
+
+## 19. Передача пакетів ЄСОЗ у MedLink через чергу обміну `ehe_outbox` (режим `Ehealth:Mode=MedLinkQueue`; 01.12.2026)
+
+ЛІС сама не викликає ЄСОЗ. Підписаний пакет кладеться в таблицю обміну `ehe_outbox` (схема `public`, та сама база). Шлюз MedLink→ЄСОЗ читає чергу, надсилає пакет в ЄСОЗ і пише результат у той самий рядок. Фоновий воркер ЛІС у цьому режимі рядки не обробляє: він лише переносить результат шлюзу в стан замовлення. Режим `Mock` лишається тільки в автотестах.
+
+### 19.1. Таблиця `ehe_outbox`
+
+| Колонка | Тип | Хто пише | Зміст |
+|---|---|---|---|
+| `id` | varchar(64), GUID | ЛІС | Ключ задачі |
+| `tenant_id` | uuid | ЛІС | Організація (RLS `tenant_isolation`; шлюз працює роллю з BYPASSRLS або встановлює `app.tenant_id` для кожної організації) |
+| `kind` | varchar(16) | ЛІС | `SUBMIT_DR` — реєстрація DiagnosticReport; `CANCEL_DR` — скасування (entered_in_error); `COMPLETE_SR` — погашення е-направлення; `CREATE_SPEC` — реєстрація зразка (Specimen) |
+| `entity_id` | varchar(64) | ЛІС | `lab_ehealth_submission.id` (SUBMIT_DR, CANCEL_DR, COMPLETE_SR) або `lab_ehealth_specimen.id` (CREATE_SPEC) |
+| `order_id` | varchar(64) | ЛІС | Замовлення ЛІС |
+| `idempotency_key` | varchar(200), унікальний у межах організації | ЛІС | Повтор тієї самої дії не створює нового рядка |
+| `payload` | text (JSON) | ЛІС | Див. 19.2 |
+| `status` | varchar(16) | обидва | Див. 19.3 |
+| `attempts`, `poll_attempts` | int | шлюз | Лічильники спроб відправки й опитування job |
+| `next_attempt_at` | timestamp | обидва | Коли рядок можна брати знову (NULL — одразу) |
+| `locked_by`, `locked_until` | varchar(64), timestamp | шлюз | Захоплення рядка; прострочене захоплення шлюз знімає сам |
+| `job_id` | varchar(128) | шлюз | Ідентифікатор асинхронного job ЄСОЗ (необов'язково) |
+| `error_code` | varchar(32) | шлюз | Код помилки: `VALIDATION`, `CONFLICT`, `AUTH`, `JOB_FAILED`, `JOB_TIMEOUT`, `TRANSIENT`, `CONFIG` |
+| `last_error` | varchar(1024) | шлюз | Текст помилки українською, його бачить користувач |
+| `done_at` | timestamp | шлюз | Час успішного завершення |
+| `updated_at` | timestamp | обидва | Час останньої зміни |
+| `created_on`, `created_by`, `modified_on`, `modified_by`, `record_state` | аудит evomis | ЛІС | Службові колонки |
+
+### 19.2. `payload` (JSON, camelCase)
+
+| Поле | SUBMIT_DR | CANCEL_DR | COMPLETE_SR | CREATE_SPEC | Зміст |
+|---|---|---|---|---|---|
+| `patientId` | так | так | так | так | Ідентифікатор персони в ЄСОЗ |
+| `reportId` | так | так | так | — | `diagnostic_report.id` у ЄСОЗ (UUID v1, задає ЛІС) |
+| `specimenId` | — | — | — | так | `specimen.id` у ЄСОЗ (задає ЛІС) |
+| `sampleId` | — | — | — | так | Зразок ЛІС |
+| `serviceRequestId` | якщо є | — | так | — | Е-направлення ЄСОЗ, яке погашається |
+| `referralId` | якщо є | — | якщо є | — | Направлення ЛІС (`ehe_incoming_medical_referral.id`) |
+| `submissionId` | — | так (вихідний звіт) | так | — | Запис `lab_ehealth_submission` |
+| `reason` | — | так | — | — | Причина скасування |
+| `userId` | так | так | так | так | Співробітник ЛІС (`org_employee.id`), що підписав; шлюз відправляє від його імені (ЄСОЗ id — у `ehe_employee_party_map`, розд. 19.5) |
+| `signedData` | так | так | — | так | Підписаний КЕП пакет (CAdES, base64) у форматі `signed_data` ЄСОЗ |
+| `legalEntityId` | так | так | так | так | Юрособа в ЄСОЗ (`ehd_organization.ehealth_id`) |
+
+Тіло пакета до підпису (для SUBMIT_DR/CANCEL_DR) — розд. 2.11, `EhealthPackageContract`: `{diagnostic_report, observations[]}`.
+
+### 19.3. Статуси й переходи
+
+| Статус | Хто ставить | Зміст |
+|---|---|---|
+| `NEW` | ЛІС (нова задача або «Повторити») | Готово до відправки |
+| `SENDING` | шлюз | Захоплено: `locked_by`, `locked_until` |
+| `WAITING_JOB` | шлюз | Пакет прийнято ЄСОЗ, очікується job (`job_id`) |
+| `DONE` | шлюз | ЄСОЗ підтвердила; `done_at` заповнено |
+| `FAILED` | шлюз або ЛІС («Скасувати») | Потрібна дія користувача: `error_code`, `last_error` |
+| `DEAD` | шлюз | Спроби вичерпано |
+
+Захоплення шлюзом: `UPDATE ehe_outbox SET status='SENDING', locked_by=:worker, locked_until=:until, updated_at=now() WHERE id=:id AND status IN ('NEW','WAITING_JOB') AND (next_attempt_at IS NULL OR next_attempt_at <= now())` — рядок узято, якщо змінено 1 рядок. ЛІС рядків у статусі `SENDING`/`WAITING_JOB` не змінює.
+
+### 19.4. Що робить ЛІС із результатом
+
+Воркер ЛІС (кожні `Ehealth:Outbox:PollIntervalSeconds`) переносить кінцеві статуси в замовлення:
+
+| Задача | `DONE` | `FAILED` / `DEAD` |
+|---|---|---|
+| SUBMIT_DR | `lab_ehealth_submission.status=REGISTERED`, `ehealth_report_id=reportId`, `mis_diagnostic_report.ehealth_id=reportId`; якщо є `serviceRequestId` — ЛІС ставить нову задачу `COMPLETE_SR` | `REJECTED` (`VALIDATION`, `CONFLICT`, `JOB_FAILED`), `AUTH_REQUIRED` (`AUTH`), інакше `ERROR`; `last_error` копіюється |
+| COMPLETE_SR | `COMPLETED`; направлення `completed` | `last_error` у записі, статус звіту лишається `REGISTERED` |
+| CANCEL_DR | скасування `ANNULLED`, вихідний звіт `ANNULLED`, новий чернетковий `mis_diagnostic_report` | `REJECTED` / `ERROR` |
+| CREATE_SPEC | зразок `REGISTERED` | `REJECTED` (`VALIDATION`, `CONFLICT`, `JOB_FAILED`) або `ERROR` |
+
+### 19.5. Мапінг співробітників і юрособи
+
+- `GET /api/v1/lab/ehealth/party-map` повертає ЄСОЗ id співробітників. У режимі `MedLinkQueue` і з увімкненим мостом MedLink ЛІС наповнює мапінг з `org_employee`/`ehe_employee` (колонка `ehealth_id`) при вході працівника; вручну заданий запис не перезаписується.
+- `legalEntityId` у пакеті й `managing_organization` береться з `ehd_organization.ehealth_id` організації (заповнюється імпортом організації з MedLink), а якщо його немає — з налаштувань організації ЛІС.
+
+### 19.6. Конфігурація
+
+`Ehealth__Mode=MedLinkQueue`. Решта параметрів ЄСОЗ (`Proxy:*`, токени) у цьому режимі не потрібні. `GET /ehealth/session` у цьому режимі повертає `mode: "MEDLINK_QUEUE"`, `simulated: false`, `hasAccessToken: true` (вхід в ЄСОЗ веде MedLink). Синхронні виклики ЄСОЗ (пошук е-направлення, створення персони) в цьому режимі недоступні: відповідь 409 з кодом `EHEALTH_VIA_MEDLINK`.
