@@ -8151,7 +8151,7 @@
         {
           "stepType": "click",
           "title": "Створити запит",
-          "body": "Запит створено зі станом «Очікує рішення».",
+          "body": "Натисніть «Створити запит» — запит з’явиться в таблиці зі станом «Очікує відповіді».",
           "route": "/laboratory/finance",
           "highlight": "element",
           "parentLevels": 0,
@@ -8160,7 +8160,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Створити запит. Запит створено зі станом «Очікує рішення».",
+          "transcript": "Створити запит. Натисніть «Створити запит» — запит з’явиться в таблиці зі станом «Очікує відповіді».",
           "anchor": {
             "code": "lab.w2.finance-preauth-dlg-save",
             "caption": "Кнопка «Створити запит»",
@@ -8185,7 +8185,7 @@
         {
           "stepType": "click",
           "title": "Погодити",
-          "body": "Коли надійшла відповідь, натисніть «Погодити».",
+          "body": "Коли надійшла відповідь, натисніть у рядку запиту зелену кнопку «Внести відповідь «погоджено»».",
           "route": "/laboratory/finance",
           "highlight": "element",
           "parentLevels": 0,
@@ -8194,7 +8194,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Погодити. Коли надійшла відповідь, натисніть «Погодити».",
+          "transcript": "Погодити. Коли надійшла відповідь, натисніть у рядку запиту зелену кнопку «Внести відповідь «погоджено»».",
           "anchor": {
             "code": "lab.w2.finance-preauth-approve",
             "caption": "Кнопка «Погодити»",
@@ -11780,9 +11780,7 @@
       "startRoute": "/laboratory/work-racks",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_TECHNICIAN"
       ],
       "tags": [
         "штатив",
@@ -12078,10 +12076,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "PHLEBOTOMIST",
-        "REGISTRAR",
-        "SENIOR_NURSE",
         "LAB_HEAD"
       ],
       "tags": [
@@ -12521,7 +12515,6 @@
         "LAB_ADMIN",
         "PHLEBOTOMIST",
         "COURIER",
-        "LOGISTICS_MAN",
         "SENIOR_NURSE"
       ],
       "tags": [
@@ -12615,10 +12608,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_HEAD",
-        "QUALITY_MANAGER",
-        "AUDITOR"
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "doc",
@@ -12936,8 +12927,6 @@
       "icon": "reply",
       "startRoute": "/laboratory/pathology/intake",
       "requiredRoles": [
-        "REGISTRAR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN"
       ],
       "tags": [
@@ -13101,10 +13090,7 @@
       "icon": "label",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "патоморфологія",
@@ -13224,7 +13210,6 @@
       "icon": "science",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN"
       ],
       "tags": [
@@ -13600,10 +13585,7 @@
       "icon": "image",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "патоморфологія",
@@ -13655,8 +13637,8 @@
         },
         {
           "stepType": "click",
-          "title": "Вкладка «Розширення»",
-          "body": "Панель цифрових скелець доступна, якщо в клініці ввімкнено модуль «Патоморфологія+».",
+          "title": "Вкладка «Цифрові скельця й send-out»",
+          "body": "Панель цифрових скелець доступна, якщо в клініці ввімкнено модуль «Патоморфологія: розширення».",
           "route": "/laboratory/pathology/cases/:id",
           "highlight": "element",
           "parentLevels": 0,
@@ -13665,7 +13647,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Вкладка «Розширення». Панель цифрових скелець доступна, якщо в клініці ввімкнено модуль «Патоморфологія+».",
+          "transcript": "Вкладка «Цифрові скельця й send-out». Панель цифрових скелець доступна, якщо в клініці ввімкнено модуль «Патоморфологія: розширення».",
           "sortOrder": 30,
           "anchor": {
             "code": "lab.x.pw.tab-ext",

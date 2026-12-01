@@ -582,7 +582,7 @@
         {
           "stepType": "click",
           "title": "Усі термінові",
-          "body": "Натисніть «Усі термінові», щоб відкрити повний список CITO.",
+          "body": "Натисніть «Усі замовлення», щоб відкрити повний список CITO.",
           "route": "/laboratory/dashboard",
           "highlight": "element",
           "parentLevels": 0,
@@ -591,10 +591,10 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Натисніть «Усі термінові», щоб побачити весь список.",
+          "transcript": "Натисніть «Усі замовлення», щоб побачити весь список.",
           "anchor": {
             "code": "lab.ol.dash-cito-all",
-            "caption": "Кнопка «Усі термінові»",
+            "caption": "Кнопка «Усі замовлення»",
             "routePattern": "/laboratory/dashboard",
             "strategies": [
               {
@@ -611,7 +611,7 @@
             "fingerprint": {
               "tag": "span",
               "text": "Усі термінові",
-              "label": "Кнопка «Усі термінові»"
+              "label": "Кнопка «Усі замовлення»"
             },
             "parentLevels": 0
           }
@@ -1976,7 +1976,7 @@
         {
           "stepType": "click",
           "title": "Новий пацієнт",
-          "body": "Натисніть «Новий пацієнт», якщо пошук нічого не знайшов.",
+          "body": "Натисніть «Швидко створити пацієнта», якщо пошук нічого не знайшов.",
           "route": "/laboratory/orders",
           "highlight": "element",
           "parentLevels": 0,
@@ -1985,10 +1985,10 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Якщо пошук нічого не знайшов, натисніть «Новий пацієнт».",
+          "transcript": "Якщо пошук нічого не знайшов, натисніть «Швидко створити пацієнта».",
           "anchor": {
             "code": "lab.ol.cr-quick-patient",
-            "caption": "Кнопка «Новий пацієнт»",
+            "caption": "Кнопка «Швидко створити пацієнта»",
             "routePattern": "/laboratory/orders",
             "strategies": [
               {
@@ -2005,7 +2005,7 @@
             "fingerprint": {
               "tag": "span",
               "text": "Новий пацієнт",
-              "label": "Кнопка «Новий пацієнт»"
+              "label": "Кнопка «Швидко створити пацієнта»"
             },
             "parentLevels": 0
           }
@@ -3377,7 +3377,7 @@
         {
           "stepType": "info",
           "title": "Якщо агента немає",
-          "body": "Якщо локальний агент не запущено, скористайтеся кнопкою «Друк через браузер».",
+          "body": "Якщо локальний агент не запущено, скористайтеся кнопкою «Друк SVG (браузер)».",
           "route": "/laboratory/orders",
           "highlight": "element",
           "parentLevels": 0,
@@ -3389,7 +3389,7 @@
           "transcript": "Якщо агента немає, друкуйте через браузер.",
           "anchor": {
             "code": "lab.ol.lbl-svg",
-            "caption": "Кнопка «Друк через браузер»",
+            "caption": "Кнопка «Друк SVG (браузер)»",
             "routePattern": "*",
             "strategies": [
               {
@@ -3406,7 +3406,7 @@
             "fingerprint": {
               "tag": "span",
               "text": "Друк через браузер",
-              "label": "Кнопка «Друк через браузер»"
+              "label": "Кнопка «Друк SVG (браузер)»"
             },
             "parentLevels": 0
           }
@@ -3947,7 +3947,7 @@
         {
           "stepType": "click",
           "title": "Редагувати направлення",
-          "body": "Оберіть «Редагувати направлення».",
+          "body": "Оберіть «Редагувати замовлення».",
           "route": "/laboratory/orders/:id",
           "highlight": "element",
           "parentLevels": 0,
@@ -3956,10 +3956,10 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Оберіть «Редагувати направлення».",
+          "transcript": "Оберіть «Редагувати замовлення».",
           "anchor": {
             "code": "lab.ol.card-edit",
-            "caption": "Пункт «Редагувати направлення»",
+            "caption": "Пункт «Редагувати замовлення»",
             "routePattern": "/laboratory/orders/:id",
             "strategies": [
               {
@@ -3977,7 +3977,7 @@
               "attrs": {
                 "data-testid": "orderEdit"
               },
-              "label": "Пункт «Редагувати направлення»"
+              "label": "Пункт «Редагувати замовлення»"
             },
             "parentLevels": 0
           }
@@ -4255,7 +4255,7 @@
         {
           "stepType": "input",
           "title": "Причина",
-          "body": "Вкажіть причину скасування — без неї кнопка підтвердження неактивна.",
+          "body": "Оберіть зі списку або введіть причину скасування — без неї кнопка «Скасувати замовлення» у вікні неактивна.",
           "route": "/laboratory/orders/:id",
           "highlight": "element",
           "parentLevels": 0,
@@ -4271,8 +4271,8 @@
             "routePattern": "*",
             "strategies": [
               {
-                "type": "guide",
-                "value": "[data-guide-id=\"order-cancel-reason\"]",
+                "type": "testid",
+                "value": "[data-testid=\"reasonSelect\"]",
                 "weight": 100
               },
               {
@@ -4297,7 +4297,7 @@
         {
           "stepType": "info",
           "title": "Підтвердіть",
-          "body": "Підтвердіть дію. У історії замовлення з’явиться запис про скасування.",
+          "body": "Натисніть «Скасувати замовлення» у вікні. В історії замовлення з’явиться запис про скасування.",
           "route": "/laboratory/orders/:id",
           "highlight": "none",
           "parentLevels": 0,
@@ -6038,8 +6038,8 @@
       "steps": [
         {
           "stepType": "click",
-          "title": "Емулятор МІС",
-          "body": "Відкрийте вкладку «Емулятор МІС».",
+          "title": "Увімкніть «Показувати інструменти демонстрації»",
+          "body": "Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
           "route": "/laboratory/admin/settings",
           "highlight": "element",
           "parentLevels": 0,
@@ -6048,7 +6048,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Увімкніть «Показувати інструменти демонстрації» — нижче з’явиться імітація передачі направлення з МІС.",
+          "transcript": "Увімкніть «Показувати інструменти демонстрації». Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
           "anchor": {
             "code": "lab.ol.inc-tab-emu",
             "caption": "Перемикач «Показувати інструменти демонстрації»",
@@ -6930,7 +6930,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR",
         "SENIOR_NURSE"
       ],
       "tags": [
@@ -7293,7 +7292,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR",
         "SENIOR_NURSE"
       ],
       "tags": [
@@ -7463,7 +7461,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR",
         "SENIOR_NURSE"
       ],
       "tags": [
@@ -7665,7 +7662,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR",
         "SENIOR_NURSE"
       ],
       "tags": [
@@ -7790,7 +7786,7 @@
         {
           "stepType": "info",
           "title": "Копіювати код",
-          "body": "«Копіювати код» копіює команди для термопринтера, «Збільшити» відкриває розширений вигляд етикетки.",
+          "body": "«ZPL» копіює команди для термопринтера, «Перегляд / SVG» відкриває розширений вигляд етикетки.",
           "route": "/laboratory/phlebotomy",
           "highlight": "element",
           "parentLevels": 0,
@@ -7799,7 +7795,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Копіювати код. «Копіювати код» копіює команди для термопринтера, «Збільшити» відкриває розширений вигляд етикетки.",
+          "transcript": "Копіювати код. «ZPL» копіює команди для термопринтера, «Перегляд / SVG» відкриває розширений вигляд етикетки.",
           "anchor": {
             "code": "lab.ol.ph-label-zpl",
             "caption": "Кнопка «ZPL»",
@@ -7826,7 +7822,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR",
         "SENIOR_NURSE"
       ],
       "tags": [
@@ -8034,7 +8029,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR",
         "SENIOR_NURSE"
       ],
       "tags": [
@@ -12147,7 +12141,6 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR",
         "COURIER",
         "LOGISTICS_MAN",
         "LAB_HEAD"
@@ -12849,10 +12842,7 @@
       "icon": "account_tree",
       "startRoute": "/laboratory/sections",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "підрозділи",
@@ -13201,10 +13191,7 @@
       "icon": "edit",
       "startRoute": "/laboratory/sections",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "підрозділи"

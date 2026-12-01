@@ -174,7 +174,7 @@
           "optional": false,
           "anchor": {
             "code": "lab.x.validation.tab-panic",
-            "caption": "Вкладка «Критичні без повідомлення»",
+            "caption": "Вкладка «Паніка без дзвінка»",
             "routePattern": "/laboratory/validation",
             "strategies": [
               {
@@ -822,10 +822,7 @@
       "icon": "verified_user",
       "startRoute": "/laboratory/quality",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_HEAD",
-        "QUALITY_MANAGER",
-        "AUDITOR"
+        "LAB_ADMIN"
       ],
       "tags": [
         "пацієнт",

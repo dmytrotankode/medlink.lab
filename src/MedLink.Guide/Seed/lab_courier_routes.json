@@ -562,9 +562,7 @@
       "icon": "alt_route",
       "startRoute": "/laboratory/admin/settings",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "COURIER",
-        "LOGISTICS_MAN"
+        "LAB_ADMIN"
       ],
       "tags": [
         "налаштування",
@@ -695,10 +693,7 @@
       "requiredRoles": [
         "PHLEBOTOMIST",
         "LAB_ADMIN",
-        "REGISTRAR",
-        "SENIOR_NURSE",
-        "COURIER",
-        "LOGISTICS_MAN"
+        "SENIOR_NURSE"
       ],
       "requiredModule": "preanalytics",
       "tags": [
