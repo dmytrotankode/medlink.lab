@@ -470,7 +470,12 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.RouteControl)] = "lab.route_control",
         [nameof(ApplicationOperations.RouteAnalyticsExport)] = "lab.route_analytics_export",
         [nameof(ApplicationOperations.UtilizationRead)] = "lab.utilization_read",
-        [nameof(ApplicationOperations.UtilizationExport)] = "lab.utilization_export"
+        [nameof(ApplicationOperations.UtilizationExport)] = "lab.utilization_export",
+        [nameof(ApplicationOperations.AnalyticsKpiView)] = "lab.analytics_kpi_view",
+        [nameof(ApplicationOperations.AnalyticsEconomicsView)] = "lab.analytics_economics_view",
+        [nameof(ApplicationOperations.MicrobiologyAntibiogramView)] = "lab.micro_antibiogram_view",
+        [nameof(ApplicationOperations.EpiSignalsView)] = "lab.epi_signals_view",
+        [nameof(ApplicationOperations.EpiSignalsManage)] = "lab.epi_signals_manage"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>

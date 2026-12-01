@@ -238,6 +238,8 @@ public sealed class MicrobiologyService
         var phenotypes = await RecomputePhenotypesAsync(isolate.Id);
         _audit.Log("SUSCEPTIBILITY", "lab_susceptibility_result", existing.Id, null, new { antibiotic.Code, req.ZoneMm, req.Mic, raw, interpretation = existing.Interpretation, isAtu, rules, phenotypes });
         await _db.SaveChangesAsync();
+        // епідмоніторинг: ізолят з фенотипом резистентності може утворити кластер у відділенні
+        if (phenotypes.Count > 0) await new Bi.EpiSignalService(_db, _current).ScanAsync();
         return new
         {
             id = existing.Id, isolateId = isolate.Id, antibioticCode = antibiotic.Code, antibioticName = antibiotic.Name, req.Method, zoneMm = req.ZoneMm, mic = req.Mic,

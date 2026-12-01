@@ -110,4 +110,9 @@ public sealed class StockController : LisControllerBase
     /// <summary>Звіт «Собівартість і ціна» за період (FR-REA-008).</summary>
     [HttpGet("stock/cost-report")]
     public async Task<IActionResult> CostReport([FromQuery] DateTime from, [FromQuery] DateTime to, [FromQuery] string? testCode) => Ok(await _svc.CostReportAsync(from, to, testCode));
+
+    /// <summary>Факт проти норми за позиціями складу й невраховані втрати, грн (економіка тесту).</summary>
+    [HttpGet("stock/consumption-variance")]
+    [OperationRight(nameof(ApplicationOperations.AnalyticsEconomicsView))]
+    public async Task<IActionResult> ConsumptionVariance([FromQuery] DateTime from, [FromQuery] DateTime to) => Ok(await _svc.ConsumptionVarianceAsync(from, to));
 }
