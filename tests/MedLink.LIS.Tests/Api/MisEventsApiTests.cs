@@ -86,7 +86,7 @@ public class MisEventsApiTests
     private MisDeliveryEngine Engine(MisDeliveryOptions options, HttpMessageHandler handler) =>
         new(_f.Services.GetRequiredService<IServiceScopeFactory>(), options, new Factory(handler), NullLogger<MisDeliveryEngine>.Instance);
 
-    private static MisDeliveryOptions Webhook() => new() { Mode = "Webhook", Url = "http://mis.test/lab-events", Secret = Secret, BackoffBaseSeconds = 30, MaxAttempts = 8 };
+    private static MisDeliveryOptions Webhook() => new() { Mode = "Webhook", Url = "http://mis.test/lab-events", AllowHttp = true, AllowInternal = true, Secret = Secret, BackoffBaseSeconds = 30, MaxAttempts = 8 };
 
     [Fact]
     public async Task Mis_event_is_retried_after_503_with_the_same_id_signed_body_and_delivered_in_its_tenant_only()
@@ -158,6 +158,33 @@ public class MisEventsApiTests
         Assert.Equal(MisDeliveryStatuses.Failed, failed.Status);
         Assert.Null(failed.NextAttemptAt);
         Assert.Single(rejecting.Requests);
+    }
+
+    [Fact]
+    public async Task Mis_receiver_in_internal_network_or_over_http_is_blocked_without_a_request()
+    {
+        var tenant = await _f.CreateTenantAsync();
+        const string internalId = "0c250000-0000-4000-8000-0000000004a1", httpId = "0c250000-0000-4000-8000-0000000004a2";
+        var at = new DateTime(2026, 11, 23, 9, 0, 0, DateTimeKind.Utc);
+        await InTenantAsync(tenant.TenantId, db =>
+        {
+            db.MisEvents.Add(new LabMisEventLog { Id = internalId, Event = MisEvents.Received, Payload = "{}", At = at });
+            return Task.CompletedTask;
+        });
+        var handler = new ScriptedHandler(HttpStatusCode.OK);
+        await Engine(new MisDeliveryOptions { Mode = "Webhook", Url = "https://169.254.169.254/latest", Secret = Secret }, handler).RunDueAsync(at, default, tenant.TenantId);
+        var blocked = await EventAsync(tenant.TenantId, internalId);
+        Assert.Equal(MisDeliveryStatuses.Failed, blocked.Status);
+        Assert.Contains("внутрішню мережу", blocked.LastError);
+
+        await InTenantAsync(tenant.TenantId, db =>
+        {
+            db.MisEvents.Add(new LabMisEventLog { Id = httpId, Event = MisEvents.Received, Payload = "{}", At = at });
+            return Task.CompletedTask;
+        });
+        await Engine(new MisDeliveryOptions { Mode = "Webhook", Url = "http://mis.example.org/lab-events", Secret = Secret }, handler).RunDueAsync(at, default, tenant.TenantId);
+        Assert.Contains("https", (await EventAsync(tenant.TenantId, httpId)).LastError);
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]

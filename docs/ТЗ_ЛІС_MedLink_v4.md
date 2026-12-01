@@ -3115,8 +3115,8 @@ CSV/XLSX/XML (розд. 4.16); кодування автовизначаєтьс
   "ward": "12", "bed": "3", "doctorId": "0f3c…", "priority": "ROUTINE",
   "plannedCollectionAt": "2026-10-16T06:30:00Z", "icd10": "I21.0",
   "items": [
-    { "interventionCode": "DEMO-LAB-CBC", "indicators": ["HGB","RBC","WBC","PLT","HCT"] },
-    { "interventionCode": "DEMO-LAB-TROP", "indicators": ["TROPI"] }
+    { "interventionCode": "A34011", "indicators": ["HGB","RBC","WBC","PLT","HCT"] },
+    { "interventionCode": "K34007", "indicators": ["TROPI"] }
   ]
 }
 ```
@@ -3127,9 +3127,9 @@ CSV/XLSX/XML (розд. 4.16); кодування автовизначаєтьс
 {
   "orderId": "2610-000731", "status": "NEW",
   "items": [
-    { "interventionCode": "DEMO-LAB-CBC", "profile": "ЗАК",
+    { "interventionCode": "A34011", "profile": "ЗАК",
       "tests": [ {"code":"HGB","analyzer":"Sysmex XN-1000","queuePosition":4,"routedBy":"AUTO"}, … ] },
-    { "interventionCode": "DEMO-LAB-TROP", "profile": "Тропонін I",
+    { "interventionCode": "K34007", "profile": "Тропонін I",
       "tests": [ {"code":"TROPI","analyzer":"Cobas e411","queuePosition":1,"routedBy":"AUTO"} ] }
   ],
   "warnings": []
@@ -3168,7 +3168,7 @@ CSV/XLSX/XML (розд. 4.16); кодування автовизначаєтьс
 
 | № | Сценарій |
 |---|---|
-| S-21 | Given інтервенція DEMO-LAB-CBC співставлена з профілем ЗАК, показники ЗАК виконує Sysmex When відкриваю «Інтервенції ЕСОЗ» Then статус «Готово», у картці ЗАК вкладка «Обладнання» показує Sysmex |
+| S-21 | Given інтервенція A34011 співставлена з профілем ЗАК, показники ЗАК виконує Sysmex When відкриваю «Інтервенції ЕСОЗ» Then статус «Готово», у картці ЗАК вкладка «Обладнання» показує Sysmex |
 | S-22 | Given амбулаторне е-направлення з інтервенцією ЗАК і показниками HGB, WBC, PLT (від МІС) When реєструю замовлення Then створено 3 тести, всі в черзі Sysmex, виконано `use` в ЕСОЗ |
 | S-23 | Given призначення стаціонару з ЗАК і тропоніном When `POST /mis/referrals` Then створено замовлення з відділенням і ліжком, ЗАК у черзі Sysmex, тропонін — Cobas; виклику ЕСОЗ немає; після видачі призначення має статус «Виконано» |
 | S-24 | Given два прилади виконують глюкозу з пріоритетами 1 і 2 When на основному активний локаут ВКЯ Then тест `PENDING` переназначено на резервний, є запис у журналі маршрутизації |
@@ -3943,9 +3943,9 @@ POST /mis/referrals
   "department": "ВРІТ", "ward": "1", "bed": "3", "doctorId": "…", "priority": "CITO",
   "package": { "code": "PKG-POSTOP-ICU", "name": "Післяопераційний ВРІТ (CITO)", "changedByDoctor": false },
   "items": [
-    { "interventionCode": "DEMO-LAB-CBC", "indicators": ["WBC","RBC","HGB","HCT","PLT"] },
-    { "interventionCode": "DEMO-LAB-ABG", "indicators": ["PH","PCO2","PO2","HCO3","BE","SO2","LAC"] },
-    { "interventionCode": "DEMO-LAB-ELEC", "indicators": ["K","NA","ICA"] }
+    { "interventionCode": "A34011", "indicators": ["WBC","RBC","HGB","HCT","PLT"] },
+    { "interventionCode": "A34020", "indicators": ["PH","PCO2","PO2","HCO3","BE","SO2","LAC"] },
+    { "interventionCode": "A34010", "indicators": ["K","NA","ICA"] }
   ]
 }
 ```
@@ -6232,3 +6232,20 @@ MSA|AA|MSG009841|Message accepted successfully
 | Двофакторна автентифікація, push-провайдер | Розд. 39.3 | 1–2 тижні | Зовнішня залежність |
 
 </div>
+
+## 45. ЛІС як модуль MedLink: спільна база, черга ЄСОЗ, КЕП у браузері (потік FX-mis, 01.12.2026)
+
+Рішення власника: ЛІС працює як частина MedLink на evomis-сумісних таблицях схеми `public`; ЛІС сама не викликає ЄСОЗ — MedLink надсилає, ЛІС передає пакет; імітація ЄСОЗ лишається лише в тестах. Контракт — `API_CONTRACT.md`, розд. 19.
+
+**Вимоги.**
+- FR-MLK-001. За `Lab:MedLink:Enabled=true` без окремого рядка підключення ЛІС читає співробітників, особи, організації, підрозділи, профілі безпеки й картки пацієнтів з таблиць MedLink своєї бази (`cmn_person`, `org_employee`, `org_organization`, `org_department`, `sys_profile`, `sys_user_profile`, `ord_patient` як дзеркало `mis_patient_card`). Реєстрація пацієнтів у ЛІС лишається доступною.
+- FR-MLK-002. Роль у лабораторії визначається профілем MedLink працівника: профілі лабораторії відповідають 16 ролям ЛІС, профілі MedLink (адміністратор, головний лікар, спеціаліст, медичний координатор, мед адмін, асистент, реєстратура) — за таблицею `Lab:MedLink:ProfileRoles`. Новий профіль у MedLink додає роль при наступному вході.
+- FR-MLK-003. У режимі `Ehealth:Mode=MedLinkQueue` підписаний пакет (звіт, анулювання, зразок, погашення направлення) потрапляє в чергу обміну `ehe_outbox` з підписом і юрособою; MedLink-шлюз відправляє його в ЄСОЗ і записує статус, ЛІС переносить результат у звіт, зразок і замовлення. Синхронні виклики ЄСОЗ з ЛІС у цьому режимі недоступні.
+- FR-MLK-004. Лікарі з ідентифікатором ЄСОЗ у MedLink (`ehd_employee`) зіставляються автоматично; юрособа ЄСОЗ береться з `ehd_organization`.
+- FR-MLK-005. Діагностичний звіт підписується КЕП користувача в браузері (файл, токен, віджет). Тестовий підпис сервера — лише в режимах імітації. «Хмарний КЕП» і «Дія.Підпис» не пропонуються, поки не підключені.
+- FR-MLK-006. Інтервенції мають коди національного каталогу послуг eHealth (наприклад, `A34011` клінічний аналіз крові, `LAB400` гістопатологія) з ідентифікатором послуги ЄСОЗ; демонстраційні коди `DEMO-*` вилучено.
+- FR-MLK-007. Адреса приймача подій МІС перевіряється, як адреса вебхука звітів (https, без внутрішніх адрес); секрет перевірки бланків обов'язковий; події, зняті під час очищення стенда, не показуються як помилки.
+- FR-MLK-008. Направлення з МІС надходять через `POST /mis/referrals` від технічного користувача MedLink з роллю реєстратора.
+- FR-MLK-009. Фоновий обробник платформи й облік сеансів увімкнено за замовчуванням; розклад резервних копій задається на стенді.
+
+**Приймання.** Тести `MedLinkSharedQueueApiTests` (спільна база, ролі з профілів MedLink, черга MedLink з відображенням DONE/FAILED, мапінг лікарів, SQL стенда), `MisEventsApiTests` (захист адреси приймача МІС), `MedLinkBridgeWaveApiTests` (окрема база МІС).

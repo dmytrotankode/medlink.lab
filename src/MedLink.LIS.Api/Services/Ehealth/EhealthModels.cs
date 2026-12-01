@@ -6,6 +6,8 @@ public static class EhealthModes
 {
     public const string Mock = "Mock", MedLinkProxy = "MedLinkProxy", Replay = "Replay", Live = "Live";
     public const string MedLinkSdk = "MedLink";
+    /// <summary>ЛІС не викликає ЄСОЗ: підписаний пакет кладеться в чергу обміну ehe_outbox, її обробляє шлюз MedLink (API_CONTRACT розд. 19).</summary>
+    public const string MedLinkQueue = "MedLinkQueue";
 }
 
 public enum EhealthOperation { SearchRead, Use, Complete, SubmitDr, CancelDr, Specimen, Equipment, Person }

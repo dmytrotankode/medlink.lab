@@ -87,7 +87,7 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      tab: 'preview', pvCode: 'DEMO-LAB-CBC', pv: null, chosen: [], schedules: [], criticals: {}, department: '', offline: {},
+      tab: 'preview', pvCode: '', pv: null, chosen: [], schedules: [], criticals: {}, department: '', offline: {},
       schColumns: [
         { name: 'ref', label: _tr('Направлення'), field: r => r.referralNumber || r.misReferralId, align: 'left' },
         { name: 'status', label: _tr('Стан'), field: 'statusLabel', align: 'left' },

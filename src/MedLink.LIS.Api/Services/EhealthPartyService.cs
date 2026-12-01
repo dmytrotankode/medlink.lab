@@ -73,8 +73,38 @@ public sealed class EhealthPartyService
         return new { map.Id, map.Kind, map.EhealthId, map.LocalId, name = map.DisplayName, map.MatchedBy };
     }
 
+    /// <summary>
+    /// Лікарі організації з ЄСОЗ id у MedLink (ehd_employee: затверджений, діючий) потрапляють у мапінг як AUTO.
+    /// Ручні записи не змінюються. Повертає кількість доданих або оновлених записів.
+    /// </summary>
+    public async Task<int> SyncFromMedLinkAsync()
+    {
+        var source = await _db.EhdEmployees.AsNoTracking()
+            .Where(e => e.EhealthId != null && e.EhealthId != "" && e.EmployeeId != null && e.EndDate == null && e.Status == (int)EhealthEmployeeStatus.APPROVED && e.RecordState == RecordStates.Active)
+            .Select(e => new { e.EhealthId, e.EmployeeId }).ToListAsync();
+        if (source.Count == 0) return 0;
+        var employeeIds = source.Select(s => s.EmployeeId!).Distinct().ToList();
+        var names = await _db.Employees.AsNoTracking().Where(e => employeeIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.Caption);
+        var ehealthIds = source.Select(s => s.EhealthId!).Distinct().ToList();
+        var existing = await _db.PartyMaps.Where(m => m.Kind == PartyKinds.Doctor && ehealthIds.Contains(m.EhealthId)).ToDictionaryAsync(m => m.EhealthId);
+        var changed = 0;
+        foreach (var s in source.Where(s => names.ContainsKey(s.EmployeeId!)).GroupBy(s => s.EhealthId!).Select(g => g.First()))
+        {
+            if (existing.TryGetValue(s.EhealthId!, out var map))
+            {
+                if (map.MatchedBy == "MANUAL" || map.LocalId == s.EmployeeId) continue;
+                map.LocalId = s.EmployeeId!; map.DisplayName = names[s.EmployeeId!];
+            }
+            else _db.PartyMaps.Add(new LabEhealthPartyMap { Kind = PartyKinds.Doctor, EhealthId = s.EhealthId!, LocalId = s.EmployeeId!, DisplayName = names[s.EmployeeId!], MatchedBy = "AUTO" });
+            changed++;
+        }
+        if (changed > 0) await _db.SaveChangesAsync();
+        return changed;
+    }
+
     public async Task<object> ListAsync(string? kind)
     {
+        await SyncFromMedLinkAsync();
         var q = _db.PartyMaps.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(kind)) q = q.Where(m => m.Kind == kind.Trim().ToUpperInvariant());
         return (await q.OrderBy(m => m.Kind).ThenBy(m => m.DisplayName).ToListAsync()).Select(m => new { m.Id, m.Kind, m.EhealthId, m.LocalId, name = m.DisplayName, m.MatchedBy });

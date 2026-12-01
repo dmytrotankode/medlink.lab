@@ -552,7 +552,7 @@ Webhook МІС: `POST {MisDelivery:Url}`, тіло `{id,event,orderId,misReferra
     "withheld": { "confidential": 0 }, "diagnosticReportId": null, "trigger": "VERIFIED", "correctionNo": null, "reason": null,
     "idempotencyKey": "3f2c…32 hex",
     "results": [{
-      "orderTestId": "77aa…", "code": "GLU", "name": "Глюкоза", "loinc": "2345-7", "interventionCode": "DEMO-LAB-GLU", "profile": "Біохімія",
+      "orderTestId": "77aa…", "code": "GLU", "name": "Глюкоза", "loinc": "2345-7", "interventionCode": "T34023", "profile": "Біохімія",
       "value": "5.00", "valueNumeric": 5.0, "valueText": null, "unit": "ммоль/л",
       "reference": { "low": 3.9, "high": 5.9, "text": "3.9–5.9" }, "flag": "NORMAL", "isAbnormal": false, "isCritical": false, "critical": null,
       "methodCode": "HK", "verifiedAt": "2026-11-28T09:15:01Z", "releasedAt": "2026-11-28T09:15:02Z", "resultVersion": 1, "fingerprint": "a1b2…", "isConfidential": false
@@ -1806,3 +1806,26 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 ### 19.6. Конфігурація
 
 `Ehealth__Mode=MedLinkQueue`. Решта параметрів ЄСОЗ (`Proxy:*`, токени) у цьому режимі не потрібні. `GET /ehealth/session` у цьому режимі повертає `mode: "MEDLINK_QUEUE"`, `simulated: false`, `hasAccessToken: true` (вхід в ЄСОЗ веде MedLink). Синхронні виклики ЄСОЗ (пошук е-направлення, створення персони) в цьому режимі недоступні: відповідь 409 з кодом `EHEALTH_VIA_MEDLINK`.
+
+### 19.7. ЛІС як модуль MedLink: спільна база (`Lab:MedLink:Enabled=true`, 01.12.2026)
+
+- **Спільна база.** `Lab__MedLink__Enabled=true` без `Lab__MedLink__ConnectionString`: таблиці MedLink (`cmn_person`, `org_employee`, `org_organization`, `org_department`, `sys_profile`, `sys_user_profile`, `ehd_organization`, `ehd_employee`, `ehe_service_catalog_service`, `org_organization_service`) читаються з тієї ж бази ЛІС, схема `public`. Окрема база МІС лишається як варіант: тоді рядок підключення (роль лише з `SELECT`), а запис пацієнтів і співробітників у ЛІС блокується (409 `MIS_OWNED`).
+- **Пацієнт.** У спільній базі картка пацієнта MedLink — `ord_patient` (дзеркало `mis_patient_card` з тим самим `id`, на неї посилаються направлення й висновки). Реєстрація пацієнта в ЛІС дозволена. `GET medlink/patients?q=` шукає в `ord_patient` організації, `POST medlink/patients/{cardId}/import` повертає наявну картку без копіювання.
+- **Вхід і ролі.** Ланцюжок: `sub` identity → `cmn_person.user_id` → `org_employee` (організації, підключені до ЛІС) → `sys_user_profile` → `sys_profile.caption`. Роль ЛІС: профіль лабораторії (назва однієї з 16 ролей) — своя роль; профіль MedLink — за `Lab:MedLink:ProfileRoles` (типова таблиця в `appsettings.json`: адміністратори → `LAB_ADMIN`, головний лікар → `LAB_HEAD`, медичний координатор → `QUALITY_MANAGER`, спеціаліст/сімейний лікар → `LAB_DOCTOR`, мед адмін → `SENIOR_NURSE`, асистент → `PHLEBOTOMIST`, реєстратура → `REGISTRAR`); жодного збігу — `Lab:MedLink:DefaultLabRole`. Профілі, додані в MedLink, доповнюють ролі наявного співробітника при наступному вході; ручні ролі ЛІС не знімаються.
+- **Статус.** `GET medlink/status` → `{enabled, shared, organizationId}`.
+- **Стенд.** `tools/deploy/lab-v2-medlink-shared.sh` (SQL `lab-v2-medlink-shared.sql`, ідемпотентно): профілі MedLink у `sys_profile`, призначення їх працівникам лабораторії за роллю, `ehd_organization` з юрособою з налаштувань організації, архів подій МІС «снято: демо-очистка» (`record_state=4`).
+
+### 19.8. Каталог послуг: коди національного каталогу eHealth
+
+Інтервенції ЛІС мають коди послуг національного каталогу eHealth (`A34011` клінічний аналіз крові, `A34012` біохімія, `B34029` коагулограма, `A35002` загальний аналіз сечі, `LAB400` гістопатологія тощо; повний перелік — `db/seed/mis_catalog.json`, поле `ehealthId` — ідентифікатор послуги в ЄСОЗ). Ті самі послуги засіваються в `ehe_service_catalog_service` (`code`, `ehealth_id`, категорія `laboratory_procedure`), звідки словник інтервенцій синхронізується як із каталогу MedLink. Версія джерела — `ehealth-2026.10`. Коди `DEMO-LAB-*`/`DEMO-PATH-*` більше не використовуються: у направленнях МІС (`items[].interventionCode`) передається код eHealth.
+
+### 19.9. Підпис КЕП у браузері
+
+`POST orders/{id}/ehealth/mock-sign` існує лише в режимах імітації (`Mock`, `Replay`); в інших режимах — 404. Панель «ЄСОЗ: діагностичний звіт» підписує пакет ключем користувача в браузері так само, як пакетний підпис: вибір ключа (файл, токен, віджет) → `signBatchData` над байтами `submission.package` з відповіді `prepare`/`annul/prepare` → `submit`/`annul` з `signedData` і `signer {drfo, name, certSerial}` із сертифіката. Способи «Хмарний КЕП» і «Дія.Підпис» не підключено: поза імітацією їх немає в переліку способів підпису.
+
+### 19.10. Події ЛІС→МІС і направлення з МІС
+
+- **Адреса приймача** `MisDelivery:Url` перевіряється перед кожною відправкою, як вебхуки звітів: лише `https` (`MisDelivery:AllowHttp=true` дозволяє `http`), без логіна й пароля в адресі, без адрес loopback, приватних і службових мереж після DNS-резолву. Порушення — подія в `FAILED` з поясненням, запит не надсилається. Приймач у внутрішній мережі (МІС у тій самій docker-мережі) — `MisDelivery:AllowInternal=true`.
+- **Секрет перевірки бланків** `Lab:VerifySecret` обов'язковий: запасного значення немає, без секрету підпис посилань не формується.
+- **Архів.** Події з `record_state≠2` у журналі `GET mis-events` і лічильниках `mis-events/status` не показуються.
+- **Направлення з МІС** — `POST /mis/referrals` (розд. 9). MedLink викликає його від імені технічного користувача: окремий користувач identity, прив'язаний (`cmn_person.user_id`) до співробітника організації з профілем «Працівник реєстратури (eHealth вторинки)» або роллю `REGISTRAR`. Токен — звичайний токен identity цього користувача; профіль обирається один раз `POST /api/account/authenticate/`. Права перевіряються так само, як для людини (операція реєстрації направлень МІС), дії записуються в журнал аудиту від цього співробітника. Окремої схеми `client_credentials` без користувача ЛІС не приймає.

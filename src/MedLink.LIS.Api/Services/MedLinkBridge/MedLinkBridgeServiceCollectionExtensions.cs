@@ -10,7 +10,8 @@ public static class MedLinkBridgeServiceCollectionExtensions
     public static WebApplicationBuilder AddMedLinkBridge(this WebApplicationBuilder builder)
     {
         builder.Services.Configure<MedLinkOptions>(builder.Configuration.GetSection(MedLinkOptions.Section));
-        builder.Services.AddSingleton<IMedLinkDirectory>(sp => new MedLinkDirectory(sp.GetRequiredService<IOptions<MedLinkOptions>>().Value));
+        builder.Services.AddSingleton<IMedLinkDirectory>(sp => new MedLinkDirectory(sp.GetRequiredService<IOptions<MedLinkOptions>>().Value,
+            sp.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection")));
         builder.Services.AddScoped<MedLinkSyncService>();
         builder.Services.AddScoped<IMisRecords, MisRecords>();
         return builder;

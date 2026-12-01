@@ -36,7 +36,8 @@ public sealed class EhealthReferralGateway : IEhealthReferralGateway
 
     public async Task TakeInWorkAsync(EheIncomingMedicalReferral r, string employeeId, string tenantId, DateTime at)
     {
-        if (r.EhealthProgramId != null || _options.UseWithoutProgram)
+        // Режим черги MedLink: направлення в ЄСОЗ бере в роботу MedLink, у ЛІС лише стан обробки.
+        if (!_options.IsQueue && (r.EhealthProgramId != null || _options.UseWithoutProgram))
         {
             if (!_options.IsAllowed(EhealthOperation.Use)) throw new ConflictException("Операцію ЕСОЗ «взяти в роботу» вимкнено (Ehealth:Proxy:Operations:Use)");
             var emp = _identity.EmployeeId(employeeId) ?? throw new ConflictException("Не налаштовано ідентифікатор працівника в ЕСОЗ (Ehealth:DefaultEmployeeId)");

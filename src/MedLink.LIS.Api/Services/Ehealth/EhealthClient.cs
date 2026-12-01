@@ -310,6 +310,7 @@ public sealed class EhealthClient : IEhealthGateway
 
     public async Task<bool> HasAccessTokenAsync(CancellationToken ct = default)
     {
+        if (_options.IsQueue) return true; // сесію ЄСОЗ веде MedLink
         EnsureProxyContract();
         var r = await SendAsync(HttpMethod.Get, "auth/hasAccessToken", null, null, true, ct: ct);
         var t = (r.Json is JsonValue v && v.TryGetValue<bool>(out var b) ? b.ToString() : r.Text).Trim().Trim('"');
@@ -318,12 +319,14 @@ public sealed class EhealthClient : IEhealthGateway
 
     public async Task RefreshAccessTokenAsync(CancellationToken ct = default)
     {
+        if (_options.IsQueue) return;
         EnsureProxyContract();
         await SendAsync(HttpMethod.Get, "auth/update", null, null, false, ct: ct);
     }
 
     public async Task LogoutAsync(CancellationToken ct = default)
     {
+        if (_options.IsQueue) return;
         EnsureProxyContract();
         await SendAsync(HttpMethod.Get, "auth/logout", null, null, false, ct: ct);
     }
@@ -387,8 +390,12 @@ public sealed class EhealthClient : IEhealthGateway
             throw new EhealthException(0, $"Операцію ЕСОЗ {op} вимкнено ({(_options.IsSdk ? "Ehealth:MedLink:Operations" : _options.IsProxy ? "Ehealth:Proxy:Operations" : "Ehealth:Live:Operations")}:{op})", EhealthErrorKind.Disabled);
     }
 
+    public const string ViaMedLinkCode = "EHEALTH_VIA_MEDLINK";
+    public const string ViaMedLinkMessage = "Обмін з ЄСОЗ виконує MedLink: у лабораторії ця дія недоступна";
+
     private async Task<Response> SendAsync(HttpMethod method, string relativeUrl, JsonObject? body, EhealthOperation? op, bool idempotent, CancellationToken ct)
     {
+        if (_options.IsQueue) throw new EhealthException(409, ViaMedLinkMessage, EhealthErrorKind.Disabled);
         EnsureAllowed(op);
         var attempts = idempotent ? 1 + Math.Max(0, _options.Http.MaxRetries) : 1;
         for (var attempt = 1; ; attempt++)

@@ -1,3 +1,5 @@
+using MedLink.LIS.Api.Data;
+
 namespace MedLink.LIS.Api.Services.Ehealth;
 
 public static class EhealthServiceCollectionExtensions
@@ -14,7 +16,7 @@ public static class EhealthServiceCollectionExtensions
         s.AddHttpClient(EhealthClient.HttpClientName, (sp, c) =>
             {
                 var o = sp.GetRequiredService<EhealthOptions>();
-                var baseUrl = o.IsLive ? o.BaseUrl : o.IsSdk ? (o.MedLink.BaseUrl ?? "") : o.IsProxy ? (o.Proxy.BaseUrl ?? "") : "https://ehealth-proxy.mock/";
+                var baseUrl = o.IsLive ? o.BaseUrl : o.IsSdk ? (o.MedLink.BaseUrl ?? "") : o.IsProxy ? (o.Proxy.BaseUrl ?? "") : o.IsQueue ? "" : "https://ehealth-proxy.mock/";
                 if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = "https://ehealth-proxy.not-configured.invalid/";
                 c.BaseAddress = new Uri(baseUrl.EndsWith('/') ? baseUrl : baseUrl + "/");
                 c.Timeout = Timeout.InfiniteTimeSpan;
@@ -22,7 +24,7 @@ public static class EhealthServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(sp =>
             {
                 var o = sp.GetRequiredService<EhealthOptions>();
-                if (o.IsReal) return new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(10) };
+                if (o.IsReal || o.IsQueue) return new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(10) };
                 return o.IsReplay ? sp.GetRequiredService<EhealthReplayHandler>() : sp.GetRequiredService<EhealthMockHandler>();
             });
 
@@ -31,7 +33,7 @@ public static class EhealthServiceCollectionExtensions
 
         s.AddSingleton<IEhealthTokenProvider, StaticEhealthTokenProvider>();
         s.AddSingleton<IEhealthExchangeLog, DbEhealthExchangeLog>();
-        s.AddSingleton<EhealthIdentity>();
+        s.AddScoped<EhealthIdentity>(sp => new EhealthIdentity(sp.GetRequiredService<EhealthOptions>(), sp.GetRequiredService<LisDbContext>()));
         s.AddScoped<IEhealthTenantIdentity, EhealthTenantIdentity>();
         s.AddSingleton<EhealthProfileMemory>();
         s.AddScoped<LaboratoryEhealthProfileResolver>();

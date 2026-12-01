@@ -10,7 +10,11 @@ public static class PortalAccess
     public const string QueryParam = "access";
     public const int DefaultDays = 90;
 
-    private static string Secret(IConfiguration config) => config["Lab:VerifySecret"] is { Length: > 0 } s ? s : "medlink-lis";
+    private static string Secret(IConfiguration config) => VerifySecret(config);
+
+    /// <summary>Секрет підписів перевірки бланків і посилань (Lab:VerifySecret). Відомого запасного значення немає: без секрету підпис не формується.</summary>
+    public static string VerifySecret(IConfiguration config) =>
+        config["Lab:VerifySecret"] is { Length: > 0 } s ? s : throw new InvalidOperationException("Не задано Lab:VerifySecret (змінна середовища Lab__VerifySecret)");
 
     public static int LinkDays(IConfiguration config) => Math.Clamp(config.GetValue<int?>("Lab:PortalLinkDays") ?? DefaultDays, 1, 3650);
 

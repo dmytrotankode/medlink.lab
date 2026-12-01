@@ -133,7 +133,7 @@ public class MisExtWaveApiTests : IClassFixture<MisExtMailFactory>
         var made = await Json(await reg.PostAsJsonAsync($"/api/v1/lab/mail/cards/{S(item["id"])}/create-order", new
         {
             attachmentId = attId,
-            referral = new { context = "AMBULATORY", source = "PARTNER", patientId = Patient, items = new[] { new { interventionCode = "DEMO-LAB-CBC", indicators = new[] { "WBC", "RBC", "HGB", "HCT", "PLT" } } } }
+            referral = new { context = "AMBULATORY", source = "PARTNER", patientId = Patient, items = new[] { new { interventionCode = "A34011", indicators = new[] { "WBC", "RBC", "HGB", "HCT", "PLT" } } } }
         }));
         var orderId = S(made["orderId"]);
         Assert.True(await Db(db => db.Attachments.AnyAsync(a => a.OrderId == orderId && a.Kind == "REFERRAL_SCAN")));
@@ -275,7 +275,7 @@ public class MisCoverageWaveApiTests
 
     private Task<HttpResponseMessage> Refer(object body) => _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync("/api/v1/lab/mis/referrals", body);
     private static readonly string[] Five = { "WBC", "RBC", "HGB", "HCT", "PLT" };
-    private static object Cbc(params string[] ind) => new { interventionCode = "DEMO-LAB-CBC", indicators = ind.Length == 0 ? Five : ind };
+    private static object Cbc(params string[] ind) => new { interventionCode = "A34011", indicators = ind.Length == 0 ? Five : ind };
 
     private async Task<JsonNode> NewReferral(string context = "AMBULATORY", object? package = null, params object[] items)
     {
@@ -355,7 +355,7 @@ public class MisCoverageWaveApiTests
     [Fact]
     public async Task Selection_preview_summary_has_count_tubes_and_price_fields()
     {
-        var ok = await Json(await _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync("/api/v1/lab/mis/catalog/selection-preview", new { interventionCode = "DEMO-LAB-CBC", indicators = Five }));
+        var ok = await Json(await _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync("/api/v1/lab/mis/catalog/selection-preview", new { interventionCode = "A34011", indicators = Five }));
         var summary = ok["summary"]!;
         Assert.Equal(5, summary["count"]!.GetValue<int>());
         Assert.True(summary["newTubes"]!.GetValue<int>() >= 1);
@@ -366,7 +366,7 @@ public class MisCoverageWaveApiTests
     [Fact]
     public async Task Package_changed_by_doctor_is_stored_and_unavailable_part_goes_to_send_out_while_rest_is_accepted()
     {
-        var created = await NewReferral("INPATIENT", new { code = "PKG-T-1", name = "Пакет тест", changedByDoctor = true }, Cbc(), new { interventionCode = "DEMO-LAB-TM", indicators = new[] { "CA125" } });
+        var created = await NewReferral("INPATIENT", new { code = "PKG-T-1", name = "Пакет тест", changedByDoctor = true }, Cbc(), new { interventionCode = "A33041", indicators = new[] { "CA125" } });
         var orderId = S(created["orderId"]);
         Assert.True(await Db(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.PackageChangedByDoctor).FirstAsync()));
 
@@ -384,7 +384,7 @@ public class MisCoverageWaveApiTests
     [Fact]
     public async Task Confirmation_can_route_test_without_equipment_to_manual_workplace()
     {
-        var created = await NewReferral("INPATIENT", null, new { interventionCode = "DEMO-LAB-TM", indicators = new[] { "CA125" } });
+        var created = await NewReferral("INPATIENT", null, new { interventionCode = "A33041", indicators = new[] { "CA125" } });
         var orderId = S(created["orderId"]);
         var ca = created["items"]!.AsArray().SelectMany(i => i!["tests"]!.AsArray()).First(t => S(t!["code"]) == "CA125")!;
         await Json(await _f.As(DemoDataSeeder.Technician).PostAsJsonAsync($"/api/v1/lab/distribution/{orderId}/confirm", new { noEquipment = new[] { new { orderTestId = S(ca["orderTestId"]), action = "MANUAL" } } }));
@@ -403,14 +403,14 @@ public class MisCoverageWaveApiTests
         Assert.NotNull(from);
         var before = DateTime.UtcNow.AddSeconds(-1);
         var admin = _f.As(DemoDataSeeder.Admin);
-        var res = await Json(await admin.PutAsJsonAsync("/api/v1/lab/analyzer-services/DEMO-LAB-CBC", new { @params = new[] { new { analyzerId = from, testCode = "PLT", isEnabled = false } } }));
+        var res = await Json(await admin.PutAsJsonAsync("/api/v1/lab/analyzer-services/A34011", new { @params = new[] { new { analyzerId = from, testCode = "PLT", isEnabled = false } } }));
         Assert.NotNull(res["rerouted"]);
         var now = await Db(db => db.OrderTests.Where(t => t.OrderId == orderId && t.TestCode == "PLT").Select(t => t.AssignedAnalyzerId).FirstAsync());
         Assert.NotEqual(from, now);
         Assert.True(await Db(db => db.RoutingLog.AnyAsync(l => l.OrderId == orderId && l.FromAnalyzerId == from)));
         Assert.True(await Db(db => db.AuditLog.AnyAsync(a => a.At >= before && a.Entity.StartsWith("lab_analyzer"))));
         // повернути стан
-        await Json(await admin.PutAsJsonAsync("/api/v1/lab/analyzer-services/DEMO-LAB-CBC", new { @params = new[] { new { analyzerId = from, testCode = "PLT", isEnabled = true } } }));
+        await Json(await admin.PutAsJsonAsync("/api/v1/lab/analyzer-services/A34011", new { @params = new[] { new { analyzerId = from, testCode = "PLT", isEnabled = true } } }));
     }
 
     // ---- FR-RTE-011: rerun лишається в черзі того самого приладу

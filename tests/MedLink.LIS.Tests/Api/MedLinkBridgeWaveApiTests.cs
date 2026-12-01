@@ -217,7 +217,7 @@ public class MedLinkBridgeWaveApiTests : IClassFixture<MedLinkBridgeFactory>
         var referral = await Json(await _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync($"{Lab}/mis/referrals", new
         {
             misReferralId = Guid.NewGuid().ToString(), referralNumber = "НП-S4-1", context = "INPATIENT", patientId = MedLinkBridgeFactory.ReferralCard, doctorId = DemoDataSeeder.Doctor,
-            department = "Хірургія", ward = "3", bed = "2", items = new[] { new { interventionCode = "DEMO-LAB-CBC", indicators = new[] { "WBC", "RBC", "HGB", "HCT", "PLT" } } }
+            department = "Хірургія", ward = "3", bed = "2", items = new[] { new { interventionCode = "A34011", indicators = new[] { "WBC", "RBC", "HGB", "HCT", "PLT" } } }
         }));
         Assert.Equal(1, await InTenant(db => db.Patients.CountAsync(p => p.Id == MedLinkBridgeFactory.ReferralCard)));
         var orderId = S(referral["orderId"]);
@@ -275,7 +275,7 @@ public class MedLinkBridgeDisabledByDefaultApiTests
         var referral = JsonNode.Parse(await (await _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync($"{Lab}/mis/referrals", new
         {
             misReferralId = Guid.NewGuid().ToString(), referralNumber = "НП-S4-OFF", context = "INPATIENT", patientId, doctorId = DemoDataSeeder.Doctor,
-            department = "Хірургія", ward = "3", bed = "2", items = new[] { new { interventionCode = "DEMO-LAB-CBC", indicators = new[] { "WBC", "RBC", "HGB", "HCT", "PLT" } } }
+            department = "Хірургія", ward = "3", bed = "2", items = new[] { new { interventionCode = "A34011", indicators = new[] { "WBC", "RBC", "HGB", "HCT", "PLT" } } }
         })).Content.ReadAsStringAsync())!;
         var orderId = referral["orderId"]!.GetValue<string>();
         using var scope = _f.Services.CreateScope();

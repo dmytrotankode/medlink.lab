@@ -35,6 +35,7 @@
       </q-list>
     </div>
     <conclusion-dialog v-if="can('OrderConclusionRead')" v-model="conclusionOpen" :order-id="orderId" @saved="load" />
+    <batch-signing-key-dialog :visible-dialog="!!pending" @keyReady="onKeyReady" @closeDialog="pending = null" />
   </div>
 </template>
 
@@ -43,14 +44,18 @@ import { tr as _tr } from '@/i18n';
 import { describeApiError } from '../../services/http';
 import { getOperationAccessLevel } from '../../services/securityService';
 import ConclusionDialog from './ConclusionDialog.vue';
+import BatchSigningKeyDialog from '../signing/BatchSigningKeyDialog.vue';
+import { signGlobalWidget } from '../../services/signing/global-sign-widget';
+import { signBatchData, packageBytes, signerOf } from '../../services/signing/batch-sign-data';
+import { BATCH_SIGN_METHOD } from '../../services/signing/batch-sign-methods';
 
 const COLORS = { NOT_SENT: 'grey-6', READY_TO_SIGN: 'orange-7', SIGNED: 'orange-7', PROCESSING: 'primary', REGISTERED: 'teal-6', COMPLETED: 'positive', ERROR: 'negative', AUTH_REQUIRED: 'deep-orange-6', ANNULLED: 'grey-7', REJECTED: 'negative' };
 
 export default {
   name: 'EhealthSubmitPanel',
-  components: { ConclusionDialog },
+  components: { ConclusionDialog, BatchSigningKeyDialog },
   props: { orderId: { type: String, required: true } },
-  data () { return { info: {}, busy: false, session: {}, conclusionOpen: false }; },
+  data () { return { info: {}, busy: false, session: {}, conclusionOpen: false, pending: null }; },
   computed: {
     color () { return COLORS[this.info.status] || 'grey-6'; },
     sessionLevel () { return this.session.level || 'L0'; }
@@ -80,16 +85,36 @@ export default {
         this.$root.$emit('ehealth-refresh');
       }
     },
-    async sign (kind, reason) {
-      if (!this.info.simulated) throw Object.assign(new Error(_tr('Підписання КЕП у бойовому режимі доступне після підключення віджета КЕП')), { apiStatus: 0 });
-      const r = await this.$api.ehealthMockSign(this.orderId, { kind, reason });
-      return r.signedData;
+    // Підпис КЕП: у режимах імітації — тестовий підпис сервера; інакше — ключ користувача в браузері (файл, токен або віджет),
+    // як у пакетному підписі. Пакет підписується в тому вигляді, в якому його підготував сервер.
+    withKey (action) {
+      if (this.info.simulated) return this.run(() => action(async (kind, reason) => {
+        const r = await this.$api.ehealthMockSign(this.orderId, { kind, reason });
+        return { signedData: r.signedData, signer: r.signer || this.session.testCertificate };
+      }));
+      this.pending = action;
+    },
+    onKeyReady ({ method, certificate }) {
+      const action = this.pending;
+      this.pending = null;
+      if (!action) return;
+      const frame = method === BATCH_SIGN_METHOD.WIDGET ? signGlobalWidget.signWidget() : null;
+      this.run(() => action(async (kind, reason, prepared) => {
+        const pkg = prepared && prepared.submission && prepared.submission.package;
+        if (!pkg) throw new Error(_tr('Пакет для підпису не підготовлено'));
+        const signedData = await signBatchData({ method, dataToSign: packageBytes(pkg), frame });
+        if (!signedData) throw new Error(_tr('Помилка під час підписання'));
+        return { signedData, signer: signerOf(certificate) };
+      })).finally(() => signGlobalWidget.disappearingSignWidgetFrame(true));
     },
     submit () {
-      return this.run(async () => {
-        await this.$api.ehealthPrepare(this.orderId);
-        return this.$api.ehealthSubmit(this.orderId, { signedData: await this.sign('submit'), signer: this.session.testCertificate });
-      }, _tr('Звіт поставлено в чергу відправки'));
+      this.withKey(async sign => {
+        const prepared = await this.$api.ehealthPrepare(this.orderId);
+        const s = await sign('submit', null, prepared);
+        const r = await this.$api.ehealthSubmit(this.orderId, { signedData: s.signedData, signer: s.signer });
+        this.$q.notify({ type: 'positive', message: _tr('Звіт поставлено в чергу відправки') });
+        return r;
+      });
     },
     retry () { return this.run(() => this.$api.ehealthRetry(this.orderId), _tr('Задачу повернуто в чергу')); },
     cancelTask (t) { return this.run(() => this.$api.ehealthCancelTask(t.id), _tr('Задачу скасовано')); },
@@ -97,10 +122,13 @@ export default {
       this.$q.dialog({ title: _tr('Анулювати звіт в ЄСОЗ?'), message: _tr('Анулювання підписується КЕП; буде створено новий звіт для повторної відправки'), prompt: { model: '', type: 'text', label: _tr('Причина') }, cancel: true })
         .onOk(reason => {
           if (!reason) return;
-          this.run(async () => {
-            await this.$api.ehealthAnnulPrepare(this.orderId, { reason });
-            return this.$api.ehealthAnnul(this.orderId, { signedData: await this.sign('annul', reason), signer: this.session.testCertificate, reason });
-          }, _tr('Анулювання поставлено в чергу'));
+          this.withKey(async sign => {
+            const prepared = await this.$api.ehealthAnnulPrepare(this.orderId, { reason });
+            const s = await sign('annul', reason, prepared);
+            const r = await this.$api.ehealthAnnul(this.orderId, { signedData: s.signedData, signer: s.signer, reason });
+            this.$q.notify({ type: 'positive', message: _tr('Анулювання поставлено в чергу') });
+            return r;
+          });
         });
     }
   }

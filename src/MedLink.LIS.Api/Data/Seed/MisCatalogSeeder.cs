@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Data.Seed;
@@ -14,12 +15,39 @@ public sealed class MisCatalogSeeder
     private static string? Str(JsonElement el, string name) => el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static bool Bool(JsonElement el, string name, bool def) => el.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : def;
     private static int Int(JsonElement el, string name, int def) => el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : def;
+    /// <summary>
+    /// Послуги інтервенцій у каталозі послуг MedLink (ehe_service_catalog_service): код і ідентифікатор послуги національного каталогу eHealth.
+    /// Звідси словник інтервенцій синхронізується так само, як із каталогу MedLink. Наявні записи доповнюються ідентифікатором eHealth.
+    /// </summary>
+    private async Task SeedServiceCatalogAsync(JsonElement cat)
+    {
+        var category = await _db.ReferralCategories.AsNoTracking().Where(c => c.Code == MedLinkDefaults.ReferralCategoryLaboratoryCode).Select(c => c.Id).FirstOrDefaultAsync();
+        if (category == null) return;
+        var existing = await _db.ServiceCatalog.Where(s => s.Code != null).ToDictionaryAsync(s => s.Code!);
+        foreach (var el in cat.GetProperty("interventions").EnumerateArray())
+        {
+            var code = Str(el, "code")!;
+            var ehealthId = Str(el, "ehealthId");
+            if (existing.TryGetValue(code, out var row)) { row.EhealthId ??= ehealthId; continue; }
+            _db.ServiceCatalog.Add(existing[code] = new EheServiceCatalogService
+            {
+                Id = DeterministicGuid.For("ehealth-service:" + code), Code = code, Name = Str(el, "name"), Caption = Str(el, "name"), EhealthId = ehealthId,
+                MedicalReferralCategoryId = category
+            });
+        }
+        await _db.SaveChangesAsync();
+    }
+
     private static double? Dbl(JsonElement el, string name) => el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+
+    /// <summary>Версія каталогу послуг eHealth, з якого взято коди інтервенцій (національний каталог, жовтень 2026).</summary>
+    public const string CatalogVersion = "ehealth-2026.10";
 
     public async Task SeedAsync()
     {
-        if (await _db.Interventions.AnyAsync()) return;
         var cat = SeedService.ReadResource<JsonElement>("mis_catalog.json");
+        await SeedServiceCatalogAsync(cat);
+        if (await _db.Interventions.AnyAsync()) return;
         var now = DateTime.UtcNow;
 
         var bm = await _db.BiomaterialTypes.ToDictionaryAsync(b => b.Code, b => b.Id);
@@ -136,7 +164,7 @@ public sealed class MisCatalogSeeder
             var iv = new LabEhealthIntervention
             {
                 Id = _seed.SeedId("intervention:" + code), Code = code, Name = Str(el, "name")!, ServiceGroup = Str(el, "serviceGroup"),
-                Category = pathology ? "laboratory_procedure/pathology" : "laboratory_procedure", SourceVersion = "demo-2026.10", SyncedOn = now
+                Category = pathology ? "laboratory_procedure/pathology" : "laboratory_procedure", SourceVersion = CatalogVersion, SyncedOn = now
             };
             _db.Interventions.Add(iv);
             var profileCode = Str(el, "profileCode");
@@ -164,7 +192,7 @@ public sealed class MisCatalogSeeder
             _db.ServicePackages.Add(new LabServicePackage
             {
                 Id = _seed.SeedId("service-package:" + code), Code = code, Name = Str(el, "name")!, Context = Str(el, "context") ?? "ANY", Purpose = Str(el, "purpose"), IsCito = Bool(el, "isCito", false),
-                ItemsJson = el.GetProperty("items").GetRawText(), SourceVersion = "demo-2026.10", SyncedOn = now
+                ItemsJson = el.GetProperty("items").GetRawText(), SourceVersion = CatalogVersion, SyncedOn = now
             });
         }
         await _db.SaveChangesAsync();

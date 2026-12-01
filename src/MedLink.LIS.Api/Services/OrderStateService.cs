@@ -98,7 +98,7 @@ public sealed class OrderStateService
     /// <summary>token = HMAC-SHA256(orderId|releasedAt, secret) base64url.</summary>
     public string VerifyToken(string orderId, DateTime releasedAt)
     {
-        var secret = _config["Lab:VerifySecret"] ?? "medlink-lis";
+        var secret = MedLink.LIS.Api.Infrastructure.PortalAccess.VerifySecret(_config);
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
         var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes($"{orderId}|{releasedAt:O}"));
         return Convert.ToBase64String(hash).TrimEnd('=').Replace('+', '-').Replace('/', '_');

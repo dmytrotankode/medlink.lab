@@ -23,7 +23,7 @@ public sealed class MedLinkController : LisControllerBase
 
     /// <summary>Стан моста (будь-який співробітник): enabled=false, поки міст не ввімкнено в конфігурації.</summary>
     [HttpGet("medlink/status")]
-    public IActionResult Status() => Ok(new { enabled = _directory.Enabled, organizationId = _tenant.TenantId });
+    public IActionResult Status() => Ok(new { enabled = _directory.Enabled, shared = _directory.Shared, organizationId = _tenant.TenantId });
 
     [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     [HttpGet("medlink/patients")]

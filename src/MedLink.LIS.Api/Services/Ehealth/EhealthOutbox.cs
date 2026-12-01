@@ -24,8 +24,10 @@ public static class EhealthBackoff
 public sealed class EhealthOutboxService
 {
     private readonly LisDbContext _db;
+    private readonly EhealthOptions? _options;
+    private readonly IEhealthTenantIdentity? _tenantIdentity;
     private static readonly System.Text.Json.JsonSerializerOptions PayloadJson = new(System.Text.Json.JsonSerializerDefaults.Web);
-    public EhealthOutboxService(LisDbContext db) => _db = db;
+    public EhealthOutboxService(LisDbContext db, EhealthOptions? options = null, IEhealthTenantIdentity? tenantIdentity = null) { _db = db; _options = options; _tenantIdentity = tenantIdentity; }
 
     public async Task<EheOutbox> EnqueueAsync(string kind, string entityId, string? orderId, string idempotencyKey, object payload, DateTime? now = null)
     {
@@ -37,13 +39,33 @@ public sealed class EhealthOutboxService
             if (existing.Status is EhealthOutboxStatuses.Failed or EhealthOutboxStatuses.Dead) Revive(existing, t);
             return existing;
         }
+        var json = System.Text.Json.JsonSerializer.Serialize(payload, PayloadJson);
+        if (_options?.IsQueue == true) json = await ForGatewayAsync(kind, entityId, json);
         var row = new EheOutbox
         {
-            Kind = kind, EntityId = entityId, OrderId = orderId, IdempotencyKey = idempotencyKey, NextAttemptAt = t, UpdatedAt = t,
-            Payload = System.Text.Json.JsonSerializer.Serialize(payload, PayloadJson)
+            Kind = kind, EntityId = entityId, OrderId = orderId, IdempotencyKey = idempotencyKey, NextAttemptAt = t, UpdatedAt = t, Payload = json
         };
         _db.EhealthOutbox.Add(row);
         return row;
+    }
+
+    /// <summary>Режим черги MedLink: рядок має бути самодостатнім для шлюзу — підписаний пакет і юрособа ЄСОЗ (API_CONTRACT розд. 19.2).</summary>
+    private async Task<string> ForGatewayAsync(string kind, string entityId, string json)
+    {
+        var o = (JsonNode.Parse(json) as JsonObject) ?? new JsonObject();
+        string? signed = kind switch
+        {
+            EhealthOutboxKinds.SubmitDr or EhealthOutboxKinds.CancelDr =>
+                _db.EhealthSubmissions.Local.FirstOrDefault(s => s.Id == entityId)?.SignedData
+                ?? await _db.EhealthSubmissions.AsNoTracking().Where(s => s.Id == entityId).Select(s => s.SignedData).FirstOrDefaultAsync(),
+            EhealthOutboxKinds.CreateSpecimen =>
+                _db.EhealthSpecimens.Local.FirstOrDefault(s => s.Id == entityId)?.SignedData
+                ?? await _db.EhealthSpecimens.AsNoTracking().Where(s => s.Id == entityId).Select(s => s.SignedData).FirstOrDefaultAsync(),
+            _ => null
+        };
+        if (signed != null) o["signedData"] = signed;
+        if (_tenantIdentity?.LegalEntityId(_db.Tenant.TenantId) is { } legalEntity) o["legalEntityId"] = legalEntity;
+        return o.ToJsonString();
     }
 
     public static void Revive(EheOutbox r, DateTime now)
@@ -122,6 +144,7 @@ public sealed class EhealthOutboxEngine
 
     public async Task<int> RecoverStuckAsync(DateTime now, CancellationToken ct = default, string? onlyTenantId = null)
     {
+        if (_options.IsQueue) return 0; // захоплені рядки відновлює шлюз MedLink
         return await Tenancy.TenantPass.SumAsync(await TenantsAsync(onlyTenantId, ct), _log, "відновлення черги ЕСОЗ", async tenantId =>
         {
             using var scope = _scopes.CreateScope();
@@ -145,7 +168,36 @@ public sealed class EhealthOutboxEngine
     public async Task<int> RunDueAsync(DateTime? now = null, CancellationToken ct = default, string? onlyTenantId = null)
     {
         var t = now ?? DateTime.UtcNow;
+        if (_options.IsQueue)
+            return await Tenancy.TenantPass.SumAsync(await TenantsAsync(onlyTenantId, ct), _log, "результати шлюзу MedLink", tenantId => MirrorTenantAsync(tenantId, t, ct), onlyTenantId == null, ct);
         return await Tenancy.TenantPass.SumAsync(await TenantsAsync(onlyTenantId, ct), _log, "черга ЕСОЗ", tenantId => RunTenantAsync(tenantId, t, ct), onlyTenantId == null, ct);
+    }
+
+    /// <summary>Режим черги MedLink: кінцеві стани рядків, оброблених шлюзом, переносяться в звіти, зразки й замовлення організації.</summary>
+    private async Task<int> MirrorTenantAsync(string tenantId, DateTime t, CancellationToken ct)
+    {
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        using var division = db.Division.RunAs(null);
+        return await db.RunAsTenantAsync(tenantId, async () =>
+        {
+            var finalStates = new[] { EhealthOutboxStatuses.Done, EhealthOutboxStatuses.Failed, EhealthOutboxStatuses.Dead };
+            var rows = await db.EhealthOutbox
+                .Where(x => finalStates.Contains(x.Status) && (x.ErrorCode == null || x.ErrorCode != EhealthOutboxErrors.CancelledByUser)
+                    && (x.Kind == EhealthOutboxKinds.CreateSpecimen
+                        ? db.EhealthSpecimens.Any(s => s.Id == x.EntityId && s.Status == EhealthSpecimenStatuses.Processing)
+                        : x.Kind == EhealthOutboxKinds.CompleteSr
+                            ? db.EhealthSubmissions.Any(s => s.Id == x.EntityId && s.Status == EhealthSubmitStatuses.Registered && (x.Status == EhealthOutboxStatuses.Done || s.LastError == null || s.LastError != x.LastError))
+                            : db.EhealthSubmissions.Any(s => s.Id == x.EntityId && s.Status == EhealthSubmitStatuses.Processing)))
+                .OrderBy(x => x.UpdatedAt).Take(200).ToListAsync(ct);
+            var outbox = scope.ServiceProvider.GetRequiredService<EhealthOutboxService>();
+            var gateway = scope.ServiceProvider.GetRequiredService<IEhealthGateway>();
+            var changed = 0;
+            foreach (var row in rows)
+                if (await new Step(db, gateway, row, t, _options, outbox).MirrorAsync()) changed++;
+            if (changed > 0) await db.SaveChangesAsync(ct);
+            return changed;
+        }, ct);
     }
 
     private async Task<int> RunTenantAsync(string tenantId, DateTime t, CancellationToken ct)
@@ -232,12 +284,59 @@ public sealed class EhealthOutboxEngine
         private readonly DateTime _now;
         private readonly EhealthOptions _o;
         private readonly JsonObject _payload;
+        private readonly EhealthOutboxService _outbox;
 
-        public Step(LisDbContext db, IEhealthGateway client, EheOutbox row, DateTime now, EhealthOptions o, EhealthOutboxService _)
+        public Step(LisDbContext db, IEhealthGateway client, EheOutbox row, DateTime now, EhealthOptions o, EhealthOutboxService outbox)
         {
-            _db = db; _client = client; _row = row; _now = now; _o = o;
+            _db = db; _client = client; _row = row; _now = now; _o = o; _outbox = outbox;
             _payload = (JsonNode.Parse(row.Payload) as JsonObject) ?? new JsonObject();
         }
+
+        /// <summary>
+        /// Режим черги MedLink: рядок обробив шлюз, ЛІС лише переносить його кінцевий стан у звіт, зразок і замовлення (API_CONTRACT розд. 19.4).
+        /// Статус рядка не змінюється. Повертає true, якщо стан змінено.
+        /// </summary>
+        public async Task<bool> MirrorAsync()
+        {
+            var gatewayDoneAt = _row.DoneAt;
+            try { return await MirrorCoreAsync(); }
+            finally { _row.DoneAt = gatewayDoneAt ?? _row.DoneAt; }
+        }
+
+        private async Task<bool> MirrorCoreAsync()
+        {
+            var done = _row.Status == EhealthOutboxStatuses.Done;
+            if (_row.Kind == EhealthOutboxKinds.CreateSpecimen)
+            {
+                var spec = await _db.EhealthSpecimens.FirstOrDefaultAsync(x => x.Id == _row.EntityId);
+                if (spec == null || spec.Status != EhealthSpecimenStatuses.Processing) return false;
+                if (done) { spec.Status = EhealthSpecimenStatuses.Registered; spec.RegisteredAt = _row.DoneAt ?? _now; spec.LastError = null; }
+                else { spec.Status = IsRejection(_row.ErrorCode) ? EhealthSpecimenStatuses.Rejected : EhealthSpecimenStatuses.Error; spec.LastError = _row.LastError; }
+                return true;
+            }
+            var (sub, order) = await LoadAsync(_row.EntityId);
+            if (sub == null) return false;
+            if (_row.Kind == EhealthOutboxKinds.CompleteSr)
+            {
+                if (sub.Status != EhealthSubmitStatuses.Registered) return false;
+                if (done) { await CompletedAsync(sub, order); return true; }
+                if (sub.LastError == _row.LastError) return false;
+                sub.LastError = _row.LastError == null ? null : Trim(_row.LastError);
+                return true;
+            }
+            if (sub.Status != EhealthSubmitStatuses.Processing) return false;
+            if (done)
+            {
+                if (_row.Kind == EhealthOutboxKinds.CancelDr) await CancelledAsync(sub, order);
+                else await RegisteredAsync(sub, order);
+                return true;
+            }
+            var status = _row.ErrorCode == "AUTH" ? EhealthSubmitStatuses.AuthRequired : IsRejection(_row.ErrorCode) ? EhealthSubmitStatuses.Rejected : EhealthSubmitStatuses.Error;
+            Mirror(sub, _row.Kind == EhealthOutboxKinds.CancelDr ? null : order, status, _row.LastError ?? EhealthOutboxStatuses.Label(_row.Status));
+            return true;
+        }
+
+        private static bool IsRejection(string? code) => code is "VALIDATION" or "CONFLICT" or EhealthOutboxErrors.JobFailed;
 
         private string P(string key) => _payload[key]?.GetValue<string>() ?? "";
         private string? PN(string key) => _payload[key]?.GetValue<string>();
@@ -376,8 +475,7 @@ public sealed class EhealthOutboxEngine
             Mirror(sub, order, EhealthSubmitStatuses.Registered, null);
             if (PN("serviceRequestId") is { Length: > 0 } sr)
             {
-                var svc = new EhealthOutboxService(_db);
-                await svc.EnqueueAsync(EhealthOutboxKinds.CompleteSr, sub.Id, sub.OrderId, $"COMPLETE_SR:{sr}:{reportId}",
+                await _outbox.EnqueueAsync(EhealthOutboxKinds.CompleteSr, sub.Id, sub.OrderId, $"COMPLETE_SR:{sr}:{reportId}",
                     new { serviceRequestId = sr, reportId, patientId = P("patientId"), referralId = PN("referralId"), submissionId = sub.Id, userId = PN("userId") }, _now);
             }
         }

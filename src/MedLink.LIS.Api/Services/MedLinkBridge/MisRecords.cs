@@ -1,6 +1,7 @@
 // Єдина точка запису «спільних» записів МІС: пацієнт ЛІС (ord_patient) і особа нового співробітника (cmn_person).
 // Автономна ЛІС (міст вимкнено, Lab:MedLink:Enabled=false — за замовчуванням) створює їх у власній базі, як і раніше.
-// У режимі моста ЛІС НЕ створює й не змінює їх за власною ініціативою: нові пацієнти, редагування й видалення пацієнтів,
+// Спільна база (Lab:MedLink:Enabled=true без окремого рядка підключення): ЛІС — модуль MedLink, записує в ті самі таблиці, як і автономна.
+// У режимі моста до окремої бази МІС ЛІС НЕ створює й не змінює їх за власною ініціативою: нові пацієнти, редагування й видалення пацієнтів,
 // створення співробітників відхиляються з 409 (код MIS_OWNED) — їх веде МІС. Дозволена лише проєкція картки пацієнта з МІС
 // у таблиці ЛІС (MedLinkSyncService.ImportPatientAsync).
 // Медичний висновок (DiagnosticReport) цей перелік не охоплює: у цій лінії його створює ЛІС і відправляє в ЄСОЗ власна вихідна черга.
@@ -38,7 +39,8 @@ public sealed class MisRecords : IMisRecords
         _db = db; _directory = directory; _services = services;
     }
 
-    public bool Bridged => _directory.Enabled;
+    /// <summary>Окрема база МІС. У спільній базі (ЛІС — модуль MedLink) картки пацієнтів і співробітників ведуться в тих самих таблицях, запис дозволено.</summary>
+    public bool Bridged => _directory.Enabled && !_directory.Shared;
 
     private static ConflictException Blocked(string what) =>
         new($"{what} у лабораторії недоступне: пацієнти, особи та співробітники ведуться в МІС. Виконайте дію в МІС MedLink — зміни з'являться в лабораторії автоматично.") { Code = "MIS_OWNED" };
@@ -72,7 +74,7 @@ public sealed class MisRecords : IMisRecords
 
     public async Task<OrdPatient?> ImportPatientAsync(string cardId, CancellationToken ct = default)
     {
-        if (!Bridged || !Guid.TryParse(cardId, out _)) return null;
+        if (!_directory.Enabled || !Guid.TryParse(cardId, out _)) return null;
         return await _services.GetRequiredService<MedLinkSyncService>().ImportPatientAsync(cardId, ct);
     }
 }

@@ -329,8 +329,8 @@
         {
           "stepType": "input",
           "title": "Код інтервенції",
-          "body": "Вкажіть код інтервенції, наприклад DEMO-LAB-CBC.",
-          "transcript": "Код інтервенції. Вкажіть код інтервенції, наприклад DEMO-LAB-CBC.",
+          "body": "Вкажіть код інтервенції, наприклад A34011.",
+          "transcript": "Код інтервенції. Вкажіть код інтервенції, наприклад A34011.",
           "route": "/laboratory/mis-operations",
           "highlight": "element",
           "parentLevels": 1,

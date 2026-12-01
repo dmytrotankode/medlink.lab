@@ -31,6 +31,13 @@ public sealed class MisDeliveryOptions
     public int SendingTimeoutMinutes { get; set; } = 5;
     public int PollIntervalSeconds { get; set; } = 5;
     public bool? WorkerEnabled { get; set; }
+    /// <summary>Дозволити http (за замовчуванням лише https).</summary>
+    public bool AllowHttp { get; set; }
+    /// <summary>
+    /// Приймач у внутрішній мережі (МІС у тій самій docker-мережі). За замовчуванням false: адреси loopback, приватних і службових мереж
+    /// блокуються так само, як вебхуки звітів (ReportWebhookGuard).
+    /// </summary>
+    public bool AllowInternal { get; set; }
 
     public bool IsWebhook => string.Equals(Mode, "Webhook", StringComparison.OrdinalIgnoreCase);
     public bool HasValidUrl => Uri.TryCreate(Url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
@@ -134,6 +141,8 @@ public sealed class MisDeliveryEngine
         var body = BuildBody(row);
         var ts = new DateTimeOffset(DateTime.SpecifyKind(now, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString();
         row.Attempts++;
+        var blocked = await BlockedAsync(ct);
+        if (blocked != null) { row.HttpStatus = null; Fail(row, blocked.StartsWith("Не вдалося", StringComparison.Ordinal), blocked, now); return; } // збій DNS — повтор
         try
         {
             using var http = _http.CreateClient(HttpClientName);
@@ -156,6 +165,21 @@ public sealed class MisDeliveryEngine
             row.HttpStatus = null;
             Fail(row, true, ex is TaskCanceledException ? "МІС не відповів вчасно" : "МІС недоступний: " + (ex.Message.Length > 200 ? ex.Message[..200] : ex.Message), now);
         }
+    }
+
+    /// <summary>Захист від SSRF для адреси приймача МІС (як для вебхуків звітів). null — адресу дозволено.</summary>
+    private async Task<string?> BlockedAsync(CancellationToken ct)
+    {
+        var url = _options.Url?.Trim();
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            return "Адреса приймача МІС некоректна (MisDelivery:Url)";
+        if (uri.Scheme == Uri.UriSchemeHttp && !_options.AllowHttp) return "Дозволено лише https (MisDelivery:AllowHttp)";
+        if (!string.IsNullOrEmpty(uri.UserInfo)) return "Адреса приймача МІС не може містити логін або пароль";
+        if (_options.AllowInternal) return null;
+        if (!ReportWebhookGuard.TryValidateUrl(url, new ReportWebhookOptions { AllowHttp = true }, out _, out var error)) return error!.Replace("вебхука", "приймача МІС");
+        try { await ReportWebhookGuard.ResolveAndCheckAsync(uri.Host, null, ct); }
+        catch (WebhookBlockedException ex) { return ex.Message.Replace("вебхука", "приймача МІС"); }
+        return null;
     }
 
     private void Fail(LabMisEventLog row, bool transient, string error, DateTime now)
