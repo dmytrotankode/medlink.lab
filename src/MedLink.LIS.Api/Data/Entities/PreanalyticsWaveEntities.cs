@@ -183,4 +183,9 @@ public class LabSampleDisposalAct : TenantEntity
     [MaxLength(512)] public string? Note { get; set; }
     /// <summary>Знімок рядків акта: штрихкод, комірка, підрозділ, політика, строк, дата розміщення.</summary>
     public string ItemsJson { get; set; } = "[]";
+    /// <summary>COMPOSED — складено, чекає підписів комісії | SIGNED — підписано всіма членами комісії.</summary>
+    [MaxLength(16)] public string Status { get; set; } = "COMPOSED";
+    /// <summary>Комісія: JSON [{employeeId, name, role: CHAIR|MEMBER, signedAt}].</summary>
+    public string? CommissionJson { get; set; }
+    public DateTime? SignedAt { get; set; }
 }

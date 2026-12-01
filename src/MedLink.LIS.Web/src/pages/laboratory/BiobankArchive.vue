@@ -1,10 +1,11 @@
 <template>
   <div data-guide-id="biobank-racks" class="biobank-page" data-testid="biobankPage">
-    <page-header :title="$tr('Біобанк та кріо-архів')" icon="fas fa-snowflake" :subtitle="$tr('Адресне зберігання: морозильник → полиця → штатив → кріобокс 8×12 (96 комірок)')" :breadcrumbs="[{ label: $tr('Біобанк') }]">
+    <page-header :title="$tr('Біобанк та кріо-архів')" icon="fas fa-snowflake" :breadcrumbs="[{ label: $tr('Біобанк') }]">
       <q-input v-model="searchBarcode" dense outlined :placeholder="$tr('Пошук за штрихкодом')" style="width: 220px" data-testid="biobankSearch" @keyup.enter="search">
         <template v-slot:prepend><q-icon name="qr_code_scanner" /></template>
       </q-input>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="loadRacks" />
+      <q-btn :disable="!can('BiobankPlace') || !rack" flat dense color="primary" icon="qr_code_scanner" :label="$tr('Сканування')" data-testid="scanMode" @click="openScan" />
       <q-btn :disable="!can('RackCreate')" unelevated dense color="primary" icon="add" :label="$tr('Новий штатив')" data-testid="rackCreate" @click="openRack(null)" />
     </page-header>
 
@@ -137,6 +138,23 @@
       </q-card>
     </q-dialog>
 
+    <!-- Масове розміщення сканером: кожна проба йде у наступну вільну комірку штатива -->
+    <q-dialog v-model="scanOpen" persistent>
+      <q-card style="min-width: 460px" data-testid="scanDialog">
+        <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="qr_code_scanner" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ $tr('Розміщення сканером') }} {{ rack && rackTitle(rack) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section>
+          <barcode-scanner @scan="addScan" />
+          <q-list v-if="scanList.length" dense separator class="q-mt-sm scan-list">
+            <q-item v-for="(b, i) in scanList" :key="b.barcode">
+              <q-item-section><q-item-label class="mono">{{ b.barcode }}</q-item-label><q-item-label v-if="b.message" caption :class="b.ok ? 'text-positive' : 'text-negative'">{{ b.message }}</q-item-label></q-item-section>
+              <q-item-section side><q-btn v-if="b.ok === undefined" flat dense round size="sm" icon="close" @click="scanList.splice(i, 1)" /><q-icon v-else :name="b.ok ? 'check_circle' : 'error'" :color="b.ok ? 'positive' : 'negative'" /></q-item-section>
+            </q-item>
+          </q-list>
+        </q-card-section>
+        <q-card-actions align="right" class="bg-grey-1"><q-btn flat :label="$tr('Закрити')" v-close-popup /><q-btn color="primary" icon="input" :label="$tr('Розмістити ({0})', [pendingScans])" :loading="saving" :disable="!pendingScans" data-testid="scanPlace" @click="placeScans" /></q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <confirm-dialog v-model="removeOpen" :title="$tr('Вилучити зразок із комірки')" :message="$tr('Зразок {0} буде вилучено з {1}. Вкажіть причину (повторний аналіз / утилізація).', [selectedCell && selectedCell.barcode, selected && selected.label])" :ok-label="$tr('Вилучити')" color="negative" icon="eject" with-reason reason-required @confirm="doRemove" />
     <confirm-dialog v-model="deleteRackOpen" :title="$tr('Видалити штатив')" :message="$tr('Штатив буде видалено (лише порожній).')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteRack" />
   </div>
@@ -157,7 +175,7 @@ export default {
     return {
       rackTouched: false, racks: [], rack: null, cells: [],
       selected: null, searchBarcode: '', searchResult: null,
-      rackOpen: false, placeOpen: false, removeOpen: false, deleteRackOpen: false,
+      scanOpen: false, scanList: [], rackOpen: false, placeOpen: false, removeOpen: false, deleteRackOpen: false,
       rackForm: {}, rackError: '', placeForm: {}, placeError: '', saving: false, activeRack: null,
       legend: [
         { label: _tr('Сироватка'), color: COLORS.serum }, { label: _tr('Плазма'), color: COLORS.plasma }, { label: _tr('ЕДТА / кров'), color: COLORS.edta },
@@ -168,6 +186,7 @@ export default {
   computed: {
     rowsCount () { return Number(this.rack && this.rack.rowsCount) || 8; },
     cols () { const n = Number(this.rack && this.rack.colsCount) || 12; return Array.from({ length: n }, (_, i) => i + 1); },
+    pendingScans () { return this.scanList.filter(b => b.ok === undefined).length; },
     selectedCell () { return this.selected ? this.cellAt(this.selected.row, this.selected.col) : null; }
   },
   created () { this.loadRacks(); },
@@ -251,6 +270,19 @@ export default {
         if (this.placeForm.id) await this.$api.updateCell(this.placeForm.id, body); else await this.$api.placeCell(body);
         this.notifyOk(_tr('Зразок розміщено у {0}', [this.selected.label])); this.placeOpen = false; this.loadCells(); this.loadRacks();
       } catch (e) { this.placeError = e.userMessage || _tr('Помилка'); } finally { this.saving = false; }
+    },
+    openScan () { this.scanList = []; this.scanOpen = true; },
+    addScan (code) { if (!this.scanList.some(b => b.barcode === code)) this.scanList.push({ barcode: code }); },
+    async placeScans () {
+      const todo = this.scanList.filter(b => b.ok === undefined).map(b => b.barcode);
+      this.saving = true;
+      const res = await this.callApi(() => this.$api.placeCellsBatch({ rackId: this.rack.id, barcodes: todo }), { loading: false });
+      this.saving = false;
+      if (!res) return;
+      const by = {}; (res.results || []).forEach(r => { by[r.barcode] = r; });
+      this.scanList = this.scanList.map(b => (by[b.barcode] ? { barcode: b.barcode, ok: by[b.barcode].ok, message: by[b.barcode].ok ? by[b.barcode].coordinate : by[b.barcode].message } : b));
+      this.notifyOk(_tr('Розміщено: {0} з {1}', [res.placed, res.total]));
+      this.loadCells(); this.loadRacks();
     },
     async doRemove (reason) { try { await this.$api.removeCell(this.selectedCell.id, reason); this.notifyOk(_tr('Зразок вилучено')); this.loadCells(); this.loadRacks(); } catch (e) { this.notifyError(e); } },
     async search () {

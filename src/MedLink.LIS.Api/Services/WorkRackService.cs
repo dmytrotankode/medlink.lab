@@ -36,7 +36,10 @@ public sealed class WorkRackService
     private readonly LisDbContext _db;
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
-    public WorkRackService(LisDbContext db, IAuditService audit, ICurrentEmployee current) { _db = db; _audit = audit; _current = current; }
+    private readonly SampleProcessingService _processing;
+    public WorkRackService(LisDbContext db, IAuditService audit, ICurrentEmployee current, SampleProcessingService processing) { _db = db; _audit = audit; _current = current; _processing = processing; }
+
+    private static readonly string[] OpenTestStatuses = { OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Rerun };
 
     public async Task<List<object>> ListAsync(bool includeInactive)
     {
@@ -67,6 +70,8 @@ public sealed class WorkRackService
         if (req.DepartmentId != null) r.DepartmentId = string.IsNullOrWhiteSpace(req.DepartmentId) ? null : req.DepartmentId.Trim();
         if (req.AnalyzerId != null) r.AnalyzerId = string.IsNullOrWhiteSpace(req.AnalyzerId) ? null : req.AnalyzerId.Trim();
         if (r.Kind == "ANALYZER" && string.IsNullOrEmpty(r.AnalyzerId)) throw ValidationException.Field("analyzerId", "Для штатива аналізатора вкажіть аналізатор");
+        if (r.Kind == "ANALYZER" && !await _db.Analyzers.AnyAsync(a => a.Id == r.AnalyzerId && a.RecordState != RecordStates.Deleted)) throw ValidationException.Field("analyzerId", "Аналізатор не знайдено");
+        if (r.Kind != "ANALYZER") r.AnalyzerId = null;
         if (req.PositionsCount.HasValue)
         {
             if (req.PositionsCount.Value is < 1 or > 500) throw ValidationException.Field("positionsCount", "Розмір штатива: 1–500 позицій");
@@ -107,8 +112,54 @@ public sealed class WorkRackService
         _db.WorkRackPositions.Add(row);
         rack.Status = "IN_USE";
         _audit.Log("RACK_PLACE", "lab_work_rack", rack.Id, null, new { sample.Barcode, position });
+        var assigned = rack.Kind == "ANALYZER" && rack.AnalyzerId != null ? await AssignToAnalyzerAsync(rack.AnalyzerId, sample) : new List<string>();
         await _db.SaveChangesAsync();
-        return new { rackId = rack.Id, rackCode = rack.Code, position, barcode = sample.Barcode, sampleId = sample.Id, free = rack.PositionsCount - taken.Count - 1 };
+        if (assigned.Count > 0) await TryStageAsync(sample.Barcode, rack.AnalyzerId!, rack.Code, position);
+        return new { rackId = rack.Id, rackCode = rack.Code, position, barcode = sample.Barcode, sampleId = sample.Id, free = rack.PositionsCount - taken.Count - 1, assignedTests = assigned };
+    }
+
+    /// <summary>
+    /// Проба в штативі аналізатора: відкриті дослідження замовлення, які прилад вміє виконувати (за картою параметрів), закріплюються за ним
+    /// (розподіл → черга замовлень приладу й worklist). Дослідження, уже закріплені за іншим приладом, не перекидаються.
+    /// </summary>
+    private async Task<List<string>> AssignToAnalyzerAsync(string analyzerId, LabOrderSample sample)
+    {
+        var codes = (await _db.AnalyzerParameters.AsNoTracking().Where(m => m.AnalyzerId == analyzerId && m.IsEnabled).Select(m => m.TestCode).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tests = await _db.OrderTests.Where(t => t.OrderId == sample.OrderId && (t.SampleId == sample.Id || t.SampleId == null) && OpenTestStatuses.Contains(t.Status) && t.RecordState != RecordStates.Deleted).ToListAsync();
+        var done = new List<string>();
+        foreach (var t in tests.Where(t => codes.Contains(t.TestCode) && (t.AssignedAnalyzerId == null || t.AssignedAnalyzerId == analyzerId)))
+        {
+            t.AssignedAnalyzerId = analyzerId;
+            done.Add(t.TestCode);
+        }
+        return done;
+    }
+
+    /// <summary>Подія етапу «Аналіз на приладі» для проби в штативі аналізатора; технологічна карта без такого етапу фіксацію не блокує.</summary>
+    private async Task TryStageAsync(string barcode, string analyzerId, string rackCode, int position)
+    {
+        try { await _processing.AddStageAsync(barcode, new StageRequest { StageCode = "ON_ANALYZER", InstrumentId = analyzerId, Note = $"Штатив {rackCode}, позиція {position}" }); }
+        catch (LisException) { /* етапу немає в шаблоні проби або він уже пройдений */ }
+    }
+
+    /// <summary>Worklist штатива: проби за позиціями з дослідженнями, закріпленими за приладом штатива, і станом результатів.</summary>
+    public async Task<object> WorklistAsync(string rackId)
+    {
+        var rack = await _db.WorkRacks.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rackId && r.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Штатив", rackId);
+        var analyzer = rack.AnalyzerId == null ? null : await _db.Analyzers.AsNoTracking().Where(a => a.Id == rack.AnalyzerId).Select(a => new { a.Id, a.Code, a.Name, a.IsOnline }).FirstOrDefaultAsync();
+        var pos = await ActivePositionsAsync(rack.Id);
+        var sampleIds = pos.Select(p => p.SampleId).ToList();
+        var samples = await _db.Samples.AsNoTracking().Where(s => sampleIds.Contains(s.Id)).Select(s => new { s.Id, s.OrderId }).ToDictionaryAsync(s => s.Id);
+        var orderIds = samples.Values.Select(s => s.OrderId).Distinct().ToList();
+        var tests = await _db.OrderTests.AsNoTracking().Where(t => orderIds.Contains(t.OrderId) && t.RecordState != RecordStates.Deleted).ToListAsync();
+        var rows = pos.Select(p =>
+        {
+            var orderId = samples.TryGetValue(p.SampleId, out var sm) ? sm.OrderId : null;
+            var mine = tests.Where(t => t.OrderId == orderId && (t.SampleId == p.SampleId || t.SampleId == null) && (rack.AnalyzerId == null || t.AssignedAnalyzerId == rack.AnalyzerId))
+                .Select(t => new { t.TestCode, t.TestName, t.Status, t.AssignedAnalyzerId }).ToList();
+            return new { p.Position, p.Barcode, p.PlacedAt, tests = mine };
+        }).ToList();
+        return new { rackId = rack.Id, rack.Code, rack.Name, rack.Kind, analyzer, positions = rows, pendingTests = rows.Sum(r => r.tests.Count(t => OpenTestStatuses.Contains(t.Status))) };
     }
 
     /// <summary>Пошук проби за штативом і позицією (або за штрихкодом — де вона лежить).</summary>

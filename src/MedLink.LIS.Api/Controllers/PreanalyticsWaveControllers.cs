@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MedLink.LIS.Api.Controllers;
 
+public sealed class CollectionPointActiveRequest { public bool IsActive { get; set; } }
+
 public sealed class CollectionPointsController : LisControllerBase
 {
     private readonly CollectionPointService _svc;
@@ -24,6 +26,14 @@ public sealed class CollectionPointsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.OrderCreate))]
     public async Task<IActionResult> Get(string id) => Ok(await _svc.GetAsync(id));
 
+    [HttpPost("collection-points")]
+    [OperationRight(nameof(ApplicationOperations.CollectionPointEdit))]
+    public async Task<IActionResult> Create([FromBody] CollectionPointCreateRequest req) => StatusCode(201, await _svc.CreateAsync(req));
+
+    [HttpPut("collection-points/{id}/active")]
+    [OperationRight(nameof(ApplicationOperations.CollectionPointEdit))]
+    public async Task<IActionResult> SetActive(string id, [FromBody] CollectionPointActiveRequest req) => Ok(await _svc.SetActiveAsync(id, req.IsActive));
+
     [HttpPut("collection-points/{id}")]
     [OperationRight(nameof(ApplicationOperations.CollectionPointEdit))]
     public async Task<IActionResult> Save(string id, [FromBody] CollectionPointProfileRequest req) => Ok(await _svc.SaveAsync(id, req));
@@ -39,6 +49,18 @@ public sealed class CourierController : LisControllerBase
     [HttpPost("courier/scans")]
     [OperationRight(nameof(ApplicationOperations.CourierSync))]
     public async Task<IActionResult> Sync([FromBody] CourierSyncRequest req) => Ok(await _svc.SyncAsync(req));
+
+    /// <summary>Мої маршрути кур'єра: пункти й відкриті передачі.</summary>
+    [HttpGet("courier/my-routes")]
+    [OperationRight(nameof(ApplicationOperations.CourierSync))]
+    [OperationRight(nameof(ApplicationOperations.PreanalyticsRead))]
+    public async Task<IActionResult> MyRoutes() => Ok(await _svc.MyRoutesAsync());
+
+    /// <summary>Геомітки маршруту за період.</summary>
+    [HttpGet("logistics/routes/{id}/geo")]
+    [OperationRight(nameof(ApplicationOperations.PreanalyticsRead))]
+    [OperationRight(nameof(ApplicationOperations.CourierSync))]
+    public async Task<IActionResult> RouteGeo(string id, [FromQuery] DateTime? from, [FromQuery] DateTime? to) => Ok(await _svc.RouteGeoAsync(id, from, to));
 
     /// <summary>Журнал сканувань кур'єрів: геомітки, температура, офлайн-затримка.</summary>
     [HttpGet("courier/scans")]
@@ -132,6 +154,10 @@ public sealed class WorkRacksController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.PreanalyticsRead))]
     [OperationRight(nameof(ApplicationOperations.WorkRackManage))]
     public async Task<IActionResult> Get(string id) => Ok(await _svc.GetAsync(id));
+
+    [HttpGet("work-racks/{id}/worklist")]
+    [OperationRight(nameof(ApplicationOperations.WorkRackManage))]
+    public async Task<IActionResult> Worklist(string id) => Ok(await _svc.WorklistAsync(id));
 
     [HttpGet("work-racks/{id}/map")]
     [OperationRight(nameof(ApplicationOperations.PreanalyticsRead))]
@@ -229,6 +255,14 @@ public sealed class RetentionController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.SampleDisposalAct))]
     [OperationRight(nameof(ApplicationOperations.BiobankDisposalActRead))]
     public async Task<IActionResult> Act(string id) => Ok(await _svc.ActAsync(id));
+
+    [HttpPut("biobank/disposal-acts/{id}/commission")]
+    [OperationRight(nameof(ApplicationOperations.SampleDisposalAct))]
+    public async Task<IActionResult> Commission(string id, [FromBody] DisposalCommissionRequest req) => Ok(await _svc.SetCommissionAsync(id, req ?? new()));
+
+    [HttpPost("biobank/disposal-acts/{id}/sign")]
+    [OperationRight(nameof(ApplicationOperations.SampleDisposalAct))]
+    public async Task<IActionResult> Sign(string id) => Ok(await _svc.SignActAsync(id));
 
     [HttpGet("biobank/disposal-acts/{id}/html")]
     [OperationRight(nameof(ApplicationOperations.SampleDisposalAct))]

@@ -1,8 +1,8 @@
 <template>
   <div class="dispatch-page" data-testid="dispatchPage">
-    <page-header :title="$tr('Диспетчерський пост')" icon="fas fa-broadcast-tower" :subtitle="$tr('Оперативний контроль: етапи направлень, прострочені за TAT, CITO, прилади й коннектори, черги підрозділів, критичні значення')" :breadcrumbs="[{ label: $tr('Диспетчерський пост') }]">
+    <page-header :title="$tr('Диспетчерський пост')" icon="fas fa-broadcast-tower" :breadcrumbs="[{ label: $tr('Диспетчерський пост') }]">
       <span class="text-caption text-grey-7 q-mr-sm" data-guide-id="dispatch-updated" data-testid="dispatchUpdated">
-        {{ $tr('Оновлено {0} · автооновлення кожні {1} с', [updatedLabel, refreshSeconds]) }}
+        {{ $tr('Оновлено {0}', [updatedLabel]) }}
       </span>
       <q-toggle v-model="auto" dense color="primary" :label="$tr('Автооновлення')" data-guide-id="dispatch-auto" @input="restartTimer" />
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" data-guide-id="dispatch-refresh" @click="load" />
@@ -16,7 +16,7 @@
       <q-chip square :color="summary.cito ? 'orange-1' : 'grey-2'" :text-color="summary.cito ? 'orange-10' : 'grey-8'" icon="bolt">CITO: <b class="q-ml-xs">{{ summary.cito || 0 }}</b></q-chip>
     </div>
 
-    <div v-if="!panels.length && !loading" class="text-grey-7 q-pa-md" data-testid="dispatchEmpty">{{ $tr('Усі панелі вимкнено. Увімкнути їх може адміністратор лабораторії («Налаштувати панелі»).') }}</div>
+    <div v-if="!panels.length && !loading" class="text-grey-7 q-pa-md" data-testid="dispatchEmpty">{{ $tr('Усі панелі вимкнено') }}</div>
 
     <div class="row q-col-gutter-sm">
       <div v-for="p in panels" :key="p.code" :class="panelCols(p)" :data-guide-id="'dispatch-panel-' + p.code.toLowerCase()" :data-testid="'dispatchPanel-' + p.code">
@@ -69,7 +69,7 @@
               <q-list dense separator>
                 <q-item v-for="c in p.connectors" :key="c.id" :data-testid="'dispatchConnector-' + c.name">
                   <q-item-section avatar><q-icon name="lan" :color="sevColor(c.severity)" /></q-item-section>
-                  <q-item-section><q-item-label>{{ c.name }} <span class="text-caption text-grey-7">v{{ c.version || '?' }}</span></q-item-label>
+                  <q-item-section><q-item-label>{{ c.name }} </q-item-label>
                     <q-item-label caption>{{ $tr('{0} · буфер: {1}', [c.isOnline ? $tr('онлайн') : $tr('немає зв’язку'), c.bufferedCount]) }}</q-item-label></q-item-section>
                 </q-item>
                 <q-item v-for="a in p.analyzers" :key="a.id" :data-testid="'dispatchAnalyzer-' + a.code">
@@ -166,6 +166,7 @@ import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import { allows } from '../../utils/resultRules';
 import { formatDateTime } from '../../utils/format';
+import { API_BASE, getAccessToken } from '../../services/http';
 
 const SAMPLE_LABELS = { PENDING: _tr('Очікують забору'), COLLECTED: _tr('Забрано'), IN_TRANSIT: _tr('В дорозі'), RECEIVED: _tr('Прийнято'), PROCESSING: _tr('В обробці'), STORED: _tr('Зберігання'), REJECTED: _tr('Відбраковано') };
 
@@ -177,6 +178,9 @@ export default {
       board: { panels: [], summary: {}, refreshSeconds: 30 },
       auto: true,
       timer: null,
+      hub: null,
+      live: false,
+      soon: null,
       generatedAt: null,
       settingsOpen: false,
       saving: false,
@@ -192,8 +196,8 @@ export default {
     refreshSeconds () { return this.board.refreshSeconds || 30; },
     updatedLabel () { return this.generatedAt ? formatDateTime(this.generatedAt) : '—'; }
   },
-  created () { this.load(); },
-  beforeDestroy () { this.stopTimer(); },
+  created () { this.load(); this.connectHub(); },
+  beforeDestroy () { this.stopTimer(); this.disconnectHub(); },
   methods: {
     async load () {
       const res = await this.callApi(() => this.$api.dispatchBoard(), { silent: true });
@@ -203,10 +207,37 @@ export default {
       }
       this.restartTimer();
     },
+    /** Оновлення за сигналом сервера (SignalR); опитування за таймером лишається запасним, якщо з'єднання немає. */
+    async connectHub () {
+      try {
+        const signalR = await import('@microsoft/signalr');
+        const conn = new signalR.HubConnectionBuilder()
+          .withUrl(API_BASE + '/hubs/dispatch', { accessTokenFactory: () => getAccessToken() || '' })
+          .withAutomaticReconnect()
+          .build();
+        conn.on('boardChanged', () => { if (this.auto) this.reloadSoon(); });
+        conn.onreconnected(() => { this.live = true; this.load(); });
+        conn.onreconnecting(() => { this.live = false; this.restartTimer(); });
+        conn.onclose(() => { this.live = false; this.restartTimer(); });
+        await conn.start();
+        if (this._destroyed) { conn.stop(); return; }
+        this.hub = conn;
+        this.live = true;
+        this.stopTimer();
+      } catch (e) {
+        this.live = false;
+        this.restartTimer();
+      }
+    },
+    disconnectHub () { this._destroyed = true; if (this.hub) { this.hub.stop(); this.hub = null; } },
+    reloadSoon () {
+      if (this.soon) return;
+      this.soon = setTimeout(() => { this.soon = null; this.load(); }, 300);
+    },
     stopTimer () { if (this.timer) { clearTimeout(this.timer); this.timer = null; } },
     restartTimer () {
       this.stopTimer();
-      if (this.auto) this.timer = setTimeout(() => this.load(), this.refreshSeconds * 1000);
+      if (this.auto && !this.live) this.timer = setTimeout(() => this.load(), this.refreshSeconds * 1000);
     },
     panelCols (p) { return p.code === 'STAGES' || p.code === 'ANALYZERS' ? 'col-12 col-lg-6' : 'col-12 col-md-6 col-lg-4'; },
     sevColor (s) { return s === 'crit' ? 'negative' : s === 'warn' ? 'warning' : 'positive'; },

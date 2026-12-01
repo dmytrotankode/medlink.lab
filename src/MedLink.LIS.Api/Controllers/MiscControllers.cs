@@ -27,6 +27,7 @@ public sealed class BiobankController : LisControllerBase
     /// <summary>Матриця комірок штатива (A01..H12).</summary>
     [HttpGet("biobank/racks/{id}/cells")] public async Task<IActionResult> Cells(string id) => Ok(await _biobank.CellsAsync(id));
     [HttpPost("biobank/cells/place")] [OperationRight(nameof(ApplicationOperations.BiobankPlace))] public async Task<IActionResult> Place([FromBody] PlaceCellRequest req) => StatusCode(201, await _biobank.PlaceAsync(req));
+    [HttpPost("biobank/cells/place-batch")] [OperationRight(nameof(ApplicationOperations.BiobankPlace))] public async Task<IActionResult> PlaceBatch([FromBody] PlaceBatchRequest req) => Ok(await _biobank.PlaceBatchAsync(req));
     [HttpPost("biobank/cells/{id}/remove")] [OperationRight(nameof(ApplicationOperations.BiobankRemove))] public async Task<IActionResult> Remove(string id, [FromBody] ReasonRequest req) => Ok(await _biobank.RemoveAsync(id, req.Reason));
     [HttpPost("biobank/cells/{id}/retrieve")] [OperationRight(nameof(ApplicationOperations.BiobankRetrieve))] public async Task<IActionResult> Retrieve(string id, [FromBody] ReasonRequest req) => Ok(await _biobank.RetrieveAsync(id, req.Reason));
     [HttpGet("biobank/cells/{id}/disposal-act")] [OperationRight(nameof(ApplicationOperations.BiobankDisposalActRead))] [Produces("text/html")] public async Task<IActionResult> DisposalAct(string id) => Content(await _biobank.DisposalActAsync(id), "text/html; charset=utf-8");

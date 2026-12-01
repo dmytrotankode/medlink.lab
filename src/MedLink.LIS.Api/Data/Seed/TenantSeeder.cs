@@ -34,6 +34,7 @@ public static class TenantSeeder
                 await seed.SeedAsync();
                 await sp.GetRequiredService<MisCatalogSeeder>().SeedAsync();
                 await sp.GetRequiredService<BiochemCatalogSeeder>().SeedAsync();
+                await seed.SeedQcTeaAsync();
                 await sp.GetRequiredService<MisCatalogService>().RecomputeReadinessAsync();
                 await UnitCatalog.LinkAllAsync(db);
             });
@@ -55,6 +56,11 @@ public static class TenantSeeder
             {
                 try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<PathologyDemoSeeder>().SeedAsync()); }
                 catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних патоморфології"); }
+            }
+            using (var scope = services.CreateScope())
+            {
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoReferenceSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних довідників"); }
             }
             // пакет 3.8: ресурси послуг і технологічні карти, аналіз зайнятості (власні маркери, ідемпотентно); розширений демо-набір
             // додає десятки направлень і талонів, тому вимкнений за замовчуванням: Lab:DemoExtended=true

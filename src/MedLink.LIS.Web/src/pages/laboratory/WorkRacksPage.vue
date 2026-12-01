@@ -1,6 +1,6 @@
 <template>
   <div class="work-racks-page" data-testid="workRacksPage">
-    <page-header :title="$tr('Робочі штативи')" icon="fas fa-vials" :subtitle="$tr('Штативи відділення й аналізатора: розміщення проб за позиціями, карта штатива, звільнення')" :breadcrumbs="[{ label: $tr('Робочі штативи') }]">
+    <page-header :title="$tr('Робочі штативи')" icon="fas fa-vials" :breadcrumbs="[{ label: $tr('Робочі штативи') }]">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="reload" />
     </page-header>
 
@@ -13,7 +13,7 @@
             <div class="col-6"><q-input v-model.number="form.positionsCount" type="number" dense outlined :label="$tr('Позицій')" data-guide-id="rack-size" data-testid="rackSize" /></div>
             <div class="col-12"><q-input v-model="form.name" dense outlined :label="$tr('Назва')" data-guide-id="rack-name" /></div>
             <div class="col-12"><q-select v-model="form.kind" :options="kinds" emit-value map-options dense outlined :label="$tr('Тип')" data-guide-id="rack-kind" /></div>
-            <div v-if="form.kind === 'ANALYZER'" class="col-12"><q-input v-model="form.analyzerId" dense outlined :label="$tr('ID аналізатора')" /></div>
+            <div v-if="form.kind === 'ANALYZER'" class="col-12"><q-select v-model="form.analyzerId" :options="analyzers" option-value="id" option-label="name" emit-value map-options dense outlined :label="$tr('Аналізатор')" data-testid="rackAnalyzer" /></div>
             <div class="col-12 text-right"><q-btn unelevated color="primary" icon="add" :label="$tr('Створити')" :disable="!canManage || !form.code || !form.name" data-guide-id="rack-create" data-testid="rackCreate" @click="create" /></div>
           </div>
         </div>
@@ -51,8 +51,20 @@
               </div>
             </div>
           </div>
+          <div v-if="worklist && worklist.analyzer" class="q-mt-md" data-testid="rackWorklist">
+            <div class="text-subtitle2">{{ worklist.analyzer.name }} · {{ $tr('очікують виконання: {0}', [worklist.pendingTests]) }}</div>
+            <q-markup-table dense flat bordered class="q-mt-xs">
+              <thead><tr><th class="text-left">{{ $tr('Позиція') }}</th><th class="text-left">{{ $tr('Проба') }}</th><th class="text-left">{{ $tr('Дослідження') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="r in worklist.positions" :key="r.position">
+                  <td>{{ r.position }}</td><td>{{ r.barcode }}</td>
+                  <td>{{ r.tests.map(t => t.testCode).join(', ') || '—' }}</td>
+                </tr>
+              </tbody>
+            </q-markup-table>
+          </div>
         </div>
-        <div v-else class="medlink-card q-pa-md text-grey-7">{{ $tr('Оберіть штатив зі списку.') }}</div>
+        <div v-else class="medlink-card q-pa-md text-grey-7">{{ $tr('Оберіть штатив зі списку') }}</div>
       </div>
     </div>
   </div>
@@ -68,7 +80,7 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      racks: [], current: null, found: null, lookupBarcode: '', place: { barcode: '', position: null },
+      racks: [], analyzers: [], worklist: null, current: null, found: null, lookupBarcode: '', place: { barcode: '', position: null },
       form: { code: '', name: '', kind: 'DEPARTMENT', positionsCount: 50, analyzerId: '' },
       kinds: [{ label: _tr('Відділення'), value: 'DEPARTMENT' }, { label: _tr('Аналізатор'), value: 'ANALYZER' }],
       columns: [
@@ -83,13 +95,19 @@ export default {
     canManage () { return allows(this.$store.state.context.rights, 'WorkRackManage'); },
     bySlot () { const m = {}; ((this.current && this.current.positions) || []).forEach(p => { m[p.position] = p; }); return m; }
   },
-  created () { this.reload(); },
+  async created () {
+    this.reload();
+    this.analyzers = ((await this.callApi(() => this.$api.getAnalyzers(), { silent: true })) || []).map(a => ({ id: a.id, name: a.name }));
+  },
   methods: {
     async reload () {
       this.racks = (await this.callApi(() => this.$api.workRacks())) || [];
       if (this.current) await this.select({ id: this.current.rack.id });
     },
-    async select (r) { this.current = await this.callApi(() => this.$api.workRack(r.id)); },
+    async select (r) {
+      this.current = await this.callApi(() => this.$api.workRack(r.id));
+      this.worklist = this.current && this.current.rack.kind === 'ANALYZER' ? await this.callApi(() => this.$api.workRackWorklist(r.id), { silent: true }) : null;
+    },
     async create () {
       const body = { ...this.form, analyzerId: this.form.kind === 'ANALYZER' ? this.form.analyzerId : undefined };
       const created = await this.callApi(() => this.$api.createWorkRack(body), { success: _tr('Штатив створено') });
@@ -97,7 +115,7 @@ export default {
     },
     async doPlace () {
       const res = await this.callApi(() => this.$api.placeInWorkRack(this.current.rack.id, { barcode: this.place.barcode.trim(), position: this.place.position || undefined }));
-      if (res) { this.$q.notify({ type: 'positive', message: _tr('Позиція {0}', [res.position]) }); this.place = { barcode: '', position: null }; this.reload(); }
+      if (res) { this.$q.notify({ type: 'positive', message: res.assignedTests && res.assignedTests.length ? _tr('Позиція {0}, на аналізатор: {1}', [res.position, res.assignedTests.join(', ')]) : _tr('Позиція {0}', [res.position]) }); this.place = { barcode: '', position: null }; this.reload(); }
     },
     async releaseOne (p) { await this.callApi(() => this.$api.releaseWorkRack(this.current.rack.id, { position: p.position })); this.reload(); },
     releaseAll () {

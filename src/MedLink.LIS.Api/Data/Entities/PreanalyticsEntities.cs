@@ -44,6 +44,8 @@ public class LabCourierRoute : TenantEntity
     [MaxLength(256)] public string Name { get; set; } = "";
     [MaxLength(128)] public string? CourierName { get; set; }
     [MaxLength(32)] public string? CourierPhone { get; set; }
+    /// <summary>Співробітник-кур'єр (org_employee), якому призначено маршрут: у PWA він бачить «мої маршрути».</summary>
+    [MaxLength(64)] public string? CourierEmployeeId { get; set; }
     public int? MaxTransitMinutes { get; set; }
     public bool IsActive { get; set; } = true;
 

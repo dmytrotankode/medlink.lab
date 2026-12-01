@@ -30,6 +30,19 @@ public sealed class DisposalActRequest
     public string? SectionId { get; set; }
     public string? Method { get; set; }
     public string? Note { get; set; }
+    /// <summary>Комісія акта: співробітники (перший — голова); підписи ставляться окремо.</summary>
+    public List<string>? CommissionEmployeeIds { get; set; }
+}
+
+public sealed class DisposalCommissionRequest { public List<string> EmployeeIds { get; set; } = new(); }
+
+public sealed class CommissionMember
+{
+    public string EmployeeId { get; set; } = "";
+    public string? Name { get; set; }
+    /// <summary>CHAIR | MEMBER.</summary>
+    public string Role { get; set; } = "MEMBER";
+    public DateTime? SignedAt { get; set; }
 }
 
 public sealed class RetentionService
@@ -149,8 +162,10 @@ public sealed class RetentionService
             cell.IsDisposed = true; cell.DisposedAt = now; cell.DisposalReason = $"Строк зберігання минув (акт {number})";
             if (cell.Sample is { Status: SampleStatuses.Stored }) cell.Sample.Status = SampleStatuses.Disposed;
         }
+        var commission = await BuildCommissionAsync(req.CommissionEmployeeIds);
         var act = new LabSampleDisposalAct
         {
+            CommissionJson = commission.Count == 0 ? null : JsonSerializer.Serialize(commission, JsonDefaults.Options),
             Number = number, ActDate = now, ComposedById = _current.EmployeeId, ItemsCount = chosen.Count, Method = req.Method, Note = req.Note,
             ItemsJson = JsonSerializer.Serialize(chosen.Select(i => new { i.barcode, i.rackCode, i.coordinate, i.orderNumber, i.sectionName, i.retentionDays, i.storageTemperature, i.StoredAt, i.expiryAt }).ToList(), new JsonSerializerOptions(JsonSerializerDefaults.Web))
         };
@@ -160,12 +175,65 @@ public sealed class RetentionService
         return ActView(act);
     }
 
-    private static object ActView(LabSampleDisposalAct a) => new { a.Id, a.Number, a.ActDate, a.ComposedById, a.ItemsCount, a.Method, a.Note, items = JsonSerializer.Deserialize<JsonElement>(a.ItemsJson) };
+    private static List<CommissionMember> Commission(LabSampleDisposalAct a) =>
+        string.IsNullOrWhiteSpace(a.CommissionJson) ? new() : JsonSerializer.Deserialize<List<CommissionMember>>(a.CommissionJson, JsonDefaults.Options) ?? new();
+
+    private static object ActView(LabSampleDisposalAct a) => new { a.Id, a.Number, a.ActDate, a.ComposedById, a.ItemsCount, a.Method, a.Note, a.Status, a.SignedAt, commission = Commission(a), items = JsonSerializer.Deserialize<JsonElement>(a.ItemsJson) };
 
     public async Task<List<object>> ActsAsync() =>
-        (await _db.DisposalActs.AsNoTracking().Where(a => a.RecordState != RecordStates.Deleted).OrderByDescending(a => a.ActDate).ToListAsync()).Select(a => (object)new { a.Id, a.Number, a.ActDate, a.ItemsCount, a.Method }).ToList();
+        (await _db.DisposalActs.AsNoTracking().Where(a => a.RecordState != RecordStates.Deleted).OrderByDescending(a => a.ActDate).ToListAsync())
+        .Select(a => (object)new { a.Id, a.Number, a.ActDate, a.ItemsCount, a.Method, a.Status, a.SignedAt, commissionSize = Commission(a).Count, signed = Commission(a).Count(m => m.SignedAt != null) }).ToList();
+
+    private async Task<List<CommissionMember>> BuildCommissionAsync(List<string>? ids)
+    {
+        var list = (ids ?? new()).Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => i.Trim()).Distinct().ToList();
+        if (list.Count == 0) return new();
+        var names = await _db.Employees.AsNoTracking().Where(e => list.Contains(e.Id) && e.RecordState != RecordStates.Deleted).ToDictionaryAsync(e => e.Id, e => e.Caption);
+        if (list.Any(i => !names.ContainsKey(i))) throw ValidationException.Field("commissionEmployeeIds", "Співробітника комісії не знайдено");
+        return list.Select((id, i) => new CommissionMember { EmployeeId = id, Name = names[id], Role = i == 0 ? "CHAIR" : "MEMBER" }).ToList();
+    }
+
+    /// <summary>Склад комісії: змінюється, доки ніхто не підписав. Потрібні щонайменше двоє членів.</summary>
+    public async Task<object> SetCommissionAsync(string id, DisposalCommissionRequest req)
+    {
+        var a = await _db.DisposalActs.FirstOrDefaultAsync(x => (x.Id == id || x.Number == id) && x.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Акт утилізації", id);
+        if (a.Status == "SIGNED" || Commission(a).Any(m => m.SignedAt != null)) throw new ConflictException("Акт уже підписано — склад комісії не змінюється") { Code = "ACT_SIGNED" };
+        var commission = await BuildCommissionAsync(req.EmployeeIds);
+        if (commission.Count < 2) throw ValidationException.Field("employeeIds", "Комісія — щонайменше двоє співробітників");
+        a.CommissionJson = JsonSerializer.Serialize(commission, JsonDefaults.Options);
+        _audit.Log("DISPOSAL_COMMISSION", "lab_sample_disposal_act", a.Id, null, new { a.Number, members = commission.Select(m => m.EmployeeId) });
+        await _db.SaveChangesAsync();
+        return ActView(a);
+    }
+
+    /// <summary>Підпис члена комісії (поточний співробітник). Коли підписали всі — акт стає SIGNED.</summary>
+    public async Task<object> SignActAsync(string id)
+    {
+        var a = await _db.DisposalActs.FirstOrDefaultAsync(x => (x.Id == id || x.Number == id) && x.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Акт утилізації", id);
+        var commission = Commission(a);
+        if (commission.Count < 2) throw new ConflictException("Спершу призначте комісію (щонайменше двоє членів)") { Code = "COMMISSION_REQUIRED" };
+        var me = commission.FirstOrDefault(m => m.EmployeeId == _current.EmployeeId) ?? throw new ForbiddenException("Підписати акт може лише член комісії");
+        if (me.SignedAt != null) throw new ConflictException("Ви вже підписали цей акт") { Code = "ALREADY_SIGNED" };
+        me.SignedAt = DateTime.UtcNow;
+        a.CommissionJson = JsonSerializer.Serialize(commission, JsonDefaults.Options);
+        if (commission.All(m => m.SignedAt != null)) { a.Status = "SIGNED"; a.SignedAt = me.SignedAt; }
+        _audit.Log("DISPOSAL_SIGN", "lab_sample_disposal_act", a.Id, null, new { a.Number, employee = me.EmployeeId, a.Status });
+        await _db.SaveChangesAsync();
+        return ActView(a);
+    }
 
     public async Task<object> ActAsync(string id) => ActView(await _db.DisposalActs.AsNoTracking().FirstOrDefaultAsync(a => (a.Id == id || a.Number == id) && a.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Акт утилізації", id));
+
+    private static string CommissionHtml(LabSampleDisposalAct a, Func<object?, string> h)
+    {
+        var members = Commission(a);
+        if (members.Count == 0) return "<p style=\"margin-top:40px\">Комісія: ______________________ &nbsp; ______________________</p>";
+        var sb = new StringBuilder("<h3>Комісія</h3><table><tr><th>Роль</th><th>ПІБ</th><th>Підпис</th></tr>");
+        foreach (var m in members)
+            sb.Append($"<tr><td>{(m.Role == "CHAIR" ? "Голова" : "Член комісії")}</td><td>{h(m.Name)}</td><td>{(m.SignedAt == null ? "______________" : "підписано " + m.SignedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))}</td></tr>");
+        sb.Append("</table>");
+        return sb.ToString();
+    }
 
     /// <summary>Друкована форма акта утилізації (HTML).</summary>
     public async Task<string> ActHtmlAsync(string id)
@@ -183,7 +251,7 @@ public sealed class RetentionService
             string G(string k) => it.TryGetProperty(k, out var v) && v.ValueKind != JsonValueKind.Null ? v.ToString() : "";
             sb.Append($"<tr><td>{++n}</td><td>{H(G("barcode"))}</td><td>{H(G("orderNumber"))}</td><td>{H(G("sectionName"))}</td><td>{H(G("rackCode"))} {H(G("coordinate"))}</td><td>{H(G("retentionDays"))} діб, до {H(G("expiryAt").Split('T')[0])}</td><td>{H(G("storageTemperature"))}</td></tr>");
         }
-        sb.Append($"</table><p>Усього пробірок: <b>{a.ItemsCount}</b>. {H(a.Note)}</p><p style=\"margin-top:40px\">Комісія: ______________________ &nbsp; ______________________</p></body></html>");
+        sb.Append($"</table><p>Усього пробірок: <b>{a.ItemsCount}</b>. {H(a.Note)}</p>{CommissionHtml(a, H)}</body></html>");
         return sb.ToString();
     }
 }

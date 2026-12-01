@@ -17,7 +17,7 @@ public sealed class TubeSetItem
     public int Quantity { get; set; }
 }
 
-public sealed class CollectionPointProfileRequest
+public class CollectionPointProfileRequest
 {
     public string? Address { get; set; }
     public string? WorkSchedule { get; set; }
@@ -27,14 +27,54 @@ public sealed class CollectionPointProfileRequest
     public string? Notes { get; set; }
 }
 
+public sealed class CollectionPointCreateRequest : CollectionPointProfileRequest
+{
+    public string? Code { get; set; }
+    public string? Name { get; set; }
+    public string? Phone { get; set; }
+}
+
 public sealed class CollectionPointService
 {
     private readonly LisDbContext _db;
     private readonly IAuditService _audit;
+    private readonly OrgDictionaryService _org;
 
-    public CollectionPointService(LisDbContext db, IAuditService audit)
+    public CollectionPointService(LisDbContext db, IAuditService audit, OrgDictionaryService org)
     {
-        _db = db; _audit = audit;
+        _db = db; _audit = audit; _org = org;
+    }
+
+    /// <summary>Новий пункт забору: підрозділ MedLink виду COLLECTION_POINT (код, назва, адреса) і профіль ЛІС (графік, медсестра, маршрут, набір тари).</summary>
+    public async Task<object> CreateAsync(CollectionPointCreateRequest req)
+    {
+        var body = JsonSerializer.SerializeToElement(new
+        {
+            code = Clean(req.Code)?.ToUpperInvariant(), name = Clean(req.Name), address = Clean(req.Address), phone = Clean(req.Phone),
+            departmentType = DivisionTypes.CollectionPoint, isActive = true
+        }, JsonDefaults.Options);
+        var created = await _org.SaveDepartmentAsync(null, body);
+        return await SaveAsync(created.Id, req);
+    }
+
+    /// <summary>Вимкнення/відновлення пункту. Пункт із відкритими передачами вимкнути не можна.</summary>
+    public async Task<object> SetActiveAsync(string divisionId, bool active)
+    {
+        var d = await _db.Divisions.FirstOrDefaultAsync(x => (x.Id == divisionId || x.Code == divisionId) && x.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Пункт забору", divisionId);
+        if (d.Type != DivisionTypes.CollectionPoint) throw new ConflictException($"Підрозділ «{d.Name}» не є пунктом забору (вид: {d.Type})") { Code = "NOT_COLLECTION_POINT" };
+        if (!active && d.IsActive)
+        {
+            var open = await _db.Logistics.AsNoTracking().CountAsync(m => m.OriginDepartmentId == d.Id && m.RecordState != RecordStates.Deleted
+                && (m.Status == LisStateMachine.ManifestCreated || m.Status == LisStateMachine.ManifestDispatched));
+            if (open > 0) throw new ConflictException($"У пункті «{d.Name}» є відкриті передачі ({open}) — спершу завершіть їх") { Code = "POINT_HAS_OPEN_MANIFESTS" };
+        }
+        if (d.IsActive != active)
+        {
+            d.IsActive = active;
+            _audit.Log(active ? "ACTIVATE" : "DEACTIVATE", "tn_division", d.Id, new { isActive = !active }, new { isActive = active, d.Code });
+            await _db.SaveChangesAsync();
+        }
+        return await GetAsync(d.Id);
     }
 
     public async Task<List<object>> ListAsync(bool includeInactive)

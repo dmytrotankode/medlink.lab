@@ -1,7 +1,3 @@
-<!--
-  «Зберігання й утилізація зразків» (FR-GAP-050): політики зберігання за підрозділом і біоматеріалом (термін, температура),
-  автоматичний список «до утилізації» на дату, акти утилізації з друком.
--->
 <template>
   <div data-testid="retentionPage">
     <page-header :title="$tr('Зберігання й утилізація зразків')" icon="fas fa-dumpster" :breadcrumbs="[{ label: $tr('Біобанк') }, { label: $tr('Зберігання й утилізація') }]" />
@@ -17,13 +13,17 @@
         <div class="row q-col-gutter-sm items-end q-mb-sm">
           <div class="col-12 col-sm-3"><q-input v-model="dueDate" type="date" outlined dense :label="$tr('Станом на дату')" data-guide-id="disposal-date" @input="loadDue" /></div>
           <div class="col-12 col-sm-3"><q-select v-model="dueSection" :options="sectionOptions" emit-value map-options clearable outlined dense :label="$tr('Підрозділ')" @input="loadDue" /></div>
+          <div class="col-12 col-sm-3"><q-select v-model="commissionIds" :options="employeeOptions" emit-value map-options multiple use-chips outlined dense :label="$tr('Комісія')" data-testid="disposalCommission" /></div>
           <div class="col-12 col-sm-3"><q-btn color="negative" icon="delete_sweep" :label="$tr('Скласти акт і списати')" :disable="!due.length" data-guide-id="disposal-act-btn" @click="createAct" /></div>
         </div>
         <q-table :data="due" :columns="dueColumns" row-key="cellId" dense flat bordered :loading="loading" :no-data-label="$tr('Зразків до утилізації немає')" data-guide-id="disposal-due-table" />
       </q-tab-panel>
       <q-tab-panel name="acts" class="q-pa-none q-pt-md">
         <q-table :data="acts" :columns="actColumns" row-key="id" dense flat bordered :no-data-label="$tr('Актів ще немає')" data-guide-id="disposal-acts-table">
-          <template v-slot:body-cell-actions="p"><q-td :props="p" class="text-right"><q-btn flat dense size="sm" color="primary" icon="print" :label="$tr('Друк')" data-guide-id="disposal-act-print" @click="print(p.row)" /></q-td></template>
+          <template v-slot:body-cell-actions="p"><q-td :props="p" class="text-right">
+            <q-btn v-if="p.row.status !== 'SIGNED' && (p.row.commission || []).length" flat dense size="sm" color="positive" icon="draw" :label="$tr('Підписати')" data-testid="disposalSign" @click="sign(p.row)" />
+            <q-btn flat dense size="sm" color="primary" icon="print" :label="$tr('Друк')" data-guide-id="disposal-act-print" @click="print(p.row)" />
+          </q-td></template>
         </q-table>
       </q-tab-panel>
       <q-tab-panel name="policies" class="q-pa-none q-pt-md">
@@ -67,7 +67,7 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      tab: 'due', dueDate: new Date().toISOString().slice(0, 10), dueSection: null, due: [], acts: [], policies: [], sections: [], biomaterials: [],
+      tab: 'due', dueDate: new Date().toISOString().slice(0, 10), dueSection: null, due: [], acts: [], policies: [], sections: [], biomaterials: [], employees: [], commissionIds: [],
       dialog: false, form: {}, formError: '',
       dueColumns: [
         { name: 'barcode', label: _tr('Штрихкод'), field: 'barcode', align: 'left' },
@@ -80,6 +80,7 @@ export default {
         { name: 'at', label: _tr('Дата'), field: r => fmt(r.createdOn || r.actDate), align: 'left' },
         { name: 'count', label: _tr('Зразків'), field: 'itemsCount', align: 'right' },
         { name: 'method', label: _tr('Спосіб'), field: 'method', align: 'left' },
+        { name: 'status', label: _tr('Стан'), field: r => (r.status === 'SIGNED' ? _tr('Підписано') : _tr('Складено') + ' (' + (r.commission || []).filter(c => c.signedAt).length + '/' + (r.commission || []).length + ')'), align: 'left' },
         { name: 'actions', label: '', field: 'id', align: 'right' }
       ],
       policyColumns: [
@@ -92,16 +93,19 @@ export default {
     };
   },
   computed: {
+    employeeOptions () { return this.employees.map(e => ({ value: e.id, label: e.fullName })); },
     sectionOptions () { return this.sections.map(s => ({ value: s.id, label: s.name })); },
     biomaterialOptions () { return this.biomaterials.map(b => ({ value: b.id, label: b.name })); }
   },
   created () { this.load(); },
   methods: {
     async load () {
-      const [policies, acts, sections, bio] = await Promise.all([
+      const [policies, acts, sections, bio, emps] = await Promise.all([
         this.callApi(() => this.$api.retentionPolicies()), this.callApi(() => this.$api.disposalActs(), { silent: true }),
-        this.callApi(() => this.$api.sections(), { silent: true }), this.callApi(() => this.$api.dictList('biomaterials'), { silent: true })
+        this.callApi(() => this.$api.sections(), { silent: true }), this.callApi(() => this.$api.dictList('biomaterials'), { silent: true }),
+        this.callApi(() => this.$api.getEmployees(), { silent: true })
       ]);
+      this.employees = this.asList(emps);
       this.policies = this.asList(policies); this.acts = this.asList(acts); this.sections = this.asList(sections); this.biomaterials = this.asList(bio);
       await this.loadDue();
     },
@@ -112,9 +116,13 @@ export default {
     createAct () {
       this.$q.dialog({ title: _tr('Скласти акт утилізації?'), message: _tr('Буде списано зразків: {0}. Дію неможливо скасувати.', [this.due.length]), cancel: true, ok: { label: _tr('Списати'), color: 'negative' } })
         .onOk(async () => {
-          const r = await this.callApi(() => this.$api.createDisposalAct({ asOf: this.dueDate, sectionId: this.dueSection }), { success: _tr('Акт складено') });
+          const r = await this.callApi(() => this.$api.createDisposalAct({ asOf: this.dueDate, sectionId: this.dueSection, commissionEmployeeIds: this.commissionIds.length ? this.commissionIds : undefined }), { success: _tr('Акт складено') });
           if (r) { await this.load(); this.print(r); this.tab = 'acts'; }
         });
+    },
+    async sign (act) {
+      const r = await this.callApi(() => this.$api.signDisposalAct(act.id), { success: _tr('Акт підписано') });
+      if (r) await this.load();
     },
     print (act) { window.open(this.$api.disposalActHtmlUrl(act.id), '_blank'); },
     openPolicy (row) {

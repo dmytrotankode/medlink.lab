@@ -36,6 +36,7 @@ export default {
       const courier = this.couriers.find(c => c.fullName === name);
       this.$emit('input', name || '');
       this.$emit('phone', courier ? (courier.phone || '') : '');
+      this.$emit('employee', courier ? (courier.id || '') : '');
     }
   }
 };

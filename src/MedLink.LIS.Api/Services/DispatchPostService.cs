@@ -139,7 +139,7 @@ public sealed class DispatchPostService
         OrderStatuses.InProgress => "В роботі", OrderStatuses.PartiallyCompleted => "В роботі (частково готово)", OrderStatuses.Completed => "Готово", _ => status
     };
 
-    private sealed record OrderRow(string Id, string Number, DateTime At, string Status, bool Cito, string? Patient, string? Department, int? ProfileHours);
+    private sealed record OrderRow(string Id, string Number, DateTime At, string Status, bool Cito, string? Patient, string? Department, int? ProfileHours, int? TestHours, DateTime? PlannedReady);
 
     /// <summary>Табло диспетчера: усі увімкнені панелі за один запит (дані — станом на зараз).</summary>
     public async Task<object> BoardAsync()
@@ -161,9 +161,12 @@ public sealed class DispatchPostService
         var orders = await ordersQuery.Select(o => new OrderRow(o.Id, o.OrderNumber, o.OrderDatetime, o.Status, o.IsUrgentCito,
                 o.IsAnonymous ? "Анонімно " + o.AnonymousCode : o.Patient != null ? o.Patient.Caption : null,
                 o.RequestingDepartmentName ?? (o.Department != null ? o.Department.Name : null),
-                o.Tests.Where(t => t.Profile != null).Select(t => (int?)t.Profile!.TurnaroundHours).Min())).ToListAsync();
+                o.Tests.Where(t => t.Profile != null).Select(t => (int?)t.Profile!.TurnaroundHours).Min(),
+                o.Tests.Where(t => t.Test != null && t.Test.TurnaroundHours != null).Select(t => t.Test!.TurnaroundHours).Max(),
+                o.Tests.Where(t => t.PlannedReadyAt != null).Select(t => t.PlannedReadyAt).Max())).ToListAsync();
 
-        DateTime DueOf(OrderRow o) => o.At.AddHours(o.Cito ? Math.Min(o.ProfileHours ?? settings.CitoSlaHours, settings.CitoSlaHours) : o.ProfileHours ?? settings.DefaultSlaHours);
+        // строк: планова готовність найпізнішого дослідження (з урахуванням календаря, днів постановки й CITO); без неї — строк профілю чи показника з довідника, інакше типовий із налаштувань
+        DateTime DueOf(OrderRow o) => o.PlannedReady ?? o.At.AddHours(o.Cito ? Math.Min(o.ProfileHours ?? o.TestHours ?? settings.CitoSlaHours, settings.CitoSlaHours) : o.ProfileHours ?? o.TestHours ?? settings.DefaultSlaHours);
         var inWork = orders.Where(o => o.Status != OrderStatuses.Completed).ToList();
         var overdueOrders = inWork.Select(o => new { o, over = (now - DueOf(o)).TotalMinutes }).Where(x => x.over > overdueCfg.WarnMinutes).OrderByDescending(x => x.over).ToList();
         var overdueIds = overdueOrders.Select(x => x.o.Id).ToHashSet();

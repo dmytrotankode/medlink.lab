@@ -1,6 +1,6 @@
 <template>
   <div class="phlebotomy-page" data-testid="phlebotomyPage">
-    <page-header :title="$tr('Пункт забору біоматеріалу')" icon="fas fa-syringe" :subtitle="$tr('Сканування штрихкоду → картка проби → чек-лист → забір → етикетка 40×25 мм')" :breadcrumbs="[{ label: $tr('Пункт забору') }]">
+    <page-header :title="$tr('Пункт забору біоматеріалу')" icon="fas fa-syringe" :breadcrumbs="[{ label: $tr('Пункт забору') }]">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="loadLists" />
       <q-btn :disable="!can('OrderCreate')" unelevated color="primary" icon="add" :label="$tr('Нове направлення')" @click="createOpen = true" />
     </page-header>
@@ -24,7 +24,6 @@
             <template v-slot:prepend><q-icon name="qr_code_scanner" /></template>
             <template v-slot:append><q-btn flat dense icon="search" @click="scan" /></template>
           </q-input>
-          <div class="text-caption text-grey-6 q-mt-xs">{{ $tr('Штрихкод Simplex — 8 цифр (контрольна EAN-8). Сканер працює як клавіатура + Enter.') }}</div>
         </div>
 
         <div v-if="order && sample" class="medlink-card q-mb-md" data-testid="sampleCard">
@@ -80,11 +79,10 @@
 
         <!-- Етикетка -->
         <div v-if="label" class="medlink-card q-pa-md" data-testid="labelPreview">
-          <div data-guide-id="phlebotomy-label-btn" class="section-title">{{ $tr('Етикетка 40×25 мм (Code128 з API)') }}</div>
+          <div data-guide-id="phlebotomy-label-btn" class="section-title">{{ $tr('Етикетка') }}</div>
           <label-sticker :label="label" />
           <div class="row justify-center q-gutter-sm q-mt-sm">
             <q-btn dense color="primary" icon="print" :label="$tr('Друк етикетки')" :disable="!label.zpl" @click="printLabelsViaAgent([label])" />
-            <q-btn data-testid="labelCopyZpl" dense outline color="primary" icon="content_copy" label="ZPL" :disable="!label.zpl" @click="copyZpl" />
             <q-btn dense outline color="grey-8" icon="open_in_full" :label="$tr('Перегляд / SVG')" @click="labelsOpen = true" />
           </div>
         </div>
@@ -96,9 +94,20 @@
           <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8">
             <q-tab data-guide-id="phlebotomy-tab-pending" name="pending" :label="$tr('Очікують забору ({0})', [pending.length])" icon="hourglass_empty" />
             <q-tab data-guide-id="phlebotomy-tab-collected" name="collected" :label="$tr('Забрано сьогодні ({0})', [collectedToday.length])" icon="colorize" />
+            <q-tab v-if="can('SampleReceive')" name="series" :label="$tr('Прийом серії')" icon="playlist_add_check" data-testid="tabSeries" />
           </q-tabs>
           <q-separator />
-          <q-table data-guide-id="phlebotomy-samples-table"
+          <div v-if="tab === 'series'" class="q-pa-md" data-testid="seriesPanel">
+            <barcode-scanner :label="$tr('Скануйте пробірки підряд')" @scan="receiveOne" />
+            <div class="q-mt-sm text-caption">{{ $tr('Прийнято: {0} · помилок: {1}', [seriesOk, seriesFail]) }}</div>
+            <q-list dense separator class="q-mt-xs series-list">
+              <q-item v-for="(r, i) in series" :key="i" :data-testid="'series-' + r.barcode">
+                <q-item-section avatar><q-icon :name="r.ok ? 'check_circle' : 'error'" :color="r.ok ? 'positive' : 'negative'" /></q-item-section>
+                <q-item-section><q-item-label class="mono">{{ r.barcode }}</q-item-label><q-item-label v-if="r.message" caption>{{ r.message }}</q-item-label></q-item-section>
+              </q-item>
+            </q-list>
+          </div>
+          <q-table v-else data-guide-id="phlebotomy-samples-table"
             :data="tab === 'pending' ? pending : collectedToday"
             :columns="columns"
             row-key="id"
@@ -152,7 +161,7 @@ import CreateOrderDialog from './orders/CreateOrderDialog.vue';
 import TubePlanList from '../../components/samples/TubePlanList.vue';
 import { TUBE_PLAN_REASONS } from '../../utils/statuses';
 import labelPrintMixin from '../../mixins/labelPrintMixin';
-import { patientDisplay, genderLabel, ageFromBirthDate, formatDateTime, todayIso, toIsoDate, copyToClipboard } from '../../utils/format';
+import { patientDisplay, genderLabel, ageFromBirthDate, formatDateTime, todayIso, toIsoDate } from '../../utils/format';
 
 export default {
   name: 'PhlebotomyStation',
@@ -170,6 +179,7 @@ export default {
       pending: [],
       collected: [],
       tab: 'pending',
+      series: [],
       collectOpen: false, rejectOpen: false, sampleEditOpen: false, labelsOpen: false, createOpen: false, deleteOpen: false,
       editing: null,
       pagination: { rowsPerPage: 15 },
@@ -185,6 +195,8 @@ export default {
     };
   },
   computed: {
+    seriesOk () { return this.series.filter(r => r.ok).length; },
+    seriesFail () { return this.series.filter(r => !r.ok).length; },
     collectedToday () {
       const today = todayIso();
       return this.collected.filter(s => !s.collectedAt || toIsoDate(s.collectedAt) === today);
@@ -264,7 +276,32 @@ export default {
         if (!silent) this.notifyError(e);
       }
     },
-    copyZpl () { copyToClipboard(this.label.zpl).then(() => this.notifyOk(_tr('ZPL скопійовано'))); },
+    /** Потоковий прийом у лабораторії: кожен скан одразу приймає пробірку; звуковий відгук відрізняє успіх від помилки. */
+    async receiveOne (code) {
+      let entry;
+      try {
+        await this.$api.receiveSample(code, {});
+        entry = { barcode: code, ok: true, message: '' };
+        this.beep(true);
+      } catch (e) {
+        entry = { barcode: code, ok: false, message: e.userMessage || _tr('Помилка') };
+        this.beep(false);
+      }
+      this.series.unshift(entry);
+    },
+    beep (ok) {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        this.audio = this.audio || new Ctx();
+        const osc = this.audio.createOscillator();
+        const gain = this.audio.createGain();
+        osc.frequency.value = ok ? 880 : 220;
+        gain.gain.value = 0.1;
+        osc.connect(gain); gain.connect(this.audio.destination);
+        osc.start(); osc.stop(this.audio.currentTime + (ok ? 0.12 : 0.4));
+      } catch (e) { /* звук недоступний */ }
+    },
     quickCollect (row) {
       this.quickSample = row;
       this.sample = null; this.order = null;
