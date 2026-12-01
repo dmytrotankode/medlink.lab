@@ -98,8 +98,6 @@ public sealed class NotificationAdminService
             {
                 channel = c, label = NotifyChannels.Label(c), configured, enabled, state = st,
                 stateLabel = st switch { "READY" => "Працює", "OFF" => "Вимкнено адміністратором", _ => "Не налаштовано" },
-                hint = configured ? null : "Параметри підключення задаються адміністратором сервера в конфігурації (секрети — лише у змінних середовища).",
-                configKeys = configured ? Array.Empty<string>() : NotifyChannels.ConfigKeys(c),
                 waiting = cnt?.pending ?? 0
             };
         }).ToList();
@@ -159,7 +157,6 @@ public sealed class NotificationAdminService
             mode = _misOptions.IsWebhook ? "Webhook" : "Disabled", configured = _misOptions.IsConfigured, state,
             stateLabel = state == "READY" ? "Доставка працює" : "Доставку подій у МІС не налаштовано",
             host, signed = !string.IsNullOrWhiteSpace(_misOptions.Secret),
-            configKeys = _misOptions.IsConfigured ? Array.Empty<string>() : new[] { "MisDelivery:Mode", "MisDelivery:Url", "MisDelivery:Secret" },
             total = dict.Values.Sum(), byStatus = MisDeliveryStatuses.All.Select(s => new { status = s, label = MisDeliveryStatuses.Label(s), count = dict.GetValueOrDefault(s) })
         };
     }

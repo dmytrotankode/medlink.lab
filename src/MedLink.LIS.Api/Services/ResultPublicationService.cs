@@ -93,6 +93,9 @@ public sealed class ResultPublicationService
             var patient = order.Patient ?? await _db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == order.PatientId);
             await Notifications.NotifyQueue.EnqueueAsync(_db, order.PatientId, order.Id, Notifications.NotifyQueue.PreferredChannel(patient),
                 Notifications.NotifyTemplates.ResultReady, $"/portal/{order.PatientId}/orders/{order.Id}", $"result-ready:{order.Id}", now);
+            foreach (var messenger in await Notifications.NotifyQueue.MessengerChannelsAsync(_db, order.PatientId))
+                await Notifications.NotifyQueue.EnqueueAsync(_db, order.PatientId, order.Id, messenger,
+                    Notifications.NotifyTemplates.ResultReady, $"/portal/{order.PatientId}/orders/{order.Id}", $"result-ready:{order.Id}:{messenger}", now);
         }
         else if (!order.IsAnonymous && active.Count > 0)
         {

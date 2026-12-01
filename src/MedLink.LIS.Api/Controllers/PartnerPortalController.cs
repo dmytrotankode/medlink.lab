@@ -42,8 +42,7 @@ public sealed class PartnerPortalController : LisControllerBase
     [HttpGet("partner/orders/{id}/report.pdf")]
     public async Task<IActionResult> Report(string id)
     {
-        var (pdf, html, name) = await _svc.ReportAsync(Partner, id, Request.Host.Value);
-        if (pdf == null) { Response.Headers["X-MedLink-Pdf-Fallback"] = "html"; return Content(html!, "text/html; charset=utf-8"); }
+        var (pdf, name) = await _svc.ReportAsync(Partner, id, Request.Host.Value);
         return File(pdf, "application/pdf", name);
     }
 

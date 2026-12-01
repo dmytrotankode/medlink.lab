@@ -26,9 +26,11 @@ public sealed class OrderService
     /// <summary>Попередження плану пробірок за поточний запит (дозамовлення на взяту пробірку, FR-GAP-054).</summary>
     private readonly List<string> _planWarnings = new();
 
-    public OrderService(LisDbContext db, INumeratorService numerators, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, TubePlanService tubes, ReferralService referrals, BillingService billing, RoutingService routing, ResultPublicationService publication, MedLinkBridge.IMisRecords records)
+    private readonly IServiceProvider _services;
+
+    public OrderService(LisDbContext db, INumeratorService numerators, IAuditService audit, IRolePolicy policy, ICurrentEmployee current, OrderStateService state, TubePlanService tubes, ReferralService referrals, BillingService billing, RoutingService routing, ResultPublicationService publication, MedLinkBridge.IMisRecords records, IServiceProvider services)
     {
-        _db = db; _numerators = numerators; _audit = audit; _policy = policy; _current = current; _state = state; _tubes = tubes; _referrals = referrals; _billing = billing; _routing = routing; _publication = publication; _records = records;
+        _db = db; _numerators = numerators; _audit = audit; _policy = policy; _current = current; _state = state; _tubes = tubes; _referrals = referrals; _billing = billing; _routing = routing; _publication = publication; _records = records; _services = services;
     }
 
     internal sealed record BuildOptions
@@ -270,6 +272,7 @@ public sealed class OrderService
             await _routing.RouteAsync(order, added, options.Propose);
         }
         else await _routing.RouteAsync(order, await AddTestsInternalAsync(order, req.ProfileIds, req.TestIds), false);
+        await CitoSla.ApplyRulesAsync(_db, order, at); // норматив CITO з довідника (відділення / група досліджень)
         await GeneticsVirologyService.RequireConsentAsync(_db, order.PatientId, order.IsAnonymous, order.Tests.Select(t => t.TestCode)); // FR-TL-033: згода на генетичні дослідження
         await _billing.ApplyPayerAsync(order, req.PayerId, req.PatientInsuranceId, req.AuthorizationNumber);
         await _billing.RecalculateAsync(order);
@@ -416,7 +419,13 @@ public sealed class OrderService
         var before = new { order.DoctorId, order.DepartmentId, order.IsUrgentCito, order.ClinicalNotes, order.IsPregnant, order.PregnancyWeek, order.MenstrualPhase, order.Icd10Code, order.EhealthReferralId };
         if (req.DoctorId != null) order.DoctorId = NullIfEmpty(req.DoctorId);
         if (req.DepartmentId != null) order.DepartmentId = NullIfEmpty(req.DepartmentId);
-        if (req.IsUrgentCito.HasValue) { order.IsUrgentCito = req.IsUrgentCito.Value; CitoSla.Apply(order, DateTime.UtcNow); }
+        if (req.IsUrgentCito.HasValue)
+        {
+            var hadDue = order.SlaDueAt != null;
+            var markedAt = DateTime.UtcNow;
+            order.IsUrgentCito = req.IsUrgentCito.Value; CitoSla.Apply(order, markedAt);
+            if (!hadDue && order.SlaDueAt != null) await CitoSla.ApplyRulesAsync(_db, order, markedAt);
+        }
         if (req.EhealthReferralId != null && NullIfEmpty(req.EhealthReferralId) != order.EhealthReferralId)
             throw new ConflictException("Е-направлення змінюється лише перереєстрацією замовлення (скасуйте замовлення — направлення буде звільнено)");
         if (req.ClinicalNotes != null) order.ClinicalNotes = req.ClinicalNotes;
@@ -616,7 +625,25 @@ public sealed class OrderService
         var published = await _publication.OnReleasedAsync(order, now);
         _audit.Log("RELEASE", "lab_order", order.Id, new { status = OrderStatuses.Completed }, new { status = order.Status, order.ReleasedAt, order.VerifyToken, publishedToPatient = published });
         await _db.SaveChangesAsync();
+        await ArchiveIssuedReportAsync(order.Id);
         return await GetAsync(id);
+    }
+
+    /// <summary>
+    /// Бланк фіксується в архіві в момент видачі: перша видача — версія 1 (ISSUED), повторна після повернення в роботу — наступна версія (AMENDED).
+    /// Збій архівації не скасовує видачу (запис у журналі), бланк можна заархівувати вручну.
+    /// </summary>
+    private async Task ArchiveIssuedReportAsync(string orderId)
+    {
+        try
+        {
+            var host = _services.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Host.Value;
+            await _services.GetRequiredService<ReportService>().ArchiveAsync(orderId, host);
+        }
+        catch (Exception ex)
+        {
+            _services.GetService<ILogger<OrderService>>()?.LogWarning(ex, "Report archiving failed for order {OrderId}", orderId);
+        }
     }
 
     public async Task<object?> VerifyByTokenAsync(string token)

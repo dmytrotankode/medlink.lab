@@ -216,4 +216,145 @@
   <data name="Portal.PatientNotLinked" xml:space="preserve">
     <value>Пацієнта не прив'язано до ключа</value>
   </data>
+  <data name="Notify.Send.EmailNotConfigured" xml:space="preserve">
+    <value>Канал електронної пошти не налаштовано</value>
+  </data>
+  <data name="Notify.Send.EmailInvalid" xml:space="preserve">
+    <value>Некоректна адреса електронної пошти</value>
+  </data>
+  <data name="Notify.Send.EmailError" xml:space="preserve">
+    <value>Помилка відправки пошти: {0}</value>
+  </data>
+  <data name="Notify.Send.EmailRejected" xml:space="preserve">
+    <value>Пошту відхилено: {0}</value>
+  </data>
+  <data name="Notify.Send.EmailTemporary" xml:space="preserve">
+    <value>Тимчасова помилка пошти: {0}</value>
+  </data>
+  <data name="Notify.Send.NotConfigured" xml:space="preserve">
+    <value>Канал не налаштовано</value>
+  </data>
+  <data name="Notify.Send.Timeout" xml:space="preserve">
+    <value>{0} не відповів вчасно</value>
+  </data>
+  <data name="Notify.Send.Unavailable" xml:space="preserve">
+    <value>{0} недоступний: {1}</value>
+  </data>
+  <data name="Notify.Send.ProviderError" xml:space="preserve">
+    <value>{0} повернув помилку {1}</value>
+  </data>
+  <data name="Notify.Send.ProviderRejected" xml:space="preserve">
+    <value>{0}: {1} ({2})</value>
+  </data>
+  <data name="Notify.Send.ErrorWord" xml:space="preserve">
+    <value>помилка</value>
+  </data>
+  <data name="Notify.Send.Gateway" xml:space="preserve">
+    <value>Шлюз</value>
+  </data>
+  <data name="Notify.Send.DefaultSender" xml:space="preserve">
+    <value>Лабораторія</value>
+  </data>
+  <data name="Notify.Reason.NoMessengerLink" xml:space="preserve">
+    <value>Пацієнт не підключив месенджер</value>
+  </data>
+  <data name="NotifyTemplate.NotFound" xml:space="preserve">
+    <value>Шаблон не знайдено</value>
+  </data>
+  <data name="NotifyTemplate.BodyRequired" xml:space="preserve">
+    <value>Вкажіть текст повідомлення</value>
+  </data>
+  <data name="NotifyTemplate.BodyTooLong" xml:space="preserve">
+    <value>Текст задовгий (до 4000 символів)</value>
+  </data>
+  <data name="NotifyTemplate.PlaceholderRequired" xml:space="preserve">
+    <value>Текст має містити {0}</value>
+  </data>
+  <data name="NotifyTemplate.SubjectRequired" xml:space="preserve">
+    <value>Вкажіть тему листа</value>
+  </data>
+  <data name="NotifyTemplate.SubjectTooLong" xml:space="preserve">
+    <value>Тема задовга (до 256 символів)</value>
+  </data>
+  <data name="Messenger.NotFound" xml:space="preserve">
+    <value>Месенджер не знайдено</value>
+  </data>
+  <data name="Messenger.Bot.Linked" xml:space="preserve">
+    <value>Сповіщення лабораторії підключено. Тут ви отримуватимете повідомлення про готовність результатів.</value>
+  </data>
+  <data name="Messenger.Bot.Invalid" xml:space="preserve">
+    <value>Посилання недійсне. Відкрийте кабінет пацієнта і натисніть «Підключити» ще раз.</value>
+  </data>
+  <data name="Messenger.Bot.Stopped" xml:space="preserve">
+    <value>Сповіщення лабораторії вимкнено.</value>
+  </data>
+  <data name="PortalLogin.Unavailable.Title" xml:space="preserve">
+    <value>Вхід недоступний</value>
+  </data>
+  <data name="PortalLogin.Unavailable.Detail" xml:space="preserve">
+    <value>Вхід за кодом зараз недоступний. Скористайтеся посиланням із повідомлення лабораторії.</value>
+  </data>
+  <data name="PortalLogin.BadCode.Title" xml:space="preserve">
+    <value>Код не підійшов</value>
+  </data>
+  <data name="PortalLogin.BadCode.Expired" xml:space="preserve">
+    <value>Код недійсний або його строк минув. Запросіть новий код.</value>
+  </data>
+  <data name="PortalLogin.BadCode.TooManyAttempts" xml:space="preserve">
+    <value>Забагато невдалих спроб. Запросіть новий код.</value>
+  </data>
+  <data name="PortalLogin.BadCode.Wrong" xml:space="preserve">
+    <value>Невірний код. Перевірте цифри і спробуйте ще раз.</value>
+  </data>
+  <data name="PortalLogin.ContactRequired" xml:space="preserve">
+    <value>Вкажіть номер телефону або e-mail</value>
+  </data>
+  <data name="PortalLogin.CodeFormat" xml:space="preserve">
+    <value>Код складається з 6 цифр</value>
+  </data>
+  <data name="PortalLogin.Throttled.Title" xml:space="preserve">
+    <value>Зачекайте</value>
+  </data>
+  <data name="PortalLogin.Throttled.Wait" xml:space="preserve">
+    <value>Новий код можна запросити через {0} с.</value>
+  </data>
+  <data name="PortalLogin.Throttled.TooMany" xml:space="preserve">
+    <value>Забагато запитів коду. Спробуйте пізніше.</value>
+  </data>
+  <data name="PortalLogin.NotSent.Title" xml:space="preserve">
+    <value>Код не надіслано</value>
+  </data>
+  <data name="PortalLogin.NotSent.Detail" xml:space="preserve">
+    <value>Не вдалося надіслати код. Спробуйте ще раз за хвилину.</value>
+  </data>
+  <data name="Report.PdfUnavailable.Title" xml:space="preserve">
+    <value>PDF недоступний</value>
+  </data>
+  <data name="Report.PdfUnavailable.Detail" xml:space="preserve">
+    <value>Не вдалося сформувати PDF бланка. Спробуйте ще раз або відкрийте бланк для друку.</value>
+  </data>
+  <data name="CriticalAck.BadLink.Title" xml:space="preserve">
+    <value>Посилання недійсне</value>
+  </data>
+  <data name="CriticalAck.BadLink.Detail" xml:space="preserve">
+    <value>Посилання на підтвердження недійсне або застаріле. Зверніться до лабораторії.</value>
+  </data>
+  <data name="CriticalAck.NotFound" xml:space="preserve">
+    <value>Сповіщення про критичний результат не знайдено</value>
+  </data>
+  <data name="CitoSla.Rule.KindInvalid" xml:space="preserve">
+    <value>Невідомий вид нормативу</value>
+  </data>
+  <data name="CitoSla.Rule.MinutesRange" xml:space="preserve">
+    <value>Норматив — від 5 до 1440 хвилин</value>
+  </data>
+  <data name="CitoSla.Rule.DepartmentRequired" xml:space="preserve">
+    <value>Оберіть відділення</value>
+  </data>
+  <data name="CitoSla.Rule.CategoryRequired" xml:space="preserve">
+    <value>Оберіть групу досліджень</value>
+  </data>
+  <data name="CitoSla.Rule.Duplicate" xml:space="preserve">
+    <value>Такий норматив уже є в довіднику</value>
+  </data>
 </root>

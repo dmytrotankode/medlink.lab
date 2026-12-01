@@ -89,7 +89,7 @@
           <q-tooltip>{{ $tr('Прямий вхід без identity (Stand:LoginEnabled). Лише для стенду.') }}</q-tooltip>
         </q-badge>
         <medlink-hint text="Вхід і профіль — Identity МедЛінк" :detail="$tr('Особу визначає токен Identity (sub → співробітник).')" />
-        <q-btn v-if="hasActiveUser" flat no-caps dense class="header-user" data-testid="headerUser">
+        <critical-alerts-bell v-if="hasActiveUser" />
           <q-avatar color="primary" text-color="white" size="28px" icon="person" class="q-mr-sm" />
           <div class="column items-start no-wrap text-left" style="line-height: 1.1">
             <div class="text-weight-bold ellipsis" style="font-size: 13px; max-width: 200px">{{ userName }}</div>
@@ -178,7 +178,7 @@ const STAND_ROLE_TITLES = {
 
 export default {
   name: 'BaseLayout',
-  components: { MenuDrawer, ProfilesMenu, AccessDenied, EhealthSessionChip, MedlinkHint, MedlinkShell },
+  components: { MenuDrawer, ProfilesMenu, AccessDenied, EhealthSessionChip, MedlinkHint, MedlinkShell, CriticalAlertsBell },
   mixins: [authLayoutMixin],
   data () {
     return {

@@ -72,15 +72,9 @@ public sealed class OrdersController : LisControllerBase
     [HttpPost("orders/{id}/reject")]
     public async Task<IActionResult> Reject(string id, [FromBody] ReasonRequest req) => Ok(await _orders.RejectAsync(id, req.Reason));
 
-    /// <summary>Видача: усі тести верифіковано → RELEASED, mis_diagnostic_report, сповіщення пацієнта.</summary>
+    /// <summary>Видача: усі тести верифіковано → RELEASED, mis_diagnostic_report, сповіщення пацієнта, архівна версія бланка.</summary>
     [HttpPost("orders/{id}/release")]
-    public async Task<IActionResult> Release(string id)
-    {
-        var dto = await _orders.ReleaseAsync(id);
-        try { await _reports.ArchiveAsync(id, Request.Host.Value); }
-        catch (Exception ex) { HttpContext.RequestServices.GetRequiredService<ILogger<OrdersController>>().LogWarning(ex, "Архівація бланка замовлення {OrderId} не вдалася", id); }
-        return Ok(dto);
-    }
+    public async Task<IActionResult> Release(string id) => Ok(await _orders.ReleaseAsync(id));
 
     [HttpPost("orders/{id}/reopen")]
     public async Task<IActionResult> Reopen(string id, [FromBody] ReasonRequest? req) => Ok(await _orders.ReopenAsync(id, req?.Reason));
@@ -96,18 +90,13 @@ public sealed class OrdersController : LisControllerBase
         return Content(html, "text/html; charset=utf-8");
     }
 
-    /// <summary>PDF-бланк (QuestPDF). Якщо PDF недоступний — HTML із заголовком X-MedLink-Pdf-Fallback.</summary>
+    /// <summary>PDF-бланк (QuestPDF). Якщо PDF сформувати не вдалося — 503 PDF_UNAVAILABLE.</summary>
     [HttpGet("orders/{id}/report.pdf")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> ReportPdf(string id, [FromQuery] string? variant, [FromQuery] string? pageSize, [FromQuery] string? lang, [FromQuery] bool includeConfidential = false, [FromQuery] string? templateId = null)
     {
-        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize, lang, includeConfidential: includeConfidential, templateId: templateId);
+        var pdf = await _reports.PdfAsync(id, Request.Host.Value, variant, pageSize, lang, includeConfidential: includeConfidential, templateId: templateId) ?? throw ReportService.PdfUnavailable();
         await HttpContext.RequestServices.GetRequiredService<IAuditService>().LogAccessAsync(Data.Entities.ResultAccessActions.Print, "report.pdf", id);
-        if (pdf == null)
-        {
-            Response.Headers["X-MedLink-Pdf-Fallback"] = "html";
-            return Content(await _reports.HtmlAsync(id, Request.Host.Value, variant, lang, includeConfidential: includeConfidential), "text/html; charset=utf-8");
-        }
         return File(pdf, "application/pdf", $"report-{id}.pdf");
     }
 
@@ -166,12 +155,7 @@ public sealed class OrdersController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.OrderPrintReport))]
     public async Task<IActionResult> ReferralPdf(string id)
     {
-        var pdf = await _reports.ReferralPdfAsync(id, Request.Host.Value);
-        if (pdf == null)
-        {
-            Response.Headers["X-MedLink-Pdf-Fallback"] = "html";
-            return Content(await _reports.ReferralHtmlAsync(id, Request.Host.Value), "text/html; charset=utf-8");
-        }
+        var pdf = await _reports.ReferralPdfAsync(id, Request.Host.Value) ?? throw ReportService.PdfUnavailable();
         return File(pdf, "application/pdf", $"referral-{id}.pdf");
     }
 

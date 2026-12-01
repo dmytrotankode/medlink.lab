@@ -271,4 +271,35 @@ public sealed class CriticalAlertsController : LisControllerBase
     [HttpPost("critical-alerts/run")]
     [OperationRight(nameof(ApplicationOperations.CriticalAlertsRun))]
     public async Task<IActionResult> Run() => Ok(await _svc.RunNowAsync());
+
+    /// <summary>Внутрішні сповіщення ЛІС: непідтверджені критичні результати, адресовані поточному співробітнику (лікар, ланка ескалації).</summary>
+    [HttpGet("critical-alerts/mine")]
+    public async Task<IActionResult> Mine([FromServices] CriticalAckService ack) => Ok(await ack.MineAsync());
+
+    /// <summary>Підтвердити прочитання в ЛІС: адресат сповіщення або право «Критичні результати: Обробити зараз».</summary>
+    [HttpPost("critical-alerts/{id}/ack")]
+    public async Task<IActionResult> Ack(string id, [FromServices] CriticalAckService ack) => Ok(await ack.AckInLisAsync(id));
+
+    /// <summary>Месенджери поточного співробітника для сповіщень про критичні результати (Telegram / Viber бот).</summary>
+    [HttpGet("critical-alerts/my-messengers")]
+    public async Task<IActionResult> MyMessengers([FromServices] Services.Notifications.MessengerLinkService links, [FromServices] ICurrentEmployee current) =>
+        Ok(await links.EmployeeListAsync(current.EmployeeId));
+
+    [HttpDelete("critical-alerts/my-messengers/{channel}")]
+    public async Task<IActionResult> MyMessengerUnlink(string channel, [FromServices] Services.Notifications.MessengerLinkService links, [FromServices] ICurrentEmployee current) =>
+        Ok(await links.EmployeeUnlinkAsync(current.EmployeeId, channel));
+}
+
+/// <summary>Підтвердження лікарем за посиланням із повідомлення (підписаний код t, без входу до ЛІС).</summary>
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
+public sealed class CriticalAckController : LisControllerBase
+{
+    private readonly CriticalAckService _svc;
+    public CriticalAckController(CriticalAckService svc) => _svc = svc;
+
+    [HttpGet("critical-ack/{id}")]
+    public async Task<IActionResult> Get(string id, [FromQuery] string? t) => Ok(await _svc.LinkInfoAsync(id, t));
+
+    [HttpPost("critical-ack/{id}")]
+    public async Task<IActionResult> Ack(string id, [FromQuery] string? t) => Ok(await _svc.AckByLinkAsync(id, t));
 }

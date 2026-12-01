@@ -301,7 +301,6 @@ public sealed class PortalController : LisControllerBase
         var file = await PortalReportBuilder.BuildAsync(_db, _reports, order, version, Request.Host.Value);
         if (file.Version != null) Response.Headers["X-Report-Version"] = file.Version;
         if (file.Hash != null) Response.Headers["X-MedLink-Content-Hash"] = file.Hash;
-        if (file.Pdf == null) { Response.Headers["X-MedLink-Pdf-Fallback"] = "html"; return Content(file.Html!, "text/html; charset=utf-8"); }
         return File(file.Pdf, "application/pdf", file.FileName);
     }
 
@@ -358,7 +357,31 @@ public sealed class PortalController : LisControllerBase
     {
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
-        return Ok(await _db.Notifications.AsNoTracking().Where(n => n.PatientId == patientId && n.RecipientType == Services.Notifications.NotifyRecipients.Patient).OrderByDescending(n => n.CreatedOn).Take(100).ToListAsync());
+        var rows = await _db.Notifications.AsNoTracking()
+            .Where(n => n.PatientId == patientId && n.RecipientType == Services.Notifications.NotifyRecipients.Patient && n.Status == Services.Notifications.NotifyStatuses.Sent)
+            .OrderByDescending(n => n.SentAt).Take(100).ToListAsync();
+        return Ok(rows.Select(n => new
+        {
+            n.Id, n.OrderId, n.RecipientType, n.Channel, channelLabel = Services.Notifications.NotifyChannels.Label(n.Channel),
+            title = Services.Notifications.NotifyTemplates.Label(n.TemplateCode), n.SentAt
+        }));
+    }
+
+    /// <summary>Месенджери (Telegram, Viber), які пацієнт може підключити для сповіщень: стан прив'язки і посилання на бота.</summary>
+    [HttpGet("portal/{patientId}/messengers")]
+    public async Task<IActionResult> Messengers(string patientId, [FromServices] Services.Notifications.MessengerLinkService links)
+    {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
+        await _patients.LoadAsync(patientId);
+        return Ok(await links.ListAsync(patientId));
+    }
+
+    [HttpDelete("portal/{patientId}/messengers/{channel}")]
+    public async Task<IActionResult> MessengerUnlink(string patientId, string channel, [FromServices] Services.Notifications.MessengerLinkService links)
+    {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
+        await _patients.LoadAsync(patientId);
+        return Ok(await links.UnlinkAsync(patientId, channel));
     }
 }
 

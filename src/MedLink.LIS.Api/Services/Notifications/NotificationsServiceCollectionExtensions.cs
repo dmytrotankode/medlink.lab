@@ -6,7 +6,7 @@ public static class NotificationsServiceCollectionExtensions
     {
         s.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection("Notify").Get<NotifyOptions>() ?? new NotifyOptions());
         s.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection("MisDelivery").Get<MisDeliveryOptions>() ?? new MisDeliveryOptions());
-        s.AddHttpClient("notify");
+        s.AddHttpClient(HttpChannelProviderBase.HttpClientName);
         s.AddHttpClient(MisDeliveryEngine.HttpClientName);
 
         s.AddSingleton<ISmtpTransport, SystemSmtpTransport>();
@@ -14,13 +14,16 @@ public static class NotificationsServiceCollectionExtensions
         foreach (var channel in new[] { NotifyChannels.Sms, NotifyChannels.Viber, NotifyChannels.Telegram })
         {
             var c = channel;
-            s.AddSingleton<INotifyChannelProvider>(sp => new HttpNotifyProvider(c, sp.GetRequiredService<NotifyOptions>().Http(c)!, sp.GetRequiredService<IHttpClientFactory>()));
+            s.AddSingleton<INotifyChannelProvider>(sp => NotifyProviderFactory.Create(c, sp.GetRequiredService<NotifyOptions>().Http(c)!, sp.GetRequiredService<IHttpClientFactory>()));
         }
         s.AddSingleton<NotificationDispatcher>();
         s.AddHostedService<NotificationWorker>();
         s.AddSingleton<MisDeliveryEngine>();
         s.AddHostedService<MisDeliveryWorker>();
         s.AddScoped<NotificationAdminService>();
+        s.AddScoped<NotifyTemplateService>();
+        s.AddScoped<MessengerLinkService>();
+        s.AddScoped<PortalLoginService>();
         return s;
     }
 }

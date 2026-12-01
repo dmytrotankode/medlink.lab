@@ -400,6 +400,7 @@ public sealed partial class ResultPipelineService
                   dilution, rawValue, outOfLinearity, autoDilution = autoFactor, reagentLot = result.ReagentLotNumber, acceptedAttempt = entry.AcceptAttemptId,
                   calculated = entry.IsCalculated, formula = result.CalcFormula, inputs = result.CalcInputsJson });
         await _db.SaveChangesAsync();
+        if (ResultFlags.IsCritical(result.Flag)) CriticalAlertSignal.Raise();
         if (!entry.IsCalculated) await RecalculateOrderAsync(order.Id, warnings);
         var row = await RowAsync(test.Id);
         row.Warnings = warnings.Distinct().ToList();
@@ -490,6 +491,7 @@ public sealed partial class ResultPipelineService
             _state.RecomputeCompletion(test.Order!);
             _audit.Log("VERIFY", "lab_test_result", result.Id, new { status = before }, new { test.Status, req.Comment, req.Override, lockoutOverride = locked });
             await _db.SaveChangesAsync();
+            if (ResultFlags.IsCritical(result.Flag)) CriticalAlertSignal.Raise();
         }
         catch
         {
@@ -715,6 +717,7 @@ public sealed partial class ResultPipelineService
         }
         _audit.Log("AUTOVERIFY_BATCH", "lab_order_test", null, null, new { verified = verified.Count, blocked = blocked.Count });
         await _db.SaveChangesAsync();
+        if (verified.Count > 0) CriticalAlertSignal.Raise();
         return new { verified = verified.Count, verifiedIds = verified, blocked };
     }
 }

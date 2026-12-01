@@ -8,6 +8,10 @@ public static class NotifyQueue
 {
     public static string PreferredChannel(OrdPatient? patient) => !string.IsNullOrWhiteSpace(patient?.Email) ? NotifyChannels.Email : NotifyChannels.Sms;
 
+    /// <summary>Месенджери, які пацієнт сам підключив у кабінеті (Telegram, Viber): туди йде копія сповіщення про результат.</summary>
+    public static Task<List<string>> MessengerChannelsAsync(LisDbContext db, string patientId) =>
+        db.PatientMessengerLinks.AsNoTracking().Where(l => l.PatientId == patientId && l.RevokedAt == null).Select(l => l.Channel).Distinct().ToListAsync();
+
     public static async Task<LabPatientNotification?> EnqueueAsync(LisDbContext db, string patientId, string? orderId, string channel, string templateCode, string link, string idempotencyKey, DateTime? now = null)
     {
         var t = now ?? DateTime.UtcNow;
@@ -50,6 +54,16 @@ public static class NotifyQueue
         var row = await EnqueueStaffAsync(db, NotifyRecipients.Clinic, null!, patientId, orderId, channel, templateCode, text, "", idempotencyKey, now);
         if (row != null) row.RecipientPayerId = payerId;
         return row;
+    }
+
+    /// <summary>Канали співробітника: e-mail і SMS з картки + месенджери, які він підключив (Telegram / Viber).</summary>
+    public static async Task<List<string>> StaffChannelsAsync(LisDbContext db, OrgEmployee? employee, CancellationToken ct = default)
+    {
+        if (employee == null) return new List<string>();
+        var list = StaffChannels(employee.Person);
+        var messengers = await db.EmployeeMessengerLinks.AsNoTracking().Where(l => l.EmployeeId == employee.Id && l.RevokedAt == null).Select(l => l.Channel).Distinct().ToListAsync(ct);
+        list.AddRange(messengers.Where(m => !list.Contains(m)).OrderBy(m => m));
+        return list;
     }
 
     public static List<string> StaffChannels(CmnPerson? person)
@@ -141,7 +155,7 @@ public sealed class NotificationDispatcher
             var row = await db.Notifications.FirstAsync(n => n.Id == id, ct);
             try
             {
-                await DeliverAsync(db, row, now, ct);
+                await DeliverAsync(scope.ServiceProvider, db, row, now, ct);
             }
             catch (OperationCanceledException) { row.Status = NotifyStatuses.Queued; }
             catch (Exception ex)
@@ -155,26 +169,64 @@ public sealed class NotificationDispatcher
         }, CancellationToken.None);
     }
 
-    private async Task DeliverAsync(LisDbContext db, LabPatientNotification row, DateTime now, CancellationToken ct)
+    /// <summary>PDF бланка для листа: остання збережена версія з архіву, інакше сформований підсумковий бланк. Лише для повністю опублікованих замовлень.</summary>
+    private async Task<IReadOnlyList<MailAttachment>?> ReportAttachmentAsync(IServiceProvider services, LisDbContext db, string orderId, CancellationToken ct)
+    {
+        try
+        {
+            var order = await db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == orderId && !o.IsAnonymous, ct);
+            if (order == null || !ResultPublicationService.IsPublished(order)) return null;
+            var archived = await db.ReportArchive.AsNoTracking().Where(a => a.OrderId == orderId && a.Pdf != null).OrderByDescending(a => a.VersionNo)
+                .Select(a => new { a.VersionNo, a.Pdf }).FirstOrDefaultAsync(ct);
+            var pdf = archived?.Pdf ?? await services.GetRequiredService<ReportService>().PdfAsync(orderId, null, "final");
+            if (pdf == null) return null;
+            var name = archived != null && archived.VersionNo > 1 ? $"results-{order.OrderNumber}-v{archived.VersionNo}.pdf" : $"results-{order.OrderNumber}.pdf";
+            return new[] { new MailAttachment(name, pdf, "application/pdf") };
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Report PDF for e-mail was not built (order {OrderId}); sending the link only", orderId);
+            return null;
+        }
+    }
+
+    private async Task DeliverAsync(IServiceProvider services, LisDbContext db, LabPatientNotification row, DateTime now, CancellationToken ct)
     {
         if (NotifyRecipients.IsStaff(row.RecipientType)) { await DeliverStaffAsync(db, row, now, ct); return; }
         var patient = await db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == row.PatientId, ct);
         if (patient == null) { Skip(row, NotifyReasons.PatientMissing); return; }
         if (!patient.SubscribedToNotifications) { Skip(row, NotifyReasons.NoConsent); return; }
         if (!_providers.TryGetValue(row.Channel, out var provider)) { Skip(row, NotifyReasons.Unsupported); return; }
-        var raw = row.Channel == NotifyChannels.Email ? patient.Email?.Trim() : patient.Phone;
-        var recipient = row.Channel == NotifyChannels.Email ? raw : (string.IsNullOrWhiteSpace(raw) ? null : NotifyMask.NormalizePhone(raw));
-        if (string.IsNullOrWhiteSpace(recipient)) { Skip(row, NotifyReasons.NoContact); return; }
+        string? recipient;
+        if (provider.RecipientKind == NotifyRecipientKind.MessengerLink)
+        {
+            recipient = await db.PatientMessengerLinks.AsNoTracking().Where(l => l.PatientId == patient.Id && l.Channel == row.Channel && l.RevokedAt == null)
+                .OrderByDescending(l => l.LinkedAt).Select(l => l.ExternalId).FirstOrDefaultAsync(ct);
+            if (string.IsNullOrWhiteSpace(recipient)) { Skip(row, NotifyReasons.NoMessengerLink); return; }
+        }
+        else
+        {
+            var raw = provider.RecipientKind == NotifyRecipientKind.Email ? patient.Email?.Trim() : patient.Phone;
+            recipient = provider.RecipientKind == NotifyRecipientKind.Email ? raw : (string.IsNullOrWhiteSpace(raw) ? null : NotifyMask.NormalizePhone(raw));
+        }
+        if (string.IsNullOrWhiteSpace(recipient) || recipient == "+") { Skip(row, NotifyReasons.NoContact); return; }
         row.RecipientMasked = NotifyMask.Recipient(row.Channel, recipient);
 
         var path = row.Payload;
         if (!path.StartsWith("http", StringComparison.OrdinalIgnoreCase) && Infrastructure.PortalAccess.PatientFromPortalPath(path) is { } portalPatient && !path.Contains(Infrastructure.PortalAccess.QueryParam + "="))
             path = Infrastructure.PortalAccess.WithToken(_config, path, portalPatient, now);
         var link = path.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? path : (_config["Lab:PublicBaseUrl"] ?? "").TrimEnd('/') + path;
-        var (subject, body) = row.TemplateCode == null
-            ? ("Повідомлення лабораторії", row.Payload)
-            : NotifyTemplates.Render(row.TemplateCode, row.Channel, link);
-        var result = await provider.SendAsync(new NotifyMessage(row.Id, row.Channel, recipient, subject, body), ct);
+        string subject, body;
+        IReadOnlyList<MailAttachment>? attachments = null;
+        if (row.TemplateCode == null) { subject = "Повідомлення лабораторії"; body = row.Payload; }
+        else
+        {
+            var tpl = await NotifyTemplateService.ResolveAsync(db, row.TemplateCode, row.Channel, ct);
+            subject = tpl.Subject ?? ""; body = NotifyTemplates.Fill(tpl.Body, link);
+            if (tpl.AttachReport && row.Channel == NotifyChannels.Email && row.OrderId != null)
+                attachments = await ReportAttachmentAsync(services, db, row.OrderId, ct);
+        }
+        var result = await provider.SendAsync(new NotifyMessage(row.Id, row.Channel, recipient, subject, body, attachments), ct);
         row.Attempts++;
         if (result.Ok)
         {
@@ -201,12 +253,29 @@ public sealed class NotificationDispatcher
             rawEmail = employee.Person?.Email; rawPhone = employee.Person?.Phone;
         }
         if (!_providers.TryGetValue(row.Channel, out var provider)) { Skip(row, NotifyReasons.Unsupported); return; }
-        var raw = row.Channel == NotifyChannels.Email ? rawEmail?.Trim() : rawPhone;
-        var recipient = row.Channel == NotifyChannels.Email ? raw : (string.IsNullOrWhiteSpace(raw) ? null : NotifyMask.NormalizePhone(raw));
+        string? recipient;
+        if (provider.RecipientKind == NotifyRecipientKind.MessengerLink)
+        {
+            if (row.RecipientEmployeeId == null) { Skip(row, NotifyReasons.Unsupported); return; }
+            recipient = await db.EmployeeMessengerLinks.AsNoTracking().Where(l => l.EmployeeId == row.RecipientEmployeeId && l.Channel == row.Channel && l.RevokedAt == null)
+                .OrderByDescending(l => l.LinkedAt).Select(l => l.ExternalId).FirstOrDefaultAsync(ct);
+            if (string.IsNullOrWhiteSpace(recipient)) { Skip(row, NotifyReasons.NoMessengerLink); return; }
+        }
+        else
+        {
+            var raw = row.Channel == NotifyChannels.Email ? rawEmail?.Trim() : rawPhone;
+            recipient = row.Channel == NotifyChannels.Email ? raw : (string.IsNullOrWhiteSpace(raw) ? null : NotifyMask.NormalizePhone(raw));
+        }
         if (string.IsNullOrWhiteSpace(recipient) || recipient == "+") { Skip(row, NotifyReasons.NoContact); return; }
         row.RecipientMasked = NotifyMask.Recipient(row.Channel, recipient);
         var link = row.Payload.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? row.Payload : (_config["Lab:PublicBaseUrl"] ?? "").TrimEnd('/') + row.Payload;
-        var (subject, body) = NotifyTemplates.RenderStaff(row.TemplateCode, row.Channel, row.MessageText ?? "Повідомлення лабораторії.", link);
+        var text = row.MessageText ?? "Повідомлення лабораторії.";
+        var tpl = NotifyTemplates.Default(row.TemplateCode, NotifyChannels.TemplateKind(row.Channel)) is { Staff: true }
+            ? await NotifyTemplateService.ResolveAsync(db, row.TemplateCode, row.Channel, ct)
+            : await NotifyTemplateService.ResolveAsync(db, NotifyTemplates.CriticalResult, row.Channel, ct);
+        var subject = tpl.Subject ?? "";
+        // клініці-направнику посилання не надсилається (немає доступу до ЛІС) — лише текст
+        var body = row.RecipientType == NotifyRecipients.Clinic ? text : NotifyTemplates.Fill(tpl.Body, link, text);
         var result = await provider.SendAsync(new NotifyMessage(row.Id, row.Channel, recipient, subject, body), ct);
         row.Attempts++;
         if (result.Ok)

@@ -151,6 +151,8 @@ public class LabOrder : TenantEntity
     public DateTime? SlaDueAt { get; set; }
     /// <summary>CITO КДЛ: момент, коли фоновий прохід зафіксував порушення SLA й повідомив завідувача (один раз на замовлення).</summary>
     public DateTime? SlaBreachedAt { get; set; }
+    /// <summary>CITO КДЛ: норматив хвилин, за яким встановлено SlaDueAt (довідник lab_cito_sla_rule).</summary>
+    public int? SlaMinutes { get; set; }
 
     [ForeignKey(nameof(PatientId))] public OrdPatient? Patient { get; set; }
     [ForeignKey(nameof(RequesterId))] public OrdRequester? Requester { get; set; }

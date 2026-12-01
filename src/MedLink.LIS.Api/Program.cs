@@ -137,6 +137,7 @@ builder.Services.AddScoped<CitoSlaService>();
 builder.Services.AddSingleton<MisJobsEngine>();
 builder.Services.AddHostedService<MisJobsWorker>(); // словник інтервенцій за розкладом, автопереназначення офлайн, розклади призначень МІС
 builder.Services.AddScoped<CriticalAlertService>();
+builder.Services.AddScoped<CriticalAckService>();
 builder.Services.AddScoped<QualityRegistryService>();
 builder.Services.AddScoped<PatientMergeService>();
 builder.Services.AddScoped<ResultPipelineService>();
@@ -248,6 +249,7 @@ builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddScoped<MisCatalogSeeder>();
 builder.Services.AddScoped<BiochemCatalogSeeder>();
 builder.Services.AddScoped<PathologyDemoSeeder>();
+builder.Services.AddScoped<PostAnalyticsDemoSeeder>();
 builder.Services.AddSingleton<AnalyzerMessageParserFallback>();
 builder.Services.AddSingleton<IAnalyzerMessageParser, CoreAnalyzerMessageParser>();
 builder.Services.AddSingleton<RetentionCleanupService>();
@@ -373,7 +375,7 @@ static void ConfigureCors(IServiceCollection services, IConfiguration cfg)
         if (allowAnyMethod) b.AllowAnyMethod();
         if (allowAnyHeader) b.AllowAnyHeader();
         if (allowCredentials) b.AllowCredentials();
-        b.WithExposedHeaders(AuthenticationExtensions.IdentityChallengeHeader, "Content-Disposition", "X-MedLink-Pdf-Fallback");
+        b.WithExposedHeaders(AuthenticationExtensions.IdentityChallengeHeader, "Content-Disposition");
     }));
 }
 

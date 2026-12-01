@@ -16,4 +16,18 @@ public sealed class CitoSlaController : LisControllerBase
     [HttpGet("cito/sla")]
     [OperationRight(nameof(ApplicationOperations.OrdersRead))]
     public async Task<IActionResult> Live() => Ok(await _svc.LiveAsync());
+
+    /// <summary>Довідник нормативів CITO (хв): DEFAULT, DEPARTMENT (відділення-замовник), CATEGORY (група досліджень).</summary>
+    [HttpGet("cito/sla-rules")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
+    public async Task<IActionResult> Rules() => Ok(await _svc.RulesAsync());
+
+    [HttpPut("cito/sla-rules")]
+    [OperationRight(nameof(ApplicationOperations.LabSettingsUpdate))]
+    public async Task<IActionResult> SaveRules([FromBody] List<CitoSlaRuleRequest> items) => Ok(await _svc.SaveRulesAsync(items));
+
+    /// <summary>Журнал прострочень CITO за період: норматив, строк, видача, запізнення, момент повідомлення завідувача.</summary>
+    [HttpGet("cito/sla-breaches")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
+    public async Task<IActionResult> Breaches([FromQuery] DateTime? from, [FromQuery] DateTime? to) => Ok(await _svc.BreachesAsync(from, to));
 }

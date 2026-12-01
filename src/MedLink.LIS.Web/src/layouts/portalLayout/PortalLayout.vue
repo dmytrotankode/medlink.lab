@@ -16,15 +16,15 @@
         <q-btn v-if="patientId" flat dense round icon="notifications" :to="{ name: 'portal-notifications', params: { patientId } }">
           <q-tooltip>{{ $tr('Сповіщення') }}</q-tooltip>
         </q-btn>
-        <q-btn v-if="!byAccessCode" flat dense no-caps icon="swap_horiz" :label="$tr('Інший пацієнт')" class="gt-xs" :to="{ name: 'portal-home' }" />
-        <q-btn v-if="!byAccessCode" flat dense round icon="science" :to="{ name: 'lab-dashboard' }"><q-tooltip>{{ $tr('До робочого місця лабораторії') }}</q-tooltip></q-btn>
+        <q-btn v-if="byAccessCode" flat dense no-caps icon="logout" :label="$t('Portal.Login.Logout')" data-testid="portalLogout" @click="logoutPatient" />
+        <q-btn v-else-if="showPageContent" flat dense round icon="science" :to="{ name: 'lab-dashboard' }"><q-tooltip>{{ $tr('До робочого місця лабораторії') }}</q-tooltip></q-btn>
       </q-toolbar>
     </q-header>
 
     <q-page-container>
       <q-page class="q-pa-md portal-page">
         <api-error-banner v-if="apiOffline" offline-only @retry="retry" />
-        <router-view v-if="byAccessCode || showPageContent" :key="$route.fullPath" />
+        <router-view v-if="isLogin || byAccessCode || showPageContent" :key="$route.fullPath" />
         <div v-else class="text-center q-pa-xl" data-testid="authInProgress">
           <q-spinner-dots color="primary" size="3em" />
           <div class="text-subtitle2 text-uppercase q-mt-sm">{{ $tr('Триває процес авторизації') }}</div>
@@ -40,7 +40,7 @@
 
 <script>
 import authLayoutMixin from '../../mixins/authLayoutMixin';
-import { rememberPortalAccess, portalAccessToken } from '../../services/portalAccess';
+import { rememberPortalAccess, portalAccessToken, forgetPortalAccess } from '../../services/portalAccess';
 
 export default {
   name: 'PortalLayout',
@@ -49,14 +49,19 @@ export default {
     const patientId = this.$route.params.patientId || null;
     const token = this.$route.query.access;
     if (patientId && token) rememberPortalAccess(patientId, token);
-    return { byAccessCode: !!(patientId && portalAccessToken(patientId)) };
+    return { byAccessCode: !!(patientId && portalAccessToken(patientId)), staffAuthStarted: false };
   },
   computed: {
     patientId () { return this.$route.params.patientId || null; },
+    isLogin () { return this.$route.name === 'portal-home'; },
     apiOffline () { return this.$store.state.laboratory.apiOffline; },
     labName () { return this.$store.getters['context/labName']; }
   },
   watch: {
+    patientId (id) {
+      this.byAccessCode = !!(id && portalAccessToken(id));
+      if (!this.byAccessCode && !this.isLogin) this.startStaffAuth();
+    },
     '$route.query.access': {
       immediate: true,
       handler (token) {
@@ -70,16 +75,23 @@ export default {
     }
   },
   created () {
-    if (this.byAccessCode) return;
-    this.onAuthCreated().then(userInfo => {
-      if (userInfo) this.$store.dispatch('context/loadMe').catch(() => {});
-    });
-  },
-  mounted () {
-    if (this.byAccessCode) return;
-    this.onAuthMounted();
+    if (this.byAccessCode || this.isLogin) return;
+    this.startStaffAuth();
   },
   methods: {
+    startStaffAuth () {
+      if (this.staffAuthStarted) return;
+      this.staffAuthStarted = true;
+      this.onAuthCreated().then(userInfo => {
+        if (userInfo) this.$store.dispatch('context/loadMe').catch(() => {});
+      });
+      this.$nextTick(() => this.onAuthMounted());
+    },
+    logoutPatient () {
+      forgetPortalAccess();
+      this.byAccessCode = false;
+      this.$router.push({ name: 'portal-home' }).catch(() => null);
+    },
     retry () { this.$router.go(0); }
   }
 };
