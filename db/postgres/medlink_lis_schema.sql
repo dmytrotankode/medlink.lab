@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-11-29. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-12-01. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -992,6 +992,7 @@ CREATE TABLE IF NOT EXISTS lab_cash_shift (
     closing_cash_actual numeric(18,2),
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
+    fiscal_shift_ref varchar(64),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     note varchar(512),
@@ -2122,6 +2123,7 @@ CREATE TABLE IF NOT EXISTS lab_fiscal_receipt (
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
     error_text varchar(512),
+    external_ref varchar(64),
     fiscal_at timestamp without time zone,
     fiscal_number varchar(64),
     kind varchar(8) NOT NULL,
@@ -3954,6 +3956,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_payer_tenant_id_code ON lab_payer (tena
 CREATE TABLE IF NOT EXISTS lab_payment (
     id uuid NOT NULL,
     amount numeric(18,2) NOT NULL,
+    card_mask varchar(24),
+    cash_received numeric(18,2),
     cashier_id uuid,
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
@@ -3969,6 +3973,8 @@ CREATE TABLE IF NOT EXISTS lab_payment (
     register_id uuid,
     shift_id uuid,
     tenant_id uuid NOT NULL,
+    terminal_auth_code varchar(16),
+    terminal_rrn varchar(32),
     CONSTRAINT pk_lab_payment PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_payment_order_id ON lab_payment (order_id);

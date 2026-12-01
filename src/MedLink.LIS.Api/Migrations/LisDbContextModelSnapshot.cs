@@ -5221,6 +5221,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("created_on");
 
+                    b.Property<string>("FiscalShiftRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fiscal_shift_ref");
+
                     b.Property<string>("ModifiedBy")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -9778,6 +9783,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
                         .HasColumnName("error_text");
+
+                    b.Property<string>("ExternalRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("external_ref");
 
                     b.Property<DateTime?>("FiscalAt")
                         .HasColumnType("timestamp without time zone")
@@ -17408,6 +17418,15 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("NUMERIC(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<string>("CardMask")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("card_mask");
+
+                    b.Property<decimal?>("CashReceived")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("cash_received");
+
                     b.Property<string>("CashierId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -17482,6 +17501,16 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<string>("TerminalAuthCode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("terminal_auth_code");
+
+                    b.Property<string>("TerminalRrn")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("terminal_rrn");
 
                     b.HasKey("Id")
                         .HasName("pk_lab_payment");

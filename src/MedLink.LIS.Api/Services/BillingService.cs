@@ -39,6 +39,14 @@ public sealed class PaymentRequest
     public string Method { get; set; } = "CASH";
     public string? Note { get; set; }
     public string? RegisterId { get; set; }
+    /// <summary>Повернення (method=REFUND) через касу: CASH (типово) або CARD — на картку.</summary>
+    public string? RefundMethod { get; set; }
+    /// <summary>Картка: код авторизації з чека термінала (обов'язковий при оплаті через касу), RRN, маска картки.</summary>
+    public string? TerminalAuthCode { get; set; }
+    public string? TerminalRrn { get; set; }
+    public string? CardMask { get; set; }
+    /// <summary>Готівка: отримано від пацієнта (для решти); не менше суми оплати.</summary>
+    public decimal? CashReceived { get; set; }
 }
 
 public sealed class PatientInsuranceRequest
@@ -256,14 +264,30 @@ public sealed partial class BillingService
         var signed = method == "REFUND" ? -req.Amount : req.Amount;
         if (signed > 0 && order.PaidAmount + signed > order.PatientAmount) throw new ConflictException($"Сума перевищує борг пацієнта ({order.PatientAmount - order.PaidAmount:0.00} грн)");
         if (signed < 0 && -signed > order.PaidAmount) throw new ConflictException("Сума повернення перевищує сплачене");
+        if (req.CashReceived != null && (method != "CASH" || req.CashReceived < req.Amount)) throw ValidationException.Field("cashReceived", "Отримана готівка має бути не меншою за суму оплати");
+        var auth = Clean(req.TerminalAuthCode, 16, "terminalAuthCode", "Код авторизації — до 16 символів");
+        var rrn = Clean(req.TerminalRrn, 32, "terminalRrn", "RRN — до 32 символів");
+        var mask = Clean(req.CardMask, 24, "cardMask", "Маска картки — до 24 символів");
+        if (mask != null && !System.Text.RegularExpressions.Regex.IsMatch(mask, @"^[0-9*\s]+$")) throw ValidationException.Field("cardMask", "Маска картки: цифри та «*», наприклад **** 1234");
         var now = DateTime.UtcNow;
-        var p = new LabPayment { OrderId = order.Id, Amount = signed, Method = method, PaidAt = now, CashierId = _current.EmployeeId, Note = req.Note, ReceiptNumber = await NumberAsync("Q", now) };
+        var p = new LabPayment
+        {
+            OrderId = order.Id, Amount = signed, Method = method, PaidAt = now, CashierId = _current.EmployeeId, Note = req.Note, ReceiptNumber = await NumberAsync("Q", now),
+            TerminalAuthCode = auth, TerminalRrn = rrn, CardMask = mask, CashReceived = req.CashReceived
+        };
         _db.Payments.Add(p);
         decorate?.Invoke(p);
         order.PaidAmount += signed;
         _audit.Log("PAYMENT", "lab_payment", p.Id, null, new { order.OrderNumber, p.Amount, p.Method, p.ReceiptNumber });
         await _db.SaveChangesAsync();
         return await BillingAsync(orderId);
+    }
+
+    private static string? Clean(string? v, int max, string field, string message)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return null;
+        var s = v.Trim();
+        return s.Length > max ? throw ValidationException.Field(field, message) : s;
     }
 
     /// <summary>Рахунок платнику за замовленням (страхова/підприємство/клініка; для НСЗУ — реєстр, сума може бути 0).</summary>
@@ -329,7 +353,7 @@ public sealed partial class BillingService
             discount = discounts.Where(d => d.IsActive).Select(d => new { d.Id, d.Kind, kindName = DiscountKinds.Label(d.Kind), d.Code, d.Name, d.Percent, d.FixedAmount, d.Amount, d.Reason, d.DocumentNumber, d.GrantedAt }).FirstOrDefault(),
             discountHistory = discounts.Select(d => new { d.Kind, d.Code, d.Name, d.Amount, d.Reason, d.IsActive, d.GrantedAt }),
             charges = order.Charges.OrderBy(c => c.Code).Select(c => new { c.Id, c.Code, c.Name, c.Amount, c.PayerAmount, c.PatientAmount, payerName = c.Payer?.Name, c.PayerKind, c.IsNotCovered, c.IsPatientChoice, isPackage = c.PackageId != null }),
-            payments = payments.Select(p => new { p.Id, p.Amount, p.Method, p.ReceiptNumber, p.PaidAt }),
+            payments = payments.Select(p => new { p.Id, p.Amount, p.Method, p.ReceiptNumber, p.PaidAt, p.TerminalAuthCode, p.TerminalRrn, p.CardMask, p.CashReceived, change = p.CashReceived == null ? (decimal?)null : p.CashReceived - p.Amount }),
             invoices = invoices.Select(i => new { i.Id, i.Number, i.Amount, i.Status, i.IssuedAt })
         };
     }

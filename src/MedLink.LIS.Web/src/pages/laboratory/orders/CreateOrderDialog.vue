@@ -42,6 +42,32 @@
             <div class="col-12 col-md-4 text-right">
               <q-btn data-guide-id="orders-cr-np-back" flat color="grey-8" :label="$tr('Назад до пошуку')" icon="arrow_back" @click="newPatientMode = false" />
             </div>
+            <div v-if="patientDups.length" class="col-12" data-testid="patientDuplicateWarning">
+              <q-banner dense rounded class="bg-orange-1 text-grey-9">
+                <template v-slot:avatar><q-icon name="person_search" color="orange-9" /></template>
+                {{ $tr('Схожі картки вже є в реєстрі') }}
+                <q-list dense class="q-mt-xs">
+                  <q-item v-for="d in patientDups" :key="d.patientId" dense class="q-px-none">
+                    <q-item-section>
+                      <q-item-label>{{ d.name }} · {{ d.birthday ? _f('date')(d.birthday) : '—' }}<span v-if="d.phone"> · {{ d.phone }}</span></q-item-label>
+                      <q-item-label caption>{{ (d.reasons || []).join(', ') }}</q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                      <q-btn dense flat no-caps color="primary" icon="how_to_reg" :label="$tr('Обрати цю картку')" :data-testid="`useExistingPatient-${d.patientId}`" @click="useExistingPatient(d.patientId)" />
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-banner>
+            </div>
+          </div>
+          <div v-if="orderDups.length" data-testid="orderDuplicateWarning">
+            <q-banner dense rounded class="bg-orange-1 text-grey-9">
+              <template v-slot:avatar><q-icon name="content_copy" color="orange-9" /></template>
+              <div v-for="d in orderDups" :key="`${d.orderId}-${d.testCode}`">
+                {{ d.message || $tr('{0} уже призначено в замовленні {1}', [d.testName || d.testCode, d.orderNumber]) }}
+                <router-link :to="{ name: 'lab-order-card', params: { id: d.orderId } }" target="_blank" class="q-ml-xs">{{ $tr('Відкрити') }}</router-link>
+              </div>
+            </q-banner>
           </div>
 
           <!-- Направлення -->
@@ -274,7 +300,13 @@ export default {
       planLoading: false,
       planError: '',
       planTimer: null,
-      planSeq: 0
+      planSeq: 0,
+      patientDups: [],
+      patientDupTimer: null,
+      patientDupSeq: 0,
+      orderDups: [],
+      orderDupTimer: null,
+      orderDupSeq: 0
     };
   },
   computed: {
@@ -335,10 +367,12 @@ export default {
     }
   },
   watch: {
-    'form.profileIds' () { this.schedulePlan(); },
-    'form.testIds' () { this.schedulePlan(); },
+    'form.profileIds' () { this.schedulePlan(); this.scheduleOrderDupCheck(); },
+    'form.testIds' () { this.schedulePlan(); this.scheduleOrderDupCheck(); },
     payerId () { this.scheduleQuote(); },
-    patient (p) { this.loadPolicies(p); this.scheduleQuote(); },
+    patient (p) { this.loadPolicies(p); this.scheduleQuote(); this.scheduleOrderDupCheck(); },
+    newPatientMode () { this.patientDups = []; this.scheduleOrderDupCheck(); },
+    newPatient: { deep: true, handler () { this.schedulePatientDupCheck(); } },
     value: {
       // immediate: діалог може бути відкритий одразу при завантаженні сторінки (?create=1)
       immediate: true,
@@ -356,6 +390,41 @@ export default {
       clearTimeout(this.planTimer);
       this.planTimer = setTimeout(this.loadPlan, 300);
       this.scheduleQuote();
+    },
+    schedulePatientDupCheck () {
+      clearTimeout(this.patientDupTimer);
+      this.patientDupTimer = setTimeout(this.checkPatientDups, 500);
+    },
+    async checkPatientDups () {
+      const np = this.newPatient;
+      const phone = (np.phone || '').replace(/\D/g, '');
+      const enough = this.newPatientMode && (((np.lastName || '').trim().length >= 2 && (np.firstName || np.birthDate)) || (np.taxId || '').length === 10 || phone.length >= 9);
+      const seq = ++this.patientDupSeq;
+      if (!enough) { this.patientDups = []; return; }
+      try {
+        const res = await this.$api.patientDuplicates({ lastName: np.lastName, firstName: np.firstName, birthday: np.birthDate || null, phone: phone || null, ipn: np.taxId || null });
+        if (seq === this.patientDupSeq && this.newPatientMode) this.patientDups = ((res && res.items) || []).slice(0, 5);
+      } catch (e) { if (seq === this.patientDupSeq) this.patientDups = []; }
+    },
+    async useExistingPatient (id) {
+      try {
+        const p = await this.$api.getPatient(id);
+        this.patient = { ...p, display: p.fullName || [p.lastName, p.firstName, p.secondName].filter(Boolean).join(' ') };
+        this.newPatientMode = false;
+        this.patientDups = [];
+      } catch (e) { this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Не вдалося відкрити картку пацієнта') }); }
+    },
+    scheduleOrderDupCheck () {
+      clearTimeout(this.orderDupTimer);
+      this.orderDupTimer = setTimeout(this.checkOrderDups, 400);
+    },
+    async checkOrderDups () {
+      const seq = ++this.orderDupSeq;
+      if (this.newPatientMode || !this.patient || !this.patient.id || (!this.form.profileIds.length && !this.form.testIds.length)) { this.orderDups = []; return; }
+      try {
+        const res = await this.$api.orderDuplicateCheck({ patientId: this.patient.id, profileIds: this.form.profileIds, testIds: this.form.testIds });
+        if (seq === this.orderDupSeq) this.orderDups = Array.isArray(res) ? res : [];
+      } catch (e) { if (seq === this.orderDupSeq) this.orderDups = []; }
     },
     scheduleQuote () {
       clearTimeout(this.quoteTimer);
@@ -436,6 +505,7 @@ export default {
       this.form = emptyForm();
       this.submitError = '';
       this.newPatient = { lastName: '', firstName: '', middleName: '', birthDate: '', gender: null, phone: '', taxId: '', email: '' };
+      this.patientDups = []; this.orderDups = [];
     },
     startNewPatient (query) {
       this.newPatientMode = true;

@@ -115,7 +115,7 @@ public class FinanceCashApiTests
             await Problem(await admin.PutAsJsonAsync($"{Base}/cash/registers/{registerId}", new { code, name = "Каса прийому", fiscalMode = "PRRO", fiscalNumber = "4000123456", isActive = false }), HttpStatusCode.Conflict);
 
             await Json(await reg.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { amount = 50, method = "CASH", registerId }));
-            await Json(await reg.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { amount = 20, method = "CARD", registerId = code }));
+            await Json(await reg.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { amount = 20, method = "CARD", registerId = code, terminalAuthCode = "A1B2C3" }));
             var receipts = (await Json(await reg.GetAsync($"{Base}/cash/fiscal-receipts?shiftId={shiftId}"))).AsArray();
             Assert.Equal(2, receipts.Count);
             Assert.All(receipts, r => Assert.Equal("PENDING", S(r!["status"])));
@@ -169,7 +169,7 @@ public class FinanceCashApiTests
 
             var plain = await Json(await admin.PostAsJsonAsync($"{Base}/cash/registers", new { code = "N" + Uniq(), name = "Безготівкова", fiscalMode = "NONE" }));
             var plainShift = await Json(await reg.PostAsJsonAsync($"{Base}/cash/registers/{S(plain["id"])}/shifts", new { openingCash = 0 }));
-            await Json(await reg.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { amount = 5, method = "CARD", registerId = S(plain["id"]) }));
+            await Json(await reg.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { amount = 5, method = "CARD", registerId = S(plain["id"]), terminalAuthCode = "778899" }));
             var notRequired = (await Json(await reg.GetAsync($"{Base}/cash/fiscal-receipts?shiftId={S(plainShift["id"])}"))).AsArray().Single()!;
             Assert.Equal("NOT_REQUIRED", S(notRequired["status"]));
             await Problem(await reg.PostAsJsonAsync($"{Base}/cash/fiscal-receipts/{S(notRequired["id"])}/confirm", new { fiscalNumber = "9" }), HttpStatusCode.Conflict);

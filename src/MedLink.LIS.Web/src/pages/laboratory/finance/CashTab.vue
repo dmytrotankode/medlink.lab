@@ -29,6 +29,7 @@
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
             <q-btn data-guide-id="finance-cash-shift-receipts" flat dense round size="sm" icon="receipt" color="primary" :aria-label="$tr('Фіскальні чеки зміни')" @click="showReceipts(props.row)"><q-tooltip>{{ $tr('Фіскальні чеки зміни') }}</q-tooltip></q-btn>
+            <q-btn flat dense round size="sm" icon="list_alt" color="primary" :aria-label="$tr('Звіт зміни')" :data-testid="`shiftReport-${props.row.number}`" @click="showReport(props.row)"><q-tooltip>{{ props.row.status === 'OPEN' ? $tr('X-звіт') : $tr('Звіт зміни') }}</q-tooltip></q-btn>
             <q-btn data-guide-id="finance-cash-zreport" v-if="props.row.status === 'CLOSED'" flat dense round size="sm" icon="summarize" color="primary" :aria-label="$tr('Z-звіт')" @click="showZ(props.row)"><q-tooltip>{{ $tr('Z-звіт') }}</q-tooltip></q-btn>
           </q-td>
         </template>
@@ -39,7 +40,6 @@
         <div class="section-title col">{{ $tr('Фіскальні чеки РРО/ПРРО{0}', [receiptShift ? (' ' + $tr('· зміна {0}', [receiptShift.number])) : '']) }}</div>
         <q-select data-guide-id="finance-cash-receipt-f-status" v-model="receiptStatus" :options="receiptStatusOptions" emit-value map-options clearable dense outlined :label="$tr('Стан')" style="min-width: 220px" @input="loadReceipts" />
       </div>
-      <div class="q-px-sm text-caption text-grey-7">{{ $tr('Чек пробивається на пристрої РРО/ПРРО; тут вносять його фіскальний номер. Живих викликів фіскальних сервісів немає — адаптер підключається окремо.') }}</div>
       <q-table data-guide-id="finance-cash-receipts" :data="receipts" :columns="receiptColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 10 }" :no-data-label="$tr('Чеків немає')" data-testid="receiptTable">
         <template v-slot:body-cell-status="props"><q-td :props="props"><q-chip dense square :color="receiptColor(props.row.status)">{{ receiptLabel(props.row.status) }}</q-chip><span v-if="props.row.errorText" class="text-negative text-caption"> {{ props.row.errorText }}</span></q-td></template>
         <template v-slot:body-cell-actions="props">
@@ -121,6 +121,22 @@
       </q-card>
     </q-dialog>
 
+    <q-dialog v-model="reportOpen">
+      <q-card style="width: 860px; max-width: 96vw" data-testid="shiftReport">
+        <q-card-section class="row items-center">
+          <div class="text-h6 col">{{ report.kind === 'X' ? $tr('X-звіт · зміна {0}', [report.number]) : $tr('Звіт зміни {0} · Z № {1}', [report.number, report.zReportNumber]) }}</div>
+          <q-btn flat dense round icon="print" color="primary" :aria-label="$tr('Друк')" @click="printReport" />
+        </q-card-section>
+        <q-card-section class="q-pt-none">
+          <div class="row q-col-gutter-sm q-mb-sm">
+            <div v-for="t in reportTotals" :key="t[0]" class="col-6 col-md-3"><div class="text-caption text-grey-7">{{ t[0] }}</div><div class="text-subtitle1 text-weight-medium">{{ t[1] }}</div></div>
+          </div>
+          <q-table :data="report.operations || []" :columns="reportColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 0 }" hide-pagination :no-data-label="$tr('Операцій немає')" />
+        </q-card-section>
+        <q-card-actions align="right"><q-btn flat :label="$tr('Закрити')" v-close-popup /></q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <q-dialog v-model="textDlg">
       <q-card style="min-width: 400px">
         <q-card-section class="text-h6">{{ textTitle }}</q-card-section>
@@ -136,9 +152,11 @@ import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { getOperationAccessLevel } from '../../../services/securityService';
 import { formatDateTime } from '../../../utils/format';
+import { escapeHtml } from '../../../services/printAgentService';
 
 const MODES = { NONE: _tr('Без фіскалізації'), RRO: _tr('РРО'), PRRO: _tr('ПРРО') };
 const RECEIPT_STATUS = { NOT_REQUIRED: _tr('Не потрібен'), PENDING: _tr('Очікує фіскалізації'), FISCALIZED: _tr('Фіскалізовано'), FAILED: _tr('Помилка') };
+const METHODS = { CASH: _tr('Готівка'), CARD: _tr('Картка'), TRANSFER: _tr('Переказ'), REFUND: _tr('Повернення') };
 const money = v => (v === null || v === undefined ? '—' : Number(v).toFixed(2));
 
 export default {
@@ -154,6 +172,17 @@ export default {
       openShiftDlg: false, shiftRegister: null, openingCash: 0,
       closeDlg: false, closing: null, actualCash: '', force: false,
       zOpen: false, z: {},
+      reportOpen: false, report: {},
+      reportColumns: [
+        { name: 'receipt', label: _tr('Квитанція'), field: 'receiptNumber', align: 'left' },
+        { name: 'paidAt', label: _tr('Час'), field: r => formatDateTime(r.paidAt), align: 'left' },
+        { name: 'order', label: _tr('Замовлення'), field: r => r.orderNumber || '—', align: 'left' },
+        { name: 'patient', label: _tr('Пацієнт'), field: r => r.patientName || '—', align: 'left' },
+        { name: 'method', label: _tr('Спосіб'), field: r => [METHODS[r.method] || r.method, r.cardMask, r.terminalAuthCode].filter(Boolean).join(' · '), align: 'left' },
+        { name: 'amount', label: _tr('Сума, грн'), field: r => money(r.amount), align: 'right' },
+        { name: 'fiscal', label: _tr('Фіскальний №'), field: r => r.fiscalNumber || RECEIPT_STATUS[r.fiscalStatus] || '—', align: 'left' },
+        { name: 'cashier', label: _tr('Касир'), field: r => r.cashierName || '—', align: 'left' }
+      ],
       textDlg: false, textTitle: '', textLabel: '', textValue: '', textAction: null,
       exp: { from: today, to: today },
       regColumns: [
@@ -201,7 +230,14 @@ export default {
     rights () { return this.$store.state.context.rights; },
     canEditRegister () { return getOperationAccessLevel(this.rights, 'CashRegisterEdit') > 0; },
     canCancelExport () { return getOperationAccessLevel(this.rights, 'FinanceExportCancel') > 0; },
-    adapterOptions () { return this.adapters.map(a => ({ value: a.code, label: a.caption })); },
+    adapterOptions () { return this.adapters.map(a => ({ value: a.code, label: a.configured === false ? _tr('{0} — не налаштовано', [a.caption]) : a.caption, disable: a.configured === false })); },
+    reportTotals () {
+      const r = this.report;
+      return [
+        [_tr('Готівка'), money(r.salesCash)], [_tr('Картка'), money(r.salesCard)], [_tr('Переказ'), money(r.salesTransfer)], [_tr('Повернення'), money(r.refundsTotal)],
+        [_tr('Знижки'), money(r.discountsTotal)], [_tr('Чистий оборот'), money(r.netTotal)], [_tr('Очікувана готівка'), money(r.expectedCash)], [_tr('Без фіскального №'), r.unfiscalized]
+      ];
+    },
     zRows () {
       const z = this.z;
       return [
@@ -254,6 +290,21 @@ export default {
       } catch (e) { this.notifyError(e); }
     },
     async showZ (shift) { const z = await this.callApi(() => this.$api.cashZReport(shift.id), { loading: false }); if (z) { this.z = z; this.zOpen = true; } },
+    async showReport (shift) { const r = await this.callApi(() => this.$api.cashShiftReport(shift.id), { loading: false }); if (r) { this.report = r; this.reportOpen = true; } },
+    printReport () {
+      const r = this.report;
+      const w = window.open('', '_blank', 'width=900,height=900');
+      if (!w) return;
+      const rows = (r.operations || []).map(o => `<tr>${this.reportColumns.map(c => `<td>${escapeHtml(typeof c.field === 'function' ? c.field(o) : o[c.field])}</td>`).join('')}</tr>`).join('');
+      const totals = this.reportTotals.map(t => `<td><small>${escapeHtml(t[0])}</small><br><b>${escapeHtml(t[1])}</b></td>`).join('');
+      const title = r.kind === 'X' ? _tr('X-звіт · зміна {0}', [r.number]) : _tr('Звіт зміни {0} · Z № {1}', [r.number, r.zReportNumber]);
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:12mm}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #999;padding:4px;text-align:left}</style></head><body>
+        <h3>${escapeHtml(title)}</h3><div>${escapeHtml(r.registerName)} · ${escapeHtml(formatDateTime(r.openedAt))}${r.closedAt ? ' – ' + escapeHtml(formatDateTime(r.closedAt)) : ''}</div>
+        <table><tr>${totals}</tr></table>
+        <table><tr>${this.reportColumns.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}</tr>${rows}</table>
+        <script>window.onload=function(){window.print();}<\/script></body></html>`);
+      w.document.close();
+    },
     ask (title, label, action) { this.textTitle = title; this.textLabel = label; this.textValue = ''; this.textAction = action; this.textDlg = true; },
     askNumber (row) { this.ask(_tr('Фіскальний номер чека'), _tr('Фіскальний номер з пристрою *'), async v => { await this.$api.confirmFiscalReceipt(row.id, v); }); },
     askFail (row) { this.ask(_tr('Помилка фіскалізації'), _tr('Причина *'), async v => { await this.$api.failFiscalReceipt(row.id, v); }); },

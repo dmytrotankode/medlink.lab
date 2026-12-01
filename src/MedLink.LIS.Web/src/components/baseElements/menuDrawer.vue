@@ -89,6 +89,7 @@ export default {
           items: [
             { name: 'dashboard', label: _tr('Дашборд'), icon: 'fas fa-tachometer-alt', to: { name: 'lab-dashboard' } },
             { name: 'orders', label: _tr('Реєстрація направлень'), icon: 'fas fa-file-medical', to: { name: 'lab-orders' }, badgeKey: 'cito' },
+            { name: 'patients', label: _tr('Пацієнти'), icon: 'fas fa-address-card', to: { name: 'lab-patients' } },
             { name: 'referrals', label: _tr('Журнал направлень'), icon: 'fas fa-clipboard-list', to: { name: 'lab-referrals' } },
             { name: 'refs', label: _tr('Вхідні направлення'), icon: 'fas fa-inbox', to: { name: 'lab-incoming-referrals' }, badgeKey: 'distribution' },
             { name: 'work', label: _tr('Робота за направленнями'), icon: 'fas fa-tasks', to: { name: 'lab-work' } },

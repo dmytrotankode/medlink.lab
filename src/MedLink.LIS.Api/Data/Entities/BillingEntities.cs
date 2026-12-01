@@ -205,6 +205,12 @@ public class LabPayment : TenantEntity
     [MaxLength(64)] public string? ShiftId { get; set; }
     [MaxLength(64)] public string? RegisterId { get; set; }
     [MaxLength(64)] public string? ExportBatchId { get; set; }
+    /// <summary>Оплата карткою: код авторизації і RRN з чека POS-термінала, маска картки (останні 4 цифри).</summary>
+    [MaxLength(16)] public string? TerminalAuthCode { get; set; }
+    [MaxLength(32)] public string? TerminalRrn { get; set; }
+    [MaxLength(24)] public string? CardMask { get; set; }
+    /// <summary>Готівка: отримано від пацієнта (решта = отримано − сума).</summary>
+    public decimal? CashReceived { get; set; }
 
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }
 }

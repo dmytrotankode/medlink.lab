@@ -51,6 +51,10 @@ public sealed class CashController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.CashRead))]
     public IActionResult Adapters() => Ok(_svc.Adapters());
 
+    [HttpGet("cash/payment-terminal")]
+    [OperationRight(nameof(ApplicationOperations.PaymentAdd))]
+    public IActionResult PaymentTerminal() => Ok(_svc.PaymentTerminal());
+
     [HttpGet("cash/registers")]
     [OperationRight(nameof(ApplicationOperations.CashRead))]
     public async Task<IActionResult> Registers([FromQuery] bool includeInactive = false) => Ok(await _svc.RegistersAsync(includeInactive));
@@ -82,6 +86,11 @@ public sealed class CashController : LisControllerBase
     [HttpGet("cash/shifts/{id}/z-report")]
     [OperationRight(nameof(ApplicationOperations.CashRead))]
     public async Task<IActionResult> ZReport(string id) => Ok(await _svc.ZReportAsync(id));
+
+    /// <summary>Звіт зміни: X-звіт (відкрита) або Z (закрита) з переліком операцій.</summary>
+    [HttpGet("cash/shifts/{id}/report")]
+    [OperationRight(nameof(ApplicationOperations.CashRead))]
+    public async Task<IActionResult> ShiftReport(string id) => Ok(await _svc.ShiftReportAsync(id));
 
     [HttpGet("cash/fiscal-receipts")]
     [OperationRight(nameof(ApplicationOperations.CashRead))]

@@ -116,6 +116,8 @@ public class LabCashShift : TenantEntity
     public decimal? ClosingCashActual { get; set; }
     public int? ZReportNumber { get; set; }
     public string? ZReportJson { get; set; }
+    /// <summary>Ідентифікатор зміни у зовнішньому ПРРО (з відкриття зміни), передається під час закриття.</summary>
+    [MaxLength(64)] public string? FiscalShiftRef { get; set; }
     [MaxLength(512)] public string? Note { get; set; }
 
     [ForeignKey(nameof(RegisterId))] public LabCashRegister? Register { get; set; }
@@ -136,6 +138,8 @@ public class LabFiscalReceipt : TenantEntity
     [MaxLength(32)] public string AdapterCode { get; set; } = "MANUAL";
     [MaxLength(512)] public string? ErrorText { get; set; }
     public string? RequestJson { get; set; }
+    /// <summary>Ідентифікатор чека у зовнішньому ПРРО: повторна спроба лише дочитує стан, а не надсилає чек удруге.</summary>
+    [MaxLength(64)] public string? ExternalRef { get; set; }
 
     [ForeignKey(nameof(PaymentId))] public LabPayment? Payment { get; set; }
 }
