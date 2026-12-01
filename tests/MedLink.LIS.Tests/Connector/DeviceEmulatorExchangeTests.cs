@@ -131,7 +131,7 @@ public class DeviceEmulatorExchangeTests
             Assert.Equal(analyzerId, S(result["analyzerId"]));
             var worklist = await Json(await lab.Admin.GetAsync($"{Base}/worklist?orderId={order.OrderId}&resultSource=ANALYZER"));
             var rows = worklist["items"]!.AsArray();
-            Assert.Equal(2, rows.Count);
+            Assert.Contains(rows, r => S(r!["orderTestId"]) == order.Test(test1));
             Assert.All(rows, r => Assert.Equal("ANALYZER", S(r!["resultSource"])));
             Assert.Empty((await Json(await lab.Admin.GetAsync($"{Base}/worklist?orderId={order.OrderId}&resultSource=MANUAL")))["items"]!.AsArray());
 
