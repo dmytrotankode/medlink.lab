@@ -157,7 +157,9 @@ public class AstmGenericParser : IAnalyzerMessageParser
             var msg = AstmParser.Parse(raw);
             var result = new AnalyzerInboundMessage { Raw = msg.Records.Count > 0 ? string.Join("\r", msg.Records.Select(r => r.RawText)) : raw };
             if (msg.Records.Count == 0) { result.Warnings.Add("Порожнє повідомлення"); return result; }
-            return ParseCore(cfg, msg, result);
+            var parsed = ParseCore(cfg, msg, result);
+            parsed.DeviceStatus ??= DeviceStatusReader.FromAstm(msg);
+            return parsed;
         }
         catch (Exception ex)
         {

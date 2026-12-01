@@ -40,7 +40,6 @@ RAPID: сума байтів від `<STX>` до `<ETX>` включно (фун�
 | `18_text_dirui_h100.txt` | DIRUI H-100, текст | рядки `ID:…`, `UBG Normal 3.4umol/L`, `pH 7.5` | `TEXT_KEYVALUE` |
 | `19_text_elyteplus.txt` | ElytePlus (ISE), текст | `Sample Report … Barcode 10042014 K 4.10 Na 138.6 … End` (bop/eop = текст) | `TEXT_KEYVALUE` |
 | `20_astm_sysmex_cs2500_results.txt` | Sysmex CS-2500, ASTM (Roche-подібний) | результати PT/APTT, токен `2^10260056^S1^SC` у O-3 | `ASTM_SYSMEX` → `SYSMEX_CS2500` |
-| `run_analyzer_simulation.py` | — | історичний Python-скрипт перевірки (legacy, шляхи Windows) | — |
 
 ## Швидка перевірка через CLI
 

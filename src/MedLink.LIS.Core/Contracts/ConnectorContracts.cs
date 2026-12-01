@@ -290,3 +290,22 @@ public sealed class ConnectorUpdateManifestDto
     public string? Notes { get; set; }
     public DateTime PublishedAt { get; set; }
 }
+
+/// <summary>Технічний стан приладу, отриманий коннектором із протоколу (HL7 ESU^U01/EQU+INV, ASTM M-запис стану).</summary>
+public sealed class ConnectorDeviceStatusDto
+{
+    public string AnalyzerId { get; set; } = "";
+    /// <summary>OK | WARNING | ERROR</summary>
+    public string State { get; set; } = "OK";
+    public string? Code { get; set; }
+    public string? Message { get; set; }
+    public List<ConnectorReagentLevelDto>? ReagentLevels { get; set; }
+    public DateTime? At { get; set; }
+}
+
+public sealed class ConnectorReagentLevelDto
+{
+    public string Name { get; set; } = "";
+    public double? Percent { get; set; }
+    public double? Remaining { get; set; }
+}

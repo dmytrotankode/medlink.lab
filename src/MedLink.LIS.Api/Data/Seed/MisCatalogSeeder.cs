@@ -16,6 +16,69 @@ public sealed class MisCatalogSeeder
     private static int Int(JsonElement el, string name, int def) => el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : def;
     private static double? Dbl(JsonElement el, string name) => el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
 
+    /// <summary>Коди каналів приладу з каталогу: {"channels": {"TEST_CODE": "КодПриладу"}}; для тестів без запису код збігається з кодом тесту.</summary>
+    private static Dictionary<string, string> ChannelCodes(JsonElement el)
+        => el.TryGetProperty("channels", out var ch) && ch.ValueKind == JsonValueKind.Object
+            ? ch.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? p.Name)
+            : new Dictionary<string, string>();
+
+    private const string LinkRepairMarker = "analyzer-links:connector-only-online:v1";
+
+    /// <summary>
+    /// Одноразове виправлення раніше засіяних даних (маркер): стан «на зв'язку» без коннектора, засіяні помилки зв'язку,
+    /// умовні коди каналів (TEST_CODE без «_») → реальні коди приладів, назви «(mock)», контрольні матеріали коагулометра й імуноаналізатора.
+    /// </summary>
+    public async Task RepairAsync()
+    {
+        var marker = SeedService.MarkerCode(LinkRepairMarker);
+        if (await _db.SeedMarkers.AnyAsync(m => m.Code == marker)) return;
+        var cat = SeedService.ReadResource<JsonElement>("mis_catalog.json");
+        var analyzers = await _db.Analyzers.Include(a => a.ParameterMap).ToListAsync();
+        var withMessages = (await _db.AnalyzerMessages.AsNoTracking().Select(m => m.AnalyzerId).Distinct().ToListAsync()).ToHashSet();
+        foreach (var a in analyzers.Where(a => a.ConnectorId == null))
+        {
+            a.IsOnline = false;
+            a.OfflineSince = null;
+            if (!withMessages.Contains(a.Id)) { a.LastMessageAt = null; a.LastError = null; }
+        }
+        foreach (var el in cat.GetProperty("analyzers").EnumerateArray())
+        {
+            var code = Str(el, "code");
+            var an = code == null ? null : analyzers.FirstOrDefault(a => a.Code == code);
+            if (an == null) continue;
+            foreach (var (testCode, channel) in ChannelCodes(el))
+                foreach (var m in an.ParameterMap.Where(m => m.TestCode == testCode && m.AnalyzerCode == testCode.Replace("_", "") && m.AnalyzerCode != channel))
+                    m.AnalyzerCode = channel;
+        }
+        foreach (var a in analyzers.Where(a => a.Name.EndsWith(" (mock)", StringComparison.Ordinal)))
+            a.Name = a.Name[..^" (mock)".Length];
+        if (_seed.DemoTenant) await SeedDeviceQcAsync(analyzers);
+        _db.SeedMarkers.Add(new LabSeedMarker { Code = marker, Note = "Аналізатори: зв'язок лише від коннектора, коди каналів", AppliedOn = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+    }
+
+    /// <summary>Контрольні матеріали коагулометра (Zonci XL1000e) та імуноаналізатора (Cobas e411) — лоти, які надсилає прилад.</summary>
+    private async Task SeedDeviceQcAsync(List<LabAnalyzer> analyzers)
+    {
+        var lots = (await _db.QcMaterials.AsNoTracking().Select(m => m.AnalyzerId + "|" + m.LotNumber).ToListAsync()).ToHashSet();
+        void Add(string analyzerCode, string name, string level, string lot, string manufacturer, params (string Test, double Mean, double Sd, string Unit, double Tea)[] targets)
+        {
+            var a = analyzers.FirstOrDefault(x => x.Code == analyzerCode);
+            if (a == null || !lots.Add(a.Id + "|" + lot)) return;
+            var id = _seed.SeedId($"qc-material:{analyzerCode}:{lot}");
+            _db.QcMaterials.Add(new LabQcMaterial
+            {
+                Id = id, AnalyzerId = a.Id, Name = name, Level = level, LotNumber = lot, Manufacturer = manufacturer,
+                ExpiryDate = new DateTime(2027, 9, 30, 0, 0, 0, DateTimeKind.Utc), OpenedAt = DateTime.UtcNow.Date.AddDays(-3), OpenStabilityDays = 14,
+                Targets = targets.Select(t => new LabQcTarget { Id = _seed.SeedId($"qc-target:{id}:{t.Test}"), QcMaterialId = id, TestCode = t.Test, TargetMean = t.Mean, TargetSd = t.Sd, Unit = t.Unit, TeaPct = t.Tea }).ToList()
+            });
+        }
+        Add("ZONCI_XL1000E", "Coagulation Control N", "LEVEL_2_NORMAL", "CN-P-0521", "Siemens", ("PT", 12.6, 0.3, "сек", 10), ("APTT", 31.0, 0.8, "сек", 10), ("FIBRINOGEN", 2.8, 0.1, "г/л", 15));
+        Add("ZONCI_XL1000E", "Coagulation Control P", "LEVEL_3_HIGH", "CN-A-0522", "Siemens", ("PT", 27.5, 0.9, "сек", 10), ("APTT", 58.0, 1.8, "сек", 10), ("FIBRINOGEN", 1.1, 0.06, "г/л", 15));
+        Add("COBAS_E411", "PreciControl Universal 1", "LEVEL_2_NORMAL", "PCU1-21-04", "Roche", ("TSH", 1.52, 0.06, "мкМО/мл", 15), ("FT4", 16.8, 0.6, "пмоль/л", 12));
+        Add("COBAS_E411", "PreciControl Universal 2", "LEVEL_3_HIGH", "PCU2-21-05", "Roche", ("TSH", 8.90, 0.32, "мкМО/мл", 15), ("FT4", 42.0, 1.5, "пмоль/л", 12));
+    }
+
     public async Task SeedAsync()
     {
         if (await _db.Interventions.AnyAsync()) return;
@@ -98,13 +161,11 @@ public sealed class MisCatalogSeeder
                 an = await _db.Analyzers.Include(a => a.ParameterMap).FirstOrDefaultAsync(a => a.Code == code);
                 if (an == null)
                 {
-                    var online = Bool(el, "online", true);
+                    // Стан зв'язку не засівається: «на зв'язку» лише за heartbeat/повідомленнями коннектора
                     an = new LabAnalyzer
                     {
                         Id = _seed.SeedId("analyzer:" + code), Code = code!, Name = Str(el, "name")!, AnalyzerTypeId = types.GetValueOrDefault(Str(el, "analyzerTypeCode") ?? "", types.Values.First()),
-                        ConnectorId = null, DepartmentId = departmentId, ConnectionMode = "TCP", TcpHost = "0.0.0.0", IsActive = true, IsOnline = online,
-                        LastMessageAt = online ? now.AddMinutes(-2) : now.AddMinutes(-Int(el, "offlineMinutes", 46)), LastError = Str(el, "lastError"),
-                        OfflineSince = online ? null : now.AddMinutes(-Int(el, "offlineMinutes", 46))
+                        ConnectorId = null, DepartmentId = departmentId, ConnectionMode = "TCP", TcpHost = "0.0.0.0", IsActive = true, IsOnline = false
                     };
                     _db.Analyzers.Add(an);
                 }
@@ -112,9 +173,10 @@ public sealed class MisCatalogSeeder
             an.Kind = Str(el, "kind") ?? AnalyzerKinds.Analyzer;
             an.Location = Str(el, "location");
             an.AvgTatMinutes = Int(el, "avgTatMinutes", 30);
+            var channels = ChannelCodes(el);
             foreach (var testCode in el.GetProperty("tests").EnumerateArray().Select(x => x.GetString()!))
                 if (!an.ParameterMap.Any(m => m.TestCode == testCode))
-                    an.ParameterMap.Add(new LabAnalyzerParameterMap { Id = _seed.SeedId($"parameter-map:{an.Code}:{testCode}"), AnalyzerId = an.Id, AnalyzerCode = testCode.Replace("_", ""), TestCode = testCode });
+                    an.ParameterMap.Add(new LabAnalyzerParameterMap { Id = _seed.SeedId($"parameter-map:{an.Code}:{testCode}"), AnalyzerId = an.Id, AnalyzerCode = channels.GetValueOrDefault(testCode, testCode), TestCode = testCode });
             foreach (var s in el.GetProperty("services").EnumerateArray())
             {
                 var profile = profiles[Str(s, "profileCode")!];

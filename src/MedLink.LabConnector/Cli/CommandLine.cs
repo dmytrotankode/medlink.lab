@@ -9,7 +9,7 @@ public sealed class CommandLine
 {
     private static readonly HashSet<string> KnownCommands = new(StringComparer.OrdinalIgnoreCase)
     {
-        "run", "setup", "test", "preview-order", "status", "install-service", "uninstall-service", "list-profiles", "fleet-check", "version", "help", "--help", "-h",
+        "run", "setup", "test", "preview-order", "status", "install-service", "uninstall-service", "list-profiles", "fleet-check", "simulate-device", "version", "help", "--help", "-h",
     };
 
     public string Command { get; private set; } = "run";

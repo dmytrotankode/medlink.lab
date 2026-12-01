@@ -336,6 +336,8 @@ public sealed class WorklistRowDto
     public string? RoutingStatus { get; set; }
     public string? RoutedBy { get; set; }
     public string? Source { get; set; }
+    /// <summary>Джерело результату: ANALYZER — прийнято від приладу через коннектор, MANUAL — введено вручну; null — результату ще немає.</summary>
+    public string? ResultSource { get; set; }
     public string? RequestingDepartment { get; set; }
     public string? Bed { get; set; }
     public string? PackageCode { get; set; }

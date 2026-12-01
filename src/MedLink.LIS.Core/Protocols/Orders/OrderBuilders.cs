@@ -622,3 +622,81 @@ public sealed class Hl7OmlOrderBuilder : Hl7OrmOrderBuilder
         return new[] { sb.ToString() };
     }
 }
+
+/// <summary>
+/// BioSystems BA200/BA400/A15 (ASTM E1394 / LIS2-A2, відповідь на запит хоста): тест-ID ^^^CODE, тип проби SER/PLM/URI/WBL/CSF,
+/// O-26 = Q (відповідь на запит); «замовлення відсутнє» — O-26 = Y.
+/// </summary>
+public sealed class BioSystemsOrderBuilder : OrderBuilderBase
+{
+    public override string Template => "BIOSYSTEMS";
+
+    public static string SampleCode(string? sampleType) => (sampleType ?? "").Trim().ToLowerInvariant() switch
+    {
+        "plasma" => "PLM",
+        "urine" => "URI",
+        "blood" => "WBL",
+        "csf" => "CSF",
+        _ => "SER",
+    };
+
+    public override IReadOnlyList<string> BuildRecords(AnalyzerOrderDto order, AnalyzerConfigDto cfg, DateTime now, OrderBuildContext ctx)
+    {
+        var tests = string.Join("\\", Codes(order).Select(c => "^^^" + c));
+        return new[]
+        {
+            $"H|\\^&|||MedLinkLIS|||||||P|LIS2-A2|{Ts(now)}",
+            $"P|1||{PatientId(order)}||{NameLastFirst(order)}||{Birth(order)}|{Gender(order)}",
+            $"O|1|{Barcode(order)}||{tests}|{Priority(order)}|{Ts(now)}|||||A||||{SampleCode(order.SampleType)}||||||||||Q",
+            "L|1|N",
+        };
+    }
+
+    public override IReadOnlyList<string> BuildNoOrderRecords(string barcode, AnalyzerConfigDto cfg, DateTime now, OrderBuildContext ctx)
+    {
+        if (!ctx.SendNoOrderReply) return Array.Empty<string>();
+        return new[] { $"H|\\^&|||MedLinkLIS|||||||P|LIS2-A2|{Ts(now)}", "P|1", $"O|1|{barcode}||||||||||||||||||||||||Y", "L|1|N" };
+    }
+}
+
+/// <summary>
+/// YHLO iFlash 1800/3000 (ASTM E1394, відповідь на запит хоста): штрихкод в O-4 (Instrument Specimen ID, як у результатах),
+/// тест-ID ^^^CODE; O-26 = Q.
+/// </summary>
+public sealed class IflashOrderBuilder : OrderBuilderBase
+{
+    public override string Template => "IFLASH";
+
+    public override IReadOnlyList<string> BuildRecords(AnalyzerOrderDto order, AnalyzerConfigDto cfg, DateTime now, OrderBuildContext ctx)
+    {
+        var tests = string.Join("\\", Codes(order).Select(c => "^^^" + c));
+        return new[]
+        {
+            $"H|\\^&|||LIS|||||||P|E1394-97|{Ts(now)}",
+            $"P|1||{PatientId(order)}||{NameLastFirst(order)}||{Birth(order)}|{Gender(order)}",
+            $"O|1||{Barcode(order)}|{tests}|{Priority(order)}|{Ts(now)}|||||A||||{order.SampleType}||||||||||Q",
+            "L|1|N",
+        };
+    }
+}
+
+/// <summary>
+/// ERBA XL-180/200/640 (ASTM E1394, відповідь на запит хоста): штрихкод у P-3 (як у результатах) і в O-3, тест-ID ^^^CODE; O-26 = Q.
+/// </summary>
+public sealed class ErbaOrderBuilder : OrderBuilderBase
+{
+    public override string Template => "ERBA";
+
+    public override IReadOnlyList<string> BuildRecords(AnalyzerOrderDto order, AnalyzerConfigDto cfg, DateTime now, OrderBuildContext ctx)
+    {
+        var tests = string.Join("\\", Codes(order).Select(c => "^^^" + c));
+        var barcode = Barcode(order);
+        return new[]
+        {
+            $"H|\\^&|||LIS|||||||P|E1394-97|{Ts(now)}",
+            $"P|1|{barcode}|{PatientId(order)}||{NameLastFirst(order)}||{Birth(order)}|{Gender(order)}",
+            $"O|1|{barcode}||{tests}|{Priority(order)}|{Ts(now)}|||||A||||{order.SampleType}||||||||||Q",
+            "L|1|N",
+        };
+    }
+}

@@ -94,6 +94,26 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
             ResolveByPosition(cfg, parsed);
             await PostResultsAsync(cfg, parsed, ct);
         }
+        if (parsed.DeviceStatus != null) await PostDeviceStatusAsync(cfg, parsed.DeviceStatus, ct);
+    }
+
+    /// <summary>Технічний стан приладу з протоколу → POST /connector/device-status; при недоступному сервері — через офлайн-буфер.</summary>
+    public async Task PostDeviceStatusAsync(AnalyzerConfigDto cfg, ConnectorDeviceStatusDto status, CancellationToken ct)
+    {
+        status.AnalyzerId = cfg.AnalyzerId;
+        status.At ??= DateTime.UtcNow;
+        _logger.LogInformation("[{Code}] стан приладу: {State}{Code2}{Message}", cfg.Code, status.State, status.Code is { } c ? " " + c : "", status.Message is { } m ? " — " + m : "");
+        if (!_api.IsConfigured) return;
+        try { await _api.PostDeviceStatusAsync(status, ct); }
+        catch (HttpRequestException ex) when (ex.StatusCode is { } code && BufferRetryService.IsPermanentRejection(code))
+        {
+            _logger.LogWarning("[{Code}] сервер відхилив стан приладу: {Error}", cfg.Code, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            await _buffer.EnqueueAsync("device-status", "connector/device-status", cfg.AnalyzerId, JsonSerializer.Serialize(status, LisApiClient.Json), ex.Message, CancellationToken.None);
+            _status.BufferedCount = _buffer.Count;
+        }
     }
 
     /// <summary>FR-TND-033: прилад без зчитувача повертає ідентифікатор позиції замість штрихкоду — підставляємо штрихкод пробірки зі стійки.</summary>

@@ -34,6 +34,13 @@ public class Hl7OruParser : IAnalyzerMessageParser
                 result.Kind = InboundMessageKind.Ack;
                 return result;
             }
+            if (msg.MessageCode is "ESU" or "INR" or "INU" || msg.Has("EQU"))
+            {
+                // Стан обладнання (HL7 2.5 LAB-29): EQU/ISD — стан і тривоги, INV — рівні реагентів
+                result.Kind = InboundMessageKind.Other;
+                result.DeviceStatus = DeviceStatusReader.FromHl7(msg);
+                return result;
+            }
             if (msg.Has("QRD") || msg.MessageCode == "QRY")
             {
                 ParseQuery(msg, result);
@@ -239,6 +246,17 @@ public sealed class Hl7MindrayParser : Hl7OruParser
     {
         // Mindray: OBR-? не стандартизовано; QC-результати мають ім'я пацієнта/ID з префіксом QC
         return base.IsQc(obr);
+    }
+
+    /// <summary>Mindray BS/CL (HL7 2.3.1): MSH-16 — тип результату (0 — проба пацієнта, 1 — калібрування, 2 — контроль якості); для контролю OBR-3 — номер лоту.</summary>
+    protected override void ParseResults(AnalyzerConfigDto cfg, Hl7Message msg, AnalyzerInboundMessage result)
+    {
+        base.ParseResults(cfg, msg, result);
+        if (msg.Msh?.Field(16).Trim() == "2")
+        {
+            result.IsQc = true;
+            foreach (var r in result.Results) r.QcLotNumber ??= r.Barcode;
+        }
     }
 }
 

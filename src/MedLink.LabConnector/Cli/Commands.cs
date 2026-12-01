@@ -43,6 +43,11 @@ public static class Commands
           fleet-check <файл.csv> [--json] [--out report.csv] [--strict] [--template]
                                                Звірка парку приладів замовника з каталогом профілів: є профіль / немає профілю /
                                                потрібен USB-віртуальний COM (--template друкує зразок CSV; --strict: код 2, якщо є проблеми)
+          simulate-device --profile mindray-bs|sysmex-xn|coag-ca600|cobas-e411 (--listen PORT | --connect HOST:PORT)
+                          [--mode query|download] [--barcodes A,B | --barcodes-file FILE | --lis-feed DATA_DIR --analyzer-id ID]
+                          [--run-sec 20] [--qc-min 30] [--status-min 10] [--qc-lots LOT1,LOT2] [--seed N]
+                                               Емулятор приладу: справжній обмін ASTM E1381/E1394 або HL7/MLLP з коннектором
+                                               (запит/прийом замовлень, результати, контроль якості, стан приладу)
           gen-update-key --out DIR             Нова пара ключів RSA для підпису пакетів оновлення (update-private.pem / update-public.pem)
           sign-package --zip FILE --version X.Y.Z --key private.pem [--out DIR]
                                                Підписати пакет оновлення й створити manifest.json для каналу оновлень сервера

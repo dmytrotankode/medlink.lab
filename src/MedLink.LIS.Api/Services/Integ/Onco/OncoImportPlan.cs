@@ -375,6 +375,7 @@ public static class OncoImportPlanner
         foreach (var p in packages)
         {
             var methodsById = p.Methods.Where(m => m.Int("service_lab_method_id") != null).GroupBy(m => m.Int("service_lab_method_id")!.Value).ToDictionary(g => g.Key, g => g.First());
+            var servicesById = p.Services.Where(s => s.Int("service_id") != null).GroupBy(s => s.Int("service_id")!.Value).ToDictionary(g => g.Key, g => g.First());
             foreach (var n in p.Norms)
             {
                 var nid = n.Int("service_lab_attribute_id")?.ToString() ?? "?";
@@ -414,6 +415,9 @@ public static class OncoImportPlanner
 
                 if (paramCode == null) { plan.Count("norms.without_analyzer_param_code"); continue; }
                 var anCode = methodName == null ? null : MatchAnalyzer(methodName, plan.Analyzers, analyzerFold);
+                // без методики — прилад за назвою групи послуги («Дослідження … XL1000e (Zonci xl1000e)»)
+                if (anCode == null && methodName == null && n.Int("service_id") is { } sid && servicesById.TryGetValue(sid, out var svc) && svc.Str("service_group_name") is { } groupName)
+                    anCode = MatchAnalyzerByTokens(groupName, plan.Analyzers);
                 if (anCode == null)
                 {
                     if (methodName != null) unmatchedMethods.Add(methodName);
@@ -457,6 +461,22 @@ public static class OncoImportPlanner
         var exact = analyzers.Where(a => foldByCode[a.Code] == m).ToList();
         if (exact.Count == 1) return exact[0].Code;
         var contains = analyzers.Where(a => m.Length >= 5 && (foldByCode[a.Code].Contains(m) || (foldByCode[a.Code].Length >= 5 && m.Contains(foldByCode[a.Code])))).ToList();
-        return contains.Count == 1 ? contains[0].Code : null;
+        if (contains.Count == 1) return contains[0].Code;
+        return contains.Count == 0 ? MatchAnalyzerByTokens(methodName, analyzers) : null;
     }
+
+    /// <summary>
+    /// Аналізатор, усі слова назви якого (від 2 символів) є словами тексту: «Convergys X5» ↔ «Convergys R X5»,
+    /// «XL1000e» ↔ група «Дослідження … XL1000e (Zonci xl1000e)». Лише однозначний збіг.
+    /// </summary>
+    public static string? MatchAnalyzerByTokens(string text, List<PlanAnalyzer> analyzers)
+    {
+        var words = Tokens(text);
+        if (words.Count == 0) return null;
+        var hits = analyzers.Where(a => Tokens(a.Name) is { Count: > 0 } t && t.All(words.Contains)).ToList();
+        return hits.Count == 1 ? hits[0].Code : null;
+    }
+
+    private static HashSet<string> Tokens(string? s)
+        => Regex.Split(s ?? "", @"[^\p{L}\p{Nd}]+").Select(Fold).Where(t => t.Length >= 2).ToHashSet();
 }

@@ -532,6 +532,10 @@ public sealed class SeedService
         var catalog = ReadCoreAnalyzerTypes().EnumerateArray().Select(el => JsonSerializer.Deserialize<LabAnalyzerType>(el.GetRawText(), Json)!).ToList();
         foreach (var t in catalog) t.Manufacturer ??= GuessManufacturer(t.Name);
         await AddSharedAsync(_db.AnalyzerTypes, catalog, x => x.Code);
+        // Нові побудовники замовлень каталогу: тип без завантаження замовлень (NONE) отримує шаблон, якщо каталог його тепер має.
+        var withTemplates = catalog.Where(t => !string.Equals(t.OrderTemplate, "NONE", StringComparison.OrdinalIgnoreCase)).ToDictionary(t => t.Code, t => t);
+        foreach (var t in await _db.AnalyzerTypes.Where(t => t.OrderTemplate == "NONE").ToListAsync())
+            if (withTemplates.TryGetValue(t.Code, out var c)) t.OrderTemplate = c.OrderTemplate;
         await _db.SaveChangesAsync();
     }
 
