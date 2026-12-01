@@ -45,9 +45,6 @@
           </q-tr>
         </template>
       </q-table>
-      <div class="text-caption text-grey-7 q-pa-sm">
-        {{ tr('Копія — архів із даними вашої організації (CSV по кожній таблиці). Перевірка відновлення завантажує дані в тимчасові таблиці й порівнює кількість рядків; бойова база не змінюється. Повна копія кластера PostgreSQL виконується службою сервера (tools/deploy/pg-backup.sh).') }}
-      </div>
     </div>
 
     <div class="row q-col-gutter-sm">
@@ -56,8 +53,7 @@
         <div class="medlink-card full-height">
           <div class="medlink-card__title row items-center"><span>{{ tr('Перевірка цілісності') }}</span><q-space /><q-btn unelevated dense color="primary" icon="rule" :label="tr('Перевірити')" :loading="busy === 'integrity'" data-guide-id="db-integrity-run" @click="runIntegrity" /></div>
           <div class="q-pa-sm" data-guide-id="db-integrity-result">
-            <div v-if="!integrity" class="text-grey-6">{{ tr('Перевірка шукає недійсні індекси, неперевірені обмеження й рядки без батьківського запису.') }}</div>
-            <template v-else>
+            <template v-if="integrity">
               <q-banner dense :class="integrity.ok ? 'bg-green-1 text-green-9' : 'bg-red-1 text-red-9'">
                 {{ tr('{0} · перевірено зовнішніх ключів: {1} · {2}', [integrity.ok ? tr('Помилок цілісності не знайдено') : tr('Знайдено проблеми цілісності'), integrity.checkedForeignKeys, formatDateTime(integrity.checkedAt)]) }}
               </q-banner>
@@ -76,7 +72,7 @@
             <div class="row q-col-gutter-sm items-center q-mb-md">
               <div class="col-6"><q-select v-model="vacuumMode" :options="vacuumOptions" emit-value map-options dense outlined :label="tr('Режим')" data-guide-id="db-vacuum-mode" /></div>
               <div class="col-6"><q-btn unelevated dense color="primary" icon="cleaning_services" :label="tr('Виконати')" :disable="!overview.vacuumAvailable" :loading="busy === 'vacuum'" data-guide-id="db-vacuum-run" @click="runVacuum" /></div>
-              <div v-if="!overview.vacuumAvailable" class="col-12 text-caption text-negative">{{ tr('Не налаштовано з’єднання власника схеми (ConnectionStrings:MigratorConnection).') }}</div>
+              <div v-if="!overview.vacuumAvailable" class="col-12 text-caption text-negative">{{ tr('Недоступно') }}</div>
               <div v-if="vacuumResult" class="col-12 text-caption text-positive">{{ tr('Оброблено таблиць: {0} за {1} с ({2})', [vacuumResult.tables, vacuumResult.seconds, vacuumResult.mode]) }}</div>
             </div>
             <div class="row q-col-gutter-sm items-center">

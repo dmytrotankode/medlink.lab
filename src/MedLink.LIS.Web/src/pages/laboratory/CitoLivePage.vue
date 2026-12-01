@@ -1,5 +1,5 @@
 <template>
-  <!-- CITO КДЛ наживо (FR-REG-004): відкриті CITO-замовлення, строк видачі, залишок часу, поступ показників -->
+  <!-- CITO КДЛ наживо: відкриті CITO-замовлення, строк видачі, залишок часу, поступ показників -->
   <div data-testid="citoLivePage">
     <page-header :title="$tr('CITO наживо')" icon="fas fa-bolt" :subtitle="$tr('Термінові замовлення КДЛ: строк видачі {0} хв від замовлення, прострочені — першими', [data.slaMinutes || 45])" :breadcrumbs="[{ label: $tr('CITO наживо') }]">
       <span class="text-caption text-grey-7 q-mr-sm">{{ $tr('Оновлено {0} · кожні 30 с', [updatedLabel]) }}</span>

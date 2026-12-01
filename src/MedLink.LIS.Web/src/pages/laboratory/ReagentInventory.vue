@@ -61,7 +61,7 @@
         <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="inventory" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ form.id ? $tr('Партія реагенту') : $tr('Новий лот реагенту') }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section>
           <div class="row q-col-gutter-sm">
-            <div class="col-12"><q-select v-model="form.reagentItemId" outlined dense clearable emit-value map-options :label="$tr('Реагент із номенклатури')" :options="itemOptions" :hint="$tr('Назву, виробника та показник буде взято з довідника «Реагенти»')" data-testid="lotItem" @input="onItem" /></div>
+            <div class="col-12"><q-select v-model="form.reagentItemId" outlined dense clearable emit-value map-options :label="$tr('Реагент із номенклатури')" :options="itemOptions" data-testid="lotItem" @input="onItem" /></div>
             <div class="col-8"><q-input v-model="form.reagentName" outlined dense :label="$tr('Назва реагенту *')" data-testid="lotName" :error="touched && !form.reagentName" hide-bottom-space /></div>
             <div class="col-4"><q-input v-model="form.lotNumber" outlined dense :label="$tr('Номер лота *')" data-testid="lotNumber" :error="touched && !form.lotNumber" hide-bottom-space /></div>
             <div class="col-12"><q-input v-model="form.manufacturer" outlined dense :label="$tr('Виробник')" /></div>
@@ -73,7 +73,7 @@
             <div class="col-4"><q-input v-model="form.expiryDate" outlined dense type="date" stack-label :label="$tr('Придатний до *')" data-testid="lotExpiry" :error="touched && !form.expiryDate" hide-bottom-space /></div>
             <div class="col-4"><q-input v-model="form.openedAt" outlined dense type="date" stack-label :label="$tr('Відкрито')" /></div>
             <div class="col-4"><q-input v-model="form.onboardStabilityDays" outlined dense type="number" min="0" :label="$tr('Стабільність після відкриття, діб')" /></div>
-            <div class="col-4"><q-input v-model="form.unitsPerTest" outlined dense type="number" min="1" :label="$tr('Норма витрати на тест')" :hint="$tr('Скільки одиниць лота йде на одне вимірювання')" data-testid="lotUnitsPerTest" /></div>
+            <div class="col-4"><q-input v-model="form.unitsPerTest" outlined dense type="number" min="1" :label="$tr('Норма витрати на тест')" data-testid="lotUnitsPerTest" /></div>
           </div>
           <div v-if="formError" class="text-negative q-mt-sm">{{ formError }}</div>
         </q-card-section>

@@ -9,7 +9,7 @@
     <div class="medlink-card q-pa-md">
       <div class="text-h6 text-weight-bold">{{ testName }} <span class="text-grey-7 text-subtitle2">({{ code }})</span></div>
       <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Динаміка показника в часі; зелений коридор — референтний інтервал для вас.') }}</div>
-      <!-- FR-PORT-003…005: ≥ 3 точок — графік; 2 — текстове порівняння; 1 — без графіка -->
+      <!-- ≥ 3 точок — графік; 2 — текстове порівняння; 1 — без графіка -->
       <q-banner v-if="view.mode === 'COMPARISON'" dense rounded class="bg-blue-1 text-blue-10 q-mb-sm" data-testid="portalTrendComparison">{{ view.comparison }}</q-banner>
       <div v-if="view.mode === 'SINGLE'" class="text-grey-7 q-mb-sm" data-testid="portalTrendSingle">{{ $tr('Є лише один результат — графік з\'явиться після наступного дослідження.') }}</div>
       <trend-chart v-if="view.showChart" :points="points" :unit="unit" />

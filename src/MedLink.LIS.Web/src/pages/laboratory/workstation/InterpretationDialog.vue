@@ -1,7 +1,3 @@
-<!--
-  FR-GAP-013 / 013.1 / 013.2: інтерпретація лікаря до показника (або до замовлення), підказки умовних шаблонів, версії.
-  Після видачі зміна створює виправлений бланк (сервер додає запис в архів).
--->
 <template>
   <q-dialog :value="value" @input="$emit('input', $event)" @show="onShow">
     <q-card style="min-width: 560px; max-width: 96vw" data-testid="interpretationDialog">

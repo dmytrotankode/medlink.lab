@@ -13,7 +13,7 @@
           <q-item-section avatar><q-avatar :color="channelColor(n.channel)" text-color="white" :icon="channelIcon(n.channel)" /></q-item-section>
           <q-item-section>
             <q-item-label>{{ n.payload && (n.payload.text || n.payload.message || n.payload.subject) || n.text || n.message || JSON.stringify(n.payload) }}</q-item-label>
-            <q-item-label caption>{{ n.sentAt | datetime }} · {{ n.channel }} · <q-badge :color="n.status === 'SENT' || n.status === 'DELIVERED' ? 'positive' : (n.status === 'FAILED' ? 'negative' : 'grey-6')" :label="statusLabel(n.status)" /></q-item-label>
+            <q-item-label caption>{{ n.sentAt | datetime }}</q-item-label>
           </q-item-section>
         </q-item>
       </q-list>

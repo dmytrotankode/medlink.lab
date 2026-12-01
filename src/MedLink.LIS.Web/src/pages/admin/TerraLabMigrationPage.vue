@@ -11,13 +11,12 @@
         <div class="medlink-card" data-guide-id="tl-form">
           <div class="medlink-card__title"><span>{{ tr('Файл вивантаження') }}</span></div>
           <div class="q-pa-sm q-gutter-sm">
-            <q-file v-model="file" dense outlined :label="tr('Файл (JSON пакет terralab-export або текстове вивантаження довідника)')" accept=".json,.txt,.csv" data-guide-id="tl-file" @input="readFile" />
-            <q-select v-model="kind" :options="kindOptions" emit-value map-options dense outlined :label="tr('Вид вмісту')" data-guide-id="tl-kind" :hint="tr('Для JSON-пакета — «Пакет JSON»; для текстового довідника оберіть його вид')" />
+            <q-file v-model="file" dense outlined :label="tr('Файл вивантаження')" accept=".json,.txt,.csv" data-guide-id="tl-file" @input="readFile" />
+            <q-select v-model="kind" :options="kindOptions" emit-value map-options dense outlined :label="tr('Вид вмісту')" data-guide-id="tl-kind" />
             <div class="row q-gutter-sm">
               <q-btn unelevated color="primary" icon="visibility" :label="tr('Пробний прогін')" :disable="!content" :loading="running === 'dry'" data-guide-id="tl-dry" data-testid="tlDry" @click="run(true)" />
               <q-btn unelevated color="negative" icon="play_arrow" :label="tr('Виконати міграцію')" :disable="!canApply" :loading="running === 'apply'" data-guide-id="tl-apply" data-testid="tlApply" @click="confirmApply" />
             </div>
-            <div class="text-caption text-grey-7">{{ tr('Виконати можна лише після пробного прогону цього самого файла без помилок. Повторний запуск нічого не дублює.') }}</div>
           </div>
         </div>
 

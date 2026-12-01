@@ -1,6 +1,6 @@
 <template>
   <div data-testid="pathologyCasePage">
-    <page-header :title="pageTitle" icon="fas fa-folder-open" :subtitle="subtitle" :breadcrumbs="crumbs">
+    <page-header :title="pageTitle" icon="fas fa-folder-open" show-subtitle :subtitle="subtitle" :breadcrumbs="crumbs">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load(true)" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />

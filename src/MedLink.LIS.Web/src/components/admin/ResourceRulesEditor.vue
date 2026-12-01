@@ -15,7 +15,6 @@
     <div class="col-12 col-md-8">
       <div v-if="!code" class="text-grey-7">{{ $tr('Оберіть ресурс зліва') }}</div>
       <template v-else>
-        <div class="text-caption text-grey-8 q-mb-sm">{{ hint }}</div>
         <q-markup-table dense flat bordered>
           <thead>
             <tr>

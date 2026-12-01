@@ -179,7 +179,9 @@ test('6. Видача результатів, бланк та кабінет п�
   await page.locator('button:has-text("more_horiz")').click().catch(() => {});
   await page.goto('/portal');
   await waitIdle(page);
-  await page.locator('[data-testid="portalHome"] .q-list .q-item').first().click();
+  await page.getByTestId('portalPatientSelect').click();
+  await page.locator('.q-menu .q-item').first().click();
+  await page.getByTestId('portalEnter').click();
   await page.waitForURL(/\/portal\/[^/]+\/orders/);
   const item = page.locator(`[data-testid="portal-order-${orderNumber}"]`);
   await expect(item).toBeVisible();

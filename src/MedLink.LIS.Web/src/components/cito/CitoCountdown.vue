@@ -1,5 +1,5 @@
 <template>
-  <!-- CITO КДЛ наживо (FR-REG-004): зворотний відлік до строку видачі, оновлюється щохвилини -->
+  <!-- CITO КДЛ наживо: зворотний відлік до строку видачі, оновлюється щохвилини -->
   <q-badge :color="badge.color" :label="badge.label" :class="{ 'cito-overdue': badge.overdue }" data-testid="citoCountdown">
     <q-tooltip v-if="dueAt">{{ $tr('Строк видачі CITO: {0}', [dueText]) }}</q-tooltip>
   </q-badge>

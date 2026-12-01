@@ -76,7 +76,6 @@
           <q-tab-panel name="norms">
             <div class="medlink-card q-pa-sm q-mb-sm row items-center q-col-gutter-sm">
               <div class="col-12 col-md-4"><q-select v-model="normsTest" dense outlined clearable :label="$tr('Показник')" :options="tests.map(t => ({ value: t.code, label: `${t.code} — ${t.name}` }))" emit-value map-options /></div>
-              <div class="col-12 col-md-5 text-caption text-grey-7">{{ $tr('Каскад: шари сортуються за пріоритетом (100 вагітність → 80 фаза → 60 МКХ → 40 демографія → 10 базова); перший збіг перемагає.') }}</div>
               <div class="col-12 col-md-3 text-right"><q-btn color="primary" icon="add" :label="$tr('Додати шар')" :disable="!normsTest && tests.length !== 1" data-testid="layerAdd" @click="openLayer(null)" /></div>
             </div>
             <div v-for="group in groupedLayers" :key="group.key" class="medlink-card q-mb-sm">

@@ -1,6 +1,6 @@
 <template>
   <div class="culture-card" data-testid="cultureCard">
-    <page-header :title="culture ? $tr('Посів {0}', [culture.cultureNumber || culture.barcode || shortId(culture.id)]) : $tr('Картка посіву')" icon="fas fa-bacterium" :subtitle="culture ? `${culture.specimenType || culture.specimen || ''} · ${culture.patientName || ''}` : ''" :breadcrumbs="[{ label: $tr('Мікробіологія'), to: { name: 'lab-microbiology' } }, { label: $tr('Посів') }]">
+    <page-header :title="culture ? $tr('Посів {0}', [culture.cultureNumber || culture.barcode || shortId(culture.id)]) : $tr('Картка посіву')" icon="fas fa-bacterium" show-subtitle :subtitle="culture ? `${culture.specimenType || culture.specimen || ''} · ${culture.patientName || ''}` : ''" :breadcrumbs="[{ label: $tr('Мікробіологія'), to: { name: 'lab-microbiology' } }, { label: $tr('Посів') }]">
       <template v-slot:title-after><status-chip v-if="culture" :value="culture.status" type="culture" icon /></template>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn data-guide-id="microbiology-report" outline dense color="primary" icon="description" :label="$tr('Протокол')" :disable="!culture" @click="openReport" />

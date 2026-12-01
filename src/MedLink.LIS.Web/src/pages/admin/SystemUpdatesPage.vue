@@ -8,7 +8,7 @@
 
     <q-banner v-if="info.pendingUpdate" class="bg-orange-1 text-orange-10 q-mb-sm" data-guide-id="upd-pending">
       <template v-slot:avatar><q-icon name="hourglass_top" color="orange" /></template>
-      {{ tr('Оновлення до') }} <b>{{ info.pendingUpdate.version }}</b> {{ tr('підготовлено, резервну копію створено. Запустіть на сервері скрипт') }} <code>apply-update</code> {{ tr('із пакета розгортання — він зупинить службу, розгорне пакет і запустить ЛІС.') }}
+      {{ tr('Оновлення до') }} <b>{{ info.pendingUpdate.version }}</b> {{ tr('підготовлено, резервну копію створено.') }}
       <template v-slot:action><q-btn flat color="negative" :label="tr('Скасувати підготовку')" :loading="busy === 'cancel'" data-guide-id="upd-cancel" @click="cancelStaged" /></template>
     </q-banner>
 
@@ -20,7 +20,6 @@
           <div class="text-caption q-mt-xs">{{ tr('Збірка: {0} · .NET {1} · {2}', [info.buildDate ? formatDateTime(info.buildDate) : '—', info.dotnet, info.database]) }}</div>
           <div class="text-caption">{{ tr('Міграцій БД застосовано: {0}', [info.appliedMigrations]) }}<span v-if="info.pendingMigrations && info.pendingMigrations.length" class="text-negative"> {{ tr('· очікують: {0}', [info.pendingMigrations.length]) }}</span></div>
           <q-btn unelevated dense color="primary" icon="travel_explore" :label="tr('Перевірити нову версію')" class="q-mt-sm" :loading="busy === 'check'" data-guide-id="upd-check" data-testid="updCheck" @click="check" />
-          <div v-if="!info.feedConfigured" class="text-caption text-grey-7 q-mt-xs">{{ tr('Сервер оновлень не налаштований: пакети беруться з каталогу {0}.', [info.packageDir]) }}</div>
         </div>
         <div class="medlink-card q-mt-sm" data-guide-id="upd-changes">
           <div class="medlink-card__title"><span>{{ tr('Список змін') }}</span></div>
@@ -44,7 +43,7 @@
             <q-list v-else separator>
               <q-item v-for="p in checkResult.available" :key="p.name + p.version">
                 <q-item-section>
-                  <q-item-label class="text-weight-bold">{{ tr('Версія {0}', [p.version]) }} <q-badge outline color="blue-grey" :label="p.source === 'FEED' ? tr('сервер оновлень') : tr('локальний пакет')" /></q-item-label>
+                  <q-item-label class="text-weight-bold">{{ tr('Версія {0}', [p.version]) }}</q-item-label>
                   <q-item-label caption>{{ p.name }} · {{ p.releaseDate || '' }}<span v-if="p.minVersion"> {{ tr('· потребує версії не нижче {0}', [p.minVersion]) }}</span></q-item-label>
                   <ul class="q-my-xs q-pl-md"><li v-for="(c, k) in p.changes" :key="k">{{ c }}</li></ul>
                   <q-item-label v-if="p.sha256" caption class="mono">SHA-256: {{ p.sha256 }}</q-item-label>
@@ -130,7 +129,7 @@ export default {
         this.busy = 'install-' + p.version;
         try {
           const res = await this.callApi(() => this.$api.updatesInstall(p.source === 'FEED' && !p.downloaded ? { version: p.version } : { packageName: p.name }), { loading: false });
-          if (res) { this.$q.notify({ type: 'positive', message: _tr('Оновлення підготовлено. Запустіть скрипт apply-update на сервері.') }); await this.loadAll(); }
+          if (res) { this.$q.notify({ type: 'positive', message: _tr('Оновлення підготовлено.') }); await this.loadAll(); }
         } finally { this.busy = ''; }
       });
     },

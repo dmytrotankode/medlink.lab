@@ -13,7 +13,7 @@
             <div class="col-6"><q-input v-model.number="form.positionsCount" type="number" dense outlined :label="$tr('Позицій')" data-guide-id="rack-size" data-testid="rackSize" /></div>
             <div class="col-12"><q-input v-model="form.name" dense outlined :label="$tr('Назва')" data-guide-id="rack-name" /></div>
             <div class="col-12"><q-select v-model="form.kind" :options="kinds" emit-value map-options dense outlined :label="$tr('Тип')" data-guide-id="rack-kind" /></div>
-            <div v-if="form.kind === 'ANALYZER'" class="col-12"><q-input v-model="form.analyzerId" dense outlined :label="$tr('ID аналізатора')" /></div>
+            <div v-if="form.kind === 'ANALYZER'" class="col-12"><q-select v-model="form.analyzerId" :options="analyzerOptions" emit-value map-options clearable dense outlined :label="$tr('Аналізатор')" /></div>
             <div class="col-12 text-right"><q-btn unelevated color="primary" icon="add" :label="$tr('Створити')" :disable="!canManage || !form.code || !form.name" data-guide-id="rack-create" data-testid="rackCreate" @click="create" /></div>
           </div>
         </div>
@@ -45,10 +45,10 @@
           </div>
           <div class="rack-grid" data-testid="rackGrid">
             <div v-for="n in current.rack.positionsCount" :key="n" class="rack-cell" :class="{ occupied: bySlot[n] }" :title="bySlot[n] ? bySlot[n].barcode : $tr('вільно')">
-              <div class="text-caption text-grey-7">{{ n }}</div>
               <div v-if="bySlot[n]" class="text-weight-medium">{{ bySlot[n].barcode }}
                 <q-btn flat dense round size="xs" icon="close" :aria-label="$tr('Звільнити позицію')" :disable="!canManage" @click="releaseOne(bySlot[n])" />
               </div>
+              <div v-else class="text-caption text-grey-6">{{ n }}</div>
             </div>
           </div>
         </div>
@@ -68,7 +68,7 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      racks: [], current: null, found: null, lookupBarcode: '', place: { barcode: '', position: null },
+      analyzerOptions: [], racks: [], current: null, found: null, lookupBarcode: '', place: { barcode: '', position: null },
       form: { code: '', name: '', kind: 'DEPARTMENT', positionsCount: 50, analyzerId: '' },
       kinds: [{ label: _tr('Відділення'), value: 'DEPARTMENT' }, { label: _tr('Аналізатор'), value: 'ANALYZER' }],
       columns: [
@@ -83,12 +83,13 @@ export default {
     canManage () { return allows(this.$store.state.context.rights, 'WorkRackManage'); },
     bySlot () { const m = {}; ((this.current && this.current.positions) || []).forEach(p => { m[p.position] = p; }); return m; }
   },
-  created () { this.reload(); },
+  created () { this.reload(); this.loadAnalyzers(); },
   methods: {
     async reload () {
       this.racks = (await this.callApi(() => this.$api.workRacks())) || [];
       if (this.current) await this.select({ id: this.current.rack.id });
     },
+    async loadAnalyzers () { const list = await this.callApi(() => this.$api.getAnalyzers()); this.analyzerOptions = (Array.isArray(list) ? list : ((list && list.items) || [])).map(a => ({ label: a.name, value: a.id })); },
     async select (r) { this.current = await this.callApi(() => this.$api.workRack(r.id)); },
     async create () {
       const body = { ...this.form, analyzerId: this.form.kind === 'ANALYZER' ? this.form.analyzerId : undefined };

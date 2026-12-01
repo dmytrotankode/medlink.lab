@@ -5,7 +5,7 @@
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
     <q-banner dense rounded class="bg-blue-1 text-blue-10 q-mb-md">
-      {{ $tr('Портал відкривається за адресою') }} <b data-testid="partnerPortalUrl">{{ portalUrl }}</b>{{ $tr('. Лікар бачить результати пацієнтів, яких він направив; клініка — свої замовлення, етикетки, акти й може створювати замовлення. Ключ показується лише один раз: передайте його захищеним каналом. Загубили — відкличте й видайте новий.') }}
+      {{ $tr('Адреса порталу:') }} <b data-testid="partnerPortalUrl">{{ portalUrl }}</b>
     </q-banner>
     <q-table data-guide-id="partner-keys-table" :data="keys" :columns="columns" row-key="id" dense flat bordered :loading="loading" :no-data-label="$tr('Ключів ще не видано')" data-testid="partnerKeys">
       <template v-slot:body-cell-state="p">

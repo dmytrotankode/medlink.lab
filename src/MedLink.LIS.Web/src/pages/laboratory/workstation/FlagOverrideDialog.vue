@@ -1,7 +1,3 @@
-<!--
-  FR-TND-028: ручна валідація референтного прапорця. Лікар-лаборант змінює автоматичний прапорець (норма, відхилення, критичне)
-  з обов'язковим коментарем; зміна аудитується, на бланку з'являється позначка «оцінено лікарем».
--->
 <template>
   <q-dialog :value="value" persistent @input="$emit('input', $event)" @show="onShow">
     <q-card style="min-width: 460px; max-width: 96vw" data-testid="flagOverrideDialog">

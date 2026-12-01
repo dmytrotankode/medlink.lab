@@ -17,7 +17,6 @@
               <q-btn unelevated color="primary" icon="fact_check" :label="tr('Звірити')" :disable="!csv" :loading="running" data-guide-id="fl-run" data-testid="flRun" @click="run" />
               <q-btn flat color="primary" icon="download" :label="tr('Шаблон CSV')" data-guide-id="fl-template" @click="downloadTemplate" />
             </div>
-            <div class="text-caption text-grey-7">{{ tr('Колонки: name; manufacturer; code; interface; virtual_com; serial; qty; protocol; notes. Така сама звірка в командному рядку: LabConnector fleet-check файл.csv.') }}</div>
           </div>
         </div>
         <div class="medlink-card q-mt-sm" data-guide-id="fl-history">
@@ -51,7 +50,7 @@
             </template>
           </q-table>
         </div>
-        <div v-else class="medlink-card q-pa-md text-grey-7">{{ tr('Завантажте CSV і натисніть «Звірити» — для кожного приладу буде показано, чи є профіль у коннекторі і чи потрібен віртуальний COM для USB.') }}</div>
+        <div v-else class="medlink-card q-pa-md text-grey-7">{{ tr('Завантажте CSV і натисніть «Звірити»') }}</div>
       </div>
     </div>
   </div>

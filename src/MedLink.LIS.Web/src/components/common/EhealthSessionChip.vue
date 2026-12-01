@@ -3,7 +3,6 @@
     <div class="header-chip cursor-pointer" :class="chipClass" data-testid="ehealthChip" @click="start">
       <span class="ehealth-dot" :class="state === 'active' ? 'ehealth-dot--ok' : 'ehealth-dot--bad'" data-testid="ehealthDot" />
       <span class="gt-sm" data-testid="ehealthChipLabel">АВТОРИЗАЦІЯ E-HEALTH</span>
-      <medlink-hint text="Сесія ЄСОЗ і підпис КЕП — сервіс МІС" detail="Вхід у ЄСОЗ, токени та КЕП виконує eHealth-проксі МедЛінк; лабораторія токена не бачить." />
       <q-tooltip>{{ state === 'active' ? 'ЄСОЗ: авторизовано' : 'ЄСОЗ: немає токена — натисніть, щоб увійти' }}</q-tooltip>
     </div>
 
@@ -27,12 +26,8 @@
           <template v-else>
             <div class="text-body2">Щоб працювати з ЄСОЗ, увійдіть у свій обліковий запис.</div>
             <div class="text-caption text-grey-7 q-mt-xs">Відкриється сторінка ЄСОЗ. Після входу ви повернетесь у лабораторію на ту саму сторінку.</div>
-            <div v-if="status.simulated" class="text-caption text-grey-7 q-mt-xs">Тестовий режим: сторінка ЄСОЗ не відкривається, вхід виконується автоматично.</div>
-            <div v-if="status.simulated && status.testCertificate" class="text-caption bg-grey-2 q-pa-sm rounded-borders q-mt-sm" data-testid="ehealthTestCertificate">
-              Тестовий сертифікат КЕП: <b>{{ status.testCertificate.name }}</b><br>ДРФО {{ status.testCertificate.drfo }} · {{ status.testCertificate.certSerial }}
-            </div>
             <div v-if="status.detail" class="text-caption text-orange-9 q-mt-sm">{{ status.detail }}</div>
-            <div v-else-if="status.loginAvailable === false" class="text-caption text-orange-9 q-mt-sm">Вхід ще не налаштовано: не задано адресу сторінки авторизації ЄСОЗ.</div>
+            <div v-else-if="status.loginAvailable === false" class="text-caption text-orange-9 q-mt-sm">Вхід у ЄСОЗ не налаштовано.</div>
           </template>
         </q-card-section>
 
@@ -52,7 +47,6 @@
 import { tr as _tr } from '@/i18n';
 import { describeApiError } from '../../services/http';
 import { getOperationAccessLevel } from '../../services/securityService';
-import MedlinkHint from '../medlink-shell/MedlinkHint.vue';
 
 const RETURN_KEY = 'ehealthReturn';
 const POLL_MS = 2000;
@@ -60,7 +54,6 @@ const POLL_LIMIT = 90;
 
 export default {
   name: 'EhealthSessionChip',
-  components: { MedlinkHint },
   data () {
     return { status: {}, dlg: false, busy: false, waiting: false, timer: null, poll: null, polls: 0 };
   },

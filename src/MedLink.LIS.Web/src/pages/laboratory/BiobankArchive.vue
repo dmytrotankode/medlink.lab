@@ -72,7 +72,7 @@
       <!-- Паспорт комірки -->
       <div class="col-12 col-md-3">
         <div class="medlink-card" data-testid="cellPassport">
-          <div class="medlink-card__title"><span>{{ $tr('Паспорт комірки {0}', [selected ? selected.label : '']) }}</span><q-badge v-if="selectedCell && selectedCell.barcode" color="positive" :label="$tr('зайнята')" /><q-badge v-else-if="selected" color="grey-6" :label="$tr('вільна')" /></div>
+          <div class="medlink-card__title"><span>{{ $tr('Паспорт комірки {0}', [selected ? selected.label : '']) }}</span></div>
           <div v-if="!selected" class="q-pa-md text-grey-6 text-caption">{{ $tr('Клікніть по комірці сітки.') }}</div>
           <div v-else-if="selectedCell && selectedCell.barcode" class="q-pa-md">
             <div class="text-caption text-grey-7">{{ $tr('Штрихкод зразка') }}</div>

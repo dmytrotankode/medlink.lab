@@ -20,7 +20,6 @@
         <div class="text-white text-weight-bold" style="font-size: 13.5px; line-height: 1.1">{{ $t('menu.title') }}</div>
         <div class="drawer-header-title" style="font-size: 10px">{{ $t('menu.subtitle') }}</div>
       </div>
-      <medlink-hint class="q-ml-auto" text="Навігація модуля — секція «Лабораторія» в меню МІС" :detail="$tr('У реальній системі пункти цього меню додаються до бічного меню МедЛінк як секція «Лабораторія»; маршрути /laboratory/* лишаються нашими.')" />
     </div>
 
     <q-scroll-area style="height: calc(100% - 52px)">
@@ -70,11 +69,9 @@
 import { tr as _tr } from '@/i18n';
 import { mapGetters, mapState } from 'vuex';
 import { routeAllowed } from '../../utils/menuAccess';
-import MedlinkHint from '../medlink-shell/MedlinkHint.vue';
 
 export default {
   name: 'MenuDrawer',
-  components: { MedlinkHint },
   props: {
     value: { type: Boolean, default: true }
   },

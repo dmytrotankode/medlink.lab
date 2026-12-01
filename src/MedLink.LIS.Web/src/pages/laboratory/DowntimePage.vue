@@ -58,7 +58,6 @@
           <div class="row items-center">
             <div class="col">
               <div class="text-subtitle2">{{ $tr('Офлайн-черга цього пристрою:') }} <b data-testid="queueCount">{{ queue.length }}</b></div>
-              <div class="text-caption text-grey-7">{{ $tr('Реєстрації з резервними штрихкодами зберігаються в браузері й надсилаються пакетом, коли є зв\'язок. Повторна синхронізація не створює дублікатів.') }}</div>
             </div>
             <q-btn unelevated color="primary" icon="cloud_upload" :label="$tr('Синхронізувати')" :disable="!queue.length" :loading="syncing" data-guide-id="downtime-sync" data-testid="syncBtn" @click="sync" />
           </div>
@@ -74,7 +73,7 @@
           </q-list>
         </div>
         <div class="medlink-card">
-          <div class="q-pa-sm text-subtitle2">{{ $tr('Журнал синхронізації й конфлікти') }} <span v-if="syncSummary" class="text-caption text-grey-7">{{ $tr('· усього {0}, відкритих конфліктів {1}', [syncSummary.total, syncSummary.openConflicts]) }}</span></div>
+          <div class="q-pa-sm text-subtitle2">{{ $tr('Журнал синхронізації й конфлікти') }}</div>
           <q-table :data="syncRows" :columns="syncColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Подій синхронізації ще немає')" data-testid="syncTable">
             <template v-slot:body-cell-status="props"><q-td :props="props"><q-chip dense square :color="props.row.status === 'OK' ? 'green-1' : props.row.resolvedAt ? 'grey-3' : 'orange-2'">{{ statusLabel(props.row) }}</q-chip></q-td></template>
             <template v-slot:body-cell-actions="props">

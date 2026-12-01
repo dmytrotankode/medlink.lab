@@ -11,7 +11,7 @@
         <span>{{ $tr(title) }}</span>
         <slot name="title-after" />
       </div>
-      <div v-if="subtitle" class="page-header__subtitle">{{ $tr(subtitle) }}</div>
+      <div v-if="subtitle && showSubtitle" class="page-header__subtitle">{{ $tr(subtitle) }}</div>
     </div>
     <div class="row items-center q-gutter-sm no-wrap page-header__actions">
       <slot />
@@ -25,6 +25,7 @@ export default {
   props: {
     title: { type: String, required: true },
     subtitle: { type: String, default: '' },
+    showSubtitle: { type: Boolean, default: false },
     icon: { type: String, default: '' },
     breadcrumbs: { type: Array, default: () => [] }
   }

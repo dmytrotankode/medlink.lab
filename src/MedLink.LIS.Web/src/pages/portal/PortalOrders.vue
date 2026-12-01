@@ -30,7 +30,7 @@
         <q-linear-progress :value="progress(o).ratio" :color="progress(o).ratio >= 1 ? 'positive' : 'primary'" size="10px" rounded class="col" />
         <span class="text-caption text-weight-bold">{{ $tr('{0} / {1} показн. готово', [progress(o).released, progress(o).total]) }}</span>
       </div>
-      <!-- Поетапна картина за підрозділами (FR-PORT-024) і орієнтовна готовність (FR-GAP-053) -->
+      <!-- Поетапна картина за підрозділами і орієнтовна готовність -->
       <div v-if="o.sections && o.sections.length" class="q-mb-sm" :data-testid="`portal-sections-${o.orderNumber}`">
         <q-chip v-for="s in o.sections" :key="s.section" dense square :color="s.stillWorking ? 'orange-2' : 'green-2'" text-color="grey-9" :icon="s.stillWorking ? 'hourglass_top' : 'check'">{{ s.section }}: {{ s.released }} / {{ s.total }}</q-chip>
         <div v-if="o.promisedReadyAt" class="text-caption text-grey-8">{{ $tr('Орієнтовна готовність: {0}', [_f('datetime')(o.promisedReadyAt)]) }}</div>

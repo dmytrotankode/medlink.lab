@@ -4,11 +4,6 @@
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" data-guide-id="access-refresh" @click="load" />
     </page-header>
 
-    <q-banner dense rounded class="bg-blue-1 text-grey-9 q-mb-sm">
-      <q-icon name="info" color="primary" />
-      {{ $tr('Права операцій профілів не змінюються: тут задається,') }} <b>{{ $tr('до чого саме') }}</b> {{ $tr('вони застосовуються. Ролі співробітника задаються в «Співробітники»; правило діє, якщо його має будь-яка з ролей співробітника. Адміністратор лабораторії обмежень не має. Якщо для звіту, довідника чи групи функцій правил немає — діє звичайна політика ролей.') }}
-    </q-banner>
-
     <q-tabs v-model="tab" dense align="left" class="text-primary" active-color="primary" indicator-color="primary" data-guide-id="access-tabs">
       <q-tab name="employees" icon="people" :label="$tr('Співробітники')" data-guide-id="access-tab-employees" />
       <q-tab name="reports" icon="description" :label="$tr('Звіти')" data-guide-id="access-tab-reports" />

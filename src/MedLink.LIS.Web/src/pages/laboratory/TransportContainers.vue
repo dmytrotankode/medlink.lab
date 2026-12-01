@@ -52,7 +52,6 @@
           <q-select v-model="createForm.typeId" outlined dense :label="$tr('Тип тари *')" :options="typeOptions" emit-value map-options data-testid="containerTypeSelect" />
           <q-select v-model="createForm.originDepartmentId" outlined dense :label="$tr('Звідки (пункт відправлення) *')" :options="depOptions" emit-value map-options data-testid="containerOrigin" />
           <q-select v-model="createForm.destinationDepartmentId" outlined dense :label="$tr('Куди (пункт призначення) *')" :options="destinationOptions" emit-value map-options data-testid="containerDestination" />
-          <div v-if="!createValid" class="text-caption text-grey-7">{{ $tr('Не заповнено: {0}', [createMissing.join(', ')]) }}</div>
           <div v-if="createError" class="text-negative">{{ createError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1">
@@ -147,7 +146,6 @@
         <q-card-section class="q-gutter-y-sm">
           <q-input v-model="sealTemp" outlined dense autofocus :label="$tr('Температура в контейнері, °C *')" inputmode="decimal" data-testid="sealTemperature" :hint="($tr('Режим:') + ' ') + (active ? regime(active) : '')" @keyup.enter="doSeal" />
           <q-banner v-if="sealOut" dense rounded class="bg-orange-1 text-deep-orange-9"><template v-slot:avatar><q-icon name="warning" color="deep-orange" /></template>{{ $tr('Поза режимом — буде зафіксовано порушення холодового ланцюга.') }}</q-banner>
-          <div class="text-caption text-grey-7">{{ $tr('Після запечатування проби не можна змінити; буде створено маршрутний лист.') }}</div>
           <div v-if="sealError" class="text-negative">{{ sealError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1">
@@ -268,7 +266,6 @@
               </q-tr>
             </template>
           </q-table>
-          <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('Клік по рядку — редагувати тип.') }}</div>
           <div class="section-title q-mt-md">{{ typeForm.id ? $tr('Редагування типу') : $tr('Новий тип') }}</div>
           <div class="row q-col-gutter-sm">
             <div class="col-4 col-md-2"><q-input v-model="typeForm.code" outlined dense :label="$tr('Код *')" data-testid="typeCode" /></div>

@@ -3,8 +3,6 @@
     <div class="medlink-card q-pa-lg q-mt-md text-center">
       <q-icon name="fas fa-user-circle" color="primary" size="56px" />
       <div class="text-h5 text-weight-bold q-mt-sm">{{ $tr('Кабінет пацієнта') }}</div>
-      <div class="text-grey-7 q-mb-md">{{ $tr('Результати досліджень, статуси замовлень, динаміка показників, PDF-бланки та сповіщення.') }}</div>
-      <q-banner dense rounded class="bg-orange-1 text-orange-10 q-mb-md text-left"><q-icon name="info" /> {{ $tr('Демо-режим без автентифікації: оберіть пацієнта зі списку. У бойовому evomis пацієнт підставляється із сесії МІС (OTP не використовується).') }}</q-banner>
       <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
       <q-select
         v-model="patient"
@@ -28,16 +26,6 @@
         <template v-slot:no-option><q-item><q-item-section class="text-grey">{{ $tr('Пацієнтів не знайдено') }}</q-item-section></q-item></template>
       </q-select>
       <q-btn color="primary" size="lg" icon="login" :label="$tr('Увійти до кабінету')" class="q-mt-md full-width" :disable="!patient" data-testid="portalEnter" @click="enter" />
-    </div>
-    <div v-if="recent.length" class="medlink-card q-pa-md q-mt-md">
-      <div class="section-title">{{ $tr('Пацієнти (демо)') }}</div>
-      <q-list dense separator>
-        <q-item v-for="p in recent" :key="p.id" clickable @click="patient = p; enter()">
-          <q-item-section avatar><q-avatar color="blue-1" text-color="primary" icon="person" /></q-item-section>
-          <q-item-section><q-item-label>{{ p.display }}</q-item-label><q-item-label caption>{{ p.birthDate | date }} · {{ genderLabel(p.gender) }}</q-item-label></q-item-section>
-          <q-item-section side><q-icon name="chevron_right" /></q-item-section>
-        </q-item>
-      </q-list>
     </div>
   </div>
 </template>

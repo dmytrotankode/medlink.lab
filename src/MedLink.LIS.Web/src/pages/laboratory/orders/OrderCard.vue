@@ -3,7 +3,7 @@
     <page-header
       :title="order ? $tr('Замовлення {0}', [order.orderNumber]) : $tr('Картка замовлення')"
       icon="fas fa-file-medical-alt"
-      :subtitle="order ? $tr('створено {0}', [formatDateTime(order.orderDatetime)]) : ''"
+      show-subtitle :subtitle="order ? $tr('створено {0}', [formatDateTime(order.orderDatetime)]) : ''"
       :breadcrumbs="[{ label: $tr('Замовлення'), to: { name: 'lab-orders' } }, { label: order ? order.orderNumber : '…' }]"
     >
       <template v-slot:title-after>
@@ -108,7 +108,7 @@
       <order-items-panel v-if="order.items && order.items.length" :order="order" />
       <ehealth-submit-panel v-if="canSeeEhealth && (order.status === 'RELEASED' || (order.ehealthStatus && order.ehealthStatus !== 'NOT_SENT'))" :key="`eh-${order.id}-${order.status}`" :order-id="order.id" />
 
-      <!-- Оплата (FR-GAP-060) -->
+      <!-- Оплата -->
       <order-billing :order-id="order.id" />
       <order-consents-panel :order-id="order.id" />
 

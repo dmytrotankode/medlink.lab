@@ -20,7 +20,6 @@
           <q-btn unelevated color="primary" icon="post_add" :label="$tr('Сформувати реєстр')" :disable="!canCreateBatch" data-testid="createBatch" @click="createBatch" />
           <span v-if="selected.length && !sameLab" class="text-negative text-caption">{{ $tr('Оберіть тести однієї лабораторії') }}</span>
           <span v-else-if="selected.some(r => !r.sampleReady)" class="text-negative text-caption">{{ $tr('Є проби, ще не прийняті в лабораторії') }}</span>
-          <span v-else class="text-grey-7 text-caption">{{ $tr('Тести потрапляють у чергу за маршрутом довідника або після ручного перенаправлення в картці замовлення') }}</span>
         </div>
         <q-table data-guide-id="sendout-queue-table" :data="queue" :columns="queueColumns" row-key="orderTestId" dense flat selection="multiple" :selected.sync="selected" :pagination="{ rowsPerPage: 30 }" :no-data-label="$tr('Черга порожня')">
           <template v-slot:body-cell-order="props">
@@ -90,24 +89,22 @@
                 <q-item-label><b>{{ p.name }}</b> <span class="text-grey-7">({{ p.code }})</span></q-item-label>
                 <q-item-label caption>{{ $tr('{0} · обмін: {1} · TAT {2} год', [p.kind === 'INTERNAL' ? $tr('Власна лабораторія') : $tr('Зовнішня лабораторія'), modeLabel(p.exchangeMode), p.defaultTatHours]) }}<span v-if="p.contractNumber"> {{ $tr('· договір {0}', [p.contractNumber]) }}</span></q-item-label>
               </q-item-section>
-              <q-item-section side><q-badge v-if="p.medlinkProvider" color="purple-6" :label="$tr('інтеграція MedLink: {0}', [p.medlinkProvider])" /></q-item-section>
             </template>
             <div class="q-pa-sm bg-grey-1">
               <div v-if="p.reportNote" class="text-caption q-mb-sm"><q-icon name="info" /> {{ $tr('На бланку: {0}', [p.reportNote]) }}</div>
               <q-markup-table v-if="p.tests.length" dense flat bordered>
-                <thead><tr><th class="text-left">{{ $tr('Показник') }}</th><th class="text-left">{{ $tr('Код / назва в прайсі') }}</th><th class="text-right">{{ $tr('Вартість') }}</th><th class="text-right">{{ $tr('TAT, год') }}</th><th class="text-left">{{ $tr('Маршрут') }}</th><th class="text-left">{{ $tr('Вимоги до зразка') }}</th></tr></thead>
+                <thead><tr><th class="text-left">{{ $tr('Показник') }}</th><th class="text-left">{{ $tr('Код / назва в прайсі') }}</th><th class="text-right">{{ $tr('Вартість') }}</th><th class="text-right">{{ $tr('TAT, год') }}</th><th class="text-left">{{ $tr('Вимоги до зразка') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="t in p.tests" :key="t.id">
                     <td><b>{{ t.testCode }}</b> {{ t.testName }}</td>
                     <td>{{ t.externalCode }} {{ t.externalName }}</td>
                     <td class="text-right">{{ t.cost | money }}</td>
                     <td class="text-right">{{ t.tatHours || p.defaultTatHours }}</td>
-                    <td><q-badge :color="t.isDefaultRoute ? 'primary' : 'grey-5'" :label="t.isDefaultRoute ? $tr('за замовчуванням') : $tr('вручну')" /></td>
                     <td class="text-caption">{{ t.specimenRequirements }}</td>
                   </tr>
                 </tbody>
               </q-markup-table>
-              <div v-else class="text-caption text-grey-7">{{ p.medlinkProvider ? $tr('Направлення оформлюються в МІС MedLink; ЛІС лише фіксує виконавця.') : $tr('Прайс не заповнено') }}</div>
+              <div v-else class="text-caption text-grey-7">{{ $tr('Прайс не заповнено') }}</div>
             </div>
           </q-expansion-item>
         </q-list>
@@ -124,7 +121,6 @@
           <q-input data-guide-id="sendout-ext-ref" v-model="resultForm.referenceText" outlined dense :label="$tr('Референс зовнішньої лабораторії')" :hint="$tr('Використовується, якщо в ЛІС немає норм для показника')" />
           <q-input data-guide-id="sendout-ext-num" v-model="resultForm.externalReference" outlined dense :label="$tr('№ бланка / замовлення в лабораторії')" />
           <q-input v-model="resultForm.comment" outlined dense autogrow :label="$tr('Коментар')" />
-          <div class="text-caption text-grey-7"><q-icon name="info" /> {{ $tr('Результат зовнішньої лабораторії не автоверифікується — його переглядає й верифікує лікар-лаборант.') }}</div>
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat :label="$tr('Скасувати')" v-close-popup />

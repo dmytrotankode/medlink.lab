@@ -34,8 +34,7 @@
   <h1>MedLink LIS</h1>
   <p class="note">Оберіть спосіб входу.</p>
   <section id="stub" class="variant" hidden data-testid="login-variant-direct">
-    <h2>Вхід для аналітика (без identity) <span class="badge" data-testid="test-mode-badge">тестовий режим</span></h2>
-    <p class="note">Прямий вхід без зовнішньої ідентифікації: оберіть роль одним кліком. Паролі не потрібні й не зберігаються. Доступно лише на стенді, де сервер увімкнув <code>Stand:LoginEnabled</code>; на продуктиві цього варіанта немає.</p>
+    <h2>Вхід</h2>
     <div id="quick" class="quick"></div>
     <details>
       <summary>Усі співробітники</summary>
@@ -43,8 +42,7 @@
     </details>
   </section>
   <section id="medlink" class="variant" hidden data-testid="login-variant-identity">
-    <h2>Вхід через identity (тест)</h2>
-    <p class="note">Сервер ідентифікації MedLink (клієнт LabFront, код авторизації + PKCE). Потрібен обліковий запис identity.</p>
+    <h2>Вхід через identity</h2>
     <button class="primary" id="medlink-login" data-testid="login-medlink">Увійти через identity</button>
   </section>
   <p class="err" id="err"></p>

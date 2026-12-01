@@ -6,7 +6,7 @@
         <div data-guide-id="orders-new-button" class="text-subtitle1 text-weight-bold">{{ $tr('Нове направлення / замовлення') }}</div>
         <q-space />
         <q-toggle data-testid="citoToggle" v-model="form.isUrgentCito" color="deep-orange-5" keep-color :label="$tr('CITO (терміново)')" class="q-mr-md" />
-        <q-toggle data-testid="anonymousToggle" v-model="form.isAnonymous" color="purple-3" keep-color icon="lock" :label="$tr('Анонімно / кодовано')" class="q-mr-md"><q-tooltip>{{ $tr('Пацієнт скрізь показується кодом A-рр-00000; результати — лише особисто за кодом і PIN, без сповіщень (FR-GAP-004)') }}</q-tooltip></q-toggle>
+        <q-toggle data-testid="anonymousToggle" v-model="form.isAnonymous" color="purple-3" keep-color icon="lock" :label="$tr('Анонімно / кодовано')" class="q-mr-md"><q-tooltip>{{ $tr('Пацієнта показано кодом; результати — лише особисто') }}</q-tooltip></q-toggle>
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
 
@@ -148,7 +148,7 @@
             </div>
           </div>
 
-          <!-- План пробірок (сервер, FR-PRE-004) + ціна -->
+          <!-- План пробірок (сервер, ) + ціна -->
           <div class="row q-col-gutter-md q-mt-xs">
             <div class="col-12 col-md-7">
               <div class="medlink-card" data-testid="tubePlanCard">

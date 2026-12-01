@@ -21,7 +21,7 @@
         <q-linear-progress :value="releasedCount / totalCount" :color="releasedCount >= totalCount ? 'positive' : 'primary'" size="10px" rounded class="col" />
         <span class="text-caption text-weight-bold">{{ $tr('Готово {0} з {1}', [releasedCount, totalCount]) }}</span>
       </div>
-      <q-banner v-if="order.status !== 'RELEASED'" dense rounded class="bg-orange-1 text-orange-10 q-mt-sm"><q-icon name="hourglass_top" /> {{ $tr('Результати видаються поступово: показані лише видані показники{0}. Остаточний бланк буде доступний після повної видачі.', [pendingCount ? $tr(', ще {0} очікується', [pendingCount]) : '']) }}</q-banner>
+      <q-banner v-if="order.status !== 'RELEASED'" dense rounded class="bg-orange-1 text-orange-10 q-mt-sm"><q-icon name="hourglass_top" /> {{ $tr('Результати видаються поступово') }}</q-banner>
       <div class="row q-gutter-md q-mt-sm text-caption text-grey-8">
         <span><b>{{ $tr('Пацієнт:') }}</b> {{ patientName }}</span>
         <span v-if="order.doctorName"><b>{{ $tr('Лікар:') }}</b> {{ order.doctorName }}</span>

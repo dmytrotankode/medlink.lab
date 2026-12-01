@@ -60,7 +60,7 @@
     <div v-show="tab === 'mis'">
       <q-banner v-if="mis && !mis.configured && !misDelivered" dense rounded class="bg-orange-1 text-orange-10 q-mb-sm" data-testid="misNotConfigured">
         <template v-slot:avatar><q-icon name="info" color="orange" /></template>
-        {{ $tr('Доставку подій у МІС не налаштовано: події накопичуються зі статусом «Не налаштовано» і підуть автоматично після підключення.') }}
+        {{ $tr('Доставку в МІС не налаштовано') }}
       </q-banner>
       <q-banner v-else-if="mis && mis.configured" dense rounded class="bg-green-1 text-green-10 q-mb-sm" data-testid="misReady">
         {{ $tr('Доставка працює{0}{1}.', [mis.host ? ` · ${mis.host}` : '', mis.signed ? (' ' + $tr('· з підписом')) : '']) }}
@@ -90,7 +90,6 @@
 
     <div v-show="tab === 'channels'">
       <div class="medlink-card q-pa-md" data-testid="notifyChannels">
-        <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Параметри підключення (адреси шлюзів, логіни, ключі) задає адміністратор сервера в конфігурації; тут вони не відображаються. Вимкнений канал не відправляє, а записи чекають зі статусом «Не налаштовано».') }}</div>
         <q-list separator>
           <q-item v-for="c in channels" :key="c.channel" :data-testid="`channel-${c.channel}`">
             <q-item-section>

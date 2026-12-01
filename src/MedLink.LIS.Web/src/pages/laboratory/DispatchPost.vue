@@ -69,7 +69,7 @@
               <q-list dense separator>
                 <q-item v-for="c in p.connectors" :key="c.id" :data-testid="'dispatchConnector-' + c.name">
                   <q-item-section avatar><q-icon name="lan" :color="sevColor(c.severity)" /></q-item-section>
-                  <q-item-section><q-item-label>{{ c.name }} <span class="text-caption text-grey-7">v{{ c.version || '?' }}</span></q-item-label>
+                  <q-item-section><q-item-label>{{ c.name }}</q-item-label>
                     <q-item-label caption>{{ $tr('{0} · буфер: {1}', [c.isOnline ? $tr('онлайн') : $tr('немає зв’язку'), c.bufferedCount]) }}</q-item-label></q-item-section>
                 </q-item>
                 <q-item v-for="a in p.analyzers" :key="a.id" :data-testid="'dispatchAnalyzer-' + a.code">
@@ -103,7 +103,7 @@
               <q-item v-for="a in p.items" :key="a.alertId" clickable :to="{ name: 'lab-validation' }" :data-testid="'dispatchCritical-' + a.orderNumber">
                 <q-item-section avatar><q-icon :name="sevIcon(a.severity)" :color="sevColor(a.severity)" /></q-item-section>
                 <q-item-section>
-                  <q-item-label><b>{{ a.orderNumber }}</b> · {{ a.testCode }} <q-badge color="red" :label="a.flag" /></q-item-label>
+                  <q-item-label><b>{{ a.orderNumber }}</b> · {{ a.testCode }}</q-item-label>
                   <q-item-label caption>{{ a.statusLabel }}<span v-if="a.doctorName"> · {{ a.doctorName }}</span></q-item-label>
                 </q-item-section>
                 <q-item-section side><span :class="'text-' + sevColor(a.severity)">{{ duration(a.ageMinutes) }}</span></q-item-section>
@@ -148,9 +148,6 @@
               </tr>
             </tbody>
           </q-markup-table>
-          <div class="text-caption text-grey-7 q-mt-sm">
-            {{ $tr('Для «Прострочених» поріг «увага» — допустиме запізнення (хв) понад строк; для решти панелей пороги — вік запису або час очікування (хв).') }}
-          </div>
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat :label="$tr('Скасувати')" v-close-popup />

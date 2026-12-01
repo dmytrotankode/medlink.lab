@@ -11,7 +11,7 @@
     {
       "id": "0a2a0000-0000-0000-0000-000000000001",
       "code": "SYSMEX-XN-1",
-      "name": "Sysmex XN-1000 (mock)",
+      "name": "Sysmex XN-1000",
       "analyzerTypeCode": "SYSMEXXN",
       "connectorInstallKey": "DEMO-INSTALL-KEY-0001",
       "departmentCode": "LAB-MAIN",
@@ -66,7 +66,7 @@
     {
       "id": "0a2a0000-0000-0000-0000-000000000002",
       "code": "MINDRAY-BS-1",
-      "name": "Mindray BS-300 (mock)",
+      "name": "Mindray BS-300",
       "analyzerTypeCode": "MINDRAYBS30",
       "connectorInstallKey": "DEMO-INSTALL-KEY-0001",
       "departmentCode": "LAB-MAIN",

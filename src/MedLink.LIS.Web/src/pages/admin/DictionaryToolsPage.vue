@@ -1,7 +1,3 @@
-<!--
-  «Службові інструменти» адміністратора (пакет 3.9):
-  кошик і відновлення (FR-TND-003), нумератори з перевіркою маски й кольори статусів (FR-TND-013).
--->
 <template>
   <div data-testid="adminToolsPage">
     <page-header :title="$tr('Службові інструменти')" icon="fas fa-tools" :breadcrumbs="[{ label: $tr('Адміністрування') }, { label: $tr('Службові інструменти') }]" />
@@ -45,7 +41,6 @@
             <q-td :props="p" class="text-right"><q-btn v-if="canNumerator" flat dense color="primary" icon="save" :label="$tr('Зберегти')" data-guide-id="numerator-save-btn" :data-testid="`numeratorSave-${p.row.code}`" @click="saveMask(p.row)" /></q-td>
           </template>
         </q-table>
-        <q-banner dense class="bg-blue-1 text-blue-10 q-mt-sm">{{ $tr('Маска має містити один лічильник {000000} (2–9 нулів); доступні {yy}, {yyyy}, {yyMM}, {yyMMdd}. Зміна діє для нових номерів.') }}</q-banner>
 
         <div class="text-subtitle1 q-mt-lg q-mb-xs">{{ $tr('Кольори статусів') }}</div>
         <div class="row q-col-gutter-sm" data-guide-id="status-colors">

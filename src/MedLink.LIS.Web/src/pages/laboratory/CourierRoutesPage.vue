@@ -14,7 +14,6 @@
     <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
       <q-tab-panel name="routes" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row items-center">
-          <div class="col text-caption text-grey-7">{{ $tr('Маршрут — впорядкований список підрозділів із плановим часом прибуття від відправлення. Маніфест, прив\'язаний до маршруту, перевіряється на пропущені та позачергові точки й запізнення.') }}</div>
           <q-btn data-guide-id="courier-route-add" unelevated dense color="primary" icon="add" :label="$tr('Новий маршрут')" :disable="!canCreate" data-testid="routeAdd" @click="openRoute()" />
         </div>
         <div class="medlink-card">
@@ -35,7 +34,7 @@
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
           <div class="col-12 col-md-5"><q-select data-guide-id="courier-manifest-select" v-model="manifestId" :options="manifestOptions" emit-value map-options dense outlined :label="$tr('Маршрутний лист (відправлений)')" data-testid="trackManifest" @input="loadTrack" /></div>
           <div class="col-12 col-md-4"><q-select data-guide-id="courier-manifest-route" v-model="trackRouteId" :options="routeOptions" emit-value map-options clearable dense outlined :label="$tr('Маршрут')" :disable="!manifestId || !canAssign" data-testid="trackRoute" @input="assignRoute" /></div>
-          <div class="col-12 col-md-3 text-caption text-grey-7">{{ $tr('Час у дорозі:') }} <b>{{ track && track.transitMinutes != null ? track.transitMinutes + (' ' + $tr('хв')) : '—' }}</b> {{ $tr('(допустимо {0} хв)', [track ? track.maxTransitMinutes : '—']) }}</div>
+          <div class="col-12 col-md-3 text-caption text-grey-7">{{ $tr('Час у дорозі:') }} <b>{{ track && track.transitMinutes != null ? track.transitMinutes + (' ' + $tr('хв')) : '—' }}</b></div>
         </div>
         <div v-if="manifestId" class="medlink-card q-pa-sm q-mb-sm">
           <div class="row q-col-gutter-sm items-center">
@@ -103,7 +102,6 @@
           <div class="col-5"><courier-select v-model="form.courierName" :label="$tr('Кур\'єр')" data-testid="routeCourierName" @phone="form.courierPhone = $event" /></div>
           <div class="col-4"><q-input v-model="form.courierPhone" dense outlined :label="$tr('Телефон')" /></div>
           <div class="col-3"><q-input data-guide-id="courier-route-transit" v-model.number="form.maxTransitMinutes" dense outlined type="number" :label="$tr('Макс. у дорозі, хв')" :hint="$tr('Порожньо — з налаштувань')" /></div>
-          <div class="col-12 text-caption text-grey-8 q-mt-sm">{{ $tr('Пункти маршруту за порядком:') }}</div>
           <div v-for="(p, i) in form.points" :key="i" class="col-12 row q-col-gutter-sm items-center">
             <div class="col-1 text-center text-weight-bold">{{ i + 1 }}</div>
             <div class="col-7"><q-select data-guide-id="courier-route-point-dep" v-model="p.departmentId" :options="depOptions" emit-value map-options dense outlined :label="$tr('Підрозділ')" /></div>

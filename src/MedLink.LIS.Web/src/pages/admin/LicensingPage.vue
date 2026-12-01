@@ -6,14 +6,13 @@
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
-    <q-banner dense class="bg-blue-1 text-blue-10 q-mb-sm" data-guide-id="lic-policy"><template v-slot:avatar><q-icon name="info" color="primary" /></template>{{ data.policy }}</q-banner>
 
     <q-banner v-for="(w, i) in data.warnings || []" :key="i" dense class="bg-orange-1 text-orange-10 q-mb-xs" data-guide-id="lic-warning">
       <template v-slot:avatar><q-icon name="warning" color="orange" /></template>{{ tr('{0} — це інформація для договірних розрахунків, роботу системи не обмежено.', [w]) }}
     </q-banner>
 
     <div class="row q-col-gutter-sm q-mb-sm" data-guide-id="lic-counters">
-      <div class="col-6 col-md-3"><div class="medlink-card q-pa-sm"><div class="text-caption text-grey-7">{{ tr('Підключено зараз') }}</div><div class="text-h5" data-testid="licConcurrent">{{ usage.concurrentNow }}</div><div class="text-caption">{{ tr('вікно {0} хв', [usage.sessionWindowMinutes]) }}</div></div></div>
+      <div class="col-6 col-md-3" data-guide-id="lic-policy"><div class="medlink-card q-pa-sm"><div class="text-caption text-grey-7">{{ tr('Підключено зараз') }}</div><div class="text-h5" data-testid="licConcurrent">{{ usage.concurrentNow }}</div><div class="text-caption">{{ tr('вікно {0} хв', [usage.sessionWindowMinutes]) }}</div></div></div>
       <div class="col-6 col-md-3"><div class="medlink-card q-pa-sm"><div class="text-caption text-grey-7">{{ tr('Пік сьогодні / за 30 днів') }}</div><div class="text-h5">{{ usage.peakToday }} / {{ usage.peak30Days }}</div></div></div>
       <div class="col-6 col-md-3"><div class="medlink-card q-pa-sm"><div class="text-caption text-grey-7">{{ tr('Активні співробітники') }}</div><div class="text-h5">{{ usage.registeredUsers }}</div></div></div>
       <div class="col-6 col-md-3"><div class="medlink-card q-pa-sm"><div class="text-caption text-grey-7">{{ tr('Прилади / коннектори') }}</div><div class="text-h5">{{ usage.activeAnalyzers }} / {{ usage.connectors }}</div></div></div>
@@ -30,7 +29,6 @@
             <q-item v-if="contract.holder"><q-item-section>{{ tr('Ліцензіат') }}</q-item-section><q-item-section side>{{ contract.holder }}</q-item-section></q-item>
             <q-item v-if="contract.validTo"><q-item-section>{{ tr('Діє до') }}</q-item-section><q-item-section side>{{ contract.validTo }}</q-item-section></q-item>
           </q-list>
-          <div class="text-caption text-grey-7 q-pa-sm">{{ tr('Значення задаються в налаштуваннях сервера (Lab:License:*) і не впливають на роботу ЛІС.') }}</div>
         </div>
       </div>
       <div class="col-12 col-md-8">

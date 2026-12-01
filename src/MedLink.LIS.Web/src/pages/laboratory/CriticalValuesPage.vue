@@ -1,8 +1,3 @@
-<!--
-  FR-GAP-021 / FR-VAL-007: довідник критичних (панічних) значень із затвердженням завідувача і датою перегляду;
-  FR-GAP-020: ланцюг ескалації некритичного оповіщення (старша медсестра → завідувач) і показники «час до повідомлення».
-  Дію мають лише затверджені записи; зміна меж скидає затвердження.
--->
 <template>
   <div data-testid="criticalValuesPage">
     <page-header :title="$tr('Критичні значення')" icon="fas fa-exclamation-triangle" :breadcrumbs="[{ label: $tr('Довідники') }, { label: $tr('Критичні значення') }]">
@@ -12,10 +7,6 @@
       <q-btn unelevated dense color="primary" icon="add" :label="$tr('Нове значення')" :disable="!canManage" data-guide-id="crit-new" data-testid="critNew" @click="openForm(null)" />
     </page-header>
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" :retryable="apiErrorRetryable" @retry="load" @dismiss="apiError = null" />
-    <q-banner v-if="pending" dense rounded class="bg-orange-1 text-grey-9 q-mb-md" data-testid="critPending">
-      <template v-slot:avatar><q-icon name="rule" color="orange-8" /></template>
-      {{ $tr('Очікують затвердження завідувача: {0}. До затвердження діють межі шарів норм.', [pending]) }}
-    </q-banner>
 
     <div class="medlink-card q-mb-md">
       <q-markup-table flat dense data-guide-id="crit-table">

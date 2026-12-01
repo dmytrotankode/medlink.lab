@@ -21,7 +21,7 @@
             <div class="col-6"><q-input v-model="form.directorName" outlined dense :label="$tr('Керівник / завідувач')" /></div>
             <div class="col-6"><q-input v-model="form.workingHours" outlined dense :label="$tr('Графік роботи')" /></div>
             <div data-testid="settingsPanicPhone" class="col-12"><q-input v-model="form.panicPhone" outlined dense :label="$tr('Телефон для панічних сповіщень (черговий лікар)')" data-testid="panicPhone"><template v-slot:prepend><q-icon name="call" color="negative" /></template></q-input></div>
-            <div class="col-12 col-md-8"><q-toggle v-model="form.blockOnExpiredCalibration" color="warning" :label="$tr('Забороняти введення та верифікацію результатів при простроченому калібруванні приладу')" data-testid="settingsBlockCalibration" /><div class="text-caption text-grey-7">{{ $tr('Якщо вимкнено — лише попередження біля результату, автоверифікація вимикається.') }}</div></div>
+            <div class="col-12 col-md-8"><q-toggle v-model="form.blockOnExpiredCalibration" color="warning" :label="$tr('Забороняти введення та верифікацію результатів при простроченому калібруванні приладу')" data-testid="settingsBlockCalibration" /></div>
             <div class="col-12 col-md-4"><q-input v-model.number="form.calibrationWarnDays" outlined dense type="number" min="0" max="90" :label="$tr('Нагадувати про калібрування за, діб')" data-testid="settingsCalibWarnDays" /></div>
           </div>
         </div>
@@ -55,7 +55,7 @@
             </div>
           </div>
           <div v-if="numerators" class="q-mt-sm">
-            <div class="text-caption text-grey-7">{{ $tr('Нумератори (/settings/numerators)') }}</div>
+            
             <q-markup-table dense flat bordered>
               <thead><tr><th class="text-left">{{ $tr('Лічильник') }}</th><th>{{ $tr('Поточне значення') }}</th></tr></thead>
               <tbody>
@@ -78,24 +78,24 @@
             </div>
             <div class="col-12 col-md-4"><q-btn data-guide-id="settings-clinic-profile-apply" outline color="primary" icon="playlist_add_check" :label="$tr('Застосувати профіль')" class="full-width" :disable="!clinicProfileCode" :loading="applying" data-testid="settingsProfileApply" @click="applyProfile" /></div>
             <div v-if="form.clinicProfile" class="col-12 text-caption text-grey-7">{{ $tr('Останній застосований профіль:') }} <b>{{ clinicProfileCaption(form.clinicProfile) }}</b>{{ $tr('. Окремі правила нижче можна змінити й зберегти.') }}</div>
-            <div class="col-12"><q-toggle data-guide-id="settings-simplified-process" v-model="form.simplifiedProcess" color="primary" :label="$tr('Спрощений процес: без забору, тари та приймання')" data-testid="settingsSimplifiedProcess" /><div class="text-caption text-grey-7">{{ $tr('Нові замовлення одразу вважаються прийнятими в лабораторії (штрихкод уже є на пробі). Для клінік, де забір окремо не ведеться.') }}</div></div>
-            <div class="col-12"><q-select data-guide-id="settings-result-publish-select" v-model="form.resultPublishOn" outlined dense emit-value map-options :options="publishOptions" :label="$tr('Коли відкривати результат пацієнту (кабінет і сповіщення)')" data-testid="settingsResultPublishOn" /><div class="text-caption text-grey-7">{{ $tr('«Виконано» — одразу після видачі замовлення. «Підписано» — лише після підпису звіту КЕП (замовлення без коду ЄСОЗ відкриваються при видачі).') }}</div></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-long-barcode-toggle" v-model="form.acceptLongBarcodes" color="primary" :label="$tr('Приймати довгий штрихкод (12 цифр)')" data-testid="settingsLongBarcode" /><div class="text-caption text-grey-7">{{ $tr('Увімкнено — 12-значний штрихкод із приладу (напр. що починається з 200) береться повністю, без обрізання до 8 знаків. Налаштування передається коннектору разом із конфігурацією.') }}</div></div>
-            <div class="col-12 col-md-6"><q-input data-guide-id="settings-result-window-input" v-model.number="form.resultAcceptWindowDays" outlined dense type="number" min="0" max="365" :label="$tr('Вікно прийому результатів приладу, діб')" :hint="$tr('0 — без обмеження. Результат до старішого замовлення потрапляє в «Незіставлені»')" data-testid="settingsResultWindow" /></div>
-            <div class="col-12 col-md-6"><q-toggle data-guide-id="settings-closed-lock-toggle" v-model="form.lockClosedOrders" color="primary" :label="$tr('Заборона запису в закриті замовлення')" data-testid="settingsLockClosed" /><div class="text-caption text-grey-7">{{ $tr('Видане замовлення не повертається в роботу, результати приладу в нього не пишуться.') }}</div></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-doctor-step-toggle" v-model="form.requireDoctorVerification" color="primary" :label="$tr('Підтвердження лікарем — окремий крок')" data-testid="settingsDoctorStep" /><div class="text-caption text-grey-7">{{ $tr('Вимкнено — результат підтверджує й лаборант, окремого кроку лікаря-лаборанта немає (затвердження — підписом КЕП).') }}</div></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-reagent-writeoff-toggle" v-model="form.reagentWriteOff" color="primary" :disable="!form.moduleReagents" :label="$tr('Автосписання реагентів за результатами приладу')" data-testid="settingsReagentWriteOff" /><div class="text-caption text-grey-7">{{ $tr('Типово вимкнено. Діє лише з увімкненим модулем «Реагенти».') }}</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-simplified-process" v-model="form.simplifiedProcess" color="primary" :label="$tr('Спрощений процес: без забору, тари та приймання')" data-testid="settingsSimplifiedProcess" /></div>
+            <div class="col-12"><q-select data-guide-id="settings-result-publish-select" v-model="form.resultPublishOn" outlined dense emit-value map-options :options="publishOptions" :label="$tr('Коли відкривати результат пацієнту (кабінет і сповіщення)')" data-testid="settingsResultPublishOn" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-long-barcode-toggle" v-model="form.acceptLongBarcodes" color="primary" :label="$tr('Приймати довгий штрихкод (12 цифр)')" data-testid="settingsLongBarcode" /></div>
+            <div class="col-12 col-md-6"><q-input data-guide-id="settings-result-window-input" v-model.number="form.resultAcceptWindowDays" outlined dense type="number" min="0" max="365" :label="$tr('Вікно прийому результатів приладу, діб')" :hint="$tr('0 — без обмеження')" data-testid="settingsResultWindow" /></div>
+            <div class="col-12 col-md-6"><q-toggle data-guide-id="settings-closed-lock-toggle" v-model="form.lockClosedOrders" color="primary" :label="$tr('Заборона запису в закриті замовлення')" data-testid="settingsLockClosed" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-doctor-step-toggle" v-model="form.requireDoctorVerification" color="primary" :label="$tr('Підтвердження лікарем — окремий крок')" data-testid="settingsDoctorStep" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-reagent-writeoff-toggle" v-model="form.reagentWriteOff" color="primary" :disable="!form.moduleReagents" :label="$tr('Автосписання реагентів за результатами приладу')" data-testid="settingsReagentWriteOff" /></div>
             <div class="col-12 text-caption text-grey-8 q-mt-xs">{{ $tr('Критичні результати й допуски персоналу:') }}</div>
-            <div class="col-12"><q-toggle data-guide-id="settings-critical-notify-toggle" v-model="form.criticalNotifyEnabled" color="negative" :label="$tr('Сповіщати лікаря-направника про критичний результат (e-mail / SMS) і ескалювати завідувачу')" data-testid="settingsCriticalNotify" /><div class="text-caption text-grey-7">{{ $tr('Повідомлення йде через чергу «Сповіщення» без значень і назв показників. Якщо дзвінок лікарю не зафіксовано вчасно — повідомлення завідувачу КДЛ.') }}</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-critical-notify-toggle" v-model="form.criticalNotifyEnabled" color="negative" :label="$tr('Сповіщати лікаря-направника про критичний результат (e-mail / SMS) і ескалювати завідувачу')" data-testid="settingsCriticalNotify" /></div>
             <div class="col-12 col-md-4"><q-input data-guide-id="settings-critical-minutes-input" v-model.number="form.criticalEscalationMinutes" outlined dense type="number" min="1" max="1440" :disable="!form.criticalNotifyEnabled" :label="$tr('Ескалація через, хв')" :hint="$tr('Без зафіксованого дзвінка лікарю')" data-testid="settingsCriticalMinutes" /></div>
             <div class="col-12 col-md-8"><q-select data-guide-id="settings-critical-head-select" v-model="form.criticalEscalationEmployeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="!form.criticalNotifyEnabled" :label="$tr('Завідувач КДЛ (кому ескалація)')" :hint="$tr('Не обрано — усім адміністраторам лабораторії')" data-testid="settingsCriticalHead" /></div>
             <div class="col-12"><q-select data-guide-id="settings-competency-mode-select" v-model="form.competencyCheckMode" :options="competencyModes" emit-value map-options outlined dense :label="$tr('Перевірка допусків при верифікації')" :hint="$tr('Допуски ведуться на екрані «Якість і персонал» → «Допуски персоналу»')" data-testid="settingsCompetencyMode" /></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-collect-checklist-toggle" v-model="form.requireCollectChecklist" color="primary" :label="$tr('Чек-лист забору — обов\'язковий')" data-testid="settingsCollectChecklist" /><div class="text-caption text-grey-7">{{ $tr('Вимкнено — забір без чек-листа (як у ХОЦО). Увімкніть для повного процесу.') }}</div></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-two-identifiers-toggle" v-model="form.requireTwoPatientIdentifiers" color="primary" :label="$tr('Два ідентифікатори пацієнта при заборі')" data-testid="settingsTwoIdentifiers" /><div class="text-caption text-grey-7">{{ $tr('Увімкнено — при заборі обов\'язково звіряється дата народження або документ із карткою пацієнта.') }}</div></div>
-            <div class="col-12 col-md-8"><q-toggle data-guide-id="settings-transfer-consent-toggle" v-model="form.requireTransferConsent" color="primary" :label="$tr('Згода пацієнта на передачу даних обов\'язкова')" data-testid="settingsTransferConsent" /><div class="text-caption text-grey-7">{{ $tr('Без чинної згоди дані не передаються клініці-направнику, страховій і зовнішній лабораторії.') }}</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-collect-checklist-toggle" v-model="form.requireCollectChecklist" color="primary" :label="$tr('Чек-лист забору — обов\'язковий')" data-testid="settingsCollectChecklist" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-two-identifiers-toggle" v-model="form.requireTwoPatientIdentifiers" color="primary" :label="$tr('Два ідентифікатори пацієнта при заборі')" data-testid="settingsTwoIdentifiers" /></div>
+            <div class="col-12 col-md-8"><q-toggle data-guide-id="settings-transfer-consent-toggle" v-model="form.requireTransferConsent" color="primary" :label="$tr('Згода пацієнта на передачу даних обов\'язкова')" data-testid="settingsTransferConsent" /></div>
             <div class="col-12 col-md-4"><q-input data-guide-id="settings-duplicate-window-input" v-model.number="form.duplicateOrderWindowHours" outlined dense type="number" min="0" max="2160" :label="$tr('Вікно дублікатів, год')" :hint="$tr('0 — не перевіряти; до 2160 (90 діб)')" data-testid="settingsDuplicateWindow" /></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-progressive-release-toggle" v-model="form.progressiveRelease" color="primary" :label="$tr('Поступова видача тестів пацієнту')" data-testid="settingsProgressiveRelease" /><div class="text-caption text-grey-7">{{ $tr('Вимкнено — пацієнт бачить результат лише при «Виконано» (як у ХОЦО).') }}</div></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-conclusion-templates-toggle" v-model="form.conclusionTemplatesEnabled" color="primary" :label="$tr('Висновок діагностичного звіту: текст, шаблон, вибір показників')" data-testid="settingsConclusionTemplates" /><div class="text-caption text-grey-7">{{ $tr('Вимкнено — висновок у звіті ЄСОЗ формується лише автоматично з результатів.') }}</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-progressive-release-toggle" v-model="form.progressiveRelease" color="primary" :label="$tr('Поступова видача тестів пацієнту')" data-testid="settingsProgressiveRelease" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-conclusion-templates-toggle" v-model="form.conclusionTemplatesEnabled" color="primary" :label="$tr('Висновок діагностичного звіту: текст, шаблон, вибір показників')" data-testid="settingsConclusionTemplates" /></div>
             <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-qc-toggle" v-model="form.moduleQc" color="primary" :label="$tr('ВКЯ')" data-testid="settingsModuleQc" /></div>
             <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-reagents-toggle" v-model="form.moduleReagents" color="primary" :label="$tr('Реагенти')" data-testid="settingsModuleReagents" /></div>
             <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-biobank-toggle" v-model="form.moduleBiobank" color="primary" :label="$tr('Біобанк')" data-testid="settingsModuleBiobank" /></div>
@@ -106,7 +106,7 @@
             <div class="col-12"><q-toggle data-guide-id="settings-preprinted-toggle" v-model="form.preprintedBarcodes" color="primary" :disable="!form.modulePreanalytics" :label="$tr('Режим попередньо надрукованих штрихкодів: забір лише з прив\'язаним рулонним кодом')" data-testid="settingsPreprinted" /></div>
             <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-pathology-ext-toggle" v-model="form.modulePathologyExt" color="primary" :label="$tr('Патоморфологія: розширення')" data-testid="settingsModulePathologyExt" /></div>
             <div class="col-12 col-md-8"><q-select data-guide-id="settings-double-sign-select" v-model="doubleSignModel" multiple emit-value map-options :options="doubleSignOptions" outlined dense :disable="!form.modulePathologyExt" :label="$tr('Подвійний підпис патоморфолога для типів справ')" :hint="$tr('Не обрано — справа підписується одним лікарем. Другий підпис ставить інший патоморфолог')" data-testid="settingsDoubleSign" /></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-simplex-mirror-toggle" v-model="form.pathologyMirrorToSimplexCabinet" color="primary" :label="$tr('Перехідний період SimplexMED: дзеркалити прийняту справу ПГД візитом у кабінеті «Патологоанатомічне відділення»')" data-testid="settingsSimplexMirror" /><div class="text-caption text-grey-7">{{ $tr('Для груп послуг 21729 і 21730 МІС отримує подію про візит; вимкніть після переходу на ЛІС.') }}</div></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-simplex-mirror-toggle" v-model="form.pathologyMirrorToSimplexCabinet" color="primary" :label="$tr('Перехідний період SimplexMED: дзеркалити прийняту справу ПГД візитом у кабінеті «Патологоанатомічне відділення»')" data-testid="settingsSimplexMirror" /></div>
             <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-queue-toggle" v-model="form.moduleQueue" color="primary" :label="$tr('Електронна черга')" data-testid="settingsModuleQueue" /></div>
             <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-doctor-portal-toggle" v-model="form.moduleDoctorPortal" color="primary" :label="$tr('Портал лікаря-замовника')" data-testid="settingsModuleDoctorPortal" /></div>
             <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-clinic-portal-toggle" v-model="form.moduleClinicPortal" color="primary" :label="$tr('Портал клініки-клієнта')" data-testid="settingsModuleClinicPortal" /></div>
@@ -114,8 +114,8 @@
             <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-blood-group-toggle" v-model="form.moduleBloodGroupJournal" color="primary" :label="$tr('Журнал групи крові і резус')" data-testid="settingsModuleBloodGroup" /></div>
             <div class="col-12 col-md-4"><q-input data-guide-id="settings-blood-group-codes" v-model="form.bloodGroupTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" :label="$tr('Коди показників групи крові')" :hint="$tr('Через кому; типово BLOOD_ABO')" maxlength="256" data-testid="settingsBloodGroupCodes" /></div>
             <div class="col-12 col-md-4"><q-input data-guide-id="settings-rh-codes" v-model="form.rhTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" :label="$tr('Коди показників резусу')" :hint="$tr('Через кому; типово RH_FACTOR')" maxlength="256" data-testid="settingsRhCodes" /></div>
-            <div class="col-12"><q-toggle data-guide-id="settings-blood-group-verified" v-model="form.bloodGroupJournalOnlyVerified" color="primary" :disable="!form.moduleBloodGroupJournal" :label="$tr('У журнал — лише результати, підтверджені лікарем')" data-testid="settingsBloodGroupOnlyVerified" /><div class="text-caption text-grey-7">{{ $tr('Вимкнено (типово) — як у ХОЦО: результат потрапляє в журнал одразу при введенні/«Виконано».') }}</div></div>
-            <div class="col-12"><q-input data-guide-id="settings-mis-open-url" v-model="form.misOpenUrlTemplate" outlined dense clearable :label="$tr('Посилання «Відкрити в МІС» (шаблон)')" :hint="$tr('https://… з підстановками {patientId}, {orderId}, {visitId}. Порожньо — кнопка в картці замовлення схована; відкривається в новій вкладці')" maxlength="512" data-testid="settingsMisOpenUrl" /></div>
+            <div class="col-12"><q-toggle data-guide-id="settings-blood-group-verified" v-model="form.bloodGroupJournalOnlyVerified" color="primary" :disable="!form.moduleBloodGroupJournal" :label="$tr('У журнал — лише результати, підтверджені лікарем')" data-testid="settingsBloodGroupOnlyVerified" /></div>
+            <div class="col-12"><q-input data-guide-id="settings-mis-open-url" v-model="form.misOpenUrlTemplate" outlined dense clearable :label="$tr('Посилання «Відкрити в МІС» (шаблон)')" :hint="$tr('Підстановки: {patientId}, {orderId}, {visitId}')" maxlength="512" data-testid="settingsMisOpenUrl" /></div>
           </div>
         </div>
       </div>
@@ -132,7 +132,6 @@
             <div class="col-3 row items-center"><q-btn outline color="primary" icon="print" :label="$tr('Тестовий друк')" class="full-width" :loading="testing" data-testid="printTest" @click="testPrint" /></div>
             <div class="col-12"><q-input v-model="form.labelPrinterName" outlined dense :label="$tr('або ім’я системного принтера (Windows), якщо хост не задано')" placeholder="Zebra ZD220" /></div>
           </div>
-          <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('Етикетки (Code128/EAN-13/Code39, ZPL). Якщо хост і ім’я не задані — агент друкує на принтер за замовчуванням зі своїх налаштувань.') }}</div>
         </div>
 
         <div class="medlink-card q-pa-md q-mb-md" data-testid="reportSettings">
@@ -164,15 +163,9 @@
 
         <div class="medlink-card q-pa-md">
           <div data-guide-id="settings-ctx" class="section-title">{{ $tr('Поточний контекст') }}</div>
-          <div class="text-caption">{{ $tr('Співробітник профілю:') }} <b>{{ me ? (me.fullName || me.name) : '—' }}</b> {{ $tr('· роль {0} · профіль', [roleLabel]) }} <b>{{ profileCaption || '—' }}</b> {{ $tr('(вхід через сервер ідентифікації,') }} <code>Authorization: Bearer</code>)</div>
-          <div class="text-caption q-mt-xs">API: <code>{{ apiBase }}</code> · <a :href="apiBase.replace(/\/api\/v1\/lab$/, '') + '/swagger'" target="_blank" class="text-primary">Swagger</a> · <a :href="apiBase.replace(/\/api\/v1\/lab$/, '') + '/health'" target="_blank" class="text-primary">/health</a></div>
+          <div class="text-caption">{{ $tr('Співробітник профілю:') }} <b>{{ me ? (me.fullName || me.name) : '—' }}</b> {{ $tr('· роль {0} · профіль', [roleLabel]) }} <b>{{ profileCaption || '—' }}</b></div>
         </div>
 
-        <div v-if="canSendMisReferral" class="medlink-card q-pa-md q-mt-md" data-testid="demoTools">
-          <q-toggle data-guide-id="settings-demo-toggle" v-model="demoTools" color="primary" :label="$tr('Показувати інструменти демонстрації')" @input="saveDemoFlag" />
-          <div class="text-caption text-grey-7">{{ $tr('Імітація передачі направлення з МІС. У робочих екранах не показується.') }}</div>
-          <mis-emulator-panel v-if="demoTools" class="q-mt-md" />
-        </div>
       </div>
     </div>
   </div>
@@ -181,17 +174,11 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
-import MisEmulatorPanel from '../../components/mis/MisEmulatorPanel.vue';
-import { getOperationAccessLevel } from '../../services/securityService';
-import { API_BASE } from '../../services/http';
 import { printTest, printerFromSettings, agentStatus, AGENT_UNREACHABLE_MESSAGE } from '../../services/printAgentService';
 
-const DEMO_TOOLS_KEY = 'medlink.lis.demoTools';
-function readDemoFlag () { try { return window.localStorage.getItem(DEMO_TOOLS_KEY) === '1'; } catch (e) { return false; } }
 
 export default {
   name: 'LabSettings',
-  components: { MisEmulatorPanel },
   mixins: [apiMixin],
   data () {
     return {
@@ -224,7 +211,7 @@ export default {
         { value: 'EXPIRED', label: _tr('Блокувати при простроченому або скасованому допуску') },
         { value: 'STRICT', label: _tr('Верифікація лише з чинним допуском до показника (розділу) і приладу') }
       ],
-      demoTools: readDemoFlag(), numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null, clinicProfiles: [], clinicProfileCode: null, applying: false
+      numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null, clinicProfiles: [], clinicProfileCode: null, applying: false
     };
   },
   computed: {
@@ -234,15 +221,12 @@ export default {
     },
     me () { return this.$store.getters['context/currentEmployee']; },
     employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
-    canSendMisReferral () { return getOperationAccessLevel(this.$store.state.context.rights, 'MisReferralCreate') > 0; },
     roleLabel () { return this.$store.getters['context/currentRoleLabel'] || '—'; },
     profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
-    apiBase () { return API_BASE.startsWith('http') ? API_BASE : window.location.origin + API_BASE; },
     logoSrc () { const b = this.form.logoBase64 || ''; return b.startsWith('data:') ? b : `data:image/png;base64,${b}`; }
   },
   created () { this.load(); this.loadProfiles(); agentStatus().then(s => { this.agentOnline = s.online; }); },
   methods: {
-    saveDemoFlag (v) { try { window.localStorage.setItem(DEMO_TOOLS_KEY, v ? '1' : '0'); } catch (e) { } },
     async load () {
       const res = await this.callApi(() => this.$api.labSettings());
       if (res) {

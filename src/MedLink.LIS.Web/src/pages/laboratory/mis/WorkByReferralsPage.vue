@@ -100,7 +100,7 @@
             </div>
             <div v-for="s in o.services" :key="s.service" class="q-ml-md q-mt-xs">
               <div class="text-caption text-weight-bold">{{ s.service }} · {{ s.done }}/{{ s.total }}</div>
-              <!-- FR-WRK-010: клік по показнику — перехід до рядка на робочому столі лаборанта -->
+              <!-- клік по показнику — перехід до рядка на робочому столі лаборанта -->
               <span data-guide-id="work-chip" data-testid="wrTestChip" v-for="t in s.tests" :key="t.orderTestId" class="test-chip" :class="[`test-chip--${t.view}`, { 'cursor-pointer test-chip--link': canOpenWorkstation }]"
                 :tabindex="canOpenWorkstation ? 0 : undefined" @click="openWorkstation(o.orderId, o.orderNumber, t.testCode)" @keyup.enter="openWorkstation(o.orderId, o.orderNumber, t.testCode)">
                 {{ t.testCode }}<span v-if="t.value"> {{ t.value }}</span><q-tooltip>{{ t.viewLabel }}<span v-if="t.analyzer"> · {{ t.analyzer }}</span><div v-if="canOpenWorkstation">{{ $tr('Відкрити на робочому столі') }}</div></q-tooltip>

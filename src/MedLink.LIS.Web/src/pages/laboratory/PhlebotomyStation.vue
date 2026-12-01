@@ -24,7 +24,6 @@
             <template v-slot:prepend><q-icon name="qr_code_scanner" /></template>
             <template v-slot:append><q-btn flat dense icon="search" @click="scan" /></template>
           </q-input>
-          <div class="text-caption text-grey-6 q-mt-xs">{{ $tr('Штрихкод Simplex — 8 цифр (контрольна EAN-8). Сканер працює як клавіатура + Enter.') }}</div>
         </div>
 
         <div v-if="order && sample" class="medlink-card q-mb-md" data-testid="sampleCard">
@@ -71,7 +70,6 @@
               <q-btn data-guide-id="phlebotomy-proc-btn" outline color="teal-7" icon="biotech" :label="$tr('Обробка зразка')" :to="{ name: 'lab-sample-processing', params: { barcode: sample.barcode } }" />
               <q-btn :disable="!can('SampleReject')" data-guide-id="phlebotomy-reject-btn" flat color="negative" icon="block" :label="$tr('Відхилити')" @click="rejectOpen = true" />
             </div>
-            <div v-if="sample.status !== 'PENDING'" class="text-caption text-grey-7 q-mt-sm"><q-icon name="info" /> {{ $tr('Проба вже у статусі «{0}» — забір недоступний.', [sample.status]) }}</div>
           </div>
         </div>
         <div v-else-if="scanned && !scanning" class="medlink-card q-pa-md q-mb-md">
@@ -80,11 +78,10 @@
 
         <!-- Етикетка -->
         <div v-if="label" class="medlink-card q-pa-md" data-testid="labelPreview">
-          <div data-guide-id="phlebotomy-label-btn" class="section-title">{{ $tr('Етикетка 40×25 мм (Code128 з API)') }}</div>
+          <div data-guide-id="phlebotomy-label-btn" class="section-title">{{ $tr('Етикетка') }}</div>
           <label-sticker :label="label" />
           <div class="row justify-center q-gutter-sm q-mt-sm">
             <q-btn dense color="primary" icon="print" :label="$tr('Друк етикетки')" :disable="!label.zpl" @click="printLabelsViaAgent([label])" />
-            <q-btn data-testid="labelCopyZpl" dense outline color="primary" icon="content_copy" label="ZPL" :disable="!label.zpl" @click="copyZpl" />
             <q-btn dense outline color="grey-8" icon="open_in_full" :label="$tr('Перегляд / SVG')" @click="labelsOpen = true" />
           </div>
         </div>
@@ -152,7 +149,7 @@ import CreateOrderDialog from './orders/CreateOrderDialog.vue';
 import TubePlanList from '../../components/samples/TubePlanList.vue';
 import { TUBE_PLAN_REASONS } from '../../utils/statuses';
 import labelPrintMixin from '../../mixins/labelPrintMixin';
-import { patientDisplay, genderLabel, ageFromBirthDate, formatDateTime, todayIso, toIsoDate, copyToClipboard } from '../../utils/format';
+import { patientDisplay, genderLabel, ageFromBirthDate, formatDateTime, todayIso, toIsoDate } from '../../utils/format';
 
 export default {
   name: 'PhlebotomyStation',
@@ -264,7 +261,6 @@ export default {
         if (!silent) this.notifyError(e);
       }
     },
-    copyZpl () { copyToClipboard(this.label.zpl).then(() => this.notifyOk(_tr('ZPL скопійовано'))); },
     quickCollect (row) {
       this.quickSample = row;
       this.sample = null; this.order = null;

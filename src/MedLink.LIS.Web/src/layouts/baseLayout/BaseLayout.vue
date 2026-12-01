@@ -15,7 +15,6 @@
             <div class="text-caption text-grey-7 ellipsis" style="font-size: 11.5px; line-height: 1.1; max-width: 260px">{{ labName }}</div>
           </div>
         </router-link>
-        <medlink-hint text="Шапка, головне меню та плитка «Лабораторія» — з МІС" :detail="$tr('У реальній системі верхню смугу, перемикач профілю/організації та плитку модуля надає фронт МедЛінк; лабораторія вбудовується під нею.')" />
 
         <q-space />
 
@@ -60,7 +59,7 @@
 
         <ehealth-session-chip v-if="canSeeEhealthSession" class="q-mr-sm" />
 
-        <!-- Перемикач мови інтерфейсу (FR-TND-011): вибір зберігається в особистих налаштуваннях -->
+        <!-- Перемикач мови інтерфейсу: вибір зберігається в особистих налаштуваннях -->
         <q-btn-toggle
           :value="$locale"
           dense
@@ -85,10 +84,6 @@
           <q-tooltip>{{ $t('header.organizationTip') }}</q-tooltip>
         </div>
 
-        <q-badge v-if="standTestMode" color="amber-8" text-color="white" class="q-mr-sm" data-testid="testModeBadge" :label="$tr('тестовий режим')">
-          <q-tooltip>{{ $tr('Прямий вхід без identity (Stand:LoginEnabled). Лише для стенду.') }}</q-tooltip>
-        </q-badge>
-        <medlink-hint text="Вхід і профіль — Identity МедЛінк" :detail="$tr('Особу визначає токен Identity (sub → співробітник).')" />
         <q-btn v-if="hasActiveUser" flat no-caps dense class="header-user" data-testid="headerUser">
           <q-avatar color="primary" text-color="white" size="28px" icon="person" class="q-mr-sm" />
           <div class="column items-start no-wrap text-left" style="line-height: 1.1">
@@ -109,7 +104,7 @@
               <profiles-menu />
               <q-item v-if="standRoleSwitch" clickable data-testid="switchRole" @click="loadStandUsers">
                 <q-item-section side class="q-pl-sm"><q-icon name="swap_horiz" /></q-item-section>
-                <q-item-section>{{ $tr('Змінити роль') }} <q-badge color="amber-8" text-color="white" :label="$tr('тестовий режим')" /></q-item-section>
+                <q-item-section>{{ $tr('Змінити роль') }}</q-item-section>
                 <q-menu anchor="top left" self="top right">
                   <q-list style="min-width: 280px; max-height: 50vh" class="scroll">
                     <q-item v-if="!standUserList.length"><q-item-section><q-spinner-dots color="primary" /></q-item-section></q-item>
@@ -160,7 +155,6 @@ import MenuDrawer from '../../components/baseElements/menuDrawer.vue';
 import ProfilesMenu from '../../components/baseElements/profilesMenu.vue';
 import AccessDenied from '../../components/common/AccessDenied.vue';
 import EhealthSessionChip from '../../components/common/EhealthSessionChip.vue';
-import MedlinkHint from '../../components/medlink-shell/MedlinkHint.vue';
 import MedlinkShell from '../../components/medlink-shell/MedlinkShell.vue';
 import { routeAllowed } from '../../utils/menuAccess';
 import authLayoutMixin from '../../mixins/authLayoutMixin';
@@ -178,7 +172,7 @@ const STAND_ROLE_TITLES = {
 
 export default {
   name: 'BaseLayout',
-  components: { MenuDrawer, ProfilesMenu, AccessDenied, EhealthSessionChip, MedlinkHint, MedlinkShell },
+  components: { MenuDrawer, ProfilesMenu, AccessDenied, EhealthSessionChip, MedlinkShell },
   mixins: [authLayoutMixin],
   data () {
     return {

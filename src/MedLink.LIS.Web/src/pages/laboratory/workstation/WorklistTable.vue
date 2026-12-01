@@ -70,7 +70,7 @@
         </q-td>
         <q-td key="analyzer" :props="props">
           <span>{{ props.row.analyzerName || $tr('ручне') }}</span>
-          <q-badge v-if="props.row.isLockedOut" color="purple-6" class="q-ml-xs"><q-icon name="lock" size="10px" /> lock</q-badge>
+          <q-badge v-if="props.row.isLockedOut" color="purple-6" class="q-ml-xs"><q-icon name="lock" size="10px" /></q-badge>
         </q-td>
         <q-td key="test" :props="props">
           <span class="text-weight-bold">{{ props.row.testCode }}</span>

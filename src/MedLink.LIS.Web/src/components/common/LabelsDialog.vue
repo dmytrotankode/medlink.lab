@@ -3,7 +3,7 @@
     <q-card style="min-width: 720px; max-width: 95vw" data-testid="labelsDialog">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
         <q-icon name="print" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">{{ $tr('Етикетки пробірок 40×25 мм (Code128)') }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ $tr('Етикетки пробірок') }}</div>
         <q-space />
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
@@ -16,7 +16,6 @@
             <div class="row items-center justify-center q-gutter-sm q-mt-xs">
               <q-btn dense flat size="sm" color="primary" icon="print" :label="$tr('Друк етикетки')" :disable="!l.zpl" @click="printLabelsViaAgent([l])" />
               <q-btn dense flat size="sm" color="primary" icon="picture_as_pdf" label="PDF" @click="downloadSinglePdf(l.barcode)" />
-              <q-btn dense flat size="sm" color="primary" icon="content_copy" label="ZPL" :disable="!l.zpl" @click="copyZpl(l)" />
               <q-btn dense flat size="sm" color="grey-8" icon="code" :disable="!l.zpl" @click="showZpl = showZpl === l.barcode ? null : l.barcode" />
             </div>
             <pre v-if="showZpl === l.barcode" class="mono q-pa-sm bg-grey-2" style="font-size: 11px; white-space: pre-wrap; border-radius: 4px">{{ l.zpl }}</pre>

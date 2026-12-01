@@ -11,7 +11,6 @@
         <div class="col-6 col-md-2"><q-input v-model="temperature" type="number" step="0.1" dense outlined label="t°, °C" data-guide-id="pwa-temp" /></div>
         <div class="col-12 col-md-3 text-right"><q-btn unelevated color="primary" icon="qr_code_scanner" :label="$tr('Зафіксувати')" :disable="!code" data-guide-id="pwa-scan" data-testid="pwaScan" @click="scan" /></div>
       </div>
-      <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('Геомітка береться з пристрою (потрібен дозвіл браузера); без неї подія фіксується без координат.') }}</div>
     </div>
 
     <div class="medlink-card q-pa-md q-mb-sm">

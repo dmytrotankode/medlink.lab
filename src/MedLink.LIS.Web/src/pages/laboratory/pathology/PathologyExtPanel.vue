@@ -1,7 +1,6 @@
 <template>
   <div class="medlink-card q-pa-md" data-testid="pathExtPanel">
     <div data-guide-id="pathext-wsi" class="text-weight-bold q-mb-xs">{{ $tr('Цифрові скельця (WSI)') }}</div>
-    <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Повне цифрове скельце зберігається у сховищі сканера або переглядачі — тут фіксуються посилання та метадані. Знімок або файл скельця (JPEG, PNG, TIFF, WebP, DICOM до 20 МБ) можна завантажити в ЛІС: він зберігається з контрольною сумою SHA-256.') }}</div>
     <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/tiff,image/webp,application/dicom,.svs,.ndpi,.mrxs,.dcm" class="hidden" data-testid="wsiFileInput" @change="onImagePicked">
     <q-markup-table dense flat bordered class="q-mb-md">
       <thead><tr><th class="text-left">{{ $tr('Скельце') }}</th><th class="text-left">{{ $tr('Методика') }}</th><th class="text-left">{{ $tr('Цифрове зображення') }}</th><th class="text-left">{{ $tr('Контроль ІГХ') }}</th><th class="text-left">{{ $tr('Дії') }}</th></tr></thead>

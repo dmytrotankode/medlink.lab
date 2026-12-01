@@ -1,7 +1,3 @@
-<!--
-  ТЗ 21.6–21.7, 23.2: операції МІС — вікно «Показники послуги» (FR-MIS-030…034), розклади планових призначень (FR-MIS-028),
-  критичні значення стаціонару за відділенням (FR-MIS-027), прилади без зв’язку й переназначення черг (FR-RTE-010).
--->
 <template>
   <div data-testid="misOperationsPage">
     <page-header :title="$tr('Операції МІС')" icon="fas fa-hospital-user" :subtitle="$tr('Показники послуги, розклади призначень, критичні значення відділень, прилади без зв’язку')" :breadcrumbs="[{ label: $tr('Операції МІС') }]">
@@ -87,7 +83,7 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      tab: 'preview', pvCode: 'DEMO-LAB-CBC', pv: null, chosen: [], schedules: [], criticals: {}, department: '', offline: {},
+      tab: 'preview', pvCode: '', pv: null, chosen: [], schedules: [], criticals: {}, department: '', offline: {},
       schColumns: [
         { name: 'ref', label: _tr('Направлення'), field: r => r.referralNumber || r.misReferralId, align: 'left' },
         { name: 'status', label: _tr('Стан'), field: 'statusLabel', align: 'left' },

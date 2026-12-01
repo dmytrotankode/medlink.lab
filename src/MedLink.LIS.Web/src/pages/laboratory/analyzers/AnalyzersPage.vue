@@ -17,7 +17,7 @@
 
     <!-- Коннектори -->
     <div class="medlink-card q-mb-md">
-      <div class="medlink-card__title"><span><q-icon name="router" class="q-mr-xs" />{{ $tr('Інсталяції коннектора ({0})', [connectors.length]) }}</span><span class="text-caption text-grey-6">{{ $tr('heartbeat кожні 30 с · буфер офлайн-результатів') }}</span></div>
+      <div class="medlink-card__title"><span><q-icon name="router" class="q-mr-xs" />{{ $tr('Інсталяції коннектора ({0})', [connectors.length]) }}</span></div>
       <q-table data-guide-id="analyzers-connectors" :data="connectors" :columns="connectorColumns" row-key="id" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" :loading="loading" :no-data-label="$tr('Коннекторів ще немає — створіть інсталяцію та отримайте install key')" data-testid="connectorsTable">
         <template v-slot:body-cell-status="props">
           <q-td :props="props">
@@ -79,8 +79,8 @@
           <div v-if="connectorError" class="text-negative">{{ connectorError }}</div>
         </q-card-section>
         <q-card-section v-else class="q-gutter-y-sm" data-testid="connectorCreated">
-          <q-banner dense rounded class="bg-orange-1 text-orange-10"><q-icon name="warning" /> {{ $tr('Install key показується лише один раз.') }}</q-banner>
-          <div class="text-caption text-grey-7">Install key</div>
+          <q-banner dense rounded class="bg-orange-1 text-orange-10"><q-icon name="warning" /> {{ $tr('Ключ установлення показується лише один раз.') }}</q-banner>
+          <div class="text-caption text-grey-7">Ключ установлення</div>
           <div class="row items-center no-wrap"><div class="mono text-h6 q-mr-sm" data-testid="installKey">{{ created.installKey }}</div><q-btn flat dense round icon="content_copy" @click="copy(created.installKey)" /></div>
           <div class="text-caption text-grey-7">{{ $tr('Команда налаштування на ПК лабораторії') }}</div>
           <div class="row items-center no-wrap bg-grey-2 q-pa-sm rounded-borders"><code class="mono col" style="font-size: 12px; word-break: break-all">{{ created.setupCommand || `MedLink.LabConnector setup --server ${origin} --install-key ${created.installKey} --name "${newConnectorName}"` }}</code><q-btn flat dense round icon="content_copy" @click="copy(created.setupCommand || `MedLink.LabConnector setup --server ${origin} --install-key ${created.installKey}`)" /></div>

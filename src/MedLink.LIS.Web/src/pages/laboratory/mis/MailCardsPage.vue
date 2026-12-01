@@ -1,7 +1,3 @@
-<!--
-  ТЗ 29 (FR-TND-020, FR-TND-037): РМК — картки листів із направленнями (IMAP), створення направлення з вкладення, відповідь з ЛІС;
-  пам’ять зіставлення лікарів і організацій ЄСОЗ з довідниками ЛІС.
--->
 <template>
   <div data-testid="mailCardsPage">
     <page-header :title="$tr('Пошта направлень (РМК)')" icon="fas fa-envelope-open-text" :subtitle="$tr('Листи з направленнями, створення направлення з вкладення, відповідь, зіставлення лікарів ЄСОЗ')" :breadcrumbs="[{ label: $tr('Пошта направлень') }]">
@@ -16,7 +12,7 @@
 
     <div v-show="tab === 'cards'" class="row q-col-gutter-md">
       <div class="col-12 col-md-5">
-        <q-banner v-if="!configured" dense class="bg-orange-1 text-grey-9 q-mb-sm">{{ $tr('Поштову скриньку не налаштовано (Lab:Mail:Imap). Картки можна лише переглядати.') }}</q-banner>
+        <q-banner v-if="!configured" dense class="bg-orange-1 text-grey-9 q-mb-sm">{{ $tr('Поштову скриньку не підключено') }}</q-banner>
         <div class="row q-gutter-sm q-mb-sm">
           <q-select data-guide-id="mail-status-filter" v-model="status" dense outlined clearable emit-value map-options :options="statusOptions" :label="$tr('Статус')" style="min-width: 160px" @input="load" />
           <q-input v-model="search" dense outlined clearable :label="$tr('Пошук')" @keyup.enter="load" />

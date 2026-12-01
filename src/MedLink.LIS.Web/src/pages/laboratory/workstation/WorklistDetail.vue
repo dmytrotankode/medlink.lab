@@ -45,8 +45,8 @@
             </div>
           </div>
         </div>
-        <q-banner v-if="row.isLockedOut" dense rounded class="bg-purple-1 text-purple-9 q-mt-sm"><q-icon name="lock" /> {{ $tr('Активний Lockout ВКЯ для аналізатора/тесту — автоверифікація заблокована, верифікація лише з override.') }}</q-banner>
-        <q-banner v-if="row.deltaAlert" dense rounded class="bg-orange-1 text-orange-9 q-mt-sm"><q-icon name="trending_up" /> {{ $tr('Delta-check: відхилення від попереднього результату перевищує поріг — потрібна перевірка лікарем.') }}</q-banner>
+        <q-banner v-if="row.isLockedOut" dense rounded class="bg-purple-1 text-purple-9 q-mt-sm"><q-icon name="lock" /> {{ $tr('Заблоковано контролем якості') }}</q-banner>
+        <q-banner v-if="row.deltaAlert" dense rounded class="bg-orange-1 text-orange-9 q-mt-sm"><q-icon name="trending_up" /> {{ $tr('Різке відхилення від попереднього результату') }}</q-banner>
         <div v-if="row.operatorComment || row.verificationComment" class="q-mt-sm text-caption">
           <div v-if="row.operatorComment"><b>{{ $tr('Оператор:') }}</b> {{ row.operatorComment }}</div>
           <div v-if="row.verificationComment"><b>{{ $tr('Лікар:') }}</b> {{ row.verificationComment }}</div>

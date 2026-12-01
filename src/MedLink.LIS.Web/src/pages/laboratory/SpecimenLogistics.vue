@@ -20,9 +20,6 @@
       <div class="col-12 col-md-3">
         <q-select data-guide-id="logistics-status" v-model="statusFilter" dense outlined clearable :label="$tr('Статус')" :options="statusOptions" emit-value map-options @input="load" />
       </div>
-      <div class="col-12 col-md-9 text-caption text-grey-7">
-        <q-icon name="ac_unit" color="primary" /> {{ $tr('Порушення холодового ланцюга (температура прийому поза температурним режимом перевезення) підсвічуються червоним.') }}
-      </div>
     </div>
 
     <div v-show="tab === 'manifests'" class="medlink-card">
@@ -82,7 +79,6 @@
             @filter="filterCollected"
             data-testid="manifestBarcodes"
           />
-          <div class="text-caption text-grey-6">{{ $tr('Забраних проб, що очікують відправки: {0}', [collected.length]) }}</div>
           <div v-if="formError" class="text-negative">{{ formError }}</div>
           <div v-if="!canSave" class="text-caption text-grey-7" data-testid="manifestHint">{{ $tr('Не заповнено: {0}', [missingFields.join(', ')]) }}</div>
         </q-card-section>

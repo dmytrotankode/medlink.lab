@@ -59,7 +59,7 @@
             <div class="col-6"><q-select v-model="form.testCode" outlined dense clearable :label="$tr('Показник (порожньо — усі показники приладу)')" :options="testOptions" emit-value map-options use-input input-debounce="0" @filter="filterTests" /></div>
             <div class="col-6"><q-input v-model="form.calibratorLot" outlined dense :label="$tr('Лот калібратора *')" :error="touched && !form.calibratorLot" hide-bottom-space data-testid="calCalibratorLot" /></div>
             <div class="col-6"><q-input v-model="form.calibratorName" outlined dense :label="$tr('Калібратор')" /></div>
-            <div class="col-12"><q-select v-model="form.reagentLotId" outlined dense clearable :label="$tr('Лот реагенту')" :options="lotOptions" emit-value map-options :hint="$tr('Якщо лот реагенту прострочено або знято з використання, калібрування вважається недійсним')" /></div>
+            <div class="col-12"><q-select v-model="form.reagentLotId" outlined dense clearable :label="$tr('Лот реагенту')" :options="lotOptions" emit-value map-options /></div>
             <div class="col-4"><q-input v-model="form.performedAt" outlined dense type="datetime-local" stack-label :label="$tr('Дата й час калібрування')" /></div>
             <div class="col-4"><q-input v-model="form.calibrationValue" outlined dense :label="$tr('Значення (коефіцієнт)')" /></div>
             <div class="col-4"><q-input v-model="form.unit" outlined dense :label="$tr('Одиниця')" /></div>

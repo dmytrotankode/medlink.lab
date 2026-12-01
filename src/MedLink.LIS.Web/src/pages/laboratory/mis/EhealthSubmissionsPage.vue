@@ -1,9 +1,6 @@
 <template>
   <div data-testid="ehealthSubmissionsPage">
     <page-header :title="$tr('Відправка в ЄСОЗ')" icon="fas fa-cloud-upload-alt" :breadcrumbs="[{ label: $tr('Відправка в ЄСОЗ') }]">
-      <q-badge v-if="mode" :color="mode === 'LIVE' ? 'deep-orange-6' : 'grey-7'" :label="mode === 'LIVE' ? $tr('Бойовий режим') : $tr('Тестовий режим')" class="q-mr-sm" data-testid="ehealthMode">
-        <q-tooltip>{{ mode === 'LIVE' ? $tr('Звіти передаються в реальний ЄСОЗ') : $tr('Звіти не передаються в реальний ЄСОЗ') }}</q-tooltip>
-      </q-badge>
       <q-btn v-if="mode && mode !== 'LIVE' && canRunNow" flat dense color="primary" icon="play_arrow" :label="$tr('Обробити зараз')" :loading="running" class="q-mr-sm" data-testid="ehealthRunNow" @click="runNow">
         <q-tooltip>{{ $tr('Запустити обробку черги відправки зараз') }}</q-tooltip>
       </q-btn>
@@ -16,16 +13,12 @@
         <div class="col text-subtitle2">
           {{ $tr('Черга підпису') }}
           <q-badge color="primary" :label="queue.total" class="q-ml-xs" data-testid="ehealthQueueTotal" />
-          <span class="text-caption text-grey-7 q-ml-sm">{{ $tr('виконані замовлення з кодом ЄСОЗ, ще не відправлені') }}</span>
         </div>
         <q-btn data-guide-id="ehealth-sign-batch" v-if="canSignBatch" color="primary" unelevated dense icon="draw" :label="$tr('Підписати й відправити вибрані')" :disable="!queueSelected.length" data-testid="ehealthSignBatch" @click="batchDialog = true">
           <q-tooltip>{{ $tr('Підписує вибрані замовлення і ставить їх у чергу відправки (до {0} за раз)', [queue.batchLimit]) }}</q-tooltip>
         </q-btn>
       </div>
       <ehealth-batch-sign-dialog v-if="batchDialog" :visible-dialog="batchDialog" :selected-items="queueSelected" :simulated="!!queue.simulated" @batchDialogClose="onBatchDialogClose" />
-      <q-banner v-if="!queue.serverSideSigning" dense class="bg-grey-2 text-grey-8 q-mb-xs" data-testid="ehealthQueueHint">
-        {{ $tr('Підпис КЕП виконується у браузері: відкрийте направлення з черги й підпишіть у картці. Пачковий підпис буде доступний після підключення бібліотеки КЕП.') }}
-      </q-banner>
       <q-table :data="queue.items" :columns="queueColumns" row-key="orderId" selection="multiple" :selected.sync="queueSelected" dense flat :rows-per-page-options="[10, 25, 50]" :no-data-label="$tr('Немає виконаних замовлень, що очікують підпису')" data-testid="ehealthQueueTable">
         <template v-slot:body-cell-order="props">
           <q-td :props="props">
