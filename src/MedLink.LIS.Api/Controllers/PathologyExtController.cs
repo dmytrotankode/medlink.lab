@@ -25,11 +25,13 @@ public sealed class PathologyExtController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.PathologyJournalRead))]
     public async Task<IActionResult> CaseWsi(string id) => Ok(await _svc.CaseWsiAsync(id));
 
-    /// <summary>Файл зображення скельця, що зберігається в ЛІС (FR-PAT-028): multipart/form-data, поле file, до 20 МБ.</summary>
+    /// <summary>Файл зображення скельця, що зберігається в ЛІС (FR-PAT-028): multipart/form-data, поле file; ліміт — Lab:Wsi:MaxUploadMb.
+    /// З файлу будується піраміда тайлів для переглядача скелець.</summary>
     [HttpPost("pathology/slides/{id}/wsi/image")]
     [OperationRight(nameof(ApplicationOperations.PathologyWsiAttach))]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(21_000_000)]
+    [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = long.MaxValue)]
     public async Task<IActionResult> UploadImage(string id, IFormFile? file)
     {
         if (file == null || file.Length == 0) throw ValidationException.Field("file", "Файл не передано (поле form-data «file») або він порожній");
@@ -39,7 +41,11 @@ public sealed class PathologyExtController : LisControllerBase
 
     [HttpGet("pathology/slides/{id}/wsi/image")]
     [OperationRight(nameof(ApplicationOperations.PathologyJournalRead))]
-    public async Task<IActionResult> Image(string id) { var a = await _svc.ImageAsync(id); return File(a.Content, a.ContentType, a.FileName); }
+    public async Task<IActionResult> Image(string id)
+    {
+        var (a, path) = await _svc.ImageAsync(id);
+        return path == null ? File(a.Content, a.ContentType, a.FileName) : PhysicalFile(path, a.ContentType, a.FileName, enableRangeProcessing: true);
+    }
 
     [HttpDelete("pathology/slides/{id}/wsi/image")]
     [OperationRight(nameof(ApplicationOperations.PathologyWsiDetach))]

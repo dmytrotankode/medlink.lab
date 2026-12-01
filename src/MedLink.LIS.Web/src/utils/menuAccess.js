@@ -93,6 +93,7 @@ export const ROUTE_OPERATIONS = {
   'lab-cyto-cases': 'PathologyRead',
   'lab-path-cito': 'PathologyRead',
   'lab-path-case': 'PathologyRead',
+  'lab-path-slide-viewer': 'PathologyRead',
   'lab-path-archive': 'PathologyRead',
   'lab-path-analytics': 'PathologyJournalRead',
   'lab-path-dictionaries': ['PathologyRead', 'PathologyIcdoEdit'], // довідники патоморфології: перегляд — патолог, гістолог, реєстратор ПГД; редагування (МКХ-О) — адміністратор

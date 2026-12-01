@@ -42,6 +42,7 @@ export default [
       lab('pathology/analytics', 'lab-path-analytics', 'Аналітика якості ПГД', () => import('pages/laboratory/pathology/PathologyAnalyticsPage.vue')),
       lab('pathology/dictionaries', 'lab-path-dictionaries', 'Довідники патоморфології', () => import('pages/laboratory/pathology/PathologyDictionariesPage.vue')),
       lab('pathology/cases/:id', 'lab-path-case', 'Справа ПГД', () => import('pages/laboratory/pathology/PathologyCasePage.vue'), { props: true }),
+      lab('pathology/slides/:id/viewer', 'lab-path-slide-viewer', 'Переглядач скелець', () => import('pages/laboratory/pathology/SlideViewerPage.vue'), { props: true }),
       lab('orders/:id', 'lab-order-card', 'Картка замовлення', () => import('pages/laboratory/orders/OrderCard.vue'), { props: true }),
       lab('order-matrix', 'lab-order-matrix', 'Матриця призначень', () => import('pages/laboratory/orders/OrderMatrixPage.vue')),
       lab('phlebotomy', 'lab-phlebotomy', 'Пункт забору біоматеріалу', () => import('pages/laboratory/PhlebotomyStation.vue')),

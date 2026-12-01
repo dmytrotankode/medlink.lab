@@ -2,6 +2,7 @@ using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Services.Wsi;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services;
@@ -52,10 +53,11 @@ public sealed class PathologyExtService
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
     private readonly PathologyService _path;
+    private readonly SlideViewerService _viewer;
 
-    public PathologyExtService(LisDbContext db, IAuditService audit, ICurrentEmployee current, PathologyService path)
+    public PathologyExtService(LisDbContext db, IAuditService audit, ICurrentEmployee current, PathologyService path, SlideViewerService viewer)
     {
-        _db = db; _audit = audit; _current = current; _path = path;
+        _db = db; _audit = audit; _current = current; _path = path; _viewer = viewer;
     }
 
     private async Task<(LabPathSlide Slide, LabOrder Order)> SlideAsync(string id)
@@ -109,49 +111,48 @@ public sealed class PathologyExtService
         return list.Select(WsiView).ToList();
     }
 
-    // ------------------------------------------------------------------ файл зображення скельця (FR-PAT-028)
-    /// <summary>Максимальний розмір файлу зображення в ЛІС (знімок/фрагмент скельця); повні WSI лишаються у сховищі сканера за посиланням.</summary>
-    public const long MaxImageBytes = 20_000_000;
+    // ------------------------------------------------------------------ файл зображення скельця (FR-PAT-028) і переглядач скелець
     private static readonly string[] ImageTypes = { "image/jpeg", "image/png", "image/tiff", "image/webp", "application/dicom", "application/octet-stream" };
 
-    /// <summary>Завантажує файл зображення скельця (lab_order_attachment, kind=WSI_IMAGE, SHA-256); попередній файл скельця позначається видаленим.</summary>
+    /// <summary>Завантажує файл зображення скельця (lab_order_attachment, kind=WSI_IMAGE, SHA-256) і будує піраміду тайлів для переглядача скелець;
+    /// попередній файл скельця позначається видаленим.</summary>
     public async Task<object> UploadImageAsync(string slideId, Stream content, string fileName, string? contentType)
     {
         var (s, o) = await SlideAsync(slideId);
         if (s.Status == "DISPOSED") throw new ConflictException($"Скельце {s.Code} утилізовано");
-        using var ms = new MemoryStream();
-        await content.CopyToAsync(ms);
-        if (ms.Length == 0) throw ValidationException.Field("file", "Файл порожній");
-        if (ms.Length > MaxImageBytes) throw ValidationException.Field("file", $"Файл більший за {MaxImageBytes / 1_000_000} МБ: повне цифрове скельце залиште у сховищі сканера й прикріпіть посилання");
         var type = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim().ToLowerInvariant();
         if (!ImageTypes.Contains(type)) throw ValidationException.Field("file", "Допустимі файли зображень: JPEG, PNG, TIFF, WebP, DICOM або файл сканера (SVS, NDPI, MRXS)");
-        var bytes = ms.ToArray();
         var name = Path.GetFileName(fileName);
+        var (a, img) = await _viewer.StoreUploadAsync(s, o, content, name, type);
         if (s.WsiImageId != null)
-            foreach (var old in await _db.Attachments.Where(a => a.Id == s.WsiImageId).ToListAsync()) old.RecordState = RecordStates.Deleted;
-        var a = new LabOrderAttachment
-        {
-            OrderId = o.Id, Kind = "WSI_IMAGE", FileName = name, ContentType = type, SizeBytes = bytes.Length,
-            Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant(), Content = bytes, VisibleToPatient = false
-        };
+            foreach (var old in await _db.Attachments.Where(x => x.Id == s.WsiImageId).ToListAsync()) old.RecordState = RecordStates.Deleted;
+        await _viewer.RetireAsync(s.Id);
         _db.Attachments.Add(a);
+        _db.PathSlideImages.Add(img);
         s.WsiImageId = a.Id;
         var ext = Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
         if (s.WsiFormat == null && WsiFormats.Contains(ext)) s.WsiFormat = ext;
         else if (s.WsiFormat == null && ext is "TIF") s.WsiFormat = "TIFF";
+        s.WsiMagnification ??= img.ObjectivePower;
         s.WsiAttachedAt ??= DateTime.UtcNow; s.WsiAttachedById ??= _current.EmployeeId;
-        _db.PathStageLog.Add(new LabPathStageLog { OrderId = o.Id, BlockId = s.BlockId, SlideId = s.Id, Stage = "WSI", PerformedBy = _current.EmployeeId, PerformedByName = _current.FullName ?? _current.EmployeeId, Comment = $"Завантажено зображення скельця: {name} ({bytes.Length / 1024} КБ)" });
-        _audit.Log("PATH_WSI_IMAGE", "lab_order_attachment", a.Id, null, new { s.Code, a.FileName, a.SizeBytes, a.Sha256 });
+        _db.PathStageLog.Add(new LabPathStageLog { OrderId = o.Id, BlockId = s.BlockId, SlideId = s.Id, Stage = "WSI", PerformedBy = _current.EmployeeId, PerformedByName = _current.FullName ?? _current.EmployeeId, Comment = $"Завантажено зображення скельця: {name} ({a.SizeBytes / 1024} КБ)" });
+        _audit.Log("PATH_WSI_IMAGE", "lab_order_attachment", a.Id, null, new { s.Code, a.FileName, a.SizeBytes, a.Sha256, viewer = img.Status });
         await _db.SaveChangesAsync();
-        return new { slideId = s.Id, s.Code, imageId = a.Id, a.FileName, a.ContentType, a.SizeBytes, a.Sha256, format = s.WsiFormat };
+        return new
+        {
+            slideId = s.Id, s.Code, imageId = a.Id, a.FileName, a.ContentType, a.SizeBytes, a.Sha256, format = s.WsiFormat,
+            viewer = new { id = img.Id, img.Status, img.Width, img.Height, img.Levels, img.MppX, img.MppY, error = img.Status == SlideImageStatuses.Ready ? null : img.ErrorText }
+        };
     }
 
-    /// <summary>Файл зображення скельця для перегляду/завантаження.</summary>
-    public async Task<LabOrderAttachment> ImageAsync(string slideId)
+    /// <summary>Файл зображення скельця для перегляду/завантаження: вміст із БД або шлях до оригіналу у файловому сховищі (великі файли).</summary>
+    public async Task<(LabOrderAttachment Attachment, string? FilePath)> ImageAsync(string slideId)
     {
         var (s, _) = await SlideAsync(slideId);
         if (s.WsiImageId == null) throw NotFoundException.For("Зображення скельця", s.Code);
-        return await _db.Attachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == s.WsiImageId && a.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Зображення скельця", s.Code);
+        var a = await _db.Attachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == s.WsiImageId && a.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Зображення скельця", s.Code);
+        if (a.Content.Length > 0) return (a, null);
+        return (a, await _viewer.SourceFileAsync(a.Id) ?? throw NotFoundException.For("Зображення скельця", s.Code));
     }
 
     public async Task<object> DeleteImageAsync(string slideId)
@@ -159,6 +160,7 @@ public sealed class PathologyExtService
         var (s, _) = await SlideAsync(slideId);
         if (s.WsiImageId == null) throw new ConflictException($"До скельця {s.Code} зображення не завантажено");
         foreach (var a in await _db.Attachments.Where(a => a.Id == s.WsiImageId).ToListAsync()) a.RecordState = RecordStates.Deleted;
+        await _viewer.RetireAsync(s.Id);
         _audit.Log("PATH_WSI_IMAGE_DELETE", "lab_path_slide", s.Id, null, new { s.Code, imageId = s.WsiImageId });
         s.WsiImageId = null;
         await _db.SaveChangesAsync();

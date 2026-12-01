@@ -259,6 +259,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabPathBlock> PathBlocks => Set<LabPathBlock>();
     public DbSet<LabPathSlide> PathSlides => Set<LabPathSlide>();
     public DbSet<LabPathStageLog> PathStageLog => Set<LabPathStageLog>();
+    public DbSet<LabPathSlideImage> PathSlideImages => Set<LabPathSlideImage>();
+    public DbSet<LabPathSlideAnnotation> PathSlideAnnotations => Set<LabPathSlideAnnotation>();
     public DbSet<LabPathReport> PathReports => Set<LabPathReport>();
     public DbSet<LabPathIhcResult> PathIhcResults => Set<LabPathIhcResult>();
     public DbSet<LabPathCitoNotice> PathCitoNotices => Set<LabPathCitoNotice>();
@@ -632,6 +634,10 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabPathSlide>().HasIndex(s => s.OrderId);
         mb.Entity<LabPathSlide>().HasIndex(s => s.Barcode);
         mb.Entity<LabPathStageLog>().HasIndex(l => new { l.OrderId, l.PerformedAt });
+        mb.Entity<LabPathSlideImage>().HasIndex(i => new { i.TenantId, i.SlideId });
+        mb.Entity<LabPathSlideImage>().HasIndex(i => new { i.TenantId, i.AttachmentId });
+        mb.Entity<LabPathSlideAnnotation>().HasIndex(a => new { a.TenantId, a.SlideId });
+        mb.Entity<LabPathSlideAnnotation>().HasIndex(a => new { a.TenantId, a.OrderId });
         mb.Entity<LabPathReport>().HasIndex(r => new { r.OrderId, r.Version });
         mb.Entity<LabPathReport>().HasMany(r => r.Ihc).WithOne().HasForeignKey(i => i.ReportId).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<LabPathIhcResult>().HasIndex(i => new { i.TenantId, i.ReportId });

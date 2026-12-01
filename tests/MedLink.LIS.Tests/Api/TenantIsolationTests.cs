@@ -221,6 +221,10 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "POST api/v1/lab/pathology/incoming/{id}/query-answer", "GET api/v1/lab/pathology/cases/{id}/labels.pdf", "GET api/v1/lab/pathology/reagent-lots", "POST api/v1/lab/pathology/slides/{id}/reagent",
         "GET api/v1/lab/pathology/archive/tasks", "POST api/v1/lab/pathology/archive/tasks/{id}/close", "PUT api/v1/lab/pathology/icdo", "DELETE api/v1/lab/pathology/icdo/{axis}/{code}",
         "POST api/v1/lab/pathology/slides/{id}/wsi/image", "GET api/v1/lab/pathology/slides/{id}/wsi/image", "DELETE api/v1/lab/pathology/slides/{id}/wsi/image",
+        // Переглядач скелець: піраміда тайлів, метадані, анотації, знімки поля зору.
+        "GET api/v1/lab/pathology/slides/{id}/dzi", "GET api/v1/lab/pathology/slides/{id}/tiles/{level:int}/{tile}", "PUT api/v1/lab/pathology/slides/{id}/wsi/meta",
+        "GET api/v1/lab/pathology/slides/{id}/annotations", "POST api/v1/lab/pathology/slides/{id}/annotations", "PUT api/v1/lab/pathology/slide-annotations/{id}", "DELETE api/v1/lab/pathology/slide-annotations/{id}",
+        "POST api/v1/lab/pathology/slides/{id}/snapshots", "GET api/v1/lab/pathology/slides/{id}/snapshots", "GET api/v1/lab/pathology/cases/{id}/snapshots", "GET api/v1/lab/pathology/snapshots/{id}", "DELETE api/v1/lab/pathology/snapshots/{id}",
         // Звіти й документи (пакет 3.4): пакетна видача, доставка, конструктор, розклад, етикетки, документи, вивантаження пацієнта, філії.
         "GET api/v1/lab/report-batch/candidates", "POST api/v1/lab/report-batch/print", "GET api/v1/lab/report-deliveries", "GET api/v1/lab/report-delivery-settings", "POST api/v1/lab/report-delivery-settings", "PUT api/v1/lab/report-delivery-settings/{id}", "DELETE api/v1/lab/report-delivery-settings/{id}", "POST api/v1/lab/report-deliveries/run", "POST api/v1/lab/report-handover-acts", "GET api/v1/lab/report-handover-acts", "GET api/v1/lab/report-handover-acts/{id}/pdf", "GET api/v1/lab/orders/{id}/print-log",
         "GET api/v1/lab/report-designer/datasets", "GET api/v1/lab/report-designer/reports", "GET api/v1/lab/report-designer/reports/{id}", "POST api/v1/lab/report-designer/reports", "PUT api/v1/lab/report-designer/reports/{id}", "DELETE api/v1/lab/report-designer/reports/{id}", "GET api/v1/lab/report-designer/reports/{id}/run", "POST api/v1/lab/report-designer/reports/{id}/run",
@@ -427,6 +431,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["incoming/{id}"] = "SELECT order_id FROM lab_path_referral WHERE tenant_id = @a",
         ["pathology/cases/{id}"] = "SELECT order_id FROM lab_path_referral WHERE tenant_id = @a",
         ["pathology/slides/{id}"] = "SELECT id FROM lab_path_slide WHERE tenant_id = @a",
+        ["slide-annotations/{id}"] = "SELECT id FROM lab_path_slide_annotation WHERE tenant_id = @a",
+        ["pathology/snapshots/{id}"] = "SELECT id FROM lab_order_attachment WHERE tenant_id = @a AND kind = 'WSI_SNAPSHOT'",
         ["pathology/blocks/{id}"] = "SELECT id FROM lab_path_block WHERE tenant_id = @a",
         ["pathology/issues/{id}"] = "SELECT id FROM lab_path_issue WHERE tenant_id = @a",
         ["pathology/methods/{code}"] = "SELECT code FROM lab_stain_method WHERE tenant_id = @a AND code = 'ISO-PATH-M1'",
@@ -444,7 +450,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["organizations/{id}"] = "SELECT id::text FROM tn_tenant WHERE id = @a"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide", ["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9", ["recycle-bin/{entity}"] = "units", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide", ["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9", ["recycle-bin/{entity}"] = "units", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram", ["tiles/{level:int}"] = "0", ["{level:int}/{tile}"] = "0_0.jpg" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -775,7 +781,10 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 var pathBlock = new LabPathBlock { ObjectId = pathObject.Id, OrderId = pathOrder.Id, Code = "A1", Barcode = "PB90000001" };
                 db.PathObjects.Add(pathObject);
                 db.PathBlocks.Add(pathBlock);
-                db.PathSlides.Add(new LabPathSlide { BlockId = pathBlock.Id, OrderId = pathOrder.Id, Code = "A1-1", Barcode = "PS90000001" });
+                var pathSlide = new LabPathSlide { BlockId = pathBlock.Id, OrderId = pathOrder.Id, Code = "A1-1", Barcode = "PS90000001" };
+                db.PathSlides.Add(pathSlide);
+                db.PathSlideAnnotations.Add(new LabPathSlideAnnotation { SlideId = pathSlide.Id, OrderId = pathOrder.Id, Kind = SlideAnnotationKinds.Text, Points = "[[1,1]]", Label = "Ізоляція, анотація скельця" });
+                db.Attachments.Add(new LabOrderAttachment { OrderId = pathOrder.Id, SlideId = pathSlide.Id, Kind = "WSI_SNAPSHOT", FileName = "iso-snapshot.png", ContentType = "image/png", Content = new byte[] { 1 }, SizeBytes = 1, VisibleToPatient = false });
             }
             // Преаналітика-хвиля: по одному рядку на кожну нову таблицю.
             var isoDivision = await db.Divisions.FirstAsync();

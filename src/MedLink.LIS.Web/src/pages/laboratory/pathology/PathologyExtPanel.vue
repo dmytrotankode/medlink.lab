@@ -16,6 +16,7 @@
             </template>
             <span v-else-if="!s.wsiImageId" class="text-grey-6">—</span>
             <div v-if="s.wsiImageId" class="text-caption" :data-testid="`wsiImage-${s.code}`"><q-icon name="image" size="xs" /> <a :href="$api.pathWsiImageUrl(s.id)" target="_blank" rel="noopener noreferrer">{{ $tr('Файл зображення в ЛІС') }}</a></div>
+            <q-btn v-if="s.wsiImageId" flat dense no-caps size="sm" color="primary" icon="biotech" :label="$tr('Переглядач скелець')" :to="{ name: 'lab-path-slide-viewer', params: { id: s.id } }" :data-testid="`wsiView-${s.code}`" />
           </td>
           <td>
             <template v-if="s.isIhc">

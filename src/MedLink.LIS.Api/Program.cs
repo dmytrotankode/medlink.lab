@@ -242,6 +242,9 @@ builder.Services.AddSingleton<IInterventionCatalogSource, LisInterventionCatalog
 builder.Services.AddScoped<MisReferralService>();
 builder.Services.AddScoped<PathologyService>();
 builder.Services.AddScoped<PathologyExtService>();
+builder.Services.AddSingleton<MedLink.LIS.Api.Services.Wsi.SlidePyramidStore>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Wsi.SlideViewerService>();
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.SlideViewerDemoSeeder>();
 MedLink.LIS.Api.Services.Notifications.NotificationsServiceCollectionExtensions.AddNotificationsAndMisDelivery(builder.Services);
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
