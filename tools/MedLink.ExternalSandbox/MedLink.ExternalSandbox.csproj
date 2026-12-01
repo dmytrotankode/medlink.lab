@@ -13,4 +13,9 @@
     <PackageReference Include="Npgsql" Version="8.0.5" />
   </ItemGroup>
 
+  <!-- appsettings.json лише для запуску з каталогу проєкту й публікації: не копіюється у вихід проєктів, що посилаються (тести ЛІС) -->
+  <ItemGroup>
+    <Content Update="appsettings*.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

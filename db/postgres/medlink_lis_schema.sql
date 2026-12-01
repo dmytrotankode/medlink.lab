@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-11-29. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-12-01. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -2196,6 +2196,36 @@ CREATE TABLE IF NOT EXISTS lab_ihc_reflex_rule (
     CONSTRAINT pk_lab_ihc_reflex_rule PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_ihc_reflex_rule_tenant_id ON lab_ihc_reflex_rule (tenant_id);
+
+-- [ЛІС] lab_integration_exchange (LabIntegrationExchange)
+CREATE TABLE IF NOT EXISTS lab_integration_exchange (
+    id uuid NOT NULL,
+    amount numeric(18,2),
+    attempts integer NOT NULL,
+    completed_at timestamp without time zone,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    entity_id varchar(64),
+    entity_type varchar(32),
+    external_id varchar(128),
+    external_ref varchar(128),
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    next_check_at timestamp without time zone,
+    operation varchar(32) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    request_json text,
+    response_json text,
+    result_code varchar(32),
+    result_text varchar(1024),
+    status varchar(16) NOT NULL,
+    system varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_integration_exchange PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_integration_exchange_tenant_id_external_id ON lab_integration_exchange (tenant_id, external_id);
+CREATE INDEX IF NOT EXISTS ix_lab_integration_exchange_tenant_id_entity_type_entity_id ON lab_integration_exchange (tenant_id, entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS ix_lab_integration_exchange_tenant_id_system_status ON lab_integration_exchange (tenant_id, system, status);
 
 -- [ЛІС] lab_interpretation_template (LabInterpretationTemplate)
 CREATE TABLE IF NOT EXISTS lab_interpretation_template (

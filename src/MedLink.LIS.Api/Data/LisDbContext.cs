@@ -254,6 +254,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabPartnerAccess> PartnerAccesses => Set<LabPartnerAccess>();
     public DbSet<LabPatientAppLink> PatientAppLinks => Set<LabPatientAppLink>();
     public DbSet<LabPatientAppLinkRequest> PatientAppLinkRequests => Set<LabPatientAppLinkRequest>();
+    public DbSet<LabIntegrationExchange> IntegrationExchanges => Set<LabIntegrationExchange>();
     public DbSet<LabPathReferral> PathReferrals => Set<LabPathReferral>();
     public DbSet<LabPathObject> PathObjects => Set<LabPathObject>();
     public DbSet<LabPathBlock> PathBlocks => Set<LabPathBlock>();
@@ -607,6 +608,9 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabPartnerAccess>().HasIndex(a => new { a.Kind, a.SubjectId });
         mb.Entity<LabPatientAppLink>().HasIndex(l => new { l.IntegrationId, l.ExternalProfile }).IsUnique();
         mb.Entity<LabPatientAppLink>().HasIndex(l => new { l.TenantId, l.PatientId });
+        mb.Entity<LabIntegrationExchange>().HasIndex(x => new { x.TenantId, x.EntityType, x.EntityId });
+        mb.Entity<LabIntegrationExchange>().HasIndex(x => new { x.TenantId, x.System, x.Status });
+        mb.Entity<LabIntegrationExchange>().HasIndex(x => new { x.TenantId, x.ExternalId });
         mb.Entity<LabPatientAppLink>().Property(l => l.MatchedBy).HasDefaultValue(PatientAppMatch.InnBirthdate);
         mb.Entity<LabPatientAppLink>().Property(l => l.ConsentConfirmed).HasDefaultValue(false);
         mb.Entity<LabPatientAppLinkRequest>().Property(r => r.ConsentConfirmed).HasDefaultValue(false);

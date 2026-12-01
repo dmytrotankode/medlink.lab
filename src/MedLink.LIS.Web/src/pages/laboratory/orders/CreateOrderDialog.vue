@@ -172,7 +172,11 @@
                 <q-separator class="q-my-sm" />
                 <q-select v-model="payerId" outlined dense emit-value map-options :options="payerOptions" :label="$tr('Платник')" data-testid="payerSelect" class="q-mb-xs" />
                 <div v-if="selectedPayer && selectedPayer.requiresPolicy" class="q-mb-xs">
-                  <q-select data-guide-id="orders-policy" v-if="policies.length" v-model="policyId" outlined dense emit-value map-options :options="policyOptions" :label="$tr('Поліс пацієнта')" />
+                  <div v-if="policies.length" class="row no-wrap items-center q-gutter-xs">
+                    <q-select data-guide-id="orders-policy" v-model="policyId" outlined dense emit-value map-options :options="policyOptions" :label="$tr('Поліс пацієнта')" class="col" @input="policyCheck = null" />
+                    <q-btn v-if="canCheckPolicy" flat dense round icon="verified_user" color="primary" :disable="!policyId" :loading="policyChecking" data-testid="policyCheck" @click="checkPolicy"><q-tooltip>{{ $tr('Перевірити поліс у страховій') }}</q-tooltip></q-btn>
+                  </div>
+                  <div v-if="policyCheck" class="text-caption q-mt-xs" :class="policyCheck.status === 'VALID' ? 'text-positive' : 'text-negative'" data-testid="policyCheckResult">{{ policyCheck.statusLabel }}<span v-if="policyCheck.status === 'VALID' && policyCheck.franchiseAmount"> {{ $tr('· франшиза {0} грн', [Number(policyCheck.franchiseAmount).toFixed(2)]) }}</span></div>
                   <div v-else class="row q-gutter-xs items-center">
                     <q-input v-model="newPolicy.number" outlined dense :label="$tr('№ полісу *')" class="col" />
                     <q-input v-model="newPolicy.validTo" outlined dense type="date" stack-label :label="$tr('Дійсний до')" class="col" />
@@ -261,7 +265,7 @@ export default {
       payers: [],
       payerId: 'AUTO',
       policies: [],
-      policyId: null,
+      policyId: null, policyCheck: null, policyChecking: false, insurerCodes: [],
       newPolicy: { number: '', validTo: '' },
       authorizationNumber: '',
       consentKinds: [],
@@ -326,6 +330,7 @@ export default {
         .concat(this.payers.filter(p => p.isActive).map(p => ({ value: p.id, label: `${p.name} · ${p.kindName}` })));
     },
     selectedPayer () { return this.payers.find(p => p.id === this.payerId || p.code === this.payerId) || null; },
+    canCheckPolicy () { return !!this.selectedPayer && this.insurerCodes.includes(this.selectedPayer.code); },
     policyOptions () { return this.policies.filter(p => !this.selectedPayer || p.payerId === this.selectedPayer.id).map(p => ({ value: p.id, label: `${p.policyNumber} · ${p.payerName}` })); },
     patientName () { return patientDisplay(this.patient); },
     patientAge () { return ageFromBirthDate(this.patient && this.patient.birthDate); },
@@ -371,8 +376,13 @@ export default {
       } catch (e) { this.quote = null; }
     },
     async loadPayers () { try { this.payers = await this.$api.payers(); } catch (e) { this.payers = []; } },
+    async loadIntegrations () { try { const s = await this.$api.integrationsStatus(); this.insurerCodes = (s && s.insurance && s.insurance.payers) || []; } catch (e) { this.insurerCodes = []; } },
+    async checkPolicy () {
+      this.policyChecking = true;
+      try { this.policyCheck = await this.$api.checkPatientInsurance(this.patient.id, this.policyId); } catch (e) { this.notifyError ? this.notifyError(e) : this.$q.notify({ type: 'negative', message: e.message }); } finally { this.policyChecking = false; }
+    },
     async loadPolicies (p) {
-      this.policies = []; this.policyId = null;
+      this.policies = []; this.policyId = null; this.policyCheck = null;
       if (!p || !p.id) return;
       try { this.policies = (await this.$api.patientInsurances(p.id)).filter(x => x.isValid); this.policyId = this.policies.length ? this.policies[0].id : null; } catch (e) { this.policies = []; }
     },
@@ -426,6 +436,7 @@ export default {
       this.policies = []; this.policyId = null; this.authorizationNumber = ''; this.quote = null;
       this.consentKinds = []; this.consentMethod = 'WRITTEN';
       this.loadPayers();
+      this.loadIntegrations();
       this.ehealthNumber = '';
       this.referralInfo = null;
       this.paper = emptyPaper();

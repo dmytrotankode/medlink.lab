@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\src\MedLink.LIS.Api\MedLink.LIS.Api.csproj" />
     <ProjectReference Include="..\..\src\MedLink.LabConnector\MedLink.LabConnector.csproj" />
     <ProjectReference Include="..\..\tools\demo\hoco-demo-load\HocoDemoLoad.csproj" />
+    <ProjectReference Include="..\..\tools\MedLink.ExternalSandbox\MedLink.ExternalSandbox.csproj" />
   </ItemGroup>
 
   <ItemGroup>
