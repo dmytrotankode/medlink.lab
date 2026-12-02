@@ -54,7 +54,6 @@
     </div>
 
     <div v-show="tab === 'parties'" class="medlink-card q-pa-sm" data-testid="partiesPanel">
-      <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Ідентифікатор лікаря чи закладу з ЄСОЗ, який збігається з довідником ЛІС, пов’язується автоматично; решту зіставляє оператор — вибір запам’ятовується.') }}</div>
       <div v-if="canParty" class="row q-gutter-sm items-center q-mb-sm">
         <q-select data-guide-id="party-kind" v-model="pKind" dense outlined emit-value map-options :options="[{ label: $tr('Лікар'), value: 'DOCTOR' }, { label: $tr('Організація'), value: 'ORGANIZATION' }]" :label="$tr('Тип')" style="min-width: 150px" />
         <q-input data-guide-id="party-ehealth-id" v-model="pEhealth" dense outlined :label="$tr('Ідентифікатор ЄСОЗ')" style="min-width: 260px" />

@@ -157,7 +157,6 @@
         <q-card-section class="text-h6">{{ $tr('Налаштування CAPA') }}</q-card-section>
         <q-card-section class="q-gutter-sm">
           <q-select v-model="settings.qualityManagerId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable dense outlined :label="$tr('Відповідальний за якість (може закривати записи)')" data-testid="ncQualityManager" />
-          <div class="text-caption text-grey-7">{{ $tr('Закрити запис перевіркою результативності можуть завідувач (право «Закриття невідповідностей») і призначений відповідальний за якість.') }}</div>
         </q-card-section>
         <q-card-actions align="right"><q-btn flat :label="$tr('Скасувати')" v-close-popup /><q-btn unelevated color="primary" :label="$tr('Зберегти')" @click="saveSettings" /></q-card-actions>
       </q-card>

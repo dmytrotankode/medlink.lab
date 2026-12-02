@@ -214,7 +214,7 @@ public sealed class MisCatalogSeeder
             }
             if (el.TryGetProperty("lockout", out var locks))
                 foreach (var testCode in locks.EnumerateArray().Select(x => x.GetString()!))
-                    _db.Lockouts.Add(new LabAnalyzerLockout { Id = _seed.SeedId($"lockout:{an.Code}:{testCode}"), AnalyzerId = an.Id, TestCode = testCode, Reason = $"Lockout ВКЯ: {testCode} (правило 1_3s)", StartedAt = now.AddHours(-1) });
+                    _db.Lockouts.Add(new LabAnalyzerLockout { Id = _seed.SeedId($"lockout:{an.Code}:{testCode}"), AnalyzerId = an.Id, TestCode = testCode, Reason = $"Блокування ВКЯ: {testCode} (правило 1_3s)", StartedAt = now.AddHours(-1) });
         }
         await _db.SaveChangesAsync();
 

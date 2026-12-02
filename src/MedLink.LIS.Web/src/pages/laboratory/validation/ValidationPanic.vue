@@ -25,7 +25,7 @@
           <div class="col-6 col-md-2"><q-select data-guide-id="validation-f-status" v-model="filters.status" dense outlined :label="$tr('Статус')" :options="[{ value: 'NEEDS_REVIEW,RESULTED', label: $tr('Очікує лікаря + з результатом') }, { value: 'NEEDS_REVIEW', label: $tr('Тільки очікує лікаря') }, { value: 'RESULTED', label: $tr('Тільки з результатом') }]" emit-value map-options @input="load" /></div>
           <div class="col-6 col-md-2"><q-select data-guide-id="validation-f-flag" v-model="filters.flag" dense outlined clearable :label="$tr('Прапорець')" :options="flagOptions" emit-value map-options @input="load" /></div>
           <div class="col-6 col-md-2"><q-toggle data-guide-id="validation-f-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
-          <div data-testid="validationRulesHint" class="col-6 col-md-3 text-right text-caption text-grey-7">{{ $tr('Для CRIT_* коментар лікаря обов’язковий. Lockout ВКЯ — лише з override.') }}</div>
+          <div data-testid="validationRulesHint" class="col-6 col-md-3 text-right text-caption text-grey-7">{{ $tr('Критичні значення — з коментарем лікаря') }}</div>
         </div>
         <div class="medlink-card">
           <q-table :data="rows" :columns="columns" row-key="orderTestId" dense flat :loading="loading" :selected.sync="selected" selection="multiple" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" :no-data-label="$tr('Результатів на верифікацію немає')" data-testid="reviewTable">

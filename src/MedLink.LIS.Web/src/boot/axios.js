@@ -1,5 +1,6 @@
 import { tr as _tr } from '@/i18n';
 import { Notify } from 'quasar';
+import axios from 'axios';
 import { http, httpRoot, describeApiError, getAccessToken, openApiFile } from '../services/http';
 import labApi from '../services/labApiService';
 import Oidc from './security-oidc';
@@ -7,8 +8,31 @@ import { isIdentityServerResponse } from '../utils/identity-server-response';
 import NotificationService from '../services/notificationService';
 import { acceptLanguage } from '../i18n';
 
+// Сеанс користувача втрачено (API відповів 401 без власного коду помилки): опитування зупиняються, один перехід на вхід.
+let sessionLost = false;
+
+const isPublicPage = () => {
+  const where = `${window.location.pathname || ''}${window.location.hash || ''}`;
+  return /\/(portal|partner)(\/|$|\?)/.test(where);
+};
+
+/** 401 від фільтра автентифікації API (а не доменна 401 на кшталт входу в ЄСОЗ чи коду доступу кабінету). */
+export const isSessionExpired = error => {
+  const response = error && error.response;
+  if (!response || response.status !== 401 || isIdentityServerResponse(error)) return false;
+  if (error.config && error.config.skipSessionCheck) return false;
+  const data = response.data && typeof response.data === 'object' ? response.data : {};
+  if (data.code || (data.type && data.type !== 'about:blank')) return false;
+  return !isPublicPage();
+};
+
+export const isSessionLost = () => sessionLost;
+
 export default ({ store, Vue }) => {
   const onRequest = config => {
+    if (sessionLost && !config.skipSessionCheck) {
+      return Promise.reject(new axios.Cancel('session-lost'));
+    }
     const token = getAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -89,6 +113,18 @@ export default ({ store, Vue }) => {
   };
 
   const onError = error => {
+    if (axios.isCancel(error)) {
+      error.isSessionLost = true;
+      return Promise.reject(error);
+    }
+    if (isSessionExpired(error)) {
+      error.isSessionLost = true;
+      if (!sessionLost) {
+        sessionLost = true;
+        new Oidc().forceReauthenticate('api_401');
+      }
+      return Promise.reject(error);
+    }
     const info = describeApiError(error);
     error.userMessage = info.message;
     error.apiStatus = info.status;

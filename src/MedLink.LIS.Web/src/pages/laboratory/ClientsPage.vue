@@ -39,7 +39,7 @@
             <q-btn data-guide-id="clients-import" dense unelevated color="primary" icon="upload_file" :label="$tr('Імпорт реєстру клініки')" @click="$refs.file.click()" />
             <q-btn data-guide-id="clients-act" dense outline color="purple-6" icon="request_quote" :label="$tr('Акт / рахунок за період')" :disable="!orders.length" data-testid="clientAct" @click="act"><q-tooltip v-if="!orders.length">{{ $tr('За вибраний період немає направлень — змініть дати') }}</q-tooltip></q-btn>
           </div>
-          <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('Реєстр CSV/XLSX: lastName; firstName; middleName; birthDate; gender; phone; clinicNumber; doctor; tests (коди через кому); cito.') }} <a class="text-primary cursor-pointer" data-testid="registrySample" @click="downloadSample">{{ $tr('Завантажити зразок файлу') }}</a></div>
+          <div class="text-caption q-mt-xs"><a class="text-primary cursor-pointer" data-testid="registrySample" @click="downloadSample">{{ $tr('Завантажити зразок файлу') }}</a></div>
           <div class="row q-col-gutter-sm q-mt-xs">
             <div class="col-6 col-md-3"><q-input data-guide-id="clients-from" v-model="from" dense outlined type="date" stack-label :label="$tr('З')" /></div>
             <div class="col-6 col-md-3"><q-input data-guide-id="clients-to" v-model="to" dense outlined type="date" stack-label :label="$tr('По')" /></div>

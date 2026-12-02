@@ -2,7 +2,7 @@
   <div data-testid="preauthTab">
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
       <div class="col-12 col-md-3"><q-select data-guide-id="finance-preauth-f-status" v-model="statusFilter" :options="statusOptions" emit-value map-options clearable dense outlined :label="$tr('Стан')" @input="load" /></div>
-      <div class="col text-caption text-grey-7">{{ $tr('Запит гарантійного листа → очікування → «погоджено» (з переліком послуг) або «відмовлено». Погоджений лист застосовується до замовлення того самого пацієнта.') }}</div>
+      <div class="col" />
       <div class="col-auto"><q-btn data-guide-id="finance-preauth-add" unelevated dense color="primary" icon="add" :label="$tr('Новий запит')" data-testid="preauthAdd" @click="openCreate" /></div>
     </div>
 

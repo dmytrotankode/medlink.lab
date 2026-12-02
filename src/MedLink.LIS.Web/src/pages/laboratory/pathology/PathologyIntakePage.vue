@@ -124,7 +124,6 @@
         <q-card-section class="q-gutter-sm">
           <q-input v-model="answerText" dense outlined type="textarea" autogrow autofocus :label="$tr('Що відповів лікар *')" data-testid="answerText" />
           <q-input v-model="answerAuthor" dense outlined :label="$tr('Хто відповів')" :placeholder="current && current.doctor" />
-          <div class="text-caption text-grey-7">{{ $tr('Відповідь потрапляє в події справи; в МІС вона не надсилається (вхідна подія). Записати можна лише після запиту направнику.') }}</div>
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat :label="$tr('Скасувати')" v-close-popup />

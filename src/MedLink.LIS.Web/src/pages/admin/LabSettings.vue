@@ -123,7 +123,7 @@
       <div class="col-12 col-lg-6">
         <div class="medlink-card q-pa-md q-mb-md" data-testid="printerSettings">
           <div class="section-title row items-center justify-between">
-            <span><q-icon name="print" class="q-mr-xs" />{{ $tr('Принтер етикеток (агент друку localhost:5088)') }}</span>
+            <span><q-icon name="print" class="q-mr-xs" />{{ $tr('Принтер етикеток') }}</span>
             <q-badge :color="agentOnline === null ? 'grey-5' : (agentOnline ? 'positive' : 'negative')" :label="agentOnline === null ? $tr('агент: перевірка…') : (agentOnline ? $tr('агент онлайн') : $tr('агент не запущено'))" />
           </div>
           <div class="row q-col-gutter-sm">
@@ -195,7 +195,7 @@ export default {
         { label: _tr('Code 128 (10 знаків mod-10, стандарт)'), value: 'Code128' },
         { label: _tr('EAN-13 (13 знаків)'), value: 'EAN13' },
         { label: 'Code 39', value: 'CODE39' },
-        { label: _tr('EAN-8 (історичний Simplex)'), value: 'EAN8' }
+        { label: 'EAN-8', value: 'EAN8' }
       ],
       labelSizeOptions: [
         { label: _tr('30×20 мм (дефолт)'), value: '30x20' },

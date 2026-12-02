@@ -83,7 +83,7 @@ public sealed class RoutingService
             string? reason = null;
             if (a.ServiceStatus == AnalyzerServiceStatuses.Maintenance) reason = "технічне обслуговування";
             else if (a.ServiceStatus == AnalyzerServiceStatuses.Repair) reason = "ремонт";
-            else if (s.IsLocked(a.Id, testCode)) reason = "lockout ВКЯ";
+            else if (s.IsLocked(a.Id, testCode)) reason = "блокування ВКЯ";
             else if (s.IsLongOffline(a)) reason = "немає зв'язку";
             list.Add(new RoutingCandidate(a.Id, a.Name, a.Kind, priority, s.Queue.GetValueOrDefault(a.Id), a.AvgTatMinutes, reason == null, reason, a.IsOnline || a.Kind == AnalyzerKinds.Manual));
         }
@@ -103,6 +103,8 @@ public sealed class RoutingService
         };
     }
 
+    private static bool IsLive(RoutingCandidate c) => c.Online && c.Kind != AnalyzerKinds.Manual;
+
     public static Dictionary<string, RoutingCandidate?> Assign(Snapshot s, IReadOnlyList<string> testCodes, string? profileId, bool cito)
     {
         var strategy = s.Settings.RoutingStrategy;
@@ -110,11 +112,14 @@ public sealed class RoutingService
         var analyzers = byTest.SelectMany(kv => kv.Value.Select(c => (Code: kv.Key, Cand: c))).GroupBy(x => x.Cand.AnalyzerId)
             .Select(g => new { Id = g.Key, Cover = g.Select(x => x.Code).Distinct().Count(), Best = g.Select(x => x.Cand).OrderBy(x => Key(x, strategy, cito)).First() }).ToList();
         var result = new Dictionary<string, RoutingCandidate?>();
-        var whole = analyzers.Where(a => a.Cover == byTest.Count).OrderBy(a => Key(a.Best, strategy, cito)).FirstOrDefault();
+        // Прилад на зв'язку (не ручна постановка) має перевагу над приладом без зв'язку, навіть якщо той виконує всю пробу:
+        // інакше проба потрапляє в чергу приладу, який її не отримає.
+        var anyLive = analyzers.Any(a => IsLive(a.Best));
+        var whole = analyzers.Where(a => a.Cover == byTest.Count && (!anyLive || IsLive(a.Best))).OrderBy(a => Key(a.Best, strategy, cito)).FirstOrDefault();
         foreach (var (code, cands) in byTest)
         {
             if (whole != null) { result[code] = cands.First(c => c.AnalyzerId == whole.Id); continue; }
-            var pick = cands.OrderByDescending(c => analyzers.First(a => a.Id == c.AnalyzerId).Cover).ThenBy(c => Key(c, strategy, cito)).FirstOrDefault();
+            var pick = cands.OrderByDescending(c => anyLive && c.Online).ThenByDescending(c => analyzers.First(a => a.Id == c.AnalyzerId).Cover).ThenBy(c => Key(c, strategy, cito)).FirstOrDefault();
             result[code] = pick;
         }
         return result;

@@ -444,7 +444,7 @@ public class MisCoverageWaveApiTests
             var prev = await Json(await _f.As(DemoDataSeeder.Technician).PostAsJsonAsync("/api/v1/lab/routing/preview", new { testCodes = new[] { "HGB" } }));
             var cand = prev["tests"]![0]!["candidates"]!.AsArray().First(c => S(c!["analyzerId"]) == bc780)!;
             Assert.False(cand["available"]!.GetValue<bool>());
-            Assert.Equal("lockout ВКЯ", S(cand["reason"]));
+            Assert.Equal("блокування ВКЯ", S(cand["reason"]));
         }
         finally
         {

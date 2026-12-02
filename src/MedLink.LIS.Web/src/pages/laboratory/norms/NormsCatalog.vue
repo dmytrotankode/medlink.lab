@@ -1,6 +1,6 @@
 <template>
   <div class="norms-page" data-testid="normsPage">
-    <page-header :title="$tr('Довідник послуг, норми та методики')" icon="fas fa-sliders-h" :subtitle="$tr('Багатовимірні референтні інтервали (каскад Simplex): стать, вік (дні/місяці/роки), вагітність, фаза циклу, МКХ-10, методики')" :breadcrumbs="[{ label: $tr('Послуги та норми') }]">
+    <page-header :title="$tr('Довідник послуг, норми та методики')" icon="fas fa-sliders-h" :subtitle="$tr('Багатовимірні референтні інтервали: стать, вік (дні/місяці/роки), вагітність, фаза циклу, МКХ-10, методики')" :breadcrumbs="[{ label: $tr('Послуги та норми') }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn outline dense color="teal-7" icon="calculate" :label="$tr('Симулятор підбору норми')" data-testid="openResolver" @click="tab = 'resolver'" />
       <q-btn :disable="!can('DictionaryEntryCreate')" unelevated dense color="primary" icon="add" :label="$tr('Створити послугу')" data-testid="profileCreate" @click="openProfile(null)" />

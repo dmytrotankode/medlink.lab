@@ -17,7 +17,7 @@
             {{ tr('Коннекторів на зв’язку:') }} <b>{{ status.gateway.connectorsOnline }}</b> {{ tr('з {0}; приладів на зв’язку:', [status.gateway.connectorsTotal]) }} <b>{{ status.gateway.analyzersOnline }}</b> {{ tr('з {0}.', [status.gateway.analyzersActive]) }}
           </div>
           <q-markup-table flat dense separator="horizontal">
-            <thead><tr><th class="text-left">{{ tr('Коннектор') }}</th><th class="text-left">{{ tr('Стан') }}</th><th class="text-right">{{ tr('Heartbeat, с тому') }}</th><th class="text-right">{{ tr('У буфері') }}</th></tr></thead>
+            <thead><tr><th class="text-left">{{ tr('Коннектор') }}</th><th class="text-left">{{ tr('Стан') }}</th><th class="text-right">{{ tr('Остання активність, с тому') }}</th><th class="text-right">{{ tr('У буфері') }}</th></tr></thead>
             <tbody>
               <tr v-for="c in status.gateway.connectors" :key="c.id">
                 <td>{{ c.name }}</td>
@@ -39,9 +39,6 @@
             <div>{{ status.backup.message }}</div>
             <div v-if="status.backup.configured" class="text-caption text-grey-7 q-mt-xs">
               {{ tr('Остання копія: {0}', [fmt(status.backup.lastBackupAt)]) }}<span v-if="status.backup.lastBackupSizeBytes"> ({{ mb(status.backup.lastBackupSizeBytes) }})</span>{{ tr('. Перевірка відновлення: {0}', [fmt(status.backup.lastVerifyAt)]) }}<span v-if="status.backup.verifiedTables"> {{ tr('— {0} таблиць, {1} рядків', [status.backup.verifiedTables, status.backup.verifiedRows]) }}</span>.
-            </div>
-            <div class="text-caption text-grey-7 q-mt-sm">
-              {{ tr('Пороги: буфер від {0} елементів, прилад без зв’язку понад {1} хв, копія старша за {2} год, перевірка відновлення — раз на {3} дн. Метрики Prometheus: {4}.', [status.thresholds.bufferThreshold, status.thresholds.analyzerStoppedMinutes, status.thresholds.backupMaxAgeHours, status.thresholds.verifyMaxAgeDays, status.metricsEnabled ? tr('увімкнено (/metrics, за токеном)') : tr('вимкнено (задайте Monitoring:MetricsToken)')]) }}
             </div>
           </div>
         </div>

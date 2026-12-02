@@ -224,7 +224,7 @@ public sealed class DemoDataSeeder
             var cid = (string)created.GetType().GetProperty("Id")!.GetValue(created)!;
             await _logistics.PackContainerAsync(cid, new ContainerPackRequest { Barcode = barcode });
             await _logistics.SealContainerAsync(cid, new ContainerSealRequest { TemperatureSeal = 5.0 });
-            await _logistics.DispatchContainerAsync(cid, new ContainerDispatchRequest { CourierName = "Демо Кур'єр", CourierPhone = "+380500000000" });
+            await _logistics.DispatchContainerAsync(cid, new ContainerDispatchRequest { CourierName = StandDisplayRepair.CourierName, CourierPhone = StandDisplayRepair.CourierPhone });
         }
     }
 

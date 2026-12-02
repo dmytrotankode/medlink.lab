@@ -84,7 +84,7 @@ public sealed record BackupStatus(bool Configured, DateTime? LastBackupAt, strin
     public static BackupStatus Read(MonitoringOptions o, DateTime nowUtc)
     {
         if (string.IsNullOrWhiteSpace(o.BackupStatusDir))
-            return new(false, null, null, null, null, null, null, null, null, null, "NOT_CONFIGURED", "Стан резервного копіювання не відстежується (Monitoring:BackupStatusDir)");
+            return new(false, null, null, null, null, null, null, null, null, null, "NOT_CONFIGURED", "Стан резервного копіювання не відстежується");
         DateTime? lastAt = null; string? file = null; long? size = null;
         var backupJson = Path.Combine(o.BackupStatusDir, "backup_last.json");
         var lastOk = Path.Combine(o.BackupStatusDir, "last_ok");
@@ -227,7 +227,7 @@ public sealed class MonitoringService
             if (email == null || !email.IsConfigured || recipients.Count == 0)
             {
                 a.NotifyStatus = "NOT_CONFIGURED";
-                a.NotifyError = email?.IsConfigured == true ? "Немає адреси адміністратора (Monitoring:AlertEmails або e-mail у реквізитах)" : "Канал електронної пошти не налаштовано";
+                a.NotifyError = email?.IsConfigured == true ? "Не вказано e-mail адміністратора" : "Канал електронної пошти не налаштовано";
                 continue;
             }
             var errors = new List<string>();

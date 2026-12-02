@@ -20,7 +20,7 @@
     <div v-if="tat" class="row q-col-gutter-sm q-mb-md">
       <div class="col-6 col-md-3"><div data-testid="tatMedian" class="kpi-tile kpi-tile--accent"><div class="kpi-tile__label">{{ $tr('Медіана TAT') }}</div><div class="kpi-tile__value">{{ tat.medianMin | minutes }}</div><div class="kpi-tile__hint">{{ $tr('замовлення → видача') }}</div></div></div>
       <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--warning' : 'kpi-tile--positive'"><div data-guide-id="tat-k-p90" class="kpi-tile__label">P90</div><div class="kpi-tile__value">{{ tat.p90Min | minutes }}</div><div class="kpi-tile__hint">{{ $tr('90-й перцентиль') }}</div></div></div>
-      <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--negative' : 'kpi-tile--positive'"><div data-guide-id="tat-k-sla" class="kpi-tile__label">{{ $tr('Порушень SLA') }}</div><div class="kpi-tile__value">{{ tat.slaViolations || 0 }}</div><div class="kpi-tile__hint">{{ $tr('понад turnaroundHours профілю') }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--negative' : 'kpi-tile--positive'"><div data-guide-id="tat-k-sla" class="kpi-tile__label">{{ $tr('Порушень SLA') }}</div><div class="kpi-tile__value">{{ tat.slaViolations || 0 }}</div><div class="kpi-tile__hint">{{ $tr('понад строк виконання послуги') }}</div></div></div>
       <div class="col-6 col-md-3"><div class="kpi-tile"><div data-guide-id="tat-k-orders" class="kpi-tile__label">{{ $tr('Замовлень') }}</div><div class="kpi-tile__value">{{ tat.ordersCount || tat.count || totalVolume }}</div><div class="kpi-tile__hint">{{ $tr('за період') }}</div></div></div>
     </div>
 
@@ -34,7 +34,7 @@
     <div class="row q-col-gutter-md">
       <div class="col-12 col-lg-6">
         <div class="medlink-card q-pa-md">
-          <div data-guide-id="tat-waterfall" class="text-subtitle2 text-weight-bold q-mb-sm">{{ $tr('Waterfall етапів (медіана, хв)') }}</div>
+          <div data-guide-id="tat-waterfall" class="text-subtitle2 text-weight-bold q-mb-sm">{{ $tr('Етапи виконання (медіана, хв)') }}</div>
           <div v-if="stages.length">
             <div v-for="(s, i) in stages" :key="s.name" class="row items-center q-mb-xs">
               <div class="col-4 text-caption" :class="s.overNorm ? 'text-negative text-weight-bold' : 'text-grey-8'" :data-testid="`tatStage-${i}`">{{ stageLabel(s.name) }}<span v-if="s.normMin" class="text-grey-6"> {{ $tr('(норма {0} хв)', [s.normMin]) }}</span></div>

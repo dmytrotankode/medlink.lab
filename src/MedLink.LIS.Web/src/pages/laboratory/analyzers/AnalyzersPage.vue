@@ -49,7 +49,7 @@
           <q-td :props="props">
             <span v-if="isManual(props.row)" class="text-grey-6">—</span>
             <q-badge v-else :color="onlineState(props.row).color" :label="onlineState(props.row).label" />
-            <q-icon v-if="lockedAnalyzers.has(props.row.id)" name="lock" color="purple-6" class="q-ml-xs"><q-tooltip>{{ $tr('Lockout ВКЯ') }}</q-tooltip></q-icon>
+            <q-icon v-if="lockedAnalyzers.has(props.row.id)" name="lock" color="purple-6" class="q-ml-xs"><q-tooltip>{{ $tr('Блокування ВКЯ') }}</q-tooltip></q-icon>
           </q-td>
         </template>
         <template v-slot:body-cell-type="props"><q-td :props="props">{{ typeName(props.row.analyzerTypeId) }} <q-badge color="teal-7" :label="protocolOf(props.row)" class="q-ml-xs" /></q-td></template>
@@ -75,7 +75,7 @@
         <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="router" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ created ? $tr('Коннектор створено') : $tr('Нова інсталяція коннектора') }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup @click="created = null" /></q-card-section>
         <q-card-section v-if="!created" class="q-gutter-y-sm">
           <q-input v-model="newConnectorName" outlined dense :label="$tr('Назва (напр. «Лаб ПК 1 — гематологія»)')" autofocus data-testid="connectorName" @keyup.enter="createConnector" />
-          <div class="text-caption text-grey-7">{{ $tr('Після створення буде показано одноразовий install key та команду налаштування. Збережіть ключ — повторно він не відображається.') }}</div>
+          <div class="text-caption text-grey-7">{{ $tr('Ключ встановлення показується один раз — збережіть його.') }}</div>
           <div v-if="connectorError" class="text-negative">{{ connectorError }}</div>
         </q-card-section>
         <q-card-section v-else class="q-gutter-y-sm" data-testid="connectorCreated">
@@ -115,7 +115,7 @@
             <div class="col-6">{{ $tr('Хост:') }} <b>{{ activeConnector.hostName || '—' }}</b> {{ $tr('· версія {0}', [activeConnector.version || '—']) }}<q-badge v-if="activeConnector.versionOutdated" color="negative" class="q-ml-sm" :label="$tr('Застаріла версія')" /><q-badge v-if="activeConnector.updateAvailable" color="info" class="q-ml-sm" :label="($tr('Доступна') + ' ') + activeConnector.latestVersion" data-guide-id="connector-update-available" /></div>
             <div v-if="activeConnector.updateStatus" class="col-12 text-caption" data-guide-id="connector-update-status">{{ $tr('Останнє оновлення:') }} <b>{{ activeConnector.updateStatus }}</b> · {{ activeConnector.updateStatusAt | datetime }}</div>
             <div v-if="activeConnector.versionOutdated" class="col-12 text-negative">{{ activeConnector.versionWarning }}</div>
-            <div class="col-6">{{ $tr('Heartbeat: {0} · буфер:', [_f('datetime')(activeConnector.lastHeartbeatAt)]) }} <b>{{ activeConnector.bufferedCount || 0 }}</b></div>
+            <div class="col-6">{{ $tr('Остання активність: {0} · буфер:', [_f('datetime')(activeConnector.lastHeartbeatAt)]) }} <b>{{ activeConnector.bufferedCount || 0 }}</b></div>
             <div class="col-12">Аналізатори: {{ analyzers.filter(a => a.connectorId === activeConnector.id).map(a => a.name).join(', ') || '—' }}</div>
           </div>
           <div class="section-title q-mt-md">{{ $tr('Журнал коннектора') }}</div>
@@ -233,7 +233,7 @@ export default {
         { name: 'hostName', label: _tr('Хост'), field: r => r.hostName || '—', align: 'left' },
         { name: 'version', label: _tr('Версія'), field: r => (r.version || '—') + (r.versionOutdated ? (' ' + _tr('(застаріла, потрібна') + ' ') + r.minVersion + '+)' : (r.updateAvailable ? (' ' + _tr('(доступна') + ' ') + r.latestVersion + ')' : '')), align: 'left', classes: r => r.versionOutdated ? 'text-negative' : '' },
         { name: 'status', label: _tr('Статус'), field: 'status', align: 'left' },
-        { name: 'lastHeartbeatAt', label: 'Heartbeat', field: 'lastHeartbeatAt', align: 'left' },
+        { name: 'lastHeartbeatAt', label: _tr('Остання активність'), field: 'lastHeartbeatAt', align: 'left' },
         { name: 'bufferedCount', label: _tr('Буфер'), field: r => r.bufferedCount || 0, align: 'center' },
         { name: 'analyzers', label: _tr('Аналізатори'), align: 'left' },
         { name: 'actions', label: '', align: 'right' }

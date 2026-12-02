@@ -29,7 +29,7 @@ public sealed partial class ReportService
                 if (r != null && r.NumericValue.HasValue && L != "en") val = val.Replace('.', ',');
                 rows.Add(new()
                 {
-                    ["group"] = grp.Key, ["test"] = TestTitle(t, L) + ExternalMark(t), ["result"] = val, ["unit"] = r?.Unit ?? t.Test?.Unit ?? "",
+                    ["group"] = grp.Key, ["test"] = TestTitle(t, L) + ExternalMark(t), ["result"] = val, ["unit"] = UnitText.Pretty(r?.Unit ?? t.Test?.Unit) ?? "",
                     ["reference"] = r?.ReferenceDisplay ?? "", ["flag"] = FlagLabel(r?.Flag ?? "", L)
                 });
             }

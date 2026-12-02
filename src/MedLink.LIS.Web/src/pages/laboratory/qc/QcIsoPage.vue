@@ -58,7 +58,7 @@
       <!-- TEa -->
       <q-tab-panel name="tea" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row items-center">
-          <div class="col text-caption text-grey-7">{{ tr('Одне чинне значення на показник (або пару «прилад + показник»); зміна — нова версія з датою, історія зберігається.') }}</div>
+          <div class="col" />
           <q-toggle v-model="teaHistory" dense :label="tr('Показувати історію')" @input="loadTea" />
           <q-btn flat dense color="primary" icon="cloud_download" :label="tr('Завантажити CLIA 2024')" class="q-ml-sm" :disable="!canTea" data-guide-id="qciso-tea-import" @click="importTea" />
           <q-btn unelevated dense color="primary" icon="add" :label="tr('Нова версія TEa')" class="q-ml-sm" :disable="!canTea" data-guide-id="qciso-tea-add" data-testid="teaAdd" @click="openTea" />
@@ -145,7 +145,7 @@
       <!-- Ризики -->
       <q-tab-panel name="risks" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row items-center">
-          <div class="col text-caption text-grey-7">{{ tr('Ризик = ймовірність × наслідки (1–5 × 1–5): ≥ 15 — високий, ≥ 8 — середній.') }}</div>
+          <div class="col" />
           <q-btn unelevated dense color="primary" icon="add" :label="tr('Додати ризик')" :disable="!canRisk" data-guide-id="qciso-risk-add" data-testid="riskAdd" @click="openRisk()" />
         </div>
         <div class="medlink-card">

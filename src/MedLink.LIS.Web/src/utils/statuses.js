@@ -94,7 +94,7 @@ export const BATCH_STATUS = {
 export const QC_STATUS = {
   OK: { label: _tr('У контролі'), color: 'positive' },
   WARNING: { label: _tr('Попередження'), color: 'warning', textColor: 'dark' },
-  LOCKOUT: { label: 'LOCKOUT', color: 'negative' }
+  LOCKOUT: { label: _tr('Блокування ВКЯ'), color: 'negative' }
 };
 
 export const CULTURE_STATUS = {
@@ -177,8 +177,81 @@ export const QC_LEVELS = [
   { value: 'LEVEL_3_HIGH', label: _tr('Рівень 3 (High)') }
 ];
 
+/** Статуси е-направлення в ЕСОЗ (значення як у ЦБД, нижній регістр). */
+export const REFERRAL_EHEALTH_STATUS = {
+  new: _tr('Нове'),
+  active: _tr('Активне'),
+  completed: _tr('Погашене'),
+  used: _tr('Використане'),
+  cancelled: _tr('Скасоване'),
+  expired: _tr('Прострочене'),
+  entered_in_error: _tr('Внесене помилково'),
+  suspended: _tr('Призупинене')
+};
+
+export function referralEhealthStatusLabel (code) {
+  if (!code) return '—';
+  return REFERRAL_EHEALTH_STATUS[String(code).toLowerCase()] || codeLabel(code);
+}
+
+/**
+ * Загальний словник службових кодів статусів, що можуть прийти з API без людської назви.
+ * Використовується як запасний варіант: спершу — словник конкретної сутності.
+ */
+export const CODE_LABELS = {
+  NEW: _tr('Нове'),
+  DRAFT: _tr('Чернетка'),
+  REGISTERED: _tr('Зареєстровано'),
+  ACCEPTED: _tr('Прийнято'),
+  RECEIVED: _tr('Прийнято'),
+  IN_PROGRESS: _tr('У роботі'),
+  IN_WORK: _tr('У роботі'),
+  PROCESSING: _tr('В обробці'),
+  PENDING: _tr('Очікує'),
+  WAITING: _tr('Очікує'),
+  OPEN: _tr('Відкрито'),
+  CLOSED: _tr('Закрито'),
+  DONE: _tr('Виконано'),
+  COMPLETED: _tr('Виконано'),
+  FINISHED: _tr('Завершено'),
+  RELEASED: _tr('Видано'),
+  APPROVED: _tr('Затверджено'),
+  VERIFIED: _tr('Верифіковано'),
+  SIGNED: _tr('Підписано'),
+  SENT: _tr('Надіслано'),
+  DELIVERED: _tr('Доставлено'),
+  FAILED: _tr('Помилка'),
+  ERROR: _tr('Помилка'),
+  CANCELLED: _tr('Скасовано'),
+  CANCELED: _tr('Скасовано'),
+  REJECTED: _tr('Відхилено'),
+  ACTIVE: _tr('Активний'),
+  INACTIVE: _tr('Неактивний'),
+  ARCHIVED: _tr('В архіві'),
+  EXPIRED: _tr('Прострочено'),
+  ISOLATED: _tr('Виділено'),
+  IDENTIFIED: _tr('Ідентифіковано'),
+  INCUBATING: _tr('Інкубація'),
+  GROWTH: _tr('Є ріст'),
+  NO_GROWTH: _tr('Росту немає'),
+  RESOLVED: _tr('Вирішено'),
+  LOCKOUT: _tr('Блокування ВКЯ'),
+  ONLINE: _tr('На зв\'язку'),
+  OFFLINE: _tr('Немає зв\'язку'),
+  OK: _tr('Норма'),
+  WARNING: _tr('Попередження'),
+  CRITICAL: _tr('Критично')
+};
+
+/** Людська назва службового коду статусу; невідомий код показується як є. */
+export function codeLabel (code, map) {
+  if (code == null || code === '') return '—';
+  if (map && map[code]) return map[code].label || map[code];
+  return CODE_LABELS[String(code).toUpperCase()] || code;
+}
+
 export function statusMeta (map, value) {
-  return (map && map[value]) || { label: value || '—', color: 'grey-6' };
+  return (map && map[value]) || { label: value ? codeLabel(value) : '—', color: 'grey-6' };
 }
 
 /** Клас рядка черги за ТЗ 8.1 */

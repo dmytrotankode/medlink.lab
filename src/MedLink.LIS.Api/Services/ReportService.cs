@@ -56,7 +56,7 @@ public sealed partial class ReportService
         ["referral"] = ("Напрямок", "Referred by"), ["ordered"] = ("Замовлення", "Ordered"), ["collected"] = ("Забір матеріалу", "Collected"),
         ["released"] = ("Видано", "Released"), ["barcodes"] = ("Штрихкоди", "Barcodes"),
         ["test"] = ("Показник", "Test"), ["result"] = ("Результат", "Result"), ["unit"] = ("Од. вимір.", "Unit"), ["ref"] = ("Референтні значення", "Reference range"),
-        ["flag"] = ("Прапорець", "Flag"), ["prev"] = ("Попередній", "Previous"), ["single"] = ("Окремі дослідження", "Individual tests"),
+        ["flag"] = ("Позн.", "Flag"), ["prev"] = ("Попередній", "Previous"), ["single"] = ("Окремі дослідження", "Individual tests"),
         ["unverified"] = ("(не верифіковано)", "(not verified)"), ["comments"] = ("Коментарі", "Comments"),
         ["physician"] = ("Лікар-лаборант", "Laboratory physician"), ["director"] = ("Керівник лабораторії", "Laboratory director"),
         ["auto"] = ("Автоматична верифікація: {0} показник(ів) за правилами ЛІС", "Automatic verification: {0} result(s) by LIS rules"),
@@ -102,6 +102,8 @@ public sealed partial class ReportService
         public HashSet<string> FlagOverridden { get; set; } = new();
         /// <summary>FR-TND-027: код показника-групи → назва (ієрархія на бланку).</summary>
         public Dictionary<string, string> GroupNames { get; set; } = new();
+        /// <summary>Код методики → назва з довідника (примітка до показника на бланку).</summary>
+        public Dictionary<string, string> MethodNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public string? MarkNote { get; set; }
         /// <summary>Друкувати значення конфіденційних тестів (FR-GAP-004): явний запит із правом ConfidentialResultsRead або видача за кодом і PIN.</summary>
         public bool IncludeConfidential { get; set; }
@@ -182,6 +184,10 @@ public sealed partial class ReportService
         var parentCodes = model.Order.Tests.Select(t => t.Test?.ParentTestCode).Where(c => c != null).Distinct().ToList();
         if (parentCodes.Count > 0)
             model.GroupNames = await _db.Tests.AsNoTracking().Where(x => parentCodes.Contains(x.Code)).ToDictionaryAsync(x => x.Code, x => x.Name);
+        var methodCodes = model.Order.Tests.Select(t => t.Result?.MethodCode).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
+        if (methodCodes.Count > 0)
+            foreach (var mt in await _db.MethodTypes.AsNoTracking().Where(x => methodCodes.Contains(x.Code)).Select(x => new { x.Code, x.Name }).ToListAsync())
+                model.MethodNames[mt.Code] = mt.Name;
         if (!isPreliminary)
         {
             var versions = await ArchiveHeadersAsync(orderId);
@@ -206,7 +212,20 @@ public sealed partial class ReportService
     }
 
     /// <summary>FR-TND-026: методика результату — окремою позначкою після інших (розрахунок, розведення, повтор).</summary>
-    internal static string MethodMark(LabOrderTest t) => string.IsNullOrWhiteSpace(t.Result?.MethodCode) ? "" : "метод " + t.Result!.MethodCode;
+    internal static string MethodMark(LabOrderTest t, IReadOnlyDictionary<string, string>? names = null)
+    {
+        var code = t.Result?.MethodCode;
+        if (string.IsNullOrWhiteSpace(code) || t.Result!.IsCalculated) return "";
+        // лише людська назва методики з довідника; службовий код на бланк не друкується
+        return names != null && names.TryGetValue(code, out var name) && !string.IsNullOrWhiteSpace(name) && name != code ? "метод: " + name : "";
+    }
+
+    /// <summary>Примітка до показника (у колонці «Показник», не в результаті): розрахунок, розведення, повтор, методика.</summary>
+    internal static string TestNote(LabOrderTest t, IReadOnlyDictionary<string, string>? methodNames)
+    {
+        var parts = new[] { ResultMarks(t), MethodMark(t, methodNames) }.Where(s => s.Length > 0).ToList();
+        return parts.Count == 0 ? "" : "(" + string.Join(", ", parts) + ")";
+    }
 
     internal static string ResultMarks(LabOrderTest t)
     {
@@ -352,7 +371,7 @@ public sealed partial class ReportService
                 var cls = hidden ? "" : r?.Flag ?? "";
                 var prev = !hidden && r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}) {(r.DeltaPercent.HasValue ? $"Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
                 var unverified = r != null && !OrderTestStatuses.VerifiedAny.Contains(t.Status) ? $" <span class=\"small\">{H(Tx(L, "unverified"))}</span>" : "";
-                sb.Append($"<tr><td{(parentCode != null ? " style=\"padding-left:22px\"" : "")}>{H(TestTitle(t, L))}{ExternalMark(t)}{(t.IsReflex ? " <span class=\"small\">(reflex)</span>" : "")}</td><td class=\"{cls}\">{H(hidden ? val : ShownValue(m, t, r, val))}{unverified}{(ResultMarks(t) is { Length: > 0 } mk ? $" <span class=\"small\">({H(mk)})</span>" : "")}{(MethodMark(t) is { Length: > 0 } mm ? $" <span class=\"small\">[{H(mm)}]</span>" : "")}</td><td>{H(r?.Unit ?? t.Test?.Unit)}</td><td>{H(hidden ? "" : r?.ReferenceDisplay)}</td><td class=\"{cls}\">{FlagLabel(hidden ? "" : r?.Flag ?? "", L)}{(m.FlagOverridden.Contains(t.Id) ? $" <span class=\"small\">({H(Tx(L, "flagDoc"))})</span>" : "")}</td><td class=\"small\">{H(prev)}</td></tr>");
+                sb.Append($"<tr><td{(parentCode != null ? " style=\"padding-left:22px\"" : "")}>{H(TestTitle(t, L))}{ExternalMark(t)}{(t.IsReflex ? " <span class=\"small\">(reflex)</span>" : "")}{(TestNote(t, m.MethodNames) is { Length: > 0 } note ? $" <span class=\"small\">{H(note)}</span>" : "")}</td><td class=\"{cls}\">{H(hidden ? val : ShownValue(m, t, r, val))}{unverified}</td><td>{H(UnitText.Pretty(r?.Unit ?? t.Test?.Unit))}</td><td>{H(hidden ? "" : r?.ReferenceDisplay)}</td><td class=\"{cls}\">{FlagLabel(hidden ? "" : r?.Flag ?? "", L)}{(m.FlagOverridden.Contains(t.Id) ? $" <span class=\"small\">({H(Tx(L, "flagDoc"))})</span>" : "")}</td><td class=\"small\">{H(prev)}</td></tr>");
                 if (!hidden && m.Interpretations.TryGetValue(t.Id, out var interp))
                     sb.Append($"<tr class=\"interp\"><td colspan=\"6\"><span class=\"small\"><b>{H(Tx(L, "interp"))}:</b> {H(interp)}</span></td></tr>");
             }
@@ -695,7 +714,7 @@ public sealed partial class ReportService
 
             col.Item().PaddingTop(8).Table(table =>
             {
-                table.ColumnsDefinition(cd => { cd.RelativeColumn(4); cd.RelativeColumn(1.6f); cd.RelativeColumn(1.2f); cd.RelativeColumn(2); cd.RelativeColumn(1.2f); cd.RelativeColumn(1.8f); });
+                table.ColumnsDefinition(cd => { cd.RelativeColumn(4); cd.RelativeColumn(1.6f); cd.RelativeColumn(1.3f); cd.RelativeColumn(2); cd.RelativeColumn(1.1f); cd.RelativeColumn(1.8f); });
                 table.Header(h =>
                 {
                     foreach (var title in new[] { Tx(L, "test"), Tx(L, "result"), Tx(L, "unit"), Tx(L, "ref"), Tx(L, "flag"), Tx(L, "prev") })
@@ -714,10 +733,14 @@ public sealed partial class ReportService
                         var color = isCrit ? "#b91c1c" : isAbn ? "#b45309" : "#212121";
                         var prev = !hidden && r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}){(r.DeltaPercent.HasValue ? $" Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
                         IContainer Cell() => table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Background(isCrit ? "#fee2e2" : "#ffffff");
-                        Cell().Text((t.Test?.ParentTestCode != null ? "    " + (m.GroupNames.GetValueOrDefault(t.Test.ParentTestCode, t.Test.ParentTestCode)) + ": " : "") + TestTitle(t, L) + ExternalMark(t) + (t.IsReflex ? " (reflex)" : ""));
-                        var marks = ResultMarks(t);
-                        Cell().Text(txt => { txt.Span(hidden ? val : ShownValue(m, t, r, val)).FontColor(color).Bold(); if (marks.Length > 0) txt.Span(" (" + marks + ")").FontSize(7).FontColor("#555"); if (MethodMark(t) is { Length: > 0 } mm) txt.Span(" [" + mm + "]").FontSize(7).FontColor("#555"); });
-                        Cell().Text(ShownUnit(m, t, r) ?? "");
+                        var note = TestNote(t, m.MethodNames);
+                        Cell().Text(txt =>
+                        {
+                            txt.Span((t.Test?.ParentTestCode != null ? "    " + (m.GroupNames.GetValueOrDefault(t.Test.ParentTestCode, t.Test.ParentTestCode)) + ": " : "") + TestTitle(t, L) + ExternalMark(t) + (t.IsReflex ? " (reflex)" : ""));
+                            if (note.Length > 0) txt.Span(" " + note).FontSize(7).FontColor("#555");
+                        });
+                        Cell().Text(txt => txt.Span(hidden ? val : ShownValue(m, t, r, val)).FontColor(color).Bold());
+                        Cell().Text(UnitText.Pretty(ShownUnit(m, t, r)) ?? "");
                         Cell().Text(hidden ? "" : ShownRef(m, t, r) ?? "");
                         Cell().Text(FlagLabel(hidden ? "" : r?.Flag ?? "", L) + (m.FlagOverridden.Contains(t.Id) ? " (" + Tx(L, "flagDoc") + ")" : "")).FontColor(color).Bold();
                         Cell().Text(prev).FontSize(8);

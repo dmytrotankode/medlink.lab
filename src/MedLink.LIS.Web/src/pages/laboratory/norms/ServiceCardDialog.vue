@@ -28,7 +28,6 @@
             <div class="row q-col-gutter-md">
               <div class="col-12 col-md-6">
                 <div class="medlink-card q-pa-md">
-                  <q-banner v-if="profile && profile.organizationServiceId" dense rounded class="bg-blue-1 text-grey-9 q-mb-sm"><q-icon name="link" color="primary" /> {{ $tr('Джерело: прайс послуг MedLink (org_organization_service, ID {0}). Назва та ціна — лише для читання; лабораторні атрибути редагуються тут.', [profile.organizationServiceId]) }}</q-banner>
                   <q-markup-table dense flat>
                     <tbody>
                       <tr><td class="text-grey-7">{{ $tr('Код') }}</td><td class="mono">{{ profile && profile.code }}</td></tr>

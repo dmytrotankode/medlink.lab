@@ -59,7 +59,6 @@
           <q-select v-model="form.kind" :options="['DOCX', 'RTF', 'XLSX']" dense outlined :label="$tr('Тип')" />
           <q-select v-model="form.category" :options="categories" emit-value map-options dense outlined :label="$tr('Розділ')" />
           <q-file v-model="form.file" dense outlined accept=".docx,.doc,.rtf,.xlsx,.xls" :label="$tr('Або завантажити готовий файл (DOCX, DOC, RTF, XLSX, XLS)')" data-guide-id="doc-upload" />
-          <div class="text-caption text-grey-7">{{ $tr('Старі .doc та .xls імпортуються: текст, таблиці й значення клітинок (форматування, зображення й формули не переносяться); у системі вони зберігаються як DOCX / XLSX.') }}</div>
         </q-card-section>
         <q-card-actions align="right"><q-btn flat :label="$tr('Скасувати')" v-close-popup /><q-btn unelevated color="primary" :label="$tr('Створити')" :disable="!form.name" data-testid="docCreateOk" @click="create" /></q-card-actions>
       </q-card>

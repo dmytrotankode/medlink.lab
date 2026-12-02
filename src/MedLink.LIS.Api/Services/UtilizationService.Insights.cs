@@ -215,7 +215,7 @@ public static class UtilizationTables
         {
             new("code", "Код"), new("name", "Прилад"), new("status", "Статус"), new("tests", "Показників", true), new("perHour", "Показників/год", true), new("activeHours", "Годин роботи", true),
             new("utilizationPct", "Завантаженість, %", true), new("level", "Рівень"), new("avgAnalysis", "Середній час аналізу, хв", true), new("peakHour", "Пікова година"),
-            new("downtimeHours", "Простої, год", true), new("maintenanceHours", "ТО, год", true), new("lockoutHours", "Lockout ВКЯ, год", true), new("availabilityPct", "Доступність, %", true)
+            new("downtimeHours", "Простої, год", true), new("maintenanceHours", "ТО, год", true), new("lockoutHours", "Блокування ВКЯ, год", true), new("availabilityPct", "Доступність, %", true)
         },
         Rows = r.Rows.Select(a => D(("code", a.Code), ("name", a.Name), ("status", a.ServiceStatus), ("tests", a.Tests), ("perHour", a.TestsPerWorkHour), ("activeHours", a.ActiveHours), ("utilizationPct", a.UtilizationPct),
             ("level", UtilLevels.Label(a.Level)), ("avgAnalysis", a.AvgAnalysisMinutes), ("peakHour", Hh(a.PeakHour)), ("downtimeHours", a.DowntimeHours), ("maintenanceHours", a.MaintenanceHours),

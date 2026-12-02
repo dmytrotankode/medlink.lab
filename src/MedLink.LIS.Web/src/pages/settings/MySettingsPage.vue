@@ -53,8 +53,7 @@
             <q-list v-else separator dense data-testid="savedViews" data-guide-id="mysettings-saved-views">
               <q-item v-for="v in views" :key="v.key">
                 <q-item-section>
-                  <q-item-label class="text-mono">{{ v.key }}</q-item-label>
-                  <q-item-label caption class="ellipsis">{{ v.preview }}</q-item-label>
+                  <q-item-label>{{ v.label }}</q-item-label>
                 </q-item-section>
                 <q-item-section side>
                   <q-btn flat dense round icon="restart_alt" color="negative" :aria-label="$t('common.reset')" data-guide-id="mysettings-reset" @click="askReset(v)">
@@ -84,6 +83,17 @@ const START_PAGES = [
   ['lab-work', _tr('Робота за направленнями')], ['lab-workstation', _tr('Робочий стіл лаборанта')], ['lab-validation', _tr('Валідація та критичні значення')],
   ['lab-phlebotomy', _tr('Пункт забору')], ['lab-queue', _tr('Електронна черга')], ['lab-qc', _tr('Контроль якості')], ['lab-reports', _tr('Звіти лабораторії')]
 ];
+
+// Збережені вигляди: людська назва за ключем налаштування (службовий ключ на екрані не показується)
+const SAVED_VIEWS = [
+  ['work.view', _tr('Робочий стіл лаборанта: вигляд і фільтри')],
+  ['counter.last', _tr('Лічильник лейкоцитарної формули: останній шаблон')],
+  ['counter.layout.', _tr('Лічильник лейкоцитарної формули: розкладка клавіш')],
+  ['work.', _tr('Робочий стіл лаборанта')],
+  ['orders.', _tr('Реєстрація направлень')],
+  ['matrix.', _tr('Матриця призначень')]
+];
+const viewLabel = key => (SAVED_VIEWS.find(([prefix]) => key === prefix || key.startsWith(prefix)) || [null, _tr('Збережений вигляд')])[1];
 
 export default {
   name: 'MySettingsPage',
@@ -138,7 +148,7 @@ export default {
       return Object.keys(this.prefs)
         .filter(k => !k.startsWith('ui.'))
         .sort()
-        .map(key => ({ key, preview: JSON.stringify(this.prefs[key]).slice(0, 120) }));
+        .map(key => ({ key, label: this.$tr(viewLabel(key)) }));
     }
   },
   created () { this.load(); },
