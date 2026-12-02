@@ -27,7 +27,7 @@ public class BiAnalyticsApiTests
             Assert.Equal(HttpStatusCode.OK, (await _f.As(DemoDataSeeder.LabHead).GetAsync($"{Base}/{url}")).StatusCode);
         }
         Assert.Equal(HttpStatusCode.Forbidden, (await Tech.GetAsync($"{Base}/analytics/kpi")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await _f.As(DemoDataSeeder.Financier).GetAsync($"{Base}/stock/consumption-variance?{Period}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await (await _f.AsNewEmployeeAsync(MedLink.LIS.Api.Domain.LabRoles.Financier)).GetAsync($"{Base}/stock/consumption-variance?{Period}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Bacteriologist).GetAsync($"{Base}/stock/consumption-variance?{Period}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _f.As(DemoDataSeeder.Bacteriologist).GetAsync($"{Base}/microbiology/epi-signals")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _f.As(DemoDataSeeder.Auditor).PostAsJsonAsync($"{Base}/microbiology/epi-signals/scan", new { })).StatusCode);
