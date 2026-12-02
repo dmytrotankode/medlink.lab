@@ -89,6 +89,7 @@ public class NotificationDeliveryApiTests : IClassFixture<NotifyApiFactory>
         {
             await db.Notifications.ExecuteDeleteAsync();
             await db.NotifyChannelSettings.ExecuteDeleteAsync();
+            await db.PatientConsents.Where(c => c.PatientId == Patient).ExecuteDeleteAsync();
             var p = await db.Patients.FirstAsync(x => x.Id == Patient);
             p.SubscribedToNotifications = consent; p.Email = email; p.Phone = phone;
             await db.SaveChangesAsync();
@@ -142,6 +143,33 @@ public class NotificationDeliveryApiTests : IClassFixture<NotifyApiFactory>
         await RunA();
         Assert.Equal(NotifyReasons.NoContact, (await Row(noContact)).ReasonCode);
         Assert.Empty(_f.Smtp.Sent);
+    }
+
+    [Fact]
+    public async Task Email_follows_patient_card_consent_results_email()
+    {
+        // загальної підписки немає — вирішує згода RESULTS_EMAIL з картки пацієнта
+        await Reset(false, "patient.one@example.org", null);
+        await Json(await Admin.PutAsJsonAsync($"{Lab}/patients/{Patient}/consents", new { kind = "RESULTS_EMAIL", isGranted = true }));
+        var granted = await Enqueue(NotifyChannels.Email, "k-consent-" + Guid.NewGuid());
+        await RunA();
+        Assert.Equal(NotifyStatuses.Sent, (await Row(granted)).Status);
+        Assert.Single(_f.Smtp.Sent);
+
+        // згоду відкликано — лист пропущено, навіть якщо в картці МІС стоїть підписка
+        await Reset(true, "patient.one@example.org", null);
+        await Json(await Admin.PutAsJsonAsync($"{Lab}/patients/{Patient}/consents", new { kind = "RESULTS_EMAIL", isGranted = false }));
+        var revoked = await Enqueue(NotifyChannels.Email, "k-revoked-" + Guid.NewGuid());
+        await RunA();
+        var row = await Row(revoked);
+        Assert.Equal((NotifyStatuses.Skipped, NotifyReasons.NoConsent), (row.Status, row.ReasonCode));
+        Assert.Empty(_f.Smtp.Sent);
+
+        // згоди немає зовсім — «Пропущено»
+        await Reset(false, "patient.one@example.org", null);
+        var none = await Enqueue(NotifyChannels.Email, "k-none-" + Guid.NewGuid());
+        await RunA();
+        Assert.Equal((NotifyStatuses.Skipped, NotifyReasons.NoConsent), ((await Row(none)).Status, (await Row(none)).ReasonCode));
     }
 
     [Fact]

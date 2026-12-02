@@ -75,9 +75,10 @@ builder.Services.AddScoped<ISecurityDbContext>(sp => sp.GetRequiredService<LisDb
 builder.Services.AddScoped<IUserInfoService, UserInfoService>();
 builder.Services.AddScoped<AccountService>();
 
-builder.Services.AddControllers(o => { o.Filters.Add<ApiAuthorizationFilter>(); o.Filters.Add<AccessRulesFilter>(); o.Filters.Add<MedLink.LIS.Api.Services.Platform.UsageTrackingFilter>(); }) // AccessRulesFilter: права за підрозділами, групами, довідниками, звітами (FR-TND-014)
+builder.Services.AddControllers(o => { MedLink.LIS.Api.Infrastructure.ValidationLocalization.Configure(o); o.Filters.Add<ApiAuthorizationFilter>(); o.Filters.Add<AccessRulesFilter>(); o.Filters.Add<MedLink.LIS.Api.Services.Platform.UsageTrackingFilter>(); }) // AccessRulesFilter: права за підрозділами, групами, довідниками, звітами (FR-TND-014)
     .AddJsonOptions(o =>
     {
+        o.AllowInputFormatterExceptionMessages = false; // технічні англійські тексти серіалізатора не показуються користувачу
         o.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
         o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         o.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
@@ -90,7 +91,7 @@ builder.Services.AddControllers(o => { o.Filters.Add<ApiAuthorizationFilter>(); 
             var localizer = ctx.HttpContext.RequestServices.GetRequiredService<IStringLocalizer<ApiText>>();
             var invalidValue = localizer["Errors.Validation.InvalidValue"].Value;
             var errors = ctx.ModelState.Where(kv => kv.Value?.Errors.Count > 0)
-                .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors.Select(e => string.IsNullOrEmpty(e.ErrorMessage) ? invalidValue : e.ErrorMessage).ToArray());
+                .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors.Select(e => MedLink.LIS.Api.Infrastructure.ValidationLocalization.Message(e.ErrorMessage, invalidValue)).Distinct().ToArray());
             var pd = new ProblemDetails { Type = "https://httpstatuses.com/400", Title = localizer["Errors.Validation.Title"].Value, Status = 400, Detail = localizer["Errors.Validation.Detail"].Value, Instance = ctx.HttpContext.Request.Path };
             pd.Extensions["errors"] = errors;
             return new BadRequestObjectResult(pd) { ContentTypes = { "application/problem+json" } };
@@ -358,7 +359,7 @@ app.MapGet("/verify/{token}", async (string token, OrderService orders) =>
     var result = await orders.VerifyByTokenAsync(token);
     var ok = result != null;
     var html = $"<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><title>{ApiText.Verify.PageTitle}</title><style>body{{font-family:Arial,sans-serif;background:#f4f6f9;margin:0}}.c{{max-width:520px;margin:12vh auto;background:#fff;padding:28px 36px;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.08)}}h1{{color:{(ok ? "#15803d" : "#b91c1c")};font-size:20px}}</style></head><body><div class=\"c\"><h1>{(ok ? ApiText.Verify.Authentic : ApiText.Verify.NotFound)}</h1>" +
-               (ok ? $"<p>{ApiText.Verify.OrderNumberLabel} <b>{System.Net.WebUtility.HtmlEncode(result!.GetType().GetProperty("orderNumber")!.GetValue(result)?.ToString())}</b><br>{ApiText.Verify.ReleasedAtLabel} {result.GetType().GetProperty("releasedAt")!.GetValue(result)}<br>{ApiText.Verify.LabLabel} {System.Net.WebUtility.HtmlEncode(result.GetType().GetProperty("lab")!.GetValue(result)?.ToString())}</p>" : $"<p>{ApiText.Verify.InvalidToken}</p>") +
+               (ok ? $"<p>{ApiText.Verify.OrderNumberLabel} <b>{System.Net.WebUtility.HtmlEncode(result!.GetType().GetProperty("orderNumber")!.GetValue(result)?.ToString())}</b><br>{ApiText.Verify.ReleasedAtLabel} {VerifyPageDate(result.GetType().GetProperty("releasedAt")!.GetValue(result))}<br>{ApiText.Verify.LabLabel} {System.Net.WebUtility.HtmlEncode(result.GetType().GetProperty("lab")!.GetValue(result)?.ToString())}</p>" : $"<p>{ApiText.Verify.InvalidToken}</p>") +
                "</div></body></html>";
     return Results.Content(html, "text/html; charset=utf-8", statusCode: ok ? 200 : 404);
 });
@@ -392,6 +393,11 @@ app.Logger.LogInformation("MedLink LIS 4.0 API started. Swagger: /swagger, datab
 await app.RunAsync();
 
 static string CorsPolicyName(IConfiguration cfg) => cfg.GetValue<string>("Cors:PolicyName") ?? "Default";
+
+// Дата видачі на сторінці перевірки бланка за QR: «dd.MM.yyyy HH:mm» за київським часом (зберігається в UTC)
+static string VerifyPageDate(object? value) => value is DateTime d
+    ? MedLink.LIS.Api.Infrastructure.LabClock.ToLab(d, MedLink.LIS.Api.Infrastructure.LabClock.Zone(MedLink.LIS.Api.Infrastructure.LabClock.DefaultTimeZone)).ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+    : "—";
 
 static void ConfigureCors(IServiceCollection services, IConfiguration cfg)
 {

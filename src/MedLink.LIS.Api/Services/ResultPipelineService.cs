@@ -468,8 +468,8 @@ public sealed partial class ResultPipelineService
             if (notVerified.Count > 0) throw new ConflictException($"Верифікація неможлива: {UnverifiedInputsMessage(notVerified)}") { Code = "INPUTS_NOT_VERIFIED" };
         }
         var locked = await IsLockedOutAsync(result.AnalyzerId ?? test.AssignedAnalyzerId, test.TestCode);
-        if (locked && !req.Override) throw new ConflictException($"Аналізатор заблоковано (lockout ВКЯ) для {test.TestCode}: верифікація можлива лише з override та коментарем");
-        if (locked && string.IsNullOrWhiteSpace(req.Comment)) throw ValidationException.Field("comment", "Override lockout потребує коментаря");
+        if (locked && !req.Override) throw new ConflictException($"Аналізатор заблоковано за ВКЯ для {test.TestCode}: верифікація можлива лише зі зняттям блокування та коментарем");
+        if (locked && string.IsNullOrWhiteSpace(req.Comment)) throw ValidationException.Field("comment", "Для зняття блокування ВКЯ потрібен коментар");
         var calib = await CalibrationService.CheckAsync(_db, result.AnalyzerId ?? test.AssignedAnalyzerId, test.TestCode);
         var calibBlocked = calib.IsProblem && await BlockOnCalibrationAsync();
         if (calibBlocked && !req.Override) throw new ConflictException($"Верифікація неможлива: {calib.Message} Для виняткового підтвердження вкажіть коментар і позначте «Підтвердити попри прострочене калібрування».") { Code = "CALIBRATION_EXPIRED" };

@@ -37,6 +37,6 @@ export default {
     const order = [['batch', 'ReportBatchIssue'], ['delivery', 'ReportDeliverySettings'], ['designer', 'ReportsRead'], ['schedules', 'ReportSchedules'], ['labels', 'LabelTemplates']];
     if (!order.some(([name, op]) => name === this.tab && this.can(op))) { const first = order.find(([, op]) => this.can(op)); if (first) this.tab = first[0]; }
   },
-  methods: { t, can (op) { return allows(this.rights, op); } }
+  methods: { can (op) { return allows(this.rights, op); } }
 };
 </script>

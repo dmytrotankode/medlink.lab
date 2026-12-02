@@ -154,6 +154,33 @@ public sealed class FhirReadService
         return q.Where(s => orders.Any(o => o.Id == s.OrderId));
     }
 
+    /// <summary>
+    /// Замовлення ЛІС без ServiceRequest від FHIR-клієнтів (зареєстровані в ЛІС, з МІС через міст тощо). Клієнт зі scope ALL бачить усі замовлення
+    /// лабораторії, тож вони подаються як ServiceRequest з id = id замовлення (identifier — номер замовлення ЛІС). Для OWN — порожньо.
+    /// </summary>
+    private IQueryable<LabOrder> OrdersWithoutRequests(FhirCaller c) =>
+        c.SeesAll ? Orders(c).Where(o => !_db.FhirServiceRequests.Any(s => s.OrderId == o.Id)) : Orders(c).Where(o => false);
+
+    private async Task<List<LabFhirServiceRequest>> SyntheticRequestsAsync(List<string> orderIds)
+    {
+        if (orderIds.Count == 0) return new();
+        var orders = await _db.Orders.AsNoTracking().Where(o => orderIds.Contains(o.Id))
+            .Select(o => new
+            {
+                o.Id, o.TenantId, o.OrderNumber, o.PatientId, o.IsUrgentCito, o.CreatedOn, o.ModifiedOn,
+                Tests = o.Tests.Select(t => new { t.Id, t.TestCode, ProfileCode = t.Profile != null ? t.Profile.Code : null }).ToList()
+            }).ToListAsync();
+        return orders.Select(o => new LabFhirServiceRequest
+        {
+            Id = o.Id, TenantId = o.TenantId, ClientId = "", OrderId = o.Id, PatientId = o.PatientId,
+            IdentifierSystem = FhirSystems.OrderNumber, IdentifierValue = o.OrderNumber,
+            Codes = JsonSerializer.Serialize(o.Tests.Where(t => t.ProfileCode != null).Select(t => t.ProfileCode!).Distinct()
+                .Concat(o.Tests.Where(t => t.ProfileCode == null).Select(t => t.TestCode).Distinct()).ToList()),
+            OrderTestIds = JsonSerializer.Serialize(o.Tests.Select(t => t.Id).ToList()),
+            Status = FhirRequestStatuses.Active, Priority = o.IsUrgentCito ? "urgent" : "routine", CreatedOn = o.CreatedOn, ModifiedOn = o.ModifiedOn
+        }).ToList();
+    }
+
     public async Task<List<ServiceRequest>> MapRequestsAsync(List<LabFhirServiceRequest> rows)
     {
         if (rows.Count == 0) return new();
@@ -170,30 +197,48 @@ public sealed class FhirReadService
 
     public async Task<ServiceRequest?> ServiceRequestAsync(FhirCaller c, string id)
     {
-        var row = await Requests(c).AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
+        var row = await Requests(c).AsNoTracking().FirstOrDefaultAsync(s => s.Id == id)
+                  ?? (await OrdersWithoutRequests(c).AnyAsync(o => o.Id == id) ? (await SyntheticRequestsAsync(new() { id })).FirstOrDefault() : null);
         return row == null ? null : (await MapRequestsAsync(new() { row })).FirstOrDefault();
     }
 
     public async Task<(List<Resource> Items, int Total)> SearchServiceRequestsAsync(FhirCaller c, IQueryCollection query, FhirPage page)
     {
         var q = Requests(c).AsNoTracking();
+        var lis = OrdersWithoutRequests(c).AsNoTracking();
         foreach (var raw in query["identifier"])
         {
             var (sys, val) = Token(raw!);
             q = sys == null ? q.Where(s => s.IdentifierValue == val) : q.Where(s => s.IdentifierSystem == sys && s.IdentifierValue == val);
+            lis = sys == null || sys == FhirSystems.OrderNumber ? lis.Where(o => o.OrderNumber == val) : lis.Where(o => false);
         }
         var subject = query["subject"].FirstOrDefault() ?? query["patient"].FirstOrDefault();
-        if (subject != null) { var pid = ParseRef(subject, "Patient"); q = q.Where(s => s.PatientId == pid); }
-        foreach (var raw in query["requisition"]) { var (_, val) = Token(raw!); q = q.Where(s => s.Requisition == val); }
+        if (subject != null) { var pid = ParseRef(subject, "Patient"); q = q.Where(s => s.PatientId == pid); lis = lis.Where(o => o.PatientId == pid); }
+        foreach (var raw in query["requisition"]) { var (_, val) = Token(raw!); q = q.Where(s => s.Requisition == val); lis = lis.Where(o => false); }
         if (query["status"].FirstOrDefault() is { Length: > 0 } st)
         {
             var statuses = st.Split(',');
-            if (statuses.Contains("revoked") && !statuses.Contains("active")) q = q.Where(s => s.Status == FhirRequestStatuses.Revoked);
-            else if (!statuses.Contains("revoked")) q = q.Where(s => s.Status != FhirRequestStatuses.Revoked);
+            if (statuses.Contains("revoked") && !statuses.Contains("active"))
+            {
+                q = q.Where(s => s.Status == FhirRequestStatuses.Revoked);
+                lis = lis.Where(o => o.Status == OrderStatuses.Cancelled || o.Status == OrderStatuses.Rejected);
+            }
+            else if (!statuses.Contains("revoked"))
+            {
+                q = q.Where(s => s.Status != FhirRequestStatuses.Revoked);
+                lis = lis.Where(o => o.Status != OrderStatuses.Cancelled && o.Status != OrderStatuses.Rejected);
+            }
         }
-        var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(s => s.CreatedOn).Skip(page.Skip).Take(page.Count).ToListAsync();
-        return ((await MapRequestsAsync(rows)).Cast<Resource>().ToList(), total);
+        // ServiceRequest від FHIR-клієнтів і замовлення ЛІС без них (scope ALL) — одна сторінка за часом створення
+        var keys = q.Select(s => new { s.Id, s.CreatedOn }).Concat(lis.Select(o => new { o.Id, o.CreatedOn }));
+        var total = await keys.CountAsync();
+        var pageKeys = await keys.OrderByDescending(k => k.CreatedOn).ThenByDescending(k => k.Id).Skip(page.Skip).Take(page.Count).ToListAsync();
+        var pageIds = pageKeys.Select(k => k.Id).ToList();
+        var rows = await q.Where(s => pageIds.Contains(s.Id)).ToListAsync();
+        rows.AddRange(await SyntheticRequestsAsync(pageIds.Except(rows.Select(r => r.Id)).ToList()));
+        var order = pageKeys.Select((k, i) => (k.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var mapped = (await MapRequestsAsync(rows)).OrderBy(r => order.GetValueOrDefault(r.Id, int.MaxValue)).Cast<Resource>().ToList();
+        return (mapped, total);
     }
 
     private async Task<(Dictionary<string, List<string>> ByOrder, Dictionary<string, string> ByTest)> RequestLinksAsync(IEnumerable<string> orderIds)
@@ -203,6 +248,13 @@ public sealed class FhirReadService
         var byOrder = rows.GroupBy(r => r.OrderId).ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList());
         var byTest = new Dictionary<string, string>();
         foreach (var r in rows) foreach (var t in JsonSerializer.Deserialize<List<string>>(r.OrderTestIds) ?? new()) byTest.TryAdd(t, r.Id);
+        // замовлення ЛІС без FHIR-запиту: ServiceRequest/{id замовлення} (видно клієнту зі scope ALL)
+        var lisOrders = ids.Where(id => !byOrder.ContainsKey(id)).ToList();
+        if (lisOrders.Count > 0)
+        {
+            foreach (var id in lisOrders) byOrder[id] = new List<string> { id };
+            foreach (var t in await _db.OrderTests.AsNoTracking().Where(t => lisOrders.Contains(t.OrderId)).Select(t => new { t.Id, t.OrderId }).ToListAsync()) byTest.TryAdd(t.Id, t.OrderId);
+        }
         return (byOrder, byTest);
     }
 
@@ -217,7 +269,8 @@ public sealed class FhirReadService
         foreach (var raw in query["based-on"])
         {
             var srIds = raw!.Split(',').Select(v => ParseRef(v, "ServiceRequest")).ToList();
-            q = q.Where(o => _db.FhirServiceRequests.Any(s => srIds.Contains(s.Id) && s.OrderId == o.Id));
+            q = q.Where(o => _db.FhirServiceRequests.Any(s => srIds.Contains(s.Id) && s.OrderId == o.Id)
+                             || (srIds.Contains(o.Id) && !_db.FhirServiceRequests.Any(s => s.OrderId == o.Id)));
         }
         foreach (var raw in query["identifier"]) { var (_, val) = Token(raw!); q = q.Where(o => o.OrderNumber == val); }
         foreach (var (op, at) in LastUpdated(query))
@@ -273,7 +326,9 @@ public sealed class FhirReadService
         if (includes.Contains("DiagnosticReport:based-on") && reports.Count > 0)
         {
             var srIds = reports.SelectMany(r => r.BasedOn.Select(b => ParseRef(b.Reference, "ServiceRequest"))).Distinct().ToList();
-            included.AddRange(await MapRequestsAsync(await _db.FhirServiceRequests.AsNoTracking().Where(s => srIds.Contains(s.Id)).ToListAsync()));
+            var srRows = await _db.FhirServiceRequests.AsNoTracking().Where(s => srIds.Contains(s.Id)).ToListAsync();
+            srRows.AddRange(await SyntheticRequestsAsync(srIds.Except(srRows.Select(r => r.Id)).ToList()));
+            included.AddRange(await MapRequestsAsync(srRows));
         }
         return (reports.Cast<Resource>().ToList(), total, included);
     }
@@ -317,7 +372,8 @@ public sealed class FhirReadService
             var srIds = raw!.Split(',').Select(v => ParseRef(v, "ServiceRequest")).ToList();
             var testIds = (await _db.FhirServiceRequests.AsNoTracking().Where(s => srIds.Contains(s.Id)).Select(s => s.OrderTestIds).ToListAsync())
                 .SelectMany(j => JsonSerializer.Deserialize<List<string>>(j) ?? new()).ToList();
-            q = q.Where(t => testIds.Contains(t.Id));
+            // ServiceRequest/{id замовлення} — усі тести замовлення ЛІС без FHIR-запиту
+            q = q.Where(t => testIds.Contains(t.Id) || (srIds.Contains(t.OrderId) && !_db.FhirServiceRequests.Any(s => s.OrderId == t.OrderId)));
         }
         foreach (var raw in query["code"])
         {

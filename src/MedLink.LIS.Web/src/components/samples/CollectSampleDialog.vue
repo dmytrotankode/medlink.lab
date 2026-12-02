@@ -45,7 +45,7 @@
               </q-item>
               <q-item tag="label" v-ripple>
                 <q-item-section avatar><q-checkbox v-model="checklist.orderOfDraw" color="teal-6" data-testid="chk-order" /></q-item-section>
-                <q-item-section><q-item-label>{{ $tr('Порядок забору пробірок') }}</q-item-label><q-item-label caption>{{ $tr('за індексом order of draw') }}</q-item-label></q-item-section>
+                <q-item-section><q-item-label>{{ $tr('Порядок забору пробірок') }}</q-item-label><q-item-label caption>{{ $tr('за встановленою черговістю забору') }}</q-item-label></q-item-section>
               </q-item>
               <q-item tag="label" v-ripple>
                 <q-item-section avatar><q-checkbox v-model="checklist.mixing" color="teal-6" data-testid="chk-mixing" /></q-item-section>

@@ -140,8 +140,8 @@
         </div>
       </div>
 
-      <!-- TAT сьогодні -->
-      <div class="col-12 col-lg-4">
+      <!-- TAT сьогодні (право «Звіти») -->
+      <div v-if="canReadReports" class="col-12 col-lg-4">
         <div data-testid="dashTatCard" class="medlink-card">
           <div class="medlink-card__title">
             <span><q-icon name="timer" color="indigo-5" class="q-mr-xs" />{{ $tr('TAT сьогодні') }}</span>
@@ -236,6 +236,8 @@ export default {
     ...mapState('laboratory', ['summary', 'connectors', 'analyzers', 'activeLockouts']),
     lockouts () { return this.activeLockouts; },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
+    /** analytics/tat вимагає ReportsRead — без права віджет TAT не показується і запит не виконується */
+    canReadReports () { return getOperationAccessLevel(this.$store.state.context.rights, 'ReportsRead') > 0; },
     subtitle () {
       const me = this.$store.getters['context/currentEmployee'];
       return me ? _tr('Працюю як: {0}', [me.fullName || me.name]) : _tr('Операційний стан лабораторії за сьогодні');
@@ -266,7 +268,7 @@ export default {
       const results = await Promise.allSettled([
         this.$api.getOrders({ cito: true, pageSize: 8, status: 'NEW,COLLECTED,IN_TRANSIT,RECEIVED,IN_PROGRESS' }),
         this.canReadResults ? this.$api.panicPending() : Promise.resolve([]),
-        this.$api.tat({ from: todayIso(), to: todayIso() })
+        this.canReadReports ? this.$api.tat({ from: todayIso(), to: todayIso() }) : Promise.resolve(null)
       ]);
       if (results[0].status === 'fulfilled') this.citoOrders = this.asList(results[0].value);
       if (results[1].status === 'fulfilled') this.panicPending = this.asList(results[1].value);

@@ -37,25 +37,41 @@ public sealed class AntibiogramService
     }
 
     internal static string WardOf(LabCultureOrder c, IReadOnlyDictionary<string, string> divisions) =>
-        !string.IsNullOrWhiteSpace(c.Order?.RequestingDepartmentName) ? c.Order!.RequestingDepartmentName!
-        : !string.IsNullOrWhiteSpace(c.Order?.Ward) ? c.Order!.Ward!
-        : c.Order?.DepartmentId != null && divisions.TryGetValue(c.Order.DepartmentId, out var n) ? n : "Не вказано";
+        WardOf(c.Order?.RequestingDepartmentName, c.Order?.Ward, c.Order?.DepartmentId, divisions);
 
-    internal static string SpecimenOf(LabCultureOrder c) => string.IsNullOrWhiteSpace(c.SpecimenLocus) ? "Не вказано" : c.SpecimenLocus!.Trim();
+    internal static string WardOf(string? requestingDepartment, string? ward, string? departmentId, IReadOnlyDictionary<string, string> divisions) =>
+        !string.IsNullOrWhiteSpace(requestingDepartment) ? requestingDepartment!
+        : !string.IsNullOrWhiteSpace(ward) ? ward!
+        : departmentId != null && divisions.TryGetValue(departmentId, out var n) ? n : "Не вказано";
 
+    internal static string SpecimenOf(LabCultureOrder c) => SpecimenOf(c.SpecimenLocus);
+
+    internal static string SpecimenOf(string? locus) => string.IsNullOrWhiteSpace(locus) ? "Не вказано" : locus!.Trim();
+
+    /// <summary>Рядки ізолятів періоду — проекції (без сутностей посівів, ізолятів і чутливостей).</summary>
     internal async Task<List<Row>> RowsAsync(DateTime from, DateTime end)
     {
-        var cultures = await _db.Cultures.AsNoTracking()
-            .Include(c => c.Order)
-            .Include(c => c.Isolates).ThenInclude(i => i.Organism)
-            .Include(c => c.Isolates).ThenInclude(i => i.Susceptibilities).ThenInclude(s => s.Antibiotic)
-            .Where(c => c.RecordState != RecordStates.Deleted && (c.SpecimenTakenAt ?? c.IncubationStart) >= from && (c.SpecimenTakenAt ?? c.IncubationStart) < end)
-            .AsSplitQuery().ToListAsync();
-        var divisions = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.Name);
-        return cultures.SelectMany(c => c.Isolates.Where(i => i.IsClinicallySignificant && i.RecordState != RecordStates.Deleted).Select(i => new Row(
-            i.Id, c.Id, c.OrderId, c.Order?.PatientId ?? "", i.OrganismId, i.Organism?.Code ?? i.OrganismId.ToString(), i.Organism?.LatinName ?? "—", c.SpecimenTakenAt ?? c.IncubationStart,
-            WardOf(c, divisions), SpecimenOf(c), i.ResistancePhenotypes,
-            i.Susceptibilities.Where(s => s.RecordState != RecordStates.Deleted && !s.RuleCancelled).Select(s => (s.Antibiotic?.Code ?? s.AntibioticId.ToString(), s.Antibiotic?.Name ?? "", s.Antibiotic?.GroupName ?? "", s.Interpretation)).ToList())))
+        var isolatesQ = _db.Isolates.AsNoTracking()
+            .Where(i => i.IsClinicallySignificant && i.RecordState != RecordStates.Deleted && i.Culture!.RecordState != RecordStates.Deleted
+                        && (i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart) >= from && (i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart) < end);
+        var isolates = await isolatesQ.Select(i => new
+        {
+            i.Id, i.CultureOrderId, i.Culture!.OrderId, PatientId = i.Culture.Order != null ? i.Culture.Order.PatientId : null, i.OrganismId,
+            OrganismCode = i.Organism != null ? i.Organism.Code : null, Latin = i.Organism != null ? i.Organism.LatinName : null,
+            At = i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart,
+            Requesting = i.Culture.Order != null ? i.Culture.Order.RequestingDepartmentName : null, Ward = i.Culture.Order != null ? i.Culture.Order.Ward : null,
+            DepartmentId = i.Culture.Order != null ? i.Culture.Order.DepartmentId : null, i.Culture.SpecimenLocus, i.ResistancePhenotypes
+        }).ToListAsync();
+        var ids = isolatesQ.Select(i => i.Id);
+        var susceptibilities = (await _db.Susceptibilities.AsNoTracking().Where(s => ids.Contains(s.IsolateId) && s.RecordState != RecordStates.Deleted && !s.RuleCancelled)
+                .Select(s => new { s.IsolateId, s.AntibioticId, Code = s.Antibiotic != null ? s.Antibiotic.Code : null, Name = s.Antibiotic != null ? s.Antibiotic.Name : null, Group = s.Antibiotic != null ? s.Antibiotic.GroupName : null, s.Interpretation })
+                .ToListAsync())
+            .ToLookup(s => s.IsolateId);
+        var divisions = await _db.Divisions.AsNoTracking().Select(d => new { d.Id, d.Name }).ToDictionaryAsync(d => d.Id, d => d.Name);
+        return isolates.Select(i => new Row(
+            i.Id, i.CultureOrderId, i.OrderId, i.PatientId ?? "", i.OrganismId, i.OrganismCode ?? i.OrganismId.ToString(), i.Latin ?? "—", i.At,
+            WardOf(i.Requesting, i.Ward, i.DepartmentId, divisions), SpecimenOf(i.SpecimenLocus), i.ResistancePhenotypes,
+            susceptibilities[i.Id].Select(s => (s.Code ?? s.AntibioticId.ToString(), s.Name ?? "", s.Group ?? "", s.Interpretation)).ToList()))
             .ToList();
     }
 

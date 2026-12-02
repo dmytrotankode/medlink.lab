@@ -6,7 +6,7 @@
         <div>
           <div class="text-subtitle1 text-weight-bold">{{ patientName }}</div>
           <div v-if="patientLatin" class="text-caption text-grey-7"><q-icon name="translate" size="12px" /> {{ patientLatin }}</div>
-          <div class="text-caption text-grey-7">{{ patient && patient.birthDate | date }} · {{ genderLabel(patient && patient.gender) }} <span v-if="patient && patient.phone">· {{ patient.phone }}</span></div>
+          <div v-if="patientMeta" class="text-caption text-grey-7">{{ patientMeta }}</div>
         </div>
         <q-space />
         <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
@@ -59,7 +59,7 @@
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import { ORDER_STATUS, toOptions } from '../../utils/statuses';
-import { patientDisplay, genderLabel } from '../../utils/format';
+import { patientDisplay, genderLabel, formatDate } from '../../utils/format';
 
 const STAGES = [
   { key: 'registered', label: _tr('Зареєстровано'), icon: 'assignment', statuses: ['NEW'] },
@@ -77,6 +77,12 @@ export default {
   computed: {
     patientName () { return this.patient ? patientDisplay(this.patient) : _tr('Пацієнт'); },
     patientLatin () { const p = this.patient || {}; return [p.lastNameLatin, p.firstNameLatin].filter(Boolean).join(' '); },
+    patientMeta () {
+      const p = this.patient;
+      if (!p) return '';
+      const gender = genderLabel(p.gender);
+      return [p.birthDate ? formatDate(p.birthDate) : null, gender !== '—' ? gender : null].filter(Boolean).join(' · ');
+    },
     filtered () {
       const s = (this.search || '').toLowerCase();
       return this.orders.filter(o => (!this.statusFilter || o.status === this.statusFilter) && (!s || `${o.orderNumber} ${this.servicesOf(o)} ${o.orderDatetime}`.toLowerCase().includes(s)));
@@ -85,7 +91,7 @@ export default {
   created () { this.load(); },
   methods: {
     genderLabel,
-    servicesOf (o) { const names = (o.profiles || []).map(p => p.name || p.profileName); if (names.length) return names.join(', '); const t = (o.tests || []).map(x => x.testName || x.testCode); return t.length > 5 ? `${t.slice(0, 5).join(', ')} +${t.length - 5}` : (t.join(', ') || _tr('{0} показн.', [o.testsCount || 0])); },
+    servicesOf (o) { const names = (o.profiles || []).map(p => (typeof p === 'string' ? p : (p && (p.name || p.profileName)))).filter(Boolean); if (names.length) return names.join(', '); const t = (o.tests || []).map(x => x.testName || x.testCode); return t.length > 5 ? `${t.slice(0, 5).join(', ')} +${t.length - 5}` : (t.join(', ') || _tr('{0} показн.', [o.testsCount || 0])); },
     isCancelled (o) { return ['CANCELLED', 'REJECTED'].includes(o.status); },
     progress (o) {
       const p = o.progress || o;
@@ -101,7 +107,7 @@ export default {
       const s = STAGES[this.stageIndex(o)]; return { color: s.key === 'released' ? 'positive' : (s.key === 'ready' ? 'light-green-7' : 'primary'), label: s.label };
     },
     async load () {
-      const results = await Promise.allSettled([this.$api.portalOrders(this.patientId), this.$api.getPatient(this.patientId)]);
+      const results = await Promise.allSettled([this.$api.portalOrders(this.patientId), this.$api.portalProfile(this.patientId)]);
       if (results[0].status === 'fulfilled') this.orders = this.asList(results[0].value).sort((a, b) => new Date(b.orderDatetime) - new Date(a.orderDatetime));
       if (results[1].status === 'fulfilled') this.patient = results[1].value;
       if (results[0].status === 'rejected' && !this.apiOffline) this.apiError = results[0].reason.userMessage;

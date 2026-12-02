@@ -545,7 +545,7 @@ export default {
         payerId: this.payerId && this.payerId !== 'AUTO' ? this.payerId : null,
         patientInsuranceId: this.selectedPayer && this.selectedPayer.requiresPolicy ? this.policyId : null,
         authorizationNumber: this.authorizationNumber || null,
-        consents: this.canConsent && this.consentKinds.length ? this.consentKinds.map(k => ({ recipientKind: k, granted: true, method: this.consentMethod })) : null
+        consents: this.canConsent && this.consentKinds.length ? this.consentKinds.map(k => ({ recipientKind: k, granted: true, method: this.consentMethod })) : []
       };
       ['referrerOrganizationName', 'referrerOrganizationEdrpou', 'referrerDoctorName', 'referrerNumber'].forEach(k => { if (this.form.referralType !== 'EXTERNAL_CLINIC' || !body[k]) body[k] = null; });
       if (this.newPatientMode) body.newPatient = { ...this.newPatient };
