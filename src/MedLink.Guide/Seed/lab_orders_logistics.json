@@ -7796,33 +7796,6 @@
             },
             "parentLevels": 0
           }
-        },
-        {
-          "stepType": "info",
-          "title": "Копіювати код",
-          "body": "«ZPL» копіює команди для термопринтера, «Перегляд / SVG» відкриває розширений вигляд етикетки.",
-          "route": "/laboratory/phlebotomy",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "auto",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "transcript": "Копіювати код. «ZPL» копіює команди для термопринтера, «Перегляд / SVG» відкриває розширений вигляд етикетки.",
-          "anchor": {
-            "code": "lab.ol.ph-label-zpl",
-            "caption": "Кнопка «ZPL»",
-            "routePattern": "/laboratory/phlebotomy",
-            "strategies": [
-              {
-                "type": "testid",
-                "value": "[data-testid=\"labelCopyZpl\"]",
-                "weight": 100
-              }
-            ],
-            "parentLevels": 0
-          }
         }
       ]
     },
