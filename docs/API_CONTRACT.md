@@ -1729,3 +1729,25 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 Консольний режим API (без запуску сервера): `dotnet run --project src/MedLink.LIS.Api -- --onco-import --local <файл> --ehealth <файл> [--tenant <GUID>] [--apply] [--analyze-only] [--no-observation-tests] [--report <файл>]`; без `--apply` — dry-run, `--analyze-only` не звертається до БД.
 
+
+## 19. Аналітика лабораторії: показники, антибіотикограма, епідмоніторинг, економіка тесту
+
+| Метод | Шлях | Право | Призначення |
+|---|---|---|---|
+| GET | `analytics/kpi?from&to&department&customer&citoOnly` | `AnalyticsKpiView` | Дашборд «Показники лабораторії»: плитки з порівнянням із попереднім періодом (`tiles.*`, `tiles.*Prev`); `tat` — етапи (медіана/P90/норма), за відділеннями, тренд CITO у нормі 45 хв; `load` — теплова карта день тижня × година, тестів на добу за аналізаторами; `rejections` — брак проб за відділеннями й причинами, повтори за показниками; `autoVerification` — частка, тренд, причини ручної верифікації; `critical` — час від виявлення до підтвердження повідомлення (медіана, P90, ≤30 хв, гістограма); `orders` — за відділеннями, замовниками, джерелами; `qc` — відбраковки й блокування за тижнями та аналізаторами; `filters` — доступні відділення й замовники. Замовник: `ReferrerOrganizationName` → платник типу CLINIC → «Власні відділення» (`customer=own`). |
+| GET | `stock/consumption-variance?from&to` | `AnalyticsEconomicsView` | Факт проти норми за позиціями складу: `rows[]` (normativeQty, actualQty, deltaValue, deltaPct), `normativeValue`, `actualValue`, `unaccountedLoss` (невраховані втрати, грн), `lossPct`. |
+| GET | `stock/cost-report` | (без змін) | Додано `controlPerRun`, `calibratorPerRun`, `normativeValue`, `actualValue`, `varianceValue`, `variancePct` у рядках і `normativeValue`, `actualValue`, `unaccountedLoss` у підсумку. Норма з позицією категорії CONTROL — на постановку ВКЯ, CALIBRATOR — на калібрування. Собівартість = (реагенти + ресурси) × (1 + частка повторів) + (ВКЯ × (реагенти + контроль) + калібрування × (реагенти + калібратор)) / пацієнтські тести. |
+| GET | `microbiology/antibiogram?from&to&ward&specimen&firstIsolate=true&minN=30` | `MicrobiologyAntibiogramView` | Кумулятивна антибіотикограма: перший ізолят виду від пацієнта за період (CLSI M39), клінічно значущі ізоляти, категорії S/I/R; `cells[]` (organismCode, antibioticCode, n, s, i, r, sPct, iPct, rPct, lowN), `organisms`, `antibiotics`, `phenotypes`, `filters.wards/specimens`. Період за замовчуванням — останній рік. |
+| GET | `microbiology/antibiogram/isolates?…&organismCode&antibioticCode` | `MicrobiologyAntibiogramView` | Ізоляти клітинки. |
+| GET | `microbiology/antibiogram/report?…&format=pdf\|xlsx\|json` | `MicrobiologyAntibiogramView` | Річний звіт «Антибіотикограма закладу». |
+| GET | `microbiology/epi-signals?status&from&to` | `EpiSignalsView` | Сигнали (`items`, `counts` за статусами, `timeline` — резистентні ізоляти за відділеннями й тижнями). |
+| GET | `microbiology/epi-signals/{id}/isolates` | `EpiSignalsView` | Ізоляти сигналу. |
+| POST | `microbiology/epi-signals/{id}/status` `{status, note}` | `EpiSignalsManage` | NEW → REVIEWED → CLOSED; закриття потребує висновку (400), закритий сигнал не відкривається (409 `EPI_SIGNAL_CLOSED`). |
+| POST | `microbiology/epi-signals/scan` | `EpiSignalsManage` | Повторна перевірка за 90 днів → `{created, updated, notifications}`. |
+| GET/PUT | `microbiology/epi-rules` | `EpiSignalsView` / `EpiSignalsManage` | Правила за фенотипами MRSA, ESBL, CRE, VRE, CR_NF: `minIsolates` (2–50, типово 3), `windowDays` (1–90, типово 14), `isActive`. |
+
+**Правило сигналу.** Не менше N пацієнтів з ізолятом одного виду й фенотипу в одному відділенні за K днів (від пацієнта — перший ізолят; вікна не перекриваються). Перевірка запускається після кожного внесення чутливості, що дає фенотип резистентності. Кластер, усі ізоляти якого вже є в сигналі того ж ключа, не створює дубль; перетин із відкритим сигналом доповнює його. Новий сигнал — сповіщення (`EPI_SIGNAL`) співробітникам з ролями EPIDEMIOLOGIST, BACTERIOLOGIST, QUALITY_MANAGER, а за їх відсутності — керівникам лабораторії; запис аудиту `EPI_SIGNAL`.
+
+**Таблиці (міграція `0043_fx_bi_epi_signals`):** `lab_epi_signal_rule` (phenotype unique у межах організації, min_isolates, window_days, is_active), `lab_epi_signal` (phenotype, organism_code, organism_name, ward, window_start, window_end, isolate_count, min_isolates, window_days, isolate_ids, status, detected_at, reviewed_at/by_id, closed_at/by_id, note, notified_count); RLS за `tenant_id`.
+
+**Демо-історія** (`Lab:DemoExtended=true`, маркер `demo.analytics`): 90 діб замовлень відділень і районних лікарень, ВКЯ й калібрування, ~600 ізолятів з антибіотикограмами (кластери CRE у ВАІТ і MRSA у хірургії), норми витрат на 30 показників і списання з перевитратою 3–8 %.

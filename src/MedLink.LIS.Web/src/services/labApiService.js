@@ -771,6 +771,17 @@ const labApi = {
   stockCostNorms: testCode => data(http.get('/stock/cost-norms', { params: clean({ testCode }) })),
   stockSaveCostNorms: (testCode, norms) => data(http.put(`/stock/cost-norms/${testCode}`, norms)),
   stockCostReport: params => data(http.get('/stock/cost-report', { params: clean(params) })),
+  stockConsumptionVariance: params => data(http.get('/stock/consumption-variance', { params: clean(params) })),
+  labKpi: params => data(http.get('/analytics/kpi', { params: clean(params) })),
+  antibiogram: params => data(http.get('/microbiology/antibiogram', { params: clean(params) })),
+  antibiogramIsolates: params => data(http.get('/microbiology/antibiogram/isolates', { params: clean(params) })),
+  antibiogramReportUrl: params => absoluteUrl('/microbiology/antibiogram/report?' + new URLSearchParams(clean(params)).toString()),
+  epiSignals: params => data(http.get('/microbiology/epi-signals', { params: clean(params) })),
+  epiSignalIsolates: id => data(http.get(`/microbiology/epi-signals/${id}/isolates`)),
+  epiSignalStatus: (id, body) => data(http.post(`/microbiology/epi-signals/${id}/status`, body)),
+  epiScan: () => data(http.post('/microbiology/epi-signals/scan', {})),
+  epiRules: () => data(http.get('/microbiology/epi-rules')),
+  saveEpiRules: rules => data(http.put('/microbiology/epi-rules', rules)),
 
   // ---------- Мікробіологія — розширення (FR-MIC-009…013, FR-TND-019) ----------
   cultureInfection: (id, body) => data(http.put(`/microbiology/cultures/${id}/infection`, body)),

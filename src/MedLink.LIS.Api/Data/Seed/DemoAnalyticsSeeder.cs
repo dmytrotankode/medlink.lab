@@ -25,7 +25,9 @@ public sealed class DemoAnalyticsSeeder
     private readonly Random _rnd = new(20261201);
     private int _seq;
 
-    public DemoAnalyticsSeeder(LisDbContext db, ILogger<DemoAnalyticsSeeder> log) { _db = db; _log = log; }
+    private readonly ICurrentEmployee _current;
+
+    public DemoAnalyticsSeeder(LisDbContext db, ICurrentEmployee current, ILogger<DemoAnalyticsSeeder> log) { _db = db; _current = current; _log = log; }
 
     private static readonly (string Name, int Weight, double Cito, double Reject)[] Wards =
     {
@@ -92,7 +94,9 @@ public sealed class DemoAnalyticsSeeder
     public async Task SeedAsync()
     {
         if (await _db.SeedMarkers.AnyAsync(m => m.Code == SeedService.MarkerCode(Marker))) return;
-        if (!await _db.Employees.AnyAsync(e => e.Id == DemoDataSeeder.Admin)) return;
+        var admin = await _db.Employees.FirstOrDefaultAsync(e => e.Id == DemoDataSeeder.Admin);
+        if (admin == null) return;
+        _current.Set(admin, admin.Id, "seed");
         await using var tx = await _db.BeginNestedAsync();
         var detect = _db.ChangeTracker.AutoDetectChangesEnabled;
         try
@@ -105,7 +109,7 @@ public sealed class DemoAnalyticsSeeder
             await SeedMicrobiologyAsync(patients);
             await SeedStockAsync();
             _db.ChangeTracker.AutoDetectChangesEnabled = detect;
-            await new EpiSignalService(_db, new SeedEmployee()).ScanAsync();
+            await new EpiSignalService(_db, _current).ScanAsync();
             _db.SeedMarkers.Add(new LabSeedMarker { Code = SeedService.MarkerCode(Marker), Note = "Демо-історія BI-аналітики за 90 діб", AppliedOn = DateTime.UtcNow });
             await _db.SaveChangesAsync();
             await tx.CommitAsync();
@@ -118,15 +122,6 @@ public sealed class DemoAnalyticsSeeder
             _log.LogError(ex, "Демо-історію BI не створено");
         }
         finally { _db.ChangeTracker.AutoDetectChangesEnabled = detect; }
-    }
-
-    private sealed class SeedEmployee : ICurrentEmployee
-    {
-        public string? EmployeeId => DemoDataSeeder.Admin;
-        public bool IsResolved => true;
-        public IReadOnlyCollection<string> LabRoles => Array.Empty<string>();
-        public void Set(Data.Entities.OrgEmployee? employee, string? id, string? source) { }
-        public OrgEmployee? Employee => null;
     }
 
     private async Task<List<string>> SeedPatientsAsync(int count)
