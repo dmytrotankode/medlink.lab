@@ -69,7 +69,34 @@
           </q-card-actions>
         </q-card>
       </q-dialog>
-      <div v-if="b.payments.length" class="text-caption text-grey-7 q-mt-xs">{{ $tr('Оплати:') }} <span v-for="p in b.payments" :key="p.id" class="q-mr-sm">{{ p.receiptNumber }} — {{ p.amount | money }} ({{ p.method }})</span></div>
+      <q-dialog v-model="payOpen">
+        <q-card style="min-width: 440px; max-width: 96vw" data-testid="payDialog">
+          <q-card-section class="text-h6">{{ pf.refund ? $tr('Повернення коштів') : $tr('Прийняти оплату') }}</q-card-section>
+          <q-card-section class="q-gutter-sm">
+            <q-select v-if="registerOptions.length" v-model="pf.registerId" :options="registerOptions" emit-value map-options outlined dense :label="$tr('Каса')" data-testid="payRegister" />
+            <q-btn-toggle v-model="pf.method" spread no-caps unelevated toggle-color="primary" color="white" text-color="grey-8" :options="pf.refund ? refundMethodOptions : methodOptions" data-testid="payMethod" />
+            <q-input v-model="pf.amount" outlined dense :suffix="$tr('грн')" :label="pf.refund ? $tr('Сума повернення') : $tr('Сума оплати')" data-testid="payAmount" />
+            <template v-if="pf.method === 'CASH' && !pf.refund">
+              <q-input v-model="pf.cashReceived" outlined dense :suffix="$tr('грн')" :label="$tr('Отримано від пацієнта')" data-testid="payCashReceived" />
+              <div v-if="change > 0" class="text-subtitle2" data-testid="payChange">{{ $tr('Решта: {0}', [_f('money')(change)]) }}</div>
+            </template>
+            <div v-if="pf.method === 'CARD' && pf.registerId && terminal.configured" class="text-grey-8" data-testid="payViaTerminal">{{ $tr('Оплата пройде через термінал {0}', [terminal.caption || '']) }}</div>
+            <template v-if="pf.method === 'CARD' && pf.registerId && !terminal.configured">
+              <q-input v-model="pf.terminalAuthCode" outlined dense maxlength="16" :label="$tr('Код авторизації з чека термінала *')" data-testid="payAuthCode" />
+              <div class="row q-col-gutter-sm">
+                <div class="col-6"><q-input v-model="pf.terminalRrn" outlined dense maxlength="32" :label="$tr('RRN')" /></div>
+                <div class="col-6"><q-input v-model="pf.cardMask" outlined dense maxlength="24" :label="$tr('Картка (маска)')" placeholder="4441 **** **** 1234" /></div>
+              </div>
+            </template>
+            <div v-if="pf.error" class="text-negative" data-testid="payError">{{ pf.error }}</div>
+          </q-card-section>
+          <q-card-actions align="right">
+            <q-btn flat :label="$tr('Скасувати')" v-close-popup />
+            <q-btn unelevated :color="pf.refund ? 'deep-orange-6' : 'positive'" :label="pf.refund ? $tr('Повернути') : $tr('Прийняти')" :loading="pf.saving" data-testid="paySubmit" @click="submitPay" />
+          </q-card-actions>
+        </q-card>
+      </q-dialog>
+      <div v-if="b.payments.length" class="text-caption text-grey-7 q-mt-xs">{{ $tr('Оплати:') }} <span v-for="p in b.payments" :key="p.id" class="q-mr-sm">{{ p.receiptNumber }} — {{ p.amount | money }} ({{ methodLabel(p.method) }}<span v-if="p.cardMask"> {{ p.cardMask }}</span><span v-if="p.terminalAuthCode"> · {{ $tr('код {0}', [p.terminalAuthCode]) }}</span>)</span></div>
     </div>
   </div>
 </template>
@@ -81,7 +108,14 @@ import { getOperationAccessLevel } from '../../services/securityService';
 export default {
   name: 'OrderBilling',
   props: { orderId: { type: String, required: true } },
-  data () { return { b: null, payers: [], discountOpen: false, dMode: 'LIST', dDiscounts: [], dDiscount: null, dDocument: '', dPromo: '', dPercent: null, dAmount: null, dReason: '', dError: '', dSaving: false }; },
+  data () {
+    return {
+      b: null, payers: [], discountOpen: false, dMode: 'LIST', dDiscounts: [], dDiscount: null, dDocument: '', dPromo: '', dPercent: null, dAmount: null, dReason: '', dError: '', dSaving: false,
+      payOpen: false, registers: [], pf: {}, terminal: { configured: false },
+      methodOptions: [{ label: _tr('Готівка'), value: 'CASH' }, { label: _tr('Картка'), value: 'CARD' }, { label: _tr('Переказ'), value: 'TRANSFER' }],
+      refundMethodOptions: [{ label: _tr('Готівкою'), value: 'CASH' }, { label: _tr('На картку'), value: 'CARD' }]
+    };
+  },
   computed: {
     rights () { return this.$store.state.context.rights; },
     canTakePayment () { return getOperationAccessLevel(this.rights, 'PaymentAdd') > 0; },
@@ -96,7 +130,15 @@ export default {
       return o;
     },
     discountOptions () { return this.dDiscounts.filter(d => d.kind !== 'PROMOCODE' && d.validNow).map(d => ({ label: `${d.name} · ${d.percent}%`, value: d.id })); },
-    selectedDiscount () { return this.dDiscounts.find(d => d.id === this.dDiscount) || null; }
+    selectedDiscount () { return this.dDiscounts.find(d => d.id === this.dDiscount) || null; },
+    registerOptions () {
+      const open = this.registers.filter(r => r.isActive && r.openShift).map(r => ({ label: `${r.name} · ${r.openShift.number}`, value: r.id }));
+      return open.length ? open.concat([{ label: _tr('Без каси'), value: null }]) : [];
+    },
+    change () {
+      const got = this.num(this.pf.cashReceived); const amount = this.num(this.pf.amount);
+      return got > 0 && amount > 0 && got > amount ? Math.round((got - amount) * 100) / 100 : 0;
+    }
   },
   watch: { orderId: { immediate: true, handler () { this.load(); } } },
   methods: {
@@ -104,16 +146,38 @@ export default {
     async run (fn, msg) {
       try { this.b = await fn(); if (msg) this.$q.notify({ type: 'positive', message: msg }); this.$emit('changed'); } catch (e) { this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Помилка') }); }
     },
-    pay () {
-      this.$q.dialog({ title: _tr('Спосіб оплати'), options: { type: 'radio', model: 'CASH', items: [{ label: _tr('Готівка'), value: 'CASH' }, { label: _tr('Картка'), value: 'CARD' }, { label: _tr('Переказ'), value: 'TRANSFER' }] }, cancel: true })
-        .onOk(method => {
-          this.$q.dialog({ title: _tr('Сума оплати, грн'), message: _tr('До сплати: {0}', [this.b.due]), prompt: { model: String(this.b.due), type: 'text' }, cancel: true })
-            .onOk(v => this.run(() => this.$api.addPayment(this.orderId, { amount: Number(String(v).replace(',', '.')), method }), _tr('Оплату прийнято')));
-        });
+    num (v) { const n = Number(String(v === null || v === undefined ? '' : v).replace(',', '.').replace(/\s/g, '')); return isFinite(n) ? n : 0; },
+    methodLabel (m) { return ({ CASH: _tr('готівка'), CARD: _tr('картка'), TRANSFER: _tr('переказ'), REFUND: _tr('повернення') })[m] || m; },
+    async loadRegisters () {
+      try { this.registers = await this.$api.cashRegisters(false) || []; } catch (e) { this.registers = []; }
+      try { this.terminal = await this.$api.cashPaymentTerminal() || { configured: false }; } catch (e) { this.terminal = { configured: false }; }
     },
-    refund () {
-      this.$q.dialog({ title: _tr('Повернення коштів'), message: _tr('До повернення: {0} грн', [this.b.refundDue]), prompt: { model: String(this.b.refundDue), type: 'text' }, cancel: true })
-        .onOk(v => this.run(() => this.$api.addPayment(this.orderId, { amount: Number(String(v).replace(',', '.')), method: 'REFUND' }), _tr('Повернення проведено')));
+    async openPay (refund) {
+      await this.loadRegisters();
+      const first = this.registerOptions.length ? this.registerOptions[0].value : null;
+      this.pf = { refund, registerId: first, method: 'CASH', amount: String(refund ? this.b.refundDue : this.b.due), cashReceived: '', terminalAuthCode: '', terminalRrn: '', cardMask: '', error: '', saving: false };
+      this.payOpen = true;
+    },
+    pay () { this.openPay(false); },
+    refund () { this.openPay(true); },
+    async submitPay () {
+      const f = this.pf;
+      const amount = this.num(f.amount);
+      if (!(amount > 0)) { f.error = _tr('Вкажіть суму'); return; }
+      const card = f.method === 'CARD' && !!f.registerId;
+      if (card && !this.terminal.configured && !(f.terminalAuthCode || '').trim()) { f.error = _tr('Вкажіть код авторизації з чека термінала'); return; }
+      const body = {
+        amount, method: f.refund ? 'REFUND' : f.method, refundMethod: f.refund ? f.method : null, registerId: f.registerId || null,
+        cashReceived: !f.refund && f.method === 'CASH' && this.num(f.cashReceived) > 0 ? this.num(f.cashReceived) : null,
+        terminalAuthCode: card && (f.terminalAuthCode || '').trim() ? f.terminalAuthCode.trim() : null, terminalRrn: card ? (f.terminalRrn || null) : null, cardMask: card ? (f.cardMask || null) : null
+      };
+      f.error = ''; f.saving = true;
+      try {
+        this.b = await this.$api.addPayment(this.orderId, body);
+        this.payOpen = false;
+        this.$q.notify({ type: 'positive', message: f.refund ? _tr('Повернення проведено') : _tr('Оплату прийнято') });
+        this.$emit('changed');
+      } catch (e) { f.error = e.userMessage || _tr('Не вдалося провести оплату'); } finally { f.saving = false; }
     },
     async openDiscount () {
       this.dError = ''; this.dMode = 'LIST'; this.dDiscount = null; this.dDocument = ''; this.dPromo = ''; this.dPercent = null; this.dAmount = null; this.dReason = '';

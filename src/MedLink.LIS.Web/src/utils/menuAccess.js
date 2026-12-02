@@ -27,6 +27,7 @@ export const ROUTE_MODULES = {
 export const ROUTE_OPERATIONS = {
   'lab-orders': 'OrdersRead',
   'lab-order-card': 'OrdersRead',
+  'lab-patients': ['PatientCreate', 'PatientUpdate', 'PatientDuplicatesRead'],
   'lab-workstation': 'ResultsRead',
   'lab-validation': 'ResultsRead',
   'lab-calibration': 'CalibrationsRead',

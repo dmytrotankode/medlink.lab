@@ -56,6 +56,11 @@ public sealed class InterventionsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.InterventionMapEdit))]
     public async Task<IActionResult> RejectProposal(string id, [FromBody] ReasonBody? body) => Ok(await _svc.RejectProposalAsync(id, body?.Reason));
 
+    /// <summary>Автозіставлення послуг е-направлення (каталог MedLink) з профілями ЛІС; наявні співставлення не змінюються.</summary>
+    [HttpPost("intervention-map/auto")]
+    [OperationRight(nameof(ApplicationOperations.InterventionMapEdit))]
+    public async Task<IActionResult> AutoMap() => Ok(await _svc.AutoMapAsync());
+
     [HttpGet("intervention-map/{id}")]
     [OperationRight(nameof(ApplicationOperations.MisCatalogRead))]
     public async Task<IActionResult> Map(string id) => Ok(await _svc.MapAsync(id));

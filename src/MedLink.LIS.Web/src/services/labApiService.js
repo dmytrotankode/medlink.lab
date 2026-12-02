@@ -80,6 +80,11 @@ const labApi = {
   updatePatient: (id, body) => data(http.put(`/patients/${id}`, body)),
   deletePatient: id => data(http.delete(`/patients/${id}`)),
   patientHistory: id => data(http.get(`/patients/${id}/history`)),
+  patientsPage: params => data(http.get('/patients', { params: clean(params) })),
+  patientDuplicates: params => data(http.get('/patients/duplicates', { params: clean(params) })),
+  patientDuplicatesOf: id => data(http.get(`/patients/${id}/duplicates`)),
+  patientConsents: id => data(http.get(`/patients/${id}/consents`)),
+  setPatientConsent: (id, body) => data(http.put(`/patients/${id}/consents`, body)),
   patientTrend: (id, testCode) => data(http.get(`/patients/${id}/trend/${encodeURIComponent(testCode)}`)),
 
   // ---------- 2.5 Замовлення ----------
@@ -424,6 +429,8 @@ const labApi = {
   cashShifts: params => data(http.get('/cash/shifts', { params: clean(params) })),
   closeCashShift: (id, body) => data(http.post(`/cash/shifts/${id}/close`, body)),
   cashZReport: id => data(http.get(`/cash/shifts/${id}/z-report`)),
+  cashPaymentTerminal: () => data(http.get('/cash/payment-terminal')),
+  cashShiftReport: id => data(http.get(`/cash/shifts/${id}/report`)),
   fiscalReceipts: params => data(http.get('/cash/fiscal-receipts', { params: clean(params) })),
   confirmFiscalReceipt: (id, fiscalNumber) => data(http.post(`/cash/fiscal-receipts/${id}/confirm`, { fiscalNumber })),
   failFiscalReceipt: (id, reason) => data(http.post(`/cash/fiscal-receipts/${id}/fail`, { reason })),

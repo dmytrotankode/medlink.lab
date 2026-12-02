@@ -239,8 +239,13 @@ builder.Services.AddScoped<FinanceCashService>();
 builder.Services.AddScoped<FinanceReportService>();
 builder.Services.AddScoped<PerformerSettlementService>();
 builder.Services.AddScoped<PartnerSettlementService>(); // акти референс-лабораторій і зведені розрахунки з партнерами (FR-GAP-062), пакет 3.7
-builder.Services.AddSingleton<IFiscalAdapter, ManualFiscalAdapter>();
-builder.Services.AddSingleton<IFiscalAdapterRegistry, FiscalAdapterRegistry>();
+// Каса: точки розширення для зовнішніх систем (Services/Cash). Реалізації провайдерів (Services/Cash/External/*) реєструються як
+// IPaymentTerminal (Lab:Cash:Pos) і IFiscalRegistrar (Lab:Cash:Fiscal); без них — ручне підтвердження картки й ручна фіскалізація.
+builder.Services.Configure<MedLink.LIS.Api.Services.Cash.CashPosOptions>(builder.Configuration.GetSection(MedLink.LIS.Api.Services.Cash.CashPosOptions.Section));
+builder.Services.Configure<MedLink.LIS.Api.Services.Cash.CashFiscalOptions>(builder.Configuration.GetSection(MedLink.LIS.Api.Services.Cash.CashFiscalOptions.Section));
+builder.Services.AddSingleton<MedLink.LIS.Api.Services.Cash.IFiscalRegistrar, MedLink.LIS.Api.Services.Cash.ManualFiscalRegistrar>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Cash.IFiscalRegistrarRegistry, MedLink.LIS.Api.Services.Cash.FiscalRegistrarRegistry>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Cash.IPaymentTerminalResolver, MedLink.LIS.Api.Services.Cash.PaymentTerminalResolver>();
 MedLink.LIS.Api.Services.Integrations.ExternalIntegrationsServiceCollectionExtensions.AddExternalIntegrations(builder.Services); // еквайр і POS, ПРРО, страхові, бухгалтерія (Lab:Integrations)
 builder.Services.AddScoped<SampleProcessingService>();
 builder.Services.AddScoped<OrderMatrixService>();
@@ -259,6 +264,7 @@ MedLink.LIS.Api.Services.Fhir.FhirRegistration.AddFhirIntegrations(builder.Servi
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDemoSeeder>();
+builder.Services.AddScoped<DemoCashQueueSeeder>();
 builder.Services.AddScoped<MisCatalogSeeder>();
 builder.Services.AddScoped<BiochemCatalogSeeder>();
 builder.Services.AddScoped<PathologyDemoSeeder>();

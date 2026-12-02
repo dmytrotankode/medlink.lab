@@ -37,6 +37,7 @@ public static class TenantSeeder
                 await sp.GetRequiredService<BiochemCatalogSeeder>().SeedAsync();
                 await seed.SeedQcTeaAsync();
                 await sp.GetRequiredService<MisCatalogService>().RecomputeReadinessAsync();
+                await sp.GetRequiredService<MisCatalogService>().AutoMapOnceAsync();
                 await UnitCatalog.LinkAllAsync(db);
             });
             demoTenant = seed.DemoTenant;
@@ -52,6 +53,12 @@ public static class TenantSeeder
             {
                 try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync()); }
                 catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних"); }
+            }
+            using (var scope = services.CreateScope())
+            {
+                // каса (зміни, оплати, повернення), довідник знижок, електронна черга на сьогодні
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoCashQueueSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних каси й черги"); }
             }
             using (var scope = services.CreateScope())
             {

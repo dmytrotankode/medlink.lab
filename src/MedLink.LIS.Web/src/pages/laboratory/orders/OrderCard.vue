@@ -45,6 +45,7 @@
       <q-btn-dropdown data-guide-id="order-card-more" outline dense color="grey-8" icon="more_horiz" :disable="!order">
         <q-list dense>
           <q-item clickable v-close-popup @click="$openApiFile($api.orderBarcodesPdfUrl(order.id))"><q-item-section avatar><q-icon name="qr_code" /></q-item-section><q-item-section>{{ $tr('Аркуш штрихкодів (PDF A4)') }}</q-item-section></q-item>
+          <q-item clickable v-close-popup data-testid="orderReferralSheet" @click="printSheet"><q-item-section avatar><q-icon name="qr_code_2" /></q-item-section><q-item-section>{{ $tr('Лист направлення зі штрихкодами') }}</q-item-section></q-item>
           <q-item clickable v-close-popup @click="editOpen = true" data-testid="orderEdit"><q-item-section avatar><q-icon name="edit" /></q-item-section><q-item-section>{{ $tr('Редагувати замовлення') }}</q-item-section></q-item>
           <q-item v-if="canReroute && movableTests.length" clickable v-close-popup @click="openAnalyzerReroute(null)" data-testid="orderReroute"><q-item-section avatar><q-icon name="alt_route" color="purple-6" /></q-item-section><q-item-section>{{ $tr('Перенаправити на інший прилад') }}</q-item-section></q-item>
           <q-item v-if="canReadResults" clickable v-close-popup @click="goWorkstation"><q-item-section avatar><q-icon name="fas fa-microscope" /></q-item-section><q-item-section>{{ $tr('Відкрити на робочому столі') }}</q-item-section></q-item>
@@ -367,6 +368,7 @@ import InlineResultInput from '../../../components/results/InlineResultInput.vue
 import EditOrderDialog from './EditOrderDialog.vue';
 import labelPrintMixin from '../../../mixins/labelPrintMixin';
 import reasonsMixin from '../../../mixins/reasonsMixin';
+import { printReferralSheet } from '../../../services/printAgentService';
 import { resolveActions, askReason } from '../../../utils/orderActions';
 import { getOperationAccessLevel } from '../../../services/securityService';
 import { allows, enterBlockReason, ENTER_OPERATION, EDIT_OPERATION } from '../../../utils/resultRules';
@@ -727,6 +729,12 @@ export default {
         this.notifyOk(_tr('Замовлення видалено'));
         this.$router.push({ name: 'lab-orders' });
       } catch (e) { this.notifyError(e); } finally { this.acting = false; }
+    },
+    async printSheet () {
+      try {
+        const sheet = await this.$api.referralSheet(this.order.id);
+        if (!printReferralSheet(sheet)) this.$q.notify({ type: 'warning', message: _tr('Дозвольте спливаючі вікна для друку') });
+      } catch (e) { this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Не вдалося сформувати лист направлення') }); }
     },
     goWorkstation () { this.$router.push({ name: 'lab-workstation', query: { orderId: this.order.id, orderNumber: this.order.orderNumber } }); },
     // ---- введення результатів у рядку вкладки «Показники»
