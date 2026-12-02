@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from '
 import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const skipDirs = new Set(['obj', 'bin', 'node_modules', '.git']);
+export const skipDirs = new Set(['obj', 'bin', 'node_modules', '.git', 'dist']); // dist — локальна збірка фронтенду (не в git)
 export const cyrillic = /[А-Яа-яІіЇїЄєҐґ]/;
 
 export function compileExemption (pattern) {

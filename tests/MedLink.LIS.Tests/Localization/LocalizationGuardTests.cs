@@ -67,7 +67,7 @@ public class LocalizationGuardTests
         foreach (var path in Directory.EnumerateFiles(src, "*" + extension, SearchOption.AllDirectories))
         {
             var rel = Path.GetRelativePath(Root(), path).Replace('\\', '/');
-            if (rel.Contains("/obj/", StringComparison.Ordinal) || rel.Contains("/bin/", StringComparison.Ordinal) || rel.Contains("/node_modules/", StringComparison.Ordinal)) continue;
+            if (rel.Contains("/obj/", StringComparison.Ordinal) || rel.Contains("/bin/", StringComparison.Ordinal) || rel.Contains("/node_modules/", StringComparison.Ordinal) || rel.Contains("/dist/", StringComparison.Ordinal)) continue; // dist — локальна збірка фронтенду, не в git
             if (IsExempt(rel)) continue;
             yield return rel;
         }
@@ -238,7 +238,7 @@ public class LocalizationGuardTests
         var root = Root();
         var all = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .Where(rel => !rel.Contains("/obj/", StringComparison.Ordinal) && !rel.Contains("/bin/", StringComparison.Ordinal) && !rel.Contains("/node_modules/", StringComparison.Ordinal))
+            .Where(rel => !rel.Contains("/obj/", StringComparison.Ordinal) && !rel.Contains("/bin/", StringComparison.Ordinal) && !rel.Contains("/node_modules/", StringComparison.Ordinal) && !rel.Contains("/dist/", StringComparison.Ordinal))
             .Concat(Directory.EnumerateFiles(Path.Combine(root, "db"), "*.*", SearchOption.AllDirectories)
                 .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')))
             .ToList();
