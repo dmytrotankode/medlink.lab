@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MedLink.LIS.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class _0043_fx_bi_epi_signals : Migration
+    public partial class _0049_fx_bi_epi_signals : Migration
     {
         private static readonly string[] TenantTables = { "lab_epi_signal", "lab_epi_signal_rule" };
 

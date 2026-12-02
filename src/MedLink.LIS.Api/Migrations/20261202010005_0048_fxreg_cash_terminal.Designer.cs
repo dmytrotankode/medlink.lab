@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MedLink.LIS.Api.Migrations
 {
     [DbContext(typeof(LisDbContext))]
-    [Migration("20261201210534_0043_fxreg_cash_terminal")]
-    partial class _0043_fxreg_cash_terminal
+    [Migration("20261202010005_0048_fxreg_cash_terminal")]
+    partial class _0048_fxreg_cash_terminal
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MedLink.LIS.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class _0043_ext_integration_exchange : Migration
+    public partial class _0044_ext_integration_exchange : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

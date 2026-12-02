@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MedLink.LIS.Api.Migrations
 {
     [DbContext(typeof(LisDbContext))]
-    [Migration("20261201215739_0043_fhir_integrations")]
-    partial class _0043_fhir_integrations
+    [Migration("20261202010001_0044_ext_integration_exchange")]
+    partial class _0044_ext_integration_exchange
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -9646,394 +9646,6 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_eucast_breakpoint");
                 });
 
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabFhirClient", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("id");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<string>("CreatedById")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by_id");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_active");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("name");
-
-                    b.Property<string>("PayerId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("payer_id");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
-
-                    b.Property<string>("Scope")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)")
-                        .HasColumnName("scope");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_lab_fhir_client");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("ix_lab_fhir_client_tenant_id");
-
-                    b.ToTable("lab_fhir_client");
-                });
-
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabFhirNotification", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("id");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer")
-                        .HasColumnName("attempts");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
-                    b.Property<DateTime?>("DeliveredAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("delivered_at");
-
-                    b.Property<string>("EventKey")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("event_key");
-
-                    b.Property<int?>("HttpStatus")
-                        .HasColumnType("integer")
-                        .HasColumnName("http_status");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("last_error");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<DateTime?>("NextAttemptAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("next_attempt_at");
-
-                    b.Property<string>("OrderId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("order_id");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
-
-                    b.Property<string>("ReportStatus")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("report_status");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("status");
-
-                    b.Property<string>("SubscriptionId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("subscription_id");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_lab_fhir_notification");
-
-                    b.HasIndex("TenantId", "Status", "NextAttemptAt")
-                        .HasDatabaseName("ix_lab_fhir_notification_tenant_id_status_next_attempt_at");
-
-                    b.HasIndex(new[] { "TenantId", "SubscriptionId", "OrderId", "EventKey" }, "ux_lab_fhir_notification_event")
-                        .IsUnique()
-                        .HasDatabaseName("ix_lab_fhir_notification_tenant_id_subscription_id_order_id_event_key");
-
-                    b.ToTable("lab_fhir_notification");
-                });
-
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabFhirServiceRequest", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("id");
-
-                    b.Property<string>("ClientId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("client_id");
-
-                    b.Property<string>("Codes")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("codes");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
-                    b.Property<string>("IdentifierSystem")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("identifier_system");
-
-                    b.Property<string>("IdentifierValue")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("identifier_value");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<string>("OrderId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("order_id");
-
-                    b.Property<string>("OrderTestIds")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("order_test_ids");
-
-                    b.Property<string>("PatientId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("patient_id");
-
-                    b.Property<string>("Priority")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("priority");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
-
-                    b.Property<string>("Requisition")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("requisition");
-
-                    b.Property<DateTime?>("RevokedAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("revoked_at");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("status");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_lab_fhir_service_request");
-
-                    b.HasIndex("OrderId")
-                        .HasDatabaseName("ix_lab_fhir_service_request_order_id");
-
-                    b.HasIndex("TenantId", "OrderId")
-                        .HasDatabaseName("ix_lab_fhir_service_request_tenant_id_order_id");
-
-                    b.HasIndex(new[] { "TenantId", "ClientId", "IdentifierSystem", "IdentifierValue" }, "ux_lab_fhir_service_request_identifier")
-                        .IsUnique()
-                        .HasDatabaseName("ix_lab_fhir_service_request_tenant_id_client_id_identifier_system_identifier_value");
-
-                    b.ToTable("lab_fhir_service_request");
-                });
-
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabFhirSubscription", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("id");
-
-                    b.Property<string>("ClientId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("client_id");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
-                    b.Property<string>("Criteria")
-                        .IsRequired()
-                        .HasMaxLength(1024)
-                        .HasColumnType("character varying(1024)")
-                        .HasColumnName("criteria");
-
-                    b.Property<DateTime>("CursorAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("cursor_at");
-
-                    b.Property<int>("DeliveredCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("delivered_count");
-
-                    b.Property<DateTime?>("EndAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("end_at");
-
-                    b.Property<string>("Endpoint")
-                        .IsRequired()
-                        .HasMaxLength(1024)
-                        .HasColumnType("character varying(1024)")
-                        .HasColumnName("endpoint");
-
-                    b.Property<string>("Error")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("error");
-
-                    b.Property<string>("HeadersJson")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("headers_json");
-
-                    b.Property<DateTime?>("LastDeliveredAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("last_delivered_at");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<string>("Payload")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("payload");
-
-                    b.Property<string>("Reason")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("reason");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("status");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_lab_fhir_subscription");
-
-                    b.HasIndex("TenantId", "Status")
-                        .HasDatabaseName("ix_lab_fhir_subscription_tenant_id_status");
-
-                    b.ToTable("lab_fhir_subscription");
-                });
-
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabFinanceExport", b =>
                 {
                     b.Property<string>("Id")
@@ -10533,6 +10145,128 @@ namespace MedLink.LIS.Api.Migrations
                         .HasDatabaseName("ix_lab_ihc_reflex_rule_tenant_id");
 
                     b.ToTable("lab_ihc_reflex_rule");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabIntegrationExchange", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasColumnType("NUMERIC(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("external_id");
+
+                    b.Property<string>("ExternalRef")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("external_ref");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<DateTime?>("NextCheckAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("next_check_at");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("operation");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("RequestJson")
+                        .HasColumnType("text")
+                        .HasColumnName("request_json");
+
+                    b.Property<string>("ResponseJson")
+                        .HasColumnType("text")
+                        .HasColumnName("response_json");
+
+                    b.Property<string>("ResultCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("result_code");
+
+                    b.Property<string>("ResultText")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("result_text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("System")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("system");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_integration_exchange");
+
+                    b.HasIndex("TenantId", "ExternalId")
+                        .HasDatabaseName("ix_lab_integration_exchange_tenant_id_external_id");
+
+                    b.HasIndex("TenantId", "EntityType", "EntityId")
+                        .HasDatabaseName("ix_lab_integration_exchange_tenant_id_entity_type_entity_id");
+
+                    b.HasIndex("TenantId", "System", "Status")
+                        .HasDatabaseName("ix_lab_integration_exchange_tenant_id_system_status");
+
+                    b.ToTable("lab_integration_exchange");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabInterpretationTemplate", b =>
@@ -27752,203 +27486,6 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_user_preference");
                 });
 
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabWebhookDelivery", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("id");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer")
-                        .HasColumnName("attempts");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
-                    b.Property<DateTime?>("DeliveredAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("delivered_at");
-
-                    b.Property<string>("Event")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("event");
-
-                    b.Property<DateTime>("EventAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("event_at");
-
-                    b.Property<string>("EventId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("event_id");
-
-                    b.Property<int?>("HttpStatus")
-                        .HasColumnType("integer")
-                        .HasColumnName("http_status");
-
-                    b.Property<bool>("IsTest")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_test");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("last_error");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<DateTime?>("NextAttemptAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("next_attempt_at");
-
-                    b.Property<string>("OrderId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("order_id");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("status");
-
-                    b.Property<string>("SubscriptionId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("subscription_id");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_lab_webhook_delivery");
-
-                    b.HasIndex("TenantId", "Status", "NextAttemptAt")
-                        .HasDatabaseName("ix_lab_webhook_delivery_tenant_id_status_next_attempt_at");
-
-                    b.HasIndex("TenantId", "SubscriptionId", "EventId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_lab_webhook_delivery_tenant_id_subscription_id_event_id");
-
-                    b.ToTable("lab_webhook_delivery");
-                });
-
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabWebhookSubscription", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("id");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_on");
-
-                    b.Property<DateTime>("CursorAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("cursor_at");
-
-                    b.Property<string>("EventsJson")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("events_json");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_active");
-
-                    b.Property<DateTime?>("LastDeliveredAt")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("last_delivered_at");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("last_error");
-
-                    b.Property<string>("ModifiedBy")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("modified_by");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("modified_on");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("name");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("integer")
-                        .HasColumnName("record_state");
-
-                    b.Property<string>("Secret")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("secret");
-
-                    b.Property<string>("SecretHint")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)")
-                        .HasColumnName("secret_hint");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(1024)
-                        .HasColumnType("character varying(1024)")
-                        .HasColumnName("url");
-
-                    b.HasKey("Id")
-                        .HasName("pk_lab_webhook_subscription");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("ix_lab_webhook_subscription_tenant_id");
-
-                    b.ToTable("lab_webhook_subscription");
-                });
-
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabWorkCalendarDay", b =>
                 {
                     b.Property<string>("Id")
@@ -30486,18 +30023,6 @@ namespace MedLink.LIS.Api.Migrations
                     b.Navigation("Antibiotic");
 
                     b.Navigation("Organism");
-                });
-
-            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabFhirServiceRequest", b =>
-                {
-                    b.HasOne("MedLink.LIS.Api.Data.Entities.LabOrder", "Order")
-                        .WithMany()
-                        .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_lab_fhir_service_request_order_id");
-
-                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabFiscalReceipt", b =>

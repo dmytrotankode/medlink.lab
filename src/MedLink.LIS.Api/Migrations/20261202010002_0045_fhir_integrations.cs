@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MedLink.LIS.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class _0043_fhir_integrations : Migration
+    public partial class _0045_fhir_integrations : Migration
     {
         // таблиці FHIR-інтерфейсу й вебхуків подій ізольовані за організацією (RLS)
         private static readonly string[] TenantTables =

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MedLink.LIS.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class _0043_post_notify_critical_cito : Migration
+    public partial class _0047_post_notify_critical_cito : Migration
     {
         private static readonly string[] TenantTables = { "lab_cito_sla_rule", "lab_employee_messenger_link", "lab_notify_template", "lab_patient_messenger_link", "lab_portal_otp" };
 

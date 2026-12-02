@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MedLink.LIS.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class _0043_wsi_slide_viewer : Migration
+    public partial class _0046_wsi_slide_viewer : Migration
     {
         private static readonly string[] TenantTables = { "lab_path_slide_image", "lab_path_slide_annotation" };
 

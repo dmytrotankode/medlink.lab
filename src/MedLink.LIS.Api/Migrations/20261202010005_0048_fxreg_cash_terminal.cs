@@ -5,7 +5,7 @@
 namespace MedLink.LIS.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class _0043_fxreg_cash_terminal : Migration
+    public partial class _0048_fxreg_cash_terminal : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

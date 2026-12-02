@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MedLink.LIS.Api.Migrations
 {
     [DbContext(typeof(LisDbContext))]
-    [Migration("20261202003428_0043_post_notify_critical_cito")]
-    partial class _0043_post_notify_critical_cito
+    [Migration("20261202010004_0047_post_notify_critical_cito")]
+    partial class _0047_post_notify_critical_cito
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

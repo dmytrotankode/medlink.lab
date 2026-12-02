@@ -637,7 +637,7 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 | `PUT /cito/sla-rules` `[{kind, departmentId?, category?, minutes, isActive, note?}]` | Замінити довідник (400: невірний вид, хвилини поза межами, дубль); аудит `CITO_SLA_RULES` | налаштування лабораторії |
 | `GET /cito/sla-breaches?from&to` | Журнал прострочень: `{total, breached, withinPct, items:[{orderNumber, patientName, departmentName, slaMinutes, dueAt, releasedAt, lateMinutes, notifiedAt}]}` | читання замовлень |
 
-Міграція `0043_post_notify_critical_cito` (RLS на нових таблицях). Тести: `Services/PostAnalyticsDeliveryTests.cs` (SMTP-сервер у процесі тесту з PDF, TurboSMS/Telegram/Viber, підписи, OTP-контакти, CITO-норматив), `Api/NotificationDeliveryApiTests.cs`, `Api/PostAnalyticsApiTests.cs`.
+Міграція `0047_post_notify_critical_cito` (RLS на нових таблицях). Тести: `Services/PostAnalyticsDeliveryTests.cs` (SMTP-сервер у процесі тесту з PDF, TurboSMS/Telegram/Viber, підписи, OTP-контакти, CITO-норматив), `Api/NotificationDeliveryApiTests.cs`, `Api/PostAnalyticsApiTests.cs`.
 
 ## 9. Ліміти, версія коннектора, перенаправлення, мова бланка, архів бланків, реєстри (cl/limits)
 
@@ -1266,7 +1266,7 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 - Точки розширення (`Services/Cash/CashExtensionPoints.cs`, простір `MedLink.LIS.Api.Services.Cash`); HTTP-реалізації провайдерів — `Services/Cash/External/*`, реєстрація в DI як відповідний інтерфейс:
   - `IPaymentTerminal` (`Code`, `Caption`, `IsConfigured`, `InitiateAsync(PaymentTerminalRequest)`, `GetStatusAsync(transactionId)`, `RefundAsync(PaymentTerminalRefundRequest)`; статуси `APPROVED|DECLINED|PENDING|ERROR`). Обирається за `Lab:Cash:Pos:Provider` (`PaymentTerminalResolver`); поля `BaseUrl`, `MerchantId`, `TerminalId`, `ApiKey`, `Currency`, `TimeoutSeconds`, `StatusPollSeconds`, `MaxWaitSeconds`, `CallbackSecret`, `CallbackBaseUrl`, `Registers{кодКаси: terminalId}`. Реалізація `ACQUIRING` — POS-термінал платіжного провайдера (`PosTerminalClient`). Без провайдера — ручне підтвердження.
   - `IFiscalRegistrar` (`OpenShiftAsync`, `FiscalizeAsync` — продаж і повернення за `Kind`, `GetReceiptStatusAsync`, `CloseShiftAsync` — Z-звіт); обирається в картці каси (`adapterCode`), типовий `MANUAL`. Конфіг `Lab:Cash:Fiscal:*` (`Provider`, `BaseUrl`, `LicenseKey`, `CashierLogin`, `CashierPassword`, `CashierPinCode`, `TimeoutSeconds`, `PollAttempts`, `PollDelayMs`, `Registers{кодКаси: ключ ліцензії}`). Реалізація `CHECKBOX` — ПРРО за протоколом Checkbox (`PrroCheckboxClient`). Ідентифікатор зміни ПРРО — `lab_cash_shift.fiscal_shift_ref`, чека — `lab_fiscal_receipt.external_ref`.
-- Міграція `0043_fxreg_cash_terminal`: `lab_payment.terminal_auth_code/terminal_rrn/card_mask/cash_received`, `lab_fiscal_receipt.external_ref`, `lab_cash_shift.fiscal_shift_ref`.
+- Міграція `0048_fxreg_cash_terminal`: `lab_payment.terminal_auth_code/terminal_rrn/card_mask/cash_received`, `lab_fiscal_receipt.external_ref`, `lab_cash_shift.fiscal_shift_ref`.
 - `POST /intervention-map/auto` (`InterventionMapEdit`) — додає лабораторні послуги каталогу MedLink у словник інтервенцій і зіставляє неспівставлені з профілями (послуга каталогу профілю → код → назва) → `{addedInterventions, mapped, items, unmatched}`; виконується один раз під час ініціалізації організації.
 - Реєстр пацієнтів (UI `/patients`) використовує наявні `GET/POST/PUT /patients`, `/patients/{id}/history`, `/patients/duplicates`, `/patients/{id}/duplicates`, `/patients/{id}/consents`, `merge-preview`/`merge`.
 
@@ -1918,7 +1918,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 - **Архів.** Події з `record_state≠2` у журналі `GET mis-events` і лічильниках `mis-events/status` не показуються.
 - **Направлення з МІС** — `POST /mis/referrals` (розд. 9). MedLink викликає його від імені технічного користувача: окремий користувач identity, прив'язаний (`cmn_person.user_id`) до співробітника організації з профілем «Працівник реєстратури (eHealth вторинки)» або роллю `REGISTRAR`. Токен — звичайний токен identity цього користувача; профіль обирається один раз `POST /api/account/authenticate/`. Права перевіряються так само, як для людини (операція реєстрації направлень МІС), дії записуються в журнал аудиту від цього співробітника. Окремої схеми `client_credentials` без користувача ЛІС не приймає.
 
-## 20. Зовнішні сервіси та їх емулятор (потік FX-ext; 01.12.2026; міграція `0043_ext_integration_exchange`)
+## 20. Зовнішні сервіси та їх емулятор (потік FX-ext; 01.12.2026; міграція `0044_ext_integration_exchange`)
 
 ЛІС працює із зовнішніми сервісами справжніми HTTP-клієнтами за адресами й ключами з конфігурації. Гілок «мок/демо» в коді ЛІС немає: на стенді адреси вказують на емулятор `tools/MedLink.ExternalSandbox` (окремий процес, `127.0.0.1:5195`), для реального провайдера змінюється лише конфігурація. Коли сервіс не налаштовано, дія відповідає `409 INTEGRATION_NOT_CONFIGURED` («… не налаштовано. Зверніться до адміністратора.»), а екран кнопку не показує.
 
@@ -1973,7 +1973,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 Шлюз черги ЄСОЗ (`Sandbox:Gateway:ConnectionString`) обробляє `ehe_outbox` за розд. 19: захоплення, `WAITING_JOB` з `job_id`, `DONE`/`FAILED` (`VALIDATION`, `CONFLICT`, `AUTH`, `CONFIG`, `JOB_FAILED`) і `DEAD` після вичерпання спроб. Розгортання: `tools/deploy/external-sandbox/` (systemd-одиниця, `install-external-sandbox.sh`, приклади env).
 
-## 19. HL7 FHIR R4 і екран «Інтеграції» (потік FX-fhir, 01.12.2026; міграція `0043_fhir_integrations`)
+## 19. HL7 FHIR R4 і екран «Інтеграції» (потік FX-fhir, 01.12.2026; міграція `0045_fhir_integrations`)
 
 ЛІС — самостійна система, що інтегрується з будь-якою МІС через REST та/або HL7 FHIR R4. Бібліотека — Firely SDK `Hl7.Fhir.R4` 6.8.0 (BSD-3, .NET 8). Код — `Controllers/Fhir`, `Services/Fhir`.
 
@@ -2042,7 +2042,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 | POST | `/integrations/deliveries/{WEBHOOK\|FHIR}/{id}/retry` | повтор доставки |
 | GET | `/integrations/calls` | останні звернення до FHIR |
 
-**Таблиці** (міграція `0043_fhir_integrations`, RLS за організацією): `lab_fhir_client`, `lab_fhir_service_request`, `lab_fhir_subscription`, `lab_fhir_notification`, `lab_webhook_subscription`, `lab_webhook_delivery`. **Параметри** `Lab:Fhir`: `PublicBaseUrl`, `DefaultPageSize`, `MaxPageSize`, `TrustedHosts`, `AllowHttp`, `MaxAttempts`, `BackoffBaseSeconds`, `BackoffMaxSeconds`, `PollIntervalSeconds`, `WorkerEnabled`. Приклади запитів — `docs/fhir/fhir-r4.http`.
+**Таблиці** (міграція `0045_fhir_integrations`, RLS за організацією): `lab_fhir_client`, `lab_fhir_service_request`, `lab_fhir_subscription`, `lab_fhir_notification`, `lab_webhook_subscription`, `lab_webhook_delivery`. **Параметри** `Lab:Fhir`: `PublicBaseUrl`, `DefaultPageSize`, `MaxPageSize`, `TrustedHosts`, `AllowHttp`, `MaxAttempts`, `BackoffBaseSeconds`, `BackoffMaxSeconds`, `PollIntervalSeconds`, `WorkerEnabled`. Приклади запитів — `docs/fhir/fhir-r4.http`.
 
 ## 19. Демо-організація ХОКЛ, масове надходження, районні лікарні, пульт показу (потік FX-hokl, 02.12.2026; без міграцій)
 
@@ -2082,6 +2082,6 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 **Правило сигналу.** Не менше N пацієнтів з ізолятом одного виду й фенотипу в одному відділенні за K днів (від пацієнта — перший ізолят; вікна не перекриваються). Перевірка запускається після кожного внесення чутливості, що дає фенотип резистентності. Кластер, усі ізоляти якого вже є в сигналі того ж ключа, не створює дубль; перетин із відкритим сигналом доповнює його. Новий сигнал — сповіщення (`EPI_SIGNAL`) співробітникам з ролями EPIDEMIOLOGIST, BACTERIOLOGIST, QUALITY_MANAGER, а за їх відсутності — керівникам лабораторії; запис аудиту `EPI_SIGNAL`.
 
-**Таблиці (міграція `0043_fx_bi_epi_signals`):** `lab_epi_signal_rule` (phenotype unique у межах організації, min_isolates, window_days, is_active), `lab_epi_signal` (phenotype, organism_code, organism_name, ward, window_start, window_end, isolate_count, min_isolates, window_days, isolate_ids, status, detected_at, reviewed_at/by_id, closed_at/by_id, note, notified_count); RLS за `tenant_id`.
+**Таблиці (міграція `0049_fx_bi_epi_signals`):** `lab_epi_signal_rule` (phenotype unique у межах організації, min_isolates, window_days, is_active), `lab_epi_signal` (phenotype, organism_code, organism_name, ward, window_start, window_end, isolate_count, min_isolates, window_days, isolate_ids, status, detected_at, reviewed_at/by_id, closed_at/by_id, note, notified_count); RLS за `tenant_id`.
 
 **Демо-історія** (`Lab:DemoExtended=true`, маркер `demo.analytics`): 90 діб замовлень відділень і районних лікарень, ВКЯ й калібрування, ~600 ізолятів з антибіотикограмами (кластери CRE у ВАІТ і MRSA у хірургії), норми витрат на 30 показників і списання з перевитратою 3–8 %.
