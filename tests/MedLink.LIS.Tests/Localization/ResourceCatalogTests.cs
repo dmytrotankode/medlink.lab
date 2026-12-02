@@ -140,6 +140,8 @@ public class ResourceCatalogTests
         foreach (var (key, value) in entries)
         {
             var placeholders = PlaceholderSummary(value);
+            // Errors.Validation.*: плейсхолдери підставляє сам атрибут DataAnnotations (ErrorMessageResourceType), не ApiText.Format
+            if (key.StartsWith("Errors.Validation.", StringComparison.Ordinal)) continue;
             if (placeholders.Length > 0 && !formatted.Contains(key)) wrong.Add($"{key}: текст має {placeholders}, але виклик не через ApiText.Format");
             if (placeholders.Length == 0 && formatted.Contains(key)) wrong.Add($"{key}: виклик через Format, але в тексті немає плейсхолдерів");
         }

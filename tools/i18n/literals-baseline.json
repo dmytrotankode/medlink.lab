@@ -1,7 +1,7 @@
 {
   "total": 18471,
   "files": 620,
-  "sha256": "49e615644109e69746267807a90ce71a93a02179aa48aac7347abd74f073b482",
+  "sha256": "8d47cb8e30622ff6327b89c4993cd9d2d81da8fd6196a9e55e715ff0f9155565",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
@@ -94,7 +94,7 @@
     "src/MedLink.LIS.Api/Services/BenchServices.cs": 56,
     "src/MedLink.LIS.Api/Services/Bi/AntibiogramService.cs": 10,
     "src/MedLink.LIS.Api/Services/Bi/EpiSignalService.cs": 10,
-    "src/MedLink.LIS.Api/Services/Bi/LabKpiService.cs": 22,
+    "src/MedLink.LIS.Api/Services/Bi/LabKpiService.cs": 21,
     "src/MedLink.LIS.Api/Services/BillingService.Dictionaries.cs": 26,
     "src/MedLink.LIS.Api/Services/BillingService.Discounts.cs": 36,
     "src/MedLink.LIS.Api/Services/BillingService.cs": 68,
@@ -361,7 +361,7 @@
     "src/MedLink.LIS.Web/src/components/results/InlineResultInput.vue": 10,
     "src/MedLink.LIS.Web/src/components/results/RerunDialog.vue": 10,
     "src/MedLink.LIS.Web/src/components/results/ResultEditorDialog.vue": 33,
-    "src/MedLink.LIS.Web/src/components/results/VerifyResultDialog.vue": 17,
+    "src/MedLink.LIS.Web/src/components/results/VerifyResultDialog.vue": 18,
     "src/MedLink.LIS.Web/src/components/samples/CollectSampleDialog.vue": 36,
     "src/MedLink.LIS.Web/src/components/samples/ReceiveSampleDialog.vue": 17,
     "src/MedLink.LIS.Web/src/components/samples/RejectSampleDialog.vue": 17,
