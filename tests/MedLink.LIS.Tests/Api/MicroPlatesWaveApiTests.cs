@@ -112,6 +112,9 @@ public class MicroPlatesWaveApiTests
         var ab = await Antibiotics();
         await Json(await Tech.PostAsJsonAsync($"{Base}/microbiology/isolates/{isolateId}/susceptibility", new { antibioticId = ab["CIP"], zoneMm = 30 }));
         var q = $"from={DateTime.UtcNow.AddDays(-1):yyyy-MM-dd}&to={DateTime.UtcNow.AddDays(1):yyyy-MM-dd}";
+        // стандартний довідник уже зіставляє ECOL → eco; прибираємо його, щоб перевірити список незіставлених кодів
+        foreach (var m in (await Json(await Doctor.GetAsync($"{Base}/microbiology/code-maps?scope=WHONET&kind=ORGANISM"))).AsArray().Where(m => S(m!["lisCode"]) == "ECOL"))
+            Assert.Equal(HttpStatusCode.NoContent, (await Doctor.DeleteAsync($"{Base}/microbiology/code-maps/{S(m!["id"])}")).StatusCode);
         await Code(await Tech.GetAsync($"{Base}/microbiology/whonet/preview?{q}"), HttpStatusCode.Forbidden);
         var before = await Json(await Doctor.GetAsync($"{Base}/microbiology/whonet/preview?{q}"));
         Assert.Contains("ECOL", before["unmapped"]!.ToJsonString());
