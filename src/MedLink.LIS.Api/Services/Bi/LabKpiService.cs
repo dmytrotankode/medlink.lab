@@ -58,8 +58,10 @@ public sealed class LabKpiService
         public int Results => ByAnalyzer.Sum(a => a.Results);
         public int Verified => ByAnalyzer.Sum(a => a.Verified);
         public int Auto => ByAnalyzer.Sum(a => a.Auto);
-        public int Samples => Orders.Sum(o => o.Samples);
-        public int RejectedSamples => Orders.Sum(o => o.RejectedSamples);
+        public int? SamplesOverride { get; init; }
+        public int? RejectedOverride { get; init; }
+        public int Samples => SamplesOverride ?? Orders.Sum(o => o.Samples);
+        public int RejectedSamples => RejectedOverride ?? Orders.Sum(o => o.RejectedSamples);
     }
 
     private static Period Normalize(KpiQuery q)
@@ -112,10 +114,12 @@ public sealed class LabKpiService
         }).ToListAsync();
         // ідентифікатори — списком-параметром (= ANY): підзапит IN (SELECT …) із з'єднаннями на PostgreSQL дає хвилини
         var ids = raw.Select(o => o.Id).ToList();
+        // для попереднього періоду (details = false) потрібен час виконання лише CITO-замовлень; пробірки — одним агрегатом
+        var tatIds = details ? ids : raw.Where(o => o.IsUrgentCito).Select(o => o.Id).ToList();
 
         // по рядку на замовлення: кількість тестів, час останнього результату й верифікації
         var testAgg = (await (from t in _db.OrderTests.AsNoTracking()
-                              where ids.Contains(t.OrderId)
+                              where tatIds.Contains(t.OrderId)
                               join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId into rj
                               from r in rj.DefaultIfEmpty()
                               select new { t.OrderId, EnteredAt = r != null ? (DateTime?)r.EnteredAt : null, VerifiedAt = r != null ? r.VerifiedAt : null })
@@ -124,11 +128,14 @@ public sealed class LabKpiService
                 .ToListAsync())
             .ToDictionary(x => x.OrderId);
         // по рядку на замовлення: перший забір і прийом, кількість пробірок і бракованих
-        var sampleAgg = (await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId))
+        var sampleAgg = (await _db.Samples.AsNoTracking().Where(s => tatIds.Contains(s.OrderId))
                 .GroupBy(s => s.OrderId)
                 .Select(g => new { OrderId = g.Key, CollectedAt = g.Min(s => s.CollectedAt), ReceivedAt = g.Min(s => s.ReceivedAt), Samples = g.Count(), Rejected = g.Count(s => s.Status == SampleStatuses.Rejected) })
                 .ToListAsync())
             .ToDictionary(x => x.OrderId);
+
+        var sampleTotals = details ? null : await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId)).GroupBy(s => 1)
+            .Select(g => new { N = g.Count(), Rejected = g.Count(s => s.Status == SampleStatuses.Rejected) }).FirstOrDefaultAsync();
 
         var orders = raw.Select(o =>
         {
@@ -157,18 +164,23 @@ public sealed class LabKpiService
                           t.TestCode, t.RerunCount, r.EnteredAt, r.AnalyzerId, r.AutoVerifyBlockReason,
                           Verified = r.VerifiedAt != null || r.IsAutoVerified, Auto = r.IsAutoVerified
                       };
-        var byAnalyzer = (await results.GroupBy(r => r.AnalyzerId)
-                .Select(g => new { AnalyzerId = g.Key, Results = g.Count(), Verified = g.Sum(r => r.Verified ? 1 : 0), Auto = g.Sum(r => r.Auto ? 1 : 0) }).ToListAsync())
-            .Select(x => new AnalyzerBucket(x.AnalyzerId, x.Results, x.Verified, x.Auto)).ToList();
-        if (!details) return new Data { Orders = orders, ByAnalyzer = byAnalyzer };
+        if (!details)
+        {
+            var light = (await results.GroupBy(r => r.AnalyzerId)
+                    .Select(g => new { AnalyzerId = g.Key, Results = g.Count(), Verified = g.Sum(r => r.Verified ? 1 : 0), Auto = g.Sum(r => r.Auto ? 1 : 0) }).ToListAsync())
+                .Select(x => new AnalyzerBucket(x.AnalyzerId, x.Results, x.Verified, x.Auto)).ToList();
+            return new Data { Orders = orders, ByAnalyzer = light, SamplesOverride = sampleTotals?.N ?? 0, RejectedOverride = sampleTotals?.Rejected ?? 0 };
+        }
 
-        var byHour = (await results.GroupBy(r => new { r.EnteredAt.Date, r.EnteredAt.Hour })
-                .Select(g => new { g.Key.Date, g.Key.Hour, Results = g.Count(), Verified = g.Sum(r => r.Verified ? 1 : 0), Auto = g.Sum(r => r.Auto ? 1 : 0) }).ToListAsync())
-            .Select(x => new HourBucket(DateTime.SpecifyKind(x.Date, DateTimeKind.Utc).AddHours(x.Hour), x.Results, x.Verified, x.Auto)).ToList();
-        var byTest = (await results.GroupBy(r => r.TestCode).Select(g => new { TestCode = g.Key, Results = g.Count(), Reruns = g.Sum(r => r.RerunCount) }).ToListAsync())
-            .Select(x => new TestBucket(x.TestCode, x.Results, x.Reruns)).ToList();
-        var blockReasons = (await results.Where(r => r.Verified && !r.Auto).GroupBy(r => r.AutoVerifyBlockReason).Select(g => new { Reason = g.Key, Count = g.Count() }).ToListAsync())
-            .Select(x => (x.Reason, x.Count)).ToList();
+        var perHour = await results.GroupBy(r => new { r.AnalyzerId, r.EnteredAt.Date, r.EnteredAt.Hour })
+            .Select(g => new { g.Key.AnalyzerId, g.Key.Date, g.Key.Hour, Results = g.Count(), Verified = g.Sum(r => r.Verified ? 1 : 0), Auto = g.Sum(r => r.Auto ? 1 : 0) }).ToListAsync();
+        var byAnalyzer = perHour.GroupBy(x => x.AnalyzerId).Select(g => new AnalyzerBucket(g.Key, g.Sum(x => x.Results), g.Sum(x => x.Verified), g.Sum(x => x.Auto))).ToList();
+        var byHour = perHour.GroupBy(x => (x.Date, x.Hour))
+            .Select(g => new HourBucket(DateTime.SpecifyKind(g.Key.Date, DateTimeKind.Utc).AddHours(g.Key.Hour), g.Sum(x => x.Results), g.Sum(x => x.Verified), g.Sum(x => x.Auto))).ToList();
+        var perTest = await results.GroupBy(r => new { r.TestCode, r.AutoVerifyBlockReason })
+            .Select(g => new { g.Key.TestCode, Reason = g.Key.AutoVerifyBlockReason, Results = g.Count(), Reruns = g.Sum(r => r.RerunCount), Manual = g.Sum(r => r.Verified && !r.Auto ? 1 : 0) }).ToListAsync();
+        var byTest = perTest.GroupBy(x => x.TestCode).Select(g => new TestBucket(g.Key, g.Sum(x => x.Results), g.Sum(x => x.Reruns))).ToList();
+        var blockReasons = perTest.Where(x => x.Manual > 0).GroupBy(x => x.Reason).Select(g => (g.Key, g.Sum(x => x.Manual))).ToList();
         var rejected = (await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId) && s.Status == SampleStatuses.Rejected)
                 .Select(s => new { s.OrderId, s.RejectReason, s.IsHemolyzed, s.IsClotted, s.IsInsufficientVolume }).ToListAsync())
             .Select(s => new RejectedSample(s.OrderId, s.RejectReason, s.IsHemolyzed, s.IsClotted, s.IsInsufficientVolume)).ToList();
