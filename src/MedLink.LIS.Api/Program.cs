@@ -270,6 +270,10 @@ builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDemoSeeder>();
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklPathologySeeder>(); // патоморфологія ХОКЛ: справи й скельця зі знімками
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklClientsSeeder>(); // клініки-замовники ХОКЛ: типи, комерційний прайс, частка в історії
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklQualitySeeder>(); // контроль якості ХОКЛ: ВКЯ, Вестгард, ЗОЯ, калібрування
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDocumentsSeeder>(); // шаблони висновку, акти передачі, реквізити з логотипом
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDutySeeder>(); // лікарі відділень і графік чергувань
 builder.Services.AddScoped<DemoCashQueueSeeder>();
 builder.Services.AddScoped<MisCatalogSeeder>();
 builder.Services.AddScoped<BiochemCatalogSeeder>();

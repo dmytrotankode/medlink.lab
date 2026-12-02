@@ -1,5 +1,5 @@
 // =============================================================================
-// Районні лікарні (клієнти-замовники, lab_payer kind=CLINIC): обсяги, час доставки проб (забір → приймання), час до результату,
+// Клініки-замовники (lab_payer kind=CLINIC; тип: районна лікарня, комерційна клініка, інший заклад): обсяги, час доставки проб (забір → приймання), час до результату,
 // брак проб і порушення температури за замовником, нараховані суми за період і акт виконаних робіт (PDF/XLSX через ReportFormats).
 // Джерела: lab_order (payer_id), lab_order_sample, lab_order_test / lab_test_result, lab_order_charge, lab_invoice.
 // =============================================================================
@@ -41,6 +41,7 @@ public sealed class DistrictAnalyticsService
             .Where(o => o.PayerId != null && ids.Contains(o.PayerId) && o.OrderDatetime >= f && o.OrderDatetime <= t && o.RecordState != RecordStates.Deleted)
             .Select(o => new { o.Id, PayerId = o.PayerId!, o.Status, o.IsUrgentCito, o.CompletedAt, o.ReleasedAt }).ToListAsync();
         var orderIds = orders.Select(o => o.Id).ToList();
+        var allOrders = await _db.Orders.AsNoTracking().CountAsync(o => o.OrderDatetime >= f && o.OrderDatetime <= t && o.RecordState != RecordStates.Deleted);
         var samples = await _db.Samples.AsNoTracking().Where(s => orderIds.Contains(s.OrderId))
             .Select(s => new { s.OrderId, s.Status, s.CollectedAt, s.ReceivedAt, s.RejectReason, s.IsColdChainViolated }).ToListAsync();
         var tests = await _db.OrderTests.AsNoTracking().Where(x => orderIds.Contains(x.OrderId))
@@ -69,8 +70,8 @@ public sealed class DistrictAnalyticsService
             var inv = invoices.FirstOrDefault(x => x.Key == c.Id);
             return new
             {
-                payerId = c.Id, c.Code, c.Name, c.OrganizationName, c.Edrpou, c.ContractNumber,
-                orders = own.Count, cito = own.Count(o => o.IsUrgentCito), tests = own.Sum(o => testsByOrder[o.Id].Count()),
+                payerId = c.Id, c.Code, c.Name, c.OrganizationName, clinicType = c.ClinicType ?? ClinicTypes.Other, clinicTypeName = ClinicTypes.Label(c.ClinicType ?? ClinicTypes.Other), c.Edrpou, c.ContractNumber,
+                orders = own.Count, sharePct = allOrders == 0 ? 0.0 : Math.Round(100.0 * own.Count / allOrders, 1), cito = own.Count(o => o.IsUrgentCito), tests = own.Sum(o => testsByOrder[o.Id].Count()),
                 completed = own.Count(o => o.Status is OrderStatuses.Completed or OrderStatuses.Released),
                 samples = ownSamples.Count, rejected = rejected.Count,
                 rejectedPct = ownSamples.Count == 0 ? 0 : Math.Round(100.0 * rejected.Count / ownSamples.Count, 1),
@@ -86,8 +87,14 @@ public sealed class DistrictAnalyticsService
             totals = new
             {
                 clients = rows.Count, orders = rows.Sum(r => r.orders), tests = rows.Sum(r => r.tests), samples = rows.Sum(r => r.samples), rejected = rows.Sum(r => r.rejected),
-                amount = rows.Sum(r => r.amount), invoiced = rows.Sum(r => r.invoiced)
-            }
+                amount = rows.Sum(r => r.amount), invoiced = rows.Sum(r => r.invoiced), allOrders,
+                sharePct = allOrders == 0 ? 0.0 : Math.Round(100.0 * rows.Sum(r => r.orders) / allOrders, 1)
+            },
+            byType = rows.GroupBy(r => r.clinicType).Select(g => new
+            {
+                type = g.Key, name = ClinicTypes.Label(g.Key), clients = g.Count(), orders = g.Sum(r => r.orders), amount = g.Sum(r => r.amount),
+                sharePct = allOrders == 0 ? 0.0 : Math.Round(100.0 * g.Sum(r => r.orders) / allOrders, 1)
+            }).OrderByDescending(x => x.orders).ToList()
         };
     }
 

@@ -1,7 +1,7 @@
 <template>
-  <!-- Районні лікарні-замовники: обсяги, термінові, доставка, брак проб, сума за період; акт виконаних робіт PDF/XLSX -->
+  <!-- Клініки-замовники (районні лікарні, комерційні клініки, інші заклади): обсяги, термінові, доставка, брак проб, сума за період; акт виконаних робіт PDF/XLSX -->
   <div data-testid="districtHospitalsPage">
-    <page-header :title="$tr('Районні лікарні')" icon="fas fa-clinic-medical" :breadcrumbs="[{ label: $tr('Районні лікарні') }]">
+    <page-header :title="$tr('Клініки-замовники')" icon="fas fa-clinic-medical" :breadcrumbs="[{ label: $tr('Клініки-замовники') }]">
       <q-input v-model="from" type="date" dense outlined stack-label :label="$tr('З')" class="q-mr-sm" style="width: 150px" @change="load" />
       <q-input v-model="to" type="date" dense outlined stack-label :label="$tr('По')" class="q-mr-sm" style="width: 150px" @change="load" />
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load" />
@@ -12,10 +12,11 @@
       <q-chip square color="grey-2" text-color="grey-9">{{ $tr('Досліджень:') }} <b class="q-ml-xs">{{ num(data.totals.tests) }}</b></q-chip>
       <q-chip square color="grey-2" text-color="grey-9">{{ $tr('Брак проб:') }} <b class="q-ml-xs">{{ num(data.totals.rejected) }}</b></q-chip>
       <q-chip square color="grey-2" text-color="grey-9">{{ $tr('Сума:') }} <b class="q-ml-xs">{{ money(data.totals.amount) }}</b></q-chip>
+      <q-chip v-for="t in data.byType || []" :key="t.type" square color="blue-1" text-color="grey-9" :data-testid="'clinicType-' + t.type">{{ t.name }}: <b class="q-ml-xs">{{ num(t.orders) }}</b><span class="q-ml-xs">· {{ pct(t.sharePct) }} · {{ money(t.amount) }}</span></q-chip>
     </div>
 
     <q-table :data="data.items || []" :columns="columns" row-key="payerId" dense flat bordered :pagination="{ rowsPerPage: 0 }" hide-pagination
-             :no-data-label="$tr('Районних лікарень-замовників немає')" :loading="loading" data-testid="districtTable">
+             :no-data-label="$tr('Клінік-замовників немає')" :loading="loading" data-testid="districtTable">
       <template v-slot:body-cell-name="props">
         <q-td :props="props">
           <div class="text-weight-medium">{{ props.row.name }}</div>
@@ -79,7 +80,9 @@ export default {
       act: { open: false, row: null, table: null },
       columns: [
         { name: 'name', label: _tr('Замовник'), field: 'name', align: 'left', sortable: true },
+        { name: 'clinicType', label: _tr('Тип'), field: 'clinicTypeName', align: 'left', sortable: true },
         { name: 'orders', label: _tr('Замовлень'), field: 'orders', align: 'right', sortable: true, format: v => formatNumber(v) },
+        { name: 'share', label: _tr('Частка замовлень'), field: 'sharePct', align: 'right', sortable: true, format: v => `${formatNumber(v, 1)}%` },
         { name: 'cito', label: _tr('CITO'), field: 'cito', align: 'right', sortable: true },
         { name: 'tests', label: _tr('Досліджень'), field: 'tests', align: 'right', sortable: true, format: v => formatNumber(v) },
         { name: 'delivery', label: _tr('Доставка, медіана'), field: 'deliveryMedianMinutes', align: 'right', sortable: true, format: v => (v === null || v === undefined ? '—' : formatMinutes(v)) },

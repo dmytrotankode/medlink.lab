@@ -69,7 +69,7 @@ public sealed class HoklHistoryGenerator
         _profiles = await _db.Profiles.AsNoTracking().ToDictionaryAsync(p => p.Code, p => p.Id);
         _analyzers = await _db.Analyzers.AsNoTracking().ToDictionaryAsync(a => a.Code, a => a.Id);
         _divisions = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Code, d => d.Id);
-        _districts = await _db.Payers.AsNoTracking().Where(p => p.Kind == PayerKinds.Clinic && p.Code.StartsWith("RL-")).OrderBy(p => p.Code).ToListAsync();
+        _districts = await _db.Payers.AsNoTracking().Where(p => p.Kind == PayerKinds.Clinic && (p.Code.StartsWith("RL-") || p.Code.StartsWith("CK-"))).OrderBy(p => p.Code).ToListAsync();
         _organisms = await _db.Organisms.AsNoTracking().ToDictionaryAsync(o => o.Code, o => o.Id);
         _antibiotics = await _db.Antibiotics.AsNoTracking().ToDictionaryAsync(a => a.Code, a => a.Id);
         _panels = HoklData.Panels.Where(p => p.Tests.Any(_tests.ContainsKey)).ToDictionary(p => p.Code);
@@ -162,7 +162,7 @@ public sealed class HoklHistoryGenerator
 
     private LabOrder? BuildOrder(DateTime t0, List<LabPanicCall> panics, List<LabCultureOrder> cultures)
     {
-        var district = _districts.Count > 0 && t0.ToLab(_tz).Hour is >= 7 and <= 16 && Chance(HoklData.DistrictShare * 2) ? Pick(HoklData.Districts, x => x.Weight) : null;
+        var district = _districts.Count > 0 && t0.ToLab(_tz).Hour is >= 7 and <= 16 && Chance(HoklData.DistrictShare * 2) ? Pick(HoklData.AllClients, x => x.Weight) : null;
         var payer = district == null ? null : _districts.FirstOrDefault(p => p.Code == district.Code);
         var dept = district != null ? null : Pick(HoklData.Departments, x => x.Weight);
         var deptCode = dept?.Code ?? HoklData.Reception;
@@ -188,7 +188,7 @@ public sealed class HoklHistoryGenerator
             DepartmentId = _divisions.GetValueOrDefault(deptCode), RequestingDepartmentName = dept?.Name, ReferralType = district != null ? ReferralTypes.ExternalClinic : ReferralTypes.Internal,
             ReferralContext = dept is { Inpatient: true } ? ReferralContexts.Inpatient : ReferralContexts.Ambulatory, EhealthStatus = "NOT_SENT",
             PayerId = payer?.Id, ReferrerOrganizationName = payer?.OrganizationName, ReferrerNumber = district == null ? null : $"{district.Code[3..]}-{_r.Next(1000, 9999)}",
-            ReferrerDoctorName = district != null ? "Лікар районної лікарні" : null
+            ReferrerDoctorName = district != null ? (HoklData.IsCommercial(district.Code) ? "Лікар клініки-замовника" : "Лікар районної лікарні") : null
         };
         _orders++;
 
@@ -289,7 +289,7 @@ public sealed class HoklHistoryGenerator
         else order.Status = OrderStatuses.New;
         order.SlaDueAt = t0.AddMinutes(cito ? 45 : tatHours * 60);
 
-        var price = chosen.Sum(p => p.Price);
+        var price = chosen.Sum(p => HoklData.ClientPrice(p.Price, payer?.Code));
         order.TotalPrice = price;
         if (payer != null && order.Status != OrderStatuses.Cancelled)
         {
@@ -298,7 +298,7 @@ public sealed class HoklHistoryGenerator
                 order.Charges.Add(new LabOrderCharge
                 {
                     OrderId = order.Id, ProfileId = p.ProfileCode == null ? null : _profiles.GetValueOrDefault(p.ProfileCode), TestId = p.ProfileCode == null && _tests.TryGetValue(p.Tests[0], out var td) ? td.Id : null,
-                    Code = p.ProfileCode ?? p.Tests[0], Name = p.Name, PayerId = payer.Id, PayerKind = PayerKinds.Clinic, PriceListId = payer.PriceListId, Amount = p.Price, PayerAmount = p.Price, CreatedOn = t0
+                    Code = p.ProfileCode ?? p.Tests[0], Name = p.Name, PayerId = payer.Id, PayerKind = PayerKinds.Clinic, PriceListId = payer.PriceListId, Amount = HoklData.ClientPrice(p.Price, payer.Code), PayerAmount = HoklData.ClientPrice(p.Price, payer.Code), CreatedOn = t0
                 });
         }
         return order;

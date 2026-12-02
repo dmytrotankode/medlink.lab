@@ -99,6 +99,7 @@ public sealed class HoklDemoSeeder
             await EnsureChannelMapsAsync();
         }
         await ActAsAdminAsync();
+        await _services.GetRequiredService<HoklClientsSeeder>().EnsureClientsAsync();
         if (!await MarkedAsync(HistoryMarker))
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -112,6 +113,28 @@ public sealed class HoklDemoSeeder
             await ActAsAdminAsync();
             if (cases > 0) await MarkAsync(HoklPathologySeeder.Marker, $"Патоморфологія ХОКЛ: {cases} справ");
         }
+        await SeedDemoContentAsync();
+    }
+
+    /// <summary>Наповнення екранів роликів: клініки-замовники, контроль якості, документи, лікарі й чергування. Кожен крок ідемпотентний і не зупиняє інші.</summary>
+    private async Task SeedDemoContentAsync()
+    {
+        async Task Step(string marker, string note, Func<Task<int>> action)
+        {
+            try
+            {
+                await ActAsAdminAsync();
+                if (marker != "" && await MarkedAsync(marker)) return;
+                var n = await action();
+                await ActAsAdminAsync();
+                if (marker != "") await MarkAsync(marker, $"{note}: {n}");
+            }
+            catch (Exception ex) { _log.LogError(ex, "ХОКЛ: крок «{Note}» не виконано", note); _db.ChangeTracker.Clear(); }
+        }
+        await Step(HoklClientsSeeder.Marker, "Клініки-замовники", () => _services.GetRequiredService<HoklClientsSeeder>().RepairHistoryAsync());
+        await Step("", "Лікарі й чергування", () => _services.GetRequiredService<HoklDutySeeder>().SeedAsync());
+        await Step(HoklQualitySeeder.Marker, "Контроль якості", () => _services.GetRequiredService<HoklQualitySeeder>().SeedAsync());
+        await Step(HoklDocumentsSeeder.Marker, "Документи", () => _services.GetRequiredService<HoklDocumentsSeeder>().SeedAsync());
     }
 
     private async Task EnsureStaffAsync()
@@ -363,10 +386,12 @@ public sealed class HoklDemoSeeder
         // запит уже може йти в транзакції тенанта (RLS) — тоді точка збереження замість власної транзакції
         await using (var tx = await _db.BeginNestedAsync())
         {
-            await TenantPurge.DeleteDependentsAsync(_db, new[] { "lab_order", "ord_patient" }, new[] { "lab_panic_call", "lab_patient_merge", "lab_invoice" });
+            await TenantPurge.DeleteDependentsAsync(_db, new[] { "lab_order", "ord_patient" }, new[] { "lab_panic_call", "lab_patient_merge", "lab_invoice", "lab_report_handover_act" });
             await _db.SeedMarkers.Where(m => m.Code == marker).ExecuteDeleteAsync();
             var pathMarker = SeedService.MarkerCode(HoklPathologySeeder.Marker);
             await _db.SeedMarkers.Where(m => m.Code == pathMarker).ExecuteDeleteAsync();
+            var docMarker = SeedService.MarkerCode(HoklDocumentsSeeder.Marker);
+            await _db.SeedMarkers.Where(m => m.Code == docMarker).ExecuteDeleteAsync();
             await tx.CommitAsync();
         }
         _db.ChangeTracker.Clear();

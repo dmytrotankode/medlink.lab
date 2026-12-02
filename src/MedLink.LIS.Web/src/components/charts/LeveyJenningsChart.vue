@@ -50,6 +50,10 @@ export default {
   },
   data () { return { w: 900, h: 300, pad: { l: 92, r: 16, t: 14, b: 26 } }; },
   computed: {
+    dec () {
+      const sd = Math.abs(this.sd) || 1;
+      return Math.min(5, Math.max(this.decimals, 1 - Math.floor(Math.log10(sd))));
+    },
     plotW () { return this.w - this.pad.l - this.pad.r; },
     plotH () { return this.h - this.pad.t - this.pad.b; },
     range () {
@@ -72,7 +76,7 @@ export default {
     }
   },
   methods: {
-    fmt (v) { return formatNumber(v, this.decimals); },
+    fmt (v) { return formatNumber(v, this.dec); },
     y (v) { const { min, max } = this.range; return this.pad.t + (1 - (v - min) / (max - min || 1)) * this.plotH; },
     color (p) {
       if (p.status === 'LOCKOUT' || p.status === 'REJECTION' || p.raw.isRejection || p.raw.lockoutEnforced) return '#d04f45';
