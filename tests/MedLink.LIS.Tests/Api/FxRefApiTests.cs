@@ -142,6 +142,11 @@ public class FxRefApiTests
         var analyzerId = await NewAnalyzer(_f, connector.Id, ("A" + Uniq(), "GLU", 1.0, 0.0));
         var rack = await Json(await tech.PostAsJsonAsync(Api + "work-racks", new { code = "AR-" + Uniq(), name = "Штатив аналізатора", kind = "ANALYZER", analyzerId, positionsCount = 4 }));
         var order = await ReceivedOrder(_f, new[] { "GLU" });
+        // у спільній організації інші тести створюють прилади з GLU — автомаршрутизація могла закріпити тест за чужим приладом; знімаємо закріплення
+        var routed = await Json(await _f.As(DemoDataSeeder.Admin).GetAsync(Api + $"orders/{order.OrderId}"));
+        var glu = routed["tests"]!.AsArray().Single(t => S(t!["testCode"]) == "GLU")!;
+        if (glu["assignedAnalyzerId"] is JsonNode other && other.GetValue<string>() != analyzerId)
+            await Json(await _f.As(DemoDataSeeder.Admin).PostAsJsonAsync(Api + $"results/{order.Test("GLU")}/assign-analyzer", new { analyzerId = (string?)null }));
         var placed = await Json(await tech.PostAsJsonAsync(Api + $"work-racks/{S(rack["id"])}/place", new { barcode = order.Barcode }));
         Assert.Contains(placed["assignedTests"]!.AsArray(), t => S(t) == "GLU");
 
