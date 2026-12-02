@@ -44,7 +44,8 @@ public sealed class NotifyTemplateService
     public async Task<object> ListAsync()
     {
         var rows = await _db.NotifyTemplates.AsNoTracking().Where(t => t.RecordState != RecordStates.Deleted).ToListAsync();
-        return NotifyTemplates.Defaults.Select(d =>
+        // форма відповіді за контрактом: {items:[...]}
+        var items = NotifyTemplates.Defaults.Select(d =>
         {
             var row = rows.FirstOrDefault(r => r.Code == d.Code && r.Kind == d.Kind);
             return new
@@ -57,6 +58,7 @@ public sealed class NotifyTemplateService
                 isCustom = row != null, placeholders = Placeholders(d), modifiedOn = row?.ModifiedOn ?? row?.CreatedOn
             };
         }).ToList();
+        return new { items };
     }
 
     private static NotifyTemplateDefault Find(string code, string kind) =>
