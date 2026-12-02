@@ -845,6 +845,7 @@ const labApi = {
   stockCostReport: params => data(http.get('/stock/cost-report', { params: clean(params) })),
   stockConsumptionVariance: params => data(http.get('/stock/consumption-variance', { params: clean(params) })),
   labKpi: params => data(http.get('/analytics/kpi', { params: clean(params) })),
+  labKpiTrends: params => data(http.get('/analytics/kpi/trends', { params: clean(params) })),
   antibiogram: params => data(http.get('/microbiology/antibiogram', { params: clean(params) })),
   antibiogramIsolates: params => data(http.get('/microbiology/antibiogram/isolates', { params: clean(params) })),
   antibiogramReportUrl: params => absoluteUrl('/microbiology/antibiogram/report?' + new URLSearchParams(clean(params)).toString()),

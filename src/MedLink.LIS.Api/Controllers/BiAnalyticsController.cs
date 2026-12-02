@@ -11,12 +11,23 @@ namespace MedLink.LIS.Api.Controllers;
 public sealed class BiAnalyticsController : LisControllerBase
 {
     private readonly LabKpiService _kpi;
-    public BiAnalyticsController(LabKpiService kpi) => _kpi = kpi;
+    private readonly KpiDailyService _daily;
+    public BiAnalyticsController(LabKpiService kpi, KpiDailyService daily) { _kpi = kpi; _daily = daily; }
 
     /// <summary>Показники лабораторії за період: TAT, CITO, навантаження, брак і повтори, автоверифікація, критичні, структура замовлень, ВКЯ.</summary>
     [HttpGet("analytics/kpi")]
     [OperationRight(nameof(ApplicationOperations.AnalyticsKpiView))]
     public async Task<IActionResult> Kpi([FromQuery] KpiQuery q) => Ok(await _kpi.KpiAsync(q));
+
+    /// <summary>Динаміка за роками з денних агрегатів: mode=prev|year|years3 — з попереднім періодом, з минулим роком, за 3 роки.</summary>
+    [HttpGet("analytics/kpi/trends")]
+    [OperationRight(nameof(ApplicationOperations.AnalyticsKpiView))]
+    public async Task<IActionResult> Trends([FromQuery] KpiTrendsQuery q) => Ok(await _daily.TrendsAsync(q));
+
+    /// <summary>Перебудова добових агрегатів показників (lab_kpi_daily) за період із оперативних даних; ідемпотентно.</summary>
+    [HttpPost("analytics/kpi/daily/rebuild")]
+    [OperationRight(nameof(ApplicationOperations.StatDailyRebuild))]
+    public async Task<IActionResult> RebuildDaily([FromQuery] DateTime from, [FromQuery] DateTime to) => Ok(new { from, to, rows = await _daily.RebuildAsync(from, to) });
 }
 
 [LabModule(LabModules.Microbiology)]

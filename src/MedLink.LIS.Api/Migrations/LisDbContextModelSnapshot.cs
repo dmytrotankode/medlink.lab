@@ -11590,6 +11590,80 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_isolate");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabKpiDaily", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Cnt")
+                        .HasColumnType("integer")
+                        .HasColumnName("cnt");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<DateTime>("Day")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Dim")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("dim");
+
+                    b.Property<string>("Dim2")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("dim2");
+
+                    b.Property<string>("Metric")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("metric");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<double>("SumValue")
+                        .HasColumnType("double precision")
+                        .HasColumnName("sum_value");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_kpi_daily");
+
+                    b.HasIndex("TenantId", "Metric", "Day")
+                        .HasDatabaseName("ix_lab_kpi_daily_tenant_id_metric_day");
+
+                    b.ToTable("lab_kpi_daily");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabLabelTemplate", b =>
                 {
                     b.Property<string>("Id")

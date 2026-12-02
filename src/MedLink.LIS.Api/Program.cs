@@ -167,6 +167,7 @@ builder.Services.AddScoped<MicrobiologyExtService>(); // WHONET, експерт�
 builder.Services.AddScoped<BacteriologyStatsService>(); // статистика бактеріологічних результатів (FR-TND-019)
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.LabKpiService>(); // дашборд «Показники лабораторії»
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.AntibiogramService>(); // антибіотикограма закладу
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.KpiDailyService>(); // денні агрегати й порівняння за роками
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.EpiSignalService>(); // епідмоніторинг кластерів резистентності
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.DemoAnalyticsSeeder>(); // демо-історія для BI (Lab:DemoExtended)
 builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
