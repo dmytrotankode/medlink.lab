@@ -104,6 +104,35 @@ public static class HoklData
         ("cK+", "K"), ("cNa+", "NA"), ("cCl-", "CL"), ("cCa2+", "ICA"), ("cGlu", "GLU")
     };
 
+    /// <summary>Канали Sysmex XN — як у SYSMEX-XN-1 базової організації (db/seed/analyzers.json).</summary>
+    public static readonly (string Channel, string Test)[] SysmexXnMap =
+    {
+        ("WBC", "WBC"), ("HGB", "HGB"), ("RBC", "RBC"), ("PLT", "PLT"), ("HCT", "HCT"), ("MCV", "MCV"), ("MCH", "MCH"), ("MCHC", "MCHC"),
+        ("NEUT%", "NEUT_PCT"), ("LYMPH%", "LYMPH_PCT")
+    };
+
+    /// <summary>Канали коагулометра — як у ZONCI_XL1000E (тип SYSMEXCA600, db/seed/mis_catalog.json).</summary>
+    public static readonly (string Channel, string Test)[] CoagulometerMap =
+    {
+        ("PT", "PT"), ("PTI", "PTI"), ("INR", "INR"), ("APTT", "APTT"), ("TT", "TT"), ("FIB", "FIBRINOGEN")
+    };
+
+    /// <summary>Канали імунохімічного модуля cobas — як у COBAS_E411 (тип COBAS411, db/seed/mis_catalog.json).</summary>
+    public static readonly (string Channel, string Test)[] CobasImmunoMap =
+    {
+        ("TSH", "TSH"), ("FT4", "FT4"), ("TROPT", "TROP_I"), ("PSA", "PSA"), ("FPSA", "FPSA"), ("VITD", "VITD")
+    };
+
+    /// <summary>Карта каналів приладу ХОКЛ за кодом (порожня — прилад без обміну через коннектор).</summary>
+    public static (string Channel, string Test)[] ChannelMapFor(string analyzerCode) => analyzerCode switch
+    {
+        _ when analyzerCode.StartsWith("OKL-ABL800", StringComparison.Ordinal) => Abl800Map,
+        "OKL-HEMA" => SysmexXnMap,
+        "OKL-COAG" => CoagulometerMap,
+        "OKL-COBAS-E402" => CobasImmunoMap,
+        _ => Array.Empty<(string, string)>()
+    };
+
     /// <summary>Панелі призначень. Analyzer: URGENT — ABL800 для ургентних відділень, інакше прилад КДЛ.</summary>
     public static readonly HoklPanel[] Panels =
     {

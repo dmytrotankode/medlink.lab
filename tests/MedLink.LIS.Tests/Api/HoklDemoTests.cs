@@ -132,6 +132,28 @@ public class HoklDemoTests
         Assert.Equal(HttpStatusCode.OK, (await pathologist.GetAsync($"{Base}/pathology/slides/{slide!.Id}/dzi")).StatusCode);
         var annotations = await _f.InHoklAsync((_, db) => db.PathSlideAnnotations.AsNoTracking().CountAsync(a => a.SlideId == slide.Id));
         Assert.True(annotations > 0, "анотації патологоанатома на скельці");
+
+        // справа «біопсія товстої кишки» проведена повністю: висновок з МКХ-О підписано (раніше сід лишав її непідписаною)
+        var signed = await _f.InHoklAsync((_, db) => db.PathReports.AsNoTracking().Where(r => r.SignedAt != null).Select(r => new { r.IcdoTopo, r.IcdoMorph }).ToListAsync());
+        Assert.Contains(signed, r => r.IcdoTopo == "C18.7" && r.IcdoMorph == "8148/0");
+    }
+
+    [Fact]
+    public async Task Kdl_analyzers_on_emulators_have_channel_maps_from_seed()
+    {
+        // OKL-HEMA, OKL-COAG, OKL-COBAS-E402 підключаються до емуляторів стенду — карта каналів має бути засіяна, без ручного копіювання
+        var maps = await _f.InHoklAsync((_, db) => db.Analyzers.AsNoTracking().Include(a => a.ParameterMap)
+            .Where(a => a.Code == "OKL-HEMA" || a.Code == "OKL-COAG" || a.Code == "OKL-COBAS-E402" || a.Code == "OKL-ABL800-URG")
+            .ToDictionaryAsync(a => a.Code, a => a.ParameterMap.Select(m => m.AnalyzerCode + "=" + m.TestCode).ToHashSet()));
+        Assert.Equal(4, maps.Count);
+        Assert.Contains("NEUT%=NEUT_PCT", maps["OKL-HEMA"]);
+        Assert.Contains("WBC=WBC", maps["OKL-HEMA"]);
+        Assert.Contains("FIB=FIBRINOGEN", maps["OKL-COAG"]);
+        Assert.Contains("INR=INR", maps["OKL-COAG"]);
+        Assert.Contains("TROPT=TROP_I", maps["OKL-COBAS-E402"]);
+        Assert.Contains("TSH=TSH", maps["OKL-COBAS-E402"]);
+        Assert.Contains("pH=PH", maps["OKL-ABL800-URG"]);
+        foreach (var (code, map) in maps) Assert.Equal(HoklData.ChannelMapFor(code).Length, map.Count);
     }
 
     [Fact]

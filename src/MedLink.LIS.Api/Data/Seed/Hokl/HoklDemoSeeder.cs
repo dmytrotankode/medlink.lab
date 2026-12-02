@@ -93,7 +93,11 @@ public sealed class HoklDemoSeeder
             await MarkAsync(OrgMarker, "Структура демо-організації ХОКЛ");
             _log.LogInformation("ХОКЛ: структуру створено за {Ms} мс", sw.ElapsedMilliseconds);
         }
-        else await EnsureStaffAsync(); // персонал, доданий після першого засівання (патоморфологія)
+        else
+        {
+            await EnsureStaffAsync(); // персонал, доданий після першого засівання (патоморфологія)
+            await EnsureChannelMapsAsync();
+        }
         await ActAsAdminAsync();
         if (!await MarkedAsync(HistoryMarker))
         {
@@ -226,11 +230,26 @@ public sealed class HoklDemoSeeder
                 DepartmentId = divisions[a.Division], Location = a.Location, AvgTatMinutes = a.AvgTatMinutes, Kind = a.Kind, ConnectionMode = "TCP", IsActive = true,
                 ConnectorId = a.Code.StartsWith("OKL-ABL800") ? connector.Id : null
             };
-            if (a.Code.StartsWith("OKL-ABL800"))
-                foreach (var (channel, test) in HoklData.Abl800Map)
-                    an.ParameterMap.Add(new LabAnalyzerParameterMap { AnalyzerId = an.Id, AnalyzerCode = channel, TestCode = test, Factor = 1, IsEnabled = true });
+            FillChannelMap(an);
             _db.Analyzers.Add(an);
         }
+        await _db.SaveChangesAsync();
+    }
+
+    private static void FillChannelMap(LabAnalyzer an)
+    {
+        foreach (var (channel, test) in HoklData.ChannelMapFor(an.Code))
+            an.ParameterMap.Add(new LabAnalyzerParameterMap { AnalyzerId = an.Id, AnalyzerCode = channel, TestCode = test, Factor = 1, IsEnabled = true });
+    }
+
+    /// <summary>Бази, засіяні до появи карт каналів КДЛ: дозаповнити порожні карти (заповнені вручну не чіпаються).</summary>
+    private async Task EnsureChannelMapsAsync()
+    {
+        var codes = HoklData.Analyzers.Select(a => a.Code).Where(c => HoklData.ChannelMapFor(c).Length > 0).ToList();
+        var empty = await _db.Analyzers.Include(a => a.ParameterMap).Where(a => codes.Contains(a.Code) && !a.ParameterMap.Any()).ToListAsync();
+        if (empty.Count == 0) return;
+        await ActAsAdminAsync();
+        foreach (var an in empty) FillChannelMap(an);
         await _db.SaveChangesAsync();
     }
 
