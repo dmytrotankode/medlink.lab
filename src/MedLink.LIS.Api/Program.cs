@@ -237,6 +237,7 @@ builder.Services.AddScoped<PerformerSettlementService>();
 builder.Services.AddScoped<PartnerSettlementService>(); // акти референс-лабораторій і зведені розрахунки з партнерами (FR-GAP-062), пакет 3.7
 builder.Services.AddSingleton<IFiscalAdapter, ManualFiscalAdapter>();
 builder.Services.AddSingleton<IFiscalAdapterRegistry, FiscalAdapterRegistry>();
+MedLink.LIS.Api.Services.Integrations.ExternalIntegrationsServiceCollectionExtensions.AddExternalIntegrations(builder.Services); // еквайр і POS, ПРРО, страхові, бухгалтерія (Lab:Integrations)
 builder.Services.AddScoped<SampleProcessingService>();
 builder.Services.AddScoped<OrderMatrixService>();
 builder.Services.AddScoped<OrderConsentService>(); // згоди пацієнта на передачу даних (FR-REF-005)

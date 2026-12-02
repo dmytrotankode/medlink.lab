@@ -1,0 +1,39 @@
+[Unit]
+Description=MedLink External Sandbox (емулятор зовнішніх сервісів ЛІС: еквайр/POS, ПРРО, ЄСОЗ, МІС, страхова, бухгалтерія)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/medlink-external-sandbox
+ExecStart=/usr/bin/dotnet /opt/medlink-external-sandbox/MedLink.ExternalSandbox.dll
+EnvironmentFile=-/etc/medlink/external-sandbox.env
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Environment=DOTNET_gcServer=0
+Environment=DOTNET_GCHeapHardLimit=0x6000000
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5195
+Environment=Sandbox__StateFile=/var/lib/medlink-external-sandbox/sandbox-state.json
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+KillSignal=SIGINT
+SyslogIdentifier=medlink-external-sandbox
+User=medlink-sandbox
+Group=medlink-sandbox
+
+# Сервер спільний: обмеження ресурсів
+MemoryMax=256M
+CPUQuota=25%
+Nice=10
+
+# Захист
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StateDirectory=medlink-external-sandbox
+ReadWritePaths=/var/lib/medlink-external-sandbox
+
+[Install]
+WantedBy=multi-user.target

@@ -14,7 +14,8 @@ public static class PublicAccess
         new("partner/", "Портали лікаря-замовника й клініки-клієнта: ключ партнера (X-MedLink-Partner-Key), лише коли ввімкнено відповідний портал", null),
         new("integration/patient-app/", "Служба застосунку пацієнта (шлюз PIS): службовий ключ інтеграції (X-MedLink-Patient-App-Key) лише для прив'язаних пацієнтів; PDF — за коротким підписаним посиланням", null),
         new("portal/", "Кабінет пацієнта: підписаний код доступу з посилання (X-MedLink-Portal-Access або ?access=) або співробітник із правом", null),
-        new("digital-signature", "Проксі бібліотеки КЕП у браузері до серверів ЦСК: лише запити до фіксованого списку ЦСК", null)
+        new("integrations/callbacks/", "Зворотні виклики зовнішніх сервісів (еквайр): підпис HMAC-SHA256 спільним секретом, організація з адреси", null),
+        new("digital-signature","Проксі бібліотеки КЕП у браузері до серверів ЦСК: лише запити до фіксованого списку ЦСК", null)
     };
 
     public static Entry? Find(string routeTemplate)

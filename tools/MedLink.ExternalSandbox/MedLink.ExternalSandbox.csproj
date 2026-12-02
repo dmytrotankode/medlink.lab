@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Емулятор зовнішніх сервісів для стенду ЛІС: еквайринг і POS, ПРРО (протокол Checkbox), проксі ЄСОЗ MedLink і шлюз черги ehe_outbox,
+       приймач подій і відправник направлень МІС, страхова, бухгалтерія. ЛІС звертається до нього справжніми HTTP-клієнтами за адресами з конфігурації. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>MedLink.ExternalSandbox</RootNamespace>
+    <AssemblyName>MedLink.ExternalSandbox</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="8.0.5" />
+  </ItemGroup>
+
+  <!-- appsettings.json лише для запуску з каталогу проєкту й публікації: не копіюється у вихід проєктів, що посилаються (тести ЛІС) -->
+  <ItemGroup>
+    <Content Update="appsettings*.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

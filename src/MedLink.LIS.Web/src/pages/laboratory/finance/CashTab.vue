@@ -63,8 +63,10 @@
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
             <q-btn data-guide-id="finance-export-payload" flat dense round size="sm" icon="download" color="primary" type="a" :href="payloadUrl(props.row)" target="_blank" rel="noopener" :aria-label="$tr('Вміст пакета')"><q-tooltip>{{ $tr('Вміст пакета (JSON)') }}</q-tooltip></q-btn>
-            <q-btn data-guide-id="finance-export-sent" v-if="props.row.status === 'READY'" flat dense round size="sm" icon="send" color="primary" :aria-label="$tr('Позначити відправленим')" @click="exportAction(props.row, 'sent')"><q-tooltip>{{ $tr('Позначити відправленим') }}</q-tooltip></q-btn>
-            <q-btn data-guide-id="finance-export-confirm" v-if="props.row.status === 'SENT'" flat dense round size="sm" icon="done_all" color="green-8" :aria-label="$tr('Підтвердити прийняття')" @click="exportAction(props.row, 'confirm')"><q-tooltip>{{ $tr('Підтвердити прийняття фінмодулем') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-export-send" v-if="accounting && props.row.status === 'READY'" flat dense round size="sm" icon="cloud_upload" color="primary" :aria-label="$tr('Надіслати в бухгалтерію')" data-testid="exportSend" @click="exportAction(props.row, 'send')"><q-tooltip>{{ $tr('Надіслати в бухгалтерію') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-export-sync" v-if="accounting && props.row.status === 'SENT'" flat dense round size="sm" icon="sync" color="primary" :aria-label="$tr('Оновити стан з бухгалтерії')" data-testid="exportSync" @click="exportAction(props.row, 'sync')"><q-tooltip>{{ $tr('Оновити стан з бухгалтерії') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-export-sent" v-if="!accounting && props.row.status === 'READY'" flat dense round size="sm" icon="send" color="primary" :aria-label="$tr('Позначити відправленим')" @click="exportAction(props.row, 'sent')"><q-tooltip>{{ $tr('Позначити відправленим') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-export-confirm" v-if="!accounting && props.row.status === 'SENT'" flat dense round size="sm" icon="done_all" color="green-8" :aria-label="$tr('Підтвердити прийняття')" @click="exportAction(props.row, 'confirm')"><q-tooltip>{{ $tr('Підтвердити прийняття фінмодулем') }}</q-tooltip></q-btn>
             <q-btn data-guide-id="finance-export-cancel" v-if="canCancelExport && ['READY', 'SENT'].includes(props.row.status)" flat dense round size="sm" icon="undo" color="negative" :aria-label="$tr('Скасувати пакет')" @click="exportAction(props.row, 'cancel')"><q-tooltip>{{ $tr('Скасувати пакет (повернути в чергу)') }}</q-tooltip></q-btn>
           </q-td>
         </template>
@@ -147,7 +149,7 @@ export default {
   data () {
     const today = new Date().toISOString().substring(0, 10);
     return {
-      registers: [], shifts: [], receipts: [], exports: [], adapters: [], receiptShift: null, receiptStatus: null,
+      registers: [], shifts: [], receipts: [], exports: [], adapters: [], receiptShift: null, receiptStatus: null, accounting: false,
       modeOptions: Object.entries(MODES).map(([value, label]) => ({ value, label })),
       receiptStatusOptions: Object.entries(RECEIPT_STATUS).map(([value, label]) => ({ value, label })),
       registerOpen: false, register: {},
@@ -222,9 +224,10 @@ export default {
     payloadUrl (row) { return this.$api.financeExportPayloadUrl(row.id); },
     async loadAll () {
       this.loading = true;
-      await Promise.allSettled([this.loadRegisters(), this.loadShifts(), this.loadReceipts(), this.loadExports(), this.loadAdapters()]);
+      await Promise.allSettled([this.loadRegisters(), this.loadShifts(), this.loadReceipts(), this.loadExports(), this.loadAdapters(), this.loadIntegrations()]);
       this.loading = false;
     },
+    async loadIntegrations () { try { const s = await this.$api.integrationsStatus(); this.accounting = !!(s && s.accounting && s.accounting.configured); } catch (e) { this.accounting = false; } },
     async loadAdapters () { try { this.adapters = this.asList(await this.$api.cashAdapters()); } catch (e) { this.adapters = []; } },
     async loadRegisters () { try { this.registers = this.asList(await this.$api.cashRegisters(true)); } catch (e) { this.notifyError(e); } },
     async loadShifts () {
@@ -266,7 +269,7 @@ export default {
       if (ok) this.loadExports();
     },
     async exportAction (row, action) {
-      const labels = { sent: _tr('Пакет позначено відправленим'), confirm: _tr('Прийняття підтверджено'), cancel: _tr('Пакет скасовано, дані повернуто в чергу') };
+      const labels = { sent: _tr('Пакет позначено відправленим'), confirm: _tr('Прийняття підтверджено'), cancel: _tr('Пакет скасовано, дані повернуто в чергу'), send: _tr('Пакет надіслано в бухгалтерію'), sync: _tr('Стан пакета оновлено') };
       await this.callApi(() => this.$api.financeExportAction(row.id, action), { success: labels[action], loading: false });
       this.loadExports();
     }

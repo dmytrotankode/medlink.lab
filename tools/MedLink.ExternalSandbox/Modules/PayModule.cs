@@ -1,0 +1,172 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace MedLink.ExternalSandbox.Modules;
+
+/// <summary>
+/// Еквайринг і POS-термінал (/pay). API у стилі інтернет-еквайрингу банку: створити платіж (на терміналі або за посиланням),
+/// статус, повернення, callback у систему-мерчанта з підписом HMAC-SHA256. Сума з копійками .13 відхиляється (код 59).
+/// </summary>
+public static class PayModule
+{
+    public static void Map(WebApplication app)
+    {
+        var g = app.MapGroup("/pay/api/v1");
+
+        g.MapGet("/terminals", (SandboxOptions o, HttpRequest r) =>
+            Authorized(o, r) ?? Results.Json(new { terminals = o.Pay.Terminals.Select(t => new { terminalId = t, status = "online", model = "Ingenico Move/5000" }) }));
+
+        g.MapPost("/payments", async (SandboxOptions o, SandboxStore store, HttpRequest r) =>
+        {
+            if (Authorized(o, r) is { } denied) return denied;
+            var body = await ReadJsonAsync(r);
+            var amount = body?["amount"]?.GetValue<long>() ?? 0;
+            if (amount <= 0) return Error(HttpStatusCode.BadRequest, "invalid_amount", "Сума платежу (amount, у копійках) має бути більшою за 0");
+            var terminal = body?["terminalId"]?.GetValue<string>();
+            if (!string.IsNullOrEmpty(terminal) && !o.Pay.Terminals.Contains(terminal)) return Error(HttpStatusCode.NotFound, "terminal_not_found", $"Термінал {terminal} не підключено до мерчанта");
+            var now = DateTime.UtcNow;
+            var p = new PaymentRec
+            {
+                Id = "pay_" + Guid.NewGuid().ToString("N")[..20], AmountKop = amount, Ccy = body?["ccy"]?.GetValue<int>() ?? 980,
+                Reference = body?["reference"]?.GetValue<string>(), Destination = body?["destination"]?.GetValue<string>(), TerminalId = string.IsNullOrEmpty(terminal) ? null : terminal,
+                WebhookUrl = body?["webHookUrl"]?.GetValue<string>(), CreatedAt = now, ModifiedAt = now
+            };
+            if (p.TerminalId != null) { p.Status = "processing"; p.ApproveAt = now.AddSeconds(Math.Max(0, o.Pay.TerminalApproveSeconds)); }
+            lock (store.Gate)
+            {
+                if (p.Reference != null && store.State.Payments.Values.FirstOrDefault(x => x.Reference == p.Reference && x.Status is "processing" or "created") is { } busy && busy.TerminalId == p.TerminalId)
+                    return Error(HttpStatusCode.Conflict, "duplicate_reference", $"Платіж із reference {p.Reference} уже очікує оплати ({busy.Id})");
+                if (p.TerminalId != null && store.State.Payments.Values.Any(x => x.TerminalId == p.TerminalId && x.Status == "processing"))
+                    return Error(HttpStatusCode.Conflict, "terminal_busy", $"Термінал {p.TerminalId} зайнятий іншою операцією");
+                store.State.Payments[p.Id] = p;
+            }
+            store.Touch();
+            var page = $"{r.Scheme}://{r.Host}{r.PathBase}/pay/checkout/{p.Id}";
+            return Results.Json(new { paymentId = p.Id, status = p.Status, pageUrl = p.TerminalId == null ? page : null, terminalId = p.TerminalId });
+        });
+
+        g.MapGet("/payments/{id}", (string id, SandboxOptions o, SandboxStore store, HttpRequest r) =>
+        {
+            if (Authorized(o, r) is { } denied) return denied;
+            lock (store.Gate)
+                return store.State.Payments.TryGetValue(id, out var p) ? Results.Json(Dto(p)) : Error(HttpStatusCode.NotFound, "not_found", "Платіж не знайдено");
+        });
+
+        g.MapPost("/payments/{id}/cancel", async (string id, SandboxOptions o, SandboxStore store, HttpRequest r) =>
+        {
+            if (Authorized(o, r) is { } denied) return denied;
+            var body = await ReadJsonAsync(r);
+            lock (store.Gate)
+            {
+                if (!store.State.Payments.TryGetValue(id, out var p)) return Error(HttpStatusCode.NotFound, "not_found", "Платіж не знайдено");
+                if (p.Status == "processing" || p.Status == "created")
+                {
+                    p.Status = "failure"; p.FailureReason = "Операцію скасовано касиром"; p.ErrCode = "CANCELLED"; p.ModifiedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    if (p.Status != "success") return Error(HttpStatusCode.Conflict, "invalid_state", $"Повернення неможливе: платіж у стані {p.Status}");
+                    var amount = body?["amount"]?.GetValue<long>() ?? p.AmountKop - p.RefundedKop;
+                    if (amount <= 0 || amount > p.AmountKop - p.RefundedKop) return Error(HttpStatusCode.BadRequest, "invalid_amount", "Сума повернення перевищує залишок платежу");
+                    p.RefundedKop += amount; p.ModifiedAt = DateTime.UtcNow;
+                    if (p.RefundedKop == p.AmountKop) p.Status = "reversed";
+                }
+                store.Touch();
+                return Results.Json(Dto(p));
+            }
+        });
+
+        // Сторінка оплати за посиланням (платіж без термінала).
+        app.MapGet("/pay/checkout/{id}", (string id, SandboxStore store) =>
+        {
+            PaymentRec? p;
+            lock (store.Gate) store.State.Payments.TryGetValue(id, out p);
+            if (p == null) return Results.NotFound();
+            var html = $"<!doctype html><html lang=uk><meta charset=utf-8><title>Оплата</title><body style=\"font-family:sans-serif;max-width:420px;margin:40px auto\">" +
+                       $"<h2>Оплата {p.AmountKop / 100m:0.00} грн</h2><p>{WebUtility.HtmlEncode(p.Destination ?? p.Reference ?? "")}</p><p>Стан: {p.Status}</p>" +
+                       (p.Status == "created" ? $"<form method=post><button style=\"padding:10px 24px\">Сплатити карткою 4441 11** **** 1111</button></form>" : "") + "</body></html>";
+            return Results.Content(html, "text/html; charset=utf-8");
+        });
+        app.MapPost("/pay/checkout/{id}", (string id, SandboxStore store) =>
+        {
+            lock (store.Gate)
+            {
+                if (!store.State.Payments.TryGetValue(id, out var p)) return Results.NotFound();
+                if (p.Status == "created") { p.Status = "processing"; p.ApproveAt = DateTime.UtcNow.AddSeconds(1); p.ModifiedAt = DateTime.UtcNow; store.Touch(); }
+            }
+            return Results.Redirect($"/pay/checkout/{id}");
+        });
+    }
+
+    public static object Dto(PaymentRec p) => new
+    {
+        paymentId = p.Id, status = p.Status, amount = p.AmountKop, ccy = p.Ccy, reference = p.Reference, destination = p.Destination, terminalId = p.TerminalId,
+        approvalCode = p.AuthCode, rrn = p.Rrn, maskedPan = p.MaskedPan, failureReason = p.FailureReason, errCode = p.ErrCode,
+        refundedAmount = p.RefundedKop, createdDate = p.CreatedAt.ToString("o"), modifiedDate = p.ModifiedAt.ToString("o")
+    };
+
+    /// <summary>Термінал: картку приклали — схвалення або відмова; потім callback мерчанту.</summary>
+    public static async Task TickAsync(SandboxStore store, SandboxOptions o, IHttpClientFactory http, SandboxJournal journal, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        List<PaymentRec> notify;
+        lock (store.Gate)
+        {
+            foreach (var p in store.State.Payments.Values.Where(p => p.Status == "processing" && p.ApproveAt <= now))
+            {
+                p.ModifiedAt = now;
+                if (p.AmountKop % 100 == 13) { p.Status = "failure"; p.ErrCode = "59"; p.FailureReason = "Відмова банку-емітента: підозра на шахрайство"; }
+                else
+                {
+                    p.Status = "success";
+                    p.AuthCode = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
+                    p.Rrn = now.ToString("yyMMdd") + RandomNumberGenerator.GetInt32(100000, 999999);
+                    p.MaskedPan = "444111******" + RandomNumberGenerator.GetInt32(1000, 9999);
+                }
+                store.Touch();
+            }
+            notify = store.State.Payments.Values.Where(p => p.WebhookUrl != null && p.NotifiedStatus != p.Status && p.Status != "created" && p.Status != "processing").ToList();
+        }
+        foreach (var p in notify)
+        {
+            var body = JsonSerializer.Serialize(Dto(p));
+            var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+            using var req = new HttpRequestMessage(HttpMethod.Post, p.WebhookUrl) { Content = new StringContent(body, Encoding.UTF8, "application/json") }.Tag("pay");
+            req.Headers.TryAddWithoutValidation("X-Timestamp", ts);
+            if (!string.IsNullOrEmpty(o.Pay.CallbackSecret)) req.Headers.TryAddWithoutValidation("X-Signature", Sign(o.Pay.CallbackSecret, ts, body));
+            try
+            {
+                using var resp = await http.CreateClient(Outbound.ClientName).SendAsync(req, ct);
+                if (resp.IsSuccessStatusCode) lock (store.Gate) { p.NotifiedStatus = p.Status; store.Touch(); }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { lock (store.Gate) { p.NotifiedStatus = p.Status; } journal.Note("pay", $"Callback {p.Id} не доставлено: {ex.Message}"); }
+        }
+    }
+
+    public static string Sign(string secret, string timestamp, string body)
+    {
+        using var h = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
+        return "sha256=" + Convert.ToHexString(h.ComputeHash(Encoding.UTF8.GetBytes($"{timestamp}.{body}"))).ToLowerInvariant();
+    }
+
+    private static IResult? Authorized(SandboxOptions o, HttpRequest r)
+    {
+        var token = r.Headers["X-Token"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(token) || (!string.IsNullOrEmpty(o.Pay.MerchantToken) && !FixedEquals(token, o.Pay.MerchantToken)))
+            return Error(HttpStatusCode.Forbidden, "forbidden", "Невірний токен мерчанта (X-Token)");
+        return null;
+    }
+
+    public static bool FixedEquals(string a, string b) => CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+
+    public static IResult Error(HttpStatusCode code, string errCode, string text) => Results.Json(new { errCode, errText = text }, statusCode: (int)code);
+
+    public static async Task<JsonNode?> ReadJsonAsync(HttpRequest r)
+    {
+        try { return await JsonNode.ParseAsync(r.Body); }
+        catch (JsonException) { return null; }
+    }
+}

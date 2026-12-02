@@ -16,6 +16,8 @@
         </template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
+            <q-btn data-guide-id="finance-preauth-send" v-if="props.row.status === 'REQUESTED' && exchangeFor(props.row)" flat dense round size="sm" icon="send" color="primary" :aria-label="$tr('Надіслати страховій')" data-testid="preauthSend" @click="insurer(props.row, 'send')"><q-tooltip>{{ $tr('Надіслати страховій') }}</q-tooltip></q-btn>
+            <q-btn data-guide-id="finance-preauth-sync" v-if="props.row.status === 'REQUESTED' && exchangeFor(props.row)" flat dense round size="sm" icon="sync" color="primary" :aria-label="$tr('Отримати рішення страхової')" data-testid="preauthSync" @click="insurer(props.row, 'sync')"><q-tooltip>{{ $tr('Отримати рішення страхової') }}</q-tooltip></q-btn>
             <q-btn data-guide-id="finance-preauth-approve" v-if="props.row.status === 'REQUESTED'" flat dense round size="sm" icon="check_circle" color="green-8" :aria-label="$tr('Погоджено')" @click="openApprove(props.row)"><q-tooltip>{{ $tr('Внести відповідь «погоджено»') }}</q-tooltip></q-btn>
             <q-btn data-guide-id="finance-preauth-reject" v-if="props.row.status === 'REQUESTED'" flat dense round size="sm" icon="cancel" color="negative" :aria-label="$tr('Відмовлено')" @click="askReason(props.row, 'reject')"><q-tooltip>{{ $tr('Внести відповідь «відмовлено»') }}</q-tooltip></q-btn>
             <q-btn data-guide-id="finance-preauth-apply" v-if="props.row.status === 'APPROVED' && !props.row.isExpired" flat dense round size="sm" icon="assignment_turned_in" color="primary" :aria-label="$tr('Застосувати до замовлення')" @click="openApply(props.row)"><q-tooltip>{{ $tr('Застосувати до замовлення') }}</q-tooltip></q-btn>
@@ -96,7 +98,7 @@ export default {
   mixins: [apiMixin],
   data () {
     return {
-      rows: [], statusFilter: null, payers: [],
+      rows: [], statusFilter: null, payers: [], insurerCodes: [],
       statusOptions: Object.entries(STATUSES).map(([value, label]) => ({ value, label })),
       createOpen: false, form: { payer: null, patient: null, tests: [], note: '' }, patientOptions: [], testOptions: [],
       approveOpen: false, approve: { id: null, authorizationNumber: '', validTo: '', testIds: [] }, approveItems: [],
@@ -119,11 +121,17 @@ export default {
   computed: {
     payerOptions () { return this.payers.filter(p => p.kind !== 'PATIENT' && p.isActive !== false).map(p => ({ id: p.id, label: `${p.name}${p.organizationName ? ' · ' + p.organizationName : ''}` })); }
   },
-  created () { this.load(); this.loadPayers(); },
+  created () { this.load(); this.loadPayers(); this.loadIntegrations(); },
   methods: {
     statusLabel (r) { return r.isExpired ? _tr('Строк минув') : STATUSES[r.status] || r.status; },
     statusColor (r) { return r.isExpired ? 'orange-2' : ({ REQUESTED: 'amber-2', APPROVED: 'green-2', REJECTED: 'red-2', CANCELLED: 'blue-grey-1' })[r.status] || 'grey-3'; },
     async load () { const res = await this.callApi(() => this.$api.preauths({ status: this.statusFilter })); if (res !== undefined) this.rows = this.asList(res); },
+    async loadIntegrations () { try { const s = await this.$api.integrationsStatus(); this.insurerCodes = (s && s.insurance && s.insurance.payers) || []; } catch (e) { this.insurerCodes = []; } },
+    exchangeFor (row) { const payer = this.payers.find(p => p.id === row.payerId); return !!payer && this.insurerCodes.includes(payer.code); },
+    async insurer (row, action) {
+      const ok = await this.callApi(() => (action === 'send' ? this.$api.sendPreauthToInsurer(row.id) : this.$api.syncPreauthInsurer(row.id)), { success: action === 'send' ? _tr('Запит надіслано страховій') : _tr('Стан запиту оновлено'), loading: false });
+      if (ok) this.load();
+    },
     async loadPayers () { try { this.payers = this.asList(await this.$api.payers()); } catch (e) { this.payers = []; } },
     async searchPatients (val, update) {
       if (!val || val.length < 2) { update(() => {}); return; }

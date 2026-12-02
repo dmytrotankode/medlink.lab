@@ -1862,3 +1862,58 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 - **Секрет перевірки бланків** `Lab:VerifySecret` обов'язковий: запасного значення немає, без секрету підпис посилань не формується.
 - **Архів.** Події з `record_state≠2` у журналі `GET mis-events` і лічильниках `mis-events/status` не показуються.
 - **Направлення з МІС** — `POST /mis/referrals` (розд. 9). MedLink викликає його від імені технічного користувача: окремий користувач identity, прив'язаний (`cmn_person.user_id`) до співробітника організації з профілем «Працівник реєстратури (eHealth вторинки)» або роллю `REGISTRAR`. Токен — звичайний токен identity цього користувача; профіль обирається один раз `POST /api/account/authenticate/`. Права перевіряються так само, як для людини (операція реєстрації направлень МІС), дії записуються в журнал аудиту від цього співробітника. Окремої схеми `client_credentials` без користувача ЛІС не приймає.
+
+## 20. Зовнішні сервіси та їх емулятор (потік FX-ext; 01.12.2026; міграція `0043_ext_integration_exchange`)
+
+ЛІС працює із зовнішніми сервісами справжніми HTTP-клієнтами за адресами й ключами з конфігурації. Гілок «мок/демо» в коді ЛІС немає: на стенді адреси вказують на емулятор `tools/MedLink.ExternalSandbox` (окремий процес, `127.0.0.1:5195`), для реального провайдера змінюється лише конфігурація. Коли сервіс не налаштовано, дія відповідає `409 INTEGRATION_NOT_CONFIGURED` («… не налаштовано. Зверніться до адміністратора.»), а екран кнопку не показує.
+
+### 20.1. Конфігурація ЛІС (секрети — лише змінними середовища)
+
+| Ключ | Призначення |
+|---|---|
+| `Lab:Integrations:Payment:BaseUrl`, `Token`, `CallbackSecret`, `CallbackBaseUrl`, `Terminals:{код каси}`, `ApprovalTimeoutSeconds`, `PollIntervalMs` | Еквайр і POS-термінали кас |
+| `Lab:Fiscal:Checkbox:BaseUrl`, `LicenseKey`, `PinCode`, `PollAttempts`, `PollDelayMs` | ПРРО за протоколом Checkbox (та сама секція, що в адаптера фіскалізації) |
+| `Lab:Integrations:Insurance:Insurers:{код платника}:BaseUrl`, `ClientToken`; `Default` | Страхові (API `/v1`) |
+| `Lab:Integrations:Accounting:BaseUrl`, `ApiKey`, `Format` (`XML`/`CSV`), `OrganizationEdrpou` | Бухгалтерія (BAS/1С) |
+| `Lab:Integrations:PollIntervalSeconds`, `TimeoutSeconds`, `WorkerEnabled` | Фоновий обробник рішень страхової, актів і проведень |
+| `Ehealth:Mode=MedLinkProxy`, `Ehealth:Proxy:BaseUrl` | ЄСОЗ через проксі MedLink (емулятор: `…/ehealth/`); режим `MedLinkQueue` — шлюз емулятора читає `ehe_outbox` (розд. 19) |
+| `MisDelivery:Mode=Webhook`, `Url`, `Secret` | Події ЛІС → МІС (емулятор: `/mis/events`) |
+
+Перелік змінних для стенду без значень — `tools/deploy/external-sandbox/lis-integrations.env.example`.
+
+### 20.2. Ендпоїнти ЛІС
+
+| Метод і шлях | Право | Опис |
+|---|---|---|
+| `GET integrations/status` | — | `{payment:{configured, terminalRegisters[]}, prro:{configured}, insurance:{configured, payers[]}, accounting:{configured, format}}` — без адрес і ключів |
+| `GET integrations/exchange?system=&entityType=&entityId=&take=` | `CashRead` | Журнал обміну `lab_integration_exchange` |
+| `POST orders/{id}/payments/terminal` `{registerId, amount}` | `PaymentAdd` | Оплата карткою на терміналі каси: провайдер підтверджує списання, після чого оплата `CARD` реєструється у відкритій зміні (примітка: термінал, маска картки, код авторизації, RRN). Відмова — `409 POS_DECLINED`, без зміни — `409 NO_OPEN_SHIFT` |
+| `POST patients/{patientId}/insurances/{insuranceId}/check` | `PatientInsurancesEdit` | Перевірка поліса у страховій: `{status: VALID|EXPIRED|BLOCKED|NOT_FOUND, statusLabel, programName, validFrom, validTo, franchiseAmount, checkedAt, error}` |
+| `GET patients/{patientId}/insurances/checks` | — | Останні перевірки полісів пацієнта |
+| `POST preauths/{id}/send-to-insurer` | `PreauthCreate` | Гарантійний запит у страхову (поліс — з запиту або чинний поліс пацієнта цієї програми). `{preauth, exchange}` |
+| `POST preauths/{id}/sync-insurer` | `PreauthRead` | Дочитати рішення: `APPROVED` → погодження (номер листа, строк, погоджені послуги, франшиза в примітці), `REJECTED` → відмова з причиною |
+| `POST invoices/{id}/registry`, `POST invoices/{id}/registry/sync` | `InvoiceIssue` | Реєстр наданих послуг за рахунком і акт страхової (номер акта, прийнята сума, спірні рядки) |
+| `GET finance/exports/{id}/file?format=XML|CSV` | `CashRead` | Пакет для бухгалтерії (XML `urn:medlink:lis:accounting-exchange:1.0` або CSV `doc_type;number;date;amount;counterparty;method`) |
+| `POST finance/exports/{id}/send` | `FinanceExportMarkSent` | Надіслати пакет: `READY → SENT`, `externalRef` = ідентифікатор пакета бухгалтерії |
+| `POST finance/exports/{id}/sync` | `FinanceExportConfirm` | Проведено в бухгалтерії → `CONFIRMED` (номер журналу операцій у журналі обміну) |
+| `POST integrations/callbacks/payments/{tenantId}` | анонімно, підпис | Callback еквайра: `X-Timestamp`, `X-Signature: sha256=<hex HMAC-SHA256(secret, "{timestamp}.{body}")>`, вікно ±300 с; інакше 401 |
+
+Фонові переходи (рішення страхової, акти, проведення) виконує `ExternalExchangeWorker` кожні `Lab:Integrations:PollIntervalSeconds` с.
+
+### 20.3. Таблиця `lab_integration_exchange` (RLS `tenant_isolation`)
+
+`id`, `tenant_id`, `system` (`PAYMENT|PRRO|INSURANCE|ACCOUNTING`), `operation` (`POS_PURCHASE|POS_REFUND|PAYMENT_CALLBACK|FISCAL_SALE|FISCAL_RETURN|Z_REPORT|POLICY_CHECK|GUARANTEE|REGISTRY|ACCOUNTING_PACKAGE`), `entity_type`, `entity_id`, `external_id`, `external_ref`, `status` (`PENDING|DONE|FAILED`), `result_code`, `result_text`, `amount`, `request_json`, `response_json`, `attempts`, `next_check_at`, `completed_at` + аудит-колонки evomis. Секрети й `signed_data` у журнал не пишуться.
+
+### 20.4. Емулятор `tools/MedLink.ExternalSandbox`
+
+| Префікс | Протокол |
+|---|---|
+| `/pay/api/v1` | Еквайр: `POST payments` (`amount` у копійках, `terminalId`, `webHookUrl`; `X-Token`), `GET payments/{id}`, `POST payments/{id}/cancel` (скасування або повернення), `GET terminals`; callback із підписом. Сума з копійками `.13` — відмова банку (код 59) |
+| `/prro/api/v1` | Checkbox: `cashier/signinPinCode`, `cashier/shift`, `shifts`, `shifts/{id}`, `shifts/close` (Z-звіт), `receipts/sell` (ідемпотентно за `id`), `receipts/{id}`, `reports` |
+| `/ehealth` | Проксі MedLink до ЄСОЗ preprod: заголовки `ClientId`/`UserId`, конверт `{data, meta}`, помилки `HasException/EhealthResponse`, job `/Jobs/{id}`; е-направлення, пакет DiagnosticReport (CAdES), зразки, персони |
+| `/mis` | `POST events` (перевірка `X-MedLink-Signature`), `POST referrals/send` (направлення в ЛІС `POST api/v1/lab/mis/referrals`) |
+| `/insurance/v1` | `policies/check`, `guarantees` (+`/{id}/decision` для оператора), `registries`, `registries/{id}/act`; заголовок `Client-Token` |
+| `/accounting/api/v1` | `POST packages` (XML/CSV, `X-Api-Key`), `GET packages/{id}` (`RECEIVED → POSTED`, проведення 361/703, 301/333/311–361) |
+| `/sandbox` | Службова сторінка: журнал обміну, кнопки «Надіслати направлення», «Прогнати чергу ЄСОЗ», рішення за гарантійним запитом, скидання |
+
+Шлюз черги ЄСОЗ (`Sandbox:Gateway:ConnectionString`) обробляє `ehe_outbox` за розд. 19: захоплення, `WAITING_JOB` з `job_id`, `DONE`/`FAILED` (`VALIDATION`, `CONFLICT`, `AUTH`, `CONFIG`, `JOB_FAILED`) і `DEAD` після вичерпання спроб. Розгортання: `tools/deploy/external-sandbox/` (systemd-одиниця, `install-external-sandbox.sh`, приклади env).
