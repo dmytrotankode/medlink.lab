@@ -1,0 +1,32 @@
+# Коннектор аналізаторів демо-організації ХОКЛ на стенді ЛІС /lab-v2 (127.0.0.1:5191, PathBase /lab-v2).
+# Встановлюється stand-setup-hokl.sh (крок services); реєстрація — крок register того ж скрипта (PENDING-інсталяція із сіду ХОКЛ).
+# Реєстрація (одноразово): MedLink.LabConnector setup --server http://127.0.0.1:5191/lab-v2 --install-key <КЛЮЧ> --name "Коннектор ургентної лабораторії"
+#   --data-dir /srv/medlink-lab-v2/connector-data-hokl --status-port 5197
+# Дані (ключ API, кеш конфігурації, офлайн-буфер, журнали) — у /srv/medlink-lab-v2/connector-data-hokl.
+[Unit]
+Description=MedLink LIS — коннектор аналізаторів ХОКЛ (стенд /lab-v2)
+After=network-online.target medlink-lab-v2.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=medlinklab
+Group=medlinklab
+WorkingDirectory=/srv/medlink-lab-v2/connector
+Environment=DOTNET_ROLL_FORWARD=Major
+Environment=MEDLINK_CONNECTOR_DATA=/srv/medlink-lab-v2/connector-data-hokl
+Environment=Logging__LogLevel__Default=Information
+ExecStart=/srv/medlink-lab-v2/connector/MedLink.LabConnector run --status-port 5197
+Restart=always
+RestartSec=15
+Nice=5
+CPUQuota=25%
+MemoryMax=384M
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/medlink-lab-v2/connector-data-hokl
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

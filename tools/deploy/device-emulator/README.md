@@ -32,6 +32,21 @@ bash stand-setup.sh services                                     # systemd: medl
 bash stand-setup.sh status
 ```
 
+Сторінка стану коннектора — `127.0.0.1:$STATUS_PORT` (типово 5196; 5193 на сервері стенду зайнятий іншою службою).
+Тіло запиту `PUT /analyzers/{id}` формує `analyzer_req.py` (окремий файл: JSON відповіді `GET /analyzers` іде йому в stdin).
+
+### Демо-організація ХОКЛ
+
+Окремий коннектор (засіяна PENDING-інсталяція «Коннектор ургентної лабораторії») і три емулятори: OKL-HEMA ← `sysmex-xn` (47111),
+OKL-COAG ← `coag-ca600` (47113), OKL-COBAS-E402 ← `cobas-e411` (47114); сторінка стану — 5197. Карти каналів засіває сідер ХОКЛ.
+
+```bash
+LIS_AUTH_HEADER='…адміністратор ХОКЛ…' bash stand-setup-hokl.sh register    # ключ інсталяції з бази → setup, дані в connector-data-hokl
+LIS_AUTH_HEADER='…адміністратор ХОКЛ…' bash stand-setup-hokl.sh analyzers
+bash stand-setup-hokl.sh services      # medlink-lab-connector-v2-hokl, medlink-device-emulator-hokl@<профіль>
+bash stand-setup-hokl.sh status
+```
+
 Що відбувається на кроках:
 1. **register** — створює інсталяцію коннектора `POST /api/v1/lab/connectors` (відповідь містить `installKey`) і виконує
    `MedLink.LabConnector setup --server http://127.0.0.1:5191/lab-v2 --install-key <installKey>`. Коннектор отримує ключ API

@@ -1,6 +1,6 @@
 # Коннектор аналізаторів для стенду ЛІС /lab-v2 (127.0.0.1:5191, PathBase /lab-v2).
 # Реєстрація (одноразово): MedLink.LabConnector setup --server http://127.0.0.1:5191/lab-v2 --install-key <КЛЮЧ> --name "Стенд lab-v2"
-#   --data-dir /srv/medlink-lab-v2/connector-data --status-port 5193
+#   --data-dir /srv/medlink-lab-v2/connector-data --status-port 5196
 # Дані (ключ API, кеш конфігурації, офлайн-буфер, журнали) — у /srv/medlink-lab-v2/connector-data.
 [Unit]
 Description=MedLink LIS — коннектор аналізаторів (стенд /lab-v2)
@@ -15,7 +15,7 @@ WorkingDirectory=/srv/medlink-lab-v2/connector
 Environment=DOTNET_ROLL_FORWARD=Major
 Environment=MEDLINK_CONNECTOR_DATA=/srv/medlink-lab-v2/connector-data
 Environment=Logging__LogLevel__Default=Information
-ExecStart=/srv/medlink-lab-v2/connector/MedLink.LabConnector run --status-port 5193
+ExecStart=/srv/medlink-lab-v2/connector/MedLink.LabConnector run --status-port 5196
 Restart=always
 RestartSec=15
 Nice=5

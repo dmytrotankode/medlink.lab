@@ -8,7 +8,8 @@
 #         services  — встановити й запустити systemd-служби коннектора та емуляторів
 #         status    — стан служб і приладів
 # Змінні: LIS_AUTH_HEADER — заголовок авторизації співробітника-адміністратора для API ЛІС (напр. "Authorization: Bearer …"), не друкується;
-#         LIS_URL (http://127.0.0.1:5191/lab-v2), REPO (шлях до репозиторію для publish), PROFILES ("sysmex-xn mindray-bs coag-ca600 cobas-e411").
+#         LIS_URL (http://127.0.0.1:5191/lab-v2), REPO (шлях до репозиторію для publish), PROFILES ("sysmex-xn mindray-bs coag-ca600 cobas-e411"),
+#         STATUS_PORT — порт сторінки стану коннектора (типово 5196; ХОКЛ — 5197, див. stand-setup-hokl.sh).
 set -euo pipefail
 
 LIS_URL="${LIS_URL:-http://127.0.0.1:5191/lab-v2}"
@@ -18,6 +19,8 @@ BIN="$APP_ROOT/connector"
 DATA="$APP_ROOT/connector-data"
 SVC_USER=medlinklab
 PROFILES="${PROFILES:-sysmex-xn mindray-bs coag-ca600 cobas-e411}"
+# порт сторінки стану коннектора (127.0.0.1); 5193 на сервері стенду зайнятий іншою службою
+STATUS_PORT="${STATUS_PORT:-5196}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 # профіль → код приладу на стенді, порт емулятора (емулятор слухає, коннектор підключається), режим замовлень
@@ -47,7 +50,7 @@ step_register() {
   local created key
   created="$(api POST /connectors '{"name":"Стенд — прилади (емулятори)","pollIntervalSec":30,"heartbeatIntervalSec":30}')"
   key="$(printf '%s' "$created" | python3 -c 'import json,sys; print(json.load(sys.stdin)["installKey"])')"
-  sudo -u "$SVC_USER" "$BIN/MedLink.LabConnector" setup --server "$LIS_URL" --install-key "$key" --name "Стенд lab-v2" --data-dir "$DATA" --status-port 5193 >/dev/null
+  sudo -u "$SVC_USER" "$BIN/MedLink.LabConnector" setup --server "$LIS_URL" --install-key "$key" --name "Стенд lab-v2" --data-dir "$DATA" --status-port "$STATUS_PORT" >/dev/null
   chmod 600 "$DATA/appsettings.local.json"
   say "коннектор зареєстровано; ключ API збережено лише у $DATA/appsettings.local.json"
 }
@@ -61,19 +64,7 @@ step_analyzers() {
     local code="${CODE[$p]}" port="${PORT[$p]}" auto=true
     [ "${MODE[$p]}" = download ] && auto=false
     local body
-    body="$(printf '%s' "$list" | python3 - "$code" "$cid" "$port" "$auto" <<'PY'
-import json, sys
-items = json.load(sys.stdin)
-items = items.get("items", items) if isinstance(items, dict) else items
-code, cid, port, auto = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4] == "true"
-a = next((x for x in items if x["code"] == code), None)
-if a is None: sys.exit(f"прилад {code} не знайдено")
-req = {k: a.get(k) for k in ["code", "name", "analyzerTypeId", "departmentId", "comPort", "baudRate", "parity", "dataBits", "stopBits", "flowControl", "filePath", "filePollSec", "isActive"]}
-req.update(connectorId=cid, connectionMode="TCP", tcpHost="127.0.0.1", tcpPort=port, isTcpServer=False, autoQueryOrders=auto, scanner=a.get("scanner"),
-           parameterMap=[{k: m.get(k) for k in ["analyzerCode", "testCode", "factor", "offset", "unitOverride", "linearityLow", "linearityHigh", "autoDilutionFactor", "methodCode"]} for m in a["parameterMap"]])
-print(a["id"]); print(json.dumps(req, ensure_ascii=False))
-PY
-)"
+    body="$(printf '%s' "$list" | python3 "$HERE/analyzer_req.py" "$code" "$cid" "$port" "$auto")"
     local id="${body%%$'\n'*}" json="${body#*$'\n'}"
     api PUT "/analyzers/$id" "$json" >/dev/null
     printf 'EMU_ARGS=--listen %s --mode %s%s --qc-min 120 --status-min 15 --run-sec 30\n' "$port" "${MODE[$p]}" \
@@ -84,7 +75,8 @@ PY
 
 step_services() {
   install -d -m 0755 /etc/medlink
-  install -m 0644 "$HERE/medlink-lab-connector-v2.service" /etc/systemd/system/
+  sed -e "s/--status-port [0-9]*/--status-port $STATUS_PORT/" "$HERE/medlink-lab-connector-v2.service" > /etc/systemd/system/medlink-lab-connector-v2.service
+  chmod 0644 /etc/systemd/system/medlink-lab-connector-v2.service
   install -m 0644 "$HERE/medlink-device-emulator@.service" /etc/systemd/system/
   systemctl daemon-reload
   for p in $PROFILES; do [ -f "/etc/medlink/device-emulator-$p.env" ] || die "спершу крок analyzers"; systemctl enable --now "medlink-device-emulator@$p"; done
@@ -95,7 +87,7 @@ step_services() {
 step_status() {
   systemctl --no-pager --lines=0 status medlink-lab-connector-v2 || true
   for p in $PROFILES; do systemctl --no-pager --lines=3 status "medlink-device-emulator@$p" || true; done
-  curl -fsS "http://127.0.0.1:5193/status.json" | head -c 2000 || true; echo
+  curl -fsS "http://127.0.0.1:$STATUS_PORT/status.json" | head -c 2000 || true; echo
 }
 
 case "${1:-}" in

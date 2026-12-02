@@ -1,0 +1,29 @@
+# Емулятор приладу демо-організації ХОКЛ (стенд ЛІС /lab-v2): справжній протокол (ASTM E1381/E1394 або HL7/MLLP) по TCP.
+# Екземпляр = профіль: sysmex-xn (47111) | coag-ca600 (47113) | cobas-e411 (47114); встановлюється stand-setup-hokl.sh.
+# Параметри — /etc/medlink/device-emulator-hokl-%i.env (EMU_ARGS). Див. tools/deploy/device-emulator/README.md.
+[Unit]
+Description=MedLink LIS — емулятор приладу ХОКЛ %i (стенд /lab-v2)
+After=network-online.target medlink-lab-connector-v2-hokl.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=medlinklab
+Group=medlinklab
+WorkingDirectory=/srv/medlink-lab-v2/connector
+EnvironmentFile=/etc/medlink/device-emulator-hokl-%i.env
+ExecStart=/srv/medlink-lab-v2/connector/MedLink.LabConnector simulate-device --profile %i $EMU_ARGS
+Restart=always
+RestartSec=10
+# мале навантаження: один потік, малий пріоритет, обмеження пам'яті та CPU
+Nice=10
+CPUQuota=10%
+MemoryMax=128M
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=/srv/medlink-lab-v2/connector
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
