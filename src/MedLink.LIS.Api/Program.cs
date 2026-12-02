@@ -34,6 +34,7 @@ if (string.IsNullOrWhiteSpace(pgQuery.Collation)) pgQuery.Collation = null;
 builder.Services.AddSingleton(pgQuery);
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<MedLink.LIS.Api.Services.Realtime.IDispatchNotifier, MedLink.LIS.Api.Services.Realtime.DispatchNotifier>();
+builder.Services.AddSingleton<MedLink.LIS.Api.Services.Realtime.IStaffAlertNotifier, MedLink.LIS.Api.Services.Realtime.StaffAlertNotifier>();
 builder.Services.AddSingleton<MedLink.LIS.Api.Services.Realtime.DispatchChangeInterceptor>();
 builder.Services.AddDbContext<LisDbContext>((sp, o) => o.UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>())).AddInterceptors(new PgQueryInterceptor(pgQuery), sp.GetRequiredService<MedLink.LIS.Api.Services.Realtime.DispatchChangeInterceptor>()));
 builder.Services.AddScoped<MedLink.Guide.IGuideUserResolver, LisGuideUserResolver>();
@@ -138,6 +139,7 @@ builder.Services.AddSingleton<CitoSlaEngine>();
 builder.Services.AddHostedService<CitoSlaWorker>(); // CITO КДЛ: порушення строку видачі — завідувачу (FR-REG-004)
 builder.Services.AddHostedService<CapaReminderWorker>(); // нагадування про строки коригувальних дій CAPA (FR-GAP-034.5)
 builder.Services.AddScoped<CitoSlaService>();
+builder.Services.AddScoped<DutyService>();
 builder.Services.AddSingleton<MisJobsEngine>();
 builder.Services.AddHostedService<MisJobsWorker>(); // словник інтервенцій за розкладом, автопереназначення офлайн, розклади призначень МІС
 builder.Services.AddScoped<CriticalAlertService>();

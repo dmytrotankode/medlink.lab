@@ -3,6 +3,8 @@ namespace MedLink.LIS.Api.Services.Notifications;
 public static class NotifyChannels
 {
     public const string Email = "EMAIL", Sms = "SMS", Viber = "VIBER", Telegram = "TELEGRAM";
+    /// <summary>Мобільний push: заділ каналу (немає в All і не надсилається), підключається разом з мобільним застосунком.</summary>
+    public const string Push = "PUSH";
     public static readonly string[] All = { Email, Sms, Viber, Telegram };
     public static string Label(string c) => c switch { Email => "Електронна пошта", Sms => "SMS", Viber => "Viber", Telegram => "Telegram", "PUSH" => "Push", _ => c };
     /// <summary>Вид шаблону для каналу: EMAIL — лист, TEXT — коротке повідомлення (SMS, Viber, Telegram).</summary>

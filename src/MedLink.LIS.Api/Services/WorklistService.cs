@@ -192,6 +192,9 @@ public sealed class WorklistService
             DoctorNotifiedName = req.DoctorName, Phone = req.Phone, Department = req.Department, ReadbackConfirmed = req.ReadbackConfirmed,
             NotifiedById = _current.EmployeeId, NotifiedAt = DateTime.UtcNow, Comments = req.Comments
         };
+        var since = DateTime.UtcNow.AddHours(-6);
+        var attempt = await _db.CallAttempts.AsNoTracking().Where(a => a.ResultId == result.Id && a.StartedAt >= since).OrderByDescending(a => a.StartedAt).FirstOrDefaultAsync();
+        if (attempt != null) { call.CallStartedAt = attempt.StartedAt; call.CallMethod = attempt.Method; }
         _db.PanicCalls.Add(call);
         _audit.Log("CREATE", "lab_panic_call", call.Id, null, call);
         if (call.ReadbackConfirmed) await MisLabEvents.EmitCriticalCalledAsync(_db, call);

@@ -109,10 +109,10 @@
               <div class="col-12 col-md-3"><q-input data-guide-id="orders-cr-clinic-num" v-model="form.referrerNumber" outlined dense :label="$tr('№ направлення клініки')" /></div>
             </template>
             <div class="col-12 col-md-4">
-              <q-select v-model="form.doctorId" outlined dense clearable :label="form.referralType === 'INTERNAL' ? $tr('Лікар закладу *') : $tr('Лікар-замовник')" :options="doctorOptions" emit-value map-options use-input input-debounce="0" @filter="filterDoctors" />
+              <q-select v-model="form.doctorId" data-testid="orderDoctor" data-guide-id="orders-f-doctor" outlined dense clearable :label="form.referralType === 'INTERNAL' ? $tr('Лікар закладу *') : $tr('Лікар-замовник')" :options="doctorOptions" emit-value map-options use-input input-debounce="0" @filter="filterDoctors" />
             </div>
             <div class="col-12 col-md-4">
-              <q-select data-guide-id="orders-f-dept" v-model="form.departmentId" outlined dense clearable :label="$tr('Відділення')" :options="departmentOptions" emit-value map-options />
+              <q-select data-guide-id="orders-f-dept" data-testid="orderDepartment" v-model="form.departmentId" outlined dense clearable :label="$tr('Відділення')" :options="departmentOptions" emit-value map-options @input="onDepartmentChange" />
             </div>
             <div class="col-12">
               <q-input v-model="form.clinicalNotes" outlined dense autogrow :label="$tr('Клінічні дані / діагноз (МКХ-10), коментар')" />
@@ -321,9 +321,16 @@ export default {
     tubeTypes () { return this.$store.getters['dictionaries/items']('tube-types'); },
     employees () { return this.$store.getters['dictionaries/items']('employees'); },
     departmentOptions () { return this.$store.getters['dictionaries/options']('departments'); },
+    /** Лікарі за відділенням направлення; якщо відділення не обрано або в ньому немає лікарів — усі лікарі закладу (запасний варіант — усі співробітники). */
+    doctorPool () {
+      const doctors = this.employees.filter(e => e.isDoctor);
+      const pool = doctors.length ? doctors : this.employees;
+      const inDept = this.form.departmentId ? pool.filter(e => e.departmentId === this.form.departmentId) : [];
+      return inDept.length ? inDept : pool;
+    },
     doctorOptions () {
       const f = this.doctorFilter.toLowerCase();
-      return this.employees
+      return this.doctorPool
         .map(e => ({ value: e.id, label: e.fullName || e.name, caption: e.position }))
         .filter(o => !f || (o.label || '').toLowerCase().includes(f));
     },
@@ -384,7 +391,7 @@ export default {
       handler (v) {
         if (v) {
           this.reset();
-          this.$store.dispatch('dictionaries/loadMany', ['profiles', 'tests', 'biomaterials', 'tube-types', 'employees', 'departments']);
+          Promise.resolve(this.$store.dispatch('dictionaries/loadMany', ['profiles', 'tests', 'biomaterials', 'tube-types', 'employees', 'departments'])).then(() => this.applyCurrentUser());
         }
       }
     }
@@ -500,6 +507,17 @@ export default {
         this.referralLoading = false;
       }
     },
+    /** Відділення і лікар за поточним користувачем: відділення — з його підрозділу, лікар — він сам, якщо лікар; обидва поля можна змінити. */
+    applyCurrentUser () {
+      const me = this.$store.getters['context/currentEmployee'];
+      if (!me || !this.value) return;
+      if (!this.form.departmentId && me.departmentId) this.form.departmentId = me.departmentId;
+      if (!this.form.doctorId && (me.isDoctor || (this.employees.find(e => e.id === me.id) || {}).isDoctor)) this.form.doctorId = me.id;
+    },
+    onDepartmentChange () {
+      // лікар іншого відділення не лишається в полі: список лікарів відділення підставляється за вибором
+      if (this.form.doctorId && this.form.departmentId && !this.doctorPool.some(e => e.id === this.form.doctorId)) this.form.doctorId = null;
+    },
     reset () {
       this.payerId = 'AUTO';
       this.policies = []; this.policyId = null; this.authorizationNumber = ''; this.quote = null;
@@ -514,6 +532,7 @@ export default {
       this.patient = null;
       this.newPatientMode = false;
       this.form = emptyForm();
+      this.applyCurrentUser();
       this.submitError = '';
       this.newPatient = { lastName: '', firstName: '', middleName: '', birthDate: '', gender: null, phone: '', taxId: '', email: '' };
       this.patientDups = []; this.orderDups = [];

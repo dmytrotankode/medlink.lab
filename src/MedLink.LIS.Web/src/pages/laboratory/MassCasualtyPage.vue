@@ -69,6 +69,9 @@
       </q-card>
     </q-dialog>
 
+    <!-- етикетки пачки після реєстрації -->
+    <labels-dialog v-model="labelsOpen" batch :labels="batchLabels" :loading="labelsLoading" @closed="load" @printed="load" />
+
     <!-- ідентифікація -->
     <q-dialog v-model="identify.open">
       <q-card style="min-width: 520px; max-width: 92vw">
@@ -122,6 +125,7 @@ import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import { formatDateTime, formatTime, downloadBlob } from '../../utils/format';
 import { getOperationAccessLevel } from '../../services/securityService';
+import LabelsDialog from '../../components/common/LabelsDialog.vue';
 
 const STAGES = {
   WAITING: { label: 'Очікує забору', color: 'grey-7' },
@@ -134,8 +138,10 @@ const STAGES = {
 export default {
   name: 'MassCasualtyPage',
   mixins: [apiMixin],
+  components: { LabelsDialog },
   data () {
     return {
+      labelsOpen: false, labelsLoading: false, batchLabels: [],
       queue: {},
       includeClosed: false,
       tick: Date.now(),
@@ -227,9 +233,17 @@ export default {
         if (!res) return;
         this.register.open = false;
         this.$q.notify({ type: 'positive', message: _tr('Зареєстровано постраждалих: {0}', [res.count]) });
-        await this.printLabels(res.items.map(i => i.orderId));
+        await this.showBatchLabels(res.items.map(i => i.orderId));
         this.load();
       } finally { this.saving = false; }
+    },
+    /** Етикетки пачки показуються в діалозі (штрихкод, номер «Невідомий …»), друк — кнопкою «Друкувати». */
+    async showBatchLabels (orderIds) {
+      this.batchLabels = []; this.labelsLoading = true; this.labelsOpen = true;
+      try {
+        const lists = await Promise.all(orderIds.map(id => this.$api.orderLabels(id)));
+        this.batchLabels = lists.reduce((all, res) => all.concat(Array.isArray(res) ? res : (res && res.items) || []), []);
+      } catch (e) { this.labelsOpen = false; this.notifyError(e); } finally { this.labelsLoading = false; }
     },
     async printLabels (orderIds) {
       const blob = await this.callApi(() => this.$api.massCasualtyLabels(orderIds));

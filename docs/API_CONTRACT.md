@@ -2089,3 +2089,28 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 **Таблиці (міграція `0049_fx_bi_epi_signals`):** `lab_epi_signal_rule` (phenotype unique у межах організації, min_isolates, window_days, is_active), `lab_epi_signal` (phenotype, organism_code, organism_name, ward, window_start, window_end, isolate_count, min_isolates, window_days, isolate_ids, status, detected_at, reviewed_at/by_id, closed_at/by_id, note, notified_count); RLS за `tenant_id`.
 
 **Демо-історія** (`Lab:DemoExtended=true`, маркер `demo.analytics`): 90 діб замовлень відділень і районних лікарень, ВКЯ й калібрування, ~600 ізолятів з антибіотикограмами (кластери CRE у ВАІТ і MRSA у хірургії), норми витрат на 30 показників і списання з перевитратою 3–8 %.
+
+## 52. Чергування, дзвінок черговому лікарю, сповіщення в системі, пагінація списку кабінету (потік R3, 02.12.2026)
+
+Модель «співробітник — відділення — чергування»: співробітник (`org_employee`) має відділення (`department_id`), телефон (`cmn_person.phone`) і ознаку лікаря (`lab_employee_settings.is_doctor`, ознака `isDoctor` у `/dictionaries/employees` та `/context/me`); чергування — таблиця `lab_duty_shift`. Поточний черговий відділення — зміна, що містить момент «зараз».
+
+| Метод | Шлях | Право | Призначення |
+|---|---|---|---|
+| GET | `/duty/current?departmentId\|orderId\|resultId` | `PanicCallCreate` | `{orderId, departmentId, departmentName, onDuty: {employeeId, fullName, phone, position, departmentId, shift, startsAt, endsAt, scheduled}\|null, doctors[]}`. `scheduled=true` — зміна з графіка; `false` — графіка немає, повернуто лікаря відділення (перший за ПІБ). Для `orderId`/`resultId` відділення береться із замовлення. |
+| GET | `/duty/shifts?departmentId&from&to` | `PanicCallCreate` | Графік за період (типово 7 діб від сьогодні): `items[] {id, departmentId, departmentName, employeeId, employeeName, phone, shift, startsAt, endsAt, note}` |
+| POST | `/duty/shifts` `{departmentId, employeeId, startsAt, endsAt, shift?, note?}` | `LabSettingsUpdate` | `shift` = `DAY` (типово) \| `NIGHT` \| `FULL`; `endsAt` після `startsAt`, інакше 400; аудит `CREATE lab_duty_shift` |
+| DELETE | `/duty/shifts/{id}` | `LabSettingsUpdate` | М'яке видалення зміни (204) |
+| POST | `/calls/dial` `{resultId?, orderId?, employeeId?, name?, phone, method?}` | `PanicCallCreate` | Початок дзвінка черговому. `method` = `TEL` (типово; набір з пристрою за посиланням `tel:`) або `PBX` (набір через АТС). Відповідь 201: `{id, resultId, orderId, calleeEmployeeId, calleeName, phone, method, startedAt, pbxCallId, pbxStatus, error, telUri}`. Час початку записується в `lab_call_attempt` і в аудит (`CALL_START`). Якщо АТС не налаштована, `method` повертається `TEL`, а `error` = «АТС не налаштовано — набір з пристрою»; збій АТС не блокує дзвінок (`pbxStatus=failed`, текст у `error`). Некоректний телефон — 400. |
+| GET | `/calls/attempts?orderId&resultId&from&to` | `PanicCallCreate` | Журнал початку дзвінків `{items[]}` (до 500, нові першими) |
+
+`POST /panic-calls` (реєстрація розмови з read-back) без змін у запиті; відповідь і `GET /panic-calls` додатково мають `callStartedAt` і `callMethod` (`TEL` \| `PBX` \| `null`), якщо до реєстрації з ЛІС набирали той самий результат протягом 6 год.
+
+**АТС (click-to-call).** Конфігурація `Lab:Integrations:Pbx` (`BaseUrl` до `/pbx/api/v1`, `ApiKey` — заголовок `X-Api-Key`, `Extension` — внутрішній номер). Протокол АТС: `POST {BaseUrl}/calls {from, to, reference}` → 201 `{id, status: ringing, ...}`; `GET {BaseUrl}/calls/{id}` → `ringing` → `answered`. Емулятор — модуль `/pbx` у `tools/MedLink.ExternalSandbox` (`Sandbox:Pbx:ApiKey`, `RingSeconds`); перехід на реальну АТС — лише зміна адреси й ключа.
+
+**Сповіщення в системі про критичне значення й ескалацію.** Хаб `/hubs/dispatch` (той самий SignalR-хаб табло) надсилає групі організації подію `criticalAlert` з об'єктом `{kind, alertId, orderId, orderNumber, resultId, testCode, text, recipients[]}`: `kind` = `CRITICAL` (виявлено критичне значення; `recipients` — лікар-направник і черговий лікар відділення замовлення) або `ESCALATION` (ланка ескалації; `recipients` — співробітники ланки). Порожній `recipients` — для всіх підключених співробітників. Екран показує спливаюче вікно зі звуком і кнопкою переходу до замовлення (`lab-order-card`); системне сповіщення браузера — через Notification API та service worker (`pwa-sw.js`, обробник `notificationclick`). Повідомлення не містить даних пацієнта. Подія додається до листа/SMS (черга `lab_patient_notification`), а не замінює їх. Канал `PUSH` (`NotifyChannels.Push`) — лише заділ: надсилання на мобільний застосунок підключається разом із ним і зараз не реалізовано.
+
+**Кабінет пацієнта: список.** `GET /portal/{patientId}/orders?envelope=1&limit=N` без фільтрів `status`/`updatedSince` обмежує вибірку в БД (`limit`+1 запис), а не після завантаження всієї історії; формат відповіді не змінено. Кабінет запитує першу сторінку з 20 замовлень і дочитує за `cursor`.
+
+**GET-запити клієнта:** при мережевій помилці, тайм-ауті або 502/503/504 повторюються до двох разів (паузи 0,7 і 1,8 с); тайм-аут показується як «Сервер відповідає повільно…», а не як недоступність API.
+
+**Таблиці (міграція `0050_r3_duty_calls`):** `lab_duty_shift` (department_id, employee_id, starts_at, ends_at, shift, note), `lab_call_attempt` (result_id, order_id, callee_employee_id, callee_name, phone, method, started_at, started_by_id, pbx_call_id, pbx_status, error); колонки `lab_employee_settings.is_doctor`, `lab_panic_call.call_started_at`, `lab_panic_call.call_method`. Обидві нові таблиці — з RLS за `tenant_id`.

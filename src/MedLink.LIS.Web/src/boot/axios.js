@@ -112,7 +112,23 @@ export default ({ store, Vue }) => {
     }
   };
 
+  // Повільний або перевантажений сервер: GET-запити повторюються (до двох разів із паузою), лише потім показується помилка.
+  const RETRY_PAUSES = [700, 1800];
+  const retryable = error => {
+    const config = error && error.config;
+    if (!config || String(config.method).toLowerCase() !== 'get' || config.noRetry || config.responseType === 'blob') return false;
+    if ((config.__retry || 0) >= RETRY_PAUSES.length) return false;
+    if (error.response) return [502, 503, 504].includes(error.response.status);
+    return !!error.request || error.code === 'ECONNABORTED';
+  };
+
   const onError = error => {
+    if (!axios.isCancel(error) && retryable(error)) {
+      const config = error.config;
+      config.__retry = (config.__retry || 0) + 1;
+      const instance = config.baseURL === '' ? httpRoot : http;
+      return new Promise(resolve => setTimeout(resolve, RETRY_PAUSES[config.__retry - 1])).then(() => instance.request(config));
+    }
     if (axios.isCancel(error)) {
       error.isSessionLost = true;
       return Promise.reject(error);

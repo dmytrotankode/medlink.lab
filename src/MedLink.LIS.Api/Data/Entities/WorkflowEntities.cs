@@ -414,6 +414,10 @@ public class LabPanicCall : TenantEntity
     [MaxLength(64)] public string NotifiedById { get; set; } = "";
     public DateTime NotifiedAt { get; set; } = DateTime.UtcNow;
     [MaxLength(1024)] public string? Comments { get; set; }
+    /// <summary>Початок дзвінка (з журналу спроб lab_call_attempt, якщо дзвінок набрано з ЛІС).</summary>
+    public DateTime? CallStartedAt { get; set; }
+    /// <summary>TEL | PBX; null — дзвінок зареєстровано без набору з ЛІС.</summary>
+    [MaxLength(8)] public string? CallMethod { get; set; }
 }
 
 [Table("lab_worklist_batch")]

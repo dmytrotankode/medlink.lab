@@ -123,6 +123,7 @@
             <template v-slot:body-cell-enteredAt="props"><q-td :props="props">{{ props.row.enteredAt || props.row.resultedAt | datetime }}</q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
+                <duty-call-button :result-id="props.row.resultId" :order-id="props.row.orderId" :disable="!canCall" testid="quickCall" />
                 <q-btn data-guide-id="validation-call-btn" dense color="negative" icon="call" :label="$tr('Дзвінок')" size="sm" :disable="!canCall" :data-testid="`call-${props.row.testCode}`" @click="openCall(props.row)"><q-tooltip v-if="!canCall">{{ rightHint }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="open_in_new" color="grey-8" :disable="!props.row.orderId" @click="$router.push({ name: 'lab-order-card', params: { id: props.row.orderId } })" />
               </q-td>
@@ -164,6 +165,7 @@ import reasonsMixin from '../../../mixins/reasonsMixin';
 import VerifyResultDialog from '../../../components/results/VerifyResultDialog.vue';
 import ResultEditorDialog from '../../../components/results/ResultEditorDialog.vue';
 import PanicCallDialog from './PanicCallDialog.vue';
+import DutyCallButton from '../../../components/results/DutyCallButton.vue';
 import TrendMini from '../../../components/charts/TrendMini.vue';
 import SopButton from '../../../components/quality/SopButton.vue';
 import { FLAG, toOptions, isCritical, flagMeta } from '../../../utils/statuses';
@@ -173,7 +175,7 @@ import { canVerify as verifyAllowed, allows, enterBlockReason, resultRulesContex
 export default {
   name: 'ValidationPanic',
   mixins: [apiMixin, reasonsMixin],
-  components: { VerifyResultDialog, ResultEditorDialog, PanicCallDialog, TrendMini, SopButton },
+  components: { VerifyResultDialog, ResultEditorDialog, PanicCallDialog, DutyCallButton, TrendMini, SopButton },
   data () {
     return {
       tab: 'review',

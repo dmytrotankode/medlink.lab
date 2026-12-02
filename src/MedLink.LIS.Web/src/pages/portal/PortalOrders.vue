@@ -20,6 +20,14 @@
       <q-select v-model="statusFilter" dense outlined clearable :label="$tr('Статус')" :options="statusOptions" emit-value map-options style="min-width: 180px" />
     </div>
 
+    <div v-if="!loaded" data-testid="portalOrdersSkeleton">
+      <div v-for="n in 3" :key="n" class="medlink-card q-pa-md q-mb-sm">
+        <div class="row items-center justify-between q-mb-sm"><q-skeleton type="text" width="180px" /><q-skeleton type="QBadge" width="90px" /></div>
+        <q-skeleton type="text" width="70%" class="q-mb-sm" />
+        <q-skeleton type="rect" height="10px" class="q-mb-sm" />
+        <div class="row justify-end"><q-skeleton type="QBtn" width="140px" /></div>
+      </div>
+    </div>
     <div v-for="o in filtered" :key="o.id" class="medlink-card q-pa-md q-mb-sm order-item cursor-pointer" :data-testid="`portal-order-${o.orderNumber}`" @click="open(o)">
       <div class="row items-center justify-between q-mb-xs">
         <div><span class="text-weight-bold">№ {{ o.orderNumber }}</span> <span class="text-grey-7 q-ml-sm">{{ o.orderDatetime | datetime }}</span> <q-badge v-if="o.isUrgentCito" color="deep-orange-6" label="CITO" class="q-ml-xs" /></div>
@@ -47,11 +55,13 @@
       </div>
       <div class="row justify-end q-mt-sm q-gutter-xs" @click.stop>
         <q-btn v-if="o.status === 'RELEASED'" dense outline color="primary" icon="picture_as_pdf" :label="$tr('Остаточний бланк')" @click="$openApiFile($api.portalPdfUrl(patientId, o.id))" />
+        <q-btn v-if="o.status === 'RELEASED'" dense flat color="primary" icon="download" :label="$tr('Завантажити PDF')" :data-testid="`portal-download-${o.orderNumber}`" @click="$openApiFile($api.portalPdfUrl(patientId, o.id), { download: true })" />
         <q-btn v-else-if="progress(o) && progress(o).released > 0" dense outline color="orange-8" icon="hourglass_top" :label="$tr('Попередній бланк')" @click="$openApiFile($api.portalPdfUrl(patientId, o.id) + '?variant=preliminary')" />
         <q-btn dense flat color="primary" icon="visibility" :label="$tr('Переглянути')" @click="open(o)" />
       </div>
     </div>
-    <div v-if="!filtered.length && !loading" class="medlink-card"><empty-state :title="$tr('Досліджень немає')" icon="inbox" :hint="$tr('Коли лабораторія зареєструє направлення — воно з’явиться тут')" /></div>
+    <div v-if="hasMore" class="text-center q-mb-md"><q-btn outline color="primary" no-caps :label="$tr('Показати ще')" :loading="loadingMore" data-testid="portalOrdersMore" @click="loadMore" /></div>
+    <div v-if="loaded && !filtered.length" class="medlink-card" data-testid="portalOrdersEmpty"><empty-state :title="$tr('Досліджень немає')" icon="inbox" :hint="$tr('Коли лабораторія зареєструє направлення — воно з’явиться тут')" /></div>
   </div>
 </template>
 
@@ -73,7 +83,7 @@ export default {
   name: 'PortalOrders',
   mixins: [apiMixin],
   props: { patientId: { type: String, required: true } },
-  data () { return { orders: [], patient: null, search: '', statusFilter: null, statusOptions: toOptions(ORDER_STATUS), stages: STAGES }; },
+  data () { return { orders: [], patient: null, search: '', statusFilter: null, statusOptions: toOptions(ORDER_STATUS), stages: STAGES, loaded: false, nextCursor: null, hasMore: false, loadingMore: false }; },
   computed: {
     patientName () { return this.patient ? patientDisplay(this.patient) : _tr('Пацієнт'); },
     patientLatin () { const p = this.patient || {}; return [p.lastNameLatin, p.firstNameLatin].filter(Boolean).join(' '); },
@@ -107,10 +117,28 @@ export default {
       const s = STAGES[this.stageIndex(o)]; return { color: s.key === 'released' ? 'positive' : (s.key === 'ready' ? 'light-green-7' : 'primary'), label: s.label };
     },
     async load () {
-      const results = await Promise.allSettled([this.$api.portalOrders(this.patientId), this.$api.portalProfile(this.patientId)]);
-      if (results[0].status === 'fulfilled') this.orders = this.asList(results[0].value).sort((a, b) => new Date(b.orderDatetime) - new Date(a.orderDatetime));
-      if (results[1].status === 'fulfilled') this.patient = results[1].value;
-      if (results[0].status === 'rejected' && !this.apiOffline) this.apiError = results[0].reason.userMessage;
+      this.loading = true; this.apiError = null;
+      try {
+        // список — стисла перша сторінка (20), решта — за кнопкою «Показати ще»; деталі показників — на картці замовлення
+        const results = await Promise.allSettled([this.$api.portalOrders(this.patientId, { envelope: 1, limit: 20 }), this.$api.portalProfile(this.patientId)]);
+        if (results[0].status === 'fulfilled') {
+          const page = results[0].value || {};
+          this.orders = this.asList(page.items || page);
+          this.nextCursor = page.nextCursor || null; this.hasMore = !!page.hasMore;
+        }
+        if (results[1].status === 'fulfilled') this.patient = results[1].value;
+        if (results[0].status === 'rejected' && !this.apiOffline) this.apiError = results[0].reason.userMessage;
+        this.loaded = results[0].status === 'fulfilled' || !!this.apiError;
+      } finally { this.loading = false; }
+    },
+    async loadMore () {
+      if (!this.nextCursor) return;
+      this.loadingMore = true;
+      try {
+        const page = await this.$api.portalOrders(this.patientId, { envelope: 1, limit: 20, cursor: this.nextCursor });
+        this.orders = this.orders.concat(this.asList(page.items || []));
+        this.nextCursor = page.nextCursor || null; this.hasMore = !!page.hasMore;
+      } catch (e) { this.notifyError(e); } finally { this.loadingMore = false; }
     },
     open (o) { this.$router.push({ name: 'portal-order', params: { patientId: this.patientId, id: o.id } }); }
   }

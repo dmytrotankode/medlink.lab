@@ -47,6 +47,9 @@ export function describeApiError (error) {
     if (fieldMessages.length) message += ' — ' + fieldMessages.join('; ');
     return { message, offline: false, status: error.response.status, fields, raw: data };
   }
+  if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '')) {
+    return { message: t('Errors.ApiUnavailable.Slow'), offline: false, status: 0, fields: {}, timeout: true };
+  }
   if (error.request) {
     return {
       message: t('Errors.ApiUnavailable.ServiceDown'),

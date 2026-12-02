@@ -1,17 +1,17 @@
 <template>
-  <q-dialog :value="value" @input="$emit('input', $event)">
+  <q-dialog :value="value" :persistent="batch" @input="$emit('input', $event)">
     <q-card style="min-width: 720px; max-width: 95vw" data-testid="labelsDialog">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
         <q-icon name="print" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">{{ $tr('Етикетки пробірок') }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ $tr('Етикетки пробірок') }}<span v-if="batch && labels.length" class="q-ml-sm text-weight-regular" data-testid="labelsCount">{{ labels.length }}</span></div>
         <q-space />
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
-      <q-card-section>
+      <q-card-section :style="batch ? 'max-height: 62vh; overflow: auto' : ''">
         <div v-if="loading" class="text-center q-pa-lg"><q-spinner color="primary" size="36px" /></div>
         <empty-state v-else-if="!labels.length" :title="$tr('Етикеток немає')" :hint="$tr('API не повернуло етикетки для цього замовлення')" icon="label_off" />
-        <div v-else class="row q-col-gutter-md">
-          <div v-for="l in labels" :key="l.barcode" class="col-12 col-md-6">
+        <div v-else class="row q-col-gutter-md" data-testid="labelsGrid">
+          <div v-for="l in labels" :key="l.barcode" :class="batch ? 'col-12 col-sm-6 col-md-4' : 'col-12 col-md-6'" :data-testid="`label-${l.barcode}`">
             <label-sticker :label="l" />
             <div class="row items-center justify-center q-gutter-sm q-mt-xs">
               <q-btn dense flat size="sm" color="primary" icon="print" :label="$tr('Друк етикетки')" :disable="!l.zpl" @click="printLabelsViaAgent([l])" />
@@ -23,7 +23,7 @@
         </div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
-        <q-btn flat :label="$tr('Закрити')" v-close-popup />
+        <q-btn flat :label="$tr('Закрити')" data-testid="labelsClose" @click="close" />
         <q-btn-dropdown outline color="primary" icon="picture_as_pdf" :label="$tr('PDF етикетки')" :disable="!labels.length">
           <q-list dense>
             <q-item clickable v-close-popup @click="downloadPdf('30x20')">
@@ -41,7 +41,7 @@
           </q-list>
         </q-btn-dropdown>
         <q-btn data-guide-id="orders-lbl-svg" outline color="primary" icon="print" :label="$tr('Друк SVG (браузер)')" :disable="!labels.length" @click="printSvg" />
-        <q-btn color="primary" icon="print" :label="$tr('Друк усіх етикеток')" :disable="!labels.length" data-testid="printAllLabels" @click="printLabelsViaAgent(labels)" />
+        <q-btn color="primary" icon="print" :label="batch ? $tr('Друкувати') : $tr('Друк усіх етикеток')" :disable="!labels.length" data-testid="printAllLabels" data-guide-id="labels-print-all" @click="printAll" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -62,7 +62,9 @@ export default {
     value: Boolean,
     labels: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
-    orderId: { type: String, default: null }
+    orderId: { type: String, default: null },
+    /** Пачка етикеток (масове надходження): діалог не закривається Escape, після успішного друку закривається сам. */
+    batch: { type: Boolean, default: false }
   },
   data () {
     return { showZpl: null };
@@ -72,6 +74,11 @@ export default {
       copyToClipboard(l.zpl).then(() => this.$q.notify({ type: 'positive', message: _tr('ZPL для {0} скопійовано', [l.barcode]) }));
     },
     printSvg () { printLabelsSvg(this.labels); },
+    close () { this.$emit('input', false); this.$emit('closed'); },
+    async printAll () {
+      const ok = await this.printLabelsViaAgent(this.labels);
+      if (ok) { this.$emit('printed'); if (this.batch) this.close(); }
+    },
     downloadPdf (size) {
       if (this.orderId) {
         this.$openApiFile(this.$api.orderLabelsPdfUrl(this.orderId, size));

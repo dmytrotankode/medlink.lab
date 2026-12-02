@@ -24,6 +24,7 @@ public sealed class SandboxState
     public Dictionary<string, RegistryRec> Registries { get; set; } = new();
     public Dictionary<string, AccountingPackage> Packages { get; set; } = new();
     public List<GatewayRec> Gateway { get; set; } = new();
+    public Dictionary<string, PbxCall> PbxCalls { get; set; } = new();
     public long Counter { get; set; }
 }
 
@@ -335,4 +336,13 @@ public sealed class SandboxStore
         }
         catch (Exception ex) { _log.LogWarning("Стан не збережено у {File}: {Error}", _file, ex.Message); }
     }
+}
+
+public sealed class PbxCall
+{
+    public string Id { get; set; } = "";
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
+    public string? Reference { get; set; }
+    public DateTime StartedAt { get; set; }
 }

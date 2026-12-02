@@ -52,6 +52,7 @@
   "Ehealth.Authorized": "ЄСОЗ: авторизовано",
   "Errors.ActionFailed.Title": "Не вдалося виконати дію",
   "Errors.ApiUnavailable.ServiceDown": "API лабораторії недоступне. Перевірте, що сервіс MedLink.LIS.Api запущено.",
+  "Errors.ApiUnavailable.Slow": "Сервер відповідає повільно. Запит ще виконується — спробуйте ще раз за мить.",
   "Errors.ApiUnavailable.Title": "API лабораторії недоступне",
   "Errors.HttpStatus": "HTTP {status}",
   "Errors.Offline.Body": "Сервер лабораторії не відповідає. Сторінка показана без даних — дії не виконуються, результати не імітуються. Перевірте з’єднання і натисніть «Повторити».",

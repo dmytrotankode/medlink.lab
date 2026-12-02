@@ -15,6 +15,7 @@
         <q-btn outline dense color="primary" icon="open_in_new" :label="$tr('Відкрити в МІС')" :disable="!misLink.available" data-testid="orderOpenMis" @click="openInMis" />
         <q-tooltip v-if="!misLink.available">{{ misLink.reason || $tr('Немає даних для відкриття в МІС') }}</q-tooltip>
       </span>
+      <duty-call-button v-if="order && canCallDuty" :order-id="order.id" :flat="false" :round="false" :dense="true" size="md" :label="$tr('Черговому')" testid="orderQuickCall" />
       <q-btn outline dense color="primary" icon="label" :label="$tr('Етикетки')" :disable="!order" @click="openLabels" />
       <q-btn unelevated dense color="primary" icon="print" :label="$tr('Друк етикетки')" :disable="!order" data-testid="printLabelsAgent" @click="printOrderLabels(order.id, { patientName, orderNumber: order.orderNumber })" />
       <q-btn-dropdown v-if="canReadResults" outline dense color="primary" icon="description" :label="$tr('Бланк: {0}', [variantLabel])" :disable="!order" data-testid="reportVariant">
@@ -371,7 +372,8 @@ import reasonsMixin from '../../../mixins/reasonsMixin';
 import { printReferralSheet } from '../../../services/printAgentService';
 import { resolveActions, askReason } from '../../../utils/orderActions';
 import { getOperationAccessLevel } from '../../../services/securityService';
-import { allows, enterBlockReason, ENTER_OPERATION, EDIT_OPERATION } from '../../../utils/resultRules';
+import { allows, enterBlockReason, ENTER_OPERATION, EDIT_OPERATION, CALL_OPERATION } from '../../../utils/resultRules';
+import DutyCallButton from '../../../components/results/DutyCallButton.vue';
 import { isCritical, flagMeta } from '../../../utils/statuses';
 import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirthDate, referenceDisplay } from '../../../utils/format';
 
@@ -381,7 +383,7 @@ const CLOSED_TEST = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED', 'CANCELLED'];
 export default {
   name: 'OrderCard',
   mixins: [apiMixin, labelPrintMixin, reasonsMixin],
-  components: { LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel, CitoCountdown },
+  components: { DutyCallButton, LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel, CitoCountdown },
   props: { id: { type: String, required: true } },
   data () {
     return {
@@ -481,6 +483,7 @@ export default {
     roleLabel () { return this.$store.getters['context/currentRoleLabel'] || _tr('не визначено'); },
     resultedIds () { return this.tests.filter(t => ['RESULTED', 'NEEDS_REVIEW'].includes(t.status)).map(t => t.id); },
     currentEmployeeId () { return this.$store.state.context.employeeId; },
+    canCallDuty () { return allows(this.$store.state.context.rights, CALL_OPERATION); },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     /** FR-GAP-004: значення конфіденційних тестів і бланк із ними — право ConfidentialResultsRead */
     canReadConfidential () { return allows(this.$store.state.context.rights, 'ConfidentialResultsRead'); },

@@ -3,6 +3,7 @@
     <div class="row items-center q-mb-sm">
       <q-btn flat dense icon="arrow_back" :label="$tr('До списку')" no-caps :to="{ name: 'portal-orders', params: { patientId } }" />
       <q-space />
+      <q-btn v-if="order && order.status === 'RELEASED'" flat dense color="primary" icon="download" class="q-mr-sm" :label="$tr('Завантажити PDF')" data-testid="portalPdfDownload" @click="$openApiFile($api.portalPdfUrl(patientId, id), { download: true })" />
       <q-btn v-if="order && order.status === 'RELEASED'" outline dense color="primary" icon="picture_as_pdf" :label="$tr('Остаточний бланк (PDF)')" data-testid="portalPdf" @click="$openApiFile($api.portalPdfUrl(patientId, id))" />
       <q-btn v-else-if="order && releasedCount > 0" outline dense color="orange-8" icon="hourglass_top" :label="$tr('Попередній бланк (PDF)')" data-testid="portalPdfPreliminary" @click="$openApiFile($api.portalPdfUrl(patientId, id) + '?variant=preliminary')" />
     </div>

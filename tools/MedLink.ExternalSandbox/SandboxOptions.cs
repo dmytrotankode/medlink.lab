@@ -17,6 +17,15 @@ public sealed class SandboxOptions
     public InsuranceSandboxOptions Insurance { get; set; } = new();
     public AccountingSandboxOptions Accounting { get; set; } = new();
     public GatewayOptions Gateway { get; set; } = new();
+    public PbxOptions Pbx { get; set; } = new();
+}
+
+public sealed class PbxOptions
+{
+    /// <summary>Ключ АТС (заголовок X-Api-Key). Порожньо — будь-який непорожній.</summary>
+    public string? ApiKey { get; set; }
+    /// <summary>Скільки секунд дзвонить апарат лікаря до відповіді.</summary>
+    public int RingSeconds { get; set; } = 3;
 }
 
 public sealed class PayOptions

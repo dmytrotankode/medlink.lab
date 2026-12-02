@@ -51,7 +51,7 @@ public sealed class SandboxJournal
 public sealed class JournalMiddleware
 {
     private readonly RequestDelegate _next;
-    private static readonly string[] Modules = { "pay", "prro", "ehealth", "mis", "insurance", "accounting" };
+    private static readonly string[] Modules = { "pay", "prro", "ehealth", "mis", "insurance", "accounting", "pbx" };
 
     public JournalMiddleware(RequestDelegate next) => _next = next;
 
