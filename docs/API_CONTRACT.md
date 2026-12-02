@@ -583,6 +583,41 @@ Webhook МІС: `POST {MisDelivery:Url}`, тіло `{id,event,orderId,misReferra
 
 OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/MedLink.LIS.Tests/Api/MisLabEventsApiTests.cs`. Скріншот: TODO.
 
+### 9.2. Доставка сповіщень, шаблони, вхід пацієнта за кодом, критичне значення лікарю, CITO SLA (fx/post, 02.12.2026)
+
+**Канали.** EMAIL — SMTP (`Notify:Email:Host|Port|UseSsl|User|Password|From|FromName`), лист «Результати готові/виправлено» несе PDF бланка вкладенням (за шаблоном `attachReport`). SMS — TurboSMS (`Notify:Sms:Provider=TurboSms|ApiKey|Sender`) або власний шлюз (`Provider=Gateway|Url`). Viber — TurboSMS за номером або Viber Bot (`Notify:Viber:Provider=ViberBot|ApiKey|Sender|ChatUri`). Telegram — Bot API (`Notify:Telegram:ApiKey|BotUsername|WebhookSecret`). Помилки: тимчасові (тайм-аут, 408/425/429/5xx) — повтор з експоненційною затримкою до `Notify:MaxAttempts`, постійні — `FAILED`. Незаповнений канал — стан `NOT_CONFIGURED`, на екрані лише «не налаштовано» (ключі конфігурації не показуються).
+
+| Метод і шлях | Призначення | Ролі |
+|---|---|---|
+| `GET /notifications/templates` | Шаблони: `{items:[{code, label, kind: EMAIL\|TEXT, subject, body, attachReport, isActive, isCustom, placeholders[], modifiedOn}]}` (вбудовані + змінені лабораторією, `lab_notify_template`) | усі |
+| `PUT /notifications/templates/{code}/{kind}` `{subject?, body, attachReport, isActive}` | Зберегти свій текст (400: порожній текст, без обов'язкового `{link}`/`{code}`, задовгий) | Admin |
+| `DELETE /notifications/templates/{code}/{kind}` | Повернути вбудований текст | Admin |
+| `POST /notify/telegram/webhook`, `POST /notify/viber/webhook` | Вебхуки ботів (анонімні; Telegram — заголовок секрету, Viber — підпис HMAC-SHA256): `/start <код>` прив'язує чат до пацієнта або співробітника | — |
+| `GET /portal/{patientId}/messengers`, `DELETE /portal/{patientId}/messengers/{channel}` | Месенджери пацієнта: посилання для підключення, стан прив'язки, відв'язати | доступ до кабінету |
+
+**Вхід пацієнта за одноразовим кодом** (анонімні): `GET /portal-auth/options` → `{email, phone}` (чи готовий канал); `POST /portal-auth/code {contact}` (телефон або e-mail) → `{sent, channel, recipient (маска), resendAfterSeconds, expiresInSeconds}` — 6 цифр, дійсний 10 хв, ліміт повторів і спроб; відповідь однакова, знайдено пацієнта чи ні; `POST /portal-auth/verify {contact, code}` → `{patients:[{patientId, name, birthYear, access, expiresAt}]}` — лише пацієнти з цим контактом; `access` — підписаний токен кабінету (`Lab:PortalSessionDays`). Посилання з токеном у сповіщенні працює як і раніше. Таблиця `lab_portal_otp` (хеші контакту й коду).
+
+**Критичне значення лікарю-замовнику.** Верифікація/введення критичного значення одразу будить службу сповіщень. Лікарю — EMAIL/SMS і прив'язаний Telegram/Viber з підписаним посиланням підтвердження `{Lab:PublicBaseUrl}/critical-ack/{alertId}?t=…`; без підтвердження за `criticalEscalationMinutes` — ескалація завідувачу. Підтвердження: за посиланням (кнопка, `ackSource=LINK`), у дзвіночку ЛІС (`LIS`) або дзвінком із read-back (`CALL`).
+
+| Метод і шлях | Призначення | Ролі |
+|---|---|---|
+| `GET /critical-alerts/mine` | Відкриті сповіщення, адресовані поточному співробітнику (лікар або завідувач ескалації) | співробітник |
+| `POST /critical-alerts/{id}/ack` | Підтвердити ознайомлення (адресат або LAB_ADMIN/LAB_DOCTOR); аудит `CRITICAL_ACK` | співробітник |
+| `GET /critical-alerts/my-messengers`, `DELETE /critical-alerts/my-messengers/{channel}` | Telegram/Viber співробітника: посилання підключення, відв'язати | співробітник |
+| `GET /critical-ack/{id}?t=`, `POST /critical-ack/{id}?t=` | Сторінка підтвердження для лікаря (анонімно, перевірка підпису; невірний — 404) | — |
+
+`GET /critical-alerts` — елемент додатково має `resultAt, doctorSentAt, minutesToNotify, ackSource, ackByName`; `GET /critical-alerts/report` — `notified, medianMinutesToNotify, p90MinutesToNotify, ackBySource`. Колонки `lab_critical_alert.result_at, ack_source, ack_by_id, ack_by_name`; таблиця `lab_employee_messenger_link`.
+
+**CITO SLA за довідником.** `lab_cito_sla_rule {kind: DEFAULT|DEPARTMENT|CATEGORY, departmentId?, category?, minutes 5…1440, isActive, note}`; норматив замовлення: правило відділення → найсуворіше з груп досліджень → загальне → 45 хв; записується в `lab_order.sla_minutes` і `sla_due_at` при створенні CITO-замовлення або позначенні CITO.
+
+| Метод і шлях | Призначення | Ролі |
+|---|---|---|
+| `GET /cito/sla-rules` | `{defaultMinutes, builtInMinutes, categories[], departments[], items[]}` | читання замовлень |
+| `PUT /cito/sla-rules` `[{kind, departmentId?, category?, minutes, isActive, note?}]` | Замінити довідник (400: невірний вид, хвилини поза межами, дубль); аудит `CITO_SLA_RULES` | налаштування лабораторії |
+| `GET /cito/sla-breaches?from&to` | Журнал прострочень: `{total, breached, withinPct, items:[{orderNumber, patientName, departmentName, slaMinutes, dueAt, releasedAt, lateMinutes, notifiedAt}]}` | читання замовлень |
+
+Міграція `0043_post_notify_critical_cito` (RLS на нових таблицях). Тести: `Services/PostAnalyticsDeliveryTests.cs` (SMTP-сервер у процесі тесту з PDF, TurboSMS/Telegram/Viber, підписи, OTP-контакти, CITO-норматив), `Api/NotificationDeliveryApiTests.cs`, `Api/PostAnalyticsApiTests.cs`.
+
 ## 9. Ліміти, версія коннектора, перенаправлення, мова бланка, архів бланків, реєстри (cl/limits)
 
 - **Ліміти пакетів (413, `type: batch-too-large`):** `POST /orders/batch` — не більше 200 замовлень; `POST /import/results` — не більше 5000 рядків. Повідомлення українською з указанням ліміту.

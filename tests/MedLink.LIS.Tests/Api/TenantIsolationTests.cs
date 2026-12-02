@@ -47,6 +47,13 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/qc/results", "POST api/v1/lab/qc/results", "PUT api/v1/lab/qc/results/{id}", "DELETE api/v1/lab/qc/results/{id}", "GET api/v1/lab/qc/lockouts", "POST api/v1/lab/qc/lockouts", "POST api/v1/lab/qc/lockouts/{id}/resolve", "GET api/v1/lab/qc/lockouts/{id}/protocol", "DELETE api/v1/lab/qc/lockouts/{id}", "GET api/v1/lab/qc/report",
         "GET api/v1/lab/calibrations", "GET api/v1/lab/calibrations/summary", "GET api/v1/lab/calibrations/check", "GET api/v1/lab/calibrations/{id}", "POST api/v1/lab/calibrations", "PUT api/v1/lab/calibrations/{id}", "DELETE api/v1/lab/calibrations/{id}",
         "GET api/v1/lab/critical-alerts", "POST api/v1/lab/critical-alerts/run",
+        // Критичні результати: внутрішні сповіщення ЛІС, підтвердження прочитання (у ЛІС і за підписаним посиланням), месенджери співробітника.
+        "GET api/v1/lab/critical-alerts/mine", "POST api/v1/lab/critical-alerts/{id}/ack", "GET api/v1/lab/critical-alerts/my-messengers", "DELETE api/v1/lab/critical-alerts/my-messengers/{channel}",
+        "GET api/v1/lab/critical-ack/{id}", "POST api/v1/lab/critical-ack/{id}",
+        // Сповіщення: шаблони в БД, вебхуки ботів (підпис, а не вхід), вхід пацієнта за кодом, месенджери пацієнта.
+        "GET api/v1/lab/notifications/templates", "PUT api/v1/lab/notifications/templates/{code}/{kind}", "DELETE api/v1/lab/notifications/templates/{code}/{kind}",
+        "POST api/v1/lab/notify/telegram/webhook", "POST api/v1/lab/notify/viber/webhook", "GET api/v1/lab/portal-auth/options", "POST api/v1/lab/portal-auth/code", "POST api/v1/lab/portal-auth/verify",
+        "GET api/v1/lab/portal/{patientId}/messengers", "DELETE api/v1/lab/portal/{patientId}/messengers/{channel}",
         "GET api/v1/lab/patients/duplicates", "GET api/v1/lab/patients/{id}/duplicates", "GET api/v1/lab/patients/{id}/consents", "PUT api/v1/lab/patients/{id}/consents",
         "GET api/v1/lab/sops", "POST api/v1/lab/sops", "POST api/v1/lab/sops/{id}/activate", "GET api/v1/lab/sops/for-screen/{screen}", "POST api/v1/lab/sops/{id}/acknowledge", "GET api/v1/lab/sops/{id}/acknowledgements",
         "GET api/v1/lab/competencies", "POST api/v1/lab/competencies", "POST api/v1/lab/competencies/{id}/revoke", "GET api/v1/lab/competencies/check", "GET api/v1/lab/competencies/verify-check/{orderTestId}",
@@ -140,7 +147,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/route-analytics/events.csv", "GET api/v1/lab/utilization/equipment", "GET api/v1/lab/utilization/staff", "GET api/v1/lab/utilization/collection-points",
         "GET api/v1/lab/utilization/forecast/reagents", "GET api/v1/lab/utilization/recommendations", "GET api/v1/lab/utilization/heatmap",
         // CITO КДЛ наживо (строк видачі, залишок часу).
-        "GET api/v1/lab/cito/sla",
+        "GET api/v1/lab/cito/sla", "GET api/v1/lab/cito/sla-rules", "PUT api/v1/lab/cito/sla-rules", "GET api/v1/lab/cito/sla-breaches",
         // Преаналітика-хвиля (пакет 3.5): пункти забору, PWA кур'єра, простій ЛІС, робочі штативи, офлайн-синхронізація, політика зберігання зразків; PWA-ресурси з кореня.
         "GET pwa-sw.js", "GET pwa.webmanifest",
         "GET api/v1/lab/collection-points", "GET api/v1/lab/collection-points/{id}", "PUT api/v1/lab/collection-points/{id}", "POST api/v1/lab/courier/scans", "GET api/v1/lab/courier/scans",
@@ -256,7 +263,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET verify/{token}", "GET api/v1/lab/verify/{token}", "POST api/v1/lab/connector/register",
         "GET api/v1/lab/queue/public/{tenantId:guid}/services", "POST api/v1/lab/queue/public/{tenantId:guid}/tickets", "POST api/v1/lab/queue/public/{tenantId:guid}/check-in", "GET api/v1/lab/queue/public/{tenantId:guid}/board",
         "GET api/v1/lab/queue/public/{tenantId:guid}/rooms/{id}", "GET api/v1/lab/queue/public/tickets/{accessCode}", "POST api/support-bots/{channel}/{tenantId}",
-        "GET api/v1/lab/integration/patient-app/orders/{id}/report.pdf"
+        "GET api/v1/lab/integration/patient-app/orders/{id}/report.pdf",
+        "GET api/v1/lab/critical-ack/{id}", "POST api/v1/lab/critical-ack/{id}", "POST api/v1/lab/notify/telegram/webhook", "POST api/v1/lab/notify/viber/webhook",
+        "GET api/v1/lab/portal-auth/options", "POST api/v1/lab/portal-auth/code", "POST api/v1/lab/portal-auth/verify"
     };
 
     private static readonly Dictionary<string, string> ParameterSources = new()
@@ -346,6 +355,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["order-tests/{id}"] = "SELECT id FROM lab_order_test WHERE tenant_id = @a",
         ["mis-events/{id}"] = "SELECT id FROM lab_mis_event_log WHERE tenant_id = @a",
         ["notifications/{id}"] = "SELECT id FROM lab_patient_notification WHERE tenant_id = @a",
+        ["critical-alerts/{id}"] = "SELECT id FROM lab_critical_alert WHERE tenant_id = @a",
+        ["critical-ack/{id}"] = "SELECT id FROM lab_critical_alert WHERE tenant_id = @a",
         ["sign-sessions/{id}"] = "SELECT id FROM lab_ehealth_sign_session WHERE tenant_id = @a",
         ["outbox/{id}"] = "SELECT id FROM ehe_outbox WHERE tenant_id = @a",
         ["conclusion-templates/{id}"] = "SELECT id FROM lab_conclusion_template WHERE tenant_id = @a AND record_state = 2",
@@ -444,7 +455,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["organizations/{id}"] = "SELECT id::text FROM tn_tenant WHERE id = @a"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide", ["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9", ["recycle-bin/{entity}"] = "units", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide", ["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9", ["recycle-bin/{entity}"] = "units", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram", ["messengers/{channel}"] = "TELEGRAM", ["my-messengers/{channel}"] = "TELEGRAM", ["templates/{code}"] = "RESULT_READY", ["templates/{code}/{kind}"] = "EMAIL" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -735,6 +746,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             if (!await db.FinanceExports.AnyAsync()) db.FinanceExports.Add(new LabFinanceExport { Number = "FX-ISO-0001", PeriodFrom = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), PeriodTo = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), Note = "Ізоляція, пакет" });
             if (!await db.ReportArchive.AnyAsync()) db.ReportArchive.Add(new LabReportArchive { OrderId = await db.Orders.OrderBy(o => o.Id).Select(o => o.Id).FirstAsync(), VersionNo = 1, Kind = "ISSUED", Language = "uk", Variant = "final", ContentHash = new string('0', 64), Html = "<html><body>Ізоляція, бланк</body></html>" });
             if (!await db.Notifications.AnyAsync()) db.Notifications.Add(new LabPatientNotification { PatientId = orderTest.Order!.PatientId, OrderId = orderTest.OrderId, Channel = "EMAIL", Payload = "/portal/iso", Status = "FAILED", TemplateCode = "RESULT_READY", IdempotencyKey = "ISO-NOTIFY-1", LastError = "Ізоляція, сповіщення" });
+            if (!await db.CriticalAlerts.AnyAsync()) db.CriticalAlerts.Add(new LabCriticalAlert { ResultId = "iso-critical-result", OrderTestId = orderTest.Id, OrderId = orderTest.OrderId, PatientId = orderTest.Order!.PatientId, TestCode = orderTest.TestCode, Flag = "CRIT_HIGH", Status = "OPEN", EscalateAt = new DateTime(2036, 1, 1, 0, 0, 0, DateTimeKind.Utc), Note = "Ізоляція, критичний результат" });
             if (!await db.ReportTemplates.AnyAsync()) db.ReportTemplates.Add(new LabReportTemplate { Variant = "final", Version = 1, Name = "Ізоляція, шаблон бланка" });
             if (!await db.CourierRoutes.AnyAsync()) db.CourierRoutes.Add(new LabCourierRoute { Code = "ISO-R1", Name = "Ізоляція, маршрут кур'єра", CourierName = "Ізоляція, кур'єр" });
             if (!await db.ContainerItems.AnyAsync())

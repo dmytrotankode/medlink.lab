@@ -12,6 +12,7 @@
       <q-tab name="patients" :label="$tr('Пацієнтам')" data-testid="notifyTabPatients" />
       <q-tab v-if="canMis" name="mis" :label="$tr('Події для МІС')" data-testid="notifyTabMis" />
       <q-tab name="channels" :label="$tr('Канали')" data-testid="notifyTabChannels" />
+      <q-tab name="templates" :label="$t('NotifyTemplates.Tab')" data-testid="notifyTabTemplates" />
     </q-tabs>
 
     <div v-show="tab === 'patients'">
@@ -88,9 +89,10 @@
       </div>
     </div>
 
+    <notify-templates v-if="tab === 'templates'" :can-edit="canChannels" />
+
     <div v-show="tab === 'channels'">
       <div class="medlink-card q-pa-md" data-testid="notifyChannels">
-        <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Параметри підключення (адреси шлюзів, логіни, ключі) задає адміністратор сервера в конфігурації; тут вони не відображаються. Вимкнений канал не відправляє, а записи чекають зі статусом «Не налаштовано».') }}</div>
         <q-list separator>
           <q-item v-for="c in channels" :key="c.channel" :data-testid="`channel-${c.channel}`">
             <q-item-section>
@@ -99,12 +101,9 @@
                 <span :class="c.state === 'READY' ? 'text-positive' : 'text-grey-7'">{{ c.stateLabel }}</span>
                 <span v-if="c.waiting"> {{ $tr('· очікує налаштування: {0}', [c.waiting]) }}</span>
               </q-item-label>
-              <q-item-label v-if="c.hint" caption class="text-grey-6">{{ c.hint }}</q-item-label>
             </q-item-section>
             <q-item-section side>
-              <q-toggle :value="c.enabled" :disable="!canChannels || !c.configured" color="primary" :data-testid="`channelToggle-${c.channel}`" @input="toggleChannel(c, $event)">
-                <q-tooltip v-if="!c.configured">{{ $tr('Спочатку канал треба налаштувати на сервері') }}</q-tooltip>
-              </q-toggle>
+              <q-toggle :value="c.enabled" :disable="!canChannels || !c.configured" color="primary" :data-testid="`channelToggle-${c.channel}`" @input="toggleChannel(c, $event)" />
             </q-item-section>
           </q-item>
         </q-list>
@@ -116,6 +115,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
+import NotifyTemplates from '../../components/notifications/NotifyTemplates.vue';
 import { getOperationAccessLevel } from '../../services/securityService';
 
 const COLORS = { QUEUED: 'primary', SENDING: 'primary', SENT: 'positive', FAILED: 'negative', SKIPPED: 'grey-6', NOT_CONFIGURED: 'orange-8' };
@@ -123,6 +123,7 @@ const MIS_COLORS = { QUEUED: 'primary', SENDING: 'primary', DELIVERED: 'positive
 
 export default {
   name: 'NotificationsPage',
+  components: { NotifyTemplates },
   mixins: [apiMixin],
   data () {
     return {

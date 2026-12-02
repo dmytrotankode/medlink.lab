@@ -257,7 +257,7 @@ public class NotificationDeliveryApiTests : IClassFixture<NotifyApiFactory>
             Assert.All(toDoctor, n =>
             {
                 Assert.Equal((DemoDataSeeder.Doctor, NotifyTemplates.CriticalResult), (n.RecipientEmployeeId, n.TemplateCode));
-                Assert.Contains(resultId, n.Payload);
+                Assert.StartsWith("/critical-ack/", n.Payload);
                 Assert.DoesNotContain("31", n.MessageText);
             });
             var alert = (await Json(await admin.GetAsync($"{Lab}/critical-alerts")))["items"]!.AsArray().Single(a => S(a!["resultId"]) == resultId)!;
@@ -278,9 +278,26 @@ public class NotificationDeliveryApiTests : IClassFixture<NotifyApiFactory>
             _f.Smtp.Sent.Clear(); _f.Http.Calls.Clear();
             await Dispatcher.RunDueAsync(_f.Clock.GetUtcNow().UtcDateTime, default, _f.TenantId);
             Assert.Contains(_f.Smtp.Sent, m => m.To[0].Address == "head.kdl@example.org" && m.Subject.StartsWith("Ескалація"));
-            Assert.Contains(_f.Smtp.Sent, m => m.To[0].Address == "referrer.doctor@example.org" && m.Body.Contains("https://lab.example.org/laboratory/validation?tab=panic"));
+            Assert.Contains(_f.Smtp.Sent, m => m.To[0].Address == "referrer.doctor@example.org" && m.Body.Contains("https://lab.example.org/critical-ack/" + S(alert["id"]) + "?t="));
             Assert.Contains(_f.Http.Calls, c => JsonNode.Parse(c.Body)!["to"]!.GetValue<string>() == "+380507654321");
             Assert.Equal(NotifyStatuses.Sent, (await Row(head.Id)).Status);
+
+            // лікар підтверджує прочитання за посиланням із листа: без входу, з підписаним кодом; підроблений код — 404
+            var doctorMail = _f.Smtp.Sent.First(m => m.To[0].Address == "referrer.doctor@example.org");
+            var ackPath = System.Text.RegularExpressions.Regex.Match(doctorMail.Body, @"/critical-ack/[^\s]+").Value;
+            var anon = _f.CreateClient();
+            Assert.Equal(HttpStatusCode.NotFound, (await anon.PostAsync($"{Lab}/critical-ack/{S(alert["id"])}?t=forged", null)).StatusCode);
+            var info = await Json(await anon.GetAsync(Lab + ackPath));
+            Assert.False(info["acknowledged"]!.GetValue<bool>());
+            var acked = await Json(await anon.PostAsync(Lab + ackPath, null));
+            Assert.True(acked["acknowledged"]!.GetValue<bool>());
+            Assert.Equal("LINK", S(acked["ackSource"]));
+            var journal = (await Json(await admin.GetAsync($"{Lab}/critical-alerts")))["items"]!.AsArray().Single(a => S(a!["resultId"]) == resultId)!;
+            Assert.Equal(("ACKNOWLEDGED", "LINK"), (S(journal["status"]), S(journal["ackSource"])));
+            Assert.NotNull(journal["doctorSentAt"]);
+            Assert.NotNull(journal["minutesToNotify"]);
+            var report = await Json(await admin.GetAsync($"{Lab}/critical-alerts/report"));
+            Assert.True(report["notified"]!.GetValue<int>() >= 1);
 
             var portal = await Json(await admin.GetAsync($"{Lab}/portal/{Patient}/notifications"));
             Assert.DoesNotContain(portal.AsArray(), n => S(n!["recipientType"]) != NotifyRecipients.Patient);
