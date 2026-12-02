@@ -37,11 +37,9 @@
       "icon": "draw",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN",
-        "LAB_HEAD"
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "підпис",
@@ -160,12 +158,9 @@
       "icon": "view_in_ar",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN",
-        "LAB_HEAD"
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "WSI",
@@ -396,12 +391,9 @@
       "icon": "outbox",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN",
-        "LAB_HEAD"
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "send-out",
@@ -610,12 +602,9 @@
       "icon": "precision_manufacturing",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN",
-        "LAB_HEAD"
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "пристрій",
@@ -773,12 +762,9 @@
       "icon": "fact_check",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN",
-        "LAB_HEAD"
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "контроль якості",
@@ -914,12 +900,9 @@
       "icon": "insights",
       "startRoute": "/laboratory/pathology/analytics",
       "requiredRoles": [
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
-        "HISTOTECHNICIAN",
-        "LAB_HEAD"
+        "HISTOTECHNICIAN"
       ],
       "tags": [
         "аналітика",
@@ -1311,9 +1294,7 @@
       "icon": "rule",
       "startRoute": "/laboratory/admin/settings",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "PATHOLOGIST",
-        "HISTOTECHNICIAN"
+        "LAB_ADMIN"
       ],
       "tags": [
         "налаштування",

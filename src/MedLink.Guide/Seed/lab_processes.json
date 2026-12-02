@@ -165,7 +165,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR",
         "SENIOR_NURSE"
       ],
       "tags": [
@@ -980,7 +979,7 @@
           "optional": false,
           "anchor": {
             "code": "lab.validation.tab-panic",
-            "caption": "Вкладка «Критичні без повідомлення»",
+            "caption": "Вкладка «Паніка без дзвінка»",
             "routePattern": "*",
             "strategies": [
               {

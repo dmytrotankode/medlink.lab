@@ -1893,7 +1893,7 @@
         {
           "stepType": "info",
           "title": "Робочий лист з обраних",
-          "body": "Кнопка показує кількість обраних, наприклад «Робочий лист (3)». Вона відкриває створення робочого листа.",
+          "body": "Кнопка показує кількість обраних, наприклад «Батч (3)». Вона відкриває вікно «Робочий лист (батч)».",
           "route": "/laboratory/workstation",
           "highlight": "element",
           "parentLevels": 0,
@@ -1994,7 +1994,7 @@
         {
           "stepType": "click",
           "title": "Відкрийте робочі листи",
-          "body": "Натисніть «Робочий лист (n)».",
+          "body": "Натисніть «Батч (n)».",
           "route": "/laboratory/workstation",
           "highlight": "element",
           "parentLevels": 0,
@@ -2119,7 +2119,7 @@
         {
           "stepType": "click",
           "title": "Створіть робочий лист",
-          "body": "Натисніть «Створити й надрукувати». Робочий лист відкриється в новій вкладці.",
+          "body": "Натисніть «Створити та відкрити для друку». Робочий лист відкриється в новій вкладці.",
           "route": "/laboratory/workstation",
           "highlight": "element",
           "parentLevels": 0,
@@ -2128,7 +2128,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Натисніть «Створити й надрукувати». Робочий лист відкриється в новій вкладці браузера.",
+          "transcript": "Натисніть «Створити та відкрити для друку». Робочий лист відкриється в новій вкладці браузера.",
           "anchor": {
             "code": "aq.ws.batch-create",
             "caption": "Створити робочий лист",
@@ -2141,7 +2141,7 @@
               },
               {
                 "type": "text",
-                "value": "span|Створити й надрукувати",
+                "value": "span|Створити та відкрити для друку",
                 "weight": 60
               },
               {
@@ -2302,7 +2302,7 @@
         {
           "stepType": "click",
           "title": "Перейдіть до критичних",
-          "body": "На сторінці валідації відкрийте вкладку «Критичні без повідомлення».",
+          "body": "На сторінці валідації відкрийте вкладку «Паніка без дзвінка».",
           "route": "/laboratory/validation",
           "highlight": "element",
           "parentLevels": 0,
@@ -2311,10 +2311,10 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Перейдіть на сторінку валідації і відкрийте вкладку «Критичні без повідомлення».",
+          "transcript": "Перейдіть на сторінку валідації і відкрийте вкладку «Паніка без дзвінка».",
           "anchor": {
             "code": "aq.val.tab-panic",
-            "caption": "Вкладка «Критичні без повідомлення»",
+            "caption": "Вкладка «Паніка без дзвінка»",
             "routePattern": "*",
             "strategies": [
               {
@@ -4559,7 +4559,7 @@
         {
           "stepType": "click",
           "title": "Відкрийте критичні",
-          "body": "Перейдіть на вкладку «Критичні без повідомлення».",
+          "body": "Перейдіть на вкладку «Паніка без дзвінка».",
           "route": "/laboratory/validation",
           "highlight": "element",
           "parentLevels": 0,
@@ -4568,7 +4568,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Відкрийте вкладку «Критичні без повідомлення».",
+          "transcript": "Відкрийте вкладку «Паніка без дзвінка».",
           "anchor": {
             "code": "aq.val.tab-panic"
           },
@@ -5314,7 +5314,7 @@
         {
           "stepType": "click",
           "title": "Підтвердьте виняток",
-          "body": "Увімкніть «Верифікувати попри блокування» — це підтвердження вашої відповідальності. Без нього кнопка неактивна.",
+          "body": "Увімкніть «Override Lockout (підтверджую відповідальність)» — це підтвердження вашої відповідальності. Без нього кнопка неактивна.",
           "route": "/laboratory/validation",
           "highlight": "element",
           "parentLevels": 0,
@@ -5336,7 +5336,7 @@
               },
               {
                 "type": "text",
-                "value": "div|Верифікувати попри блокування (беру відповідальність на себе)",
+                "value": "div|Override Lockout (підтверджую відповідальність)",
                 "weight": 60
               }
             ],
@@ -7274,10 +7274,7 @@
       "icon": "settings_input_component",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "хоцо",
@@ -7403,7 +7400,7 @@
         {
           "stepType": "info",
           "title": "Збережіть install key",
-          "body": "Ключ показується лише один раз. Скопіюйте його або команду налаштування, або завантажте ZIP з готовим appsettings.",
+          "body": "Ключ показується лише один раз. Скопіюйте його або команду налаштування, або завантажте архів з готовим файлом налаштувань.",
           "route": "/laboratory/analyzers",
           "highlight": "element",
           "parentLevels": 0,
@@ -7634,10 +7631,7 @@
       "icon": "router",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "хоцо",
@@ -7807,7 +7801,7 @@
         {
           "stepType": "info",
           "title": "Команда і ZIP",
-          "body": "Нижче команда налаштування для ПК лабораторії та кнопка завантаження ZIP з appsettings.json й інструкцією.",
+          "body": "Нижче команда налаштування для ПК лабораторії та кнопка завантаження архіву з файлом налаштувань та інструкцією.",
           "route": "/laboratory/analyzers",
           "highlight": "element",
           "parentLevels": 0,
@@ -7850,10 +7844,7 @@
       "icon": "manage_accounts",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "коннектор",
@@ -7922,7 +7913,7 @@
         {
           "stepType": "info",
           "title": "ZIP з налаштуваннями",
-          "body": "Завантажує appsettings.json та інструкцію для встановлення.",
+          "body": "Завантажує файл налаштувань та інструкцію для встановлення.",
           "route": "/laboratory/analyzers",
           "highlight": "element",
           "parentLevels": 3,
@@ -8040,10 +8031,7 @@
       "icon": "memory",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "аналізатор",
@@ -8286,10 +8274,7 @@
       "icon": "cable",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "хоцо",
@@ -8490,10 +8475,7 @@
       "icon": "swap_horiz",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "аналізатор",
@@ -8605,10 +8587,7 @@
       "icon": "science",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "хоцо",
@@ -8659,7 +8638,7 @@
         },
         {
           "stepType": "click",
-          "title": "Відкрийте перевірку норм",
+          "title": "Відкрийте симулятор",
           "body": "Натисніть «Симулятор». Також є піктограма колби в кінці рядка.",
           "route": "/laboratory/analyzers",
           "highlight": "element",
@@ -8669,7 +8648,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Натисніть «Симулятор». Така ж кнопка з колбою є і в кінці рядка.",
+          "transcript": "Відкрийте симулятор. Натисніть «Симулятор». Також є піктограма колби в кінці рядка.",
           "anchor": {
             "code": "aq.an.card-sim",
             "caption": "Симулятор (картка)",
@@ -8868,10 +8847,7 @@
       "icon": "receipt_long",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "хоцо",
@@ -9031,10 +9007,7 @@
       "icon": "monitor_heart",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "хоцо",
@@ -9454,10 +9427,7 @@
       "icon": "list_alt",
       "startRoute": "/laboratory/analyzers",
       "requiredRoles": [
-        "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
-        "LAB_HEAD"
+        "LAB_ADMIN"
       ],
       "tags": [
         "аналізатор",
@@ -9651,7 +9621,7 @@
         {
           "stepType": "click",
           "title": "Перевірте файл",
-          "body": "Натисніть «Перевірити файл». Дані ще не записуються.",
+          "body": "Натисніть «Перевірити (dryRun)». Дані ще не записуються.",
           "route": "/laboratory/import",
           "highlight": "element",
           "parentLevels": 0,
@@ -9683,7 +9653,7 @@
         {
           "stepType": "info",
           "title": "Попередній перегляд",
-          "body": "Кожен рядок має стан: «Готово до імпорту», «Пропущено» (жовтий) або помилка (червоний). Виправте файл, якщо помилок багато.",
+          "body": "Кожен рядок має стан: «OK» (зелений), «не зіставлено» (жовтий) або текст помилки (червоний). Виправте файл, якщо помилок багато.",
           "route": "/laboratory/import",
           "highlight": "element",
           "parentLevels": 0,
@@ -9714,7 +9684,7 @@
         {
           "stepType": "click",
           "title": "Застосуйте",
-          "body": "Натисніть «Імпортувати». Кнопка активна лише після перевірки файлу; система попросить підтвердження.",
+          "body": "Натисніть «Застосувати». Кнопка активна лише після перевірки файлу.",
           "route": "/laboratory/import",
           "highlight": "element",
           "parentLevels": 0,
@@ -9801,7 +9771,7 @@
         {
           "stepType": "click",
           "title": "Запустіть перевірку",
-          "body": "Після вибору файла натисніть «Перевірити файл».",
+          "body": "Після вибору файла натисніть «Перевірити (dryRun)».",
           "route": "/laboratory/import",
           "highlight": "element",
           "parentLevels": 0,
@@ -9819,7 +9789,7 @@
         {
           "stepType": "info",
           "title": "Статуси рядків",
-          "body": "Зелений «Готово до імпорту» — рядок зіставлено з пробою та показником. Жовтий «Пропущено» — пробу чи показник не знайдено. Червоний — помилка формату.",
+          "body": "Зелений «OK» — рядок зіставлено з пробою та показником. Жовтий «не зіставлено» — пробу чи показник не знайдено. Червоний — помилка формату.",
           "route": "/laboratory/import",
           "highlight": "element",
           "parentLevels": 0,
@@ -12100,7 +12070,7 @@
         {
           "stepType": "click",
           "title": "Вилучити з архіву",
-          "body": "У панелі комірки натисніть «Вилучити з архіву».",
+          "body": "У панелі комірки натисніть «Вилучити / утилізувати».",
           "route": "/laboratory/biobank",
           "highlight": "element",
           "parentLevels": 0,
@@ -12580,7 +12550,7 @@
         {
           "stepType": "click",
           "title": "Списати",
-          "body": "Натисніть піктограму «мінус» у рядку лота.",
+          "body": "Натисніть кнопку «Списати тести» (значок мінуса) у рядку лота.",
           "route": "/laboratory/reagents",
           "highlight": "element",
           "parentLevels": 0,
@@ -12995,7 +12965,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_HEAD"
       ],
       "tags": [
@@ -13033,7 +13002,7 @@
         {
           "stepType": "click",
           "title": "Відкрийте перевірку норм",
-          "body": "Натисніть «Перевірка норм за пацієнтом».",
+          "body": "Натисніть «Симулятор підбору норми».",
           "route": "/laboratory/norms",
           "highlight": "element",
           "parentLevels": 0,
@@ -13042,7 +13011,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Натисніть «Перевірка норм за пацієнтом».",
+          "transcript": "Натисніть «Симулятор підбору норми».",
           "anchor": {
             "code": "aq.nm.open-resolver",
             "caption": "Симулятор підбору норми",
@@ -13214,7 +13183,7 @@
         {
           "stepType": "click",
           "title": "Підберіть норму",
-          "body": "Натисніть «Підібрати норму».",
+          "body": "Натисніть «Розв’язати каскад».",
           "route": "/laboratory/norms",
           "highlight": "element",
           "parentLevels": 0,
@@ -13223,7 +13192,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Натисніть «Підібрати норму».",
+          "transcript": "Натисніть «Розв’язати каскад».",
           "anchor": {
             "code": "aq.nm.rp-run",
             "caption": "Розв’язати каскад",
@@ -13317,7 +13286,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_HEAD"
       ],
       "tags": [
@@ -13434,7 +13402,7 @@
         {
           "stepType": "click",
           "title": "Додайте правило",
-          "body": "Виберіть показник у фільтрі й натисніть «Додати правило».",
+          "body": "Виберіть показник у фільтрі й натисніть «Додати шар».",
           "route": "/laboratory/norms",
           "highlight": "element",
           "parentLevels": 0,
@@ -13443,7 +13411,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Виберіть показник у фільтрі і натисніть «Додати правило».",
+          "transcript": "Виберіть показник у фільтрі і натисніть «Додати шар».",
           "anchor": {
             "code": "aq.nm.layer-add",
             "caption": "Додати правило",
@@ -13699,7 +13667,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_HEAD"
       ],
       "tags": [
@@ -13864,7 +13831,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_HEAD"
       ],
       "tags": [
@@ -14079,7 +14045,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_HEAD"
       ],
       "tags": [
@@ -14184,7 +14149,6 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "LAB_HEAD"
       ],
       "tags": [
@@ -14845,7 +14809,7 @@
         {
           "stepType": "info",
           "title": "Таблиця послуг",
-          "body": "Клацніть заголовок колонки «90-й процентиль» або «Порушень норм часу», щоб відсортувати. Червоний бейдж — є порушення.",
+          "body": "Клацніть заголовок колонки «90-й процентиль» або «Порушень SLA», щоб відсортувати. Червоний бейдж — є порушення.",
           "route": "/laboratory/analytics-tat",
           "highlight": "element",
           "parentLevels": 0,
@@ -14924,7 +14888,7 @@
         {
           "stepType": "info",
           "title": "Фільтр CITO",
-          "body": "Якщо увімкнено «Лише CITO», у файл потраплять лише термінові замовлення.",
+          "body": "Якщо увімкнено «Тільки CITO», у файл потраплять лише термінові замовлення.",
           "route": "/laboratory/analytics-tat",
           "highlight": "element",
           "parentLevels": 0,
@@ -14989,7 +14953,6 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR",
         "LAB_HEAD",
         "QUALITY_MANAGER",
         "AUDITOR"
@@ -15277,7 +15240,6 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR",
         "LAB_HEAD",
         "QUALITY_MANAGER",
         "AUDITOR"
@@ -15474,7 +15436,6 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR",
         "LAB_HEAD",
         "QUALITY_MANAGER",
         "AUDITOR"
@@ -15594,7 +15555,6 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR",
         "LAB_HEAD",
         "QUALITY_MANAGER",
         "AUDITOR"
@@ -15688,7 +15648,6 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR",
         "LAB_HEAD",
         "QUALITY_MANAGER",
         "AUDITOR"
@@ -15782,7 +15741,6 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_TECHNICIAN",
-        "REGISTRAR",
         "LAB_HEAD",
         "QUALITY_MANAGER",
         "AUDITOR"

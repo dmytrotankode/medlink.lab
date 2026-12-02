@@ -101,12 +101,9 @@
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "журнал",
@@ -382,12 +379,9 @@
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "фільтри",
@@ -470,7 +464,7 @@
         {
           "stepType": "click",
           "title": "CITO",
-          "body": "Плитка «CITO» показує термінові біопсії.",
+          "body": "Плитка «Терміново» показує термінові біопсії.",
           "route": "/laboratory/pathology",
           "highlight": "element",
           "parentLevels": 0,
@@ -616,12 +610,9 @@
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "пошук"
@@ -700,12 +691,9 @@
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "картка",
@@ -1066,8 +1054,6 @@
       "icon": "inventory_2",
       "startRoute": "/laboratory/pathology/intake",
       "requiredRoles": [
-        "REGISTRAR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -1344,8 +1330,6 @@
       "icon": "block",
       "startRoute": "/laboratory/pathology/intake",
       "requiredRoles": [
-        "REGISTRAR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -1546,8 +1530,6 @@
       "icon": "help_outline",
       "startRoute": "/laboratory/pathology/intake",
       "requiredRoles": [
-        "REGISTRAR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -1728,12 +1710,10 @@
       "icon": "content_cut",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "вирізка",
@@ -2063,12 +2043,10 @@
       "icon": "view_module",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "блоки",
@@ -2408,7 +2386,6 @@
       "icon": "science",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -2707,7 +2684,6 @@
       "icon": "layers",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -2894,12 +2870,10 @@
       "icon": "colorize",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "ІГХ",
@@ -3212,12 +3186,10 @@
       "icon": "auto_awesome",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "ІГХ",
@@ -3377,12 +3349,10 @@
       "icon": "biotech",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "мікроскопія",
@@ -3669,12 +3639,10 @@
       "icon": "rule",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "МКХ-О",
@@ -4034,12 +4002,10 @@
       "icon": "draw",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "підпис",
@@ -4251,12 +4217,10 @@
       "icon": "schedule_send",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "попередній",
@@ -4467,12 +4431,10 @@
       "icon": "post_add",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "доповнення",
@@ -4797,12 +4759,10 @@
       "icon": "groups",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "консультація",
@@ -4974,12 +4934,10 @@
       "icon": "forward_to_inbox",
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "розсилка",
@@ -5143,12 +5101,9 @@
       "startRoute": "/laboratory/pathology/cito",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "CITO",
@@ -5255,12 +5210,10 @@
       "icon": "phone_in_talk",
       "startRoute": "/laboratory/pathology/cito",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "CITO",
@@ -5569,12 +5522,9 @@
       "startRoute": "/laboratory/pathology/archive",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "архів",
@@ -5730,7 +5680,6 @@
       "icon": "place",
       "startRoute": "/laboratory/pathology/archive",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -5911,7 +5860,6 @@
       "icon": "outbox",
       "startRoute": "/laboratory/pathology/archive",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -6217,7 +6165,6 @@
       "icon": "move_to_inbox",
       "startRoute": "/laboratory/pathology/archive",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -6311,12 +6258,9 @@
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "друк",
@@ -7115,12 +7059,9 @@
       "startRoute": "/laboratory/cytology",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "цитологія",
@@ -7279,8 +7220,6 @@
       "icon": "inventory_2",
       "startRoute": "/laboratory/pathology/intake",
       "requiredRoles": [
-        "REGISTRAR",
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -7399,7 +7338,6 @@
       "icon": "science",
       "startRoute": "/laboratory/cytology",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -7673,7 +7611,6 @@
       "icon": "layers",
       "startRoute": "/laboratory/cytology",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -7819,7 +7756,6 @@
       "icon": "visibility",
       "startRoute": "/laboratory/cytology",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -8035,12 +7971,10 @@
       "icon": "fact_check",
       "startRoute": "/laboratory/cytology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "цитологія",
@@ -8264,12 +8198,10 @@
       "icon": "warning",
       "startRoute": "/laboratory/cytology",
       "requiredRoles": [
-        "LAB_DOCTOR",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "цитологія",
@@ -8393,7 +8325,6 @@
       "icon": "replay",
       "startRoute": "/laboratory/cytology",
       "requiredRoles": [
-        "LAB_TECHNICIAN",
         "LAB_ADMIN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
@@ -8527,12 +8458,9 @@
       "startRoute": "/laboratory/pathology",
       "requiredRoles": [
         "LAB_ADMIN",
-        "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PATHOLOGIST",
         "HISTOTECHNICIAN",
-        "PATHOLOGY_REGISTRAR",
-        "LAB_HEAD"
+        "PATHOLOGY_REGISTRAR"
       ],
       "tags": [
         "події",

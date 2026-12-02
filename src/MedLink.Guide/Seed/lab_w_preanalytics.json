@@ -24,10 +24,8 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "LAB_DOCTOR",
-        "LAB_TECHNICIAN",
         "PHLEBOTOMIST",
         "REGISTRAR",
-        "SENIOR_NURSE",
         "LAB_HEAD"
       ],
       "tags": [
@@ -234,8 +232,7 @@
       "requiredRoles": [
         "LAB_ADMIN",
         "PHLEBOTOMIST",
-        "REGISTRAR",
-        "SENIOR_NURSE"
+        "REGISTRAR"
       ],
       "tags": [
         "простій",
@@ -627,8 +624,7 @@
       "requiredRoles": [
         "COURIER",
         "PHLEBOTOMIST",
-        "SENIOR_NURSE",
-        "LOGISTICS_MAN"
+        "SENIOR_NURSE"
       ],
       "tags": [
         "кур'єр",

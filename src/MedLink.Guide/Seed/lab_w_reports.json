@@ -76,7 +76,7 @@
         {
           "stepType": "info",
           "title": "Відбір замовлень",
-          "body": "Задайте період, платника й стан «не друковано».",
+          "body": "Задайте період, платника й стан «Не друковані».",
           "route": "/laboratory/report-tools",
           "highlight": "element",
           "parentLevels": 0,
@@ -85,7 +85,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Відбір замовлень. Задайте період, платника й стан «не друковано».",
+          "transcript": "Відбір замовлень. Задайте період, платника й стан «Не друковані».",
           "anchor": {
             "code": "lab.x.rep.batch.filter",
             "caption": "Відбір замовлень",
@@ -476,8 +476,7 @@
         "LAB_ADMIN",
         "LAB_DOCTOR",
         "LAB_HEAD",
-        "QUALITY_MANAGER",
-        "AUDITOR"
+        "QUALITY_MANAGER"
       ],
       "tags": [
         "документи",
