@@ -486,7 +486,15 @@
     "SystemUpdateManage": ["LAB_ADMIN"],
     "SupportManage": ["LAB_ADMIN"],
     "LegacyMigrationManage": ["LAB_ADMIN"],
-    "FleetCheckRun": ["LAB_ADMIN"]
+    "FleetCheckRun": ["LAB_ADMIN"],
+    "MassCasualtyRegister": ["LAB_ADMIN", "REGISTRAR", "LAB_TECHNICIAN", "LAB_DOCTOR", "LAB_HEAD"],
+    "MassCasualtyPanelEdit": ["LAB_ADMIN", "LAB_HEAD"],
+    "StandConsoleManage": ["LAB_ADMIN"],
+    "AnalyticsKpiView": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_HEAD", "QUALITY_MANAGER", "FINANCIER", "AUDITOR"],
+    "AnalyticsEconomicsView": ["LAB_ADMIN", "LAB_HEAD", "FINANCIER", "AUDITOR"],
+    "MicrobiologyAntibiogramView": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_HEAD", "QUALITY_MANAGER", "BACTERIOLOGIST", "AUDITOR"],
+    "EpiSignalsView": ["LAB_ADMIN", "LAB_DOCTOR", "LAB_HEAD", "QUALITY_MANAGER", "BACTERIOLOGIST", "AUDITOR"],
+    "EpiSignalsManage": ["LAB_ADMIN", "LAB_HEAD", "QUALITY_MANAGER", "BACTERIOLOGIST"]
   },
   "userProfiles": [
     { "employeeId": "0e000000-0000-0000-0000-000000000001" },
