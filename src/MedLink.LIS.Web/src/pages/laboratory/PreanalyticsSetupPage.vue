@@ -25,7 +25,7 @@
           <q-input v-model="pointForm.address" dense outlined :label="$tr('Адреса')" data-guide-id="point-address" />
           <q-input v-model="pointForm.workSchedule" dense outlined :label="$tr('Графік роботи')" data-guide-id="point-schedule" />
           <q-select v-model="pointForm.responsibleNurseId" :options="employeeOptions" emit-value map-options clearable dense outlined :label="$tr('Відповідальна медсестра')" data-guide-id="point-nurse" />
-          <q-select v-model="pointForm.courierRouteId" :options="routeOptions" emit-value map-options clearable dense outlined :label="$tr('Маршрут кур'єра')" data-testid="pointRoute" />
+          <q-select v-model="pointForm.courierRouteId" :options="routeOptions" emit-value map-options clearable dense outlined :label="$tr('Маршрут кур’єра')" data-testid="pointRoute" />
           <div class="text-caption text-grey-8">{{ $tr('Типовий набір тари') }}</div>
           <div v-for="(t, i) in pointForm.tubeSet" :key="i" class="row q-col-gutter-sm items-center">
             <div class="col-7"><q-select v-model="t.tubeTypeId" :options="tubeOptions" emit-value map-options dense outlined :label="$tr('Тара')" /></div>
