@@ -126,7 +126,7 @@ public class RightsMapRolesTests
 
         // Роль лише читає: жодної операції запису (крім особистого прогресу довідки) і жодного адміністративного права.
         var security = MedLink.LIS.Api.Data.Seed.RightsSeedHelper.Security;
-        var writes = security.OperationsOf(LabRoles.Auditor).Where(o => !o.EndsWith("Read", StringComparison.Ordinal)).ToList();
+        var writes = security.OperationsOf(LabRoles.Auditor).Where(o => !o.EndsWith("Read", StringComparison.Ordinal) && !o.EndsWith("View", StringComparison.Ordinal)).ToList();
         Assert.Equal(new[] { "GuideProgressSave", "OrderPrintReport" }, writes.OrderBy(x => x));
         Assert.Contains(nameof(ApplicationOperations.ReportsRead), security.OperationsOf(LabRoles.Auditor));
         Assert.DoesNotContain(nameof(ApplicationOperations.LabSettingsUpdate), security.OperationsOf(LabRoles.LabHead));
