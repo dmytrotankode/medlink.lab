@@ -460,6 +460,8 @@ const labApi = {
   updateConnector: (id, body) => data(http.put(`/connectors/${id}`, body)),
   deleteConnector: id => data(http.delete(`/connectors/${id}`)),
   connectorDownloadUrl: id => absoluteUrl(`/connectors/${id}/download`),
+  connectorInstallers: () => data(http.get('/connector-installers')),
+  connectorInstallerUrl: id => absoluteUrl(`/connector-installers/${id}/download`),
   connectorLogs: (id, params) => data(http.get(`/connectors/${id}/logs`, { params: clean(params) })),
 
   // ---------- 2.10 Біобанк ----------

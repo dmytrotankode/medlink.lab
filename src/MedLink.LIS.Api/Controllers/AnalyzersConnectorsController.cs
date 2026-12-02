@@ -110,6 +110,19 @@ public sealed class ConnectorsController : LisControllerBase
         return File(bytes, "application/zip", $"medlink-labconnector-{id}.zip");
     }
 
+    /// <summary>Програми для підключення приладів (Windows/Linux) з каталогу Lab:InstallerDir.</summary>
+    [HttpGet("connector-installers")]
+    [OperationRight(nameof(ApplicationOperations.ConnectorCreate))]
+    public IActionResult Installers() => Ok(ConnectorInstallerCatalog.List(_config));
+
+    [HttpGet("connector-installers/{id}/download")]
+    [OperationRight(nameof(ApplicationOperations.ConnectorCreate))]
+    public IActionResult InstallerDownload(string id)
+    {
+        var path = ConnectorInstallerCatalog.FilePath(_config, id, out var item);
+        return path == null ? throw NotFoundException.For("Програма для підключення приладів", id) : PhysicalFile(path, "application/octet-stream", item!.FileName);
+    }
+
     [HttpGet("connectors/{id}/logs")]
     public async Task<IActionResult> Logs(string id, [FromQuery] PagingQuery paging) => Ok(await _connectors.LogsAsync(id, paging));
 }

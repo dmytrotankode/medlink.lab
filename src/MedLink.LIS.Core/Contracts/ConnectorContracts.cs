@@ -277,6 +277,23 @@ public sealed class AnalyzerOrderDispatchedDto
     public List<string> Barcodes { get; set; } = new();
 }
 
+/// <summary>Програма для підключення приладів у каталозі сервера (Lab:InstallerDir).</summary>
+public sealed class ConnectorInstallerDto
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    /// <summary>Windows | Linux</summary>
+    public string Platform { get; set; } = "Windows";
+    /// <summary>Вид пакета: exe, zip, deb, tar.gz</summary>
+    public string Kind { get; set; } = "";
+    public string Version { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public string? Notes { get; set; }
+    public DateTime PublishedAt { get; set; }
+}
+
 /// <summary>FR-TND-035: маніфест пакета в каналі оновлень сервера.</summary>
 public sealed class ConnectorUpdateManifestDto
 {

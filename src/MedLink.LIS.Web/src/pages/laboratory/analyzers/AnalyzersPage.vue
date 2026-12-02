@@ -3,6 +3,7 @@
     <page-header :title="$tr('Аналізатори та коннектори')" icon="fas fa-network-wired" :subtitle="$tr('Шлюз приладів: інсталяції MedLink LabConnector, аналізатори (ASTM/HL7/TEXT), карти параметрів, симулятор повідомлень')" :breadcrumbs="[{ label: $tr('Аналізатори') }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn v-if="can.monitoring" data-guide-id="analyzers-monitoring-link" outline dense color="primary" icon="monitor_heart" :label="$tr('Моніторинг')" no-caps data-testid="monitoringOpen" :to="{ name: 'lab-monitoring' }" />
+      <q-btn outline dense color="primary" icon="get_app" :label="$tr('Програми для приладів')" no-caps data-testid="installersOpen" :disable="!can.connectorCreate" @click="openInstallers" />
       <span class="inline-block">
         <q-btn outline dense color="primary" icon="router" :label="$tr('Новий коннектор')" data-testid="connectorCreate" :disable="!can.connectorCreate" @click="connectorOpen = true" />
         <q-tooltip v-if="!can.connectorCreate">{{ noRightHint }}</q-tooltip>
@@ -68,6 +69,34 @@
         </template>
       </q-table>
     </div>
+
+    <!-- Програми для підключення приладів -->
+    <q-dialog v-model="installersOpen">
+      <q-card style="min-width: 560px; max-width: 96vw" data-testid="installersDialog">
+        <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="get_app" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ $tr('Програми для підключення приладів') }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="q-pa-none">
+          <q-list separator>
+            <q-item v-for="i in installers" :key="i.id" :data-testid="`installer-${i.id}`">
+              <q-item-section avatar><q-icon :name="i.platform === 'Linux' ? 'fab fa-linux' : 'fab fa-windows'" color="primary" /></q-item-section>
+              <q-item-section>
+                <q-item-label>{{ i.title || i.platform }}</q-item-label>
+                <q-item-label caption>{{ i.platform }} · {{ $tr('версія') }} {{ i.version }} · {{ sizeText(i.sizeBytes) }}</q-item-label>
+                <q-item-label caption class="mono" style="word-break: break-all">SHA-256: {{ i.sha256 }}</q-item-label>
+                <q-item-label v-if="i.notes" caption>{{ i.notes }}</q-item-label>
+              </q-item-section>
+              <q-item-section side><q-btn unelevated dense color="primary" icon="download" :label="$tr('Завантажити')" no-caps :data-testid="`installerDownload-${i.id}`" @click="$openApiFile($api.connectorInstallerUrl(i.id), { download: true })" /></q-item-section>
+            </q-item>
+            <q-item v-if="!installers.length && !installersLoading"><q-item-section class="text-grey-7" data-testid="installersEmpty">{{ $tr('Програми ще не викладено на сервер') }}</q-item-section></q-item>
+          </q-list>
+        </q-card-section>
+        <q-card-section class="q-gutter-y-xs" data-testid="installersNext">
+          <div class="text-weight-medium">{{ $tr('Що далі') }}</div>
+          <div>1. {{ $tr('Встановіть програму на ПК, підключений до приладу') }}</div>
+          <div>2. {{ $tr('Створіть коннектор і отримайте ключ встановлення') }}</div>
+          <div>3. {{ $tr('Виконайте команду налаштування з ключем') }}</div>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
 
     <!-- Створення коннектора -->
     <q-dialog v-model="connectorOpen" no-backdrop-dismiss>
@@ -222,7 +251,7 @@ export default {
     return {
       nowTick: Date.now(), tickTimer: null, noRightHint: _tr('Недоступно для вашого профілю'),
       connectors: [], analyzers: [], connectorLogs: [],
-      connectorOpen: false, connectorEditOpen: false, connectorCardOpen: false, analyzerOpen: false, analyzerCardOpen: false, simulatorOpen: false, previewOpen: false, deleteAnalyzerOpen: false, deleteConnectorOpen: false,
+      installersOpen: false, installers: [], installersLoading: false, connectorOpen: false, connectorEditOpen: false, connectorCardOpen: false, analyzerOpen: false, analyzerCardOpen: false, simulatorOpen: false, previewOpen: false, deleteAnalyzerOpen: false, deleteConnectorOpen: false,
       newConnectorName: '', connectorError: '', created: null, connectorForm: {}, saving: false,
       activeConnector: null, activeAnalyzer: null,
       rawMessage: '', simResult: null, previewBarcode: '', previewText: '', previewError: '',
@@ -310,6 +339,11 @@ export default {
       this.apiError = failed && !this.apiOffline ? failed.reason.userMessage : null;
       this.$store.dispatch('laboratory/refreshStatus');
     },
+    async openInstallers () {
+      this.installersOpen = true; this.installersLoading = true;
+      try { this.installers = this.asList(await this.$api.connectorInstallers()); } catch (e) { this.notifyError(e); } finally { this.installersLoading = false; }
+    },
+    sizeText (b) { return b >= 1048576 ? `${(b / 1048576).toFixed(1)} ${_tr('МБ')}` : `${Math.max(1, Math.round(b / 1024))} ${_tr('КБ')}`; },
     copy (t) { copyToClipboard(t).then(() => this.notifyOk(_tr('Скопійовано'))); },
     async createConnector () {
       this.saving = true; this.connectorError = '';

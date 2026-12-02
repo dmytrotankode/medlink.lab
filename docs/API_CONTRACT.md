@@ -1196,6 +1196,15 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 
 **Канал оновлень сервера:** конфігурація `Lab:ConnectorUpdateDir`; структура `<dir>/<версія>/manifest.json` + `<dir>/<версія>/<файл>.zip`. Підпис: RSA-SHA256 (PKCS#1 v1.5) над UTF-8 рядком `версія|sha256`; відкритий ключ — у налаштуваннях коннектора (`Update:PublicKeyPem` або `Update:PublicKeyFile`), додатково `Update:AutoUpdate`, `Update:CheckMinutes`, `Update:ConfirmTimeoutSec`.
 
+**Програми для підключення приладів (потік R4, 02.12.2026).** Права — `ConnectorCreate` (`gateways.manage`).
+
+| Метод | Шлях | Відповідь |
+|---|---|---|
+| GET | `/connector-installers` | `ConnectorInstallerDto[] {id, title, platform: Windows\|Linux, kind: exe\|zip\|deb\|tar.gz, version, fileName, sha256, sizeBytes, notes, publishedAt}`; порожній масив, якщо `Lab:InstallerDir` не задано |
+| GET | `/connector-installers/{id}/download` | файл інсталятора (`application/octet-stream`); 404 — немає запису або файла |
+
+Каталог `Lab:InstallerDir`: `catalog.json` (масив записів як вище; `sizeBytes` береться з файла, порожній `sha256` обчислюється) + файли пакетів у тому ж каталозі (ім'я файла без шляху). Записи без файла ігноруються. Скрипти: `tools/deploy/make-installer-catalog.ps1`, `tools/deploy/upload-connector-installers.sh`.
+
 **CLI коннектора:** `gen-update-key --out DIR`, `sign-package --zip F --version X.Y.Z --key private.pem --out DIR`, `apply-update` (службова), `rollback-update`; для сканера — сторінка `http://localhost:5088/scan`, `POST /api/scan?analyzer=&barcode=`, `POST /api/scan/reset?analyzer=`, `GET /api/scan/rack?analyzer=`.
 ## 13. Права за групами й диспетчерський пост (потік tndrights; FR-TND-014, FR-TND-015; 24.11.2026)
 
