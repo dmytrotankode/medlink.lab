@@ -105,16 +105,20 @@ public sealed class LabKpiService
     private async Task<Data> CollectAsync(Period p, KpiQuery q, bool details)
     {
         var orderQ = OrdersQuery(p, q);
-        var ids = orderQ.Select(o => o.Id);
         var raw = await orderQ.Select(o => new
         {
             o.Id, o.OrderDatetime, o.IsUrgentCito, o.RequestingDepartmentName, DivisionName = o.Department != null ? o.Department.Name : null, o.ReferrerOrganizationName, o.ReferralType, o.ReferralContext,
             PayerName = o.Payer != null ? o.Payer.Name : null, PayerKind = o.Payer != null ? o.Payer.Kind : null, o.ReleasedAt
         }).ToListAsync();
+        // ідентифікатори — списком-параметром (= ANY): підзапит IN (SELECT …) із з'єднаннями на PostgreSQL дає хвилини
+        var ids = raw.Select(o => o.Id).ToList();
 
         // по рядку на замовлення: кількість тестів, час останнього результату й верифікації
-        var testAgg = (await _db.OrderTests.AsNoTracking().Where(t => ids.Contains(t.OrderId))
-                .Select(t => new { t.OrderId, EnteredAt = t.Result != null ? (DateTime?)t.Result.EnteredAt : null, VerifiedAt = t.Result != null ? t.Result.VerifiedAt : null })
+        var testAgg = (await (from t in _db.OrderTests.AsNoTracking()
+                              where ids.Contains(t.OrderId)
+                              join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId into rj
+                              from r in rj.DefaultIfEmpty()
+                              select new { t.OrderId, EnteredAt = r != null ? (DateTime?)r.EnteredAt : null, VerifiedAt = r != null ? r.VerifiedAt : null })
                 .GroupBy(t => t.OrderId)
                 .Select(g => new { OrderId = g.Key, Tests = g.Count(), ResultedAt = g.Max(x => x.EnteredAt), VerifiedAt = g.Max(x => x.VerifiedAt) })
                 .ToListAsync())
@@ -145,18 +149,21 @@ public sealed class LabKpiService
         }).ToList();
 
         // результати: лише згруповані лічильники
-        var results = _db.OrderTests.AsNoTracking().Where(t => ids.Contains(t.OrderId) && t.Result != null).Select(t => new
-        {
-            t.TestCode, t.RerunCount, t.Result!.EnteredAt, t.Result.AnalyzerId, t.Result.AutoVerifyBlockReason,
-            Verified = t.Result.VerifiedAt != null || t.Result.IsAutoVerified, Auto = t.Result.IsAutoVerified && (t.Result.VerifiedAt != null || t.Result.IsAutoVerified)
-        });
+        var results = from t in _db.OrderTests.AsNoTracking()
+                      where ids.Contains(t.OrderId)
+                      join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId
+                      select new
+                      {
+                          t.TestCode, t.RerunCount, r.EnteredAt, r.AnalyzerId, r.AutoVerifyBlockReason,
+                          Verified = r.VerifiedAt != null || r.IsAutoVerified, Auto = r.IsAutoVerified
+                      };
         var byAnalyzer = (await results.GroupBy(r => r.AnalyzerId)
-                .Select(g => new { AnalyzerId = g.Key, Results = g.Count(), Verified = g.Count(r => r.Verified), Auto = g.Count(r => r.Auto) }).ToListAsync())
+                .Select(g => new { AnalyzerId = g.Key, Results = g.Count(), Verified = g.Sum(r => r.Verified ? 1 : 0), Auto = g.Sum(r => r.Auto ? 1 : 0) }).ToListAsync())
             .Select(x => new AnalyzerBucket(x.AnalyzerId, x.Results, x.Verified, x.Auto)).ToList();
         if (!details) return new Data { Orders = orders, ByAnalyzer = byAnalyzer };
 
         var byHour = (await results.GroupBy(r => new { r.EnteredAt.Date, r.EnteredAt.Hour })
-                .Select(g => new { g.Key.Date, g.Key.Hour, Results = g.Count(), Verified = g.Count(r => r.Verified), Auto = g.Count(r => r.Auto) }).ToListAsync())
+                .Select(g => new { g.Key.Date, g.Key.Hour, Results = g.Count(), Verified = g.Sum(r => r.Verified ? 1 : 0), Auto = g.Sum(r => r.Auto ? 1 : 0) }).ToListAsync())
             .Select(x => new HourBucket(DateTime.SpecifyKind(x.Date, DateTimeKind.Utc).AddHours(x.Hour), x.Results, x.Verified, x.Auto)).ToList();
         var byTest = (await results.GroupBy(r => r.TestCode).Select(g => new { TestCode = g.Key, Results = g.Count(), Reruns = g.Sum(r => r.RerunCount) }).ToListAsync())
             .Select(x => new TestBucket(x.TestCode, x.Results, x.Reruns)).ToList();
