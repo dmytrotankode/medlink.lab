@@ -457,9 +457,16 @@ public sealed class DemoAnalyticsSeeder
         if (codes.Count == 0) return;
         var start = Local(Days + 5, 9);
         var items = new Dictionary<string, LabStockItem>();
+        // позиції, які вже є в організації (напр. CAL-BIO з DemoReferenceSeeder на тому ж старті), беремо наявні — інакше
+        // унікальний індекс (tenant_id, code) відкочує всю транзакцію BI-історії
+        var tenantId = _db.CurrentTenantId;
+        var present = (await _db.StockItems.ToListAsync()).ToDictionary(x => x.Code, StringComparer.Ordinal);
+        foreach (var local in _db.StockItems.Local.Where(x => string.IsNullOrEmpty(x.TenantId) || x.TenantId == tenantId))
+            present.TryAdd(local.Code, local);
         LabStockItem Item(string code, string name, string category, string unit, int pack, decimal price)
         {
             if (items.TryGetValue(code, out var it)) return it;
+            if (present.TryGetValue(code, out it)) { items[code] = it; return it; }
             it = new LabStockItem { Code = code, Name = name, Category = category, Unit = unit, PackSize = pack, PackPrice = price, Supplier = "За договором Prozorro" };
             _db.StockItems.Add(it); items[code] = it; return it;
         }

@@ -823,4 +823,31 @@ public class RouteResourceWaveUtilizationDemoTests : IClassFixture<RouteResource
         }
         Assert.Equal(before, await _f.InTenantAsync(db => db.Orders.CountAsync()));
     }
+
+    /// <summary>Викладка 02.12: DemoReferenceSeeder і DemoAnalyticsSeeder на одному старті — CAL-BIO вже є, BI-історія не відкочується.</summary>
+    [Fact]
+    public async Task Reference_and_analytics_seeders_share_stock_items_and_bi_history_exists()
+    {
+        var markers = await _f.InTenantAsync(db => db.SeedMarkers.AsNoTracking().Select(m => m.Code).ToListAsync());
+        Assert.Contains(SeedService.MarkerCode(DemoReferenceSeeder.Marker), markers);
+        Assert.Contains(SeedService.MarkerCode(DemoAnalyticsSeeder.Marker), markers);
+        var cal = await _f.InTenantAsync(db => db.StockItems.AsNoTracking().Where(i => i.Code == "CAL-BIO").ToListAsync());
+        var item = Assert.Single(cal);
+        Assert.Equal("Калібратор біохімічний, 5×5 мл", item.Name); // позиція довідникового сіду, не дубль
+        Assert.True(await _f.InTenantAsync(db => db.CostNorms.AnyAsync(n => n.ItemId == item.Id)));
+
+        // повторний прогін обох сідерів поспіль — без змін і без помилок
+        var items = await _f.InTenantAsync(db => db.StockItems.CountAsync());
+        using (var scope = _f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            await db.RunAsTenantAsync(_f.TenantId, () => scope.ServiceProvider.GetRequiredService<DemoReferenceSeeder>().SeedAsync());
+        }
+        using (var scope = _f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+            await db.RunAsTenantAsync(_f.TenantId, () => scope.ServiceProvider.GetRequiredService<DemoAnalyticsSeeder>().SeedAsync());
+        }
+        Assert.Equal(items, await _f.InTenantAsync(db => db.StockItems.CountAsync()));
+    }
 }
