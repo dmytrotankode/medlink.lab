@@ -356,6 +356,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         base.OnModelCreating(mb);
         ConfigurePlatform(mb); // пакет 3.10 «Платформа» (LisDbContext.Platform.cs)
         ModelRouteResources(mb); // пакет 3.8: ресурсна модель і технологічні карти
+        ModelEpiSignals(mb); // епідмоніторинг: правила й сигнали кластерів
         ApplyEhealthCatalog(mb);
         ApplyMisOrganizations(mb);
 

@@ -101,6 +101,11 @@ public static class TenantSeeder
                 try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoUtilizationSeeder>().SeedAsync()); }
                 catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних зайнятості ресурсів"); }
             }
+            using (var scope = services.CreateScope())
+            {
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoAnalyticsSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-історії BI-аналітики"); }
+            }
             }
         }
         await SeedGuideAsync(services, tenantId);

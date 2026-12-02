@@ -611,29 +611,99 @@ public sealed class StockService
         var cal = await _db.Calibrations.AsNoTracking().Where(c => c.PerformedAt >= from && c.PerformedAt < end && c.TestCode != null && codes.Contains(c.TestCode)).GroupBy(c => c.TestCode!).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         var tests = await _db.Tests.AsNoTracking().Where(t => codes.Contains(t.Code)).Select(t => new { t.Id, t.Code, t.Name }).ToListAsync();
         var prices = await DefaultPricesAsync(tests.Select(t => t.Id).ToList());
+        var categories = await _db.StockItems.AsNoTracking().Where(i => norms.Select(n => n.ItemId).Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Category);
+        Bi.CostNormLine Line(LabCostNorm n) => new(n.ItemId, categories.GetValueOrDefault(n.ItemId) ?? StockCategories.Other, n.QtyPerTest, units.GetValueOrDefault(n.ItemId));
+        Bi.TestVolume Volume(string code) { var s = stats.GetValueOrDefault(code); return new(s?.Tests ?? 0, s?.Reruns ?? 0, qc.GetValueOrDefault(code), cal.GetValueOrDefault(code)); }
+        // факт проти норми: фактичне списання позиції розподіляється між показниками пропорційно їхній нормативній витраті
+        var normative = norms.GroupBy(n => n.ItemId).ToDictionary(g => g.Key, g => g.Sum(n => Bi.TestCostCalculator.NormativeQty(Line(n), Volume(n.TestCode))));
+        var actual = await ActualConsumptionAsync(normative.Keys.ToList(), from, end);
         var rows = codes.OrderBy(c => c).Select(code =>
         {
-            var materials = norms.Where(n => n.TestCode == code).Sum(n => n.QtyPerTest * units.GetValueOrDefault(n.ItemId));
-            var s = stats.GetValueOrDefault(code);
-            var patient = s?.Tests ?? 0;
-            var rerunPct = patient == 0 ? 0m : (decimal)(s!.Reruns) / patient;
-            var controlRuns = qc.GetValueOrDefault(code) + cal.GetValueOrDefault(code);
-            var qcShare = patient == 0 ? 0m : controlRuns * materials / patient;
+            var v = Volume(code);
             var rc = resourceCosts.GetValueOrDefault(code) ?? ResourceCost.Empty;
-            var cost = (materials + rc.Total) * (1 + rerunPct) + qcShare;
+            var calc = Bi.TestCostCalculator.Compute(norms.Where(n => n.TestCode == code).Select(Line), v, rc.Total);
+            var cost = calc.CostPerTest;
             var t = tests.FirstOrDefault(x => x.Code == code);
             decimal? price = t != null && prices.TryGetValue(t.Id, out var p) ? p : null;
+            var normValue = norms.Where(n => n.TestCode == code).Sum(n => Bi.TestCostCalculator.NormativeQty(Line(n), v) * units.GetValueOrDefault(n.ItemId));
+            var actualValue = norms.Where(n => n.TestCode == code).Sum(n =>
+            {
+                var nq = Bi.TestCostCalculator.NormativeQty(Line(n), v);
+                var total = normative.GetValueOrDefault(n.ItemId);
+                return (total == 0 ? 0 : actual.GetValueOrDefault(n.ItemId) * nq / total) * units.GetValueOrDefault(n.ItemId);
+            });
             return new
             {
-                testCode = code, testName = t?.Name, patientTests = patient, reruns = s?.Reruns ?? 0, rerunPct = Math.Round(rerunPct * 100, 2),
-                qcRuns = qc.GetValueOrDefault(code), calibrations = cal.GetValueOrDefault(code),
-                materialsPerTest = Math.Round(materials, 4), personnelPerTest = Math.Round(rc.Personnel, 4), equipmentPerTest = Math.Round(rc.Equipment, 4), roomPerTest = Math.Round(rc.Room, 4), qcSharePerTest = Math.Round(qcShare, 4), costPerTest = Math.Round(cost, 2),
+                testCode = code, testName = t?.Name, patientTests = v.PatientTests, reruns = v.Reruns, rerunPct = calc.RerunPct,
+                qcRuns = v.QcRuns, calibrations = v.Calibrations,
+                materialsPerTest = calc.ReagentPerTest, controlPerRun = calc.ControlPerRun, calibratorPerRun = calc.CalibratorPerRun,
+                personnelPerTest = Math.Round(rc.Personnel, 4), equipmentPerTest = Math.Round(rc.Equipment, 4), roomPerTest = Math.Round(rc.Room, 4), qcSharePerTest = calc.QcSharePerTest, costPerTest = cost,
                 price, margin = price.HasValue ? Math.Round(price.Value - cost, 2) : (decimal?)null,
                 marginPct = price is > 0 ? Math.Round((price.Value - cost) / price.Value * 100, 1) : (decimal?)null,
-                totalCost = Math.Round(cost * patient, 2)
+                totalCost = Math.Round(cost * v.PatientTests, 2),
+                normativeValue = Math.Round(normValue, 2), actualValue = Math.Round(actualValue, 2), varianceValue = Math.Round(actualValue - normValue, 2),
+                variancePct = normValue == 0 ? (decimal?)null : Math.Round((actualValue - normValue) / normValue * 100, 1)
             };
         }).ToList();
-        return new { from, to = end, rows, totalCost = rows.Sum(r => r.totalCost) };
+        return new
+        {
+            from, to = end, rows, totalCost = rows.Sum(r => r.totalCost),
+            normativeValue = rows.Sum(r => r.normativeValue), actualValue = rows.Sum(r => r.actualValue), unaccountedLoss = rows.Sum(r => r.varianceValue)
+        };
+    }
+
+    /// <summary>Фактичне списання позицій за період: автосписання, списання й коригування інвентаризації (нестача додатна, надлишок від'ємний).</summary>
+    private async Task<Dictionary<string, decimal>> ActualConsumptionAsync(List<string> itemIds, DateTime from, DateTime end) =>
+        await _db.StockMovements.AsNoTracking()
+            .Where(m => itemIds.Contains(m.ItemId) && m.At >= from && m.At < end && (m.Kind == StockMovementKinds.AutoConsume || m.Kind == StockMovementKinds.WriteOff || m.Kind == StockMovementKinds.InventoryAdjust))
+            .GroupBy(m => m.ItemId).Select(g => new { g.Key, Qty = -g.Sum(m => m.Qty) }).ToDictionaryAsync(x => x.Key, x => x.Qty);
+
+    /// <summary>
+    /// Факт проти норми за позиціями складу: нормативна витрата = виконані постановки × норма (контроль — на постановку ВКЯ, калібратор — на калібрування),
+    /// фактична — списання за період; невраховані втрати, грн = Σ (факт − норма) × ціна одиниці.
+    /// </summary>
+    public async Task<object> ConsumptionVarianceAsync(DateTime from, DateTime to)
+    {
+        if (to < from) throw ValidationException.Field("to", "Кінець періоду раніше початку");
+        var end = to.TimeOfDay == TimeSpan.Zero ? to.Date.AddDays(1) : to;
+        var norms = await _db.CostNorms.AsNoTracking().ToListAsync();
+        var itemIds = norms.Select(n => n.ItemId).Distinct().ToList();
+        var items = await _db.StockItems.AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id);
+        var units = await UnitValuesAsync(itemIds);
+        var codes = norms.Select(n => n.TestCode).Distinct().ToList();
+        var stats = await _db.Results.AsNoTracking().Where(r => r.EnteredAt >= from && r.EnteredAt < end && codes.Contains(r.OrderTest!.TestCode))
+            .GroupBy(r => r.OrderTest!.TestCode).Select(g => new { g.Key, Tests = g.Count(), Reruns = g.Sum(r => r.OrderTest!.RerunCount) }).ToDictionaryAsync(x => x.Key);
+        var qc = await _db.QcResults.AsNoTracking().Where(q => q.RunAt >= from && q.RunAt < end && codes.Contains(q.TestCode)).GroupBy(q => q.TestCode).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
+        var cal = await _db.Calibrations.AsNoTracking().Where(c => c.PerformedAt >= from && c.PerformedAt < end && c.TestCode != null && codes.Contains(c.TestCode)).GroupBy(c => c.TestCode!).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
+        var actual = await ActualConsumptionAsync(itemIds, from, end);
+        var variances = itemIds.Select(id =>
+        {
+            var normQty = norms.Where(n => n.ItemId == id).Sum(n =>
+            {
+                var s = stats.GetValueOrDefault(n.TestCode);
+                return Bi.TestCostCalculator.NormativeQty(new Bi.CostNormLine(id, items.GetValueOrDefault(id)?.Category ?? StockCategories.Other, n.QtyPerTest, units.GetValueOrDefault(id)),
+                    new Bi.TestVolume(s?.Tests ?? 0, s?.Reruns ?? 0, qc.GetValueOrDefault(n.TestCode), cal.GetValueOrDefault(n.TestCode)));
+            });
+            return new Bi.ItemVariance(id, normQty, actual.GetValueOrDefault(id), units.GetValueOrDefault(id));
+        }).ToList();
+        var rows = variances.Select(v =>
+        {
+            var i = items.GetValueOrDefault(v.ItemId);
+            return new
+            {
+                itemId = v.ItemId, code = i?.Code, name = i?.Name, category = i?.Category, categoryLabel = StockCategories.Label(i?.Category ?? ""), unit = i?.Unit,
+                tests = norms.Where(n => n.ItemId == v.ItemId).Select(n => n.TestCode).Distinct().OrderBy(c => c).ToList(),
+                normativeQty = Math.Round(v.NormativeQty, 3), actualQty = Math.Round(v.ActualQty, 3), deltaQty = Math.Round(v.DeltaQty, 3), unitValue = Math.Round(v.UnitValue, 4),
+                normativeValue = v.NormativeValue, actualValue = v.ActualValue, deltaValue = v.DeltaValue, deltaPct = v.DeltaPct
+            };
+        }).OrderByDescending(r => r.deltaValue).ToList();
+        var normativeValue = rows.Sum(r => r.normativeValue);
+        var loss = Bi.ConsumptionVariance.UnaccountedLoss(variances);
+        return new
+        {
+            from, to = end, rows, normativeValue, actualValue = rows.Sum(r => r.actualValue), unaccountedLoss = loss,
+            lossPct = normativeValue == 0 ? (decimal?)null : Math.Round(loss / normativeValue * 100, 1)
+        };
     }
 
     /// <summary>Ціна показника в прайсі за замовчуванням: позиція показника або послуги, що складається лише з цього показника.</summary>

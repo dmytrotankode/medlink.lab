@@ -34,6 +34,8 @@ public static class NotifyTemplateDefaults
         new(NotifyTemplates.CitoSlaBreach, NotifyTemplateKinds.Email, "Порушення строку виконання CITO", StaffEmail, false, true),
         new(NotifyTemplates.CitoSlaBreach, NotifyTemplateKinds.Text, null, "{text} {link}", false, true),
         new(NotifyTemplates.CapaReminder, NotifyTemplateKinds.Email, "Нагадування про коригувальну дію", StaffEmail, false, true),
-        new(NotifyTemplates.CapaReminder, NotifyTemplateKinds.Text, null, "{text} {link}", false, true)
+        new(NotifyTemplates.CapaReminder, NotifyTemplateKinds.Text, null, "{text} {link}", false, true),
+        new(NotifyTemplates.EpiSignal, NotifyTemplateKinds.Email, "Епідсигнал: кластер резистентних ізолятів", StaffEmail, false, true),
+        new(NotifyTemplates.EpiSignal, NotifyTemplateKinds.Text, null, "{text} {link}", false, true)
     };
 }

@@ -61,12 +61,14 @@ public static class NotifyTemplates
     public const string CapaReminder = "CAPA_REMINDER";
     /// <summary>Повідомлення пацієнту про замовлення лише з конфіденційними тестами (FR-GAP-004.4): «зверніться до лікаря», без посилання на результати.</summary>
     public const string ContactDoctor = "CONTACT_DOCTOR";
+    /// <summary>Кластер резистентних ізолятів у відділенні (епідмоніторинг) — епідеміологу.</summary>
+    public const string EpiSignal = "EPI_SIGNAL";
 
     public static string Label(string? code) => code switch
     {
         ResultReady => "Усі результати готові", ResultPartial => "Частина результатів готова", ResultCorrected => "Результати виправлено",
         CriticalResult => "Критичний результат (лікарю)", CriticalEscalation => "Ескалація критичного результату", CitoSlaBreach => "Порушення строку CITO",
-        CapaReminder => "Нагадування про коригувальну дію", ContactDoctor => "Зверніться до лікаря", _ => "Повідомлення"
+        CapaReminder => "Нагадування про коригувальну дію", ContactDoctor => "Зверніться до лікаря", EpiSignal => "Епідсигнал: кластер резистентних ізолятів", _ => "Повідомлення"
     };
 
     /// <summary>Одноразовий код входу пацієнта до кабінету.</summary>

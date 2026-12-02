@@ -118,6 +118,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "PUT api/v1/lab/microbiology/expert-rules/{id}", "DELETE api/v1/lab/microbiology/expert-rules/{id}", "POST api/v1/lab/microbiology/expert-rules/load-eucast-starter", "POST api/v1/lab/microbiology/isolates/{id}/apply-rules", "POST api/v1/lab/microbiology/susceptibility/{id}/cancel-rule", "GET api/v1/lab/microbiology/code-maps",
         "POST api/v1/lab/microbiology/code-maps", "DELETE api/v1/lab/microbiology/code-maps/{id}", "GET api/v1/lab/microbiology/whonet/preview", "GET api/v1/lab/microbiology/whonet/export", "GET api/v1/lab/microbiology/instrument-profiles", "POST api/v1/lab/microbiology/instrument-profiles",
         "PUT api/v1/lab/microbiology/instrument-profiles/{id}", "POST api/v1/lab/microbiology/instrument-import", "GET api/v1/lab/microbiology/statistics",
+        "GET api/v1/lab/analytics/kpi", "GET api/v1/lab/stock/consumption-variance", "GET api/v1/lab/microbiology/antibiogram", "GET api/v1/lab/microbiology/antibiogram/isolates", "GET api/v1/lab/microbiology/antibiogram/report",
+        "GET api/v1/lab/microbiology/epi-signals", "GET api/v1/lab/microbiology/epi-signals/{id}/isolates", "POST api/v1/lab/microbiology/epi-signals/{id}/status", "POST api/v1/lab/microbiology/epi-signals/scan",
+        "GET api/v1/lab/microbiology/epi-rules", "PUT api/v1/lab/microbiology/epi-rules",
         "GET api/v1/lab/plate-assays/protocols", "POST api/v1/lab/plate-assays/protocols", "PUT api/v1/lab/plate-assays/protocols/{id}", "GET api/v1/lab/plate-assays/runs", "GET api/v1/lab/plate-assays/runs/{id}", "POST api/v1/lab/plate-assays/runs",
         "POST api/v1/lab/plate-assays/runs/{id}/apply", "GET api/v1/lab/genetics-virology/catalog", "POST api/v1/lab/genetics-virology/provision", "POST api/v1/lab/genetics-virology/interpret", "POST api/v1/lab/genetics-virology/consent-check",
         // МІС-розширення (пакет 3.6): пошта направлень (РМК), зіставлення лікарів і організацій ЄСОЗ, створення персони.
@@ -400,6 +403,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["infection-loci/{id}"] = "SELECT id FROM lab_micro_infection_locus WHERE tenant_id = @a",
         ["expert-rules/{id}"] = "SELECT id FROM lab_micro_expert_rule WHERE tenant_id = @a",
         ["code-maps/{id}"] = "SELECT id FROM lab_micro_code_map WHERE tenant_id = @a",
+        ["epi-signals/{id}"] = "SELECT id FROM lab_epi_signal WHERE tenant_id = @a",
         ["instrument-profiles/{id}"] = "SELECT id FROM lab_micro_instrument_profile WHERE tenant_id = @a",
         ["report-delivery-settings/{id}"] = "SELECT id FROM lab_report_delivery_setting WHERE tenant_id = @a",
         ["report-handover-acts/{id}"] = "SELECT id FROM lab_report_handover_act WHERE tenant_id = @a",
@@ -948,6 +952,8 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
                 db.RouteSteps.Add(new LabRouteStep { RouteId = route.Id, Seq = 1, StageCode = "RECEIVED", Name = "Приймання" });
                 db.RouteDeviations.Add(new LabRouteDeviation { SampleId = orderTest.SampleId!, RouteId = route.Id, StageCode = "RECEIVED", Kind = RouteDeviationKinds.Overdue });
             }
+            if (!await db.EpiSignals.AnyAsync())
+                db.EpiSignals.Add(new LabEpiSignal { Phenotype = "CRE", OrganismCode = "KPNE", OrganismName = "Klebsiella pneumoniae", Ward = "Ізоляція, відділення", WindowStart = DateTime.UtcNow.AddDays(-5), WindowEnd = DateTime.UtcNow, IsolateCount = 3, MinIsolates = 3, WindowDays = 14, IsolateIds = "", DetectedAt = DateTime.UtcNow });
             await db.SaveChangesAsync();
         });
     }

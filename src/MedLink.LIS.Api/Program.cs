@@ -164,6 +164,10 @@ builder.Services.AddScoped<ResultExtrasService>(); // графіки з прил
 builder.Services.AddScoped<StockService>(); // склад витратних матеріалів, заявки, інвентаризація, собівартість (FR-REA-005…008)
 builder.Services.AddScoped<MicrobiologyExtService>(); // WHONET, експертні правила EUCAST, локалізація інфекції, імпорт мікробіологічних приладів (FR-MIC-009…013)
 builder.Services.AddScoped<BacteriologyStatsService>(); // статистика бактеріологічних результатів (FR-TND-019)
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.LabKpiService>(); // дашборд «Показники лабораторії»
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.AntibiogramService>(); // антибіотикограма закладу
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.EpiSignalService>(); // епідмоніторинг кластерів резистентності
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.DemoAnalyticsSeeder>(); // демо-історія для BI (Lab:DemoExtended)
 builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
 builder.Services.AddScoped<PlateAssayService>(); // ПЛР/ІФА: протоколи, серії, інтерпретація (FR-TL-031/032)
 builder.Services.AddScoped<ReportBatchService>(); // пакетний друк бланків, журнал доставки, автовідправка, акти передачі (FR-GAP-070.x)

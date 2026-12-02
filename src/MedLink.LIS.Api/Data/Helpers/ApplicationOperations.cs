@@ -1419,6 +1419,20 @@ public static class ApplicationOperations
 
     [Display(Name = "Пульт показу", Description = "Скидання демонстраційних даних стенду та сценарні події показу (лише адміністратор стенду)")]
     public static readonly string StandConsoleManage = "Пульт показу";
+    [Display(Name = "Показники лабораторії: перегляд", Description = "Дашборд керівника: TAT за етапами й відділеннями, CITO, навантаження, брак і повтори, автоверифікація, критичні значення, структура замовлень, ВКЯ")]
+    public static readonly string AnalyticsKpiView = "Показники лабораторії: перегляд";
+
+    [Display(Name = "Економіка тесту: перегляд", Description = "Собівартість тесту за нормами витрат, фактичне списання проти нормативного, невраховані втрати")]
+    public static readonly string AnalyticsEconomicsView = "Економіка тесту: перегляд";
+
+    [Display(Name = "Антибіотикограма закладу: перегляд", Description = "Кумулятивна антибіотикограма за правилом першого ізоляту, звіт PDF/XLSX")]
+    public static readonly string MicrobiologyAntibiogramView = "Антибіотикограма закладу: перегляд";
+
+    [Display(Name = "Епідмоніторинг: перегляд", Description = "Сигнали кластерів резистентних ізолятів за відділеннями")]
+    public static readonly string EpiSignalsView = "Епідмоніторинг: перегляд";
+
+    [Display(Name = "Епідмоніторинг: розгляд сигналів і правила", Description = "Зміна статусу сигналу, налаштування правил кластерів, повторна перевірка")]
+    public static readonly string EpiSignalsManage = "Епідмоніторинг: розгляд сигналів і правила";
 
     static ApplicationOperations()
     {
