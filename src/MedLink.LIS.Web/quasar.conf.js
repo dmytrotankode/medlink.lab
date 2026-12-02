@@ -50,14 +50,15 @@ module.exports = function (ctx) {
       }
     },
 
+    // переглядач скелець вантажиться окремим чанком лише на його сторінці (vendor — параметр верхнього рівня Quasar v1)
+    vendor: { remove: ['openseadragon'] },
+
     build: {
       vueRouterMode: 'history',
       distDir: 'dist/spa',
       // Розгортання в підпапці (напр. /lab-v2/): LIS_PUBLIC_PATH=/lab-v2/ — шляхи ресурсів і база роутера
       publicPath: process.env.LIS_PUBLIC_PATH || '/',
       env: envs,
-      // переглядач скелець вантажиться окремим чанком лише на його сторінці
-      vendor: { remove: ['openseadragon'] },
       extendWebpack (cfg) {
         cfg.resolve.alias = {
           ...cfg.resolve.alias,
