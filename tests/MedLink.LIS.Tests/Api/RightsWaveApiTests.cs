@@ -330,6 +330,15 @@ public class RightsWaveApiTests
     private static JsonNode? Panel(JsonNode board, string code) => board["panels"]!.AsArray().FirstOrDefault(p => S(p!["code"]) == code);
     private static List<string> OrderIds(JsonNode? panel) => panel!["items"]!.AsArray().Select(i => S(i!["orderId"])).ToList();
 
+    /// <summary>Строк направлення для табло — найпізніша планова готовність його тестів (планувальник дат: календар, 17:00, CITO 45 хв).</summary>
+    private async Task<DateTime> PlannedReadyAsync(string orderId)
+    {
+        var detail = await Json(await Admin.GetAsync($"{Lab}/orders/{orderId}"));
+        return detail["tests"]!.AsArray().Where(t => t!["plannedReadyAt"] != null).Max(t => DateTimeOffset.Parse(S(t!["plannedReadyAt"])).UtcDateTime);
+    }
+
+    private static int MinutesLate(DateTime due) => (int)(DateTime.UtcNow - due).TotalMinutes;
+
     /// <summary>Типові налаштування: усі панелі, пороги й інтервал за замовчуванням (тести не лишають змін у спільній базі).</summary>
     private async Task ResetDispatchAsync()
     {
@@ -346,9 +355,12 @@ public class RightsWaveApiTests
     {
         await ResetDispatchAsync();
         var fresh = await LabFlow.ReceivedOrder(_f, new[] { "K" });
-        var overdue = await LabFlow.ReceivedOrder(_f, new[] { "K" }, orderedAt: DateTime.UtcNow.AddHours(-40));        // строк 24 год → прострочено ≈ 16 год
+        // строк — планова готовність (17:00 дня постановки з урахуванням календаря): 5 діб тому — гарантовано прострочено
+        var overdue = await LabFlow.ReceivedOrder(_f, new[] { "K" }, orderedAt: DateTime.UtcNow.AddDays(-5));
         var citoFresh = await LabFlow.ReceivedOrder(_f, new[] { "K" }, cito: true);
-        var citoLate = await LabFlow.ReceivedOrder(_f, new[] { "K" }, cito: true, orderedAt: DateTime.UtcNow.AddHours(-3)); // CITO: строк 2 год → прострочено ≈ 1 год
+        var citoLate = await LabFlow.ReceivedOrder(_f, new[] { "K" }, cito: true, orderedAt: DateTime.UtcNow.AddHours(-3)); // CITO: реєстрація + 45 хв → прострочено
+        var overdueDue = await PlannedReadyAsync(overdue.OrderId);
+        var citoLateDue = await PlannedReadyAsync(citoLate.OrderId);
 
         var board = await BoardAsync();
         Assert.Equal(30, board["refreshSeconds"]!.GetValue<int>());
@@ -361,10 +373,11 @@ public class RightsWaveApiTests
         Assert.DoesNotContain(fresh.OrderId, ids);
         Assert.DoesNotContain(citoFresh.OrderId, ids);
         var late = overduePanel["items"]!.AsArray().Single(i => S(i!["orderId"]) == overdue.OrderId)!;
-        Assert.InRange(late["overdueMinutes"]!.GetValue<int>(), 15 * 60, 17 * 60);
+        Assert.InRange(late["overdueMinutes"]!.GetValue<int>(), MinutesLate(overdueDue) - 3, MinutesLate(overdueDue) + 1);
+        Assert.True(late["overdueMinutes"]!.GetValue<int>() > 120);
         Assert.Equal("crit", S(late["severity"]));
         var citoLateItem = overduePanel["items"]!.AsArray().Single(i => S(i!["orderId"]) == citoLate.OrderId)!;
-        Assert.InRange(citoLateItem["overdueMinutes"]!.GetValue<int>(), 55, 65);
+        Assert.InRange(citoLateItem["overdueMinutes"]!.GetValue<int>(), MinutesLate(citoLateDue) - 3, MinutesLate(citoLateDue) + 1);
         Assert.True(citoLateItem["isCito"]!.GetValue<bool>());
         Assert.Equal("crit", S(overduePanel["severity"]));
         var minutes = overduePanel["items"]!.AsArray().Select(i => i!["overdueMinutes"]!.GetValue<int>()).ToList();
@@ -393,7 +406,10 @@ public class RightsWaveApiTests
         try
         {
             await ResetDispatchAsync();
-            var overdue = await LabFlow.ReceivedOrder(_f, new[] { "K" }, orderedAt: DateTime.UtcNow.AddHours(-30));
+            // 6 діб тому: прострочення гарантоване, але менше 9000 хв (6,25 доби) за будь-якого дня тижня
+            var overdue = await LabFlow.ReceivedOrder(_f, new[] { "K" }, orderedAt: DateTime.UtcNow.AddDays(-6));
+            var lateBy = MinutesLate(await PlannedReadyAsync(overdue.OrderId));
+            Assert.InRange(lateBy, 200, 8900);
 
             // налаштування читає персонал, змінює лише адміністратор (DispatchConfigure)
             var cfg = await Json(await Tech.GetAsync($"{Lab}/dispatch/config"));
@@ -407,13 +423,13 @@ public class RightsWaveApiTests
             await Status(await Admin.PutAsJsonAsync($"{Lab}/dispatch/config", new { panels = new[] { new { code = "OVERDUE", warnMinutes = 90, critMinutes = 30 } } }), HttpStatusCode.BadRequest, "panels");
             await Status(await Admin.PutAsJsonAsync($"{Lab}/dispatch/config", new { panels = new[] { new { code = "NOPE", warnMinutes = 1 } } }), HttpStatusCode.BadRequest, "panels");
 
-            // високий поріг: запізнення 6 год не показується
+            // високий поріг: запізнення менше 9000 хв не показується
             await Json(await Admin.PutAsJsonAsync($"{Lab}/dispatch/config", new { refreshSeconds = 20, panels = new[] { new { code = "OVERDUE", warnMinutes = 9000, critMinutes = 10000 } } }));
             var board = await BoardAsync(Tech);
             Assert.Equal(20, board["refreshSeconds"]!.GetValue<int>());
             Assert.DoesNotContain(overdue.OrderId, OrderIds(Panel(board, "OVERDUE")));
             // нижчий поріг: з'являється з рівнем «увага»
-            await Json(await Admin.PutAsJsonAsync($"{Lab}/dispatch/config", new { panels = new[] { new { code = "OVERDUE", warnMinutes = 100, critMinutes = 1000 } } }));
+            await Json(await Admin.PutAsJsonAsync($"{Lab}/dispatch/config", new { panels = new[] { new { code = "OVERDUE", warnMinutes = lateBy - 100, critMinutes = lateBy + 600 } } }));
             Assert.Equal("warn", S(Panel(await BoardAsync(), "OVERDUE")!["items"]!.AsArray().Single(i => S(i!["orderId"]) == overdue.OrderId)!["severity"]));
 
             // вимкнена панель зникає, порядок і назву задає адміністратор
@@ -427,9 +443,10 @@ public class RightsWaveApiTests
             Assert.Equal("Прилади лабораторії", S(arranged["panels"]![0]!["title"]));
             Assert.Equal(DispatchPanels.All.Length - 1, arranged["panels"]!.AsArray().Count);
 
-            // строк виконання за замовчуванням 48 год — 30-годинне направлення вже не прострочене
-            await Json(await Admin.PutAsJsonAsync($"{Lab}/dispatch/config", new { defaultSlaHours = 48, panels = new[] { new { code = "OVERDUE", warnMinutes = 0, critMinutes = 60 } } }));
-            Assert.DoesNotContain(overdue.OrderId, OrderIds(Panel(await BoardAsync(), "OVERDUE")));
+            // строк виконання за замовчуванням зберігається, але планова готовність тестів має перевагу (контракт: строк — PlannedReadyAt)
+            var sla = await Json(await Admin.PutAsJsonAsync($"{Lab}/dispatch/config", new { defaultSlaHours = 48, panels = new[] { new { code = "OVERDUE", warnMinutes = 0, critMinutes = 60 } } }));
+            Assert.Equal(48, sla["defaultSlaHours"]!.GetValue<int>());
+            Assert.Equal("crit", S(Panel(await BoardAsync(), "OVERDUE")!["items"]!.AsArray().Single(i => S(i!["orderId"]) == overdue.OrderId)!["severity"]));
 
             var audit = await Json(await Admin.GetAsync($"{Lab}/audit?entity=lab_dispatch_panel&pageSize=20"));
             Assert.Contains(audit["items"]!.AsArray(), a => S(a!["action"]) == "DISPATCH_CONFIG");
