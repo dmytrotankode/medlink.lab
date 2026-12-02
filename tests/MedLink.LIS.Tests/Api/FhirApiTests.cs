@@ -343,6 +343,13 @@ public class FhirApiTests : IClassFixture<FhirApiFactory>, IDisposable
         var obs = await Read<Bundle>(await fhir.GetAsync($"{Fhir}/Observation?based-on=ServiceRequest/{flow.OrderId}"));
         Assert.Equal(1, obs.Total);
 
+        // пробірки замовлення — за based-on синтетичного запиту; Specimen.request посилається на нього
+        var specimens = await Read<Bundle>(await fhir.GetAsync($"{Fhir}/Specimen?based-on=ServiceRequest/{flow.OrderId}"));
+        Assert.True(specimens.Total > 0);
+        Assert.All(specimens.Entry.Select(e => e.Resource).OfType<Specimen>(), sp => Assert.Contains(sp.Request, r => r.Reference == $"ServiceRequest/{flow.OrderId}"));
+        var noSpecimens = await Read<Bundle>(await fhir.GetAsync($"{Fhir}/Specimen?based-on=ServiceRequest/no-such-request"));
+        Assert.Equal(0, noSpecimens.Total);
+
         // клієнт з областю OWN чужого замовлення не бачить
         var (_, ownKey) = await NewClientAsync();
         var own = await Read<Bundle>(await FhirClient(ownKey).GetAsync($"{Fhir}/ServiceRequest?subject=Patient/{flow.PatientId}"));

@@ -406,6 +406,16 @@ public sealed class FhirReadService
         foreach (var raw in query["identifier"].Concat(query["accession"])) { var (_, val) = Token(raw!); q = q.Where(s => s.Barcode == val || s.ExternalBarcode == val); }
         var subject = query["subject"].FirstOrDefault() ?? query["patient"].FirstOrDefault();
         if (subject != null) { var pid = ParseRef(subject, "Patient"); q = q.Where(s => s.Order!.PatientId == pid); }
+        foreach (var raw in query["based-on"])
+        {
+            // ServiceRequest від FHIR-клієнта (пробірки його тестів) або ServiceRequest/{id замовлення ЛІС} без FHIR-запиту (scope ALL)
+            var srIds = raw!.Split(',').Select(v => ParseRef(v, "ServiceRequest")).ToList();
+            var testIds = (await _db.FhirServiceRequests.AsNoTracking().Where(s => srIds.Contains(s.Id)).Select(s => s.OrderTestIds).ToListAsync())
+                .SelectMany(j => JsonSerializer.Deserialize<List<string>>(j) ?? new()).ToList();
+            var synthetic = c.SeesAll;
+            q = q.Where(s => _db.OrderTests.Any(t => t.SampleId == s.Id && testIds.Contains(t.Id))
+                             || (synthetic && srIds.Contains(s.OrderId) && !_db.FhirServiceRequests.Any(r => r.OrderId == s.OrderId)));
+        }
         var total = await q.CountAsync();
         var rows = await q.Include(s => s.BiomaterialType).Include(s => s.TubeType).Include(s => s.Order)
             .OrderByDescending(s => s.CreatedOn).ThenBy(s => s.Id).Skip(page.Skip).Take(page.Count).ToListAsync();
@@ -415,7 +425,8 @@ public sealed class FhirReadService
         return (rows.Select(s =>
         {
             var testIds = tests.Where(t => t.SampleId == s.Id).Select(t => t.Id).ToHashSet();
-            var reqs = srs.Where(r => r.OrderId == s.OrderId && (JsonSerializer.Deserialize<List<string>>(r.OrderTestIds) ?? new()).Any(testIds.Contains)).Select(r => r.Id);
+            var reqs = srs.Where(r => r.OrderId == s.OrderId && (JsonSerializer.Deserialize<List<string>>(r.OrderTestIds) ?? new()).Any(testIds.Contains)).Select(r => r.Id).ToList();
+            if (c.SeesAll && srs.All(r => r.OrderId != s.OrderId)) reqs.Add(s.OrderId); // синтетичний ServiceRequest замовлення ЛІС
             return (Resource)FhirMapper.Specimen(s, s.Order!, reqs);
         }).ToList(), total);
     }
