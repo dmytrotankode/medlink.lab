@@ -74,6 +74,47 @@ public class MedLinkSharedQueueApiTests : IClassFixture<MedLinkSharedQueueFactor
         Assert.Contains("LAB_HEAD", roles);
     }
 
+    private const string LegalEntity = "7a1e0000-0000-4000-8000-00000000e001";
+    private const string DoctorEhealthId = "ehd00000-0000-4000-8000-00000000d0c1";
+
+    /// <summary>Рядок org_organization організації: на нього посилаються ehd_person/ehd_organization/ehd_employee (FK); у базі ЛІС стенду його може не бути.</summary>
+    private static async Task EnsureMisOrganizationAsync(LisDbContext db, string tenantId)
+    {
+        if (!await db.MisOrganizations.AnyAsync(o => o.Id == tenantId))
+            db.MisOrganizations.Add(new OrgOrganization { Id = tenantId, Caption = "Лабораторія" });
+    }
+
+    /// <summary>Лікар демо-організації як працівник ЄСОЗ (ehd_employee) — потрібен для recorded_by/performer пакета звіту.</summary>
+    private Task EnsureDoctorEmployeeAsync() =>
+        _f.Db(async db =>
+        {
+            await EnsureMisOrganizationAsync(db, _f.TenantId);
+            if (!await db.EhdEmployees.AnyAsync(e => e.EhealthId == DoctorEhealthId))
+                db.EhdEmployees.Add(new EhdEmployee
+                {
+                    Caption = "Лікар", EmployeeId = DemoDataSeeder.Doctor, OrganizationId = _f.TenantId, EhealthId = DoctorEhealthId,
+                    Status = (int)EhealthEmployeeStatus.APPROVED, StartDate = DateTime.UtcNow.AddYears(-1)
+                });
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+    /// <summary>Юрособа ЄСОЗ організації в MedLink (ehd_organization) і лікар-працівник ЄСОЗ — потрібні для пакета звіту в обох сценаріях черги.</summary>
+    private async Task EnsureLegalEntityAsync()
+    {
+        await EnsureDoctorEmployeeAsync();
+        await _f.Db(async db =>
+        {
+            foreach (var s in await db.TenantSettings.Where(t => t.TenantId == _f.TenantId).ToListAsync()) s.EhealthLegalEntityId = null;
+            foreach (var o in await db.EhdOrganizations.Where(o => o.OrganizationId == _f.TenantId).ToListAsync()) o.RecordState = RecordStates.Deleted;
+            var owner = new EhdPerson { Caption = "Керівник", OrganizationId = _f.TenantId };
+            db.Add(owner);
+            db.EhdOrganizations.Add(new EhdOrganization { Caption = "Лабораторія", OrganizationId = _f.TenantId, OwnerId = owner.Id, EhealthId = LegalEntity, Status = 1 });
+            await db.SaveChangesAsync();
+            return 0;
+        });
+    }
+
     [Fact]
     public async Task Queue_mode_hands_the_signed_package_to_medlink_and_mirrors_the_gateway_result()
     {
@@ -83,17 +124,8 @@ public class MedLinkSharedQueueApiTests : IClassFixture<MedLinkSharedQueueFactor
         Assert.True(session["hasAccessToken"]!.GetValue<bool>());
 
         // Юрособа ЄСОЗ — з ehd_organization організації в MedLink.
-        const string legalEntity = "7a1e0000-0000-4000-8000-00000000e001";
-        await _f.Db(async db =>
-        {
-            foreach (var s in await db.TenantSettings.Where(t => t.TenantId == _f.TenantId).ToListAsync()) s.EhealthLegalEntityId = null;
-            foreach (var o in await db.EhdOrganizations.Where(o => o.OrganizationId == _f.TenantId).ToListAsync()) o.RecordState = RecordStates.Deleted;
-            var owner = new EhdPerson { Caption = "Керівник", OrganizationId = _f.TenantId };
-            db.Add(owner);
-            db.EhdOrganizations.Add(new EhdOrganization { Caption = "Лабораторія", OrganizationId = _f.TenantId, OwnerId = owner.Id, EhealthId = legalEntity, Status = 1 });
-            await db.SaveChangesAsync();
-            return 0;
-        });
+        const string legalEntity = LegalEntity;
+        await EnsureLegalEntityAsync();
 
         var number = "E-" + Guid.NewGuid().ToString("N")[..8];
         var refId = await _f.NewMirrorReferralAsync(number);
@@ -136,6 +168,7 @@ public class MedLinkSharedQueueApiTests : IClassFixture<MedLinkSharedQueueFactor
     [Fact]
     public async Task Gateway_rejection_is_shown_on_the_report_and_synchronous_calls_are_refused()
     {
+        await EnsureLegalEntityAsync();
         var number = "E-" + Guid.NewGuid().ToString("N")[..8];
         await _f.NewMirrorReferralAsync(number);
         var orderId = await _f.ReleasedOrderAsync(new { ehealthReferralNumber = number });
@@ -159,17 +192,8 @@ public class MedLinkSharedQueueApiTests : IClassFixture<MedLinkSharedQueueFactor
     [Fact]
     public async Task Doctors_with_ehealth_id_in_medlink_are_mapped_automatically_and_manual_choice_is_kept()
     {
-        const string ehealthId = "ehd00000-0000-4000-8000-00000000d0c1";
-        await _f.Db(async db =>
-        {
-            db.EhdEmployees.Add(new EhdEmployee
-            {
-                Caption = "Лікар", EmployeeId = DemoDataSeeder.Doctor, OrganizationId = _f.TenantId, EhealthId = ehealthId,
-                Status = (int)EhealthEmployeeStatus.APPROVED, StartDate = DateTime.UtcNow.AddYears(-1)
-            });
-            await db.SaveChangesAsync();
-            return 0;
-        });
+        const string ehealthId = DoctorEhealthId;
+        await EnsureDoctorEmployeeAsync();
         var list = await Json(await Admin.GetAsync($"{Lab}/ehealth/party-map?kind=DOCTOR"));
         var auto = list.AsArray().Single(m => S(m!["ehealthId"]) == ehealthId)!;
         Assert.Equal(DemoDataSeeder.Doctor, S(auto["localId"]));
