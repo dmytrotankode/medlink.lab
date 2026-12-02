@@ -55,7 +55,9 @@ public sealed class OncoDictionaryImportService
     private string _tenant = "";
     private OncoImportReport _r = new();
 
-    public OncoDictionaryImportService(LisDbContext db) { _db = db; }
+    private readonly IConfiguration? _cfg;
+
+    public OncoDictionaryImportService(LisDbContext db, IConfiguration? cfg = null) { _db = db; _cfg = cfg; }
 
     private string Id(string key) => DeterministicGuid.For($"{_tenant}:onco:{key}");
 
@@ -105,6 +107,9 @@ public sealed class OncoDictionaryImportService
     {
         if (local == null && ehealth == null) throw new ValidationException("Не передано жодного файлу вивантаження (потрібен local і/або ehealth)");
         _tenant = TenantIds.Require(_db.Tenant.TenantId);
+        // довідники Онкоцентру — лише в організацію Онкоцентру (Lab:Onco:TenantId), не в базову організацію стенда
+        if (Data.Seed.OncoImportCleanup.OncoTenantId(_cfg) != null && !Data.Seed.OncoImportCleanup.IsOncoTenant(_cfg, _tenant))
+            throw new ValidationException("Довідники Онкоцентру імпортуються лише в організацію Онкоцентру");
         var plan = OncoImportPlanner.Build(local, ehealth, opt.ObservationTests);
         _r = StartReport(plan, local, ehealth, opt.DryRun);
 

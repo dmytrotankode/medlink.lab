@@ -11,7 +11,8 @@ import BarcodeSvg from '../components/common/BarcodeSvg.vue';
 import ConfirmDialog from '../components/common/ConfirmDialog.vue';
 import LoadingBlock from '../components/common/LoadingBlock.vue';
 import RerunDialog from '../components/results/RerunDialog.vue';
-import { formatDate, formatDateTime, formatNumber, formatMoney, formatPercent, formatMinutes } from '../utils/format';
+import { codeLabel } from '../utils/statuses';
+import { formatDate, formatDateTime, formatNumber, formatMoney, formatPercent, formatMinutes, formatUnit } from '../utils/format';
 
 export default ({ Vue }) => {
   Vue.component('StatusChip', StatusChip);
@@ -31,4 +32,6 @@ export default ({ Vue }) => {
   Vue.filter('money', formatMoney);
   Vue.filter('pct', formatPercent);
   Vue.filter('minutes', formatMinutes);
+  Vue.filter('unit', formatUnit);
+  Vue.filter('status', codeLabel);
 };

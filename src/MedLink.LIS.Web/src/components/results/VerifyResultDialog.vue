@@ -17,7 +17,7 @@
           </div>
           <div class="col-5 text-right">
             <div class="text-caption text-grey-7">{{ $tr('Значення') }}</div>
-            <div class="text-h5" :class="flagCss"><span>{{ displayValue }}</span> <span class="text-caption">{{ row.unit }}</span></div>
+            <div class="text-h5" :class="flagCss"><span>{{ displayValue }}</span> <span class="text-caption">{{ row.unit | unit }}</span></div>
             <div class="text-caption">{{ $tr('норма {0}', [reference]) }}</div>
             <flag-marker :flag="row.flag" show-label class="q-mt-xs" />
           </div>

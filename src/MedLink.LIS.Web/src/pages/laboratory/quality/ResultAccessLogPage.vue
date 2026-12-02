@@ -11,7 +11,6 @@
           <q-btn v-if="canReset" outline color="primary" icon="vpn_key" :label="$tr('Новий PIN для направлення…')" @click="resetPin" />
         </div>
       </div>
-      <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('Після 5 невдалих спроб видачу заблоковано до відновлення PIN лікарем-лаборантом. Видача можлива один раз.') }}</div>
     </div>
     <template v-if="canLog">
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center" data-guide-id="al-filters">

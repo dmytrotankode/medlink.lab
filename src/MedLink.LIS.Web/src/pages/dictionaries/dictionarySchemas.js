@@ -36,12 +36,12 @@ export const DICTIONARIES = {
       active]
   },
   'method-types': {
-    title: _tr('Методики'), icon: 'fas fa-flask', description: _tr('46 методик дослідження (Simplex): фотометрія, ІФА, ІХЛА, ПЛР…'),
+    title: _tr('Методики'), icon: 'fas fa-flask', description: _tr('Методики дослідження: фотометрія, ІФА, ІХЛА, ПЛР…'),
     columns: ['code', 'name', 'isActive'],
     fields: [...codeName, active]
   },
   'analyzer-types': {
-    title: _tr('Моделі аналізаторів'), icon: 'fas fa-server', description: _tr('65 профілів приладів з ac_analyzer_type Simplex: протокол обміну, рамкування, шаблон замовлення'),
+    title: _tr('Моделі аналізаторів'), icon: 'fas fa-server', description: _tr('Моделі приладів: протокол обміну, шаблон замовлення'),
     columns: ['code', 'name', 'manufacturer', 'category', 'exchType', 'controlSum', 'orderTemplate', 'isActive'],
     fields: [...codeName,
       { name: 'manufacturer', label: _tr('Виробник'), type: 'text', col: 4 },
@@ -87,11 +87,11 @@ export const DICTIONARIES = {
       active]
   },
   profiles: {
-    title: _tr('Послуги (профілі)'), icon: 'fas fa-medical-services', description: _tr('Послуга прайсу MedLink (org_organization_service) + лабораторні атрибути: набір показників, TAT, підготовка'),
-    sourceHint: _tr('Джерело: прайс послуг MedLink (org_organization_service). Назва та ціна послуги редагуються в МІС і тут лише для читання; код eHealth — з каталогу ehe_service_catalog_service.'),
+    title: _tr('Послуги (профілі)'), icon: 'fas fa-notes-medical', description: _tr('Послуги прайсу: набір показників, строк виконання, підготовка'),
+    sourceHint: _tr('Назва та ціна послуги редагуються в МІС.'),
     columns: ['code', 'name', 'category', 'turnaroundHours', 'price', 'itemsCount', 'organizationServiceId', 'isActive'],
     fields: [
-      { name: 'organizationServiceId', label: _tr('Послуга прайсу MedLink (org_organization_service)'), type: 'text', col: 4, readonly: true, hint: _tr('призначається МІС') },
+      { name: 'organizationServiceId', label: _tr('Послуга прайсу МІС'), type: 'text', col: 4, readonly: true, hint: _tr('призначається МІС') },
       { name: 'code', label: _tr('Код'), type: 'text', required: true, col: 3 },
       { name: 'name', label: _tr('Назва'), type: 'text', required: true, col: 5, readonlyIf: f => !!f.organizationServiceId },
       { name: 'nameEn', label: _tr('Назва англійською (для бланка en)'), type: 'text', col: 12 },
@@ -103,7 +103,7 @@ export const DICTIONARIES = {
       active]
   },
   'reflex-rules': {
-    title: _tr('Reflex-правила'), icon: 'fas fa-random', description: _tr('Автододавання тестів: TSH > 4 → FT4, PSA > 4 → fPSA, Glucose > 11 → HbA1c'),
+    title: _tr('Reflex-правила'), icon: 'fas fa-random', description: _tr('Автоматичне додавання показників за результатом'),
     columns: ['triggerTestCode', 'conditionOperator', 'thresholdValue', 'reflexTestCode', 'autoApprove', 'requiresSameSample', 'description', 'isActive'],
     fields: [
       { name: 'triggerTestCode', label: _tr('Тригерний тест'), type: 'dict', dict: 'tests', labelField: 'code', valueField: 'code', required: true, col: 4 },
@@ -146,7 +146,7 @@ export const DICTIONARIES = {
       active]
   },
   departments: {
-    title: _tr('Відділення'), icon: 'fas fa-hospital', description: _tr('Підрозділи MedLink (org_department) + вид підрозділу для ЛІС (lab_department_settings): лабораторія, пункт забору, клінічне, філія'),
+    title: _tr('Відділення'), icon: 'fas fa-hospital', description: _tr('Підрозділи: лабораторія, пункт забору, клінічне відділення, філія'),
     columns: ['code', 'name', 'labKind', 'departmentTypeName', 'address', 'phone', 'isActive'],
     fields: [...codeName,
       { name: 'labKind', label: _tr('Вид для ЛІС'), type: 'select', options: [{ value: 'LABORATORY', label: _tr('Лабораторія') }, { value: 'COLLECTION_POINT', label: _tr('Пункт забору') }, { value: 'CLINICAL', label: _tr('Клінічне відділення') }, { value: 'BRANCH', label: _tr('Філія') }], required: true, col: 6, default: 'CLINICAL' },
@@ -155,7 +155,7 @@ export const DICTIONARIES = {
       active]
   },
   employees: {
-    title: _tr('Співробітники'), icon: 'fas fa-users', description: _tr('Співробітники MedLink (org_employee + cmn_person) + роль у ЛІС (lab_employee_settings)'),
+    title: _tr('Співробітники'), icon: 'fas fa-users', description: _tr('Співробітники та їхні ролі в лабораторії'),
     columns: ['fullName', 'position', 'labRoles', 'departmentId', 'phone', 'isActive'],
     fields: [
       { name: 'fullName', label: _tr('ПІБ'), type: 'text', required: true, col: 6 },

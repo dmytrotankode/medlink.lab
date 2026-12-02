@@ -11,9 +11,9 @@
         <div class="row q-col-gutter-sm text-caption text-grey-8 q-mb-sm">
           <div class="col-6">{{ $tr('Пацієнт:') }} <b>{{ row.patientName || '—' }}</b> {{ row.patientAgeGender ? `(${row.patientAgeGender})` : '' }}</div>
           <div class="col-6">{{ $tr('Штрихкод:') }} <b class="mono">{{ row.barcode || '—' }}</b></div>
-          <div class="col-6">{{ $tr('Норма:') }} <b>{{ reference }}</b> {{ row.unit }}</div>
+          <div class="col-6">{{ $tr('Норма:') }} <b>{{ reference }}</b> {{ row.unit | unit }}</div>
           <div class="col-6" v-if="row.previousValue !== undefined && row.previousValue !== null">{{ $tr('Попередній:') }} <b>{{ row.previousValue | num }}</b> ({{ row.previousAt | datetime }})</div>
-          <div class="col-12" v-if="row.isLockedOut"><q-badge color="purple-6" icon="lock">{{ $tr('Аналізатор/тест під Lockout ВКЯ — автоверифікація заблокована') }}</q-badge></div>
+          <div class="col-12" v-if="row.isLockedOut"><q-badge color="purple-6" icon="lock">{{ $tr('Аналізатор заблоковано за ВКЯ — автоверифікація недоступна') }}</q-badge></div>
         </div>
 
         <!-- Структурований протокол (патогістологія / цитологія) -->
@@ -49,7 +49,7 @@
           v-else
           v-model="numericInput"
           outlined dense
-          :label="$tr('Числове значення{0}', [row.unit ? ', ' + row.unit : ''])"
+          :label="$tr('Числове значення{0}', [row.unit ? ', ' + unitText(row.unit) : ''])"
           inputmode="decimal"
           :hint="livePreview"
           data-testid="resultNumeric"
@@ -64,7 +64,6 @@
         <q-select v-model="methodCode" :options="methodOptions" emit-value map-options clearable outlined dense class="q-mt-sm" :label="$tr('Методика')" :hint="autoMethod ? ($tr('Автовизначена:') + ' ') + autoMethod : 'Автовизначення за показником і приладом'" data-guide-id="result-method" data-testid="resultMethod" />
         <q-input v-if="methodChanged" v-model="methodReason" outlined dense :label="$tr('Причина зміни методики *')" class="q-mt-sm" data-testid="resultMethodReason" />
         <q-input v-model="comment" outlined dense autogrow :label="$tr('Коментар оператора')" class="q-mt-sm" data-testid="resultComment" />
-        <div class="text-caption text-grey-6 q-mt-xs">{{ $tr('Enter — зберегти, Esc — скасувати. Норма та прапорець розраховуються сервером за каскадом норм.') }}</div>
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
@@ -77,7 +76,7 @@
 
 <script>
 import { tr as _tr } from '@/i18n';
-import { parseDecimal, referenceDisplay, formatNumber } from '../../utils/format';
+import { parseDecimal, referenceDisplay, formatNumber, formatUnit } from '../../utils/format';
 
 export default {
   name: 'ResultEditorDialog',
@@ -153,6 +152,7 @@ export default {
     }
   },
   methods: {
+    unitText (u) { return formatUnit(u); },
     async save () {
       if (!this.canSave) return;
       this.saving = true;

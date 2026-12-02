@@ -70,7 +70,7 @@
               <span v-if="c.referral.gyn.menopauseState"> · {{ { NONE: 'менопаузи немає', PERI: 'перименопауза', POST: 'постменопауза', AMENORRHEA: 'аменорея' }[c.referral.gyn.menopauseState] }}</span></td></tr>
             <tr><td>{{ $tr('Клінічні дані') }}</td><td>{{ c.referral.clinicalData || '—' }}</td></tr>
             <tr><td>{{ $tr('Клінічний діагноз') }}</td><td>{{ c.referral.clinicalDiagnosis || '—' }}</td></tr>
-            <tr v-if="c.ehealthReferral"><td>{{ $tr('Е-направлення ЄСОЗ') }}</td><td>{{ c.ehealthReferral }} · {{ c.ehealthStatus }}</td></tr>
+            <tr v-if="c.ehealthReferral"><td>{{ $tr('Е-направлення ЄСОЗ') }}</td><td>{{ c.ehealthReferral }} · {{ c.ehealthStatus | status }}</td></tr>
             <tr><td>{{ $tr('Прийнято') }}</td><td>{{ c.receivedAt | datetime }}</td></tr>
           </tbody>
         </q-markup-table>

@@ -89,7 +89,7 @@ public sealed class DowntimeService
         return new
         {
             sops, sopRegistered = sops.Count > 0,
-            sopHint = sops.Count > 0 ? null : "СОП «Робота при недоступності ЛІС» не зареєстровано: додайте його в реєстр СОП з прив'язкою «Процес» = DOWNTIME (текст-зразок — docs/regulations/SOP_DOWNTIME.md)",
+            sopHint = sops.Count > 0 ? null : "СОП «Робота при недоступності ЛІС» не зареєстровано в реєстрі СОП",
             forms = new[]
             {
                 new { kind = "referral", title = "Направлення на лабораторне дослідження (паперове)" },

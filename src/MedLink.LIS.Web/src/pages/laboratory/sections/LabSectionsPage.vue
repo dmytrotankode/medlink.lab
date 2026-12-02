@@ -33,7 +33,7 @@
             <div class="col-3"><q-input v-model="form.code" outlined dense :label="$tr('Код *')" data-testid="sectionCode" /></div>
             <div class="col-5"><q-input v-model="form.name" outlined dense :label="$tr('Назва *')" data-testid="sectionName" /></div>
             <div class="col-4"><q-select v-model="form.type" outlined dense :label="$tr('Тип')" :options="types" use-input new-value-mode="add-unique" /></div>
-            <div class="col-6"><q-select v-model="form.departmentId" outlined dense clearable :label="$tr('Відділення (org_department)')" :options="depOptions" emit-value map-options /></div>
+            <div class="col-6"><q-select v-model="form.departmentId" outlined dense clearable :label="$tr('Відділення')" :options="depOptions" emit-value map-options /></div>
             <div class="col-6"><q-select data-guide-id="sections-workflow" v-model="form.workflowTemplate" outlined dense :label="$tr('Шаблон робочого процесу')" :options="workflowOptions" emit-value map-options /></div>
             <div class="col-12"><div class="section-title q-mt-sm">{{ $tr('Журнальна нумерація') }}</div></div>
             <div class="col-6">

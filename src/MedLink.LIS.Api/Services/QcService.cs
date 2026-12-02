@@ -224,7 +224,7 @@ public sealed class QcService
         await _db.SaveChangesAsync();
         if (result.LockoutEnforced)
         {
-            await _routing.RerouteFromAsync(material.AnalyzerId, req.TestCode, "Lockout ВКЯ на приладі");
+            await _routing.RerouteFromAsync(material.AnalyzerId, req.TestCode, "Блокування ВКЯ на приладі");
             await _db.SaveChangesAsync();
         }
         return result;
@@ -307,7 +307,7 @@ public sealed class QcService
         _audit.Log("LOCKOUT_MANUAL", "lab_analyzer_lockout", l.Id, null, new { analyzerId, testCode, reason });
         await _nonconformities.RegisterQcLockoutAsync(l); // FR-GAP-034: невідповідність зберігається разом із блокуванням
         await _db.SaveChangesAsync();
-        await _routing.RerouteFromAsync(analyzerId, testCode, "Lockout ВКЯ: " + reason);
+        await _routing.RerouteFromAsync(analyzerId, testCode, "Блокування ВКЯ: " + reason);
         await _db.SaveChangesAsync();
         return l;
     }

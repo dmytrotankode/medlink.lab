@@ -20,7 +20,7 @@
           <div data-guide-id="dicts-card" data-testid="dictCard-lab-norms" class="medlink-card q-pa-md dict-card">
             <div class="row items-center no-wrap">
               <q-avatar color="teal-1" text-color="teal-8" icon="fas fa-sliders-h" size="44px" class="q-mr-md" />
-              <div><div class="text-subtitle1 text-weight-bold text-grey-9">{{ $tr('Норми та каскад референсів') }}</div><div class="text-caption text-grey-7">{{ $tr('Картка послуги, шари норм за статтю/віком/вагітністю/МКХ-10, резолвер') }}</div></div>
+              <div><div class="text-subtitle1 text-weight-bold text-grey-9">{{ $tr('Норми та каскад референсів') }}</div></div>
             </div>
           </div>
         </router-link>
@@ -30,7 +30,7 @@
           <div data-guide-id="dicts-card" class="medlink-card q-pa-md dict-card">
             <div class="row items-center no-wrap">
               <q-avatar color="teal-1" text-color="teal-8" icon="fas fa-book-medical" size="44px" class="q-mr-md" />
-              <div><div class="text-subtitle1 text-weight-bold text-grey-9">{{ $tr('Довідники патоморфології (усі разом)') }}</div><div class="text-caption text-grey-7">{{ $tr('Усі довідники ПГД та цитології на одному екрані з вкладками') }}</div></div>
+              <div><div class="text-subtitle1 text-weight-bold text-grey-9">{{ $tr('Довідники патоморфології (усі разом)') }}</div></div>
             </div>
           </div>
         </router-link>

@@ -135,7 +135,7 @@ public sealed class SupportBotService
             {
                 channel = c.Channel, connected = c.IsConnected,
                 state = c.IsConnected ? "CONNECTED" : "NOT_CONNECTED",
-                hint = c.IsConnected ? "Токени задано; зареєструйте вебхук" : "Не задано токени в конфігурації Lab:Support:Bots (див. docs/SUPPORT_BOTS.md)",
+                hint = c.IsConnected ? "Підключено; потрібна реєстрація вебхука" : "Бот не підключено",
                 webhookPath = "/api/support-bots/" + c.Channel.ToLowerInvariant() + "/{tenantId}",
                 publicBaseUrl = baseUrl
             }).ToList()

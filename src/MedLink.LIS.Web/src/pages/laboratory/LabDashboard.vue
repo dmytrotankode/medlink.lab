@@ -91,7 +91,7 @@
       <div class="col-12 col-md-6 col-lg-4">
         <div class="medlink-card">
           <div class="medlink-card__title">
-            <span data-guide-id="dashboard-lockout"><q-icon name="lock" color="purple-6" class="q-mr-xs" />{{ $tr('Блокування ВКЯ (Lockout)') }}</span>
+            <span data-guide-id="dashboard-lockout"><q-icon name="lock" color="purple-6" class="q-mr-xs" />{{ $tr('Блокування ВКЯ') }}</span>
             <q-btn flat dense size="sm" color="primary" :label="$tr('ВКЯ')" :to="{ name: 'lab-qc', query: { tab: 'lockouts' } }" />
           </div>
           <q-list v-if="lockouts.length" dense separator>
@@ -119,8 +119,8 @@
             <q-item v-for="c in connectors" :key="'c' + c.id">
               <q-item-section avatar><q-icon :name="c.status === 'ACTIVE' ? 'wifi' : 'wifi_off'" :color="c.status === 'ACTIVE' ? 'positive' : 'negative'" /></q-item-section>
               <q-item-section>
-                <q-item-label>{{ c.name }} <span class="text-grey-6">{{ c.hostName }}</span></q-item-label>
-                <q-item-label caption>{{ $tr('Heartbeat: {0} · у буфері: {1}', [_f('datetime')(c.lastHeartbeatAt), c.bufferedCount || 0]) }}</q-item-label>
+                <q-item-label>{{ c.name }}</q-item-label>
+                <q-item-label caption>{{ $tr('Остання активність: {0} · у буфері: {1}', [_f('datetime')(c.lastHeartbeatAt), c.bufferedCount || 0]) }}</q-item-label>
               </q-item-section>
               <q-item-section side><status-chip :value="c.status" type="connector" dense /></q-item-section>
             </q-item>
@@ -250,7 +250,7 @@ export default {
         { key: 'panic', label: _tr('Паніка'), value: s.panic || 0, hint: _tr('критичних без дзвінка'), cls: 'kpi-tile--negative', to: { name: 'lab-validation', query: { tab: 'panic' } } },
         { key: 'cito', label: 'CITO', value: s.cito || 0, hint: _tr('термінових замовлень'), cls: 'kpi-tile--negative', to: { name: 'lab-orders', query: { cito: 'true' } } },
         { key: 'auto', label: _tr('Автоверифіковано'), value: s.autoVerifiedToday || 0, hint: _tr('сьогодні'), cls: 'kpi-tile--positive', to: { name: 'lab-workstation', query: { status: 'AUTO_VERIFIED' } } },
-        { key: 'lock', label: _tr('Lockout ВКЯ'), value: this.lockouts.length, hint: _tr('активних блокувань'), cls: 'kpi-tile--warning', to: { name: 'lab-qc', query: { tab: 'lockouts' } } },
+        { key: 'lock', label: _tr('Блокування ВКЯ'), value: this.lockouts.length, hint: _tr('активних блокувань'), cls: 'kpi-tile--warning', to: { name: 'lab-qc', query: { tab: 'lockouts' } } },
         { key: 'dist', label: _tr('Направлення МІС до розподілу'), value: s.distributionPending || 0, hint: _tr('направлень чекають розподілу'), cls: 'kpi-tile--warning', to: { name: 'lab-incoming-referrals' } },
         { key: 'noeq', label: _tr('Показники без приладу'), value: s.noEquipment || 0, hint: plural(s.noEquipment || 0, [_tr('показник не закріплено'), _tr('показники не закріплено'), _tr('показників не закріплено')]), cls: 'kpi-tile--negative', to: { name: 'lab-work' } }
       ];

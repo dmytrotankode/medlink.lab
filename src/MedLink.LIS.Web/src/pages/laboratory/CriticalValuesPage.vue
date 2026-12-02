@@ -16,7 +16,7 @@
             <td>{{ v.testCode }} <span class="text-grey-7">{{ v.testName }}</span></td>
             <td class="text-right">{{ v.critLow === null ? '—' : v.critLow }}</td>
             <td class="text-right">{{ v.critHigh === null ? '—' : v.critHigh }}</td>
-            <td>{{ v.unit }}</td>
+            <td>{{ v.unit | unit }}</td>
             <td>{{ v.source || '—' }}</td>
             <td><q-badge v-if="v.isApproved" color="positive" :label="v.approvedBy || $tr('Затверджено')" /><q-badge v-else color="orange-8" :label="$tr('Не затверджено')" /></td>
             <td :class="{ 'text-negative text-weight-bold': v.reviewOverdue }">{{ v.reviewDueAt ? fmt(v.reviewDueAt) : '—' }}<q-icon v-if="v.reviewOverdue" name="schedule" class="q-ml-xs" /></td>
@@ -33,7 +33,6 @@
 
     <div class="medlink-card" data-guide-id="crit-chain" data-testid="critChain">
       <div class="text-subtitle1 text-weight-bold q-mb-xs">{{ $tr('Ланцюг ескалації некритичного оповіщення') }}</div>
-      <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Якщо лікар не підтвердив повідомлення про критичний результат, система повідомляє наступну ланку. Порожній ланцюг — один рівень (адміністратори лабораторії).') }}</div>
       <div v-for="(s, i) in steps" :key="i" class="row q-col-gutter-sm items-center q-mb-xs" :data-testid="`critStep-${i}`">
         <div class="col-12 col-sm-4"><q-input v-model="s.title" dense outlined :label="$tr('Ланка')" maxlength="128" /></div>
         <div class="col-6 col-sm-2"><q-input v-model.number="s.afterMinutes" dense outlined type="number" min="1" max="1440" :label="$tr('Через, хв')" /></div>

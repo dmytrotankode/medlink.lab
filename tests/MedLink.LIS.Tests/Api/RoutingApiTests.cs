@@ -159,7 +159,7 @@ public class RoutingApiTests
         await Json(await Doctor.PostAsJsonAsync($"{Lab}/qc/lockouts", new { analyzerId = an1, testCode = a, reason = "Порушення правил Вестгарда" }));
         var afterLockout = await ReadInTenantAsync(_f.TenantId, db => db.OrderTests.AsNoTracking().Where(t => t.Id == hgbId).Select(t => t.AssignedAnalyzerId).SingleAsync());
         Assert.Equal(an2, afterLockout);
-        var lockoutLog = (await Json(await Technician.GetAsync($"{Lab}/routing/log?orderTestId={hgbId}"))).AsArray().First(l => S(l!["reason"]) == "Lockout ВКЯ: Порушення правил Вестгарда")!;
+        var lockoutLog = (await Json(await Technician.GetAsync($"{Lab}/routing/log?orderTestId={hgbId}"))).AsArray().First(l => S(l!["reason"]) == "Блокування ВКЯ: Порушення правил Вестгарда")!;
         Assert.Equal("AUTO", S(lockoutLog["routedBy"]));
 
         await InTenantAsync(_f.TenantId, async db =>

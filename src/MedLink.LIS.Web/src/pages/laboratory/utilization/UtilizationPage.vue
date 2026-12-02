@@ -162,7 +162,6 @@
 
         <!-- ---------------------------------------------------------------- рекомендації -->
         <q-tab-panel name="recommendations" class="q-pa-sm">
-          <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Прості правила: пікові години, простої приладів, ТО у пікові години, блокування за ВКЯ, перевантажені зміни, порушення SLA черги, реагенти, що закінчуються.') }}</div>
           <div v-if="recommendations.length" data-guide-id="util-recs" data-testid="utilRecs">
             <q-card v-for="(r, i) in recommendations" :key="i" flat bordered class="q-mb-sm util-rec" :class="'util-rec--' + r.severity.toLowerCase()" :data-testid="`utilRec-${r.code}`">
               <q-card-section class="row no-wrap items-start q-py-sm">
@@ -214,7 +213,7 @@ export default {
         { name: 'peakHour', label: _tr('Пік'), field: 'peakHour', align: 'left', sortable: true },
         { name: 'downtimeHours', label: _tr('Простої, год'), field: 'downtimeHours', align: 'right', sortable: true },
         { name: 'maintenanceHours', label: _tr('ТО, год'), field: 'maintenanceHours', align: 'right', sortable: true },
-        { name: 'lockoutHours', label: _tr('Lockout ВКЯ, год'), field: 'lockoutHours', align: 'right', sortable: true },
+        { name: 'lockoutHours', label: _tr('Блокування ВКЯ, год'), field: 'lockoutHours', align: 'right', sortable: true },
         { name: 'availabilityPct', label: _tr('Доступність'), field: 'availabilityPct', align: 'right', sortable: true }
       ],
       roleColumns: [

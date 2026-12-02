@@ -58,7 +58,7 @@
           </tbody>
         </q-markup-table>
       </div>
-      <div v-else class="medlink-card"><empty-state :title="$tr('Симулятор підбору норми')" icon="calculate" :hint="$tr('Задайте контекст пацієнта — каскад Simplex (BASELINE → DEMOGRAPHIC → CLINICAL → MENSTRUAL → PREGNANCY) покаже переможний шар і трасування')" /></div>
+      <div v-else class="medlink-card"><empty-state :title="$tr('Симулятор підбору норми')" icon="calculate" :hint="$tr('Задайте дані пацієнта')" /></div>
     </div>
   </div>
 </template>

@@ -41,7 +41,6 @@
             <div class="col-6 col-md-3"><q-input data-guide-id="finance-inv-dlg-to" v-model="form.periodTo" dense outlined type="date" :label="$tr('Період по')" /></div>
             <div class="col-12 col-md-3"><q-input data-guide-id="finance-inv-dlg-amount" :value="linesTotal.toFixed(2)" dense outlined readonly :label="$tr('Сума рахунку, грн')" :hint="$tr('Сума рядків')" /></div>
           </div>
-          <div class="text-caption text-grey-8">{{ $tr('Рядки рахунку: номер замовлення у виконавця (з реєстру send-out) і код його послуги — за ними знаходиться проба.') }}</div>
           <div v-for="(l, i) in form.lines" :key="i" class="row q-col-gutter-xs items-center">
             <div class="col-4"><q-input data-guide-id="finance-inv-dlg-line-order" v-model="l.externalOrderNumber" dense outlined :label="$tr('№ замовлення у виконавця')" /></div>
             <div class="col-3"><q-input data-guide-id="finance-inv-dlg-line-code" v-model="l.externalCode" dense outlined :label="$tr('Код послуги')" /></div>

@@ -32,6 +32,7 @@ export default {
         if (success) this.$q.notify({ type: 'positive', message: success });
         return result;
       } catch (e) {
+        if (e && e.isSessionLost) return undefined; // сеанс завершено: перехід на вхід уже виконується, без сповіщень
         const info = describeApiError(e);
         this.apiErrorStatus = info.status;
         const actionError = !info.offline && info.status >= 400 && info.status < 500 && info.status !== 404 && info.status !== 408;

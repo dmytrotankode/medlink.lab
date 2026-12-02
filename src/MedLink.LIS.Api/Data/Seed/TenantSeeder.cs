@@ -34,6 +34,8 @@ public static class TenantSeeder
                 await seed.SeedAsync();
                 await sp.GetRequiredService<MisCatalogSeeder>().SeedAsync();
                 await sp.GetRequiredService<MisCatalogSeeder>().RepairAsync();
+                await OncoImportCleanup.RunOnceAsync(db, configuration);
+                await StandDisplayRepair.RunOnceAsync(db);
                 await sp.GetRequiredService<BiochemCatalogSeeder>().SeedAsync();
                 await seed.SeedQcTeaAsync();
                 await sp.GetRequiredService<MisCatalogService>().RecomputeReadinessAsync();

@@ -43,7 +43,7 @@
             <q-chip v-else-if="current.orderId" icon="assignment_turned_in" color="positive" text-color="white" :label="$tr('Направлення {0}', [current.orderNumber || ''])" />
           </div>
           <div class="text-subtitle2">{{ $tr('Відповіді') }}</div>
-          <div v-for="r in current.replies" :key="r.id" class="text-body2 q-mb-xs"><q-icon name="reply" /> {{ r.sentAt | datetime }} · {{ r.toAddress }} · {{ r.status }} — {{ r.body }}</div>
+          <div v-for="r in current.replies" :key="r.id" class="text-body2 q-mb-xs"><q-icon name="reply" /> {{ r.sentAt | datetime }} · {{ r.toAddress }} · {{ r.status | status }} — {{ r.body }}</div>
           <div v-if="canReply" class="row q-gutter-sm items-start q-mt-xs">
             <q-input data-guide-id="mail-reply-text" v-model="reply" dense outlined type="textarea" autogrow :label="$tr('Відповідь відправнику')" class="col" />
             <q-btn data-guide-id="mail-reply-send" unelevated color="primary" icon="send" :label="$tr('Надіслати')" :disable="!reply.trim()" @click="sendReply" />
@@ -54,7 +54,6 @@
     </div>
 
     <div v-show="tab === 'parties'" class="medlink-card q-pa-sm" data-testid="partiesPanel">
-      <div class="text-caption text-grey-7 q-mb-sm">{{ $tr('Ідентифікатор лікаря чи закладу з ЄСОЗ, який збігається з довідником ЛІС, пов’язується автоматично; решту зіставляє оператор — вибір запам’ятовується.') }}</div>
       <div v-if="canParty" class="row q-gutter-sm items-center q-mb-sm">
         <q-select data-guide-id="party-kind" v-model="pKind" dense outlined emit-value map-options :options="[{ label: $tr('Лікар'), value: 'DOCTOR' }, { label: $tr('Організація'), value: 'ORGANIZATION' }]" :label="$tr('Тип')" style="min-width: 150px" />
         <q-input data-guide-id="party-ehealth-id" v-model="pEhealth" dense outlined :label="$tr('Ідентифікатор ЄСОЗ')" style="min-width: 260px" />

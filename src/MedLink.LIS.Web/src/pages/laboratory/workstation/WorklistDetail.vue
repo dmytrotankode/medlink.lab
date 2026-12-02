@@ -32,7 +32,7 @@
         <div class="row items-end q-col-gutter-md q-mt-xs">
           <div class="col-5">
             <div class="text-caption text-grey-7">{{ $tr('Результат') }}</div>
-            <div class="text-h4" :class="valueClass">{{ displayValue }} <span class="text-subtitle2 text-grey-7">{{ row.unit }}</span></div>
+            <div class="text-h4" :class="valueClass">{{ displayValue }} <span class="text-subtitle2 text-grey-7">{{ row.unit | unit }}</span></div>
             <flag-marker :flag="row.flag || 'NONE'" show-label />
           </div>
           <div class="col-7">

@@ -218,7 +218,7 @@
                     />
                     <template v-else>
                       <span :class="flagCss(resultOf(props.row).flag)" class="text-weight-bold">{{ valueOf(props.row) }}</span>
-                      <span class="text-caption text-grey-7 q-ml-xs">{{ resultOf(props.row).unit }}</span>
+                      <span class="text-caption text-grey-7 q-ml-xs">{{ resultOf(props.row).unit | unit }}</span>
                     </template>
                   </q-td>
                   <q-td v-if="canReadResults" key="reference" :props="props">{{ referenceDisplay(resultOf(props.row)) || '—' }}</q-td>

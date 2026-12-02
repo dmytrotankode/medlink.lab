@@ -37,6 +37,7 @@
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { formatDateTime, formatDate, formatMoney, daysAgoIso, todayIso } from '../../../utils/format';
+import { ORDER_STATUS, statusMeta, referralEhealthStatusLabel } from '../../../utils/statuses';
 
 export default {
   name: 'ReferralJournal',
@@ -54,9 +55,9 @@ export default {
         { name: 'refDate', label: _tr('Дата направлення'), field: r => formatDate(r.referralDate), align: 'left' },
         { name: 'patient', label: _tr('Пацієнт'), field: 'patientName', align: 'left' },
         { name: 'referrer', label: _tr('Направник'), field: r => r.referrer || '—', align: 'left' },
-        { name: 'ehealth', label: _tr('Статус ЕСОЗ'), field: r => r.ehealthStatus || '—', align: 'left' },
+        { name: 'ehealth', label: _tr('Статус ЕСОЗ'), field: r => referralEhealthStatusLabel(r.ehealthStatus), align: 'left' },
         { name: 'quantity', label: _tr('Виписано / не отримано'), field: r => (r.quantityIssued != null || r.quantityRemaining != null ? `${r.quantityIssued != null ? r.quantityIssued : '—'} / ${r.quantityRemaining != null ? r.quantityRemaining : '—'}${r.worked ? ' · вже відпрацьоване' : ''}` : '—'), align: 'left' },
-        { name: 'status', label: _tr('Замовлення'), field: 'status', align: 'left' },
+        { name: 'status', label: _tr('Замовлення'), field: r => statusMeta(ORDER_STATUS, r.status).label, align: 'left' },
         { name: 'sum', label: _tr('Сума'), field: r => r.totalPrice, align: 'right', format: v => formatMoney(v) }
       ]
     };

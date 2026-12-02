@@ -25,7 +25,6 @@
             <tr v-if="!a.tat.length"><td colspan="7" class="text-grey-6">{{ $tr('За обраний період справ немає') }}</td></tr>
           </tbody>
         </q-markup-table>
-        <div class="text-caption text-grey-7 q-mt-xs">{{ $tr('«Видача» — перша розсилка підписаного висновку. У дужках — кількість справ, за якими відрізок вимірюється.') }}</div>
       </div>
 
       <div data-guide-id="pathanalytics-quality" class="row q-col-gutter-md q-mb-md" data-testid="pathAnalyticsQuality">

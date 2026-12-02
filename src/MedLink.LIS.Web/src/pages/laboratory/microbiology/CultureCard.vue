@@ -84,7 +84,6 @@
           <q-btn-toggle data-testid="suscMethodToggle" v-model="suscForm.method" spread no-caps toggle-color="primary" :options="[{ value: 'DISK', label: $tr('Диск-дифузія (зона, мм)') }, { value: 'MIC', label: $tr('МІК (мг/л)') }]" />
           <q-input v-if="suscForm.method === 'DISK'" v-model="suscForm.zoneMm" outlined dense :label="$tr('Зона затримки росту, мм *')" inputmode="decimal" autofocus data-testid="zoneInput" @keyup.enter="saveSusc" />
           <q-input v-else v-model="suscForm.mic" outlined dense :label="$tr('МІК, мг/л *')" inputmode="decimal" autofocus data-testid="micInput" @keyup.enter="saveSusc" />
-          <div class="text-caption text-grey-6">{{ $tr('Інтерпретацію S / I / R визначає сервер за таблицями EUCAST; фенотипи (MRSA, ESBL, CRE, VRE) детектуються автоматично.') }}</div>
           <div v-if="suscError" class="text-negative">{{ suscError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1"><q-btn flat :label="$tr('Скасувати')" v-close-popup /><q-btn color="primary" icon="save" :label="$tr('Інтерпретувати та зберегти')" :loading="saving" :disable="!suscForm.antibioticId || !(suscForm.method === 'DISK' ? suscForm.zoneMm : suscForm.mic)" data-testid="suscSave" @click="saveSusc" /></q-card-actions>

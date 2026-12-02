@@ -89,7 +89,7 @@
           <div v-if="thread && thread.hasChannel" class="q-mt-md" data-guide-id="sup-bot-thread" data-testid="supBotThread">
             <div class="text-caption text-grey-7">{{ tr('Листування в {0}', [thread.channel === 'TELEGRAM' ? 'Telegram' : 'Viber']) }}<span v-if="thread.chatName"> · {{ thread.chatName }}</span></div>
             <div v-for="m in thread.items" :key="m.id" :class="['q-pa-xs q-my-xs rounded-borders', m.direction === 'IN' ? 'bg-grey-2' : 'bg-blue-1']">
-              <div class="text-caption text-grey-7">{{ m.direction === 'IN' ? tr('Користувач') : tr('Підтримка') }} · {{ formatDateTime(m.at) }}<span v-if="m.deliveryStatus && m.deliveryStatus !== 'SENT'"> · {{ m.deliveryStatus }}</span></div>
+              <div class="text-caption text-grey-7">{{ m.direction === 'IN' ? tr('Користувач') : tr('Підтримка') }} · {{ formatDateTime(m.at) }}<span v-if="m.deliveryStatus && m.deliveryStatus !== 'SENT'"> · {{ m.deliveryStatus | status }}</span></div>
               <div style="white-space: pre-wrap">{{ m.text }}</div>
             </div>
             <div v-if="isAdmin" class="row q-col-gutter-sm items-center q-mt-xs">

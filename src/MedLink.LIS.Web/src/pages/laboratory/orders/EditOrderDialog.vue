@@ -13,7 +13,6 @@
         <q-select v-model="form.departmentId" outlined dense clearable :label="$tr('Відділення')" :options="departmentOptions" emit-value map-options />
         <q-input data-guide-id="order-edit-ehealth" v-model="form.ehealthReferralId" outlined dense :label="$tr('ID е-направлення (eHealth)')" />
         <q-input data-guide-id="order-edit-notes" v-model="form.clinicalNotes" outlined dense autogrow :label="$tr('Клінічні дані / коментар')" />
-        <div class="text-caption text-grey-6">{{ $tr('Склад досліджень після створення змінюється через повторне замовлення або reflex-тести (аудит).') }}</div>
         <div v-if="error" class="text-negative">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">

@@ -8,9 +8,9 @@
           <q-file v-model="file" outlined dense :label="$tr('Файл CSV / XLSX / XML')" accept=".csv,.xlsx,.xml,.txt" data-testid="importFile" @input="preview = null">
             <template v-slot:prepend><q-icon name="attach_file" /></template>
           </q-file>
-          <div class="text-caption text-grey-7 q-mt-sm">{{ $tr('Очікувані колонки CSV:') }} <code data-guide-id="import-hint">barcode;testCode;value;unit;measuredAt;flags</code>{{ $tr('. Роздільник — «;» або «,», кодування UTF-8.') }}</div>
+          <div class="text-caption text-grey-7 q-mt-sm" data-guide-id="import-hint">{{ $tr('Колонки: {0}', [importColumnsText]) }}</div>
           <div class="row q-gutter-sm q-mt-md">
-            <q-btn outline color="primary" icon="preview" :label="$tr('Перевірити (dryRun)')" :disable="!can('ResultsImport') || !file" :loading="busy" data-testid="importDryRun" @click="run(true)" />
+            <q-btn outline color="primary" icon="preview" :label="$tr('Перевірити')" :disable="!can('ResultsImport') || !file" :loading="busy" data-testid="importDryRun" @click="run(true)" />
             <q-btn color="positive" icon="publish" :label="$tr('Застосувати')" :disable="!can('ResultsImport') || !file || !preview" :loading="busy" data-testid="importApply" @click="run(false)" />
           </div>
           <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
@@ -29,7 +29,7 @@
                   <template v-if="c.name === 'status'">
                     <q-badge v-if="rowError(props.row)" color="negative" :label="rowError(props.row)" />
                     <q-badge v-else-if="props.row.matched === false" color="warning" text-color="dark" :label="$tr('не зіставлено')" />
-                    <q-badge v-else color="positive" label="OK" />
+                    <q-badge v-else color="positive" :label="$tr('Зіставлено')" />
                   </template>
                   <template v-else>{{ props.row[c.field] }}</template>
                 </q-td>
@@ -51,6 +51,11 @@ import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import canMixin from '../../mixins/canMixin';
 
+const IMPORT_COLUMNS = {
+  barcode: _tr('Штрихкод'), testCode: _tr('Код показника'), testName: _tr('Показник'), value: _tr('Значення'), unit: _tr('Одиниця'), measuredAt: _tr('Час вимірювання'),
+  flags: _tr('Прапорці'), flag: _tr('Прапорець'), orderNumber: _tr('Замовлення'), patientName: _tr('Пацієнт'), analyzerCode: _tr('Прилад'), comment: _tr('Коментар'), line: _tr('Рядок'), rowNumber: _tr('Рядок')
+};
+
 export default {
   name: 'ImportResults',
   mixins: [apiMixin, canMixin],
@@ -64,9 +69,10 @@ export default {
     columns () {
       const first = this.rows[0];
       const keys = first ? Object.keys(first).filter(k => !['_i', 'matched', 'error', 'errors', 'orderTestId'].includes(k)) : ['barcode', 'testCode', 'value', 'unit', 'measuredAt', 'flags'];
-      return [...keys.map(k => ({ name: k, label: k, field: k, align: 'left' })), { name: 'status', label: _tr('Статус'), align: 'left' }];
+      return [...keys.map(k => ({ name: k, label: IMPORT_COLUMNS[k] || k, field: k, align: 'left' })), { name: 'status', label: _tr('Статус'), align: 'left' }];
     },
-    errorsCount () { return this.rows.filter(r => this.rowError(r)).length; }
+    errorsCount () { return this.rows.filter(r => this.rowError(r)).length; },
+    importColumnsText () { return ['barcode', 'testCode', 'value', 'unit', 'measuredAt', 'flags'].map(k => IMPORT_COLUMNS[k]).join('; '); }
   },
   methods: {
     rowError (r) { if (r.error) return r.error; if (Array.isArray(r.errors) && r.errors.length) return r.errors.join('; '); return null; },

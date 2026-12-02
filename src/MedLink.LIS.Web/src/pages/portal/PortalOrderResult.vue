@@ -38,7 +38,7 @@
             <td class="text-right"><span class="text-weight-bold" :class="flagCss(res(t).flag)">{{ valueOf(t) }}</span>
               <q-icon v-if="deltaIcon(t)" :name="deltaIcon(t)" size="16px" :color="res(t).deltaAlert ? 'orange-9' : 'grey-6'" class="q-ml-xs"><q-tooltip>{{ $tr('Відносно попереднього: {0} (було {1})', [_f('pct')(res(t).deltaPercent), _f('num')(res(t).previousValue)]) }}</q-tooltip></q-icon>
             </td>
-            <td>{{ res(t).unit }}</td>
+            <td>{{ res(t).unit | unit }}</td>
             <td>{{ referenceDisplay(res(t)) || '—' }}</td>
             <td class="text-center"><flag-marker :flag="visible(t) ? (res(t).flag || 'NONE') : 'NONE'" show-label /></td>
             <td class="text-center"><q-btn flat dense round size="sm" icon="show_chart" color="primary" :to="{ name: 'portal-trend', params: { patientId, testCode: t.testCode } }"><q-tooltip>{{ $tr('Графік динаміки') }}</q-tooltip></q-btn></td>

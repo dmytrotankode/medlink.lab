@@ -21,7 +21,6 @@
             <pre v-if="showZpl === l.barcode" class="mono q-pa-sm bg-grey-2" style="font-size: 11px; white-space: pre-wrap; border-radius: 4px">{{ l.zpl }}</pre>
           </div>
         </div>
-        <div class="text-caption text-grey-6 q-mt-sm"><q-icon name="info" /> {{ $tr('«Друк етикетки» надсилає ZPL локальному агенту MedLink LabConnector (localhost:5088); також доступний PDF-друк (30×20, 50×25 мм, аркуш A4).') }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
         <q-btn flat :label="$tr('Закрити')" v-close-popup />

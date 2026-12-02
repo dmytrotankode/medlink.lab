@@ -25,7 +25,6 @@
         {{ sq.label }}: {{ sq.count }}<template v-if="sq.cito"> {{ $tr('· терміново {0}', [sq.cito]) }}</template><template v-if="sq.overdue"> {{ $tr('· прострочено {0}', [sq.overdue]) }}</template>
       </q-chip>
     </div>
-    <div v-if="!cito" class="text-caption text-grey-7 q-mb-md">{{ $tr('Лічильники плиток — за весь період, пошук і джерело на них не впливають.') }}</div>
 
     <div v-if="cyto && an" class="row q-col-gutter-sm q-mb-md" data-testid="cytoAnalytics">
       <div v-for="a in analyticsTiles" :key="a.label" class="col-6 col-sm-4 col-md">

@@ -66,7 +66,6 @@
             <div class="row items-center q-mb-sm">
               <q-btn v-if="canEvent" unelevated dense color="primary" icon="add" :label="$tr('Додати запис')" data-guide-id="eq-event-add" data-testid="eqEventAdd" @click="openEvent()" />
               <q-space />
-              <span class="text-caption text-grey-7">{{ $tr('Записи не видаляються: виправлення — лише з причиною (версії зберігаються)') }}</span>
             </div>
             <q-table :data="events" :columns="eventColumns" row-key="id" dense flat :rows-per-page-options="[15, 50]" :no-data-label="$tr('Подій немає')" data-guide-id="eq-events-table">
               <template v-slot:body="props">

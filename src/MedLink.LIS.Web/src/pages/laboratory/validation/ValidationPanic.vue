@@ -25,7 +25,7 @@
           <div class="col-6 col-md-2"><q-select data-guide-id="validation-f-status" v-model="filters.status" dense outlined :label="$tr('Статус')" :options="[{ value: 'NEEDS_REVIEW,RESULTED', label: $tr('Очікує лікаря + з результатом') }, { value: 'NEEDS_REVIEW', label: $tr('Тільки очікує лікаря') }, { value: 'RESULTED', label: $tr('Тільки з результатом') }]" emit-value map-options @input="load" /></div>
           <div class="col-6 col-md-2"><q-select data-guide-id="validation-f-flag" v-model="filters.flag" dense outlined clearable :label="$tr('Прапорець')" :options="flagOptions" emit-value map-options @input="load" /></div>
           <div class="col-6 col-md-2"><q-toggle data-guide-id="validation-f-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
-          <div data-testid="validationRulesHint" class="col-6 col-md-3 text-right text-caption text-grey-7">{{ $tr('Для CRIT_* коментар лікаря обов’язковий. Lockout ВКЯ — лише з override.') }}</div>
+          <div data-testid="validationRulesHint" class="col-6 col-md-3 text-right text-caption text-grey-7">{{ $tr('Критичні значення — з коментарем лікаря') }}</div>
         </div>
         <div class="medlink-card">
           <q-table :data="rows" :columns="columns" row-key="orderTestId" dense flat :loading="loading" :selected.sync="selected" selection="multiple" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" :no-data-label="$tr('Результатів на верифікацію немає')" data-testid="reviewTable">
@@ -34,7 +34,7 @@
                 <q-td auto-width><q-checkbox data-guide-id="validation-row-check" v-model="props.selected" dense /></q-td>
                 <q-td key="patient" :props="props"><div>{{ props.row.patientName }}</div><div class="text-caption text-grey-7">{{ props.row.patientAgeGender }} · {{ props.row.orderNumber }}</div></q-td>
                 <q-td key="test" :props="props"><b>{{ props.row.testCode }}</b> <span class="text-grey-7">{{ props.row.testName }}</span></q-td>
-                <q-td key="value" :props="props" class="text-right"><span :class="flagCss(props.row.flag)" class="text-weight-bold">{{ display(props.row.value) }}</span> <span class="text-caption text-grey-7">{{ props.row.unit }}</span></q-td>
+                <q-td key="value" :props="props" class="text-right"><span :class="flagCss(props.row.flag)" class="text-weight-bold">{{ display(props.row.value) }}</span> <span class="text-caption text-grey-7">{{ props.row.unit | unit }}</span></q-td>
                 <q-td key="reference" :props="props">{{ referenceDisplay(props.row) || '—' }}</q-td>
                 <q-td key="flag" :props="props" class="text-center"><flag-marker :flag="props.row.flag || 'NONE'" /></q-td>
                 <q-td key="previous" :props="props" class="text-right">
@@ -88,7 +88,7 @@
             <div class="col-6 col-md-2 text-center">
               <div class="text-caption text-grey-7">{{ $tr('Поточний') }}</div>
               <div class="text-h5" :class="flagCss(active.flag)">{{ display(active.value) }}</div>
-              <div class="text-caption">{{ $tr('{0} · норма {1}', [active.unit, referenceDisplay(active)]) }}</div>
+              <div class="text-caption">{{ $tr('{0} · норма {1}', [unitText(active.unit), referenceDisplay(active)]) }}</div>
             </div>
             <div class="col-12 col-md-4">
               <trend-mini :points="trend" :low="active.normLow" :high="active.normHigh" />
@@ -107,7 +107,7 @@
         </div>
         <div class="medlink-card">
           <q-table :data="pending" :columns="pendingColumns" row-key="resultId" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Усі критичні результати опрацьовано')" data-testid="panicTable">
-            <template v-slot:body-cell-value="props"><q-td :props="props"><span class="val-critical">{{ props.row.value | num }} {{ props.row.unit }}</span></q-td></template>
+            <template v-slot:body-cell-value="props"><q-td :props="props"><span class="val-critical">{{ props.row.value | num }} {{ props.row.unit | unit }}</span></q-td></template>
             <template v-slot:body-cell-alert="props">
               <q-td :props="props">
                 <template v-if="alertOf(props.row)">
@@ -167,7 +167,7 @@ import PanicCallDialog from './PanicCallDialog.vue';
 import TrendMini from '../../../components/charts/TrendMini.vue';
 import SopButton from '../../../components/quality/SopButton.vue';
 import { FLAG, toOptions, isCritical, flagMeta } from '../../../utils/statuses';
-import { referenceDisplay, formatNumber, formatDateTime } from '../../../utils/format';
+import { referenceDisplay, formatNumber, formatDateTime, formatUnit } from '../../../utils/format';
 import { canVerify as verifyAllowed, allows, enterBlockReason, resultRulesContext, CALL_OPERATION, CALL_EDIT_OPERATION, CALL_DELETE_OPERATION, RERUN_OPERATION, REJECT_OPERATION, VERIFY_HINT, RIGHT_HINT } from '../../../utils/resultRules';
 
 export default {
@@ -241,6 +241,7 @@ export default {
     this.load();
   },
   methods: {
+    unitText (u) { return formatUnit(u); },
     isCritical, referenceDisplay, formatNumber, formatDateTime,
     editReason (row) { return enterBlockReason(row, this.rules.rights); },
     flagCss (f) { return flagMeta(f || 'NONE').css; },

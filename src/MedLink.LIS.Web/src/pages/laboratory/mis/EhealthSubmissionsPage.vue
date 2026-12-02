@@ -41,7 +41,7 @@
       </div>
     </div>
 
-    <div class="medlink-card">
+    <div class="medlink-card" style="overflow-x: auto">
       <q-table data-guide-id="ehealth-table" :data="rows" :columns="columns" row-key="key" dense flat :loading="loading" :pagination.sync="pagination" :rows-per-page-options="[25, 50, 100]" :no-data-label="$tr('Задач немає')" data-testid="ehealthTable">
         <template v-slot:body-cell-order="props">
           <q-td :props="props">
@@ -57,7 +57,7 @@
           <q-td data-guide-id="ehealth-error-col" :props="props" class="text-negative text-caption" style="max-width: 360px; white-space: normal" :data-testid="`ehealthError-${props.row.key}`">{{ props.row.lastError }}</q-td>
         </template>
         <template v-slot:body-cell-actions="props">
-          <q-td :props="props" class="text-right">
+          <q-td :props="props" class="text-right" style="white-space: normal; min-width: 200px">
             <q-btn data-guide-id="ehealth-retry" v-if="props.row.canRetry && canRetryTask" flat dense size="sm" color="primary" icon="replay" :label="$tr('Повторити')" :data-testid="`ehealthRetry-${props.row.key}`" @click="retry(props.row)" />
             <q-btn data-guide-id="ehealth-cancel" v-if="props.row.canCancel && canCancelTask" flat dense size="sm" color="negative" icon="close" :label="$tr('Скасувати')" :data-testid="`ehealthCancel-${props.row.key}`" @click="cancel(props.row)" />
             <q-btn data-guide-id="ehealth-sign" v-if="props.row.notSent && canSubmit" flat dense size="sm" color="primary" icon="draw" :label="$tr('Підписати в картці')" :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" :data-testid="`ehealthOpen-${props.row.key}`">

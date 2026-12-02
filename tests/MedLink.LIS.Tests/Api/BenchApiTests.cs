@@ -621,7 +621,8 @@ public class BenchApiTests
         Assert.Contains(history, h => S(h!["action"]) == "SUPERSEDED" && h["methodCode"]?.GetValue<string>() == m2);
         // методика показується на бланку й у статистиці за методиками
         var html = await Doctor.GetStringAsync($"{Base}/orders/{o.OrderId}/report");
-        Assert.Contains("метод " + m1, html);
+        Assert.Contains("метод: Методика A", html);      // назва методики в примітці до показника, без службового коду
+        Assert.DoesNotContain("метод " + m1, html);
         var stats = await Json(await Doctor.GetAsync($"{Base}/analytics/abnormal?groupBy=method"));
         Assert.Contains(stats["items"]!.AsArray(), i => S(i!["key"]) == m1);
     }
