@@ -44,7 +44,7 @@
     },
     {
       "code": "mis-emulator",
-      "caption": "МІС: емулятор і журнал направлень",
+      "caption": "МІС: надходження і журнал направлень",
       "icon": "hub",
       "sortOrder": 310
     },
@@ -5478,16 +5478,16 @@
     {
       "code": "lab.mis.emulator-send",
       "folderCode": "mis-emulator",
-      "caption": "Емулятор МІС: надіслати тестове направлення",
-      "description": "Імітація лікаря в МІС: оберіть пацієнта, послуги й показники та надішліть направлення в ЛІС.",
+      "caption": "Надходження направлення з МІС",
+      "description": "Направлення з МІС надходить у ЛІС і з’являється в розподілі. На стенді його можна отримати з «Пульта показу».",
       "icon": "send",
-      "startRoute": "/laboratory/admin/settings",
+      "startRoute": "/laboratory/refs",
       "requiredRoles": [
         "LAB_ADMIN"
       ],
       "tags": [
         "МІС",
-        "емулятор"
+        "вхідні"
       ],
       "estMinutes": 3,
       "sortOrder": 10,
@@ -5495,213 +5495,160 @@
       "variables": [],
       "steps": [
         {
-          "stepType": "click",
-          "title": "Увімкніть «Показувати інструменти демонстрації»",
-          "body": "Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
-          "transcript": "Увімкніть «Показувати інструменти демонстрації». Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
-          "route": "/laboratory/admin/settings",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "click",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.tab-emu",
-            "caption": "Перемикач «Показувати інструменти демонстрації»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 100
-              }
-            ]
-          }
-        },
-        {
           "stepType": "info",
-          "title": "Контур",
-          "body": "Оберіть стаціонар чи амбулаторію. Від цього залежать поля нижче.",
-          "transcript": "Контур. Оберіть стаціонар чи амбулаторію. Від цього залежать поля нижче.",
-          "highlight": "element",
+          "title": "Звідки надходять направлення",
+          "body": "Лікар оформлює направлення в МІС, і воно автоматично надходить у ЛІС. На стенді нове направлення можна отримати з «Пульта показу».",
+          "transcript": "Звідки надходять направлення. Лікар оформлює направлення в МІС, і воно автоматично надходить у ЛІС. На стенді нове направлення можна отримати з Пульта показу.",
+          "highlight": "none",
           "parentLevels": 0,
-          "placement": "bottom",
+          "placement": "center",
           "expect": "next",
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-context",
-            "caption": "Поле «Контур»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-context\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Контур",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
-          "stepType": "info",
-          "title": "Місце перебування",
-          "body": "Укажіть відділення, палату й ліжко пацієнта для стаціонару.",
-          "transcript": "Місце перебування. Укажіть відділення, палату й ліжко пацієнта для стаціонару.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-dep",
-            "caption": "Поле «Відділення»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-dep\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Відділення",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
-          "stepType": "info",
-          "title": "Лікар",
-          "body": "Ім'я лікаря, який направляє.",
-          "transcript": "Лікар. Ім'я лікаря, який направляє.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-doctor",
-            "caption": "Поле «Лікар»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-doctor\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Лікар",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
-          "stepType": "info",
-          "title": "Послуги ЄСОЗ",
-          "body": "Позначте послуги в каталозі. Для вибіркових послуг оберіть показники, обов'язкові позначені.",
-          "transcript": "Послуги ЄСОЗ. Позначте послуги в каталозі. Для вибіркових послуг оберіть показники, обов'язкові позначені.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "top",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.emu",
-            "caption": "Емулятор МІС",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "testid",
-                "value": "[data-testid=\"misEmulator\"]",
-                "weight": 90
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
         },
         {
           "stepType": "click",
-          "title": "Надіслати",
-          "body": "Натисніть «Надіслати направлення в ЛІС». Кнопка активна, коли обрано пацієнта і хоча б одну послугу.",
-          "transcript": "Надіслати. Натисніть Надіслати направлення в ЛІС. Кнопка активна, коли обрано пацієнта і хоча б одну послугу.",
+          "title": "Відкрийте «Пульт показу»",
+          "body": "У меню оберіть «Пульт показу».",
+          "transcript": "Відкрийте «Пульт показу». У меню оберіть Пульт показу.",
           "highlight": "element",
           "parentLevels": 0,
-          "placement": "top",
+          "placement": "right",
           "expect": "click",
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
           "anchor": {
-            "code": "lab.x.ir.em-send",
-            "caption": "Кнопка «Надіслати направлення в ЛІС»",
-            "routePattern": "/laboratory/admin/settings",
+            "code": "lab.x.nav.stand-console",
+            "caption": "Пункт меню «Пульт показу»",
+            "routePattern": "*",
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"sendMisReferral\"]",
+                "value": "[data-testid=\"nav-stand-console\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/stand-console\"]",
+                "weight": 80
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "click",
+          "title": "Надійшло направлення з МІС",
+          "body": "У рядку «Надійшло направлення з МІС» натисніть «Запустити». Направлення надійде в ЛІС так само, як із МІС.",
+          "transcript": "Надійшло направлення з МІС. У рядку Надійшло направлення з МІС натисніть Запустити. Направлення надійде в ЛІС так само, як із МІС.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "right",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.sc.events",
+            "caption": "Події пульта показу",
+            "routePattern": "/laboratory/stand-console",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"standConsolePage\"] .q-list",
+                "weight": 90
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"standConsolePage\"]",
+                "weight": 60
+              }
+            ]
+          },
+          "route": "/laboratory/stand-console"
+        },
+        {
+          "stepType": "click",
+          "title": "Вхідні направлення",
+          "body": "Відкрийте вкладку «Розподіл». Нове направлення — у списку ліворуч.",
+          "transcript": "Вхідні направлення. Відкрийте вкладку Розподіл. Нове направлення — у списку ліворуч.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.tab-inbox",
+            "caption": "Вкладка «Розподіл»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "div|Розподіл",
+                "weight": 60
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте направлення",
+          "body": "Натисніть рядок направлення — праворуч відкриється панель розподілу.",
+          "transcript": "Відкрийте направлення. Натисніть рядок направлення — праворуч відкриється панель розподілу.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "right",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.item",
+            "caption": "Направлення у списку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-item\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid^=\"inbox-\"]",
                 "weight": 90
               },
               {
                 "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
                 "weight": 50
               }
             ]
           },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
         },
         {
           "stepType": "info",
-          "title": "Результат",
-          "body": "Направлення прийнято: відкриється вкладка розподілу з новим направленням.",
-          "transcript": "Результат. Направлення прийнято: відкриється вкладка розподілу з новим направленням.",
+          "title": "Дані направлення",
+          "body": "Угорі панелі — номер направлення, пацієнт, відділення й ліжко. Нижче — послуги з показниками.",
+          "transcript": "Дані направлення. Угорі панелі — номер направлення, пацієнт, відділення й ліжко. Нижче — послуги з показниками.",
           "highlight": "element",
           "parentLevels": 0,
           "placement": "left",
           "expect": "next",
           "inputValue": "",
           "inputMode": "show",
-          "optional": true,
+          "optional": false,
           "anchor": {
             "code": "lab.x.ir.panel",
             "caption": "Панель розподілу",
@@ -5719,7 +5666,43 @@
               }
             ]
           },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "info",
+          "title": "Показники й прилади",
+          "body": "Для кожного показника система запропонувала прилад і чергу.",
+          "transcript": "Показники й прилади. Для кожного показника система запропонувала прилад і чергу.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.ir.table",
+            "caption": "Показники й прилади",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-table\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "[data-testid=\"distributionPanel\"] .q-markup-table",
+                "weight": 70
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 50
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
         }
       ]
     },
@@ -5727,9 +5710,9 @@
       "code": "lab.mis.inpatient-order",
       "folderCode": "mis-emulator",
       "caption": "Стаціонарне призначення з відділенням і ліжком",
-      "description": "Створіть призначення для пацієнта стаціонару й перевірте, що відділення та ліжко потрапили в замовлення.",
+      "description": "Перевірте, що відділення та ліжко зі стаціонарного направлення МІС потрапили в замовлення.",
       "icon": "local_hospital",
-      "startRoute": "/laboratory/admin/settings",
+      "startRoute": "/laboratory/refs",
       "requiredRoles": [
         "LAB_ADMIN"
       ],
@@ -5743,205 +5726,214 @@
       "variables": [],
       "steps": [
         {
-          "stepType": "click",
-          "title": "Увімкніть «Показувати інструменти демонстрації»",
-          "body": "Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
-          "transcript": "Увімкніть «Показувати інструменти демонстрації». Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
-          "route": "/laboratory/admin/settings",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "click",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.tab-emu",
-            "caption": "Перемикач «Показувати інструменти демонстрації»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 100
-              }
-            ]
-          }
-        },
-        {
           "stepType": "info",
-          "title": "Контур «Стаціонар»",
-          "body": "У полі «Контур» залиште стаціонар.",
-          "transcript": "Контур Стаціонар. У полі Контур залиште стаціонар.",
-          "highlight": "element",
+          "title": "Стаціонарне направлення",
+          "body": "Направлення з відділення стаціонару надходить з МІС разом із відділенням, палатою й ліжком. На стенді його можна отримати з «Пульта показу».",
+          "transcript": "Стаціонарне направлення. Направлення з відділення стаціонару надходить з МІС разом із відділенням, палатою й ліжком. На стенді його можна отримати з Пульта показу.",
+          "highlight": "none",
           "parentLevels": 0,
-          "placement": "bottom",
+          "placement": "center",
           "expect": "next",
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-context",
-            "caption": "Поле «Контур»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-context\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Контур",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
-          "stepType": "info",
-          "title": "Відділення",
-          "body": "Введіть відділення, наприклад хірургічне.",
-          "transcript": "Відділення. Введіть відділення, наприклад хірургічне.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-dep",
-            "caption": "Поле «Відділення»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-dep\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Відділення",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
-          "stepType": "info",
-          "title": "Палата",
-          "body": "Введіть палату.",
-          "transcript": "Палата. Введіть палату.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-ward",
-            "caption": "Поле «Палата»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-ward\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Палата",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
-          "stepType": "info",
-          "title": "Ліжко",
-          "body": "Введіть ліжко.",
-          "transcript": "Ліжко. Введіть ліжко.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-bed",
-            "caption": "Поле «Ліжко»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-bed\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Ліжко",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
         },
         {
           "stepType": "click",
-          "title": "Надіслати",
-          "body": "Оберіть послуги й надішліть направлення.",
-          "transcript": "Надіслати. Оберіть послуги й надішліть направлення.",
+          "title": "Відкрийте «Пульт показу»",
+          "body": "У меню оберіть «Пульт показу».",
+          "transcript": "Відкрийте «Пульт показу». У меню оберіть Пульт показу.",
           "highlight": "element",
           "parentLevels": 0,
-          "placement": "top",
+          "placement": "right",
           "expect": "click",
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
           "anchor": {
-            "code": "lab.x.ir.em-send",
-            "caption": "Кнопка «Надіслати направлення в ЛІС»",
-            "routePattern": "/laboratory/admin/settings",
+            "code": "lab.x.nav.stand-console",
+            "caption": "Пункт меню «Пульт показу»",
+            "routePattern": "*",
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"sendMisReferral\"]",
+                "value": "[data-testid=\"nav-stand-console\"]",
+                "weight": 100
+              },
+              {
+                "type": "css",
+                "value": "a[href$=\"/laboratory/stand-console\"]",
+                "weight": 80
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "click",
+          "title": "Надійшло направлення з МІС",
+          "body": "У рядку «Надійшло направлення з МІС» натисніть «Запустити». Направлення надійде в ЛІС так само, як із МІС.",
+          "transcript": "Надійшло направлення з МІС. У рядку Надійшло направлення з МІС натисніть Запустити. Направлення надійде в ЛІС так само, як із МІС.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "right",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.sc.events",
+            "caption": "Події пульта показу",
+            "routePattern": "/laboratory/stand-console",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"standConsolePage\"] .q-list",
+                "weight": 90
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"standConsolePage\"]",
+                "weight": 60
+              }
+            ]
+          },
+          "route": "/laboratory/stand-console"
+        },
+        {
+          "stepType": "click",
+          "title": "Вхідні направлення",
+          "body": "Відкрийте вкладку «Розподіл». Нове направлення — у списку ліворуч.",
+          "transcript": "Вхідні направлення. Відкрийте вкладку Розподіл. Нове направлення — у списку ліворуч.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.tab-inbox",
+            "caption": "Вкладка «Розподіл»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "div|Розподіл",
+                "weight": 60
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте направлення",
+          "body": "Натисніть рядок направлення — праворуч відкриється панель розподілу.",
+          "transcript": "Відкрийте направлення. Натисніть рядок направлення — праворуч відкриється панель розподілу.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "right",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.item",
+            "caption": "Направлення у списку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-item\"]",
+                "weight": 100
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid^=\"inbox-\"]",
                 "weight": 90
               },
               {
                 "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
                 "weight": 50
               }
             ]
           },
-          "route": "/laboratory/admin/settings",
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "info",
+          "title": "Відділення й ліжко",
+          "body": "Під номером направлення видно відділення та ліжко пацієнта.",
+          "transcript": "Відділення й ліжко. Під номером направлення видно відділення та ліжко пацієнта.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.panel",
+            "caption": "Панель розподілу",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"distributionPanel\"]",
+                "weight": 90
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 50
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте замовлення",
+          "body": "Натисніть номер замовлення в панелі розподілу.",
+          "transcript": "Відкрийте замовлення. Натисніть номер замовлення в панелі розподілу.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.ir.panel-order",
+            "caption": "Посилання на замовлення в панелі розподілу",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "css",
+                "value": "[data-testid=\"distributionPanel\"] a",
+                "weight": 90
+              },
+              {
+                "type": "testid",
+                "value": "[data-testid=\"distributionPanel\"]",
+                "weight": 60
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 50
+              }
+            ]
+          },
+          "route": "/laboratory/refs",
           "waitRoute": "/laboratory/orders/:id"
         },
         {
@@ -5990,9 +5982,9 @@
       "code": "lab.mis.ambulatory-ehealth",
       "folderCode": "mis-emulator",
       "caption": "Амбулаторне е-направлення з вибраними показниками",
-      "description": "Надішліть е-направлення зовнішнього контуру з конкретними показниками, наприклад зі складу загального аналізу крові.",
+      "description": "Амбулаторне е-направлення надходить з МІС з конкретними показниками, наприклад зі складу загального аналізу крові.",
       "icon": "description",
-      "startRoute": "/laboratory/admin/settings",
+      "startRoute": "/laboratory/refs",
       "requiredRoles": [
         "LAB_ADMIN"
       ],
@@ -6006,164 +5998,183 @@
       "variables": [],
       "steps": [
         {
-          "stepType": "click",
-          "title": "Увімкніть «Показувати інструменти демонстрації»",
-          "body": "Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
-          "transcript": "Увімкніть «Показувати інструменти демонстрації». Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
-          "route": "/laboratory/admin/settings",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "click",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.tab-emu",
-            "caption": "Перемикач «Показувати інструменти демонстрації»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 100
-              }
-            ]
-          }
-        },
-        {
           "stepType": "info",
-          "title": "Контур «Амбулаторія»",
-          "body": "У полі «Контур» оберіть амбулаторію.",
-          "transcript": "Контур Амбулаторія. У полі Контур оберіть амбулаторію.",
-          "highlight": "element",
+          "title": "Амбулаторні е-направлення",
+          "body": "Е-направлення з поліклініки надходять з МІС автоматично разом з обраними лікарем показниками.",
+          "transcript": "Амбулаторні е-направлення. Е-направлення з поліклініки надходять з МІС автоматично разом з обраними лікарем показниками.",
+          "highlight": "none",
           "parentLevels": 0,
-          "placement": "bottom",
+          "placement": "center",
           "expect": "next",
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-context",
-            "caption": "Поле «Контур»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-context\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Контур",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
-          "stepType": "info",
-          "title": "Номер е-направлення",
-          "body": "Введіть номер е-направлення із зовнішнього контуру.",
-          "transcript": "Номер е-направлення. Введіть номер е-направлення із зовнішнього контуру.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-ehnum",
-            "caption": "Поле «№ е-направлення»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-ehnum\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|№ е-направлення (зовнішній контур)",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
-          "stepType": "info",
-          "title": "Показники",
-          "body": "Позначте послугу й залиште лише потрібні показники: решта потрапить у «Не обрані лікарем».",
-          "transcript": "Показники. Позначте послугу й залиште лише потрібні показники: решта потрапить у Не обрані лікарем.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "top",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.emu",
-            "caption": "Емулятор МІС",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "testid",
-                "value": "[data-testid=\"misEmulator\"]",
-                "weight": 90
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
         },
         {
           "stepType": "click",
-          "title": "Надіслати",
-          "body": "Натисніть «Надіслати направлення в ЛІС».",
-          "transcript": "Надіслати. Натисніть Надіслати направлення в ЛІС.",
+          "title": "Джерело",
+          "body": "Щоб бачити лише амбулаторні направлення, оберіть джерело — поліклініку.",
+          "transcript": "Джерело. Щоб бачити лише амбулаторні направлення, оберіть джерело — поліклініку.",
           "highlight": "element",
           "parentLevels": 0,
-          "placement": "top",
+          "placement": "bottom",
           "expect": "click",
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
           "anchor": {
-            "code": "lab.x.ir.em-send",
-            "caption": "Кнопка «Надіслати направлення в ЛІС»",
-            "routePattern": "/laboratory/admin/settings",
+            "code": "lab.x.ir.source",
+            "caption": "Фільтр «Джерело»",
+            "routePattern": "*",
             "strategies": [
               {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-source\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "div|Джерело",
+                "weight": 60
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "click",
+          "title": "Вхідні направлення",
+          "body": "Відкрийте вкладку «Розподіл». Нове направлення — у списку ліворуч.",
+          "transcript": "Вхідні направлення. Відкрийте вкладку Розподіл. Нове направлення — у списку ліворуч.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.tab-inbox",
+            "caption": "Вкладка «Розподіл»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "div|Розподіл",
+                "weight": 60
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "click",
+          "title": "Відкрийте направлення",
+          "body": "Натисніть рядок направлення — праворуч відкриється панель розподілу.",
+          "transcript": "Відкрийте направлення. Натисніть рядок направлення — праворуч відкриється панель розподілу.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "right",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.item",
+            "caption": "Направлення у списку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-item\"]",
+                "weight": 100
+              },
+              {
                 "type": "testid",
-                "value": "[data-testid=\"sendMisReferral\"]",
+                "value": "[data-testid^=\"inbox-\"]",
                 "weight": 90
               },
               {
                 "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
                 "weight": 50
               }
             ]
           },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "info",
+          "title": "Обрані показники",
+          "body": "У панелі — лише показники, обрані лікарем. Решта показників послуги — у рядку «Не обрані лікарем».",
+          "transcript": "Обрані показники. У панелі — лише показники, обрані лікарем. Решта показників послуги — у рядку Не обрані лікарем.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "left",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.panel",
+            "caption": "Панель розподілу",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "testid",
+                "value": "[data-testid=\"distributionPanel\"]",
+                "weight": 90
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 50
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "info",
+          "title": "Дозамовлення",
+          "body": "Щоб змінити склад, натисніть «Обрати показники» біля послуги.",
+          "transcript": "Дозамовлення. Щоб змінити склад, натисніть Обрати показники біля послуги.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "bottom",
+          "expect": "next",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": true,
+          "anchor": {
+            "code": "lab.x.ir.select-ind",
+            "caption": "Кнопка «Обрати показники»",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-select-ind\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "span|Обрати показники",
+                "weight": 70
+              },
+              {
+                "type": "reveal",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 50
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
         },
         {
           "stepType": "info",
@@ -6207,9 +6218,9 @@
       "code": "lab.mis.package-referral",
       "folderCode": "mis-emulator",
       "caption": "Направлення-пакет (CITO)",
-      "description": "Надішліть пакет послуг одним направленням: усі позиції потрапляють в одне замовлення.",
+      "description": "Пакет послуг з МІС надходить одним направленням: усі позиції потрапляють в одне замовлення.",
       "icon": "inventory_2",
-      "startRoute": "/laboratory/admin/settings",
+      "startRoute": "/laboratory/refs",
       "requiredRoles": [
         "LAB_ADMIN"
       ],
@@ -6224,133 +6235,85 @@
       "variables": [],
       "steps": [
         {
-          "stepType": "click",
-          "title": "Увімкніть «Показувати інструменти демонстрації»",
-          "body": "Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
-          "transcript": "Увімкніть «Показувати інструменти демонстрації». Унизу сторінки налаштувань увімкніть перемикач «Показувати інструменти демонстрації» — під ним з’явиться панель емулятора МІС.",
-          "route": "/laboratory/admin/settings",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "click",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.tab-emu",
-            "caption": "Перемикач «Показувати інструменти демонстрації»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 100
-              }
-            ]
-          }
-        },
-        {
-          "stepType": "click",
-          "title": "Оберіть пакет",
-          "body": "У полі «Пакет послуг» оберіть пакет, наприклад післяопераційний.",
-          "transcript": "Оберіть пакет. У полі Пакет послуг оберіть пакет, наприклад післяопераційний.",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "bottom",
-          "expect": "click",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-package",
-            "caption": "Поле «Пакет послуг»",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-package\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Пакет послуг",
-                "weight": 60
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
-        },
-        {
           "stepType": "info",
-          "title": "Склад пакета",
-          "body": "Послуги й показники підставляться автоматично. Для термінових пакетів вмикається CITO.",
-          "transcript": "Склад пакета. Послуги й показники підставляться автоматично. Для термінових пакетів вмикається CITO.",
-          "highlight": "element",
+          "title": "Пакет послуг",
+          "body": "Лікар у МІС може обрати готовий пакет послуг, наприклад післяопераційний. Такий пакет надходить у ЛІС одним направленням.",
+          "transcript": "Пакет послуг. Лікар у МІС може обрати готовий пакет послуг, наприклад післяопераційний. Такий пакет надходить у ЛІС одним направленням.",
+          "highlight": "none",
           "parentLevels": 0,
-          "placement": "bottom",
+          "placement": "center",
           "expect": "next",
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "anchor": {
-            "code": "lab.x.ir.em-cito",
-            "caption": "Перемикач CITO емулятора",
-            "routePattern": "/laboratory/admin/settings",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"refs-em-cito\"]",
-                "weight": 100
-              },
-              {
-                "type": "css",
-                "value": "[data-testid=\"misEmulator\"] .q-toggle",
-                "weight": 70
-              },
-              {
-                "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
-                "weight": 50
-              }
-            ]
-          },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
         },
         {
           "stepType": "click",
-          "title": "Надіслати",
-          "body": "Натисніть «Надіслати направлення в ЛІС».",
-          "transcript": "Надіслати. Натисніть Надіслати направлення в ЛІС.",
+          "title": "Вхідні направлення",
+          "body": "Відкрийте вкладку «Розподіл». Нове направлення — у списку ліворуч.",
+          "transcript": "Вхідні направлення. Відкрийте вкладку Розподіл. Нове направлення — у списку ліворуч.",
           "highlight": "element",
           "parentLevels": 0,
-          "placement": "top",
+          "placement": "bottom",
           "expect": "click",
           "inputValue": "",
           "inputMode": "show",
-          "optional": true,
+          "optional": false,
           "anchor": {
-            "code": "lab.x.ir.em-send",
-            "caption": "Кнопка «Надіслати направлення в ЛІС»",
-            "routePattern": "/laboratory/admin/settings",
+            "code": "lab.x.ir.tab-inbox",
+            "caption": "Вкладка «Розподіл»",
+            "routePattern": "*",
             "strategies": [
               {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
+                "weight": 100
+              },
+              {
+                "type": "text",
+                "value": "div|Розподіл",
+                "weight": 60
+              }
+            ]
+          },
+          "route": "/laboratory/refs"
+        },
+        {
+          "stepType": "click",
+          "title": "Пакет у списку",
+          "body": "Направлення-пакет позначене назвою пакета, термінове — позначкою «Терміново». Відкрийте його.",
+          "transcript": "Пакет у списку. Направлення-пакет позначене назвою пакета, термінове — позначкою Терміново. Відкрийте його.",
+          "highlight": "element",
+          "parentLevels": 0,
+          "placement": "right",
+          "expect": "click",
+          "inputValue": "",
+          "inputMode": "show",
+          "optional": false,
+          "anchor": {
+            "code": "lab.x.ir.item",
+            "caption": "Направлення у списку",
+            "routePattern": "*",
+            "strategies": [
+              {
+                "type": "guide",
+                "value": "[data-guide-id=\"refs-item\"]",
+                "weight": 100
+              },
+              {
                 "type": "testid",
-                "value": "[data-testid=\"sendMisReferral\"]",
+                "value": "[data-testid^=\"inbox-\"]",
                 "weight": 90
               },
               {
                 "type": "reveal",
-                "value": "[data-guide-id=\"settings-demo-toggle\"]",
+                "value": "[data-guide-id=\"refs-tab-inbox\"]",
                 "weight": 50
               }
             ]
           },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
         },
         {
           "stepType": "info",
@@ -6381,7 +6344,7 @@
               }
             ]
           },
-          "route": "/laboratory/admin/settings"
+          "route": "/laboratory/refs"
         },
         {
           "stepType": "info",
