@@ -268,6 +268,7 @@ MedLink.LIS.Api.Services.Fhir.FhirRegistration.AddFhirIntegrations(builder.Servi
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDemoSeeder>();
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklPathologySeeder>(); // патоморфологія ХОКЛ: справи й скельця зі знімками
 builder.Services.AddScoped<DemoCashQueueSeeder>();
 builder.Services.AddScoped<MisCatalogSeeder>();
 builder.Services.AddScoped<BiochemCatalogSeeder>();

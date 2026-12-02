@@ -28,11 +28,12 @@ public sealed class HoklDemoSeeder
     private readonly ICurrentEmployee _current;
     private readonly CriticalValueService _critical;
     private readonly MassCasualtyService _mass;
+    private readonly IServiceProvider _services;
     private readonly ILogger<HoklDemoSeeder> _log;
 
-    public HoklDemoSeeder(LisDbContext db, IConfiguration cfg, ICurrentEmployee current, CriticalValueService critical, MassCasualtyService mass, ILogger<HoklDemoSeeder> log)
+    public HoklDemoSeeder(LisDbContext db, IConfiguration cfg, ICurrentEmployee current, CriticalValueService critical, MassCasualtyService mass, IServiceProvider services, ILogger<HoklDemoSeeder> log)
     {
-        _db = db; _cfg = cfg; _current = current; _critical = critical; _mass = mass; _log = log;
+        _db = db; _cfg = cfg; _current = current; _critical = critical; _mass = mass; _services = services; _log = log;
     }
 
     public static bool Enabled(IConfiguration cfg) => cfg.GetValue<bool>("Lab:Hokl:Enabled");
@@ -92,6 +93,7 @@ public sealed class HoklDemoSeeder
             await MarkAsync(OrgMarker, "Структура демо-організації ХОКЛ");
             _log.LogInformation("ХОКЛ: структуру створено за {Ms} мс", sw.ElapsedMilliseconds);
         }
+        else await EnsureStaffAsync(); // персонал, доданий після першого засівання (патоморфологія)
         await ActAsAdminAsync();
         if (!await MarkedAsync(HistoryMarker))
         {
@@ -100,6 +102,25 @@ public sealed class HoklDemoSeeder
             await MarkAsync(HistoryMarker, $"Історія ХОКЛ: {n} замовлень");
             _log.LogInformation("ХОКЛ: історію ({Orders} замовлень) створено за {Ms} мс", n, sw.ElapsedMilliseconds);
         }
+        if (!await MarkedAsync(HoklPathologySeeder.Marker))
+        {
+            var cases = await _services.GetRequiredService<HoklPathologySeeder>().SeedAsync();
+            await ActAsAdminAsync();
+            if (cases > 0) await MarkAsync(HoklPathologySeeder.Marker, $"Патоморфологія ХОКЛ: {cases} справ");
+        }
+    }
+
+    private async Task EnsureStaffAsync()
+    {
+        var missing = new List<HoklStaff>();
+        foreach (var s in HoklData.Staff)
+            if (!await _db.Employees.AnyAsync(e => e.Id == EmployeeId(s.Key))) missing.Add(s);
+        if (missing.Count == 0) return;
+        var divisions = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Code, d => d.Id);
+        foreach (var s in missing) await AddEmployeeAsync(s, divisions[s.Division]);
+        await _db.SaveChangesAsync();
+        foreach (var s in missing) await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, EmployeeId(s.Key), new[] { s.Role });
+        await _db.SaveChangesAsync();
     }
 
     private async Task ActAsAdminAsync()
@@ -320,10 +341,13 @@ public sealed class HoklDemoSeeder
         if (!IsHoklTenant) throw new ConflictException("Скидання доступне лише для демо-організації ХОКЛ") { Code = "NOT_DEMO_TENANT" };
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var marker = SeedService.MarkerCode(HistoryMarker);
-        await using (var tx = await _db.Database.BeginTransactionAsync())
+        // запит уже може йти в транзакції тенанта (RLS) — тоді точка збереження замість власної транзакції
+        await using (var tx = await _db.BeginNestedAsync())
         {
             await TenantPurge.DeleteDependentsAsync(_db, new[] { "lab_order", "ord_patient" }, new[] { "lab_panic_call", "lab_patient_merge", "lab_invoice" });
             await _db.SeedMarkers.Where(m => m.Code == marker).ExecuteDeleteAsync();
+            var pathMarker = SeedService.MarkerCode(HoklPathologySeeder.Marker);
+            await _db.SeedMarkers.Where(m => m.Code == pathMarker).ExecuteDeleteAsync();
             await tx.CommitAsync();
         }
         _db.ChangeTracker.Clear();

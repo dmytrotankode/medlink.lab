@@ -45,32 +45,48 @@ public sealed class SlideViewerDemoSeeder
 
         foreach (var d in Slides)
         {
-            var path = Path.Combine(AssetsDir, d.File);
-            if (!File.Exists(path)) continue;
             var order = await _db.Orders.FirstOrDefaultAsync(o => o.CaseNo == d.CaseNo && o.LabDepartment == LabDepartments.Pathology);
             if (order == null) continue;
-            var slide = (await _db.PathSlides.Where(s => s.OrderId == order.Id && s.Status != "DISPOSED").ToListAsync())
-                .OrderBy(s => s.Code, StringComparer.Ordinal).ElementAtOrDefault(d.SlideIndex);
-            if (slide == null || slide.WsiImageId != null) continue;
-
-            await using var f = File.OpenRead(path);
-            var (a, img) = await _viewer.StoreUploadAsync(slide, order, f, d.File, "image/jpeg");
-            img.MppX = img.MppY = d.Mpp;
-            _db.Attachments.Add(a);
-            _db.PathSlideImages.Add(img);
-            slide.WsiImageId = a.Id;
-            slide.WsiMagnification = d.Magnification;
-            slide.WsiAttachedAt = DateTime.UtcNow; slide.WsiAttachedById = pathologist.Id;
-            _db.PathStageLog.Add(new LabPathStageLog { OrderId = order.Id, BlockId = slide.BlockId, SlideId = slide.Id, Stage = "WSI", PerformedBy = pathologist.Id, PerformedByName = pathologist.Caption, Comment = $"Завантажено зображення скельця: {d.File}" });
-            if (img.Status == SlideImageStatuses.Ready && img.Width is int w && img.Height is int h)
-                foreach (var ann in DemoAnnotations(d, w, h))
-                {
-                    var x = new LabPathSlideAnnotation { SlideId = slide.Id, OrderId = order.Id, ImageId = img.Id, Kind = ann.Kind, Points = System.Text.Json.JsonSerializer.Serialize(ann.Points), Label = ann.Label, Color = ann.Color, AuthorId = pathologist.Id, AuthorName = pathologist.Caption };
-                    SlideViewerService.Measure(x, ann.Points, img);
-                    _db.PathSlideAnnotations.Add(x);
-                }
-            await _db.SaveChangesAsync();
+            await AttachAsync(order, d, pathologist);
         }
+    }
+
+    /// <summary>Знімок для справи іншої демо-організації (ХОКЛ): той самий файл з DemoAssets/wsi, калібрування й анотації.</summary>
+    public async Task<bool> AttachDemoImageAsync(LabOrder order, int slideIndex, string file, OrgEmployee pathologist)
+    {
+        if (!(_config.GetValue<bool?>("Lab:Wsi:SeedDemo") ?? true) || !Directory.Exists(AssetsDir)) return false;
+        var template = Slides.FirstOrDefault(s => s.File == file) ?? new DemoSlide("", slideIndex, file, 20, 0.5);
+        _current.Set(pathologist, pathologist.Id, "seed");
+        _db.CurrentUserId = pathologist.Id;
+        return await AttachAsync(order, template with { SlideIndex = slideIndex }, pathologist);
+    }
+
+    private async Task<bool> AttachAsync(LabOrder order, DemoSlide d, OrgEmployee pathologist)
+    {
+        var path = Path.Combine(AssetsDir, d.File);
+        if (!File.Exists(path)) return false;
+        var slide = (await _db.PathSlides.Where(s => s.OrderId == order.Id && s.Status != "DISPOSED").ToListAsync())
+            .OrderBy(s => s.Code, StringComparer.Ordinal).ElementAtOrDefault(d.SlideIndex);
+        if (slide == null || slide.WsiImageId != null) return false;
+
+        await using var f = File.OpenRead(path);
+        var (a, img) = await _viewer.StoreUploadAsync(slide, order, f, d.File, "image/jpeg");
+        img.MppX = img.MppY = d.Mpp;
+        _db.Attachments.Add(a);
+        _db.PathSlideImages.Add(img);
+        slide.WsiImageId = a.Id;
+        slide.WsiMagnification = d.Magnification;
+        slide.WsiAttachedAt = DateTime.UtcNow; slide.WsiAttachedById = pathologist.Id;
+        _db.PathStageLog.Add(new LabPathStageLog { OrderId = order.Id, BlockId = slide.BlockId, SlideId = slide.Id, Stage = "WSI", PerformedBy = pathologist.Id, PerformedByName = pathologist.Caption, Comment = $"Завантажено зображення скельця: {d.File}" });
+        if (img.Status == SlideImageStatuses.Ready && img.Width is int w && img.Height is int h)
+            foreach (var ann in DemoAnnotations(d, w, h))
+            {
+                var x = new LabPathSlideAnnotation { SlideId = slide.Id, OrderId = order.Id, ImageId = img.Id, Kind = ann.Kind, Points = System.Text.Json.JsonSerializer.Serialize(ann.Points), Label = ann.Label, Color = ann.Color, AuthorId = pathologist.Id, AuthorName = pathologist.Caption };
+                SlideViewerService.Measure(x, ann.Points, img);
+                _db.PathSlideAnnotations.Add(x);
+            }
+        await _db.SaveChangesAsync();
+        return true;
     }
 
     private sealed record Ann(string Kind, List<double[]> Points, string? Label, string Color);

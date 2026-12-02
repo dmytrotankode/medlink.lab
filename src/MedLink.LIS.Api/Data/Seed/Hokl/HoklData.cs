@@ -151,7 +151,11 @@ public static class HoklData
         new("senior-nurse", "Руденко", "Галина", "Степанівна", "SENIOR_NURSE", "Старша медична сестра", LabKdl),
         new("economist", "Дмитренко", "Людмила", "Анатоліївна", "FINANCIER", "Економіст", LabKdl),
         new("epidemiologist", "Лисенко", "Олег", "Вікторович", "QUALITY_MANAGER", "Лікар-епідеміолог, менеджер якості", LabKdl),
-        new("courier", "Мартинюк", "Василь", "Іванович", "COURIER", "Водій-кур'єр", Reception)
+        new("courier", "Мартинюк", "Василь", "Іванович", "COURIER", "Водій-кур'єр", Reception),
+        new("path-registrar", "Гуменюк", "Ірина", "Василівна", "PATHOLOGY_REGISTRAR", "Медичний реєстратор патологоанатомічного відділення", LabPath),
+        new("pathologist", "Яременко", "Віталій", "Олександрович", "PATHOLOGIST", "Лікар-патологоанатом", LabPath),
+        new("pathologist2", "Соловйова", "Ганна", "Ігорівна", "PATHOLOGIST", "Лікар-патологоанатом (цитологія)", LabPath),
+        new("histotech", "Кучер", "Лілія", "Миколаївна", "HISTOTECHNICIAN", "Лаборант-гістолог", LabPath)
     };
 
     /// <summary>Лоти реагентів: очікувана вартість закупівель з відкритих тендерів (сума / кількість упаковок = ціна упаковки).</summary>

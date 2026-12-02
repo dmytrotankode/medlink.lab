@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Data.Seed.Hokl;
+using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,8 +88,9 @@ public class HoklDemoTests
         var counts = status["counts"]!;
         Assert.True(I(counts["departments"]) >= HoklData.Departments.Length);
         Assert.True(I(counts["employees"]) >= HoklData.Staff.Length);
-        Assert.Equal(HoklData.Analyzers.Length, I(counts["analyzers"]));
-        Assert.Equal(HoklData.Districts.Length, I(counts["districts"]));
+        // крім приладів і районних лікарень ХОКЛ у тенанті є загальні записи каталогу (прилади mis_catalog, клініка-платник billing.json)
+        Assert.True(I(counts["analyzers"]) >= HoklData.Analyzers.Length);
+        Assert.True(I(counts["districts"]) >= HoklData.Districts.Length);
         Assert.True(I(counts["orders"]) > 100, "історія замовлень");
         Assert.True(I(counts["citoOrders"]) > 0);
         Assert.True(I(counts["results"]) > I(counts["orders"]));
@@ -107,6 +109,29 @@ public class HoklDemoTests
         var patientNames = await _f.InHoklAsync((_, db) => db.Patients.AsNoTracking().Select(p => p.LastName).Distinct().ToListAsync());
         Assert.True(patientNames.Count > 20);
         Assert.DoesNotContain(patientNames, n => HoklData.Staff.Any(s => s.LastName == n));
+    }
+
+    [Fact]
+    public async Task Pathology_department_has_staff_and_a_case_with_slide_images_and_annotations()
+    {
+        // ролі патоморфології в штаті ХОКЛ (для роликів: реєстратор, патологоанатом, гістолог; економіст і епідеміолог — FINANCIER і QUALITY_MANAGER)
+        foreach (var role in new[] { "PATHOLOGY_REGISTRAR", "PATHOLOGIST", "HISTOTECHNICIAN", "FINANCIER", "QUALITY_MANAGER" })
+            Assert.Contains(HoklData.Staff, s => s.Role == role);
+        var pathDivision = DeterministicGuid.For("hokl:division:" + HoklData.LabPath);
+        var staff = await _f.InHoklAsync((_, db) => db.Employees.AsNoTracking().Include(e => e.LabSettings)
+            .Where(e => e.DepartmentId == pathDivision).Select(e => e.LabSettings!.LabRoles).ToListAsync());
+        Assert.Contains(staff, r => r.Contains("PATHOLOGIST"));
+        Assert.Contains(staff, r => r.Contains("PATHOLOGY_REGISTRAR"));
+        Assert.Contains(staff, r => r.Contains("HISTOTECHNICIAN"));
+
+        var cases = await _f.InHoklAsync((_, db) => db.PathReferrals.AsNoTracking().CountAsync());
+        Assert.True(cases >= 3, "справи патоморфології ХОКЛ");
+        var slide = await _f.InHoklAsync((_, db) => db.PathSlides.AsNoTracking().Where(s => s.WsiImageId != null).OrderBy(s => s.Code).FirstOrDefaultAsync());
+        Assert.NotNull(slide);
+        var pathologist = await _f.HoklAsync("pathologist");
+        Assert.Equal(HttpStatusCode.OK, (await pathologist.GetAsync($"{Base}/pathology/slides/{slide!.Id}/dzi")).StatusCode);
+        var annotations = await _f.InHoklAsync((_, db) => db.PathSlideAnnotations.AsNoTracking().CountAsync(a => a.SlideId == slide.Id));
+        Assert.True(annotations > 0, "анотації патологоанатома на скельці");
     }
 
     [Fact]
@@ -196,7 +221,7 @@ public class HoklDemoTests
         var to = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd");
         var summary = await Json(await economist.GetAsync($"{Base}/analytics/districts?from={from}&to={to}"));
         var items = summary["items"]!.AsArray();
-        Assert.Equal(HoklData.Districts.Length, items.Count);
+        Assert.True(items.Count >= HoklData.Districts.Length);
         Assert.Contains(items, i => i!["name"]!.GetValue<string>().Contains("Чугуївськ") || i!["organizationName"]?.GetValue<string>()?.Contains("Чугуїв") == true);
         var busiest = items.OrderByDescending(i => I(i!["orders"])).First()!;
         Assert.True(I(busiest["orders"]) > 0, "районні замовлення в історії");
