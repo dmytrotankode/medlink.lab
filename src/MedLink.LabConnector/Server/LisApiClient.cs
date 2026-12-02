@@ -178,6 +178,15 @@ public sealed class LisApiClient
         }
     }
 
+    /// <summary>Технічний стан приладу (POST /connector/device-status).</summary>
+    public Task PostDeviceStatusAsync(ConnectorDeviceStatusDto dto, CancellationToken ct)
+        => Track(async () =>
+        {
+            using var resp = await Client.PostAsJsonAsync("connector/device-status", dto, Json, ct);
+            await EnsureSuccess(resp, ct);
+            return true;
+        });
+
     public async Task<bool> PostLogsAsync(ConnectorLogBatchDto batch, CancellationToken ct)
     {
         try

@@ -97,13 +97,18 @@ public sealed class AnalyzerService
         return db;
     }
 
+    /// <summary>«На зв'язку» — лише коли прилад приєднано до коннектора, коннектор надсилає heartbeat і повідомив про з'єднання з приладом.</summary>
+    public static bool IsEffectivelyOnline(LabAnalyzer a, DateTime nowUtc)
+        => a.IsOnline && a.Connector != null && ConnectorService.IsConnectorOnline(a.Connector.Status, a.Connector.LastHeartbeatAt, a.Connector.HeartbeatIntervalSec, nowUtc);
+
     private static object ToDto(LabAnalyzer a, List<LabAnalyzerLockout> lockouts, DateTime? lastMessageAt) => new
     {
         a.Id, a.Code, a.Name, a.AnalyzerTypeId, analyzerTypeCode = a.AnalyzerType?.Code, analyzerTypeName = a.AnalyzerType?.Name, category = a.AnalyzerType?.Category, protocol = a.AnalyzerType?.ExchType,
         orderTemplate = a.AnalyzerType?.OrderTemplate, a.ConnectorId, connectorName = a.Connector?.Name, a.DepartmentId, departmentName = a.Department?.Name,
         a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.BaudRate, a.Parity, a.DataBits, a.StopBits, a.FlowControl, a.FilePath, a.FilePollSec,
         dbPoll = MaskedDbPoll(a.DriverConfigJson), scanner = AnalyzerDriverConfig.Parse(a.DriverConfigJson).Scanner,
-        a.AutoQueryOrders, a.IsActive, a.IsOnline, lastMessageAt, a.LastError, a.CreatedOn,
+        a.AutoQueryOrders, a.IsActive, isOnline = IsEffectivelyOnline(a, DateTime.UtcNow), lastMessageAt, a.LastError, a.CreatedOn,
+        ordersSupported = a.AnalyzerType != null && !string.Equals(a.AnalyzerType.OrderTemplate, "NONE", StringComparison.OrdinalIgnoreCase),
         isLockedOut = lockouts.Count > 0, activeLockouts = lockouts.Select(l => new { l.Id, l.TestCode, l.Reason, l.StartedAt }),
         parameterMap = a.ParameterMap.OrderBy(m => m.AnalyzerCode).Select(m => new { m.Id, m.AnalyzerCode, m.TestCode, m.Factor, m.Offset, m.UnitOverride, m.LinearityLow, m.LinearityHigh, m.AutoDilutionFactor, m.MethodCode })
     };

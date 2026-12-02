@@ -410,6 +410,7 @@ Payload `RESULT_FINAL` / `ADDENDUM.payload`: `caseNo, version, kind, addendumTyp
 | POST | `/connector/results` | `AnalyzerResultsBatchDto` | `{accepted, matched, duplicates, unmatched:[{barcode, analyzerCode, reason}], created:[orderTestId]}` (`duplicates` — пропущено як повторну доставку того самого `rawMessageId`) |
 | POST | `/connector/messages` | `{analyzerId, direction, protocol, rawText, receivedAt, parsedOk, error?}` | 202 |
 | POST | `/connector/logs` | `{entries:[{at, level, message, analyzerId?}]}` | 202 |
+| POST | `/connector/device-status` | `{analyzerId, state: OK\|WARNING\|ERROR, code?, message?, reagentLevels?[{name, percent?, remaining?}], at?}` | `{analyzerId, techState, eventId?}` — технічний стан у паспорті обладнання |
 
 ```jsonc
 // ConnectorConfigDto
@@ -436,6 +437,18 @@ Payload `RESULT_FINAL` / `ADDENDUM.payload`: `caseNo, version, kind, addendumTyp
   "valuesConverted": true,            // коннектор уже застосував factor/offset/unitOverride — сервер не перераховує вдруге
   "results": [{ "barcode": "10260048", "analyzerCode": "16611", "alternateCode": "PH", "value": "7.45", "unit": "10*9/L", "flags": "N", "measuredAt": "…", "referenceText": "4.0^9.0", "qcLotNumber": null }] }
 ```
+
+**Від приладу до ЛІС (FX-anz, 01.12.2026).** Коннектор надсилає `connector/device-status` сам, коли прилад передав стан:
+HL7 `ESU^U01`/`INR^U14` (EQU-3 стан, EQU-5 тривога W/S/C/E, EQU-2 час, ISD-3 `код^текст`, INV — реагенти: назва INV-1, початковий об'єм INV-7, залишок INV-9/INV-8)
+та ASTM-записи виробника `M|n|DEVSTAT|стан|код|текст|час` і `M|n|REAGENT|назва|відсоток|залишок`; недоставлене — через офлайн-буфер (`kind = device-status`).
+Mindray HL7: `MSH-16 = 2` — результат контролю якості, лот — OBR-3. Журнал коннектора (`connector/logs`) надсилається пакетами кожні 15 с:
+сесії приладів (`Analyzer.*`) від рівня Information, решта — від Warning. «На зв'язку» в довіднику аналізаторів (`isOnline`) — лише коли прилад приєднано
+до коннектора, коннектор надсилає heartbeat і повідомив про з'єднання з приладом; монітор знімає ознаку з приладів без коннектора або з мовчазним коннектором.
+Аналізатор має `ordersSupported` (`false`, якщо шаблон замовлення `NONE` — «Завантаження замовлень не підтримується приладом»).
+Нові шаблони замовлень на запит приладу: `BIOSYSTEMS` (BA200/BA400/A15, LIS2-A2), `IFLASH` (YHLO iFlash, штрихкод в O-4), `ERBA` (XL-серія, штрихкод у P-3 та O-3);
+`ACCESS2` → `BECKMAN_ACCESS`, `VITROS5600` → `ASTM_GENERIC`, `MINDRAY3100` → `MINDRAY_HL7`.
+Робочий лист: `resultSource` (`ANALYZER` — результат має первинне повідомлення приладу, `MANUAL` — введений вручну), фільтр `GET /worklist?resultSource=ANALYZER|MANUAL`;
+автоверифікація пише в аудит `AUTO_VERIFIED` з `source` і `rawMessageId`.
 
 Логіка сервера при `POST /connector/results`: знайти пробу за штрихкодом → знайти `LabOrderTest` за `parameterMap.testCode` (fallback: `LabReferenceLayer.analyzerCode` / `LabTestDefinition.code`) за **основним** кодом `analyzerCode`; лише якщо його не знайдено — тим самим ланцюжком за **запасним** `alternateCode` (Mindray: основний — числовий код OBX-3.1 `16611`, запасний — мнемоніка OBX-3.2 `PH`; для Mindray ASTM основний лишився мнемонікою `HGB`, запасний — LOINC `718-7`); кожне зіставлення за запасним кодом записується в журнал обміну аналізатора (`lab_analyzer_message`, `direction = SYS`) → застосувати `factor/offset` (лише якщо `valuesConverted = false`) → повторна доставка з офлайн-буфера (той самий `rawMessageId` уже записаний у результаті цього аналізатора або в `lab_unmatched_results`) пропускається й рахується в `duplicates` → записати результат через той самий конвеєр, що й ручне введення (норми, прапорець, delta, reflex, автоверифікація) → `analyzerFlags` із приладу. Для `isQc=true` — результат іде у `/qc/results` за лотом. Невідомі штрихкоди повертаються в `unmatched` і зберігаються у `lab_unmatched_results` для ручного зв'язування (`GET /results/unmatched`, `POST /results/unmatched/{id}/link {orderTestId}`).
 
@@ -468,6 +481,7 @@ Payload `RESULT_FINAL` / `ADDENDUM.payload`: `caseNo, version, kind, addendumTyp
 - Офлайн-буфер `data/offline_buffer.db` (таблиця `outbox`: `kind, path, payload_json, status pending|failed, next_attempt_at, retry_count, last_error`): пакет результатів записується **до** спроби відправки й видаляється лише після HTTP 2xx (FR-CON-001); фонова служба відправляє FIFO пакетами ≤ 200 з затримкою 1, 2, 4 … 300 с після невдач; 4xx (крім 401/403/408/429) — стан `failed`, не повторюється й показується на сторінці статусу (FR-CON-002). Кожен пакет має `rawMessageId` (GUID) — сервер не дублює результат при повторній доставці. Буфер старої версії оновлюється автоматично (додаються колонки).
 - Один екземпляр на ПК (mutex + файл блокування + порт, FR-CON-007), попередження про застарілу версію з heartbeat (FR-CON-008).
 - Локальна сторінка статусу: `http://localhost:5088/` (стан аналізаторів, останні повідомлення, кнопки «Перечитати конфіг», «Відправити тест») та `GET /status.json`.
+- Емулятор приладу `simulate-device --profile sysmex-xn|mindray-bs|coag-ca600|cobas-e411 (--listen PORT | --connect HOST:PORT) [--mode query|download] [--barcodes …|--barcodes-file F|--lis-feed DATA_DIR --analyzer-id ID] [--run-sec 20] [--qc-min 30] [--status-min 10] [--qc-lots …] [--seed N]` — справжній протокол (ASTM E1381/E1394 з ENQ/ACK/контрольною сумою або HL7/MLLP): запит/прийом замовлень, результати за каналами приладу, контроль якості за лотами, стан і реагенти. Служба для стенду — `tools/deploy/device-emulator` (systemd `medlink-device-emulator@<профіль>`).
 - Інсталятори у `installers/labconnector`: `MedLink_LabConnector_Setup.iss` (Inno Setup, Windows Service, майстер введення сервера та ключа), `install-windows.ps1` (без Inno: розпакувати, зареєструвати службу, прописати ключ), `install-linux.sh` + `.service`, `build-deb.sh`, `Dockerfile`, `publish.sh/.ps1` (self-contained win-x64/linux-x64/linux-arm64).
 
 ## 7. Нумерація та формати

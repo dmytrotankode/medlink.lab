@@ -174,6 +174,9 @@ public static class OrderBuilderFactory
         ["ACLTOP"] = () => new AclTopOrderBuilder(),
         ["HL7_ORM"] = () => new Hl7OrmOrderBuilder(),
         ["HL7_OML"] = () => new Hl7OmlOrderBuilder(),
+        ["BIOSYSTEMS"] = () => new BioSystemsOrderBuilder(),
+        ["IFLASH"] = () => new IflashOrderBuilder(),
+        ["ERBA"] = () => new ErbaOrderBuilder(),
         ["NONE"] = () => new NoneOrderBuilder(),
     };
 

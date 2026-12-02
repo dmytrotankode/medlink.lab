@@ -34,6 +34,7 @@ public static class Program
                 case "uninstall-service": return Commands.UninstallService(cli);
                 case "list-profiles": return Commands.ListProfiles(cli);
                 case "fleet-check": return Commands.FleetCheck(cli);
+                case "simulate-device": return await Emulator.DeviceEmulatorCommand.RunAsync(cli);
                 case "apply-update": return await Update.UpdateService.RunApplyAsync(cli);
                 case "rollback-update": return Update.UpdateCommands.Rollback(cli);
                 case "sign-package": return Update.UpdateCommands.SignPackage(cli);
@@ -91,6 +92,8 @@ public static class Program
         if (OperatingSystem.IsWindows() && Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService())
             builder.Logging.AddEventLog(o => o.SourceName = ConnectorInfo.DisplayName);
         builder.Logging.AddProvider(new RollingFileLoggerProvider(paths.LogsDir, local.LogRetentionDays));
+        var serverLogs = new ServerLogQueue();
+        builder.Logging.AddProvider(new ServerLogProvider(serverLogs));
         builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
         builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Information);
 
@@ -109,6 +112,8 @@ public static class Program
         builder.Services.AddHostedService<BufferRetryService>();
         builder.Services.AddHostedService<HeartbeatService>();
         builder.Services.AddHostedService<PendingOrdersService>();
+        builder.Services.AddSingleton(serverLogs);
+        builder.Services.AddHostedService<ServerLogShipper>();
         builder.Services.Configure<Update.UpdateOptions>(builder.Configuration.GetSection("Update"));
         builder.Services.AddSingleton<Update.ConnectorUpdater>();
         builder.Services.AddHostedService<Update.UpdateService>();

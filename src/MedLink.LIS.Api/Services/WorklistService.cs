@@ -23,6 +23,8 @@ public sealed class WorklistFilter
     public DateTime? To { get; set; }
     public bool? NoEquipment { get; set; }
     public string? Source { get; set; }
+    /// <summary>ANALYZER — результати від приладу, MANUAL — введені вручну.</summary>
+    public string? ResultSource { get; set; }
     public bool? IncludeNotReceived { get; set; }
 }
 
@@ -86,6 +88,10 @@ public sealed class WorklistService
                 ReferralSources.Polyclinic => q.Where(t => t.Order!.ReferralType == ReferralTypes.Internal && t.Order.ReferralContext != ReferralContexts.Inpatient),
                 _ => q.Where(t => t.Order!.ReferralType == ReferralTypes.Self || t.Order.ReferralType == ReferralTypes.Paper)
             };
+        if (!string.IsNullOrWhiteSpace(f.ResultSource))
+            q = f.ResultSource.ToUpperInvariant() == "ANALYZER"
+                ? q.Where(t => t.Result != null && t.Result.RawMessageId != null && t.Result.AnalyzerId != null)
+                : q.Where(t => t.Result != null && (t.Result.RawMessageId == null || t.Result.AnalyzerId == null));
         if (!string.IsNullOrWhiteSpace(f.Flag))
         {
             var flags = f.Flag.ToUpperInvariant().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

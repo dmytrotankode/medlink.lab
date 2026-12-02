@@ -168,6 +168,13 @@ public sealed class MonitoringService
                 conditions.Add(new(MonitoringAlertKinds.BufferOverflow, MonitoringSeverities.Warning, c.Id, c.Name,
                     $"У буфері коннектора «{c.Name}» {c.BufferedCount} невідправлених елементів (поріг {_options.BufferThreshold})", c.BufferedCount));
         }
+        // Прилад «на зв'язку» лише поки його коннектор надсилає heartbeat: без коннектора або з мовчазним коннектором — не на зв'язку
+        var lostLink = gateway.Analyzers.Where(a => !a.IsOnline).Select(a => a.Id).ToHashSet();
+        foreach (var a in await _db.Analyzers.Where(a => a.IsOnline && lostLink.Contains(a.Id)).ToListAsync(ct))
+        {
+            a.IsOnline = false;
+            a.OfflineSince ??= now;
+        }
         var rawOnline = await _db.Analyzers.AsNoTracking().Where(a => a.RecordState != RecordStates.Deleted && a.IsOnline).Select(a => a.Id).ToListAsync(ct);
         foreach (var a in gateway.Analyzers.Where(a => a.IsActive && a.ConnectorId != null && onlineConnectors.Contains(a.ConnectorId) && !rawOnline.Contains(a.Id)))
         {

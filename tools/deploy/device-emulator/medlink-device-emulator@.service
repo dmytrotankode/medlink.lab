@@ -1,0 +1,29 @@
+# Емулятор приладу для стенду ЛІС /lab-v2: справжній протокол (ASTM E1381/E1394 або HL7/MLLP) по TCP.
+# Екземпляр = профіль: sysmex-xn | mindray-bs | coag-ca600 | cobas-e411.
+# Параметри — /etc/medlink/device-emulator-%i.env (EMU_ARGS). Див. tools/deploy/device-emulator/README.md.
+[Unit]
+Description=MedLink LIS — емулятор приладу %i (стенд /lab-v2)
+After=network-online.target medlink-lab-connector-v2.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=medlinklab
+Group=medlinklab
+WorkingDirectory=/srv/medlink-lab-v2/connector
+EnvironmentFile=/etc/medlink/device-emulator-%i.env
+ExecStart=/srv/medlink-lab-v2/connector/MedLink.LabConnector simulate-device --profile %i $EMU_ARGS
+Restart=always
+RestartSec=10
+# мале навантаження: один потік, малий пріоритет, обмеження пам'яті та CPU
+Nice=10
+CPUQuota=10%
+MemoryMax=128M
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=/srv/medlink-lab-v2/connector
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

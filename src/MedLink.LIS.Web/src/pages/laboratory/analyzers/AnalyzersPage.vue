@@ -191,7 +191,8 @@
     <q-dialog v-model="previewOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
         <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><q-icon name="receipt_long" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ $tr('Замовлення для приладу: {0}', [activeAnalyzer && activeAnalyzer.name]) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
-        <q-card-section class="q-gutter-y-sm">
+        <q-card-section v-if="activeAnalyzer && activeAnalyzer.ordersSupported === false" class="text-grey-7" data-testid="previewNotSupported">{{ $tr('Завантаження замовлень не підтримується приладом') }}</q-card-section>
+        <q-card-section v-else class="q-gutter-y-sm">
           <q-input v-model="previewBarcode" outlined dense :label="$tr('Штрихкод проби')" data-testid="previewBarcode" @keyup.enter="loadPreview"><template v-slot:append><q-btn flat dense icon="search" :loading="saving" @click="loadPreview" /></template></q-input>
           <pre v-if="previewText" class="mono bg-grey-2 q-pa-sm rounded-borders" style="white-space: pre-wrap; font-size: 12px; max-height: 50vh; overflow: auto" data-testid="previewText">{{ previewText }}</pre>
           <div v-if="previewError" class="text-negative">{{ previewError }}</div>
@@ -286,7 +287,7 @@ export default {
       if (this.connectionText(a) === 'Підключення не налаштовано') return { label: _tr('Не налаштовано'), color: 'grey-5' };
       const c = a.connectorId ? this.connectors.find(x => x.id === a.connectorId) : null;
       if (c && c.status !== 'ACTIVE') return { label: _tr('Коннектор не підключено'), color: 'orange-7' };
-      return a.isOnline ? { label: _tr('Онлайн'), color: 'positive' } : { label: _tr('Не в мережі'), color: 'grey-6' };
+      return a.isOnline ? { label: _tr('На зв\'язку'), color: 'positive' } : { label: _tr('Не на зв\'язку'), color: 'grey-6' };
     },
     connectorName (id) { const c = this.connectors.find(x => x.id === id); return c ? c.name : '—'; },
     analyzerName (id) { const a = this.analyzers.find(x => x.id === id); return a ? a.name : (id || ''); },

@@ -120,6 +120,10 @@ public static class DtoMapper
         AllowedActions = policy.AllowedActions(LisEntities.Order, o.Status)
     };
 
+    /// <summary>ANALYZER — результат має первинне повідомлення приладу (прийнятий коннектором), MANUAL — введений вручну.</summary>
+    public static string? ResultSourceOf(LabTestResult? r)
+        => r == null ? null : r.RawMessageId != null && r.AnalyzerId != null ? "ANALYZER" : "MANUAL";
+
     public static WorklistRowDto ToWorklistRow(LabOrderTest t, bool isLockedOut, IRolePolicy policy, string? journalNumber = null)
     {
         var decimals = t.Test?.DecimalPlaces ?? 2;
@@ -151,7 +155,7 @@ public static class DtoMapper
             LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name, JournalNumber = journalNumber, ReleasedAt = t.ReleasedAt,
             IsCito = t.Order?.IsUrgentCito ?? false, IsAutoVerified = t.Result?.IsAutoVerified ?? false, IsLockedOut = isLockedOut, IsReflex = t.IsReflex,
             AutoVerifyBlockReason = r?.AutoVerifyBlockReason, CalibrationWarning = r?.CalibrationWarning, EnteredAt = t.Result?.EnteredAt, VerifiedAt = t.Result?.VerifiedAt, AnalysisStartedAt = t.AnalysisStartedAt, AnalysisStartSource = t.AnalysisStartSource, OrderDatetime = t.Order?.OrderDatetime ?? DateTime.UtcNow,
-            RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy, Source = t.Order == null ? null : ReferralSources.Of(t.Order), RequestingDepartment = t.Order?.RequestingDepartmentName,
+            RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy, Source = t.Order == null ? null : ReferralSources.Of(t.Order), ResultSource = ResultSourceOf(r), RequestingDepartment = t.Order?.RequestingDepartmentName,
             Bed = t.Order == null ? null : RoutingService.Bed(t.Order), PackageCode = t.Order?.PackageCode,
             IsCalculated = t.Test?.ResultType == "CALCULATED", Formula = t.Test?.ResultType == "CALCULATED" ? t.Test.Formula : null, RerunCount = t.RerunCount,
             DilutionFactor = r?.DilutionFactor, PlannedDilution = t.DilutionFactor, OutOfLinearity = r?.OutOfLinearity ?? false, ReagentLotNumber = r?.ReagentLotNumber,

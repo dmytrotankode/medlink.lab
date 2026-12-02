@@ -58,6 +58,8 @@ public sealed class AnalyzerInboundMessage
     public string Raw { get; set; } = "";
     /// <summary>Ідентифікатор повідомлення (MSH-10 для HL7), якщо є.</summary>
     public string? MessageControlId { get; set; }
+    /// <summary>Технічний стан приладу з повідомлення (HL7 ESU^U01 / INR^U06, ASTM M-запис DEVSTAT), якщо є.</summary>
+    public ConnectorDeviceStatusDto? DeviceStatus { get; set; }
 
     public static AnalyzerInboundMessage Other(string raw, string? warning = null)
     {
