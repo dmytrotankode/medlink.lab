@@ -374,6 +374,8 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.PatientAppKeyIssue)] = "patient_app.key_issue",
         [nameof(ApplicationOperations.PatientAppKeyRevoke)] = "patient_app.key_revoke",
         [nameof(ApplicationOperations.PatientAppLinkManage)] = "patient_app.link_manage",
+        [nameof(ApplicationOperations.IntegrationsRead)] = "integrations.read",
+        [nameof(ApplicationOperations.IntegrationsManage)] = "integrations.manage",
         [nameof(ApplicationOperations.PathologyRead)] = "pathology.read",
         [nameof(ApplicationOperations.PathologyReferralCreate)] = "pathology.referral_create",
         [nameof(ApplicationOperations.PathologyIntakeAccept)] = "pathology.intake_accept",

@@ -98,6 +98,7 @@ export default [
       lab('mail-cards', 'lab-mail-cards', 'Пошта направлень (РМК)', () => import('pages/laboratory/mis/MailCardsPage.vue')),
       lab('analyzers/messages', 'lab-analyzer-messages', 'Журнал обміну з аналізаторами', () => import('pages/laboratory/analyzers/AnalyzerMessages.vue')),
       lab('import', 'lab-import', 'Імпорт результатів', () => import('pages/laboratory/ImportResults.vue')),
+      lab('admin/integrations', 'lab-integrations', 'Інтеграції', () => import('pages/admin/IntegrationsPage.vue')),
 
       // ----- Адміністрування -----
       lab('admin/settings', 'lab-admin-settings', 'Налаштування лабораторії', () => import('pages/admin/LabSettings.vue')),

@@ -1,0 +1,119 @@
+# HL7 FHIR R4 — приклади запитів до ЛІС MedLink (VS Code REST Client / JetBrains HTTP Client).
+# Ключ видається на екрані «Інтеграції» (API-клієнти); підставте його в @key (не зберігайте ключ у репозиторії).
+@base = http://localhost:5055/fhir/r4
+@key = mlf_ВАШ_КЛЮЧ
+
+### Можливості сервера (без ключа)
+GET {{base}}/metadata
+Accept: application/fhir+json
+
+### Замовлення: transaction Bundle (пацієнт + два дослідження)
+POST {{base}}
+Authorization: Bearer {{key}}
+Content-Type: application/fhir+json
+
+{
+  "resourceType": "Bundle",
+  "type": "transaction",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:5b0f7a52-2a8e-4c1e-9c55-0d3c2f7b1a01",
+      "request": { "method": "POST", "url": "Patient" },
+      "resource": {
+        "resourceType": "Patient",
+        "identifier": [{ "system": "http://e-health.gov.ua/fhir/sid/rnokpp", "value": "3012345678" }],
+        "name": [{ "family": "Петренко", "given": ["Олена"] }],
+        "gender": "female",
+        "birthDate": "1980-03-04"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5b0f7a52-2a8e-4c1e-9c55-0d3c2f7b1a02",
+      "request": { "method": "POST", "url": "ServiceRequest" },
+      "resource": {
+        "resourceType": "ServiceRequest",
+        "status": "active",
+        "intent": "order",
+        "identifier": [{ "system": "http://mis.example/sid/sr", "value": "SR-2026-0001" }],
+        "requisition": { "system": "http://mis.example/sid/referral", "value": "E-0001" },
+        "code": { "coding": [{ "system": "https://medlink.ua/fhir/lis/CodeSystem/lab-test", "code": "GLU" }] },
+        "subject": { "reference": "urn:uuid:5b0f7a52-2a8e-4c1e-9c55-0d3c2f7b1a01" }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5b0f7a52-2a8e-4c1e-9c55-0d3c2f7b1a03",
+      "request": { "method": "POST", "url": "ServiceRequest" },
+      "resource": {
+        "resourceType": "ServiceRequest",
+        "status": "active",
+        "intent": "order",
+        "identifier": [{ "system": "http://mis.example/sid/sr", "value": "SR-2026-0002" }],
+        "requisition": { "system": "http://mis.example/sid/referral", "value": "E-0001" },
+        "code": { "coding": [{ "system": "https://medlink.ua/fhir/lis/CodeSystem/lab-test", "code": "K" }] },
+        "subject": { "reference": "urn:uuid:5b0f7a52-2a8e-4c1e-9c55-0d3c2f7b1a01" }
+      }
+    }
+  ]
+}
+
+### Пошук замовлення за ідентифікатором МІС
+GET {{base}}/ServiceRequest?identifier=http://mis.example/sid/sr|SR-2026-0001
+Authorization: Bearer {{key}}
+
+### Скасування дослідження (status = revoked)
+# Підставте id ServiceRequest з відповіді на Bundle
+PUT {{base}}/ServiceRequest/ID_SERVICE_REQUEST
+Authorization: Bearer {{key}}
+Content-Type: application/fhir+json
+
+{
+  "resourceType": "ServiceRequest",
+  "status": "revoked",
+  "intent": "order",
+  "identifier": [{ "system": "http://mis.example/sid/sr", "value": "SR-2026-0002" }],
+  "code": { "coding": [{ "system": "https://medlink.ua/fhir/lis/CodeSystem/lab-test", "code": "K" }] },
+  "subject": { "reference": "Patient/ID_PATIENT" }
+}
+
+### Пацієнт за РНОКПП
+GET {{base}}/Patient?identifier=http://e-health.gov.ua/fhir/sid/rnokpp|3012345678
+Authorization: Bearer {{key}}
+
+### Бланки, оновлені з дати, разом із результатами
+GET {{base}}/DiagnosticReport?subject=Patient/ID_PATIENT&_lastUpdated=ge2026-12-01&_include=DiagnosticReport:result&_count=20
+Authorization: Bearer {{key}}
+
+### Результати за направленням
+GET {{base}}/Observation?based-on=ServiceRequest/ID_SERVICE_REQUEST
+Authorization: Bearer {{key}}
+
+### PDF бланка
+GET {{base}}/Binary/ID_DIAGNOSTIC_REPORT
+Authorization: Bearer {{key}}
+Accept: application/pdf
+
+### Каталог досліджень
+GET {{base}}/ActivityDefinition?_count=50
+Authorization: Bearer {{key}}
+
+### Підписка rest-hook на готові бланки
+POST {{base}}/Subscription
+Authorization: Bearer {{key}}
+Content-Type: application/fhir+json
+
+{
+  "resourceType": "Subscription",
+  "status": "requested",
+  "reason": "Результати в МІС",
+  "criteria": "DiagnosticReport?status=final,corrected",
+  "channel": {
+    "type": "rest-hook",
+    "endpoint": "https://mis.example/fhir",
+    "payload": "application/fhir+json",
+    "header": ["Authorization: Bearer ТОКЕН_МІС"]
+  }
+}
+
+### Мої підписки
+GET {{base}}/Subscription
+Authorization: Bearer {{key}}
