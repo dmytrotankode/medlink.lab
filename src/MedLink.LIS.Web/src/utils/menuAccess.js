@@ -61,6 +61,9 @@ export const ROUTE_OPERATIONS = {
   'lab-mis-operations': 'MisReferralsRead',
   'lab-mail-cards': 'MailCardsRead', // пошта направлень (РМК), пакет 3.6
   'lab-cito-live': 'OrdersRead', // CITO КДЛ наживо (строк, залишок, прострочені)
+  'lab-mass-casualty': 'OrdersRead', // масове надходження: черга тимчасових карток
+  'lab-districts': 'FinanceReportsRead', // районні лікарні: обсяги, доставка, брак, акт
+  'lab-stand-console': 'StandConsoleManage', // пульт показу (лише якщо ввімкнено на сервері)
   'lab-dispatch': 'DispatchRead', // диспетчерський пост (ТЗ: адміністратор, лікар-лаборант, фельдшер-лаборант, завідувач); налаштування панелей — DispatchConfigure
   'lab-admin-access': 'AccessRulesManage', // права за підрозділами, звітами, довідниками, групами функцій
   'lab-incoming-referrals': 'DistributionRead',

@@ -143,6 +143,9 @@ builder.Services.AddScoped<CriticalAlertService>();
 builder.Services.AddScoped<CriticalAckService>();
 builder.Services.AddScoped<QualityRegistryService>();
 builder.Services.AddScoped<PatientMergeService>();
+builder.Services.AddScoped<MassCasualtyService>();
+builder.Services.AddScoped<DistrictAnalyticsService>();
+builder.Services.AddScoped<MedLink.LIS.Api.Services.StandConsoleService>();
 builder.Services.AddScoped<ResultPipelineService>();
 builder.Services.AddScoped<WorklistService>();
 builder.Services.AddScoped<AccessControlService>(); // права за підрозділами, звітами, довідниками, групами функцій (FR-TND-014)
@@ -255,6 +258,7 @@ MedLink.LIS.Api.Services.Notifications.NotificationsServiceCollectionExtensions.
 MedLink.LIS.Api.Services.Fhir.FhirRegistration.AddFhirIntegrations(builder.Services, builder.Configuration); // HL7 FHIR R4 /fhir/r4 і вебхуки подій
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDemoSeeder>();
 builder.Services.AddScoped<MisCatalogSeeder>();
 builder.Services.AddScoped<BiochemCatalogSeeder>();
 builder.Services.AddScoped<PathologyDemoSeeder>();
@@ -294,6 +298,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 await TenantSeeder.SeedAllAsync(app.Services, app.Configuration, app.Logger);
+await MedLink.LIS.Api.Data.Seed.Hokl.HoklDemoSeeder.RunOnStartupAsync(app.Services, app.Configuration, app.Logger);
 
 var configWarnings = StartupConfigCheck.Evaluate(app.Configuration, app.Environment);
 StartupConfigCheck.LogWarnings(app.Logger, configWarnings);

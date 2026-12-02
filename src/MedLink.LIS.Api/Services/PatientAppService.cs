@@ -183,6 +183,8 @@ public sealed class PatientAppService
     public async Task<string?> LinkedPatientAsync(LabPartnerAccess key, string patientId)
     {
         var resolved = await PatientMergeService.ResolveAsync(_db, patientId);
+        // тимчасова картка масового надходження (до ідентифікації) у застосунку пацієнта недоступна
+        if (await MassCasualtyService.IsTemporaryAsync(_db, resolved)) return null;
         var linked = await _db.PatientAppLinks.AsNoTracking().AnyAsync(l => l.IntegrationId == key.SubjectId && l.RevokedAt == null && (l.PatientId == resolved || l.PatientId == patientId));
         return linked ? resolved : null;
     }

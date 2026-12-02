@@ -495,6 +495,18 @@ const labApi = {
   citoSlaRules: () => data(http.get('/cito/sla-rules')),
   citoSlaRulesSave: items => data(http.put('/cito/sla-rules', items)),
   citoSlaBreaches: params => data(http.get('/cito/sla-breaches', { params: clean(params) })),
+  massCasualtyRegister: body => data(http.post('/mass-casualty/register', body)),
+  massCasualtyQueue: includeClosed => data(http.get('/mass-casualty/queue', { params: clean({ includeClosed }) })),
+  massCasualtyLabels: (orderIds, size) => http.get('/mass-casualty/labels.pdf', { params: clean({ orderIds: orderIds.join(','), size }), responseType: 'blob' }).then(r => r.data),
+  massCasualtyIdentify: (id, body) => data(http.post(`/mass-casualty/patients/${id}/identify`, body)),
+  massCasualtyPanel: () => data(http.get('/mass-casualty/panel')),
+  massCasualtySavePanel: body => data(http.put('/mass-casualty/panel', body)),
+  districtSummary: params => data(http.get('/analytics/districts', { params: clean(params) })),
+  districtAct: (payerId, params) => data(http.get(`/analytics/districts/${payerId}/act`, { params: clean(params) })),
+  districtActFile: (payerId, params, format) => http.get(`/analytics/districts/${payerId}/act`, { params: clean({ ...params, format }), responseType: 'blob' }).then(r => r.data),
+  standConsoleStatus: () => data(http.get('/stand-console/status')),
+  standConsoleReset: () => data(http.post('/stand-console/reset')),
+  standConsoleEvent: (kind, body) => data(http.post(`/stand-console/events/${kind}`, body || {})),
   volume: params => data(http.get('/analytics/volume', { params: clean(params) })),
   exportXlsxUrl: (report, params = {}) => {
     const q = new URLSearchParams(clean({ report, ...params })).toString();
