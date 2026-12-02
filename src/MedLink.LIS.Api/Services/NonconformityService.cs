@@ -110,8 +110,10 @@ public sealed partial class NonconformityService
         }
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().ToLower();
-            q = q.Where(n => n.Number.ToLower().Contains(s) || n.Description.ToLower().Contains(s)
+            // lower() у PostgreSQL з локаллю C не змінює кирилицю — шукаємо і за введеним текстом без зміни регістру
+            var raw = search.Trim();
+            var s = raw.ToLower();
+            q = q.Where(n => n.Number.ToLower().Contains(s) || n.Description.ToLower().Contains(s) || n.Description.Contains(raw)
                 || (n.SampleBarcode != null && n.SampleBarcode.ToLower().Contains(s))
                 || (n.RootCause != null && n.RootCause.ToLower().Contains(s))
                 || (n.CorrectiveAction != null && n.CorrectiveAction.ToLower().Contains(s)));
