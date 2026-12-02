@@ -134,8 +134,11 @@ public abstract class HttpChannelProviderBase : INotifyChannelProvider
     protected static string GatewayLabel => ApiText.Text("Notify.Send.Gateway");
     public static string DefaultSender => ApiText.Text("Notify.Send.DefaultSender");
     protected static string Failed(string provider, int code) => ApiText.Format("Notify.Send.ProviderError", provider, code);
-    protected static string Rejected(string provider, string? status, int? code) =>
-        NotifyText.Short(ApiText.Format("Notify.Send.ProviderRejected", provider, status ?? ApiText.Text("Notify.Send.ErrorWord"), code));
+    protected static string Rejected(string provider, string? status, int? code)
+    {
+        var reason = status ?? ApiText.Text("Notify.Send.ErrorWord");
+        return NotifyText.Short(ApiText.Format("Notify.Send.ProviderRejected", provider, reason, code));
+    }
 
     protected static string? Str(JsonElement? e, string name) =>
         e is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : null;
