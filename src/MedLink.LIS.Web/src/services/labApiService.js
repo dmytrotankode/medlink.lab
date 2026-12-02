@@ -57,6 +57,13 @@ const labApi = {
   deleteSection: id => data(http.delete(`/sections/${id}`)),
   sectionJournal: (id, date) => data(http.get(`/sections/${id}/journal`, { params: clean({ date }) })),
   sectionRenumberPreview: (id, body) => data(http.post(`/sections/${id}/journal/renumber-preview`, body || {})),
+  registrationJournals: params => data(http.get('/registration-journals', { params: clean(params) })),
+  createRegistrationJournal: body => data(http.post('/registration-journals', body)),
+  updateRegistrationJournal: (id, body) => data(http.put(`/registration-journals/${id}`, body)),
+  registrationEntries: params => data(http.get('/registration-journal-entries', { params: clean(params) })),
+  correctRegistrationEntry: (id, body) => data(http.post(`/registration-journal-entries/${id}/corrections`, body)),
+  registrationJournalPrintUrl: (id, params) => absoluteUrl(`/registration-journals/${id}/print?${new URLSearchParams(clean(params) || {}).toString()}`),
+  orderRegistrations: orderId => data(http.get(`/orders/${orderId}/registrations`)),
   orderJournalEntries: orderId => data(http.get(`/orders/${orderId}/journal-entries`)),
 
   // ---------- Обробка зразка / аліквоти (PO-3) ----------

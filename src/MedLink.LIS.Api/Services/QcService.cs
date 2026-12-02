@@ -220,6 +220,7 @@ public sealed class QcService
             result.LockoutId = lockout.Id;
         }
         _db.QcResults.Add(result);
+        _db.EnqueueRegistration(RegistrationJournalEngine.QcSource, result.Id, _current);
         _audit.Log("CREATE", "lab_qc_result", result.Id, null, new { result.TestCode, result.MeasuredValue, result.ZScore, result.ViolatedRules, result.LockoutEnforced });
         await _db.SaveChangesAsync();
         if (result.LockoutEnforced)

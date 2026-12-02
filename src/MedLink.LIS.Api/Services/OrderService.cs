@@ -282,6 +282,7 @@ public sealed class OrderService
         if (req.Backdated != null) await ApplyBackdatedAsync(order, req.Backdated);
         await ApplySimplifiedProcessAsync(order);
         OrderConsentService.AddFromRequest(_db, _policy, _audit, _current, order, req.Consents);
+        _db.EnqueueRegistration(RegistrationJournalEngine.OrderSource, order.Id, _current); // реєстраційні журнали: номер у тій самій транзакції збереження
         _audit.Log("CREATE", "lab_order", order.Id, null, new { order.OrderNumber, order.PatientId, tests = order.Tests.Select(t => t.TestCode), samples = order.Samples.Select(s => s.Barcode) });
         return order;
     }

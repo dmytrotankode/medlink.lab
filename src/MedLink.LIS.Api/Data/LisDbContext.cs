@@ -356,6 +356,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         base.OnModelCreating(mb);
         ConfigurePlatform(mb); // пакет 3.10 «Платформа» (LisDbContext.Platform.cs)
         ModelRouteResources(mb); // пакет 3.8: ресурсна модель і технологічні карти
+        ModelRegJournals(mb); // реєстраційні журнали (R4)
         ModelEpiSignals(mb); // епідмоніторинг: правила й сигнали кластерів
         ApplyEhealthCatalog(mb);
         ApplyMisOrganizations(mb);
@@ -994,6 +995,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        if (PendingRegistrations.Count > 0 && !_registering) return await SaveWithRegistrationAsync(cancellationToken);
         Services.MisDictionaryEvents.Collect(this);
         StampOrganization();
         StampTenant();

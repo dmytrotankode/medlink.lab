@@ -2098,3 +2098,22 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 **Таблиці (міграція `0049_fx_bi_epi_signals`):** `lab_epi_signal_rule` (phenotype unique у межах організації, min_isolates, window_days, is_active), `lab_epi_signal` (phenotype, organism_code, organism_name, ward, window_start, window_end, isolate_count, min_isolates, window_days, isolate_ids, status, detected_at, reviewed_at/by_id, closed_at/by_id, note, notified_count); RLS за `tenant_id`.
 
 **Демо-історія** (`Lab:DemoExtended=true`, маркер `demo.analytics`): 90 діб замовлень відділень і районних лікарень, ВКЯ й калібрування, ~600 ізолятів з антибіотикограмами (кластери CRE у ВАІТ і MRSA у хірургії), норми витрат на 30 показників і списання з перевитратою 3–8 %.
+
+## 14. Реєстраційні журнали лабораторії (потік R4, 02.12.2026; міграція `0060_r4_registration_journals`)
+
+Журнал — сутність `lab_reg_journal` (RLS `tenant_isolation`): `code` (унікальний у межах організації), `name`, `kind` (`REFERRALS` — реєстрація направлень і проб; `SECTION_RESULTS` — журнал підрозділу з результатами; `QC` — журнал контролю якості), `labSectionId` (порожньо — усі підрозділи), `numberMask` (`{yyyy} {yy} {MM} {dd} {seq} {seqN}`; має містити `{seq…}`), `resetPeriod` (`YEAR` — щороку з 1, `NEVER` — наскрізна), `formBasis`, `isActive`. Окрема послідовність у `tn_sequence` (ключ `reg_journal:{id}`, ключ періоду `yyyy` або `ALL`): атомарний `INSERT … ON CONFLICT DO UPDATE … RETURNING`, номер видається в тій самій транзакції, що й збереження джерела (замовлення, верифікації, результату ВКЯ), тому без дублів при паралельній роботі й без пропусків при відкаті.
+
+Записи — `lab_reg_entry`: `sequenceValue`, `periodKey`, `regNumber`, `registeredAt`, `sourceKind` (`ORDER | RESULT | QC | CORRECTION`), `sourceRef` (захист від повторної реєстрації), `orderId`, `orderNumber`, `patientName` (анонімне замовлення — код), `origin`, `barcodes`, `testsText`, `resultsText` (конфіденційні — «конфіденційно»), `executorName`, `note`, `correctsEntryId`, `correctionReason`. Записи не видаляються і не змінюються; виправлення — новий запис із власним номером, посиланням на виправлений і причиною.
+
+Автоматична реєстрація: створення замовлення (усі шляхи `BuildOrderAsync`) → журнали `REFERRALS` (для журналу підрозділу — лише якщо є тести цього підрозділу); верифікація/автоверифікація результату → `SECTION_RESULTS` підрозділу тесту; результат ВКЯ → `QC`.
+
+| Метод | Шлях | Права | Тіло / відповідь |
+|---|---|---|---|
+| GET | `/registration-journals?kind&sectionId&isActive` | — | журнали з `entriesCount`, `sampleNumber` |
+| POST / PUT | `/registration-journals`, `/registration-journals/{id}` | `SectionUpdate` | `{code, name, kind, labSectionId?, numberMask, resetPeriod, formBasis?, isActive}`; 409 — дубль коду; вид журналу із записами змінити не можна |
+| GET | `/registration-journal-entries?journalId&kind&sectionId&from&to&search&page&pageSize` | — | `PagedResult` записів з `isCorrected`, `correctsNumber` |
+| POST | `/registration-journal-entries/{id}/corrections` | `JournalEntryStatusChange` | `{reason (обов'язково), patientName?, testsText?, resultsText?, note?}` → 201, новий запис; аудит `JOURNAL_CORRECT` |
+| GET | `/registration-journals/{id}/print?from&to` | — | PDF A4 альбомна: шапка (назва, підрозділ, форма, період), графи з нумерацією, виправлення в примітці, місця підписів, «Сторінка X з Y»; аудит `JOURNAL_PRINT` |
+| GET | `/registration-journals/{id}/print?date&shiftFromHour&shiftToHour` | — | аркуш за день або зміну для вклеювання (зміна через північ: `shiftFromHour=20&shiftToHour=8`) |
+| GET | `/orders/{id}/registrations` | — | `[{id, journalId, journalName, regNumber, registeredAt}]` — реєстраційні номери замовлення |
+

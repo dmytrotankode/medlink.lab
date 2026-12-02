@@ -103,6 +103,7 @@ export default {
             { name: 'phlebotomy', label: _tr('Пункт забору'), icon: 'fas fa-syringe', to: { name: 'lab-phlebotomy' } },
             { name: 'queue', label: _tr('Електронна черга'), icon: 'fas fa-people-arrows', to: { name: 'lab-queue' } },
             { name: 'journal', label: _tr('Журнал відділення'), icon: 'fas fa-book', to: { name: 'lab-section-journal' } },
+            { name: 'registration-journals', label: _tr('Реєстраційні журнали'), icon: 'fas fa-book-open', to: { name: 'lab-registration-journals' } },
             { name: 'logistics', label: _tr('Логістика'), icon: 'fas fa-truck', to: { name: 'lab-logistics' } },
             { name: 'courier-routes', label: _tr('Маршрути кур\'єра'), icon: 'fas fa-route', to: { name: 'lab-courier-routes' } },
             { name: 'courier-scan', label: _tr('Кур\'єр: сканування'), icon: 'fas fa-qrcode', to: { name: 'lab-courier-scan' } },
