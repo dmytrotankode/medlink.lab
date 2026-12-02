@@ -477,7 +477,10 @@ public static class PermissionCatalog
         [nameof(ApplicationOperations.AnalyticsEconomicsView)] = "lab.analytics_economics_view",
         [nameof(ApplicationOperations.MicrobiologyAntibiogramView)] = "lab.micro_antibiogram_view",
         [nameof(ApplicationOperations.EpiSignalsView)] = "lab.epi_signals_view",
-        [nameof(ApplicationOperations.EpiSignalsManage)] = "lab.epi_signals_manage"
+        [nameof(ApplicationOperations.EpiSignalsManage)] = "lab.epi_signals_manage",
+        [nameof(ApplicationOperations.MassCasualtyRegister)] = "lab.mass_casualty_register",
+        [nameof(ApplicationOperations.MassCasualtyPanelEdit)] = "lab.mass_casualty_panel_edit",
+        [nameof(ApplicationOperations.StandConsoleManage)] = "lab.stand_console_manage"
     };
 
     public static IEnumerable<IdPermissionSeed> Permissions() =>
