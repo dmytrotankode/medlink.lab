@@ -73,6 +73,9 @@ public class LisApiFactory : WebApplicationFactory<Program>
 
     private void EnsureServer() => _ = Server;
 
+    /// <summary>Файлове сховище цифрових скелець тестового сервера (тимчасовий каталог, прибирається під час Dispose).</summary>
+    public string WsiDir { get; } = Path.Combine(Path.GetTempPath(), "medlink-lis-tests", "wsi-" + Guid.NewGuid().ToString("N")[..12]);
+
     protected virtual IEnumerable<KeyValuePair<string, string?>> ExtraSettings => Array.Empty<KeyValuePair<string, string?>>();
 
     public static string IdentityFor(string employeeId) => employeeId == DemoDataSeeder.Admin ? AdminIdentityUserId : "test-user-" + employeeId;
@@ -89,6 +92,8 @@ public class LisApiFactory : WebApplicationFactory<Program>
             ["Lab:PlatformWorker"] = "false",
             ["Lab:License:Tracking"] = "false",
             ["Lab:PublicBaseUrl"] = "http://localhost:5055",
+            ["Lab:Wsi:StorageDir"] = WsiDir,
+            ["Lab:Wsi:WaitSeconds"] = "900",
             ["Logging:LogLevel:Default"] = "Warning"
         }).AddInMemoryCollection(ExtraSettings));
         builder.ConfigureTestServices(services =>
@@ -230,6 +235,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         TestDatabase.Drop(_connectionString);
+        try { if (Directory.Exists(WsiDir)) Directory.Delete(WsiDir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }
 

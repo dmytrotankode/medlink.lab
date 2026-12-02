@@ -197,6 +197,7 @@
                   <div v-for="s in b.slides" :key="s.id" class="row items-center no-wrap q-mb-xs">
                     <q-badge :color="s.status === 'IHC_IN_WORK' ? 'purple-5' : s.status === 'READY' ? 'positive' : 'grey-6'" :label="s.code" class="q-mr-xs" />
                     <span class="text-caption">{{ s.stainMethod }}<span v-if="s.status === 'IHC_IN_WORK'"> {{ $tr('· ІГХ в роботі') }}</span><span v-if="s.orderedFrom && s.orderedFrom !== 'LAB'"> {{ $tr('· з {0}', [orderedFromLabel(s.orderedFrom)]) }}</span></span>
+                    <q-btn v-if="s.wsiImageId" flat dense round size="sm" color="primary" icon="biotech" class="q-ml-xs" :to="{ name: 'lab-path-slide-viewer', params: { id: s.id } }" :data-testid="`slideView-${s.code}`"><q-tooltip>{{ $tr('Переглядач скелець') }}</q-tooltip></q-btn>
                     <q-btn v-if="s.status === 'IHC_IN_WORK'" flat dense no-caps size="sm" color="positive" icon="done" :label="$tr('Готове')" class="q-ml-sm" :disable="!canReady" :data-testid="`ready-${s.code}`" @click="slideReady(s)"><q-tooltip>{{ canReady ? $tr('Скельце забарвлено, результат готовий') : noRight($tr('Патоморфологія: Скельце ІГХ готове')) }}</q-tooltip></q-btn>
                     <span v-if="s.status === 'DISPOSED'" class="text-caption text-negative q-ml-xs">{{ $tr('· утилізовано: {0}', [s.disposeReason]) }}</span>
                     <q-icon v-else-if="s.coveredAt" name="layers" size="xs" color="teal-7" class="q-ml-xs"><q-tooltip>{{ $tr('Покрито покривним склом {0}', [_f('datetime')(s.coveredAt)]) }}</q-tooltip></q-icon>

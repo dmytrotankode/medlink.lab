@@ -666,6 +666,22 @@ const labApi = {
   },
   pathWsiImageUrl: slideId => absoluteUrl(`/pathology/slides/${slideId}/wsi/image`),
   pathWsiImageDelete: slideId => data(http.delete(`/pathology/slides/${slideId}/wsi/image`)),
+  // Переглядач скелець: дескриптор піраміди тайлів, метадані, анотації, знімки поля зору
+  pathSlideViewer: slideId => data(http.get(`/pathology/slides/${encodeURIComponent(slideId)}/dzi`)),
+  pathSlideTileUrl: (slideId, level, x, y, v) => absoluteUrl(`/pathology/slides/${encodeURIComponent(slideId)}/tiles/${level}/${x}_${y}.jpg${v ? `?v=${v}` : ''}`),
+  pathSlideMeta: (slideId, body) => data(http.put(`/pathology/slides/${encodeURIComponent(slideId)}/wsi/meta`, body)),
+  pathSlideAnnotations: slideId => data(http.get(`/pathology/slides/${encodeURIComponent(slideId)}/annotations`)),
+  pathSlideAnnotationAdd: (slideId, body) => data(http.post(`/pathology/slides/${encodeURIComponent(slideId)}/annotations`, body)),
+  pathSlideAnnotationUpdate: (id, body) => data(http.put(`/pathology/slide-annotations/${id}`, body)),
+  pathSlideAnnotationDelete: id => data(http.delete(`/pathology/slide-annotations/${id}`)),
+  pathSlideSnapshots: slideId => data(http.get(`/pathology/slides/${encodeURIComponent(slideId)}/snapshots`)),
+  pathSlideSnapshotAdd: (slideId, blob, name) => {
+    const form = new FormData();
+    form.append('file', blob, name);
+    return data(http.post(`/pathology/slides/${encodeURIComponent(slideId)}/snapshots`, form, { headers: { 'Content-Type': 'multipart/form-data' } }));
+  },
+  pathSnapshotUrl: id => absoluteUrl(`/pathology/snapshots/${id}`),
+  pathSnapshotDelete: id => data(http.delete(`/pathology/snapshots/${id}`)),
   getClients: () => data(http.get('/clients')),
   workSummary: params => data(http.get('/work/summary', { params: clean(params) })),
   workByAnalyzer: (id, params) => data(http.get(`/work/by-analyzer/${id}`, { params: clean(params) })),

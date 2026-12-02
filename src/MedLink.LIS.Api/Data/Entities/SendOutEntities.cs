@@ -145,6 +145,8 @@ public class LabOrderAttachment : TenantEntity
     [MaxLength(64)] public string OrderId { get; set; } = "";
     [MaxLength(64)] public string? SendOutId { get; set; }
     [MaxLength(64)] public string? PerformerId { get; set; }
+    /// <summary>Скельце патоморфології, до якого належить файл (зображення скельця, знімок поля зору).</summary>
+    [MaxLength(64)] public string? SlideId { get; set; }
     /// <summary>EXTERNAL_REPORT | SCAN | OTHER</summary>
     [MaxLength(32)] public string Kind { get; set; } = "EXTERNAL_REPORT";
     [MaxLength(256)] public string FileName { get; set; } = "";

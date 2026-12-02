@@ -17,6 +17,16 @@
     <None Include="CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Піраміда тайлів цифрових скелець: обгортка графічного рушія (MIT) і його нативні збірки (LGPL-3.0-or-later, динамічне підключення)
+       лише для потрібних платформ: сервер Linux x64 (glibc і musl/Alpine у Docker) та Windows x64 для розробки. -->
+  <ItemGroup>
+    <PackageReference Include="NetVips" Version="3.2.0" />
+    <PackageReference Include="NetVips.Native.linux-x64" Version="8.18.8" />
+    <PackageReference Include="NetVips.Native.linux-musl-x64" Version="8.18.8" />
+    <PackageReference Include="NetVips.Native.win-x64" Version="8.18.8" />
+    <None Include="DemoAssets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.10" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.10" />
