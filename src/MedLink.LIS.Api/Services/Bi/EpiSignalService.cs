@@ -77,14 +77,23 @@ public sealed class EpiSignalService
         var rules = await ActiveRulesAsync();
         if (rules.Count == 0) return new EpiScanResult(0, 0, 0);
         var from = now.AddDays(-LookbackDays);
-        var isolates = await _db.Isolates.AsNoTracking().Include(i => i.Organism).Include(i => i.Culture).ThenInclude(c => c!.Order)
+        var isolates = await _db.Isolates.AsNoTracking()
             .Where(i => i.ResistancePhenotypes != null && i.ResistancePhenotypes != "" && i.IsClinicallySignificant && i.RecordState != RecordStates.Deleted
                         && i.Culture!.RecordState != RecordStates.Deleted && (i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart) >= from && (i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart) <= now)
-            .ToListAsync();
+            .Select(i => new
+            {
+                i.Id, i.OrganismId, i.ResistancePhenotypes,
+                PatientId = i.Culture!.Order != null ? i.Culture.Order.PatientId : null,
+                OrganismCode = i.Organism != null ? i.Organism.Code : null, Latin = i.Organism != null ? i.Organism.LatinName : null,
+                Requesting = i.Culture.Order != null ? i.Culture.Order.RequestingDepartmentName : null,
+                Ward = i.Culture.Order != null ? i.Culture.Order.Ward : null,
+                DepartmentId = i.Culture.Order != null ? i.Culture.Order.DepartmentId : null,
+                At = i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart
+            }).ToListAsync();
         var divisions = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.Name);
         var obs = isolates.SelectMany(i => (i.ResistancePhenotypes ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(ph => new EpiIsolate(
-            i.Id, i.Culture!.Order?.PatientId ?? i.Id, i.Organism?.Code ?? i.OrganismId.ToString(), i.Organism?.LatinName ?? "—", ph.ToUpperInvariant(),
-            AntibiogramService.WardOf(i.Culture, divisions), i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart))).ToList();
+            i.Id, i.PatientId ?? i.Id, i.OrganismCode ?? i.OrganismId.ToString(), i.Latin ?? "—", ph.ToUpperInvariant(),
+            AntibiogramService.WardOf(i.Requesting, i.Ward, i.DepartmentId, divisions), i.At))).ToList();
         var clusters = EpiClusterDetector.Detect(obs, rules);
         if (clusters.Count == 0) return new EpiScanResult(0, 0, 0);
         var signals = await _db.EpiSignals.ToListAsync();
@@ -165,12 +174,20 @@ public sealed class EpiSignalService
     /// <summary>Нові резистентні ізоляти за тижнями й відділеннями (перший ізолят фенотипу від пацієнта).</summary>
     private async Task<object> TimelineAsync(DateTime from, DateTime to)
     {
-        var isolates = await _db.Isolates.AsNoTracking().Include(i => i.Culture).ThenInclude(c => c!.Order)
+        var isolates = await _db.Isolates.AsNoTracking()
             .Where(i => i.ResistancePhenotypes != null && i.ResistancePhenotypes != "" && i.RecordState != RecordStates.Deleted && (i.Culture!.SpecimenTakenAt ?? i.Culture.IncubationStart) >= from && (i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart) <= to)
-            .ToListAsync();
+            .Select(i => new
+            {
+                i.Id, i.ResistancePhenotypes,
+                PatientId = i.Culture!.Order != null ? i.Culture.Order.PatientId : null,
+                Requesting = i.Culture.Order != null ? i.Culture.Order.RequestingDepartmentName : null,
+                Ward = i.Culture.Order != null ? i.Culture.Order.Ward : null,
+                DepartmentId = i.Culture.Order != null ? i.Culture.Order.DepartmentId : null,
+                At = i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart
+            }).ToListAsync();
         var divisions = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.Name);
         var rows = isolates.SelectMany(i => (i.ResistancePhenotypes ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(ph => (Patient: i.Culture!.Order?.PatientId ?? i.Id, Phenotype: ph.ToUpperInvariant(), Ward: AntibiogramService.WardOf(i.Culture, divisions), At: i.Culture.SpecimenTakenAt ?? i.Culture.IncubationStart)))
+            .Select(ph => (Patient: i.PatientId ?? i.Id, Phenotype: ph.ToUpperInvariant(), Ward: AntibiogramService.WardOf(i.Requesting, i.Ward, i.DepartmentId, divisions), At: i.At)))
             .OrderBy(r => r.At).GroupBy(r => (r.Patient, r.Phenotype)).Select(g => g.First()).ToList();
         var weeks = new List<DateTime>();
         for (var w = from.Date.AddDays(-(((int)from.DayOfWeek + 6) % 7)); w <= to; w = w.AddDays(7)) weeks.Add(w);

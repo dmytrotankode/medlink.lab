@@ -10,6 +10,7 @@
           <tbody>
             <tr><td class="text-grey-7">{{ $t('CriticalAck.Order') }}</td><td class="text-weight-bold">{{ info.orderNumber }}</td></tr>
             <tr><td class="text-grey-7">{{ $t('CriticalAck.Test') }}</td><td>{{ info.testName }}</td></tr>
+            <tr v-if="info.value"><td class="text-grey-7">{{ $t('CriticalAck.Value') }}</td><td class="text-weight-bold text-negative" data-testid="criticalAckValue">{{ info.value }} {{ info.unit || '' }}</td></tr>
             <tr><td class="text-grey-7">{{ $t('CriticalAck.Detected') }}</td><td>{{ (info.resultAt || info.detectedAt) | datetime }}</td></tr>
           </tbody>
         </q-markup-table>

@@ -144,7 +144,7 @@ public sealed class OrderService
         return new
         {
             orderId = order.Id, status = order.Status, roles = _current.LabRoles,
-            allowedActions = _policy.AllowedActions(LisEntities.Order, order.Status),
+            allowedActions = DtoMapper.OrderAllowedActions(order, _policy),
             samples = order.Samples.Select(s => new { s.Id, s.Barcode, s.Status, allowedActions = _policy.AllowedActions(LisEntities.Sample, s.Status) }),
             tests = order.Tests.Select(t => new { t.Id, t.TestCode, t.Status, allowedActions = _policy.AllowedActions(LisEntities.OrderTest, t.Status) }),
             stateMachine = LisStateMachine.Describe(LisEntities.Order)

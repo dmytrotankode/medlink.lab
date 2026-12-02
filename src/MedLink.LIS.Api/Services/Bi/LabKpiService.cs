@@ -1,6 +1,8 @@
 ﻿// Дашборд «Показники лабораторії»: зведення наявних даних ЛІС за період і фільтрами (відділення, замовник, CITO).
 // TAT за етапами й відділеннями, CITO у нормі, навантаження за годинами й аналізаторами, брак і повтори, автоверифікація,
 // критичні значення й час повідомлення, структура замовлень, тенденції ВКЯ. Плитки — з дельтою до попереднього рівного періоду.
+// Обсяг: усі підрахунки — агрегатами в SQL (GroupBy/Count/Min/Max); у пам'ять потрапляють лише проекції замовлень
+// (по рядку на замовлення для медіан TAT) і згруповані лічильники, без сутностей тестів, результатів і пробірок.
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
@@ -25,14 +27,40 @@ public sealed class LabKpiService
 {
     public const string OwnCustomer = "Власні відділення";
     public const string NoDepartment = "Не вказано";
+    public const string ManualEntry = "Ручне введення";
+    private const string PayerClinic = "CLINIC";
     private static readonly string[] Weekdays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
     private readonly LisDbContext _db;
     private readonly AnalyticsService _analytics;
     public LabKpiService(LisDbContext db, AnalyticsService analytics) { _db = db; _analytics = analytics; }
 
-    private sealed record OrderRow(string Id, DateTime OrderedAt, bool Cito, string Department, string Customer, string Source, DateTime? ReleasedAt, TatBreakdown Tat, int Tests);
+    private sealed record OrderRow(string Id, DateTime OrderedAt, bool Cito, string Department, string Customer, string Source, DateTime? ReleasedAt, TatBreakdown Tat, int Tests, int Samples, int RejectedSamples);
 
     private sealed record Period(DateTime From, DateTime To);
+
+    /// <summary>Результати, згруповані за годиною введення (UTC) — для теплової карти й тижневої динаміки автоверифікації.</summary>
+    private sealed record HourBucket(DateTime HourUtc, int Results, int Verified, int Auto);
+
+    private sealed record AnalyzerBucket(string? AnalyzerId, int Results, int Verified, int Auto);
+
+    private sealed record TestBucket(string TestCode, int Results, int Reruns);
+
+    private sealed record RejectedSample(string OrderId, string? RejectReason, bool IsHemolyzed, bool IsClotted, bool IsInsufficientVolume);
+
+    private sealed class Data
+    {
+        public List<OrderRow> Orders { get; init; } = new();
+        public List<AnalyzerBucket> ByAnalyzer { get; init; } = new();
+        public List<HourBucket> ByHour { get; init; } = new();
+        public List<TestBucket> ByTest { get; init; } = new();
+        public List<(string? Reason, int Count)> BlockReasons { get; init; } = new();
+        public List<RejectedSample> Rejected { get; init; } = new();
+        public int Results => ByAnalyzer.Sum(a => a.Results);
+        public int Verified => ByAnalyzer.Sum(a => a.Verified);
+        public int Auto => ByAnalyzer.Sum(a => a.Auto);
+        public int Samples => Orders.Sum(o => o.Samples);
+        public int RejectedSamples => Orders.Sum(o => o.RejectedSamples);
+    }
 
     private static Period Normalize(KpiQuery q)
     {
@@ -43,65 +71,111 @@ public sealed class LabKpiService
         return new Period(from, to);
     }
 
-    private async Task<(List<OrderRow> Orders, List<LabOrderTest> Tests, List<LabOrderSample> Samples)> CollectAsync(Period p, KpiQuery q)
+    private static string CustomerOf(string? referrer, string? payerName, string? payerKind) =>
+        !string.IsNullOrWhiteSpace(referrer) ? referrer!.Trim() : payerKind == PayerClinic && payerName != null ? payerName : OwnCustomer;
+
+    private static string DepartmentOf(string? requesting, string? division) =>
+        !string.IsNullOrWhiteSpace(requesting) ? requesting! : division ?? NoDepartment;
+
+    /// <summary>Замовлення періоду з фільтрами — запит без виконання; фільтр замовника перекладено в SQL.</summary>
+    private IQueryable<LabOrder> OrdersQuery(Period p, KpiQuery q, bool withDimensionFilters = true)
     {
         var query = _db.Orders.AsNoTracking().Where(o => o.LabDepartment == null && o.OrderDatetime >= p.From && o.OrderDatetime <= p.To && o.Status != OrderStatuses.Cancelled);
         if (q.CitoOnly) query = query.Where(o => o.IsUrgentCito);
+        if (!withDimensionFilters) return query;
         if (!string.IsNullOrWhiteSpace(q.Department)) { var d = q.Department.Trim(); query = query.Where(o => o.RequestingDepartmentName == d || (o.RequestingDepartmentName == null && o.Department!.Name == d)); }
-        var raw = await query.Select(o => new
+        if (!string.IsNullOrWhiteSpace(q.Customer))
+        {
+            var c = q.Customer.Trim();
+            if (c == "own" || string.Equals(c, OwnCustomer, StringComparison.OrdinalIgnoreCase))
+                query = query.Where(o => (o.ReferrerOrganizationName == null || o.ReferrerOrganizationName.Trim() == "")
+                                         && !(o.Payer != null && o.Payer.Kind == PayerClinic && o.Payer.Name != null));
+            else
+            {
+                var lc = c.ToLower();
+                query = query.Where(o => (o.ReferrerOrganizationName != null && o.ReferrerOrganizationName.Trim() != ""
+                                          && (o.ReferrerOrganizationName.Trim() == c || o.ReferrerOrganizationName.Trim().ToLower() == lc))
+                                         || ((o.ReferrerOrganizationName == null || o.ReferrerOrganizationName.Trim() == "")
+                                             && o.Payer != null && o.Payer.Kind == PayerClinic && o.Payer.Name != null && (o.Payer.Name == c || o.Payer.Name.ToLower() == lc)));
+            }
+        }
+        return query;
+    }
+
+    private async Task<Data> CollectAsync(Period p, KpiQuery q, bool details)
+    {
+        var orderQ = OrdersQuery(p, q);
+        var ids = orderQ.Select(o => o.Id);
+        var raw = await orderQ.Select(o => new
         {
             o.Id, o.OrderDatetime, o.IsUrgentCito, o.RequestingDepartmentName, DivisionName = o.Department != null ? o.Department.Name : null, o.ReferrerOrganizationName, o.ReferralType, o.ReferralContext,
             PayerName = o.Payer != null ? o.Payer.Name : null, PayerKind = o.Payer != null ? o.Payer.Kind : null, o.ReleasedAt
         }).ToListAsync();
-        var payerClinic = "CLINIC";
-        string CustomerOf(string? referrer, string? payerName, string? payerKind) =>
-            !string.IsNullOrWhiteSpace(referrer) ? referrer!.Trim() : payerKind == payerClinic && payerName != null ? payerName : OwnCustomer;
-        if (!string.IsNullOrWhiteSpace(q.Customer))
+
+        // по рядку на замовлення: кількість тестів, час останнього результату й верифікації
+        var testAgg = (await _db.OrderTests.AsNoTracking().Where(t => ids.Contains(t.OrderId))
+                .Select(t => new { t.OrderId, EnteredAt = t.Result != null ? (DateTime?)t.Result.EnteredAt : null, VerifiedAt = t.Result != null ? t.Result.VerifiedAt : null })
+                .GroupBy(t => t.OrderId)
+                .Select(g => new { OrderId = g.Key, Tests = g.Count(), ResultedAt = g.Max(x => x.EnteredAt), VerifiedAt = g.Max(x => x.VerifiedAt) })
+                .ToListAsync())
+            .ToDictionary(x => x.OrderId);
+        // по рядку на замовлення: перший забір і прийом, кількість пробірок і бракованих
+        var sampleAgg = (await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId))
+                .GroupBy(s => s.OrderId)
+                .Select(g => new { OrderId = g.Key, CollectedAt = g.Min(s => s.CollectedAt), ReceivedAt = g.Min(s => s.ReceivedAt), Samples = g.Count(), Rejected = g.Count(s => s.Status == SampleStatuses.Rejected) })
+                .ToListAsync())
+            .ToDictionary(x => x.OrderId);
+
+        var orders = raw.Select(o =>
         {
-            var c = q.Customer.Trim();
-            raw = raw.Where(o => string.Equals(CustomerOf(o.ReferrerOrganizationName, o.PayerName, o.PayerKind), c == "own" ? OwnCustomer : c, StringComparison.OrdinalIgnoreCase)).ToList();
-        }
-        var ids = raw.Select(o => o.Id).ToHashSet();
-        var tests = new List<LabOrderTest>();
-        var samples = new List<LabOrderSample>();
-        foreach (var chunk in ids.Chunk(2000))
-        {
-            tests.AddRange(await _db.OrderTests.AsNoTracking().Include(t => t.Result).Where(t => chunk.Contains(t.OrderId)).ToListAsync());
-            samples.AddRange(await _db.Samples.AsNoTracking().Where(s => chunk.Contains(s.OrderId)).ToListAsync());
-        }
-        var testsByOrder = tests.ToLookup(t => t.OrderId);
-        var samplesByOrder = samples.ToLookup(s => s.OrderId);
-        var rows = raw.Select(o =>
-        {
-            var ts = testsByOrder[o.Id].ToList();
-            var ss = samplesByOrder[o.Id].ToList();
-            var results = ts.Where(t => t.Result != null).Select(t => t.Result!).ToList();
+            testAgg.TryGetValue(o.Id, out var ta);
+            sampleAgg.TryGetValue(o.Id, out var sa);
             var tat = TatCalculator.Compute(new TatTimestamps
             {
                 OrderedAt = o.OrderDatetime,
-                CollectedAt = ss.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min(),
-                ReceivedAt = ss.Where(s => s.ReceivedAt != null).Select(s => s.ReceivedAt).Min(),
-                ResultedAt = results.Count == 0 ? null : results.Max(r => r.EnteredAt),
-                VerifiedAt = results.Any(r => r.VerifiedAt != null) ? results.Where(r => r.VerifiedAt != null).Max(r => r.VerifiedAt) : null,
+                CollectedAt = sa?.CollectedAt,
+                ReceivedAt = sa?.ReceivedAt,
+                ResultedAt = ta?.ResultedAt,
+                VerifiedAt = ta?.VerifiedAt,
                 ReleasedAt = o.ReleasedAt
             });
             var source = ReferralSources.Of(new LabOrder { ReferralType = o.ReferralType, ReferralContext = o.ReferralContext });
-            var department = !string.IsNullOrWhiteSpace(o.RequestingDepartmentName) ? o.RequestingDepartmentName! : o.DivisionName ?? NoDepartment;
-            return new OrderRow(o.Id, o.OrderDatetime, o.IsUrgentCito, department, CustomerOf(o.ReferrerOrganizationName, o.PayerName, o.PayerKind), source, o.ReleasedAt, tat, ts.Count);
+            return new OrderRow(o.Id, o.OrderDatetime, o.IsUrgentCito, DepartmentOf(o.RequestingDepartmentName, o.DivisionName), CustomerOf(o.ReferrerOrganizationName, o.PayerName, o.PayerKind),
+                source, o.ReleasedAt, tat, ta?.Tests ?? 0, sa?.Samples ?? 0, sa?.Rejected ?? 0);
         }).ToList();
-        return (rows, tests, samples);
+
+        // результати: лише згруповані лічильники
+        var results = _db.OrderTests.AsNoTracking().Where(t => ids.Contains(t.OrderId) && t.Result != null).Select(t => new
+        {
+            t.TestCode, t.RerunCount, t.Result!.EnteredAt, t.Result.AnalyzerId, t.Result.AutoVerifyBlockReason,
+            Verified = t.Result.VerifiedAt != null || t.Result.IsAutoVerified, Auto = t.Result.IsAutoVerified && (t.Result.VerifiedAt != null || t.Result.IsAutoVerified)
+        });
+        var byAnalyzer = (await results.GroupBy(r => r.AnalyzerId)
+                .Select(g => new { AnalyzerId = g.Key, Results = g.Count(), Verified = g.Count(r => r.Verified), Auto = g.Count(r => r.Auto) }).ToListAsync())
+            .Select(x => new AnalyzerBucket(x.AnalyzerId, x.Results, x.Verified, x.Auto)).ToList();
+        if (!details) return new Data { Orders = orders, ByAnalyzer = byAnalyzer };
+
+        var byHour = (await results.GroupBy(r => new { r.EnteredAt.Date, r.EnteredAt.Hour })
+                .Select(g => new { g.Key.Date, g.Key.Hour, Results = g.Count(), Verified = g.Count(r => r.Verified), Auto = g.Count(r => r.Auto) }).ToListAsync())
+            .Select(x => new HourBucket(DateTime.SpecifyKind(x.Date, DateTimeKind.Utc).AddHours(x.Hour), x.Results, x.Verified, x.Auto)).ToList();
+        var byTest = (await results.GroupBy(r => r.TestCode).Select(g => new { TestCode = g.Key, Results = g.Count(), Reruns = g.Sum(r => r.RerunCount) }).ToListAsync())
+            .Select(x => new TestBucket(x.TestCode, x.Results, x.Reruns)).ToList();
+        var blockReasons = (await results.Where(r => r.Verified && !r.Auto).GroupBy(r => r.AutoVerifyBlockReason).Select(g => new { Reason = g.Key, Count = g.Count() }).ToListAsync())
+            .Select(x => (x.Reason, x.Count)).ToList();
+        var rejected = (await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId) && s.Status == SampleStatuses.Rejected)
+                .Select(s => new { s.OrderId, s.RejectReason, s.IsHemolyzed, s.IsClotted, s.IsInsufficientVolume }).ToListAsync())
+            .Select(s => new RejectedSample(s.OrderId, s.RejectReason, s.IsHemolyzed, s.IsClotted, s.IsInsufficientVolume)).ToList();
+        return new Data { Orders = orders, ByAnalyzer = byAnalyzer, ByHour = byHour, ByTest = byTest, BlockReasons = blockReasons, Rejected = rejected };
     }
 
     private sealed record Tiles(double? CitoInNormPct, double? CitoMedianMin, double? AutoVerifiedPct, double? RejectedPct, double? CriticalNotifyMedianMin, int Tests, int Orders);
 
-    private async Task<Tiles> TilesAsync(List<OrderRow> orders, List<LabOrderTest> tests, List<LabOrderSample> samples, Period p)
+    private static Tiles TilesOf(Data d, List<CritRow> crit)
     {
-        var cito = orders.Where(o => o.Cito).Select(o => o.Tat.TotalMinutes).ToList();
-        var verified = tests.Where(t => t.Result != null && (t.Result.VerifiedAt != null || t.Result.IsAutoVerified)).ToList();
-        var crit = await CriticalAsync(p, orders.Select(o => o.Id).ToHashSet());
+        var cito = d.Orders.Where(o => o.Cito).Select(o => o.Tat.TotalMinutes).ToList();
         return new Tiles(KpiMath.InNormPct(cito, AnalyticsService.CitoSlaMinutes), KpiMath.Median(cito.Where(x => x.HasValue).Select(x => x!.Value)),
-            KpiMath.Pct(verified.Count(t => t.Result!.IsAutoVerified), verified.Count), KpiMath.Pct(samples.Count(s => s.Status == SampleStatuses.Rejected), samples.Count),
-            KpiMath.Median(crit.Where(c => c.NotifyMin.HasValue).Select(c => c.NotifyMin!.Value)), tests.Count(t => t.Result != null), orders.Count);
+            KpiMath.Pct(d.Auto, d.Verified), KpiMath.Pct(d.RejectedSamples, d.Samples),
+            KpiMath.Median(crit.Where(c => c.NotifyMin.HasValue).Select(c => c.NotifyMin!.Value)), d.Results, d.Orders.Count);
     }
 
     private sealed record CritRow(string OrderId, string TestCode, DateTime DetectedAt, double? NotifyMin);
@@ -123,11 +197,13 @@ public sealed class LabKpiService
         var span = p.To - p.From;
         var prev = new Period(p.From - span - TimeSpan.FromTicks(1), p.From.AddTicks(-1));
         var zone = LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync());
-        var (orders, tests, samples) = await CollectAsync(p, q);
-        var (pOrders, pTests, pSamples) = await CollectAsync(prev, q);
-        var tiles = await TilesAsync(orders, tests, samples, p);
-        var prevTiles = await TilesAsync(pOrders, pTests, pSamples, prev);
+        var data = await CollectAsync(p, q, true);
+        var pData = await CollectAsync(prev, q, false);
+        var orders = data.Orders;
         var orderById = orders.ToDictionary(o => o.Id);
+        var crit = await CriticalAsync(p, orderById.Keys.ToHashSet());
+        var tiles = TilesOf(data, crit);
+        var prevTiles = TilesOf(pData, await CriticalAsync(prev, pData.Orders.Select(o => o.Id).ToHashSet()));
         var norms = await _analytics.TatNormsAsync();
 
         // TAT за етапами й відділеннями
@@ -153,45 +229,45 @@ public sealed class LabKpiService
         }).ToList();
 
         // навантаження
-        var resulted = tests.Where(t => t.Result != null).ToList();
         var heat = new int[7, 24];
-        foreach (var t in resulted)
+        foreach (var b in data.ByHour)
         {
-            var l = t.Result!.EnteredAt.ToLab(zone);
-            heat[((int)l.DayOfWeek + 6) % 7, l.Hour]++;
+            var l = b.HourUtc.ToLab(zone);
+            heat[((int)l.DayOfWeek + 6) % 7, l.Hour] += b.Results;
         }
         var analyzerNames = await _db.Analyzers.AsNoTracking().Select(a => new { a.Id, a.Name }).ToDictionaryAsync(a => a.Id, a => a.Name);
+        string AnalyzerName(string? id) => id != null && analyzerNames.TryGetValue(id, out var n) ? n : ManualEntry;
+        var analyzers = data.ByAnalyzer.GroupBy(a => AnalyzerName(a.AnalyzerId))
+            .Select(g => new { Name = g.Key, Results = g.Sum(a => a.Results), Verified = g.Sum(a => a.Verified), Auto = g.Sum(a => a.Auto) }).ToList();
         var days = Math.Max(1, (int)Math.Ceiling((p.To - p.From).TotalDays));
-        var byAnalyzer = resulted.GroupBy(t => t.Result!.AnalyzerId != null && analyzerNames.TryGetValue(t.Result.AnalyzerId, out var n) ? n : "Ручне введення")
-            .Select(g => new { analyzer = g.Key, tests = g.Count(), perDay = Math.Round(g.Count() / (double)days, 1) }).OrderByDescending(x => x.tests).ToList();
+        var byAnalyzer = analyzers.Where(a => a.Results > 0)
+            .Select(a => new { analyzer = a.Name, tests = a.Results, perDay = Math.Round(a.Results / (double)days, 1) }).OrderByDescending(x => x.tests).ToList();
 
         // брак і повтори
-        var sampleOrder = samples.ToDictionary(s => s.Id, s => s.OrderId);
         string DeptOf(string orderId) => orderById.TryGetValue(orderId, out var o) ? o.Department : NoDepartment;
-        static string ReasonOf(LabOrderSample s) => !string.IsNullOrWhiteSpace(s.RejectReason) ? s.RejectReason!.Trim() : s.IsHemolyzed ? "Гемоліз" : s.IsClotted ? "Згусток" : s.IsInsufficientVolume ? "Недостатній об'єм" : "Інше";
-        var rejected = samples.Where(s => s.Status == SampleStatuses.Rejected).ToList();
-        var rejectByDept = samples.GroupBy(s => DeptOf(s.OrderId)).Select(g =>
+        static string ReasonOf(RejectedSample s) => !string.IsNullOrWhiteSpace(s.RejectReason) ? s.RejectReason!.Trim() : s.IsHemolyzed ? "Гемоліз" : s.IsClotted ? "Згусток" : s.IsInsufficientVolume ? "Недостатній об'єм" : "Інше";
+        var rejectedByDept = data.Rejected.ToLookup(s => DeptOf(s.OrderId));
+        var rejectByDept = orders.Where(o => o.Samples > 0).GroupBy(o => o.Department).Select(g =>
         {
-            var rej = g.Where(s => s.Status == SampleStatuses.Rejected).ToList();
-            return new { department = g.Key, samples = g.Count(), rejected = rej.Count, pct = KpiMath.Pct(rej.Count, g.Count()), topReason = rej.GroupBy(ReasonOf).OrderByDescending(x => x.Count()).Select(x => x.Key).FirstOrDefault() };
+            var total = g.Sum(o => o.Samples);
+            var rej = g.Sum(o => o.RejectedSamples);
+            return new { department = g.Key, samples = total, rejected = rej, pct = KpiMath.Pct(rej, total), topReason = rejectedByDept[g.Key].GroupBy(ReasonOf).OrderByDescending(x => x.Count()).Select(x => x.Key).FirstOrDefault() };
         }).OrderByDescending(x => x.pct ?? 0).ToList();
-        var reasons = rejected.GroupBy(ReasonOf).Select(g => new { reason = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToList();
-        var withResult = tests.Where(t => t.Result != null).ToList();
-        var reruns = withResult.Sum(t => t.RerunCount);
-        var rerunByTest = withResult.GroupBy(t => t.TestCode).Select(g => new { testCode = g.Key, tests = g.Count(), reruns = g.Sum(t => t.RerunCount), pct = KpiMath.Pct(g.Sum(t => t.RerunCount), g.Count()) })
+        var reasons = data.Rejected.GroupBy(ReasonOf).Select(g => new { reason = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToList();
+        var withResult = data.Results;
+        var reruns = data.ByTest.Sum(t => t.Reruns);
+        var rerunByTest = data.ByTest.Select(t => new { testCode = t.TestCode, tests = t.Results, reruns = t.Reruns, pct = KpiMath.Pct(t.Reruns, t.Results) })
             .Where(x => x.reruns > 0).OrderByDescending(x => x.reruns).Take(10).ToList();
 
         // автоверифікація
-        var verified = withResult.Where(t => t.Result!.VerifiedAt != null || t.Result.IsAutoVerified).ToList();
-        var avTrend = verified.GroupBy(t => WeekStart(t.Result!.EnteredAt.ToLab(zone))).OrderBy(g => g.Key)
-            .Select(g => new { week = g.Key.ToString("yyyy-MM-dd"), verified = g.Count(), auto = g.Count(t => t.Result!.IsAutoVerified), pct = KpiMath.Pct(g.Count(t => t.Result!.IsAutoVerified), g.Count()) }).ToList();
-        var avByAnalyzer = verified.GroupBy(t => t.Result!.AnalyzerId != null && analyzerNames.TryGetValue(t.Result.AnalyzerId, out var n) ? n : "Ручне введення")
-            .Select(g => new { analyzer = g.Key, verified = g.Count(), pct = KpiMath.Pct(g.Count(t => t.Result!.IsAutoVerified), g.Count()) }).OrderByDescending(x => x.verified).ToList();
-        var blockReasons = verified.Where(t => !t.Result!.IsAutoVerified).GroupBy(t => string.IsNullOrWhiteSpace(t.Result!.AutoVerifyBlockReason) ? "Ручна верифікація за правилом показника" : BlockReason(t.Result.AutoVerifyBlockReason!))
-            .Select(g => new { reason = g.Key, count = g.Count() }).OrderByDescending(x => x.count).Take(8).ToList();
+        var avTrend = data.ByHour.Where(b => b.Verified > 0).GroupBy(b => WeekStart(b.HourUtc.ToLab(zone))).OrderBy(g => g.Key)
+            .Select(g => new { week = g.Key.ToString("yyyy-MM-dd"), verified = g.Sum(b => b.Verified), auto = g.Sum(b => b.Auto), pct = KpiMath.Pct(g.Sum(b => b.Auto), g.Sum(b => b.Verified)) }).ToList();
+        var avByAnalyzer = analyzers.Where(a => a.Verified > 0)
+            .Select(a => new { analyzer = a.Name, verified = a.Verified, pct = KpiMath.Pct(a.Auto, a.Verified) }).OrderByDescending(x => x.verified).ToList();
+        var blockReasons = data.BlockReasons.GroupBy(r => string.IsNullOrWhiteSpace(r.Reason) ? "Ручна верифікація за правилом показника" : BlockReason(r.Reason!))
+            .Select(g => new { reason = g.Key, count = g.Sum(r => r.Count) }).OrderByDescending(x => x.count).Take(8).ToList();
 
         // критичні
-        var crit = await CriticalAsync(p, orderById.Keys.ToHashSet());
         var notifyVals = crit.Where(c => c.NotifyMin.HasValue).Select(c => c.NotifyMin!.Value).ToList();
         var buckets = new (string Label, double Max)[] { ("до 5 хв", 5), ("5–15 хв", 15), ("15–30 хв", 30), ("30–60 хв", 60), ("понад 60 хв", double.MaxValue) };
         var histogram = buckets.Select((b, i) => new { bucket = b.Label, count = notifyVals.Count(v => v <= b.Max && (i == 0 || v > buckets[i - 1].Max)) }).ToList();
@@ -218,8 +294,25 @@ public sealed class LabKpiService
             lockoutMedianMin = KpiMath.Median(lockouts.Where(l => l.AnalyzerId == g.Key && l.ResolvedAt != null).Select(l => (l.ResolvedAt!.Value - l.StartedAt).TotalMinutes))
         }).OrderByDescending(x => x.runs).ToList();
 
-        // параметри фільтрів — з усіх замовлень періоду без фільтрів відділення/замовника
-        var (allOrders, _, _) = string.IsNullOrWhiteSpace(q.Department) && string.IsNullOrWhiteSpace(q.Customer) ? (orders, tests, samples) : await CollectAsync(p, new KpiQuery { CitoOnly = q.CitoOnly });
+        // параметри фільтрів — з усіх замовлень періоду без фільтрів відділення/замовника (лише різні значення, у SQL)
+        List<string> departments, customers;
+        if (string.IsNullOrWhiteSpace(q.Department) && string.IsNullOrWhiteSpace(q.Customer))
+        {
+            departments = orders.Select(o => o.Department).Distinct().ToList();
+            customers = orders.Select(o => o.Customer).Distinct().ToList();
+        }
+        else
+        {
+            var dims = await OrdersQuery(p, q, false).Select(o => new
+            {
+                o.RequestingDepartmentName, DivisionName = o.Department != null ? o.Department.Name : null, o.ReferrerOrganizationName,
+                PayerName = o.Payer != null ? o.Payer.Name : null, PayerKind = o.Payer != null ? o.Payer.Kind : null
+            }).Distinct().ToListAsync();
+            departments = dims.Select(o => DepartmentOf(o.RequestingDepartmentName, o.DivisionName)).Distinct().ToList();
+            customers = dims.Select(o => CustomerOf(o.ReferrerOrganizationName, o.PayerName, o.PayerKind)).Distinct().ToList();
+        }
+        var samplesTotal = data.Samples;
+        var rejectedTotal = data.RejectedSamples;
         return new
         {
             from = p.From, to = p.To, previous = new { from = prev.From, to = prev.To },
@@ -235,15 +328,15 @@ public sealed class LabKpiService
             },
             tat = new { stages, byDepartment, citoTrend },
             load = new { weekdays = Weekdays, heatmap = Enumerable.Range(0, 7).Select(d => Enumerable.Range(0, 24).Select(h => heat[d, h]).ToArray()).ToArray(), byAnalyzer },
-            rejections = new { samples = samples.Count, rejected = rejected.Count, pct = KpiMath.Pct(rejected.Count, samples.Count), byDepartment = rejectByDept, reasons, reruns = new { tests = withResult.Count, reruns, pct = KpiMath.Pct(reruns, withResult.Count), byTest = rerunByTest } },
-            autoVerification = new { verified = verified.Count, auto = verified.Count(t => t.Result!.IsAutoVerified), pct = tiles.AutoVerifiedPct, trend = avTrend, byAnalyzer = avByAnalyzer, blockReasons },
+            rejections = new { samples = samplesTotal, rejected = rejectedTotal, pct = KpiMath.Pct(rejectedTotal, samplesTotal), byDepartment = rejectByDept, reasons, reruns = new { tests = withResult, reruns, pct = KpiMath.Pct(reruns, withResult), byTest = rerunByTest } },
+            autoVerification = new { verified = data.Verified, auto = data.Auto, pct = tiles.AutoVerifiedPct, trend = avTrend, byAnalyzer = avByAnalyzer, blockReasons },
             critical = new { count = crit.Count, notified = notifyVals.Count, medianMin = KpiMath.Median(notifyVals), p90Min = KpiMath.P90(notifyVals), within30Pct = KpiMath.Pct(notifyVals.Count(v => v <= 30), crit.Count), histogram, byDepartment = critByDept },
             orders = new { byDepartment = ordersByDept, byCustomer = ordersByCustomer, bySource = ordersBySource },
             qc = new { runs = qc.Count, rejections = qc.Count(r => r.IsRejection), warnings = qc.Count(r => r.IsWarning), rejectionPct = KpiMath.Pct(qc.Count(r => r.IsRejection), qc.Count), lockouts = lockouts.Count, trend = qcTrend, byAnalyzer = qcByAnalyzer },
             filters = new
             {
-                departments = allOrders.Select(o => o.Department).Distinct().OrderBy(x => x).ToList(),
-                customers = allOrders.Select(o => o.Customer).Distinct().OrderBy(x => x == OwnCustomer ? "" : x).ToList()
+                departments = departments.OrderBy(x => x).ToList(),
+                customers = customers.OrderBy(x => x == OwnCustomer ? "" : x).ToList()
             }
         };
     }

@@ -321,6 +321,43 @@ public class FhirApiTests : IClassFixture<FhirApiFactory>, IDisposable
     }
 
     [Fact]
+    public async Task Lis_order_without_fhir_requests_is_visible_as_service_request_for_all_scope_client()
+    {
+        var flow = await ReceivedOrder(_f, new[] { "GLU" });
+        var number = await _f.InTenantAsync(db => db.Orders.Where(o => o.Id == flow.OrderId).Select(o => o.OrderNumber).SingleAsync());
+
+        var (_, allKey) = await NewClientAsync("ALL");
+        var fhir = FhirClient(allKey);
+        var bySubject = await Read<Bundle>(await fhir.GetAsync($"{Fhir}/ServiceRequest?subject=Patient/{flow.PatientId}"));
+        Assert.True(bySubject.Total > 0);
+        var sr = bySubject.Entry.Select(e => e.Resource).OfType<ServiceRequest>().Single(s => s.Id == flow.OrderId);
+        Assert.Contains(sr.Identifier, i => i.System == FhirSystems.OrderNumber && i.Value == number);
+        Assert.Empty(FhirJson.Validate(sr));
+
+        await Read<ServiceRequest>(await fhir.GetAsync($"{Fhir}/ServiceRequest/{flow.OrderId}"));
+        var byNumber = await Read<Bundle>(await fhir.GetAsync($"{Fhir}/ServiceRequest?identifier={Uri.EscapeDataString(FhirSystems.OrderNumber + "|" + number)}"));
+        Assert.Equal(1, byNumber.Total);
+
+        // результати замовлення знаходяться за based-on синтетичного запиту
+        await MisLabKit.EnterVerified(_f, flow, "GLU", 5.1);
+        var obs = await Read<Bundle>(await fhir.GetAsync($"{Fhir}/Observation?based-on=ServiceRequest/{flow.OrderId}"));
+        Assert.Equal(1, obs.Total);
+
+        // пробірки замовлення — за based-on синтетичного запиту; Specimen.request посилається на нього
+        var specimens = await Read<Bundle>(await fhir.GetAsync($"{Fhir}/Specimen?based-on=ServiceRequest/{flow.OrderId}"));
+        Assert.True(specimens.Total > 0);
+        Assert.All(specimens.Entry.Select(e => e.Resource).OfType<Specimen>(), sp => Assert.Contains(sp.Request, r => r.Reference == $"ServiceRequest/{flow.OrderId}"));
+        var noSpecimens = await Read<Bundle>(await fhir.GetAsync($"{Fhir}/Specimen?based-on=ServiceRequest/no-such-request"));
+        Assert.Equal(0, noSpecimens.Total);
+
+        // клієнт з областю OWN чужого замовлення не бачить
+        var (_, ownKey) = await NewClientAsync();
+        var own = await Read<Bundle>(await FhirClient(ownKey).GetAsync($"{Fhir}/ServiceRequest?subject=Patient/{flow.PatientId}"));
+        Assert.Equal(0, own.Total);
+        await Read<OperationOutcome>(await FhirClient(ownKey).GetAsync($"{Fhir}/ServiceRequest/{flow.OrderId}"), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Rest_hook_subscription_is_delivered_to_the_receiver_when_the_report_is_released()
     {
         var (clientId, key) = await NewClientAsync();

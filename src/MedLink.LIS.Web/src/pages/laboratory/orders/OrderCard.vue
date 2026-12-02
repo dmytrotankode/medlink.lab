@@ -110,7 +110,7 @@
       <ehealth-submit-panel v-if="canSeeEhealth && (order.status === 'RELEASED' || (order.ehealthStatus && order.ehealthStatus !== 'NOT_SENT'))" :key="`eh-${order.id}-${order.status}`" :order-id="order.id" />
 
       <!-- Оплата -->
-      <order-billing :order-id="order.id" />
+      <order-billing :order-id="order.id" @changed="refreshOrder" />
       <order-consents-panel :order-id="order.id" />
 
       <!-- Процес + дії -->
@@ -130,7 +130,7 @@
         <q-tab name="samples" icon="science" :label="$tr('Проби ({0})', [samples.length])" data-testid="tab-samples" />
         <q-tab name="tests" icon="biotech" :label="$tr('Показники ({0})', [tests.length])" data-testid="tab-tests" />
         <q-tab name="journal" icon="book" :label="$tr('Журнал ({0})', [journalEntries.length])" data-testid="tab-journal" />
-        <q-tab name="process" icon="history" :label="$tr('Історія ({0})', [audit.length])" data-testid="tab-process" />
+        <q-tab v-if="canReadAudit" name="process" icon="history" :label="$tr('Історія ({0})', [audit.length])" data-testid="tab-process" />
       </q-tabs>
 
       <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
@@ -185,7 +185,7 @@
         <q-tab-panel name="tests" class="q-pa-none">
           <div class="medlink-card">
             <div v-if="canReadResults" class="row items-center q-pa-sm q-gutter-sm">
-              <q-btn dense outline color="green-8" icon="done_all" :label="$tr('Верифікувати всі RESULTED')" :disable="!resultedIds.length" @click="verifyBatch" data-testid="verifyBatch" />
+              <q-btn dense outline color="green-8" icon="done_all" :label="$tr('Верифікувати всі з результатом')" :disable="!resultedIds.length" @click="verifyBatch" data-testid="verifyBatch" />
               <q-btn dense outline color="teal-7" icon="verified" :label="$tr('Автоверифікація')" :disable="!resultedIds.length" @click="autoverify" />
               <q-btn v-if="canEnterResults" dense unelevated color="primary" icon="keyboard" :label="$tr('Ввести результати')" :disable="!firstInlineTest" data-testid="enterAllInline" @click="startInline(firstInlineTest)">
                 <q-tooltip>{{ firstInlineTest ? $tr('Введення по черзі в рядках: Enter — зберегти, Tab — зберегти й перейти до наступного показника') : $tr('Немає показників, що очікують результату') }}</q-tooltip>
@@ -303,7 +303,7 @@
     <confirm-dialog v-model="deleteSampleOpen" :title="$tr('Видалити пробу')" :message="$tr('Пробу {0} буде видалено.', [activeSample && activeSample.barcode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteSample" />
     <confirm-dialog v-model="deleteResultOpen" :title="$tr('Видалити результат')" :message="$tr('Запис результату {0} буде видалено; тест повернеться у статус PENDING.', [activeRow.testCode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteResult" />
     <confirm-dialog v-model="rejectResultOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} буде відхилено.', [activeRow.testCode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doRejectResult" />
-    <confirm-dialog v-model="releaseOpen" :title="$tr('Видати результати')" :message="$tr('Усі тести мають бути VERIFIED/AUTO_VERIFIED. Пацієнт отримає сповіщення, бланк отримає QR верифікації.')" :ok-label="$tr('Видати')" color="positive" icon="verified" @confirm="doRelease">
+    <confirm-dialog v-model="releaseOpen" :title="$tr('Видати результати')" :message="$tr('Усі показники мають бути верифіковані (вручну або автоматично). Пацієнт отримає сповіщення, бланк отримає QR верифікації.')" :ok-label="$tr('Видати')" color="positive" icon="verified" @confirm="doRelease">
       <q-banner v-if="debt > 0" dense rounded class="bg-orange-2 text-deep-orange-10 q-mt-sm" data-testid="releaseDebtWarning">
         <template v-slot:avatar><q-icon name="warning" color="deep-orange-7" /></template>
         {{ $tr('У пацієнта борг {0}. Видача не блокується, але пацієнта слід попередити.', [_f('money')(debt)]) }}
@@ -484,6 +484,8 @@ export default {
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     /** FR-GAP-004: значення конфіденційних тестів і бланк із ними — право ConfidentialResultsRead */
     canReadConfidential () { return allows(this.$store.state.context.rights, 'ConfidentialResultsRead'); },
+    /** Журнал аудиту (вкладка «Історія») — право ReportsRead; без нього запит не виконується */
+    canReadAudit () { return allows(this.$store.state.context.rights, 'ReportsRead'); },
     canIssuePortalLink () { return getOperationAccessLevel(this.$store.state.context.rights, 'PortalLinkIssue') > 0; },
     canSeeEhealth () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
     canReroute () { return getOperationAccessLevel(this.$store.state.context.rights, 'OrderReroute') > 0; },
@@ -498,6 +500,7 @@ export default {
     '$store.state.context.clinic' () { this.loadMisLink(); }
   },
   created () {
+    if (this.tab === 'process' && !this.canReadAudit) this.tab = 'tests';
     this.$store.dispatch('dictionaries/loadMany', ['tube-types', 'biomaterials', 'employees', 'departments', 'tests']);
     this.load().then(() => {
       if (this.$route.query.labels) this.openLabels();
@@ -514,6 +517,10 @@ export default {
       this.loadAudit();
       this.loadJournal();
       this.loadAttachments();
+    },
+    /** Після оплати/знижки/зміни платника — свіжі суми замовлення (банер боргу) без перезавантаження вкладок */
+    async refreshOrder () {
+      try { const res = await this.$api.getOrder(this.id); if (res) this.order = res; } catch (e) { /* банер оновиться при наступному відкритті */ }
     },
     async loadMisLink () {
       this.misLink = null;
@@ -543,7 +550,7 @@ export default {
       }
     },
     async loadAudit () {
-      if (!this.order) return;
+      if (!this.order || !this.canReadAudit) return;
       this.auditLoading = true;
       try {
         const res = await this.$api.audit({ entity: 'lab_order', entityId: this.order.id, pageSize: 200 });
@@ -693,7 +700,15 @@ export default {
       } catch (e) { this.reportError = e.userMessage || _tr('Не вдалося отримати бланк'); } finally { this.reportLoading = false; }
     },
     editResult (t) { this.activeRow = this.rowForTest(t); this.resultOpen = true; },
-    verifyResult (t) { this.activeRow = this.rowForTest(t); this.verifyOpen = true; },
+    async verifyResult (t) {
+      this.activeRow = this.rowForTest(t);
+      // стан блокування ВКЯ аналізатора — з рядка робочого списку (у картці замовлення його немає)
+      try {
+        const row = await this.$api.getResult(t.id);
+        if (row) this.activeRow = { ...this.activeRow, isLockedOut: !!row.isLockedOut };
+      } catch (e) { /* діалог однаково відкриється; про блокування повідомить сервер */ }
+      this.verifyOpen = true;
+    },
     rejectResult (t) { this.activeRow = this.rowForTest(t); this.rejectResultOpen = true; },
     doRejectResult (reason) { this.runAction(() => this.$api.rejectResult(this.activeRow.orderTestId, reason), _tr('Результат відхилено')); },
     rerun (t) { if (this.rerunOpen) return; this.activeRow = this.rowForTest(t); this.rerunOpen = true; },

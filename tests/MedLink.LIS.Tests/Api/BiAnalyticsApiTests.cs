@@ -44,6 +44,23 @@ public class BiAnalyticsApiTests
         Assert.NotNull(o.OrderId);
     }
 
+    [Fact]
+    public async Task Kpi_aggregates_from_sql_are_consistent_between_tiles_heatmap_and_analyzers()
+    {
+        var before = await Json(await Admin.GetAsync($"{Base}/analytics/kpi?{Period}"));
+        var o = await ReceivedOrder(_f, new[] { "GLU" });
+        await Enter(_f, DemoDataSeeder.Technician, o, "GLU", 5.2);
+        var kpi = await Json(await Admin.GetAsync($"{Base}/analytics/kpi?{Period}"));
+
+        var tests = kpi["tiles"]!["tests"]!.GetValue<int>();
+        Assert.True(tests >= before["tiles"]!["tests"]!.GetValue<int>() + 1);
+        Assert.True(kpi["tiles"]!["orders"]!.GetValue<int>() >= before["tiles"]!["orders"]!.GetValue<int>() + 1);
+        var heat = kpi["load"]!["heatmap"]!.AsArray().SelectMany(d => d!.AsArray()).Sum(h => h!.GetValue<int>());
+        Assert.Equal(tests, heat);
+        var perAnalyzer = kpi["load"]!["byAnalyzer"]!.AsArray().Sum(a => a!["tests"]!.GetValue<int>());
+        Assert.Equal(tests, perAnalyzer);
+    }
+
     private async Task<string> MrsaIsolate(Dictionary<string, int> ab, int orgId)
     {
         var o = await ReceivedOrder(_f, new[] { "URINE_CULTURE" });

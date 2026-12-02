@@ -66,10 +66,13 @@ public sealed class CriticalAckService
     private async Task<object> ViewAsync(LabCriticalAlert a, CancellationToken ct)
     {
         var order = await _db.Orders.AsNoTracking().Where(o => o.Id == a.OrderId).Select(o => new { o.OrderNumber }).FirstOrDefaultAsync(ct);
-        var test = await _db.Tests.AsNoTracking().Where(t => t.Code == a.TestCode).Select(t => t.Name).FirstOrDefaultAsync(ct);
+        var test = await _db.Tests.AsNoTracking().Where(t => t.Code == a.TestCode).Select(t => new { t.Name, t.DecimalPlaces, t.Unit }).FirstOrDefaultAsync(ct);
+        var result = await _db.Results.AsNoTracking().Where(r => r.Id == a.ResultId).Select(r => new { r.NumericValue, r.StringValue, r.Unit }).FirstOrDefaultAsync(ct);
         return new
         {
-            a.Id, orderNumber = order?.OrderNumber, a.TestCode, testName = test ?? a.TestCode, a.Flag, a.Status, statusLabel = CriticalAlertStatuses.Label(a.Status),
+            a.Id, orderNumber = order?.OrderNumber, a.TestCode, testName = test?.Name ?? a.TestCode, a.Flag, a.Status, statusLabel = CriticalAlertStatuses.Label(a.Status),
+            // значення критичного результату (сторінка підтвердження лікаря показує його, а не лише час)
+            value = result == null ? null : DtoMapper.FormatValue(result.NumericValue, result.StringValue, test?.DecimalPlaces ?? 2), unit = result?.Unit ?? test?.Unit,
             a.DetectedAt, a.ResultAt, a.DoctorName, a.AcknowledgedAt, a.AckSource, acknowledged = !Waiting(a) && a.AcknowledgedAt != null,
             screen = CriticalAlertEngine.ScreenLink(a.ResultId)
         };

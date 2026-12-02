@@ -48,6 +48,27 @@
   <data name="Errors.Validation.InvalidValue" xml:space="preserve">
     <value>Некоректне значення</value>
   </data>
+  <data name="Errors.Validation.Required" xml:space="preserve">
+    <value>Обов'язкове поле</value>
+  </data>
+  <data name="Errors.Validation.BodyRequired" xml:space="preserve">
+    <value>Не передано дані запиту</value>
+  </data>
+  <data name="Errors.Validation.StringLength" xml:space="preserve">
+    <value>Довжина не більше {1} символів</value>
+  </data>
+  <data name="Errors.Validation.MaxLength" xml:space="preserve">
+    <value>Не більше {1}</value>
+  </data>
+  <data name="Errors.Validation.MinLength" xml:space="preserve">
+    <value>Не менше {1}</value>
+  </data>
+  <data name="Errors.Validation.Range" xml:space="preserve">
+    <value>Значення має бути від {1} до {2}</value>
+  </data>
+  <data name="Errors.Validation.Format" xml:space="preserve">
+    <value>Неправильний формат</value>
+  </data>
   <data name="Errors.Unauthorized.Title" xml:space="preserve">
     <value>Не авторизовано</value>
   </data>

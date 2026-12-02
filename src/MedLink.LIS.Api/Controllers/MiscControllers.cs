@@ -281,6 +281,16 @@ public sealed class PortalController : LisControllerBase
         catch (Exception) { throw ValidationException.Field("cursor", "Некоректний курсор сторінки"); }
     }
 
+    /// <summary>Шапка кабінету пацієнта: ПІБ, дата народження, стать (без контактів, ІПН і адреси).</summary>
+    [HttpGet("portal/{patientId}/profile")]
+    [OperationRight(nameof(ApplicationOperations.OrdersRead))]
+    public async Task<IActionResult> Profile(string patientId)
+    {
+        patientId = await PatientMergeService.ResolveAsync(_db, patientId);
+        var p = DtoMapper.ToDto(await _patients.LoadAsync(patientId));
+        return Ok(new { p.Id, p.LastName, p.FirstName, p.SecondName, p.FullName, p.LastNameLatin, p.FirstNameLatin, p.BirthDate, p.Gender });
+    }
+
     [HttpGet("portal/{patientId}/orders/{id}")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
     public async Task<IActionResult> Order(string patientId, string id)

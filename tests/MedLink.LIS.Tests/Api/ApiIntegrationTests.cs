@@ -399,6 +399,11 @@ public class ApiIntegrationTests
         var token = released["verifyToken"]!.GetValue<string>();
         var verify = await Json(await anon.GetAsync($"/api/v1/lab/verify/{token}"));
         Assert.True(verify["valid"]!.GetValue<bool>());
+        // сторінка перевірки за QR: дата видачі «dd.MM.yyyy HH:mm» за київським часом
+        var page = await (await anon.GetAsync($"/verify/{token}")).Content.ReadAsStringAsync();
+        var releasedAt = released["releasedAt"]!.GetValue<DateTime>().ToUniversalTime();
+        var kyiv = MedLink.LIS.Api.Infrastructure.LabClock.ToLab(releasedAt, MedLink.LIS.Api.Infrastructure.LabClock.Zone("Europe/Kyiv"));
+        Assert.Contains(kyiv.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture), page);
 
         var html = await admin.GetAsync($"/api/v1/lab/orders/{orderId}/report");
         Assert.Equal(HttpStatusCode.OK, html.StatusCode);

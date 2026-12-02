@@ -25,8 +25,8 @@
         <q-banner v-if="row.deltaAlert" dense rounded class="bg-orange-1 text-orange-9 q-mb-sm">
           <q-icon name="trending_up" /> {{ $tr('Delta-check: зміна {0} відносно попереднього {1} ({2})', [_f('pct')(row.deltaPercent), _f('num')(row.previousValue), _f('datetime')(row.previousAt)]) }}
         </q-banner>
-        <q-banner v-if="row.isLockedOut" dense rounded class="bg-purple-1 text-purple-9 q-mb-sm">
-          <q-icon name="lock" /> {{ $tr('Активний Lockout ВКЯ: верифікація можлива лише з явним override та коментарем.') }}
+        <q-banner v-if="lockedOut" dense rounded class="bg-purple-1 text-purple-9 q-mb-sm">
+          <q-icon name="lock" /> {{ $tr('Аналізатор заблоковано за ВКЯ: верифікація можлива лише зі зняттям блокування під вашу відповідальність.') }}
         </q-banner>
         <q-input
           v-model="comment"
@@ -36,7 +36,7 @@
           data-testid="verifyComment"
           autofocus
         />
-        <q-toggle data-guide-id="validation-verify-override" v-if="row.isLockedOut" v-model="override" color="purple-6" :label="$tr('Override Lockout (підтверджую відповідальність)')" />
+        <q-toggle data-guide-id="validation-verify-override" v-if="lockedOut" v-model="override" color="purple-6" :label="$tr('Зняти блокування ВКЯ (підтверджую відповідальність)')" />
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
       </q-card-section>
       <q-card-actions align="right" class="bg-grey-1">
@@ -62,9 +62,10 @@ export default {
     row: { type: Object, default: () => ({}) }
   },
   data () {
-    return { comment: '', override: false, saving: false, error: '' };
+    return { comment: '', override: false, saving: false, error: '', lockoutReported: false };
   },
   computed: {
+    lockedOut () { return !!this.row.isLockedOut || this.lockoutReported; },
     critical () { return isCritical(this.row.flag); },
     flagCss () { return flagMeta(this.row.flag).css; },
     reference () { return referenceDisplay(this.row) || '—'; },
@@ -78,12 +79,13 @@ export default {
       const byRight = verifyBlockReason(rules.rights, rules.roles, rules.clinic);
       if (byRight) return byRight;
       if (this.critical && !(this.comment && this.comment.trim())) return _tr('Для критичного значення потрібен коментар лікаря');
-      if (this.row.isLockedOut && !this.override) return _tr('Аналізатор заблоковано: увімкніть підтвердження винятку');
+      if (this.lockedOut && !this.override) return _tr('Аналізатор заблоковано: увімкніть підтвердження винятку');
+      if (this.lockedOut && !(this.comment && this.comment.trim())) return _tr('Для зняття блокування ВКЯ потрібен коментар');
       return '';
     }
   },
   watch: {
-    value (v) { if (v) { this.comment = ''; this.override = false; this.error = ''; } }
+    value (v) { if (v) { this.comment = ''; this.override = false; this.error = ''; this.lockoutReported = false; } }
   },
   methods: {
     async confirm () {
@@ -95,6 +97,8 @@ export default {
         this.$emit('verified', res);
         this.$emit('input', false);
       } catch (e) {
+        // сервер повідомив про блокування ВКЯ, якого рядок не знав, — показуємо перемикач зняття блокування
+        if (e.apiStatus === 409 && /ВКЯ/.test(e.userMessage || '')) this.lockoutReported = true;
         this.error = e.userMessage || _tr('Не вдалося верифікувати');
       } finally {
         this.saving = false;

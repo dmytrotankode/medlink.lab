@@ -40,25 +40,38 @@ public sealed class AnalyticsService
 
     private async Task<List<OrderTat>> CollectAsync(DateTime from, DateTime to, string? profileId, bool? cito)
     {
-        var orders = await _db.Orders.AsNoTracking()
-            .Include(o => o.Samples).Include(o => o.Tests).ThenInclude(t => t.Result).Include(o => o.Tests).ThenInclude(t => t.Profile)
-            .Where(o => o.OrderDatetime >= from && o.OrderDatetime <= to && o.Status != OrderStatuses.Cancelled && (cito == null || o.IsUrgentCito == cito))
-            .ToListAsync();
-        var list = new List<OrderTat>();
+        // обсяг (десятки тисяч замовлень): лише проекції й агрегати в SQL, без сутностей тестів/результатів/пробірок
+        var orderQ = _db.Orders.AsNoTracking()
+            .Where(o => o.OrderDatetime >= from && o.OrderDatetime <= to && o.Status != OrderStatuses.Cancelled && (cito == null || o.IsUrgentCito == cito));
+        if (profileId != null) orderQ = orderQ.Where(o => o.Tests.Any(t => t.Profile != null && (t.Profile.Id == profileId || t.Profile.Code == profileId)));
+        var ids = orderQ.Select(o => o.Id);
+        var orders = await orderQ.Select(o => new { o.Id, o.OrderNumber, o.IsUrgentCito, o.OrderDatetime, o.ReleasedAt }).ToListAsync();
+        var testAgg = (await _db.OrderTests.AsNoTracking().Where(t => ids.Contains(t.OrderId))
+                .Select(t => new { t.OrderId, t.AnalysisStartedAt, EnteredAt = t.Result != null ? (DateTime?)t.Result.EnteredAt : null, VerifiedAt = t.Result != null ? t.Result.VerifiedAt : null })
+                .GroupBy(t => t.OrderId)
+                .Select(g => new { OrderId = g.Key, ResultedAt = g.Max(x => x.EnteredAt), VerifiedAt = g.Max(x => x.VerifiedAt), StartedAt = g.Min(x => x.AnalysisStartedAt) })
+                .ToListAsync()).ToDictionary(x => x.OrderId);
+        var sampleAgg = (await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId))
+                .GroupBy(s => s.OrderId).Select(g => new { OrderId = g.Key, CollectedAt = g.Min(s => s.CollectedAt), ReceivedAt = g.Min(s => s.ReceivedAt) })
+                .ToListAsync()).ToDictionary(x => x.OrderId);
+        var orderProfiles = (await _db.OrderTests.AsNoTracking().Where(t => ids.Contains(t.OrderId) && t.ProfileId != null)
+                .Select(t => new { t.OrderId, ProfileId = t.ProfileId! }).Distinct().ToListAsync())
+            .ToLookup(x => x.OrderId, x => x.ProfileId);
+        var profiles = await _db.Profiles.AsNoTracking().Select(p => new { p.Id, p.Name, p.TurnaroundHours }).ToDictionaryAsync(p => p.Id);
+        var list = new List<OrderTat>(orders.Count);
         foreach (var o in orders)
         {
-            var profiles = o.Tests.Where(t => t.Profile != null).Select(t => t.Profile!).DistinctBy(p => p.Id).ToList();
-            if (profileId != null && profiles.All(p => p.Id != profileId && p.Code != profileId)) continue;
-            var main = profiles.OrderBy(p => p.TurnaroundHours).FirstOrDefault();
-            var results = o.Tests.Where(t => t.Result != null).Select(t => t.Result!).ToList();
+            testAgg.TryGetValue(o.Id, out var ta);
+            sampleAgg.TryGetValue(o.Id, out var sa);
+            var main = orderProfiles[o.Id].Select(id => profiles.GetValueOrDefault(id)).Where(p => p != null).OrderBy(p => p!.TurnaroundHours).FirstOrDefault();
             var tat = TatCalculator.Compute(new TatTimestamps
             {
                 OrderedAt = o.OrderDatetime,
-                CollectedAt = o.Samples.Where(s => s.CollectedAt != null).Select(s => s.CollectedAt).Min(),
-                ReceivedAt = o.Samples.Where(s => s.ReceivedAt != null).Select(s => s.ReceivedAt).Min(),
-                ResultedAt = results.Count == 0 ? null : results.Max(r => r.EnteredAt),
-                AnalysisStartedAt = o.Tests.Where(t => t.AnalysisStartedAt != null).Select(t => t.AnalysisStartedAt).Min(),
-                VerifiedAt = results.Any(r => r.VerifiedAt != null) ? results.Where(r => r.VerifiedAt != null).Max(r => r.VerifiedAt) : null,
+                CollectedAt = sa?.CollectedAt,
+                ReceivedAt = sa?.ReceivedAt,
+                ResultedAt = ta?.ResultedAt,
+                AnalysisStartedAt = ta?.StartedAt,
+                VerifiedAt = ta?.VerifiedAt,
                 ReleasedAt = o.ReleasedAt
             });
             list.Add(new OrderTat(o.Id, o.OrderNumber, o.IsUrgentCito, main?.Id, main?.Name, o.IsUrgentCito ? 1 : main?.TurnaroundHours ?? 24, tat));
@@ -93,15 +106,17 @@ public sealed class AnalyticsService
             var done = data.Where(d => d.Cito == cito && d.Tat.TotalMinutes.HasValue).ToList();
             return done.Count == 0 ? null : Math.Round(done.Count(d => d.Tat.TotalMinutes <= d.SlaMinutes) * 100.0 / done.Count, 1);
         }
-        var sampleStates = await _db.Samples.AsNoTracking().Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled).Select(x => x.Status).ToListAsync();
+        var periodSamples = _db.Samples.AsNoTracking().Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled);
+        var samplesTotal = await periodSamples.CountAsync();
+        var samplesRejected = await periodSamples.CountAsync(x => x.Status == SampleStatuses.Rejected);
         var resultedInPeriod = await _db.Results.AsNoTracking().CountAsync(r => r.EnteredAt >= f && r.EnteredAt <= t);
         var shifts = Math.Max(1.0, (t - f).TotalHours / TatShiftHours);
         var tiles = new
         {
             citoMedianMin = Round(TatCalculator.Median(citoVals)), citoInSlaPct = InSla(true), citoCompleted = citoVals.Count,
             routineMedianMin = Round(TatCalculator.Median(routineVals)), routineInSlaPct = InSla(false), routineCompleted = routineVals.Count,
-            samples = sampleStates.Count, rejectedSamples = sampleStates.Count(x => x == SampleStatuses.Rejected),
-            rejectPct = sampleStates.Count == 0 ? (double?)null : Math.Round(sampleStates.Count(x => x == SampleStatuses.Rejected) * 100.0 / sampleStates.Count, 1),
+            samples = samplesTotal, rejectedSamples = samplesRejected,
+            rejectPct = samplesTotal == 0 ? (double?)null : Math.Round(samplesRejected * 100.0 / samplesTotal, 1),
             testsResulted = resultedInPeriod, shiftHours = TatShiftHours, testsPerShift = Math.Round(resultedInPeriod / shifts, 1)
         };
         return new
@@ -122,6 +137,18 @@ public sealed class AnalyticsService
     }
 
     private static double? Round(double? v) => v.HasValue ? Math.Round(v.Value, 1) : null;
+
+    private sealed record FlagCount(string? Key, DateTime? Day, string Flag, int Count);
+
+    /// <summary>Легкий рядок тесту для обсягів: лише поля, потрібні для групування й лічильників.</summary>
+    private sealed record VolumeRow(string OrderId, string TestCode, string? ProfileName, string? DepartmentId, DateTime OrderedAt, bool Cito, string Status,
+        bool HasResult, string? AnalyzerName, string? VerifiedById, bool IsAutoVerified, string? Flag);
+
+    private IQueryable<VolumeRow> VolumeRows(DateTime f, DateTime t) => _db.OrderTests.AsNoTracking()
+        .Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled)
+        .Select(x => new VolumeRow(x.OrderId, x.TestCode, x.Profile != null ? x.Profile.Name : null, x.Order!.DepartmentId, x.Order.OrderDatetime, x.Order.IsUrgentCito, x.Status,
+            x.Result != null, x.Result != null && x.Result.Analyzer != null ? x.Result.Analyzer.Name : null, x.Result != null ? x.Result.VerifiedById : null,
+            x.Result != null && x.Result.IsAutoVerified, x.Result != null ? x.Result.Flag : null));
 
     /// <summary>Тривалість зміни для плитки «досліджень за зміну», год.</summary>
     public const double TatShiftHours = 12;
@@ -170,25 +197,35 @@ public sealed class AnalyticsService
     {
         var f = from ?? DateTime.UtcNow.AddDays(-30); var t = to ?? DateTime.UtcNow;
         if (to.HasValue && t.TimeOfDay == TimeSpan.Zero) t = t.Date.AddDays(1).AddTicks(-1);
-        var tests = await _db.OrderTests.AsNoTracking().Include(x => x.Result).Include(x => x.Test).ThenInclude(d => d!.LabSection).Include(x => x.Order)
-            .Where(x => x.Result != null && x.Result.EnteredAt >= f && x.Result.EnteredAt <= t && x.Status != OrderTestStatuses.Rejected && x.RecordState != RecordStates.Deleted).ToListAsync();
-        var payers = groupBy.Equals("payer", StringComparison.OrdinalIgnoreCase) ? await _db.Payers.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name) : new Dictionary<string, string>();
-        string Key(LabOrderTest x) => groupBy.ToLowerInvariant() switch
+        // агрегати в SQL: (ключ, прапорець) → кількість
+        var src = _db.OrderTests.AsNoTracking()
+            .Where(x => x.Result != null && x.Result.EnteredAt >= f && x.Result.EnteredAt <= t && x.Status != OrderTestStatuses.Rejected && x.RecordState != RecordStates.Deleted);
+        var mode = groupBy.ToLowerInvariant();
+        var counts = mode switch
         {
-            "payer" => x.Order?.PayerId != null && payers.TryGetValue(x.Order.PayerId, out var pn) ? pn : "Без контрагента (пацієнти)",
-            "section" => x.Test?.LabSection?.Name ?? "Без підрозділу",
-            "day" => x.Result!.EnteredAt.ToString("yyyy-MM-dd"),
-            "method" => x.Result!.MethodCode ?? x.Test?.MethodCode ?? "Не вказано",
-            _ => x.TestCode
+            "payer" => await src.GroupBy(x => new { K = x.Order!.PayerId, x.Result!.Flag }).Select(g => new FlagCount(g.Key.K, null, g.Key.Flag, g.Count())).ToListAsync(),
+            "section" => await src.GroupBy(x => new { K = x.Test!.LabSection!.Name, x.Result!.Flag }).Select(g => new FlagCount(g.Key.K, null, g.Key.Flag, g.Count())).ToListAsync(),
+            "day" => await src.GroupBy(x => new { D = x.Result!.EnteredAt.Date, x.Result.Flag }).Select(g => new FlagCount(null, g.Key.D, g.Key.Flag, g.Count())).ToListAsync(),
+            "method" => await src.GroupBy(x => new { K = x.Result!.MethodCode ?? x.Test!.MethodCode, x.Result.Flag }).Select(g => new FlagCount(g.Key.K, null, g.Key.Flag, g.Count())).ToListAsync(),
+            _ => await src.GroupBy(x => new { K = x.TestCode, x.Result!.Flag }).Select(g => new FlagCount(g.Key.K, null, g.Key.Flag, g.Count())).ToListAsync()
+        };
+        var payers = mode == "payer" ? await _db.Payers.AsNoTracking().Select(p => new { p.Id, p.Name }).ToDictionaryAsync(p => p.Id, p => p.Name) : new Dictionary<string, string>();
+        string Key(FlagCount x) => mode switch
+        {
+            "payer" => x.Key != null && payers.TryGetValue(x.Key, out var pn) ? pn : "Без контрагента (пацієнти)",
+            "section" => x.Key ?? "Без підрозділу",
+            "day" => x.Day!.Value.ToString("yyyy-MM-dd"),
+            "method" => x.Key ?? "Не вказано",
+            _ => x.Key ?? ""
         };
         bool Abn(string? fl) => fl is "LOW" or "HIGH" or "CRIT_LOW" or "CRIT_HIGH" or "ABNORMAL";
         bool Crit(string? fl) => fl is "CRIT_LOW" or "CRIT_HIGH";
-        var rows = tests.GroupBy(Key).Select(g => new
+        var rows = counts.GroupBy(Key).Select(g =>
         {
-            key = g.Key, total = g.Count(), abnormal = g.Count(x => Abn(x.Result!.Flag)), critical = g.Count(x => Crit(x.Result!.Flag)),
-            abnormalPct = Math.Round(g.Count(x => Abn(x.Result!.Flag)) * 100.0 / g.Count(), 1), criticalPct = Math.Round(g.Count(x => Crit(x.Result!.Flag)) * 100.0 / g.Count(), 1)
+            var total = g.Sum(x => x.Count); var abnormal = g.Where(x => Abn(x.Flag)).Sum(x => x.Count); var critical = g.Where(x => Crit(x.Flag)).Sum(x => x.Count);
+            return new { key = g.Key, total, abnormal, critical, abnormalPct = Math.Round(abnormal * 100.0 / total, 1), criticalPct = Math.Round(critical * 100.0 / total, 1) };
         }).OrderByDescending(r => r.abnormal).ThenBy(r => r.key).ToList();
-        return new { from = f, to = t, groupBy, total = tests.Count, abnormal = rows.Sum(r => r.abnormal), critical = rows.Sum(r => r.critical), items = rows };
+        return new { from = f, to = t, groupBy, total = rows.Sum(r => r.total), abnormal = rows.Sum(r => r.abnormal), critical = rows.Sum(r => r.critical), items = rows };
     }
 
     /// <summary>
@@ -235,33 +272,32 @@ public sealed class AnalyticsService
     public async Task<object> VolumeAsync(DateTime? from, DateTime? to, string groupBy)
     {
         var f = from ?? DateTime.UtcNow.AddDays(-30); var t = to ?? DateTime.UtcNow;
-        var tests = await _db.OrderTests.AsNoTracking().Include(x => x.Order).Include(x => x.Profile).Include(x => x.Result).ThenInclude(r => r!.Analyzer)
-            .Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled).ToListAsync();
-        var employees = await _db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
-        IEnumerable<IGrouping<string, LabOrderTest>> groups = groupBy.ToLowerInvariant() switch
+        var tests = await VolumeRows(f, t).ToListAsync();
+        var employees = await _db.Employees.AsNoTracking().Select(e => new { e.Id, e.Caption }).ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
+        IEnumerable<IGrouping<string, VolumeRow>> groups = groupBy.ToLowerInvariant() switch
         {
-            "analyzer" => tests.GroupBy(x => x.Result?.Analyzer?.Name ?? "Ручне введення"),
-            "employee" => tests.GroupBy(x => x.Result?.VerifiedById != null && employees.TryGetValue(x.Result.VerifiedById, out var n) ? n : x.Result?.IsAutoVerified == true ? "Автоверифікація" : "—"),
-            "day" => tests.GroupBy(x => x.Order!.OrderDatetime.ToString("yyyy-MM-dd")),
+            "analyzer" => tests.GroupBy(x => x.AnalyzerName ?? "Ручне введення"),
+            "employee" => tests.GroupBy(x => x.VerifiedById != null && employees.TryGetValue(x.VerifiedById, out var n) ? n : x.IsAutoVerified ? "Автоверифікація" : "—"),
+            "day" => tests.GroupBy(x => x.OrderedAt.ToString("yyyy-MM-dd")),
             "test" => tests.GroupBy(x => x.TestCode),
-            "department" => tests.GroupBy(x => x.Order!.DepartmentId ?? "—"),
-            _ => tests.GroupBy(x => x.Profile?.Name ?? "Окремі тести")
+            "department" => tests.GroupBy(x => x.DepartmentId ?? "—"),
+            _ => tests.GroupBy(x => x.ProfileName ?? "Окремі тести")
         };
         var canReadResults = DtoMapper.CanReadResults(_policy);
         var rows = groups.OrderByDescending(g => g.Count()).Select(g =>
         {
             var row = new Dictionary<string, object>
             {
-                ["key"] = g.Key, ["tests"] = g.Count(), ["orders"] = g.Select(x => x.OrderId).Distinct().Count(), ["resulted"] = g.Count(x => x.Result != null),
-                ["verified"] = g.Count(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)), ["autoVerified"] = g.Count(x => x.Result?.IsAutoVerified == true)
+                ["key"] = g.Key, ["tests"] = g.Count(), ["orders"] = g.Select(x => x.OrderId).Distinct().Count(), ["resulted"] = g.Count(x => x.HasResult),
+                ["verified"] = g.Count(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)), ["autoVerified"] = g.Count(x => x.IsAutoVerified)
             };
             if (canReadResults)
             {
-                row["critical"] = g.Count(x => x.Result != null && ResultFlags.IsCritical(x.Result.Flag));
-                row["abnormal"] = g.Count(x => x.Result != null && ResultFlags.IsAbnormal(x.Result.Flag));
+                row["critical"] = g.Count(x => x.HasResult && ResultFlags.IsCritical(x.Flag!));
+                row["abnormal"] = g.Count(x => x.HasResult && ResultFlags.IsAbnormal(x.Flag!));
             }
-            row["cito"] = g.Count(x => x.Order!.IsUrgentCito);
-            row["revenue"] = g.Where(x => x.ProfileId == null).Sum(x => (decimal?)0) ?? 0;
+            row["cito"] = g.Count(x => x.Cito);
+            row["revenue"] = 0m;
             return row;
         }).ToList();
         var revenue = await _db.Orders.AsNoTracking().Where(o => o.OrderDatetime >= f && o.OrderDatetime <= t && o.Status != OrderStatuses.Cancelled).SumAsync(o => o.TotalPrice);
@@ -295,21 +331,20 @@ public sealed class AnalyticsService
             case "volume":
             {
                 var ws = wb.AddWorksheet("Обсяги");
-                var tests = await _db.OrderTests.AsNoTracking().Include(x => x.Order).Include(x => x.Profile).Include(x => x.Result).ThenInclude(r => r!.Analyzer)
-                    .Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled).ToListAsync();
+                var tests = await VolumeRows(f, t).ToListAsync();
                 var canReadResults = DtoMapper.CanReadResults(_policy);
                 var headers = canReadResults
                     ? new[] { "Профіль", "Тест", "Кількість", "З результатом", "Верифіковано", "Автоверифіковано", "Критичних", "CITO" }
                     : new[] { "Профіль", "Тест", "Кількість", "З результатом", "Верифіковано", "Автоверифіковано", "CITO" };
                 for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
                 var row = 2;
-                foreach (var g in tests.GroupBy(x => new { profile = x.Profile?.Name ?? "Окремі тести", x.TestCode }).OrderBy(g => g.Key.profile).ThenBy(g => g.Key.TestCode))
+                foreach (var g in tests.GroupBy(x => new { profile = x.ProfileName ?? "Окремі тести", x.TestCode }).OrderBy(g => g.Key.profile).ThenBy(g => g.Key.TestCode))
                 {
                     var c = 1;
-                    ws.Cell(row, c++).Value = g.Key.profile; ws.Cell(row, c++).Value = g.Key.TestCode; ws.Cell(row, c++).Value = g.Count(); ws.Cell(row, c++).Value = g.Count(x => x.Result != null);
-                    ws.Cell(row, c++).Value = g.Count(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)); ws.Cell(row, c++).Value = g.Count(x => x.Result?.IsAutoVerified == true);
-                    if (canReadResults) ws.Cell(row, c++).Value = g.Count(x => x.Result != null && ResultFlags.IsCritical(x.Result.Flag));
-                    ws.Cell(row, c).Value = g.Count(x => x.Order!.IsUrgentCito);
+                    ws.Cell(row, c++).Value = g.Key.profile; ws.Cell(row, c++).Value = g.Key.TestCode; ws.Cell(row, c++).Value = g.Count(); ws.Cell(row, c++).Value = g.Count(x => x.HasResult);
+                    ws.Cell(row, c++).Value = g.Count(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)); ws.Cell(row, c++).Value = g.Count(x => x.IsAutoVerified);
+                    if (canReadResults) ws.Cell(row, c++).Value = g.Count(x => x.HasResult && ResultFlags.IsCritical(x.Flag!));
+                    ws.Cell(row, c).Value = g.Count(x => x.Cito);
                     row++;
                 }
                 break;
@@ -333,8 +368,14 @@ public sealed class AnalyticsService
             default:
             {
                 var ws = wb.AddWorksheet("Замовлення");
-                var orders = await _db.Orders.AsNoTracking().Include(o => o.Patient).Include(o => o.Department).Include(o => o.Tests)
-                    .Where(o => o.OrderDatetime >= f && o.OrderDatetime <= t).OrderBy(o => o.OrderDatetime).ToListAsync();
+                var orders = await _db.Orders.AsNoTracking()
+                    .Where(o => o.OrderDatetime >= f && o.OrderDatetime <= t).OrderBy(o => o.OrderDatetime)
+                    .Select(o => new
+                    {
+                        o.OrderNumber, o.OrderDatetime, o.Status, o.IsUrgentCito, o.TotalPrice, Tests = o.Tests.Count,
+                        Patient = o.Patient == null ? null : new { o.Patient.Caption, Gender = o.Patient.Sex == "male" ? "M" : o.Patient.Sex == "female" ? "F" : "U", o.Patient.Birthday },
+                        Department = o.Department == null ? null : new { o.Department.Name }
+                    }).ToListAsync();
                 var headers = new[] { "Номер", "Дата", "Пацієнт", "Стать", "Дата народження", "Підрозділ", "Статус", "CITO", "Тестів", "Сума" };
                 for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
                 var row = 2;
@@ -342,7 +383,7 @@ public sealed class AnalyticsService
                 {
                     ws.Cell(row, 1).Value = o.OrderNumber; ws.Cell(row, 2).Value = o.OrderDatetime; ws.Cell(row, 3).Value = o.Patient?.Caption ?? ""; ws.Cell(row, 4).Value = o.Patient?.Gender ?? "";
                     if (o.Patient?.Birthday != null) ws.Cell(row, 5).Value = o.Patient.Birthday.Value;
-                    ws.Cell(row, 6).Value = o.Department?.Name ?? ""; ws.Cell(row, 7).Value = o.Status; ws.Cell(row, 8).Value = o.IsUrgentCito ? "Так" : ""; ws.Cell(row, 9).Value = o.Tests.Count; ws.Cell(row, 10).Value = o.TotalPrice;
+                    ws.Cell(row, 6).Value = o.Department?.Name ?? ""; ws.Cell(row, 7).Value = o.Status; ws.Cell(row, 8).Value = o.IsUrgentCito ? "Так" : ""; ws.Cell(row, 9).Value = o.Tests; ws.Cell(row, 10).Value = o.TotalPrice;
                     row++;
                 }
                 break;

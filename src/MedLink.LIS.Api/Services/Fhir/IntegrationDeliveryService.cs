@@ -311,7 +311,8 @@ public sealed class IntegrationDeliveryEngine
             var from = sub.CursorAt;
             var q = read.Orders(caller).AsNoTracking().Where(o => o.Tests.Any(t => t.ReleasedAt > from && t.ReleasedAt <= now));
             if (criteria.PatientId != null) q = q.Where(o => o.PatientId == criteria.PatientId);
-            if (criteria.RequestIds.Count > 0) q = q.Where(o => db.FhirServiceRequests.Any(s => criteria.RequestIds.Contains(s.Id) && s.OrderId == o.Id));
+            if (criteria.RequestIds.Count > 0) q = q.Where(o => db.FhirServiceRequests.Any(s => criteria.RequestIds.Contains(s.Id) && s.OrderId == o.Id)
+                                                 || (caller.SeesAll && criteria.RequestIds.Contains(o.Id) && !db.FhirServiceRequests.Any(s => s.OrderId == o.Id)));
             var orders = await q.Include(o => o.Tests).ThenInclude(t => t.Test).Include(o => o.Tests).ThenInclude(t => t.Profile).Include(o => o.Tests).ThenInclude(t => t.Result)
                 .AsSplitQuery().Take(500).ToListAsync(ct);
             foreach (var o in orders)

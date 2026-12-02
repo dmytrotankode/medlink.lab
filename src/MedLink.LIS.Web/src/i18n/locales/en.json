@@ -42,6 +42,7 @@
   "CriticalAck.Order": "Order",
   "CriticalAck.Test": "Test",
   "CriticalAck.Title": "Critical result",
+  "CriticalAck.Value": "Result",
   "CriticalBell.Ack": "Acknowledge",
   "CriticalBell.Empty": "No unacknowledged critical results",
   "CriticalBell.Link": "Connect",

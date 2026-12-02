@@ -390,7 +390,8 @@ public sealed class NewPatientRequest
     public string FirstName { get; set; } = "";
     public string? SecondName { get; set; }
     public DateTime? BirthDate { get; set; }
-    public string Gender { get; set; } = "U";
+    /// <summary>M | F | U; необов'язкове: null/порожнє — стать невідома (U).</summary>
+    public string? Gender { get; set; } = "U";
     public string? Phone { get; set; }
     public string? Email { get; set; }
     public string? TaxId { get; set; }
@@ -449,7 +450,8 @@ public sealed class CreateOrderRequest
     /// <summary>Реєстрація заднім числом за резервними штрихкодами після простою ЛІС (FR-TL-023).</summary>
     public BackdatedEntryRequest? Backdated { get; set; }
     /// <summary>Згоди пацієнта на передачу даних (FR-REF-005), фіксуються в замовленні.</summary>
-    public List<OrderConsentRequest> Consents { get; set; } = new();
+    /// <summary>Необов'язкове: null або відсутнє поле — без згод.</summary>
+    public List<OrderConsentRequest>? Consents { get; set; } = new();
     public string? PatientId { get; set; }
     public NewPatientRequest? NewPatient { get; set; }
     public string? DoctorId { get; set; }

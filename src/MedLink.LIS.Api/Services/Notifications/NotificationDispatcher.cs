@@ -8,6 +8,31 @@ public static class NotifyQueue
 {
     public static string PreferredChannel(OrdPatient? patient) => !string.IsNullOrWhiteSpace(patient?.Email) ? NotifyChannels.Email : NotifyChannels.Sms;
 
+    /// <summary>Вид згоди з картки пацієнта (lab_patient_consent.kind) для каналу сповіщення.</summary>
+    public static string? ConsentKind(string channel) => channel switch
+    {
+        NotifyChannels.Email => "RESULTS_EMAIL",
+        NotifyChannels.Sms => "RESULTS_SMS",
+        NotifyChannels.Viber => "RESULTS_VIBER",
+        _ => null
+    };
+
+    /// <summary>
+    /// Згода пацієнта на канал: запис у картці згод (RESULTS_EMAIL / RESULTS_SMS / RESULTS_VIBER) вирішує — надана й не відкликана
+    /// дозволяє, відкликана забороняє; без запису діє загальна підписка картки МІС (SubscribedToNotifications).
+    /// </summary>
+    public static async Task<bool> HasConsentAsync(LisDbContext db, OrdPatient patient, string channel, CancellationToken ct = default)
+    {
+        var kind = ConsentKind(channel);
+        if (kind != null)
+        {
+            var consent = await db.PatientConsents.AsNoTracking().Where(c => c.PatientId == patient.Id && c.Kind == kind)
+                .Select(c => new { c.IsGranted, c.RevokedAt }).FirstOrDefaultAsync(ct);
+            if (consent != null) return consent.IsGranted && consent.RevokedAt == null;
+        }
+        return patient.SubscribedToNotifications;
+    }
+
     /// <summary>Месенджери, які пацієнт сам підключив у кабінеті (Telegram, Viber): туди йде копія сповіщення про результат.</summary>
     public static Task<List<string>> MessengerChannelsAsync(LisDbContext db, string patientId) =>
         db.PatientMessengerLinks.AsNoTracking().Where(l => l.PatientId == patientId && l.RevokedAt == null).Select(l => l.Channel).Distinct().ToListAsync();
@@ -195,7 +220,7 @@ public sealed class NotificationDispatcher
         if (NotifyRecipients.IsStaff(row.RecipientType)) { await DeliverStaffAsync(db, row, now, ct); return; }
         var patient = await db.Patients.AsNoTracking().FirstOrDefaultAsync(p => p.Id == row.PatientId, ct);
         if (patient == null) { Skip(row, NotifyReasons.PatientMissing); return; }
-        if (!patient.SubscribedToNotifications) { Skip(row, NotifyReasons.NoConsent); return; }
+        if (!await NotifyQueue.HasConsentAsync(db, patient, row.Channel, ct)) { Skip(row, NotifyReasons.NoConsent); return; }
         if (!_providers.TryGetValue(row.Channel, out var provider)) { Skip(row, NotifyReasons.Unsupported); return; }
         string? recipient;
         if (provider.RecipientKind == NotifyRecipientKind.MessengerLink)

@@ -117,8 +117,25 @@ public static class DtoMapper
         }).ToList(),
         Samples = o.Samples.OrderBy(s => s.GroupNumb).Select(s => ToDto(s, o.Tests, policy)).ToList(),
         Tests = o.Tests.OrderBy(t => t.DisplayOrder).ThenBy(t => t.CreatedOn).Select(t => ToDto(t, policy, o)).ToList(),
-        AllowedActions = policy.AllowedActions(LisEntities.Order, o.Status)
+        AllowedActions = OrderAllowedActions(o, policy)
     };
+
+    private static readonly string[] NoLateCollectStatuses = { OrderStatuses.Cancelled, OrderStatuses.Rejected, OrderStatuses.Released };
+
+    /// <summary>
+    /// Дії замовлення за статусом і правами + «Забір біоматеріалу», поки є незабрані (PENDING) пробірки: після прийому першої пробірки
+    /// замовлення вже «Прийнято», а решту пробірок дозабирають з картки (статус замовлення не змінюється).
+    /// </summary>
+    public static List<AllowedActionDto> OrderAllowedActions(LabOrder o, IRolePolicy policy)
+    {
+        var list = policy.AllowedActions(LisEntities.Order, o.Status);
+        if (list.Any(a => a.Action == OrderActions.Collect) || NoLateCollectStatuses.Contains(o.Status)) return list;
+        if (!o.Samples.Any(s => s.Status == SampleStatuses.Pending)) return list;
+        if (!policy.AllowedActions(LisEntities.Sample, SampleStatuses.Pending).Any(a => a.Action == SampleActions.Collect)) return list;
+        var label = LisStateMachine.OrderRules.First(r => r.Action == OrderActions.Collect).Label;
+        list.Add(new AllowedActionDto(OrderActions.Collect, label, null));
+        return list;
+    }
 
     /// <summary>ANALYZER — результат має первинне повідомлення приладу (прийнятий коннектором), MANUAL — введений вручну.</summary>
     public static string? ResultSourceOf(LabTestResult? r)
