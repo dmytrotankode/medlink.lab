@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-11-29. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-12-02. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -1743,6 +1743,55 @@ CREATE TABLE IF NOT EXISTS lab_employee_settings (
     CONSTRAINT pk_lab_employee_settings PRIMARY KEY (employee_id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_employee_settings_tenant_id ON lab_employee_settings (tenant_id);
+
+-- [ЛІС] lab_epi_signal (LabEpiSignal)
+CREATE TABLE IF NOT EXISTS lab_epi_signal (
+    id uuid NOT NULL,
+    closed_at timestamp without time zone,
+    closed_by_id uuid,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    detected_at timestamp without time zone NOT NULL,
+    isolate_count integer NOT NULL,
+    isolate_ids text NOT NULL,
+    min_isolates integer NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(1024),
+    notified_count integer NOT NULL,
+    organism_code varchar(64) NOT NULL,
+    organism_name varchar(256),
+    phenotype varchar(16) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    reviewed_at timestamp without time zone,
+    reviewed_by_id uuid,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    ward varchar(256) NOT NULL,
+    window_days integer NOT NULL,
+    window_end timestamp without time zone NOT NULL,
+    window_start timestamp without time zone NOT NULL,
+    CONSTRAINT pk_lab_epi_signal PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_epi_signal_tenant_id_status_detected_at ON lab_epi_signal (tenant_id, status, detected_at);
+CREATE INDEX IF NOT EXISTS ix_lab_epi_signal_tenant_id_phenotype_organism_code_ward ON lab_epi_signal (tenant_id, phenotype, organism_code, ward);
+
+-- [ЛІС] lab_epi_signal_rule (LabEpiSignalRule)
+CREATE TABLE IF NOT EXISTS lab_epi_signal_rule (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    is_active boolean NOT NULL,
+    min_isolates integer NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    phenotype varchar(16) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    tenant_id uuid NOT NULL,
+    window_days integer NOT NULL,
+    CONSTRAINT pk_lab_epi_signal_rule PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_epi_signal_rule_tenant_id_phenotype ON lab_epi_signal_rule (tenant_id, phenotype);
 
 -- [ЛІС] lab_eqa_alternative (LabEqaAlternative)
 CREATE TABLE IF NOT EXISTS lab_eqa_alternative (
