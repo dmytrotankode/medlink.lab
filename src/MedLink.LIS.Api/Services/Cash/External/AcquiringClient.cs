@@ -1,7 +1,8 @@
 // Клієнт платіжного провайдера (еквайра): платіж на POS-терміналі або за посиланням, статус, скасування/повернення, callback з підписом HMAC.
-// Адреса й ключі — Lab:Integrations:Payment. Перехід на реального еквайра — зміна конфігурації (протокол: amount у копійках, X-Token, X-Signature).
+// Адреса й ключі — Lab:Cash:Pos (Provider=ACQUIRING). Перехід на реального еквайра — зміна конфігурації (протокол: amount у копійках, X-Token, X-Signature).
 using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Services.Integrations;
+using Microsoft.Extensions.Options;
 
 namespace MedLink.LIS.Api.Services.Cash.External;
 
@@ -21,24 +22,26 @@ public sealed class AcquiringClient
 {
     private const string Service = "Платіжний провайдер";
     private readonly IHttpClientFactory _http;
-    private readonly ExternalIntegrationsOptions _o;
+    private readonly IOptions<CashPosOptions> _options;
+    private CashPosOptions _o => _options.Value;
 
-    public AcquiringClient(IHttpClientFactory http, ExternalIntegrationsOptions o) { _http = http; _o = o; }
+    public AcquiringClient(IHttpClientFactory http, IOptions<CashPosOptions> o) { _http = http; _options = o; }
 
-    public bool IsConfigured => _o.Payment.IsConfigured;
-    public PaymentProviderOptions Options => _o.Payment;
+    /// <summary>Адреса провайдера й токен мерчанта (ApiKey) задано.</summary>
+    public bool IsConfigured => Uri.TryCreate(_o.BaseUrl, UriKind.Absolute, out _) && !string.IsNullOrWhiteSpace(_o.ApiKey);
+    public CashPosOptions Options => _o;
 
-    public string? TerminalFor(string registerCode) => _o.Payment.Terminals.TryGetValue(registerCode, out var t) && !string.IsNullOrWhiteSpace(t) ? t : null;
+    public string? TerminalFor(string registerCode) => _o.TerminalFor(registerCode);
 
     /// <summary>Адреса callback для тенанта (ЛІС визначає організацію з адреси; підпис — HMAC спільним секретом).</summary>
     public string? CallbackUrl(string tenantId) =>
-        string.IsNullOrWhiteSpace(_o.Payment.CallbackBaseUrl) || string.IsNullOrWhiteSpace(_o.Payment.CallbackSecret) ? null
-            : ExternalHttp.Url(_o.Payment.CallbackBaseUrl!, $"api/v1/lab/integrations/callbacks/payments/{Uri.EscapeDataString(tenantId)}");
+        string.IsNullOrWhiteSpace(_o.CallbackBaseUrl) || string.IsNullOrWhiteSpace(_o.CallbackSecret) ? null
+            : ExternalHttp.Url(_o.CallbackBaseUrl!, $"api/v1/lab/integrations/callbacks/payments/{Uri.EscapeDataString(tenantId)}");
 
     private Task<ExternalResponse> SendAsync(HttpMethod m, string path, object? body, CancellationToken ct)
     {
         if (!IsConfigured) throw ExternalHttp.NotConfigured("Платіжний провайдер");
-        return ExternalHttp.SendAsync(_http, Service, m, ExternalHttp.Url(_o.Payment.BaseUrl!, path), h => h.TryAddWithoutValidation("X-Token", _o.Payment.Token), body, _o.TimeoutSeconds, ct);
+        return ExternalHttp.SendAsync(_http, Service, m, ExternalHttp.Url(_o.BaseUrl!, path), h => h.TryAddWithoutValidation("X-Token", _o.ApiKey), body, _o.TimeoutSeconds, ct);
     }
 
     public async Task<AcquiringPayment> CreateAsync(decimal amount, string reference, string destination, string? terminalId, string? webhookUrl, CancellationToken ct = default)
@@ -69,10 +72,10 @@ public sealed class AcquiringClient
     /// <summary>Очікування результату на терміналі (опитування статусу до фінального або до тайм-ауту).</summary>
     public async Task<AcquiringPayment> WaitAsync(AcquiringPayment p, CancellationToken ct = default)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(Math.Max(1, _o.Payment.ApprovalTimeoutSeconds));
+        var deadline = DateTime.UtcNow.AddSeconds(Math.Max(1, _o.MaxWaitSeconds));
         while (!p.IsFinal && DateTime.UtcNow < deadline)
         {
-            await Task.Delay(Math.Max(50, _o.Payment.PollIntervalMs), ct);
+            await Task.Delay(_o.PollDelay, ct);
             p = await GetAsync(p.PaymentId, ct);
         }
         return p;

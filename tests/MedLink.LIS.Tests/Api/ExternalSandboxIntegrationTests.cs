@@ -70,23 +70,25 @@ public sealed class ExternalSandboxLisFactory : LisApiFactory
 
     protected override IEnumerable<KeyValuePair<string, string?>> ExtraSettings => new Dictionary<string, string?>
     {
-        ["Lab:Integrations:Payment:BaseUrl"] = "http://sandbox.test/pay",
-        ["Lab:Integrations:Payment:Token"] = SandboxFactory.MerchantToken,
-        ["Lab:Integrations:Payment:CallbackSecret"] = SandboxFactory.CallbackSecret,
-        ["Lab:Integrations:Payment:CallbackBaseUrl"] = "http://lis.test",
-        ["Lab:Integrations:Payment:Terminals:KT1"] = "T-0001",
-        ["Lab:Integrations:Payment:PollIntervalMs"] = "50",
-        ["Lab:Integrations:Payment:ApprovalTimeoutSeconds"] = "10",
+        ["Lab:Cash:Pos:Provider"] = "ACQUIRING",
+        ["Lab:Cash:Pos:BaseUrl"] = "http://sandbox.test/pay",
+        ["Lab:Cash:Pos:ApiKey"] = SandboxFactory.MerchantToken,
+        ["Lab:Cash:Pos:CallbackSecret"] = SandboxFactory.CallbackSecret,
+        ["Lab:Cash:Pos:CallbackBaseUrl"] = "http://lis.test",
+        ["Lab:Cash:Pos:Registers:KT1"] = "T-0001",
+        ["Lab:Cash:Pos:StatusPollSeconds"] = "0",
+        ["Lab:Cash:Pos:MaxWaitSeconds"] = "10",
         ["Lab:Integrations:Insurance:Insurers:INGO-BASIC:BaseUrl"] = "http://sandbox.test/insurance",
         ["Lab:Integrations:Insurance:Insurers:INGO-BASIC:ClientToken"] = SandboxFactory.ClinicToken,
         ["Lab:Integrations:Accounting:BaseUrl"] = "http://sandbox.test/accounting",
         ["Lab:Integrations:Accounting:ApiKey"] = SandboxFactory.AccountingKey,
         ["Lab:Integrations:Accounting:Format"] = "XML",
         ["Lab:Integrations:Accounting:OrganizationEdrpou"] = "38800112",
-        ["Lab:Fiscal:Checkbox:BaseUrl"] = "http://sandbox.test/prro",
-        ["Lab:Fiscal:Checkbox:LicenseKey"] = PrroLicense,
-        ["Lab:Fiscal:Checkbox:PinCode"] = SandboxFactory.PinCode,
-        ["Lab:Fiscal:Checkbox:PollDelayMs"] = "100"
+        ["Lab:Cash:Fiscal:Provider"] = "CHECKBOX",
+        ["Lab:Cash:Fiscal:BaseUrl"] = "http://sandbox.test/prro",
+        ["Lab:Cash:Fiscal:LicenseKey"] = PrroLicense,
+        ["Lab:Cash:Fiscal:CashierPinCode"] = SandboxFactory.PinCode,
+        ["Lab:Cash:Fiscal:PollDelayMs"] = "100"
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -215,7 +217,7 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
     }
 
     [Fact]
-    public async Task Terminal_payment_is_approved_registered_in_the_shift_and_confirmed_by_a_signed_callback_and_decline_is_not_registered()
+    public async Task Card_payment_through_the_cash_desk_goes_to_the_terminal_is_confirmed_by_a_signed_callback_and_decline_is_not_registered()
     {
         var admin = await AdminWithFinanceAsync();
         var register = await Json(await admin.PostAsJsonAsync($"{Base}/cash/registers", new { code = "KT1", name = "Каса з терміналом", fiscalMode = "NONE" }));
@@ -223,16 +225,16 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
         var order = await Json(await admin.PostAsJsonAsync($"{Base}/orders", new { patientId = "0b000000-0000-0000-0000-000000000004", testIds = new[] { "GLU", "CHOL" } }));
         var orderId = S(order["id"]);
 
-        await Problem(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments/terminal", new { registerId, amount = 20 }), HttpStatusCode.Conflict, "NO_OPEN_SHIFT");
+        await Problem(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { registerId, amount = 20, method = "CARD" }), HttpStatusCode.Conflict, "NO_OPEN_SHIFT");
         await Json(await admin.PostAsJsonAsync($"{Base}/cash/registers/{registerId}/shifts", new { openingCash = 0 }));
 
-        var bill = await Json(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments/terminal", new { registerId, amount = 20 }));
+        var bill = await Json(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { registerId, amount = 20, method = "CARD" }));
         Assert.Equal(20m, D(bill["paidAmount"]));
         var payment = await InTenant((_, db) => db.Payments.AsNoTracking().SingleAsync(p => p.OrderId == orderId));
         Assert.Equal("CARD", payment.Method);
         Assert.Equal(registerId, payment.RegisterId);
-        Assert.Contains("T-0001", payment.Note);
-        Assert.Contains("RRN", payment.Note);
+        Assert.False(string.IsNullOrEmpty(payment.TerminalAuthCode));
+        Assert.False(string.IsNullOrEmpty(payment.TerminalRrn));
 
         var purchase = await InTenant((_, db) => db.IntegrationExchanges.AsNoTracking().SingleAsync(x => x.Operation == ExchangeOperations.PosPurchase && x.Status == ExchangeStatuses.Done));
         Assert.Equal(20m, purchase.Amount);
@@ -241,7 +243,7 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
         Assert.Equal("success", callback!.ResultCode);
         Assert.Equal(purchase.ExternalRef, callback.ExternalRef);
 
-        await Problem(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments/terminal", new { registerId, amount = 10.13m }), HttpStatusCode.Conflict, "POS_DECLINED");
+        await Problem(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { registerId, amount = 10.13m, method = "CARD" }), HttpStatusCode.Conflict, "TERMINAL_DECLINED");
         Assert.Equal(1, await InTenant((_, db) => db.Payments.AsNoTracking().CountAsync(p => p.OrderId == orderId)));
         Assert.True(await InTenant((_, db) => db.IntegrationExchanges.AsNoTracking().AnyAsync(x => x.Operation == ExchangeOperations.PosPurchase && x.Status == ExchangeStatuses.Failed && x.ResultCode == "59")));
 
@@ -250,7 +252,7 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
 
         var unsigned = new StringContent("""{"paymentId":"pay_x","status":"success"}""", Encoding.UTF8, "application/json");
         await Problem(await Lis.CreateClient().PostAsync($"{Base}/integrations/callbacks/payments/{Lis.TenantId}", unsigned), HttpStatusCode.Unauthorized);
-        await Problem(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments/terminal", new { registerId = "NO-SUCH", amount = 1 }), HttpStatusCode.BadRequest);
+        await Problem(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { registerId = "NO-SUCH", amount = 1, method = "CARD" }), HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -264,7 +266,8 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
         var again = await InTenant((sp, _) => sp.GetRequiredService<PrroCheckboxClient>().FiscalizeAsync(sale));
         Assert.Equal(first.FiscalCode, again.FiscalCode);
 
-        var ret = await InTenant((sp, _) => sp.GetRequiredService<PrroCheckboxClient>().FiscalizeAsync(new PrroSale("KP1", "REFUND", 25.50m, "CARD", "ORD-PRRO-1", "Q-2026-00002", Guid.NewGuid().ToString())));
+        var retPaymentId = Guid.NewGuid().ToString();
+        var ret = await InTenant((sp, _) => sp.GetRequiredService<PrroCheckboxClient>().FiscalizeAsync(new PrroSale("KP1", "REFUND", 25.50m, "CARD", "ORD-PRRO-1", "Q-2026-00002", retPaymentId)));
         Assert.Equal("FISCALIZED", ret.Status);
 
         var z = await InTenant((sp, _) => sp.GetRequiredService<PrroCheckboxClient>().CloseShiftAsync("KP1"));
@@ -273,7 +276,29 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
         Assert.Equal(125.50m, z.SellSum);
         Assert.Equal(25.50m, z.ReturnSum);
         Assert.Equal(2, z.Receipts);
-        Assert.Equal(3, await InTenant((_, db) => db.IntegrationExchanges.AsNoTracking().CountAsync(x => x.System == ExchangeSystems.Prro && x.Status == ExchangeStatuses.Done && x.Operation != ExchangeOperations.ZReport)));
+        Assert.Equal(3, await InTenant((_, db) => db.IntegrationExchanges.AsNoTracking().CountAsync(x => x.System == ExchangeSystems.Prro && x.Status == ExchangeStatuses.Done && (x.EntityId == sale.PaymentId || x.EntityId == retPaymentId))));
+    }
+
+    [Fact]
+    public async Task Cash_register_with_checkbox_prro_opens_fiscal_shift_fiscalizes_payment_and_closes_with_z_report()
+    {
+        var admin = await AdminWithFinanceAsync();
+        var adapters = await Json(await admin.GetAsync($"{Base}/cash/adapters"));
+        Assert.Contains(adapters.AsArray(), a => S(a!["code"]) == "CHECKBOX" && a["configured"]!.GetValue<bool>());
+        var register = await Json(await admin.PostAsJsonAsync($"{Base}/cash/registers", new { code = "KP2", name = "Каса з ПРРО", fiscalMode = "PRRO", fiscalNumber = "4000123456", adapterCode = "CHECKBOX" }));
+        var registerId = S(register["id"]);
+        var shift = await Json(await admin.PostAsJsonAsync($"{Base}/cash/registers/{registerId}/shifts", new { openingCash = 0 }));
+        Assert.Equal("OPENED", S(shift["fiscalShiftStatus"]));
+        var order = await Json(await admin.PostAsJsonAsync($"{Base}/orders", new { patientId = "0b000000-0000-0000-0000-000000000004", testIds = new[] { "GLU" } }));
+        var orderId = S(order["id"]);
+        await Json(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { registerId, amount = 15, method = "CASH" }));
+        var receipt = await InTenant((_, db) => db.FiscalReceipts.AsNoTracking().Join(db.Payments.Where(p => p.OrderId == orderId), r => r.PaymentId, p => p.Id, (r, _) => r).SingleAsync());
+        Assert.Equal("FISCALIZED", receipt.Status);
+        Assert.False(string.IsNullOrEmpty(receipt.FiscalNumber));
+        Assert.Equal("CHECKBOX", receipt.AdapterCode);
+        var closed = await Json(await admin.PostAsJsonAsync($"{Base}/cash/shifts/{S(shift["id"])}/close", new { actualCash = 15 }));
+        Assert.Equal("CLOSED", S(closed["fiscalShiftStatus"]));
+        Assert.False(string.IsNullOrEmpty(S(closed["fiscalShiftReport"])));
     }
 
     private static EhealthClient Ehealth(HttpMessageHandler sandbox)

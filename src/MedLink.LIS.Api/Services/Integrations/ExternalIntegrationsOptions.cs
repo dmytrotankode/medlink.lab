@@ -8,32 +8,12 @@ public sealed class ExternalIntegrationsOptions
 {
     public const string Section = "Lab:Integrations";
 
-    public PaymentProviderOptions Payment { get; set; } = new();
     public InsuranceIntegrationOptions Insurance { get; set; } = new();
     public AccountingIntegrationOptions Accounting { get; set; } = new();
     /// <summary>Фоновий обробник (дочитування рішень страхової, актів, проведень). null — увімкнено поза Testing.</summary>
     public bool? WorkerEnabled { get; set; }
     public int PollIntervalSeconds { get; set; } = 30;
     public int TimeoutSeconds { get; set; } = 20;
-}
-
-/// <summary>Платіжний провайдер (еквайр) і POS-термінали.</summary>
-public sealed class PaymentProviderOptions
-{
-    public string? BaseUrl { get; set; }
-    /// <summary>Токен мерчанта (заголовок X-Token).</summary>
-    public string? Token { get; set; }
-    /// <summary>Секрет перевірки підпису callback провайдера.</summary>
-    public string? CallbackSecret { get; set; }
-    /// <summary>Публічна адреса ЛІС для callback (напр. https://host/lab-v2). Порожньо — без callback, лише опитування статусу.</summary>
-    public string? CallbackBaseUrl { get; set; }
-    /// <summary>Термінали кас: код каси ЛІС → ідентифікатор термінала в провайдера.</summary>
-    public Dictionary<string, string> Terminals { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-    /// <summary>Скільки чекати, поки пацієнт прикладе картку.</summary>
-    public int ApprovalTimeoutSeconds { get; set; } = 90;
-    public int PollIntervalMs { get; set; } = 1000;
-
-    public bool IsConfigured => Uri.TryCreate(BaseUrl, UriKind.Absolute, out _) && !string.IsNullOrWhiteSpace(Token);
 }
 
 /// <summary>Страхові компанії: ключ — код платника ЛІС (lab_payer.code), напр. INGO-BASIC; Default — для решти страхових платників.</summary>

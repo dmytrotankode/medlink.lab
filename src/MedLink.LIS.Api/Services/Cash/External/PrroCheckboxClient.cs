@@ -1,5 +1,6 @@
 // Клієнт ПРРО за протоколом Checkbox (api/v1): вхід касира за PIN і ключем ліцензії каси, відкриття зміни, чек продажу/повернення
-// з дочитуванням фіскального номера, закриття зміни із Z-звітом. Конфігурація — Lab:Fiscal:Checkbox (BaseUrl, LicenseKey, PinCode).
+// з дочитуванням фіскального номера, закриття зміни із Z-звітом. Конфігурація — Lab:Cash:Fiscal (BaseUrl, LicenseKey або Registers:{код каси},
+// CashierPinCode або CashierLogin/CashierPassword). Реєструється як IFiscalRegistrar з кодом CHECKBOX (CheckboxFiscalRegistrar).
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -9,20 +10,9 @@ using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Services.Integrations;
+using Microsoft.Extensions.Options;
 
 namespace MedLink.LIS.Api.Services.Cash.External;
-
-public sealed class PrroClientOptions
-{
-    public const string Section = "Lab:Fiscal:Checkbox";
-    public string? BaseUrl { get; set; }
-    public string? LicenseKey { get; set; }
-    public string? PinCode { get; set; }
-    public int PollAttempts { get; set; } = 5;
-    public int PollDelayMs { get; set; } = 700;
-    public int TimeoutSeconds { get; set; } = 20;
-    public bool IsConfigured => Uri.TryCreate(BaseUrl, UriKind.Absolute, out _) && !string.IsNullOrWhiteSpace(LicenseKey) && !string.IsNullOrWhiteSpace(PinCode);
-}
 
 public sealed record PrroSale(string RegisterCode, string Kind, decimal Amount, string Method, string OrderNumber, string ReceiptNumber, string? PaymentId);
 
@@ -35,55 +25,67 @@ public sealed class PrroCheckboxClient
     private const string Service = "ПРРО";
     private static readonly ConcurrentDictionary<string, string> Tokens = new();
     private readonly IHttpClientFactory _http;
-    private readonly PrroClientOptions _o;
+    private readonly CashFiscalOptions _o;
     private readonly LisDbContext _db;
 
-    public PrroCheckboxClient(IHttpClientFactory http, PrroClientOptions o, LisDbContext db) { _http = http; _o = o; _db = db; }
+    public PrroCheckboxClient(IHttpClientFactory http, IOptions<CashFiscalOptions> o, LisDbContext db) { _http = http; _o = o.Value; _db = db; }
 
-    public bool IsConfigured => _o.IsConfigured;
+    public static bool Configured(CashFiscalOptions o) =>
+        Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out _) && (!string.IsNullOrWhiteSpace(o.LicenseKey) || o.Registers.Values.Any(v => !string.IsNullOrWhiteSpace(v)))
+        && (!string.IsNullOrWhiteSpace(o.CashierPinCode) || (!string.IsNullOrWhiteSpace(o.CashierLogin) && !string.IsNullOrWhiteSpace(o.CashierPassword)));
 
-    private async Task<string> TokenAsync(CancellationToken ct)
+    public bool IsConfigured => Configured(_o);
+
+    private string License(string? registerCode) => _o.LicenseFor(registerCode) ?? throw new ExternalServiceException($"Для каси {registerCode} не задано ключ ліцензії ПРРО");
+
+    private async Task<string> TokenAsync(string license, CancellationToken ct)
     {
-        if (Tokens.TryGetValue(_o.LicenseKey!, out var t)) return t;
-        var r = await ExternalHttp.SendAsync(_http, Service, HttpMethod.Post, ExternalHttp.Url(_o.BaseUrl!, "api/v1/cashier/signinPinCode"), Headers(null), new { pin_code = _o.PinCode }, _o.TimeoutSeconds, ct);
+        if (Tokens.TryGetValue(license, out var t)) return t;
+        var byPin = !string.IsNullOrWhiteSpace(_o.CashierPinCode);
+        var r = byPin
+            ? await ExternalHttp.SendAsync(_http, Service, HttpMethod.Post, ExternalHttp.Url(_o.BaseUrl!, "api/v1/cashier/signinPinCode"), Headers(license, null), new { pin_code = _o.CashierPinCode }, _o.TimeoutSeconds, ct)
+            : await ExternalHttp.SendAsync(_http, Service, HttpMethod.Post, ExternalHttp.Url(_o.BaseUrl!, "api/v1/cashier/signin"), Headers(license, null), new { login = _o.CashierLogin, password = _o.CashierPassword }, _o.TimeoutSeconds, ct);
         if (r.Status is < 200 or >= 300) throw ExternalHttp.Fail(Service, r);
         var token = ExternalHttp.Str(r.Json?["access_token"]) ?? throw new ExternalServiceException("ПРРО не повернув токен касира");
-        Tokens[_o.LicenseKey!] = token;
+        Tokens[license] = token;
         return token;
     }
 
-    private Action<HttpRequestHeaders> Headers(string? token) => h =>
+    private static Action<HttpRequestHeaders> Headers(string license, string? token) => h =>
     {
-        h.TryAddWithoutValidation("X-License-Key", _o.LicenseKey);
+        h.TryAddWithoutValidation("X-License-Key", license);
         h.TryAddWithoutValidation("X-Client-Name", "MedLink LIS");
         h.TryAddWithoutValidation("X-Client-Version", "4.0");
         if (token != null) h.Authorization = new AuthenticationHeaderValue("Bearer", token);
     };
 
-    private async Task<JsonNode?> CallAsync(HttpMethod m, string path, object? body, CancellationToken ct)
+    private async Task<JsonNode?> CallAsync(string registerCode, HttpMethod m, string path, object? body, CancellationToken ct)
     {
-        if (!IsConfigured) throw ExternalHttp.NotConfigured("ПРРО");
+        if (!IsConfigured) throw new ExternalServiceException("ПРРО не налаштовано");
+        var license = License(registerCode);
         for (var attempt = 0; ; attempt++)
         {
-            var r = await ExternalHttp.SendAsync(_http, Service, m, ExternalHttp.Url(_o.BaseUrl!, path), Headers(await TokenAsync(ct)), body, _o.TimeoutSeconds, ct);
-            if (r.Status == 401 && attempt == 0) { Tokens.TryRemove(_o.LicenseKey!, out _); continue; }
+            var r = await ExternalHttp.SendAsync(_http, Service, m, ExternalHttp.Url(_o.BaseUrl!, path), Headers(license, await TokenAsync(license, ct)), body, _o.TimeoutSeconds, ct);
+            if (r.Status == 401 && attempt == 0) { Tokens.TryRemove(license, out _); continue; }
             if (r.Status is < 200 or >= 300) throw ExternalHttp.Fail(Service, r);
             return r.Json;
         }
     }
 
-    private async Task EnsureShiftAsync(CancellationToken ct)
+    /// <summary>Відкрити зміну ПРРО (або взяти вже відкриту); повертає ідентифікатор зміни в ПРРО.</summary>
+    public async Task<string?> EnsureShiftAsync(string registerCode, CancellationToken ct = default)
     {
-        var shift = await CallAsync(HttpMethod.Get, "api/v1/cashier/shift", null, ct);
-        if (ExternalHttp.Str(shift?["status"]) == "OPENED") return;
-        var opened = await CallAsync(HttpMethod.Post, "api/v1/shifts", new { }, ct);
+        var shift = await CallAsync(registerCode, HttpMethod.Get, "api/v1/cashier/shift", null, ct);
+        if (ExternalHttp.Str(shift?["status"]) == "OPENED") return ExternalHttp.Str(shift?["id"]);
+        var opened = await CallAsync(registerCode, HttpMethod.Post, "api/v1/shifts", new { }, ct);
         var id = ExternalHttp.Str(opened?["id"]) ?? throw new ExternalServiceException("ПРРО не повернув ідентифікатор зміни");
         for (var i = 0; i < Math.Max(1, _o.PollAttempts) && ExternalHttp.Str(opened?["status"]) != "OPENED"; i++)
         {
             await Task.Delay(_o.PollDelayMs, ct);
-            opened = await CallAsync(HttpMethod.Get, $"api/v1/shifts/{id}", null, ct);
+            opened = await CallAsync(registerCode, HttpMethod.Get, $"api/v1/shifts/{id}", null, ct);
         }
         if (ExternalHttp.Str(opened?["status"]) != "OPENED") throw new ExternalServiceException("Зміна ПРРО ще відкривається — повторіть за хвилину");
+        return id;
     }
 
     /// <summary>Ідентифікатор чека задає ЛІС (з оплати) — повторна відправка не створює дубля.</summary>
@@ -102,7 +104,7 @@ public sealed class PrroCheckboxClient
         PrroReceiptResult res;
         try
         {
-            await EnsureShiftAsync(ct);
+            await EnsureShiftAsync(s.RegisterCode, ct);
             var kop = (long)Math.Round(s.Amount * 100m, MidpointRounding.AwayFromZero);
             var cashless = s.Method is "CARD" or "TRANSFER";
             var body = new
@@ -111,11 +113,11 @@ public sealed class PrroCheckboxClient
                 goods = new[] { new { good = new { code = s.OrderNumber, name = $"Лабораторні дослідження, замовлення {s.OrderNumber}", price = kop }, quantity = 1000, is_return = refund } },
                 payments = new[] { new { type = cashless ? "CASHLESS" : "CASH", value = kop, label = cashless ? "Картка" : "Готівка" } }
             };
-            var rc = await CallAsync(HttpMethod.Post, "api/v1/receipts/sell", body, ct);
+            var rc = await CallAsync(s.RegisterCode, HttpMethod.Post, "api/v1/receipts/sell", body, ct);
             for (var i = 0; i < _o.PollAttempts && ExternalHttp.Str(rc?["status"]) is not ("DONE" or "ERROR"); i++)
             {
                 await Task.Delay(_o.PollDelayMs, ct);
-                rc = await CallAsync(HttpMethod.Get, $"api/v1/receipts/{row.ExternalId}", null, ct);
+                rc = await CallAsync(s.RegisterCode, HttpMethod.Get, $"api/v1/receipts/{row.ExternalId}", null, ct);
             }
             res = ExternalHttp.Str(rc?["status"]) switch
             {
@@ -140,11 +142,11 @@ public sealed class PrroCheckboxClient
         PrroZReport z;
         try
         {
-            var shift = await CallAsync(HttpMethod.Get, "api/v1/cashier/shift", null, ct);
+            var shift = await CallAsync(registerCode, HttpMethod.Get, "api/v1/cashier/shift", null, ct);
             if (ExternalHttp.Str(shift?["status"]) != "OPENED") z = new PrroZReport(null, null, 0, 0, 0, null);
             else
             {
-                var closed = await CallAsync(HttpMethod.Post, "api/v1/shifts/close", new { }, ct);
+                var closed = await CallAsync(registerCode, HttpMethod.Post, "api/v1/shifts/close", new { }, ct);
                 var rep = closed?["z_report"];
                 z = new PrroZReport(ExternalHttp.Str(rep?["id"]), ExternalHttp.Str(rep?["fiscal_code"]), ExternalHttp.Dec(rep?["sell_sum"]) / 100m, ExternalHttp.Dec(rep?["return_sum"]) / 100m,
                     (int)(ExternalHttp.Dec(rep?["sell_receipts_count"]) + ExternalHttp.Dec(rep?["return_receipts_count"])), null);

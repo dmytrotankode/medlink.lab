@@ -17,14 +17,25 @@ public sealed class CashPosOptions
     /// <summary>Термінал за замовчуванням (якщо для каси не задано окремий у <see cref="Registers"/>).</summary>
     public string? TerminalId { get; set; }
     public string? ApiKey { get; set; }
+    /// <summary>Секрет перевірки підпису callback провайдера (HMAC-SHA256).</summary>
+    public string? CallbackSecret { get; set; }
+    /// <summary>Публічна адреса ЛІС для callback (напр. https://host/lab-v2). Порожньо — без callback, лише опитування стану.</summary>
+    public string? CallbackBaseUrl { get; set; }
     public string Currency { get; set; } = "UAH";
     public int TimeoutSeconds { get; set; } = 30;
-    /// <summary>Інтервал опитування стану транзакції, с.</summary>
+    /// <summary>Інтервал опитування стану транзакції, с (0 — мінімальна пауза 100 мс).</summary>
     public int StatusPollSeconds { get; set; } = 2;
     /// <summary>Скільки чекати рішення термінала (пацієнт прикладає картку), с.</summary>
     public int MaxWaitSeconds { get; set; } = 120;
     /// <summary>Код каси ЛІС → ідентифікатор термінала провайдера.</summary>
     public Dictionary<string, string> Registers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Пауза між опитуваннями стану: не менше 100 мс.</summary>
+    public TimeSpan PollDelay => TimeSpan.FromMilliseconds(Math.Max(100, Math.Clamp(StatusPollSeconds, 0, 30) * 1000));
+
+    /// <summary>Термінал каси: окремий з <see cref="Registers"/> або типовий <see cref="TerminalId"/>.</summary>
+    public string? TerminalFor(string registerCode) =>
+        Registers.TryGetValue(registerCode, out var t) && !string.IsNullOrWhiteSpace(t) ? t : string.IsNullOrWhiteSpace(TerminalId) ? null : TerminalId;
 }
 
 /// <summary>Налаштування ПРРО: секція <c>Lab:Cash:Fiscal</c>.</summary>
@@ -39,8 +50,14 @@ public sealed class CashFiscalOptions
     public string? CashierPassword { get; set; }
     public string? CashierPinCode { get; set; }
     public int TimeoutSeconds { get; set; } = 30;
-    /// <summary>Код каси ЛІС → ідентифікатор каси (ПРРО) у провайдера.</summary>
+    /// <summary>Скільки разів дочитувати стан чека/зміни і пауза між спробами, мс.</summary>
+    public int PollAttempts { get; set; } = 5;
+    public int PollDelayMs { get; set; } = 700;
+    /// <summary>Код каси ЛІС → ідентифікатор каси (ПРРО) у провайдера (для Checkbox — ключ ліцензії каси; інакше <see cref="LicenseKey"/>).</summary>
     public Dictionary<string, string> Registers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public string? LicenseFor(string? registerCode) =>
+        registerCode != null && Registers.TryGetValue(registerCode, out var k) && !string.IsNullOrWhiteSpace(k) ? k : string.IsNullOrWhiteSpace(LicenseKey) ? null : LicenseKey;
 }
 
 // ------------------------------------------------------------------ платіжний термінал

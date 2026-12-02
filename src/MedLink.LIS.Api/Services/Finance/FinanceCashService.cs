@@ -306,7 +306,7 @@ public sealed class FinanceCashService
                 var deadline = DateTime.UtcNow.AddSeconds(Math.Max(1, _posOptions.MaxWaitSeconds));
                 while (res.Status == PaymentTerminalStatuses.Pending && !string.IsNullOrWhiteSpace(res.TransactionId) && DateTime.UtcNow < deadline)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(_posOptions.StatusPollSeconds, 0, 30)));
+                    await Task.Delay(_posOptions.PollDelay);
                     res = await _pos.GetStatusAsync(res.TransactionId!);
                 }
             }

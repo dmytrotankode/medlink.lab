@@ -1,5 +1,5 @@
 // POS-термінал каси через платіжного провайдера: «оплата карткою на терміналі» з очікуванням результату і повернення за RRN.
-// Термінал каси — Lab:Integrations:Payment:Terminals:{код каси}. Кожна операція записується в журнал обміну lab_integration_exchange.
+// Термінал каси — Lab:Cash:Pos:Registers:{код каси} (або типовий Lab:Cash:Pos:TerminalId). Кожна операція записується в журнал обміну lab_integration_exchange.
 using System.Text.Json;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
