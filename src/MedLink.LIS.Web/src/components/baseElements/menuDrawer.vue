@@ -78,6 +78,12 @@ export default {
   props: {
     value: { type: Boolean, default: true }
   },
+  data () {
+    return { standConsoleEnabled: false };
+  },
+  watch: {
+    rights: { immediate: true, handler () { this.probeStandConsole(); } }
+  },
   computed: {
     ...mapGetters('laboratory', ['panicCount', 'citoCount', 'needsReviewCount', 'lockoutCount']),
     ...mapState('laboratory', ['lastRefreshAt', 'summary']),
@@ -94,6 +100,7 @@ export default {
             { name: 'work', label: _tr('Робота за направленнями'), icon: 'fas fa-tasks', to: { name: 'lab-work' } },
             { name: 'dispatch', label: _tr('Диспетчерський пост'), icon: 'fas fa-broadcast-tower', to: { name: 'lab-dispatch' } },
             { name: 'cito-live', label: _tr('CITO наживо'), icon: 'fas fa-bolt', to: { name: 'lab-cito-live' } },
+            { name: 'mass-casualty', label: _tr('Масове надходження'), icon: 'fas fa-ambulance', to: { name: 'lab-mass-casualty' } },
             { name: 'matrix', label: _tr('Матриця призначень'), icon: 'fas fa-th', to: { name: 'lab-order-matrix' } },
             { name: 'phlebotomy', label: _tr('Пункт забору'), icon: 'fas fa-syringe', to: { name: 'lab-phlebotomy' } },
             { name: 'queue', label: _tr('Електронна черга'), icon: 'fas fa-people-arrows', to: { name: 'lab-queue' } },
@@ -105,6 +112,7 @@ export default {
             { name: 'work-racks', label: _tr('Робочі штативи'), icon: 'fas fa-vials', to: { name: 'lab-work-racks' } },
             { name: 'preanalytics-setup', label: _tr('Пункти забору'), icon: 'fas fa-map-marker-alt', to: { name: 'lab-preanalytics-setup' } },
             { name: 'clients', label: _tr('Клієнти (клініки)'), icon: 'fas fa-handshake', to: { name: 'lab-clients' } },
+            { name: 'districts', label: _tr('Районні лікарні'), icon: 'fas fa-clinic-medical', to: { name: 'lab-districts' } },
             { name: 'partner-access', label: _tr('Доступ до порталів'), icon: 'fas fa-key', to: { name: 'lab-partner-access' } },
             { name: 'send-out', label: _tr('Зовнішні лабораторії'), icon: 'fas fa-share-square', to: { name: 'lab-send-out' } },
             { name: 'workstation', label: _tr('Робочий стіл лаборанта'), icon: 'fas fa-microscope', to: { name: 'lab-workstation' }, badgeKey: 'pending' },
@@ -198,7 +206,8 @@ export default {
             { name: 'updates', label: _tr('Версія й оновлення'), icon: 'fas fa-sync-alt', to: { name: 'lab-admin-updates' } },
             { name: 'licensing', label: _tr('Ліцензування й облік'), icon: 'fas fa-id-card', to: { name: 'lab-admin-licensing' } },
             { name: 'terralab', label: _tr('Міграція з TerraLab'), icon: 'fas fa-file-import', to: { name: 'lab-admin-terralab' } },
-            { name: 'fleet', label: _tr('Парк приладів'), icon: 'fas fa-microscope', to: { name: 'lab-admin-fleet' } }
+            { name: 'fleet', label: _tr('Парк приладів'), icon: 'fas fa-microscope', to: { name: 'lab-admin-fleet' } },
+            { name: 'stand-console', label: _tr('Пульт показу'), icon: 'fas fa-gamepad', to: { name: 'lab-stand-console' }, standConsole: true }
           ]
         },
         {
@@ -209,10 +218,15 @@ export default {
         }
       ];
       const modules = this.$store.getters['context/modules'];
-      return groups.map(g => ({ ...g, items: g.items.filter(i => (i.globalAdmin !== true || (this.user && this.user.isGlobalAdmin)) && routeAllowed(i.to && i.to.name, this.rights, modules, this.user)) })).filter(g => g.items.length);
+      return groups.map(g => ({ ...g, items: g.items.filter(i => (i.globalAdmin !== true || (this.user && this.user.isGlobalAdmin)) && (i.standConsole !== true || this.standConsoleEnabled) && routeAllowed(i.to && i.to.name, this.rights, modules, this.user)) })).filter(g => g.items.length);
     }
   },
   methods: {
+    probeStandConsole () {
+      const modules = this.$store.getters['context/modules'];
+      if (this.standConsoleEnabled || !this.$api || !routeAllowed('lab-stand-console', this.rights, modules, this.user)) return;
+      this.$api.standConsoleStatus().then(s => { this.standConsoleEnabled = !!(s && s.enabled); }).catch(() => { this.standConsoleEnabled = false; });
+    },
     badge (item) {
       switch (item.badgeKey) {
         case 'panic':

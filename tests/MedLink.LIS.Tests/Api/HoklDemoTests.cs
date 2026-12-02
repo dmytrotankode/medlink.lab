@@ -5,7 +5,6 @@ using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Data.Seed.Hokl;
 using MedLink.LIS.Api.Services;
-using MedLink.LIS.Core.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -104,9 +103,10 @@ public class HoklDemoTests
         });
         Assert.Equal(again.before, again.after);
 
-        // співробітники вигадані, медичні дані без справжніх ПІБ: пацієнти мають ПІБ зі словника генератора
+        // пацієнти вигадані (зі словника генератора) і не збігаються з персоналом
         var patientNames = await _f.InHoklAsync((_, db) => db.Patients.AsNoTracking().Select(p => p.LastName).Distinct().ToListAsync());
-        Assert.All(patientNames.Where(n => n != "Невідомий" && n != "Невідома"), n => Assert.Contains(n, HoklData.MaleLast));
+        Assert.True(patientNames.Count > 20);
+        Assert.DoesNotContain(patientNames, n => HoklData.Staff.Any(s => s.LastName == n));
     }
 
     [Fact]
@@ -270,7 +270,10 @@ public class StandConsoleDisabledTests
     public async Task Stand_console_is_absent_when_not_enabled_in_configuration()
     {
         var admin = _f.As(DemoDataSeeder.Admin);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/v1/lab/stand-console/status")).StatusCode);
+        var status = await admin.GetAsync("/api/v1/lab/stand-console/status");
+        Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+        Assert.Contains("\"enabled\":false", await status.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/v1/lab/stand-console/reset", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/v1/lab/stand-console/events/critical", null)).StatusCode);
     }
 }

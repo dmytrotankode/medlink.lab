@@ -84,9 +84,10 @@ public sealed class HoklHistoryGenerator
         {
             var female = Chance(0.52);
             var last = HoklData.MaleLast[_r.Next(HoklData.MaleLast.Length)];
+            if (female) last = last.EndsWith("ий") ? last[..^2] + "а" : last.EndsWith("ов") || last.EndsWith("ев") || last.EndsWith("ін") || last.EndsWith("ин") ? last + "а" : last;
             var first = female ? HoklData.FemaleFirst[_r.Next(HoklData.FemaleFirst.Length)] : HoklData.MaleFirst[_r.Next(HoklData.MaleFirst.Length)];
             var pat = HoklData.Patronymic[_r.Next(HoklData.Patronymic.Length)];
-            var middle = female ? pat + (pat.EndsWith("і") ? "вна" : "івна") : pat + (pat.EndsWith("і") ? "йович" : "ович");
+            var middle = female ? pat + (pat.EndsWith("і") ? "ївна" : "івна") : pat + (pat.EndsWith("і") ? "йович" : "ович");
             var age = Math.Clamp((int)(55 + 18 * Gauss()), 0, 95);
             var p = new OrdPatient
             {

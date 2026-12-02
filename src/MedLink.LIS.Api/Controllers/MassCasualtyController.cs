@@ -44,11 +44,11 @@ public sealed class DistrictAnalyticsController : LisControllerBase
     public DistrictAnalyticsController(DistrictAnalyticsService svc) => _svc = svc;
 
     [HttpGet("analytics/districts")]
-    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
+    [OperationRight(nameof(ApplicationOperations.FinanceReportsRead))]
     public async Task<IActionResult> Summary([FromQuery] DateTime? from, [FromQuery] DateTime? to) => Ok(await _svc.SummaryAsync(from, to));
 
     [HttpGet("analytics/districts/{payerId}/act")]
-    [OperationRight(nameof(ApplicationOperations.ReportsRead))]
+    [OperationRight(nameof(ApplicationOperations.FinanceReportsRead))]
     public async Task<IActionResult> Act(string payerId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? format = "json") =>
         TableResult(await _svc.ActAsync(payerId, from, to), format, $"act-{payerId}");
 }

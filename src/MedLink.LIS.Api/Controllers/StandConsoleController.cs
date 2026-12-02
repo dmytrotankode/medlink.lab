@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace MedLink.LIS.Api.Controllers;
 
-/// <summary>Пульт показу: доступний лише адміністратору і лише коли ввімкнено Lab:StandConsole:Enabled (інакше 404).</summary>
+/// <summary>Пульт показу: доступний лише адміністратору і лише коли ввімкнено Lab:StandConsole:Enabled (інакше стан — enabled=false, дії — 404).</summary>
 public sealed class StandConsoleController : LisControllerBase, IActionFilter
 {
     private readonly StandConsoleService _svc;
@@ -16,7 +16,9 @@ public sealed class StandConsoleController : LisControllerBase, IActionFilter
     [NonAction]
     public void OnActionExecuting(ActionExecutingContext context)
     {
-        if (!StandConsoleService.Enabled(_cfg)) context.Result = NotFound();
+        // стан відповідає завжди (меню ховає пункт), решта дій без увімкнення не існує
+        if (!StandConsoleService.Enabled(_cfg))
+            context.Result = context.ActionDescriptor.RouteValues.TryGetValue("action", out var a) && a == nameof(Status) ? Ok(new { enabled = false }) : NotFound();
     }
 
     [NonAction]
