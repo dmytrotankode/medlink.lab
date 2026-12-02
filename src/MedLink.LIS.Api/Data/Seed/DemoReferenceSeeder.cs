@@ -173,7 +173,7 @@ public sealed class DemoReferenceSeeder
         if (point == null || lab == null || await _db.CourierRoutes.AnyAsync()) return;
         var route = await _pre.CreateRouteAsync(new CourierRouteRequest
         {
-            Code = "ROUTE-1", Name = "Пункт забору → лабораторія", CourierName = "Ткаченко А.М.", CourierPhone = "+380671000005", CourierEmployeeId = DemoDataSeeder.Courier, MaxTransitMinutes = 120,
+            Code = "ROUTE-1", Name = "Пункт забору → лабораторія", CourierName = "Ткаченко А.М.", CourierPhone = "+380671000005", CourierEmployeeId = DemoDataSeeder.CourierMan, MaxTransitMinutes = 120,
             Points = new() { new CourierRoutePointRequest { DepartmentId = point, PlannedOffsetMinutes = 0 }, new CourierRoutePointRequest { DepartmentId = lab, PlannedOffsetMinutes = 45 } }
         });
         var routeId = (string)route.GetType().GetProperty("Id")!.GetValue(route)!;

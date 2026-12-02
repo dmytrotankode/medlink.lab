@@ -19,6 +19,7 @@ public static class DispatchHubInfo
 }
 
 /// <summary>Хаб табло: підключення можливе лише з вибраним профілем співробітника; з'єднання потрапляє в групу своєї організації.</summary>
+[Microsoft.AspNetCore.Authorization.Authorize]
 public sealed class DispatchHub : Hub
 {
     public override async Task OnConnectedAsync()

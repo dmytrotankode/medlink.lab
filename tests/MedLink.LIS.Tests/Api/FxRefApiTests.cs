@@ -46,19 +46,28 @@ public class FxRefApiTests
     public async Task Route_is_bound_to_a_courier_employee_and_listed_in_my_routes_with_geo_endpoint()
     {
         var admin = _f.As(DemoDataSeeder.Admin);
+        // маршрути кур'єра — модуль «Розширена преаналітика» (за замовчуванням вимкнений)
+        var before = (await Json(await admin.GetAsync(Api + "settings/lab")))["modulePreanalytics"]!.GetValue<bool>();
+        await Json(await admin.PutAsJsonAsync(Api + "settings/lab", new { modules = new Dictionary<string, bool> { ["preanalytics"] = true } }));
+        try { await RouteScenario(admin); }
+        finally { await Json(await admin.PutAsJsonAsync(Api + "settings/lab", new { modules = new Dictionary<string, bool> { ["preanalytics"] = before } })); }
+    }
+
+    private async Task RouteScenario(HttpClient admin)
+    {
         var points = new[]
         {
             new { departmentId = _f.DivisionId(DemoDataSeeder.CollectionPointCode), plannedOffsetMinutes = 0 },
             new { departmentId = _f.DivisionId(DemoDataSeeder.DeptCode), plannedOffsetMinutes = 40 }
         };
-        // кур'єром може бути лише співробітник з роллю COURIER
+        // кур'єром може бути лише співробітник з роллю COURIER (DemoDataSeeder.Courier — це LOGISTICS_MAN, справжній кур'єр — CourierMan)
         await Problem(await admin.PostAsJsonAsync(Api + "logistics/routes", new { code = "RT-" + Uniq(), name = "Невірний кур'єр", courierEmployeeId = DemoDataSeeder.Nurse, points }), HttpStatusCode.BadRequest);
         var code = "RT-" + Uniq();
-        var route = await Json(await admin.PostAsJsonAsync(Api + "logistics/routes", new { code, name = "Маршрут кур'єра", courierEmployeeId = DemoDataSeeder.Courier, points }));
+        var route = await Json(await admin.PostAsJsonAsync(Api + "logistics/routes", new { code, name = "Маршрут кур'єра", courierEmployeeId = DemoDataSeeder.CourierMan, points }));
         var id = S(route["id"]);
-        Assert.Equal(DemoDataSeeder.Courier, S(route["courierEmployeeId"]));
+        Assert.Equal(DemoDataSeeder.CourierMan, S(route["courierEmployeeId"]));
 
-        var mine = await Json(await _f.As(DemoDataSeeder.Courier).GetAsync(Api + "courier/my-routes"));
+        var mine = await Json(await _f.As(DemoDataSeeder.CourierMan).GetAsync(Api + "courier/my-routes"));
         var row = mine.AsArray().Single(r => S(r!["id"]) == id)!;
         Assert.Equal(2, row["points"]!.AsArray().Count);
 
@@ -83,9 +92,11 @@ public class FxRefApiTests
         var results = res["results"]!.AsArray();
         Assert.Equal("A01", S(results[0]!["coordinate"]));
         Assert.False(results[1]!["ok"]!.GetValue<bool>());
-        Assert.Equal("B01", S(results[2]!["coordinate"]));
+        // наступна вільна комірка — за рядками (контракт place-batch): A01 → A02
+        Assert.Equal("A02", S(results[2]!["coordinate"]));
         await Problem(await tech.PostAsJsonAsync(Api + "biobank/cells/place-batch", new { rackId = S(rack["id"]), barcodes = Array.Empty<string>() }), HttpStatusCode.BadRequest);
-        await Problem(await _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync(Api + "biobank/cells/place-batch", new { rackId = S(rack["id"]), barcodes = new[] { a.Barcode } }), HttpStatusCode.Forbidden);
+        // BiobankPlace: LAB_ADMIN, LAB_DOCTOR, LAB_TECHNICIAN, LAB_HEAD — реєстратор не розміщує
+        await Problem(await _f.As(DemoDataSeeder.Registrar).PostAsJsonAsync(Api + "biobank/cells/place-batch", new { rackId = S(rack["id"]), barcodes = new[] { a.Barcode } }), HttpStatusCode.Forbidden);
     }
 
     // ---------- акт утилізації: комісія й підписи ----------
