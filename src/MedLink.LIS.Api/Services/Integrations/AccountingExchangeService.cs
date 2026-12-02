@@ -144,7 +144,7 @@ public sealed class AccountingExchangeService
         return new { export = await ExportAsync(e.Id), exchange = InsuranceExchangeService.ExchangeDto(row) };
     }
 
-    private async Task<object?> ExportAsync(string id) => (await _cash.ExportsAsync(null)).FirstOrDefault(x => (string?)x.GetType().GetProperty("Id")?.GetValue(x) == id);
+    private Task<object?> ExportAsync(string id) => _cash.ExportAsync(id);
 
     public async Task<object> SyncAsync(string exportId, CancellationToken ct = default)
     {

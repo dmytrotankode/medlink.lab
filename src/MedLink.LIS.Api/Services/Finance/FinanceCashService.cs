@@ -388,6 +388,10 @@ public sealed class FinanceCashService
         return new { r.Id, r.Status, r.FiscalNumber, r.ErrorText };
     }
 
+    /// <summary>Один пакет передачі у фінмодуль (як у списку пакетів) або null.</summary>
+    public async Task<object?> ExportAsync(string id) =>
+        await _db.FinanceExports.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id && e.RecordState != RecordStates.Deleted) is { } e ? ExportDto(e) : null;
+
     private static object ExportDto(LabFinanceExport e) => new { e.Id, e.Number, e.PeriodFrom, e.PeriodTo, e.Status, e.ChargesCount, e.PaymentsCount, e.ChargesAmount, e.PaymentsAmount, e.SentAt, e.ConfirmedAt, e.ExternalRef, e.Note, e.CreatedOn };
 
     public async Task<List<object>> ExportsAsync(string? status) =>
