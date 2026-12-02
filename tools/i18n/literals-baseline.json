@@ -1,7 +1,7 @@
 {
-  "total": 18418,
+  "total": 18422,
   "files": 620,
-  "sha256": "02b811bd094dddeea6b2011059ddf08ad4838c57effc74980c963f8ea41b4057",
+  "sha256": "0a91f87d74f0a36c76fc6ad284c33a8c9b116a761d840b95bc933c68ea653adf",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
@@ -81,7 +81,7 @@
     "src/MedLink.LIS.Api/Infrastructure/ApiMessagesExtra.cs": 938,
     "src/MedLink.LIS.Api/Infrastructure/ConnectorApiKeyFilter.cs": 4,
     "src/MedLink.LIS.Api/Infrastructure/PortalAccess.cs": 5,
-    "src/MedLink.LIS.Api/Infrastructure/PublicAccess.cs": 8,
+    "src/MedLink.LIS.Api/Infrastructure/PublicAccess.cs": 12,
     "src/MedLink.LIS.Api/Infrastructure/PwaAssets.cs": 2,
     "src/MedLink.LIS.Api/Infrastructure/QueuePublicAccessFilter.cs": 1,
     "src/MedLink.LIS.Api/Infrastructure/StartupConfigCheck.cs": 8,
