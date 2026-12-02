@@ -373,7 +373,9 @@ public class PathologyApiTests
         var citoRow = Items(all).Single(x => S(x["id"]) == S(citoCase["id"]));
         Assert.True(citoRow["cito"]!.GetValue<bool>());
         Assert.InRange(citoRow["citoMinutes"]!.GetValue<int>(), 0, 2);
-        Assert.Equal(S(citoCase["id"]), S(Items(all)[0]["id"]));
+        // CITO-справи йдуть першими; інші тести колекції можуть мати власні відкриті CITO-справи
+        var leadingCito = Items(all).TakeWhile(x => x!["cito"]!.GetValue<bool>()).Select(x => S(x!["id"])).ToList();
+        Assert.Contains(S(citoCase["id"]), leadingCito);
         Assert.True(all["tiles"]![PathStages.Microscopy]!.GetValue<int>() >= 1);
         Assert.True(all["tiles"]![PathStages.Received]!.GetValue<int>() >= 1);
         Assert.Contains(Items(await Json(await Pathologist.GetAsync($"{B}/cases?stage=cito"))), x => S(x["id"]) == S(citoCase["id"]));
@@ -1016,7 +1018,10 @@ public class PathologyApiTests
         await Problem(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/cito-notice", notice), HttpStatusCode.Conflict);
         var repeated = await Json(await Pathologist.PostAsJsonAsync($"{B}/cases/{id}/cito-notice", new { notice.text, notice.notifiedPerson, method = "IN_PERSON", readBack = true, repeat = true }));
         Assert.Equal(2, repeated["citoNotices"]!.AsArray().Count);
-        Assert.Equal(S(done["citoTimer"]!["notifiedAt"]), S(repeated["citoTimer"]!["notifiedAt"]));
+        // PostgreSQL зберігає мікросекунди — порівнюємо момент, а не рядок із 7 знаками
+        var firstNotified = DateTimeOffset.Parse(S(done["citoTimer"]!["notifiedAt"])!);
+        var keptNotified = DateTimeOffset.Parse(S(repeated["citoTimer"]!["notifiedAt"])!);
+        Assert.True(Math.Abs((firstNotified - keptNotified).TotalMilliseconds) < 1, $"{firstNotified:O} ≠ {keptNotified:O}");
     }
 
     [Fact]
