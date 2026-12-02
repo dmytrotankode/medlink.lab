@@ -164,13 +164,16 @@ public sealed class FhirOrderService
 
         // нові: одне замовлення ЛІС на пацієнта й номер направлення (requisition)
         var created = new List<(RequestItem Item, LabFhirServiceRequest Row)>();
+        // Ключ інтеграції не має відділення співробітника: замовлення МІС належить лабораторному підрозділу закладу (потрібен для висновку mis_diagnostic_report)
+        var labDivisionId = await _db.Divisions.AsNoTracking().Where(d => d.Type == DivisionTypes.Laboratory && d.IsActive && d.RecordState != RecordStates.Deleted)
+            .OrderBy(d => d.Code).Select(d => d.Id).FirstOrDefaultAsync();
         foreach (var group in requests.Where(r => !r.Revoke && r.Existing == null).GroupBy(r => (r.PatientKey, Requisition: r.Resource.Requisition?.Value ?? "")))
         {
             var items = group.ToList();
             var patient = patients[group.Key.PatientKey];
             var req = new CreateOrderRequest
             {
-                PatientId = patient.ExistingId, PayerId = c.Client.PayerId,
+                PatientId = patient.ExistingId, PayerId = c.Client.PayerId, DepartmentId = labDivisionId,
                 IsUrgentCito = items.Any(i => i.Resource.Priority is RequestPriority.Urgent or RequestPriority.Asap or RequestPriority.Stat),
                 ReferrerNumber = Trim(string.IsNullOrEmpty(group.Key.Requisition) ? items[0].Value : group.Key.Requisition, 64),
                 ClinicalNotes = string.Join("\n", items.SelectMany(i => i.Resource.Note).Select(n => n.Text).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct()) is { Length: > 0 } notes ? notes : null,

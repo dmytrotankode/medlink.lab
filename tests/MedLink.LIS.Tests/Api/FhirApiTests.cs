@@ -276,7 +276,8 @@ public class FhirApiTests : IClassFixture<FhirApiFactory>, IDisposable
         var sr = new ServiceRequest();
         sr.Identifier.Add(new Identifier(MisSystem, "X1"));
         var o2 = await Read<OperationOutcome>(await fhir.PostAsync($"{Fhir}/ServiceRequest", Body(sr)), HttpStatusCode.BadRequest);
-        Assert.Contains("FHIR R4", o2.Issue[0].Diagnostics);
+        // строгий розбір SDK відхиляє ресурс без обов'язкового intent ще до доменної валідації
+        Assert.Contains(o2.Issue, i => (i.Diagnostics ?? "").Contains("intent"));
         // невідомий код дослідження
         var unknown = OrderBundle("UNK-" + Guid.NewGuid().ToString("N")[..6], "Невідома", "NO_SUCH_TEST");
         await Read<OperationOutcome>(await fhir.PostAsync(Fhir, Body(unknown)), HttpStatusCode.UnprocessableEntity);
