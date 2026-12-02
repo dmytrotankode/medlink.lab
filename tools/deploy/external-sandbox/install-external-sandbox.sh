@@ -8,7 +8,8 @@
 #   Перевірка: curl -s http://127.0.0.1:5195/health ; службова сторінка — http://127.0.0.1:5195/sandbox (через ssh-тунель).
 #   Видалення: ./install-external-sandbox.sh --remove
 #
-# Потрібен .NET 8 runtime (ASP.NET Core) на сервері — той самий, що для ЛІС. Секрети — лише в /etc/medlink/external-sandbox.env.
+# Потрібен ASP.NET Core runtime 8 або новіший (на стенді — лише .NET 10; юніт задає DOTNET_ROLL_FORWARD=Major).
+# Шлях до dotnet визначається під час --install (command -v dotnet, запасний /usr/share/dotnet/dotnet). Секрети — лише в /etc/medlink/external-sandbox.env.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP=/opt/medlink-external-sandbox
@@ -29,7 +30,11 @@ case "${1:-}" in
   --install)
     PKG="${2:?шлях до medlink-external-sandbox.tar.gz}"
     [ "$(id -u)" = 0 ] || { echo "Потрібен root"; exit 1; }
-    command -v dotnet >/dev/null || { echo "Немає dotnet (потрібен ASP.NET Core 8 runtime)"; exit 1; }
+    # шлях до dotnet: з PATH (з розкриттям символьного посилання), інакше типове розташування пакета Microsoft
+    DOTNET="$(command -v dotnet 2>/dev/null || true)"
+    [ -n "$DOTNET" ] && DOTNET="$(readlink -f "$DOTNET")"
+    [ -x "${DOTNET:-}" ] || DOTNET=/usr/share/dotnet/dotnet
+    [ -x "$DOTNET" ] || { echo "Немає dotnet (потрібен ASP.NET Core runtime 8 або новіший; збірка запускається з DOTNET_ROLL_FORWARD=Major)"; exit 1; }
     TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
     tar -C "$TMP" -xzf "$PKG"
     id "$USER_NAME" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$USER_NAME"
@@ -44,7 +49,8 @@ case "${1:-}" in
       echo "Створено $ENV_FILE — заповніть секрети (ті самі, що в env ЛІС) і перезапустіть: systemctl restart $UNIT"
     fi
     chown root:"$USER_NAME" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
-    cp "$TMP/$UNIT" "/etc/systemd/system/$UNIT"
+    sed -e "s#^ExecStart=[^ ]*dotnet #ExecStart=$DOTNET #" "$TMP/$UNIT" > "/etc/systemd/system/$UNIT"
+    chmod 0644 "/etc/systemd/system/$UNIT"
     systemctl daemon-reload
     systemctl enable --now "$UNIT"
     sleep 3

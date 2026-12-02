@@ -6,10 +6,12 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/medlink-external-sandbox
-ExecStart=/usr/bin/dotnet /opt/medlink-external-sandbox/MedLink.ExternalSandbox.dll
+ExecStart=/usr/share/dotnet/dotnet /opt/medlink-external-sandbox/MedLink.ExternalSandbox.dll
 EnvironmentFile=-/etc/medlink/external-sandbox.env
 Environment=DOTNET_ENVIRONMENT=Production
 Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+# на сервері стенду лише runtime .NET 10 — запуск збірки net8.0 на новішому major
+Environment=DOTNET_ROLL_FORWARD=Major
 Environment=DOTNET_gcServer=0
 Environment=DOTNET_GCHeapHardLimit=0x6000000
 Environment=ASPNETCORE_URLS=http://127.0.0.1:5195
