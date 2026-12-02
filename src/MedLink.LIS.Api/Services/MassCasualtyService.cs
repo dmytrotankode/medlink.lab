@@ -51,6 +51,9 @@ public sealed class MassCasualtyPanelRequest
 
 public sealed class MassCasualtyService
 {
+    /// <summary>Внутрішнє направлення приймального відділення без вибору лікаря (масове надходження, події пульта показу).</summary>
+    public const string EmergencyReferrer = "Черговий лікар приймального відділення";
+
     public const string TemporarySystem = "urn:medlink:lab:temporary-patient";
     public const string TraumaPanelCode = "PROF_TRAUMA";
     public const int MaxBatch = 50;
@@ -174,7 +177,7 @@ public sealed class MassCasualtyService
 
             var order = await _orders.CreateAsync(new CreateOrderRequest
             {
-                PatientId = patient.Id, DepartmentId = departmentId, IsUrgentCito = true, ReferralType = ReferralTypes.Internal,
+                PatientId = patient.Id, DepartmentId = departmentId, IsUrgentCito = true, ReferralType = ReferralTypes.Internal, ReferrerDoctorName = EmergencyReferrer,
                 ClinicalNotes = "Масове надходження, тимчасова картка " + number, ProfileIds = { panelCode }
             });
             orderIds.Add(order.Id);

@@ -25,6 +25,9 @@ public sealed class StandEventRequest
 
 public sealed class StandConsoleService
 {
+    /// <summary>Внутрішнє направлення приймального відділення без вибору лікаря (масове надходження, події пульта показу).</summary>
+    public const string EmergencyReferrer = "Черговий лікар приймального відділення";
+
     private static readonly string[] AbgTests = { "PH", "PCO2", "PO2", "HCO3", "BE", "LACTATE", "K", "NA", "CL", "GLU" };
     private static readonly Dictionary<string, (double Normal, double Critical)> AbgValues = new()
     {
@@ -114,7 +117,7 @@ public sealed class StandConsoleService
 
         var order = await _orders.CreateAsync(new CreateOrderRequest
         {
-            PatientId = patient.Id, DepartmentId = await EmergencyDivisionAsync(), IsUrgentCito = true, ReferralType = ReferralTypes.Internal,
+            PatientId = patient.Id, DepartmentId = await EmergencyDivisionAsync(), IsUrgentCito = true, ReferralType = ReferralTypes.Internal, ReferrerDoctorName = EmergencyReferrer,
             ClinicalNotes = "Направлення МІС " + number, TestIds = { "PH", "PCO2", "PO2", "LACTATE", "K", "NA", "WBC", "HGB", "PLT" }
         });
         return new { source = "lis", referralNumber = number, patient = patient.Caption, orderId = order.Id, orderNumber = order.OrderNumber };
@@ -134,7 +137,7 @@ public sealed class StandConsoleService
         var patient = await RandomPatientAsync();
         var order = await _orders.CreateAsync(new CreateOrderRequest
         {
-            PatientId = patient.Id, DepartmentId = await EmergencyDivisionAsync(), IsUrgentCito = true, ReferralType = ReferralTypes.Internal,
+            PatientId = patient.Id, DepartmentId = await EmergencyDivisionAsync(), IsUrgentCito = true, ReferralType = ReferralTypes.Internal, ReferrerDoctorName = EmergencyReferrer,
             ClinicalNotes = critical ? "Політравма, шоковий стан" : "Контроль газів крові", TestIds = codes
         });
         foreach (var s in order.Samples)

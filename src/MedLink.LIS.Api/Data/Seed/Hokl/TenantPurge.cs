@@ -65,18 +65,18 @@ SELECT table_name AS ""Value"" FROM information_schema.columns WHERE table_schem
         // Таблиці з ключами, що посилаються на рядки з плану, але самі в план не входять (циклічні або без tenant_id), обробляються обнуленням.
         foreach (var t in plan.Where(withTenant.Contains))
             foreach (var fk in fks.Where(f => f.Child == t && f.Parent == t && f.Nullable))
-                await db.Database.ExecuteSqlRawAsync($"UPDATE {Q(t)} SET {Q(fk.ChildColumn)} = NULL WHERE tenant_id = {{0}} AND {Q(fk.ChildColumn)} IS NOT NULL", tenant);
+                await db.Database.ExecuteSqlRawAsync($"UPDATE {Q(t)} SET {Q(fk.ChildColumn)} = NULL WHERE tenant_id::text = {{0}} AND {Q(fk.ChildColumn)} IS NOT NULL", tenant);
 
         foreach (var t in extra.Concat(plan))
         {
             if (withTenant.Contains(t))
-                counts[t] = await db.Database.ExecuteSqlRawAsync($"DELETE FROM {Q(t)} WHERE tenant_id = {{0}}", tenant);
+                counts[t] = await db.Database.ExecuteSqlRawAsync($"DELETE FROM {Q(t)} WHERE tenant_id::text = {{0}}", tenant);
             else
             {
                 // таблиця без tenant_id: видаляємо рядки, що посилаються на рядки тенанта в батьківській таблиці
                 var n = 0;
                 foreach (var fk in fks.Where(f => f.Child == t && withTenant.Contains(f.Parent)))
-                    n += await db.Database.ExecuteSqlRawAsync($"DELETE FROM {Q(t)} WHERE {Q(fk.ChildColumn)} IN (SELECT id FROM {Q(fk.Parent)} WHERE tenant_id = {{0}})", tenant);
+                    n += await db.Database.ExecuteSqlRawAsync($"DELETE FROM {Q(t)} WHERE {Q(fk.ChildColumn)} IN (SELECT id FROM {Q(fk.Parent)} WHERE tenant_id::text = {{0}})", tenant);
                 counts[t] = n;
             }
         }

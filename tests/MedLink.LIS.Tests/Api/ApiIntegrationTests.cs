@@ -35,7 +35,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
     public ManualClock Clock { get; } = new();
     public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
 
-    private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar, DemoDataSeeder.Pathologist, DemoDataSeeder.Histotechnician, DemoDataSeeder.LabHead, DemoDataSeeder.QualityManager, DemoDataSeeder.Bacteriologist, DemoDataSeeder.Auditor };
+    private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar, DemoDataSeeder.Pathologist, DemoDataSeeder.Histotechnician, DemoDataSeeder.LabHead, DemoDataSeeder.QualityManager, DemoDataSeeder.Bacteriologist, DemoDataSeeder.Auditor, DemoDataSeeder.CourierMan };
     private readonly string _connectionString = TestDatabase.Create();
     private readonly ConcurrentDictionary<string, bool> _selected = new();
     private readonly Dictionary<string, Guid> _roleIds = new();
@@ -115,7 +115,8 @@ public class LisApiFactory : WebApplicationFactory<Program>
         var host = base.CreateHost(builder);
         using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-        _tenantId = db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(t => t.Id).SingleAsync()).GetAwaiter().GetResult();
+        // основний тенант стенду; демо-організація ХОКЛ (Lab:Hokl:Enabled) — окремий тенант
+        _tenantId = db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Where(t => t.Id != MedLink.LIS.Api.Data.Seed.Hokl.HoklDemoSeeder.DefaultTenantId).Select(t => t.Id).SingleAsync()).GetAwaiter().GetResult();
         using var tenantScope = TestTenantScope.Enter(db, _tenantId);
         foreach (var division in db.Divisions.AsNoTracking())
             _divisionIds[division.Code] = division.Id;
