@@ -1729,3 +1729,23 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 Консольний режим API (без запуску сервера): `dotnet run --project src/MedLink.LIS.Api -- --onco-import --local <файл> --ehealth <файл> [--tenant <GUID>] [--apply] [--analyze-only] [--no-observation-tests] [--report <файл>]`; без `--apply` — dry-run, `--analyze-only` не звертається до БД.
 
+
+## 19. Демо-організація ХОКЛ, масове надходження, районні лікарні, пульт показу (потік FX-hokl, 02.12.2026; без міграцій)
+
+**Демо-організація ХОКЛ.** Окремий сідер `HoklDemoSeeder`, вмикається `Lab:Hokl:Enabled=true` (параметри: `Lab:Hokl:TenantId` — типово `0c0f1a00-0000-4000-8000-0000000000c1`, `Lab:Hokl:Days` — 90, `Lab:Hokl:OrdersPerDay` — 450, `Lab:Hokl:Seed`). Створює тенант (`tn_tenant`, `org_organization`, `org_department`/`tn_division`), 24 відділення + підрозділи лабораторії, 14 вигаданих співробітників (`cmn_person`, `org_employee`, `id_membership`, профілі прав), 11 аналізаторів, коннектор ургентної лабораторії з картою каналів ABL800, 7 районних лікарень як платників-клінік з прайсом `OKL-DISTRICT`, склад і партії реагентів з тендерними сумами, посів `CULTURE_AST`, панель «Травма», критичні значення; далі історію за N діб (вигадані пацієнти `ord_patient`, замовлення, проби з браком і порушенням температури, результати, автоверифікація, повідомлення про критичні, нарахування районам, посіви з ізолятами й антибіотикограмою). Ідемпотентний: маркери `hokl.org`, `hokl.history` у `lab_seed_marker`.
+
+**Масове надходження** (права: `MassCasualtyRegister` — адміністратор, реєстратор, лаборант, лікар-лаборант, завідувач; `MassCasualtyPanelEdit` — адміністратор, завідувач):
+
+| Метод | Шлях | Опис |
+|---|---|---|
+| POST | `/mass-casualty/register` | `{count?, gender?, approxAge?, victims?:[{gender:M\|F\|U, approxAge}], departmentId?, panelCode?}` → 201 `{count, items:[{patientId, temporaryNumber, caption, orderId, orderNumber, barcodes}], labelsUrl}`. До 50 тимчасових карток «Невідомий/Невідома ddMM-NN» (ідентифікатор `ord_patient_identifier.system = urn:medlink:lab:temporary-patient`), на кожну — CITO-замовлення з панеллю `PROF_TRAUMA` у відділення `EMD` |
+| GET | `/mass-casualty/queue?includeClosed=` | черга тимчасових карток: етап `WAITING\|COLLECTED\|RECEIVED\|RESULTS\|DONE`, `elapsedMinutes`, лічильники показників і критичних |
+| GET | `/mass-casualty/labels.pdf?orderIds=a,b&size=` | етикетки всіх проб пачкою |
+| POST | `/mass-casualty/patients/{id}/identify` | `{targetPatientId}` або `{newPatient}` — злиття через `PatientMergeService`; 409 `NOT_TEMPORARY`, `TARGET_TEMPORARY` |
+| GET/PUT | `/mass-casualty/panel` | склад панелі «Травма» (`{testCodes:[...]}`) |
+
+Тимчасова картка недоступна в застосунку пацієнта (`PatientAppService.LinkedPatientAsync` повертає «не прив'язано»).
+
+**Районні лікарні** (право `FinanceReportsRead`): `GET /analytics/districts?from&to` — по кожному платнику-клініці: замовлення, CITO, дослідження, завершені, проби, брак (кількість, %, основна причина), порушення температури, медіана доставки (забір→прийом), медіана від забору до результату, сума нарахувань, виставлено актів; `GET /analytics/districts/{payerId}/act?from&to&format=json|pdf|xlsx` — акт виконаних робіт (`ReportTable`: послуга, кількість, ціна, сума, разом).
+
+**Пульт показу** (право `StandConsoleManage` — лише адміністратор; вмикається `Lab:StandConsole:Enabled=true`, інакше `GET status` → `{enabled:false}`, решта — 404): `GET /stand-console/status`, `POST /stand-console/reset` (лише для тенанта ХОКЛ: видаляє замовлення, пацієнтів і всі залежні записи тенанта за зовнішніми ключами PostgreSQL і будує історію заново), `POST /stand-console/events/mis-referral` (`{template?}`; якщо задано `Lab:StandConsole:SandboxUrl` — виклик пісочниці `POST {url}/mis/referrals/send?template=N`, інакше `MisReferralService`), `POST /stand-console/events/analyzer-result`, `POST /stand-console/events/critical` (CITO-замовлення, забір і прийом, пакет результатів через `ConnectorService.AcceptResultsAsync` від коннектора ургентної лабораторії), `POST /stand-console/events/mass-casualty` (`{count}`).
