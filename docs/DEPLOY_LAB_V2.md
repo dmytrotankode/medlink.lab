@@ -30,6 +30,13 @@ dotnet ef migrations script --idempotent --project src/MedLink.LIS.Api --context
   --output .deploy/v2-migrations.sql --configuration Release
 ```
 
+### 1.1. Лише SPA (без перевикладки API)
+
+SPA стенду збирається **тільки** з трьома змінними: `LIS_PUBLIC_PATH=/lab-v2/`, `API_BASE=/lab-v2/api/v1/lab`, `ACCOUNT_API_BASE=/lab-v2/api/account`
+(без двох останніх запити йдуть на `/api/...` у корені домену, дають 404, вхід висне на «Не авторизовано»; інцидент 02.12.2026).
+Скрипт `tools/deploy/build-spa-lab-v2.ps1` виставляє всі змінні, збирає `dist/spa`, префіксує `/statics/js/` і перевіряє бандли на голі API-шляхи.
+Заливка: бекап `wwwroot` у `wwwroot.bak-<мітка>`, заміна лише статичних файлів SPA в `/srv/medlink-lab-v2/app/wwwroot` (dll, `app.env`, `wsi`, `connector*` не чіпати); перезапуск не потрібен.
+
 ## 2. Preflight (лише читання)
 
 ```bash
