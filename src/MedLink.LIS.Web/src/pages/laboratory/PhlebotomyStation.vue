@@ -1,6 +1,6 @@
 <template>
   <div class="phlebotomy-page" data-testid="phlebotomyPage">
-    <page-header :title="$tr('Пункт забору біоматеріалу')" icon="fas fa-syringe" :subtitle="$tr('Сканування штрихкоду → картка проби → чек-лист → забір → етикетка 40×25 мм')" :breadcrumbs="[{ label: $tr('Пункт забору') }]">
+    <page-header :title="$tr('Пункт забору біоматеріалу')" icon="fas fa-syringe" :breadcrumbs="[{ label: $tr('Пункт забору') }]">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="loadLists" />
       <q-btn :disable="!can('OrderCreate')" unelevated color="primary" icon="add" :label="$tr('Нове направлення')" @click="createOpen = true" />
     </page-header>
@@ -70,6 +70,7 @@
               <q-btn data-guide-id="phlebotomy-proc-btn" outline color="teal-7" icon="biotech" :label="$tr('Обробка зразка')" :to="{ name: 'lab-sample-processing', params: { barcode: sample.barcode } }" />
               <q-btn :disable="!can('SampleReject')" data-guide-id="phlebotomy-reject-btn" flat color="negative" icon="block" :label="$tr('Відхилити')" @click="rejectOpen = true" />
             </div>
+            <div v-if="sample.status !== 'PENDING'" class="text-caption text-grey-7 q-mt-sm"><q-icon name="info" /> {{ $tr('Проба вже у статусі «{0}» — забір недоступний.', [sample.status]) }}</div>
           </div>
         </div>
         <div v-else-if="scanned && !scanning" class="medlink-card q-pa-md q-mb-md">
@@ -93,9 +94,20 @@
           <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8">
             <q-tab data-guide-id="phlebotomy-tab-pending" name="pending" :label="$tr('Очікують забору ({0})', [pending.length])" icon="hourglass_empty" />
             <q-tab data-guide-id="phlebotomy-tab-collected" name="collected" :label="$tr('Забрано сьогодні ({0})', [collectedToday.length])" icon="colorize" />
+            <q-tab v-if="can('SampleReceive')" name="series" :label="$tr('Прийом серії')" icon="playlist_add_check" data-testid="tabSeries" />
           </q-tabs>
           <q-separator />
-          <q-table data-guide-id="phlebotomy-samples-table"
+          <div v-if="tab === 'series'" class="q-pa-md" data-testid="seriesPanel">
+            <barcode-scanner :label="$tr('Скануйте пробірки підряд')" @scan="receiveOne" />
+            <div class="q-mt-sm text-caption">{{ $tr('Прийнято: {0} · помилок: {1}', [seriesOk, seriesFail]) }}</div>
+            <q-list dense separator class="q-mt-xs series-list">
+              <q-item v-for="(r, i) in series" :key="i" :data-testid="'series-' + r.barcode">
+                <q-item-section avatar><q-icon :name="r.ok ? 'check_circle' : 'error'" :color="r.ok ? 'positive' : 'negative'" /></q-item-section>
+                <q-item-section><q-item-label class="mono">{{ r.barcode }}</q-item-label><q-item-label v-if="r.message" caption>{{ r.message }}</q-item-label></q-item-section>
+              </q-item>
+            </q-list>
+          </div>
+          <q-table v-else data-guide-id="phlebotomy-samples-table"
             :data="tab === 'pending' ? pending : collectedToday"
             :columns="columns"
             row-key="id"
@@ -167,6 +179,7 @@ export default {
       pending: [],
       collected: [],
       tab: 'pending',
+      series: [],
       collectOpen: false, rejectOpen: false, sampleEditOpen: false, labelsOpen: false, createOpen: false, deleteOpen: false,
       editing: null,
       pagination: { rowsPerPage: 15 },
@@ -182,6 +195,8 @@ export default {
     };
   },
   computed: {
+    seriesOk () { return this.series.filter(r => r.ok).length; },
+    seriesFail () { return this.series.filter(r => !r.ok).length; },
     collectedToday () {
       const today = todayIso();
       return this.collected.filter(s => !s.collectedAt || toIsoDate(s.collectedAt) === today);
@@ -260,6 +275,32 @@ export default {
         this.label = null;
         if (!silent) this.notifyError(e);
       }
+    },
+    /** Потоковий прийом у лабораторії: кожен скан одразу приймає пробірку; звуковий відгук відрізняє успіх від помилки. */
+    async receiveOne (code) {
+      let entry;
+      try {
+        await this.$api.receiveSample(code, {});
+        entry = { barcode: code, ok: true, message: '' };
+        this.beep(true);
+      } catch (e) {
+        entry = { barcode: code, ok: false, message: e.userMessage || _tr('Помилка') };
+        this.beep(false);
+      }
+      this.series.unshift(entry);
+    },
+    beep (ok) {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        this.audio = this.audio || new Ctx();
+        const osc = this.audio.createOscillator();
+        const gain = this.audio.createGain();
+        osc.frequency.value = ok ? 880 : 220;
+        gain.gain.value = 0.1;
+        osc.connect(gain); gain.connect(this.audio.destination);
+        osc.start(); osc.stop(this.audio.currentTime + (ok ? 0.12 : 0.4));
+      } catch (e) { /* звук недоступний */ }
     },
     quickCollect (row) {
       this.quickSample = row;

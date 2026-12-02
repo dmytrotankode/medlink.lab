@@ -73,7 +73,7 @@ public static class DispatchPanels
     /// <summary>Пороги за замовчуванням (хв): жовтий / червоний рівень; для OVERDUE — відхилення від строку, для CRITICALS — час без дзвінка лікарю тощо.</summary>
     public static (int Warn, int Crit) DefaultThresholds(string code) => code switch
     {
-        Overdue => (0, 60),
+        Overdue => (15, 120),
         Cito => (30, 60),
         Analyzers => (5, 30),
         Sections => (60, 180),

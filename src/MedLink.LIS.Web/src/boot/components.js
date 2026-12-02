@@ -6,6 +6,7 @@ import FlagMarker from '../components/common/FlagMarker.vue';
 import PageHeader from '../components/common/PageHeader.vue';
 import ApiErrorBanner from '../components/common/ApiErrorBanner.vue';
 import EmptyState from '../components/common/EmptyState.vue';
+import BarcodeScanner from '../components/common/BarcodeScanner.vue';
 import BarcodeSvg from '../components/common/BarcodeSvg.vue';
 import ConfirmDialog from '../components/common/ConfirmDialog.vue';
 import LoadingBlock from '../components/common/LoadingBlock.vue';
@@ -18,6 +19,7 @@ export default ({ Vue }) => {
   Vue.component('PageHeader', PageHeader);
   Vue.component('ApiErrorBanner', ApiErrorBanner);
   Vue.component('EmptyState', EmptyState);
+  Vue.component('BarcodeScanner', BarcodeScanner);
   Vue.component('BarcodeSvg', BarcodeSvg);
   Vue.component('ConfirmDialog', ConfirmDialog);
   Vue.component('LoadingBlock', LoadingBlock);

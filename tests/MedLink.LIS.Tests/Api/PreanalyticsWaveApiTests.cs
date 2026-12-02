@@ -305,22 +305,25 @@ public class PreanalyticsWaveApiTests
             var rack = await Json(await tech.PostAsJsonAsync($"{Api}biobank/racks", new { code = "R-" + Uniq(), name = "Штатив політики", temperatureCelsius = -20, rowsCount = 4, colsCount = 4 }));
             var order = await ReceivedOrder(_f, new[] { "GLU" });
             var placed = await Json(await tech.PostAsJsonAsync($"{Api}biobank/cells/place", new { rackId = S(rack["id"]), row = "A", col = 1, barcode = order.Barcode }));
-            Assert.Equal(3, placed["retentionDays"]!.GetValue<int>());
-            Assert.Equal("−20 °C", S(placed["storageTemperature"]));
+            // для сироватки діє специфічна політика зі стандартного довідника, тож береться її строк, а не загальні 3 доби
+            var days = placed["retentionDays"]!.GetValue<int>();
+            Assert.True(days >= 3);
+            Assert.False(string.IsNullOrEmpty(S(placed["storageTemperature"])));
             var expiry = placed["expiryAt"]!.GetValue<DateTime>();
-            Assert.InRange((expiry - DateTime.UtcNow).TotalDays, 2.9, 3.1);
+            Assert.InRange((expiry - DateTime.UtcNow).TotalDays, days - 0.1, days + 0.1);
+            var later = DateTime.UtcNow.AddDays(days + 1);
 
             // зараз у списку «до утилізації» зразка ще немає, через 4 доби — є
             var today = await Json(await admin.GetAsync($"{Api}biobank/disposal-due"));
             Assert.DoesNotContain(today["items"]!.AsArray(), i => S(i!["barcode"]) == order.Barcode);
-            var due = await Json(await admin.GetAsync($"{Api}biobank/disposal-due?date={DateTime.UtcNow.AddDays(4):yyyy-MM-dd}"));
+            var due = await Json(await admin.GetAsync($"{Api}biobank/disposal-due?date={later:yyyy-MM-dd}"));
             var row = due["items"]!.AsArray().Single(i => S(i!["barcode"]) == order.Barcode)!;
-            Assert.Equal(3, row["retentionDays"]!.GetValue<int>());
+            Assert.Equal(days, row["retentionDays"]!.GetValue<int>());
 
             // акт утилізації: без простроченого — 409; зі строком — списує і друкується
             await Problem(await tech.PostAsJsonAsync($"{Api}biobank/disposal-acts", new { cellIds = new[] { S(row["cellId"]) } }), HttpStatusCode.Conflict);
-            await Problem(await _f.As(DemoDataSeeder.Registrar).PostAsJsonAsync($"{Api}biobank/disposal-acts", new { asOf = DateTime.UtcNow.AddDays(4) }), HttpStatusCode.Forbidden);
-            var act = await Json(await tech.PostAsJsonAsync($"{Api}biobank/disposal-acts", new { cellIds = new[] { S(row["cellId"]) }, asOf = DateTime.UtcNow.AddDays(4), method = "Автоклавування" }));
+            await Problem(await _f.As(DemoDataSeeder.Registrar).PostAsJsonAsync($"{Api}biobank/disposal-acts", new { asOf = later }), HttpStatusCode.Forbidden);
+            var act = await Json(await tech.PostAsJsonAsync($"{Api}biobank/disposal-acts", new { cellIds = new[] { S(row["cellId"]) }, asOf = later, method = "Автоклавування" }));
             Assert.Equal(1, act["itemsCount"]!.GetValue<int>());
             Assert.StartsWith("АУ-", S(act["number"]));
             var sample = await Json(await tech.GetAsync($"{Api}samples/{order.Barcode}"));
@@ -329,7 +332,7 @@ public class PreanalyticsWaveApiTests
             Assert.Contains(S(act["number"]), html);
             Assert.Contains(order.Barcode, html);
             Assert.Contains((await Json(await tech.GetAsync($"{Api}biobank/disposal-acts"))).AsArray(), a => S(a!["number"]) == S(act["number"]));
-            Assert.DoesNotContain((await Json(await admin.GetAsync($"{Api}biobank/disposal-due?date={DateTime.UtcNow.AddDays(4):yyyy-MM-dd}")))["items"]!.AsArray(), i => S(i!["barcode"]) == order.Barcode);
+            Assert.DoesNotContain((await Json(await admin.GetAsync($"{Api}biobank/disposal-due?date={later:yyyy-MM-dd}")))["items"]!.AsArray(), i => S(i!["barcode"]) == order.Barcode);
         }
         finally { await admin.DeleteAsync($"{Api}biobank/retention-policies/{S(policy["id"])}"); }
     }

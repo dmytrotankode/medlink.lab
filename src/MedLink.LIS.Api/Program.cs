@@ -32,7 +32,10 @@ builder.Services.AddSingleton<IDivisionContext, DivisionContext>();
 var pgQuery = new PgQuerySettings { Collation = builder.Configuration["Database:Collation"] ?? "uk-x-icu" };
 if (string.IsNullOrWhiteSpace(pgQuery.Collation)) pgQuery.Collation = null;
 builder.Services.AddSingleton(pgQuery);
-builder.Services.AddDbContext<LisDbContext>((sp, o) => o.UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>())).AddInterceptors(new PgQueryInterceptor(pgQuery)));
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<MedLink.LIS.Api.Services.Realtime.IDispatchNotifier, MedLink.LIS.Api.Services.Realtime.DispatchNotifier>();
+builder.Services.AddSingleton<MedLink.LIS.Api.Services.Realtime.DispatchChangeInterceptor>();
+builder.Services.AddDbContext<LisDbContext>((sp, o) => o.UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>())).AddInterceptors(new PgQueryInterceptor(pgQuery), sp.GetRequiredService<MedLink.LIS.Api.Services.Realtime.DispatchChangeInterceptor>()));
 builder.Services.AddScoped<MedLink.Guide.IGuideUserResolver, LisGuideUserResolver>();
 builder.Services.AddGuide(builder.Configuration, o =>
 {
@@ -186,6 +189,7 @@ builder.Services.AddScoped<RouteAnalyticsService>();
 builder.Services.AddScoped<UtilizationService>(); // аналіз зайнятості обладнання, персоналу, пунктів забору (FR-UTL)
 builder.Services.AddScoped<DemoRouteSeeder>();
 builder.Services.AddScoped<DemoUtilizationSeeder>();
+builder.Services.AddScoped<DemoReferenceSeeder>();
 builder.Services.AddHostedService<RouteEscalationWorker>(); // ескалація прострочених етапів маршрутів по організаціях (FR-ROU-007)
 builder.Services.AddScoped<ConnectorService>();
 MedLink.LIS.Api.Services.Platform.PlatformRegistration.AddPlatformServices(builder.Services); // пакет 3.10 «Платформа»: моніторинг, обслуговування БД, оновлення, підтримка, звірка парку, міграція з TerraLab
@@ -298,11 +302,20 @@ app.UseSwagger();
 app.UseSwaggerUI(c => { c.SwaggerEndpoint("/swagger/v1/swagger.json", "MedLink LIS 4.0 API v1"); c.RoutePrefix = "swagger"; c.DocumentTitle = ApiText.Swagger.DocumentTitle; });
 app.UseRouting();
 app.UseCors(CorsPolicyName(app.Configuration));
+// SignalR передає токен у рядку запиту (WebSocket не вміє заголовків): для шляху хабів переносимо його в Authorization
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments(MedLink.LIS.Api.Services.Realtime.DispatchHubInfo.Path) && !ctx.Request.Headers.ContainsKey("Authorization")
+        && ctx.Request.Query.TryGetValue("access_token", out var tok) && !string.IsNullOrEmpty(tok))
+        ctx.Request.Headers["Authorization"] = "Bearer " + tok;
+    await next();
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseMiddleware<CurrentEmployeeMiddleware>();
 app.MapControllers();
+app.MapHub<MedLink.LIS.Api.Services.Realtime.DispatchHub>(MedLink.LIS.Api.Services.Realtime.DispatchHubInfo.Path);
 
 app.MapGet("/health", async (LisDbContext db, MedLink.LIS.Api.Services.Notifications.NotifyOptions notify, MedLink.LIS.Api.Services.Notifications.MisDeliveryOptions mis) =>
 {

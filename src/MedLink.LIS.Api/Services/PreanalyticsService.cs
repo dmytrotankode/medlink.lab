@@ -43,6 +43,7 @@ public sealed class CourierRouteRequest
     public string? Name { get; set; }
     public string? CourierName { get; set; }
     public string? CourierPhone { get; set; }
+    public string? CourierEmployeeId { get; set; }
     public int? MaxTransitMinutes { get; set; }
     public bool? IsActive { get; set; }
     public List<CourierRoutePointRequest>? Points { get; set; }
@@ -154,7 +155,7 @@ public sealed class PreanalyticsService
 
     private static object RouteDto(LabCourierRoute r) => new
     {
-        r.Id, r.Code, r.Name, r.CourierName, r.CourierPhone, r.MaxTransitMinutes, r.IsActive,
+        r.Id, r.Code, r.Name, r.CourierName, r.CourierPhone, r.CourierEmployeeId, r.MaxTransitMinutes, r.IsActive,
         points = r.Points.OrderBy(p => p.Seq).Select(p => new { p.Id, p.Seq, p.DepartmentId, departmentName = p.Department?.Name, p.PlannedOffsetMinutes })
     };
 
@@ -164,7 +165,7 @@ public sealed class PreanalyticsService
         if (code.Length is 0 or > 64) throw ValidationException.Field("code", "Вкажіть код маршруту (до 64 символів)");
         if (string.IsNullOrWhiteSpace(req.Name)) throw ValidationException.Field("name", "Вкажіть назву маршруту");
         if (await _db.CourierRoutes.AnyAsync(r => r.Code == code)) throw new ConflictException($"Маршрут з кодом {code} уже існує");
-        var route = new LabCourierRoute { Code = code, Name = req.Name.Trim(), CourierName = Trim(req.CourierName), CourierPhone = Trim(req.CourierPhone), MaxTransitMinutes = CheckTransit(req.MaxTransitMinutes), IsActive = req.IsActive ?? true };
+        var route = new LabCourierRoute { Code = code, Name = req.Name.Trim(), CourierName = Trim(req.CourierName), CourierPhone = Trim(req.CourierPhone), CourierEmployeeId = await CourierIdAsync(req.CourierEmployeeId), MaxTransitMinutes = CheckTransit(req.MaxTransitMinutes), IsActive = req.IsActive ?? true };
         _db.CourierRoutes.Add(route);
         await SetPointsAsync(route, req.Points ?? new());
         _audit.Log("CREATE", "lab_courier_route", route.Id, null, new { route.Code, route.Name, points = route.Points.Count });
@@ -179,6 +180,7 @@ public sealed class PreanalyticsService
         if (req.Name != null) { if (string.IsNullOrWhiteSpace(req.Name)) throw ValidationException.Field("name", "Назва маршруту не може бути порожньою"); route.Name = req.Name.Trim(); }
         if (req.CourierName != null) route.CourierName = Trim(req.CourierName);
         if (req.CourierPhone != null) route.CourierPhone = Trim(req.CourierPhone);
+        if (req.CourierEmployeeId != null) route.CourierEmployeeId = await CourierIdAsync(req.CourierEmployeeId);
         if (req.MaxTransitMinutes.HasValue) route.MaxTransitMinutes = CheckTransit(req.MaxTransitMinutes);
         if (req.IsActive.HasValue) route.IsActive = req.IsActive.Value;
         if (req.Points != null)
@@ -206,6 +208,16 @@ public sealed class PreanalyticsService
             _audit.Log("DELETE", "lab_courier_route", route.Id, new { route.Code }, null);
         }
         await _db.SaveChangesAsync();
+    }
+
+    /// <summary>Співробітник маршруту: має існувати й мати роль кур'єра; порожній рядок знімає прив'язку.</summary>
+    private async Task<string?> CourierIdAsync(string? id)
+    {
+        var v = Trim(id);
+        if (v == null) return null;
+        var ok = await _db.Employees.AsNoTracking().AnyAsync(e => e.Id == v && e.RecordState != RecordStates.Deleted && e.LabSettings != null && e.LabSettings.IsActive && e.LabSettings.LabRoles.Contains(LabRoles.Courier));
+        if (!ok) throw ValidationException.Field("courierEmployeeId", "Кур'єра не знайдено серед співробітників з роллю «Кур'єр»");
+        return v;
     }
 
     private static string? Trim(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();

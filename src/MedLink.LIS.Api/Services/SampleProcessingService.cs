@@ -112,7 +112,33 @@ public sealed class SampleProcessingService
 
         var labels = new List<LabelDto>();
         foreach (var c in children) labels.Add(_samples.BuildLabel(await _samples.LoadAsync(c.Id)));
-        return new { parentBarcode = parent.Barcode, parentStatus = parent.Status, parentVolumeMl = parent.VolumeMl, children = children.Select(c => new { c.Id, c.Barcode, c.DerivationType, c.DerivationIndex, c.LabSectionId, c.VolumeMl, c.Status }), movedTests = moved, labels };
+        var tubePlan = await TubePlanAfterSplitAsync(order.Id);
+        return new { tubePlan, parentBarcode = parent.Barcode, parentStatus = parent.Status, parentVolumeMl = parent.VolumeMl, children = children.Select(c => new { c.Id, c.Barcode, c.DerivationType, c.DerivationIndex, c.LabSectionId, c.VolumeMl, c.Status }), movedTests = moved, labels };
+    }
+
+    /// <summary>
+    /// План пробірок направлення після поділу проби: кожна діюча пробірка (первинна й похідні) з об'ємом, підрозділом і дослідженнями, що на ній лишилися.
+    /// Дослідження без пробірки й первинні пробірки без досліджень (усе перенесено на похідні) виносяться окремо.
+    /// </summary>
+    public async Task<object> TubePlanAfterSplitAsync(string orderId)
+    {
+        var samples = await _db.Samples.AsNoTracking().Include(s => s.TubeType).Include(s => s.LabSection)
+            .Where(s => s.OrderId == orderId && s.Status != SampleStatuses.Rejected && s.Status != SampleStatuses.Disposed && s.RecordState != RecordStates.Deleted).OrderBy(s => s.GroupNumb).ToListAsync();
+        var tests = await _db.OrderTests.AsNoTracking().Where(t => t.OrderId == orderId && t.Status != OrderTestStatuses.Rejected && t.RecordState != RecordStates.Deleted).ToListAsync();
+        var parents = samples.ToDictionary(s => s.Id, s => s.Barcode);
+        var tubes = samples.Select(s => new
+        {
+            sampleId = s.Id, s.Barcode, s.Status, derivationType = s.DerivationType, parentBarcode = s.ParentSampleId != null && parents.TryGetValue(s.ParentSampleId, out var pb) ? pb : null,
+            tube = s.TubeType?.Name, s.VolumeMl, labSectionName = s.LabSection?.Name,
+            tests = tests.Where(t => t.SampleId == s.Id).OrderBy(t => t.DisplayOrder).Select(t => t.TestCode).ToList()
+        }).ToList();
+        var ids = samples.Select(s => s.Id).ToHashSet();
+        return new
+        {
+            tubesCount = tubes.Count, derived = tubes.Count(t => t.parentBarcode != null), tubes,
+            testsWithoutTube = tests.Where(t => t.SampleId == null || !ids.Contains(t.SampleId)).Select(t => t.TestCode).ToList(),
+            emptyTubes = tubes.Where(t => t.tests.Count == 0 && t.derivationType == DerivationTypes.Primary).Select(t => t.Barcode).ToList()
+        };
     }
 
     private static string DefaultContainer(string derivationType) => derivationType switch

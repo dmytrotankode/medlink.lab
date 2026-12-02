@@ -603,6 +603,7 @@ public sealed partial class MisReferralService
             t.RoutingStatus = RoutingStatuses.Routed; t.EnqueuedOn = now; t.DistributedById = _current.EmployeeId; t.DistributedAt = now;
             _db.RoutingLog.Add(new LabRoutingLog { OrderTestId = t.Id, OrderId = o.Id, TestCode = t.TestCode, Event = RoutingEvents.Confirm, AnalyzerId = t.AssignedAnalyzerId, RoutedBy = t.RoutedBy ?? "AUTO", ActorId = _current.EmployeeId, At = now });
         }
+        await RebalanceTubesAsync(o); // після ручних рішень (прилад «вручну», send-out, відхилення) план пробірок перераховується
         var pendingNoEq = o.Tests.Where(t => t.RoutingStatus == RoutingStatuses.NoEquipment && t.Status != OrderTestStatuses.Rejected).Select(t => t.TestCode).ToList();
         o.DistributionStatus = "CONFIRMED"; o.DistributedById = _current.EmployeeId; o.DistributedAt = now;
         Emit(o, MisEvents.Received, new { o.OrderNumber, noEquipment = pendingNoEq });

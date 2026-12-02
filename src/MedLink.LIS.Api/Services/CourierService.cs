@@ -148,6 +148,46 @@ public sealed class CourierService
         }).ToList();
     }
 
+
+    /// <summary>Маршрути, призначені поточному кур'єру, з пунктами і відкритими передачами; співробітник без ролі кур'єра бачить усі діючі маршрути.</summary>
+    public async Task<List<object>> MyRoutesAsync()
+    {
+        var mine = !string.IsNullOrEmpty(_current.EmployeeId) && _current.LabRoles.Contains(LabRoles.Courier);
+        var q = _db.CourierRoutes.AsNoTracking().Include(r => r.Points).ThenInclude(p => p.Department).Where(r => r.RecordState != RecordStates.Deleted && r.IsActive);
+        if (mine) q = q.Where(r => r.CourierEmployeeId == _current.EmployeeId);
+        var routes = await q.OrderBy(r => r.Code).ToListAsync();
+        var ids = routes.Select(r => r.Id).ToList();
+        var open = await _db.Logistics.AsNoTracking().Include(m => m.OriginDepartment).Include(m => m.DestinationDepartment)
+            .Where(m => m.RouteId != null && ids.Contains(m.RouteId) && m.RecordState != RecordStates.Deleted && (m.Status == LisStateMachine.ManifestCreated || m.Status == LisStateMachine.ManifestDispatched))
+            .OrderBy(m => m.CreatedOn).ToListAsync();
+        return routes.Select(r => (object)new
+        {
+            r.Id, r.Code, r.Name, r.MaxTransitMinutes,
+            points = r.Points.OrderBy(p => p.Seq).Select(p => new { p.Seq, p.DepartmentId, departmentName = p.Department?.Name, p.PlannedOffsetMinutes }),
+            manifests = open.Where(m => m.RouteId == r.Id).Select(m => new { m.Id, m.ManifestNumber, m.Status, origin = m.OriginDepartment?.Name, destination = m.DestinationDepartment?.Name })
+        }).ToList();
+    }
+
+    /// <summary>Геомітки маршруту: контрольні точки його передач із координатами за період (типово 7 діб), від найстаріших до найновіших.</summary>
+    public async Task<object> RouteGeoAsync(string routeId, DateTime? from, DateTime? to)
+    {
+        var route = await _db.CourierRoutes.AsNoTracking().FirstOrDefaultAsync(r => (r.Id == routeId || r.Code == routeId) && r.RecordState != RecordStates.Deleted)
+                    ?? throw NotFoundException.For("Маршрут кур'єра", routeId);
+        var since = from ?? DateTime.UtcNow.AddDays(-7);
+        var until = to ?? DateTime.UtcNow.AddDays(1);
+        var manifests = await _db.Logistics.AsNoTracking().Where(m => m.RouteId == route.Id).Select(m => new { m.Id, m.ManifestNumber }).ToListAsync();
+        var byId = manifests.ToDictionary(m => m.Id, m => m.ManifestNumber);
+        var ids = byId.Keys.ToList();
+        var cps = await _db.CourierCheckpoints.AsNoTracking().Include(c => c.Department)
+            .Where(c => ids.Contains(c.ManifestId) && c.Latitude != null && c.Longitude != null && c.ScannedAt >= since && c.ScannedAt < until)
+            .OrderBy(c => c.ScannedAt).Take(1000).ToListAsync();
+        return new
+        {
+            routeId = route.Id, route.Code, route.Name, total = cps.Count,
+            points = cps.Select(c => new { c.Id, kind = c.Kind, c.ScannedAt, c.Latitude, c.Longitude, departmentName = c.Department?.Name, manifestNumber = byId.GetValueOrDefault(c.ManifestId), c.Temperature })
+        };
+    }
+
     private static CourierScanOutcome Outcome(string clientEventId, string result, string? message, string? manifestId, string? originalResult = null, string? manifestNumber = null) =>
         new(clientEventId, result, originalResult, message, manifestId, manifestNumber);
 

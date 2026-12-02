@@ -658,7 +658,8 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 
 **Маршрути кур'єра (FR-PRE-007)**
 - `GET /logistics/routes?includeInactive=` · `GET /logistics/routes/{id|code}` → `{id, code, name, courierName, courierPhone, maxTransitMinutes?, isActive, points:[{id, seq, departmentId, departmentName, plannedOffsetMinutes?}]}`.
-- `POST /logistics/routes {code, name, courierName?, courierPhone?, maxTransitMinutes?, isActive?, points:[{departmentId, plannedOffsetMinutes?}]}` (LAB_ADMIN; код унікальний → 409; невідомий підрозділ, повтор підрозділу, `maxTransitMinutes` поза 10…2880 → 400); `PUT /logistics/routes/{id}` (передані `points` повністю замінюють пункти); `DELETE` — маршрут з маніфестами лише деактивується, без маніфестів — видаляється (204).
+- Маршрут прив'язується до співробітника з роллю COURIER: `courierEmployeeId` у `POST/PUT /logistics/routes` і у відповіді (інший співробітник → 400). `GET /courier/my-routes` — маршрути поточного кур'єра з пунктами й відкритими маніфестами (не-кур'єр бачить усі активні); `GET /logistics/routes/{id}/geo?from=&to=` → `{routeId, code, name, total, points:[{id, kind, scannedAt, latitude, longitude, departmentName, manifestNumber, temperature}]}` (геомітки контрольних точок, типово 7 діб, до 1000).
+- `POST /logistics/routes {code, name, courierName?, courierEmployeeId?, courierPhone?, maxTransitMinutes?, isActive?, points:[{departmentId, plannedOffsetMinutes?}]}` (LAB_ADMIN; код унікальний → 409; невідомий підрозділ, повтор підрозділу, `maxTransitMinutes` поза 10…2880 → 400); `PUT /logistics/routes/{id}` (передані `points` повністю замінюють пункти); `DELETE` — маршрут з маніфестами лише деактивується, без маніфестів — видаляється (204).
 - `PUT /logistics/manifests/{id}/route {routeId|null}` — призначити/зняти маршрут (закритий маніфест, деактивований маршрут → 409). `manifest.routeId` у відповідях `/logistics/manifests`.
 - `POST /logistics/manifests/{id}/checkpoints {departmentId, kind?:PICKUP|STOP|ARRIVAL, temperature?, note?, scannedAt?}` → 201 + трек. Лише для відправленого маніфесту (інакше 409 `MANIFEST_STATE`); `scannedAt` не в майбутньому й не раніше відправлення. Статус маніфесту не змінюється — приймання/відхилення працюють як раніше.
 - `GET /logistics/manifests/{id}/track` → `{manifestId, manifestNumber, status, routeCode, dispatchedAt, receivedAt, transitMinutes (до приймання або до «зараз», якщо ще в дорозі), maxTransitMinutes, inProgress, checkpoints[], violations[{code,label,detail}]}`.
@@ -951,6 +952,7 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 
 | Метод і шлях | Призначення |
 |---|---|
+| `POST collection-points {code, name, phone?, …профіль}` (створює підрозділ типу `COLLECTION_POINT` через довідник підрозділів + профіль; `CollectionPointEdit`), `PUT collection-points/{id}/active {isActive}` (вимкнення блокується, якщо з пункту є відкриті маніфести — 409 `POINT_HAS_OPEN_MANIFESTS`) |
 | `GET collection-points`, `GET/PUT collection-points/{id}` | профіль пункту: адреса, графік, медсестра, маршрут кур'єра, типовий набір тари (право `CollectionPointEdit`) |
 | `POST samples/{barcode}/collect` | чек-лист `{idMethod: NAME_DOB\|NAME_DOCUMENT, birthDate, documentType, documentNumber}`; невідповідність дати народження — 409 `PATIENT_ID_MISMATCH`; `collectionPointId` |
 | `POST orders/duplicate-check` | `{patientId, testIds, profileIds, windowHours}` → список дублікатів (`testCode`, `orderNumber`); при створенні замовлення — `duplicateWarnings` (не блокує) |
@@ -991,7 +993,7 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 - `OrderTestDto.plannedReadyAt` — планова дата готовності кожної послуги. CITO — реєстрація + 45 хв; інакше перший дозволений день виконання (`execution_weekdays`, виробничий календар) плюс `ceil(turnaround_hours / 24) − 1` діб, 17:00 за Києвом; для send-out додається строк зовнішньої лабораторії. Перераховується при повторному виконанні (`rerun`) і зміні маршруту (send-out).
 - `GET/POST manipulations`, `PUT manipulations/{id}` (право `ManipulationEdit`): `{code, name, biomaterialTypeId, tubeTypeId, price, serviceCode, isActive}`. Під час реєстрації для кожної проби обирається найточніша маніпуляція (біоматеріал + тара); одна на замовлення. `OrderDto.manipulations` — для листа забору; рядки «Маніпуляція: …» у нарахуваннях рахунку.
 - `POST samples/{barcode}/reject`: відповідь містить `notified` — кількість створених повідомлень `SAMPLE_REJECTED`/`RECOLLECTION_REQUIRED` (пацієнт SMS/e-mail/Viber, лікар-направник). Для конфіденційних і анонімних замовлень повідомлення не створюються.
-- Робочі штативи: `GET/POST work-racks`, `PUT work-racks/{id}`, `GET work-racks/{id}`, `GET work-racks/{id}/map` (HTML), `POST work-racks/{id}/place {barcode, position?}` (без `position` — наступна вільна; 409 `RACK_POSITION_TAKEN`, `RACK_FULL`, `SAMPLE_ALREADY_IN_RACK`), `GET work-racks/lookup?rackId=&position=` або `?barcode=`, `POST work-racks/{id}/release?barcode=\|position=` (без параметрів — увесь штатив). Право `WorkRackManage`.
+- Робочі штативи: `GET/POST work-racks`, `PUT work-racks/{id}`, `GET work-racks/{id}`, `GET work-racks/{id}/map` (HTML), `GET work-racks/{id}/worklist` (проби за позиціями з дослідженнями, закріпленими за приладом штатива; `pendingTests`), `POST work-racks/{id}/place {barcode, position?}` (для штатива аналізатора відкриті дослідження проби, що їх прилад вміє за картою параметрів, закріплюються за ним — `assignedTests[]`, подія етапу ON_ANALYZER; для штатива аналізатора `analyzerId` обов'язковий і має існувати; без `position` — наступна вільна; 409 `RACK_POSITION_TAKEN`, `RACK_FULL`, `SAMPLE_ALREADY_IN_RACK`), `GET work-racks/lookup?rackId=&position=` або `?barcode=`, `POST work-racks/{id}/release?barcode=\|position=` (без параметрів — увесь штатив). Право `WorkRackManage`.
 
 ### 13.7. SignalR-табло черги (FR-QUE-006)
 
@@ -1013,7 +1015,9 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 | `GET payers/{id}/statistics` | читання | Статистика контрагента: направлення, дослідження, суми, борг, TAT, відмови, агентська винагорода |
 | `GET/POST/PUT/DELETE biobank/retention-policies[/{id}]` | RetentionPolicyManage | Політики зберігання: підрозділ/біоматеріал → доби, температура |
 | `GET biobank/disposal-due?date=&sectionId=` | читання | Список «до утилізації» |
-| `POST/GET biobank/disposal-acts[/{id}[/html]]` | SampleDisposalAct | Акт утилізації (`АУ-yymm-#####`), списання комірок, друк |
+| `POST/GET biobank/disposal-acts[/{id}[/html]]` | SampleDisposalAct | Акт утилізації (`АУ-yymm-#####`), списання комірок, друк; `commissionEmployeeIds[]` при створенні, поля `status` (COMPOSED \| SIGNED), `commission[{employeeId, name, role, signedAt}]`, `signedAt` |
+| `PUT biobank/disposal-acts/{id}/commission {employeeIds}` · `POST biobank/disposal-acts/{id}/sign` | SampleDisposalAct | Комісія (щонайменше 2 особи, до підписання) і підпис члена комісії; усі підписали → SIGNED |
+| `POST biobank/cells/place-batch {rackId, barcodes[≤200]}` | BiobankPlace | Масове розміщення сканером: кожна проба — у наступну вільну комірку за рядками; результат `{total, placed, failed, results[{barcode, ok, coordinate?, message?}]}` |
 | `GET performer-acts/{performerId}[/html]; GET partner-settlements` | читання | Акт виконавця й взаєморозрахунки з партнерами |
 | `GET finance/reports/margin?includeReagents=` | читання | Маржа з собівартістю реагентів |
 | `GET admin/recycle-bin[/kinds]; POST admin/recycle-bin/{entity}/{id}/restore; DELETE admin/recycle-bin/{entity}/{id}` | RecycleBinManage / RecycleBinPurge | Кошик, відновлення (аудит `RESTORE`), остаточне видалення (`PURGE`) |
@@ -1410,6 +1414,14 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 | GET | `collection-points` | PreanalyticsRead, OrderCreate |
 | GET | `collection-points/{id}` | PreanalyticsRead, OrderCreate |
 | PUT | `collection-points/{id}` | CollectionPointEdit |
+| POST | `collection-points` | CollectionPointEdit |
+| PUT | `collection-points/{id}/active` | CollectionPointEdit |
+| GET | `courier/my-routes` | CourierSync, PreanalyticsRead |
+| GET | `logistics/routes/{id}/geo` | PreanalyticsRead |
+| GET | `work-racks/{id}/worklist` | PreanalyticsRead, WorkRackManage |
+| POST | `biobank/cells/place-batch` | BiobankPlace |
+| PUT | `biobank/disposal-acts/{id}/commission` | SampleDisposalAct |
+| POST | `biobank/disposal-acts/{id}/sign` | SampleDisposalAct |
 | POST | `courier/scans` | CourierSync |
 | GET | `courier/scans` | PreanalyticsRead, CourierSync |
 | GET | `downtime` | PreanalyticsRead, DowntimeBackdatedEntry, DowntimeReconcile |
@@ -1729,3 +1741,10 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 Консольний режим API (без запуску сервера): `dotnet run --project src/MedLink.LIS.Api -- --onco-import --local <файл> --ehealth <файл> [--tenant <GUID>] [--apply] [--analyze-only] [--no-observation-tests] [--report <файл>]`; без `--apply` — dry-run, `--analyze-only` не звертається до БД.
 
+### Диспетчерський пост: SignalR (потік FX-ref)
+
+Вузол `/api/v1/lab/hubs/dispatch` (шлях під `/api`, щоб працювало визначення організації; WebSocket, SSE, long polling; токен — заголовок `Authorization` або параметр `access_token`). Вхід лише для автентифікованого користувача з визначеною організацією; група — організація. Сервер надсилає подію `boardChanged` без даних (не частіше ніж раз на 1,5 с) після змін направлень, проб, результатів, критичних значень, приладів, талонів і логістики; клієнт повторно запитує `GET dispatch/board` (права зберігаються). Якщо з'єднання немає, сторінка повертається до опитування за інтервалом налаштувань. Строк виконання в панелі «Прострочені» — `PlannedReadyAt` тестів направлення (планувальник дат готовності), інакше дата направлення + строк профілю/дослідження/типовий; типові пороги «Прострочених» — 15 і 120 хв. Поділ проби (`POST samples/{barcode}/split`) повертає `tubePlan` — перерахований план пробірок (`tubes`, `testsWithoutTube`, `emptyTubes`), підтвердження направлення з МІС перебалансовує пробірки.
+
+### Стандартні довідники (потік FX-ref)
+
+Для кожної організації засіваються: політики зберігання біоматеріалів (23 коди, строки й температури), локуси інфекції, профілі приладів мікробіології (VITEK 2, PHOENIX, MALDI-TOF, BACT/ALERT) з картами колонок, мапи WHONET (організми, антибіотики, матеріали), експертні правила EUCAST (стартовий набір і внутрішня резистентність) та брейкпоінти, допустимі помилки (TEa) CLIA 2024. Значення RiliBÄK не засіваються, поки їх не звірено з офіційним переліком. Демо-організація додатково отримує склад (номенклатура, залишки, рухи, інвентаризація, заявка на закупівлю), прилади й партії реагентів ІГХ патоморфології, маршрут кур'єра з геомітками, робочі штативи (маркер `demo.reference`).

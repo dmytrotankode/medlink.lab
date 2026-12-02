@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Data.Seed;
 
-public sealed class SeedService
+public sealed partial class SeedService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private readonly LisDbContext _db;
@@ -70,6 +70,7 @@ public sealed class SeedService
         await SeedCountersAsync();
         await SeedContainerTypesAsync();
         await SeedPathologyAsync();
+        await SeedReferenceDirectoriesAsync();
         await SeedFirstStartFillsAsync();
         await EnsureGlobalAdminAsync();
         _logger.LogInformation("Сід довідників тенанта {Tenant} завершено за {Ms} мс", _db.CurrentTenantId, sw.ElapsedMilliseconds);

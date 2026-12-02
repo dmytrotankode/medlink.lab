@@ -6181,6 +6181,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("code");
 
+                    b.Property<string>("CourierEmployeeId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("courier_employee_id");
+
                     b.Property<string>("CourierName")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
@@ -22753,6 +22758,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("act_date");
 
+                    b.Property<string>("CommissionJson")
+                        .HasColumnType("text")
+                        .HasColumnName("commission_json");
+
                     b.Property<string>("ComposedById")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -22806,6 +22815,16 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<int>("RecordState")
                         .HasColumnType("integer")
                         .HasColumnName("record_state");
+
+                    b.Property<DateTime?>("SignedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")

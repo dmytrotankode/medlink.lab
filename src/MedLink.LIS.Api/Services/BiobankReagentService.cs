@@ -20,6 +20,12 @@ public sealed class RackRequest
     public bool IsActive { get; set; } = true;
 }
 
+public sealed class PlaceBatchRequest
+{
+    public string RackId { get; set; } = "";
+    public List<string>? Barcodes { get; set; }
+}
+
 public sealed class PlaceCellRequest
 {
     public string RackId { get; set; } = "";
@@ -161,6 +167,45 @@ public sealed class BiobankService
         _audit.Log("PLACE", "lab_archive_cell", cell.Id, null, new { rack.Code, row, req.Col, req.Barcode, cell.ExpiryAt });
         await _db.SaveChangesAsync();
         return new { cell.Id, rack.Code, row, req.Col, coordinate = cell.Coordinate, cell.Barcode, cell.StoredAt, cell.ExpiryAt, retentionDays = retentionPolicy?.RetentionDays ?? RetentionService.DefaultRetentionDays, storageTemperature = retentionPolicy?.StorageTemperature, policyId = retentionPolicy?.Id, manualExpiry = req.ExpiryAt != null };
+    }
+
+    /// <summary>
+    /// Масове розміщення сканером: кожен штрихкод іде в наступну вільну комірку штатива (за рядками). Помилка однієї пробірки
+    /// (немає такої, уже в біобанку, неприпустимий статус) не зупиняє решту; штатив заповнений — решта відхиляється.
+    /// </summary>
+    public async Task<object> PlaceBatchAsync(PlaceBatchRequest req)
+    {
+        var codes = (req.Barcodes ?? new()).Select(b => (b ?? "").Trim()).Where(b => b.Length > 0).ToList();
+        if (codes.Count == 0) throw ValidationException.Field("barcodes", "Відскануйте хоча б одну пробірку");
+        if (codes.Count > 200) throw ValidationException.Field("barcodes", "За один запит — не більше 200 пробірок");
+        var rack = await LoadRackAsync(req.RackId);
+        var taken = rack.Cells.Where(c => c.SampleId != null && !c.IsDisposed).Select(c => (c.RowNum, c.ColNum)).ToHashSet();
+        var results = new List<object>();
+        var placed = 0;
+        foreach (var code in codes)
+        {
+            (int Row, int Col)? free = null;
+            for (var r = 1; r <= rack.RowsCount && free == null; r++)
+                for (var c = 1; c <= rack.ColsCount; c++)
+                    if (!taken.Contains((r, c))) { free = (r, c); break; }
+            if (free == null) { results.Add(new { barcode = code, ok = false, message = $"Штатив {rack.Code} заповнений" }); continue; }
+            try
+            {
+                var res = await PlaceAsync(new PlaceCellRequest { RackId = rack.Id, Row = ((char)('A' + free.Value.Row - 1)).ToString(), Col = free.Value.Col, Barcode = code });
+                taken.Add(free.Value);
+                placed++;
+                results.Add(new { barcode = code, ok = true, coordinate = $"{(char)('A' + free.Value.Row - 1)}{free.Value.Col:00}", result = res });
+            }
+            catch (LisException ex)
+            {
+                // PlaceAsync міг додати комірку в трекер до винятку — скидаємо, щоб не зберегти напівстан
+                foreach (var e in _db.ChangeTracker.Entries().Where(x => x.State is EntityState.Added or EntityState.Modified).ToList())
+                    e.State = e.State == EntityState.Added ? EntityState.Detached : EntityState.Unchanged;
+                rack = await LoadRackAsync(req.RackId);
+                results.Add(new { barcode = code, ok = false, message = ex.Message });
+            }
+        }
+        return new { rackId = rack.Id, rackCode = rack.Code, total = codes.Count, placed, failed = codes.Count - placed, results };
     }
 
     public async Task<object> RemoveAsync(string cellId, string reason)

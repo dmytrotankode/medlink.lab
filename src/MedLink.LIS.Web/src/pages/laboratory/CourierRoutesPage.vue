@@ -1,12 +1,13 @@
 <template>
   <div class="courier-routes-page" data-testid="courierRoutesPage">
-    <page-header :title="$tr('Маршрути кур\'єра')" icon="fas fa-route" :subtitle="$tr('Маршрути з контрольними точками, час у дорозі, звіт порушень та статистика відбраковки')" :breadcrumbs="[{ label: $tr('Логістика'), to: { name: 'lab-logistics' } }, { label: $tr('Маршрути кур\'єра') }]">
+    <page-header :title="$tr('Маршрути кур\'єра')" icon="fas fa-route" :breadcrumbs="[{ label: $tr('Логістика'), to: { name: 'lab-logistics' } }, { label: $tr('Маршрути кур\'єра') }]">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="reload" />
     </page-header>
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary" @input="reload">
       <q-tab data-guide-id="courier-tab-routes" v-if="canRead" name="routes" icon="alt_route" :label="$tr('Маршрути')" data-testid="tab-routes" />
       <q-tab data-guide-id="courier-tab-track" v-if="canTrack" name="track" icon="qr_code_scanner" :label="$tr('Контрольні точки')" data-testid="tab-track" />
+      <q-tab v-if="canRead" name="map" icon="map" :label="$tr('Карта')" data-testid="tab-map" />
       <q-tab data-guide-id="courier-tab-report" v-if="canRead" name="report" icon="report_problem" :label="$tr('Порушення')" data-testid="tab-report" />
       <q-tab data-guide-id="courier-tab-rejections" v-if="canRead" name="rejections" icon="block" :label="$tr('Відбраковка')" data-testid="tab-rejections" />
     </q-tabs>
@@ -14,6 +15,7 @@
     <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
       <q-tab-panel name="routes" class="q-pa-none">
         <div class="medlink-card q-pa-sm q-mb-sm row items-center">
+          <div class="col" />
           <q-btn data-guide-id="courier-route-add" unelevated dense color="primary" icon="add" :label="$tr('Новий маршрут')" :disable="!canCreate" data-testid="routeAdd" @click="openRoute()" />
         </div>
         <div class="medlink-card">
@@ -34,7 +36,7 @@
         <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
           <div class="col-12 col-md-5"><q-select data-guide-id="courier-manifest-select" v-model="manifestId" :options="manifestOptions" emit-value map-options dense outlined :label="$tr('Маршрутний лист (відправлений)')" data-testid="trackManifest" @input="loadTrack" /></div>
           <div class="col-12 col-md-4"><q-select data-guide-id="courier-manifest-route" v-model="trackRouteId" :options="routeOptions" emit-value map-options clearable dense outlined :label="$tr('Маршрут')" :disable="!manifestId || !canAssign" data-testid="trackRoute" @input="assignRoute" /></div>
-          <div class="col-12 col-md-3 text-caption text-grey-7">{{ $tr('Час у дорозі:') }} <b>{{ track && track.transitMinutes != null ? track.transitMinutes + (' ' + $tr('хв')) : '—' }}</b></div>
+          <div class="col-12 col-md-3 text-caption text-grey-7">{{ $tr('Час у дорозі:') }} <b>{{ track && track.transitMinutes != null ? track.transitMinutes + (' ' + $tr('хв')) : '—' }}</b> {{ $tr('(допустимо {0} хв)', [track ? track.maxTransitMinutes : '—']) }}</div>
         </div>
         <div v-if="manifestId" class="medlink-card q-pa-sm q-mb-sm">
           <div class="row q-col-gutter-sm items-center">
@@ -52,6 +54,14 @@
             <template v-slot:body-cell-kind="props"><q-td :props="props">{{ kindLabel(props.row.kind) }}</q-td></template>
           </q-table>
         </div>
+      </q-tab-panel>
+
+      <q-tab-panel name="map" class="q-pa-none">
+        <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
+          <div class="col-12 col-md-6"><q-select v-model="mapRouteId" :options="routeOptions" emit-value map-options dense outlined :label="$tr('Маршрут')" data-testid="mapRoute" @input="loadGeo" /></div>
+          <div v-if="geo" class="col-12 col-md-6 text-caption text-grey-7">{{ $tr('Геоміток: {0}', [geo.total]) }}</div>
+        </div>
+        <div class="medlink-card q-pa-sm"><route-map :points="geo ? geo.points : []" /></div>
       </q-tab-panel>
 
       <q-tab-panel name="report" class="q-pa-none">
@@ -99,9 +109,10 @@
         <q-card-section class="row q-col-gutter-sm">
           <div class="col-4"><q-input data-guide-id="courier-route-code" v-model="form.code" dense outlined :label="$tr('Код *')" :disable="!!form.id" data-testid="routeCode" /></div>
           <div class="col-8"><q-input data-guide-id="courier-route-name" v-model="form.name" dense outlined :label="$tr('Назва *')" data-testid="routeName" /></div>
-          <div class="col-5"><courier-select v-model="form.courierName" :label="$tr('Кур\'єр')" data-testid="routeCourierName" @phone="form.courierPhone = $event" /></div>
+          <div class="col-5"><courier-select v-model="form.courierName" :label="$tr('Кур\'єр')" data-testid="routeCourierName" @phone="form.courierPhone = $event" @employee="form.courierEmployeeId = $event" /></div>
           <div class="col-4"><q-input v-model="form.courierPhone" dense outlined :label="$tr('Телефон')" /></div>
           <div class="col-3"><q-input data-guide-id="courier-route-transit" v-model.number="form.maxTransitMinutes" dense outlined type="number" :label="$tr('Макс. у дорозі, хв')" :hint="$tr('Порожньо — з налаштувань')" /></div>
+          <div class="col-12 text-caption text-grey-8 q-mt-sm">{{ $tr('Пункти маршруту за порядком:') }}</div>
           <div v-for="(p, i) in form.points" :key="i" class="col-12 row q-col-gutter-sm items-center">
             <div class="col-1 text-center text-weight-bold">{{ i + 1 }}</div>
             <div class="col-7"><q-select data-guide-id="courier-route-point-dep" v-model="p.departmentId" :options="depOptions" emit-value map-options dense outlined :label="$tr('Підрозділ')" /></div>
@@ -126,18 +137,19 @@ import apiMixin from '../../mixins/apiMixin';
 import { getOperationAccessLevel } from '../../services/securityService';
 import { formatDateTime } from '../../utils/format';
 import CourierSelect from '../../components/common/CourierSelect.vue';
+import RouteMap from '../../components/common/RouteMap.vue';
 
 const KINDS = { PICKUP: _tr('Забір / відправлення'), STOP: _tr('Проміжна зупинка'), ARRIVAL: _tr('Прибуття') };
-const emptyForm = () => ({ id: null, code: '', name: '', courierName: '', courierPhone: '', maxTransitMinutes: null, isActive: true, points: [] });
+const emptyForm = () => ({ id: null, code: '', name: '', courierName: '', courierPhone: '', courierEmployeeId: null, maxTransitMinutes: null, isActive: true, points: [] });
 const isoDay = d => d.toISOString().slice(0, 10);
 
 export default {
   name: 'CourierRoutesPage',
-  components: { CourierSelect },
+  components: { CourierSelect, RouteMap },
   mixins: [apiMixin],
   data () {
     return {
-      tab: 'routes', routes: [], manifests: [], manifestId: null, track: null, trackRouteId: null, report: null, rejections: null,
+      tab: 'routes', mapRouteId: null, geo: null, routes: [], manifests: [], manifestId: null, track: null, trackRouteId: null, report: null, rejections: null,
       filter: { from: isoDay(new Date(Date.now() - 30 * 86400000)), to: isoDay(new Date()), routeId: null, onlyViolations: true },
       cp: { departmentId: null, kind: 'STOP', temperature: '', note: '' },
       routeDialog: false, form: emptyForm(), saving: false,
@@ -209,10 +221,12 @@ export default {
     async reload () {
       if (this.canRead && (this.tab === 'routes' || !this.routes.length)) await this.loadRoutes();
       if (this.tab === 'track') await this.loadManifests();
+      if (this.tab === 'map' && !this.mapRouteId && this.routes.length) { this.mapRouteId = this.routes[0].id; await this.loadGeo(); }
       if (this.tab === 'report') await this.loadReport();
       if (this.tab === 'rejections') await this.loadRejections();
     },
     async loadRoutes () { const res = await this.callApi(() => this.$api.getCourierRoutes(true)); if (res) this.routes = res; },
+    async loadGeo () { this.geo = this.mapRouteId ? await this.callApi(() => this.$api.courierRouteGeo(this.mapRouteId)) : null; },
     async loadManifests () {
       const res = await this.callApi(() => this.$api.getManifests('DISPATCHED'));
       if (res) this.manifests = Array.isArray(res) ? res : (res.items || []);
@@ -250,7 +264,7 @@ export default {
     },
     openRoute (r) {
       this.form = r
-        ? { id: r.id, code: r.code, name: r.name, courierName: r.courierName || '', courierPhone: r.courierPhone || '', maxTransitMinutes: r.maxTransitMinutes, isActive: r.isActive, points: (r.points || []).map(p => ({ departmentId: p.departmentId, plannedOffsetMinutes: p.plannedOffsetMinutes })) }
+        ? { id: r.id, code: r.code, name: r.name, courierName: r.courierName || '', courierPhone: r.courierPhone || '', courierEmployeeId: r.courierEmployeeId || null, maxTransitMinutes: r.maxTransitMinutes, isActive: r.isActive, points: (r.points || []).map(p => ({ departmentId: p.departmentId, plannedOffsetMinutes: p.plannedOffsetMinutes })) }
         : emptyForm();
       const me = this.$store.getters['context/currentEmployee'];
       if (!r && me && this.$store.getters['context/currentRoles'].includes('COURIER')) { this.form.courierName = me.fullName || me.name || ''; this.form.courierPhone = me.phone || ''; }
@@ -260,7 +274,7 @@ export default {
       this.saving = true;
       try {
         const body = {
-          code: this.form.code, name: this.form.name, courierName: this.form.courierName, courierPhone: this.form.courierPhone, isActive: this.form.isActive,
+          code: this.form.code, name: this.form.name, courierName: this.form.courierName, courierPhone: this.form.courierPhone, courierEmployeeId: this.form.courierEmployeeId || null, isActive: this.form.isActive,
           maxTransitMinutes: this.form.maxTransitMinutes || null,
           points: this.form.points.filter(p => p.departmentId).map(p => ({ departmentId: p.departmentId, plannedOffsetMinutes: p.plannedOffsetMinutes === '' ? null : p.plannedOffsetMinutes }))
         };
