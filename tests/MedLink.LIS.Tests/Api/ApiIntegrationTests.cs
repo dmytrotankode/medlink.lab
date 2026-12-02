@@ -87,6 +87,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:DefaultConnection"] = TestDatabase.App(_connectionString) + ";Options=-c app.tenant_id=00000000-0000-4000-8000-00000000b001",
+            ["ConnectionStrings:MigratorConnection"] = _connectionString, // власник схеми тестової бази (обслуговування таблиць), а не база з appsettings
             ["Lab:SeedDemoData"] = "true",
             ["Ehealth:Mode"] = "Mock",
             ["Lab:PlatformWorker"] = "false",

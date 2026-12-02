@@ -262,7 +262,30 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/global-admin/organizations", "POST api/global-admin/organizations",
         "GET api/global-admin/organizations/{id}/package", "DELETE api/global-admin/organizations/{id}",
         "PUT api/global-admin/organizations/{id}/mis",
-        "GET api/global-admin/organizations/{id}/employees", "POST api/global-admin/organizations/{id}/employees"
+        "GET api/global-admin/organizations/{id}/employees", "POST api/global-admin/organizations/{id}/employees",
+        // Злиття потоків FX 02.12.2026: зовнішні сервіси й каса, інтеграції (клієнти FHIR, вебхуки, журнал доставки), преаналітика й логістика,
+        // ХОКЛ (масове надходження, районні лікарні, пульт показу), біобанк, страхові й бухгалтерія.
+        "DELETE api/v1/lab/integrations/webhooks/{id}", "GET api/v1/lab/analytics/districts", "GET api/v1/lab/analytics/districts/{payerId}/act", "GET api/v1/lab/cash/payment-terminal",
+        "GET api/v1/lab/cash/shifts/{id}/report", "GET api/v1/lab/courier/my-routes", "GET api/v1/lab/finance/exports/{id}/file", "GET api/v1/lab/integrations", "GET api/v1/lab/integrations/calls",
+        "GET api/v1/lab/integrations/deliveries", "GET api/v1/lab/integrations/exchange", "GET api/v1/lab/integrations/status", "GET api/v1/lab/logistics/routes/{id}/geo",
+        "GET api/v1/lab/mass-casualty/labels.pdf", "GET api/v1/lab/mass-casualty/panel", "GET api/v1/lab/mass-casualty/queue", "GET api/v1/lab/patients/{patientId}/insurances/checks",
+        "GET api/v1/lab/stand-console/status", "GET api/v1/lab/work-racks/{id}/worklist", "POST api/v1/lab/biobank/cells/place-batch", "POST api/v1/lab/biobank/disposal-acts/{id}/sign",
+        "POST api/v1/lab/collection-points", "POST api/v1/lab/finance/exports/{id}/send", "POST api/v1/lab/finance/exports/{id}/sync", "POST api/v1/lab/integrations/callbacks/payments/{tenantId}",
+        "POST api/v1/lab/integrations/clients", "POST api/v1/lab/integrations/clients/{id}/disable", "POST api/v1/lab/integrations/clients/{id}/rotate",
+        "POST api/v1/lab/integrations/deliveries/{kind}/{id}/retry", "POST api/v1/lab/integrations/fhir-subscriptions/{id}/off", "POST api/v1/lab/integrations/fhir-subscriptions/{id}/on",
+        "POST api/v1/lab/integrations/fhir-subscriptions/{id}/test", "POST api/v1/lab/integrations/webhooks", "POST api/v1/lab/integrations/webhooks/{id}/rotate-secret",
+        "POST api/v1/lab/integrations/webhooks/{id}/test", "POST api/v1/lab/intervention-map/auto", "POST api/v1/lab/invoices/{id}/registry", "POST api/v1/lab/invoices/{id}/registry/sync",
+        "POST api/v1/lab/mass-casualty/patients/{id}/identify", "POST api/v1/lab/mass-casualty/register", "POST api/v1/lab/patients/{patientId}/insurances/{insuranceId}/check",
+        "POST api/v1/lab/preauths/{id}/send-to-insurer", "POST api/v1/lab/preauths/{id}/sync-insurer", "POST api/v1/lab/stand-console/events/analyzer-result",
+        "POST api/v1/lab/stand-console/events/critical", "POST api/v1/lab/stand-console/events/mass-casualty", "POST api/v1/lab/stand-console/events/mis-referral",
+        "POST api/v1/lab/stand-console/reset", "PUT api/v1/lab/biobank/disposal-acts/{id}/commission", "PUT api/v1/lab/collection-points/{id}/active", "PUT api/v1/lab/integrations/clients/{id}",
+        "PUT api/v1/lab/integrations/webhooks/{id}", "PUT api/v1/lab/mass-casualty/panel",
+        // HL7 FHIR R4: виклики від імені ключа інтеграції організації Б.
+        "DELETE fhir/r4/{type}/{id}", "DELETE fhir/r4/Subscription/{id}", "GET fhir/r4/{type}", "GET fhir/r4/{type}/{id}", "GET fhir/r4/ActivityDefinition", "GET fhir/r4/Binary/{id}",
+        "GET fhir/r4/DiagnosticReport", "GET fhir/r4/DiagnosticReport/{id}", "GET fhir/r4/metadata", "GET fhir/r4/Observation", "GET fhir/r4/Observation/{id}", "GET fhir/r4/ObservationDefinition",
+        "GET fhir/r4/Organization/{id}", "GET fhir/r4/Patient", "GET fhir/r4/Patient/{id}", "GET fhir/r4/Practitioner/{id}", "GET fhir/r4/ServiceRequest", "GET fhir/r4/ServiceRequest/{id}",
+        "GET fhir/r4/Specimen", "GET fhir/r4/Subscription", "GET fhir/r4/Subscription/{id}", "POST fhir/r4", "POST fhir/r4/{type}", "POST fhir/r4/ServiceRequest", "POST fhir/r4/Subscription",
+        "PUT fhir/r4/{type}/{id}", "PUT fhir/r4/ServiceRequest/{id}"
     };
 
     private static readonly HashSet<string> PublicTokenEndpoints = new()
@@ -272,11 +295,28 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/queue/public/{tenantId:guid}/rooms/{id}", "GET api/v1/lab/queue/public/tickets/{accessCode}", "POST api/support-bots/{channel}/{tenantId}",
         "GET api/v1/lab/integration/patient-app/orders/{id}/report.pdf",
         "GET api/v1/lab/critical-ack/{id}", "POST api/v1/lab/critical-ack/{id}", "POST api/v1/lab/notify/telegram/webhook", "POST api/v1/lab/notify/viber/webhook",
-        "GET api/v1/lab/portal-auth/options", "POST api/v1/lab/portal-auth/code", "POST api/v1/lab/portal-auth/verify"
+        "GET api/v1/lab/portal-auth/options", "POST api/v1/lab/portal-auth/code", "POST api/v1/lab/portal-auth/verify",
+        "POST api/v1/lab/integrations/callbacks/payments/{tenantId}"
     };
 
     private static readonly Dictionary<string, string> ParameterSources = new()
     {
+        ["integrations/webhooks/{id}"] = "SELECT id FROM lab_webhook_subscription WHERE tenant_id = @a",
+        ["integrations/clients/{id}"] = "SELECT id FROM lab_fhir_client WHERE tenant_id = @a",
+        ["fhir-subscriptions/{id}"] = "SELECT id FROM lab_fhir_subscription WHERE tenant_id = @a",
+        ["deliveries/{kind}/{id}"] = "SELECT id FROM lab_webhook_subscription WHERE tenant_id = @a",
+        ["payments/{tenantId}"] = "SELECT @a::text",
+        ["districts/{payerId}"] = "SELECT id FROM lab_payer WHERE tenant_id = @a",
+        ["insurances/{insuranceId}"] = "SELECT id FROM ord_patient_insurance WHERE tenant_id = @a",
+        ["r4/{type}/{id}"] = "SELECT patient_id FROM lab_order WHERE tenant_id = @a",
+        ["r4/Patient/{id}"] = "SELECT patient_id FROM lab_order WHERE tenant_id = @a",
+        ["r4/DiagnosticReport/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a",
+        ["r4/Binary/{id}"] = "SELECT id FROM lab_order WHERE tenant_id = @a",
+        ["r4/Observation/{id}"] = "SELECT id FROM lab_order_test WHERE tenant_id = @a",
+        ["r4/ServiceRequest/{id}"] = "SELECT id FROM lab_order_test WHERE tenant_id = @a",
+        ["r4/Organization/{id}"] = "SELECT id FROM tn_division WHERE tenant_id = @a",
+        ["r4/Practitioner/{id}"] = "SELECT id FROM org_employee WHERE tenant_id = @a",
+        ["r4/Subscription/{id}"] = "SELECT id FROM lab_fhir_subscription WHERE tenant_id = @a",
         ["verify/{token}"] = "SELECT verify_token FROM lab_order WHERE tenant_id = @a AND verify_token IS NOT NULL",
         ["ext/{id}"] = "SELECT id FROM org_employee WHERE tenant_id = @a",
         ["batches/{id}"] = "SELECT id FROM lab_worklist_batch WHERE tenant_id = @a",
@@ -465,7 +505,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["organizations/{id}"] = "SELECT id::text FROM tn_tenant WHERE id = @a"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide", ["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9", ["recycle-bin/{entity}"] = "units", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram", ["tiles/{level:int}"] = "0", ["{level:int}/{tile}"] = "0_0.jpg", ["messengers/{channel}"] = "TELEGRAM", ["my-messengers/{channel}"] = "TELEGRAM", ["templates/{code}"] = "RESULT_READY", ["templates/{code}/{kind}"] = "EMAIL" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide", ["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9", ["recycle-bin/{entity}"] = "units", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram", ["tiles/{level:int}"] = "0", ["{level:int}/{tile}"] = "0_0.jpg", ["messengers/{channel}"] = "TELEGRAM", ["my-messengers/{channel}"] = "TELEGRAM", ["templates/{code}"] = "RESULT_READY", ["templates/{code}/{kind}"] = "EMAIL", ["deliveries/{kind}"] = "WEBHOOK", ["r4/{type}"] = "Specimen" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -987,6 +1027,9 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         var patientAppB = _f.CreateClient();
         patientAppB.DefaultRequestHeaders.Add("X-MedLink-Patient-App-Key", JsonNode.Parse(await (await adminB.PostAsJsonAsync("/api/v1/lab/patient-app-keys", new { name = "Шлюз ізоляції Б" })).Content.ReadAsStringAsync())!["key"]!.GetValue<string>());
         var anonymous = _f.CreateClient();
+        var fhirB = _f.CreateClient();
+        fhirB.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",
+            JsonNode.Parse(await (await adminB.PostAsJsonAsync("/api/v1/lab/integrations/clients", new { name = "МІС ізоляції Б", scope = "ALL" })).Content.ReadAsStringAsync())!["key"]!.GetValue<string>());
 
         await using var connection = await OwnerAsync();
         var tables = await ScopedTablesAsync(connection);
@@ -1000,7 +1043,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         foreach (var call in calls)
         {
             var template = call.Endpoint.Split(' ')[1];
-            var client = PublicTokenEndpoints.Contains(call.Endpoint) ? anonymous : template.StartsWith(Lab + "connector/") ? connectorB : template.StartsWith(Lab + "partner/") ? partnerB : template.StartsWith(Lab + "integration/patient-app/") ? patientAppB : adminB;
+            var client = PublicTokenEndpoints.Contains(call.Endpoint) ? anonymous : template.StartsWith("fhir/") ? fhirB : template.StartsWith(Lab + "connector/") ? connectorB : template.StartsWith(Lab + "partner/") ? partnerB : template.StartsWith(Lab + "integration/patient-app/") ? patientAppB : adminB;
             var a = await SendAsync(client, call.Method, call.UrlA);
             var leaked = markers.Where(m => !call.Sent.Contains(m) && a.Body.Contains(m, StringComparison.Ordinal)).Take(3).ToList();
             if (leaked.Count > 0) failures.Add($"{call.Endpoint}: response contains tenant A data ({string.Join(", ", leaked)})");
