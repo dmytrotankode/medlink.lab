@@ -13,7 +13,7 @@
               <div class="text-weight-bold">{{ result.patientName }}</div>
               <div class="text-caption">{{ $tr('{0} · замовлення {1} · {2}', [result.testName || result.testCode, result.orderNumber, result.barcode]) }}</div>
             </div>
-            <div class="text-h5 val-critical">{{ result.value | num }} <span class="text-caption">{{ result.unit }}</span></div>
+            <div class="text-h5 val-critical">{{ result.value | num }} <span class="text-caption">{{ result.unit | unit }}</span></div>
           </div>
         </q-banner>
         <div class="row q-col-gutter-sm">

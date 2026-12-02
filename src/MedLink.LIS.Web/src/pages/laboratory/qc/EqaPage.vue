@@ -80,7 +80,7 @@
           </q-table>
         </div>
         <div v-if="study" class="medlink-card q-pa-sm" data-testid="studyDetail">
-          <div class="text-subtitle1">{{ tr('{0} · критерій |різниця| ≤ {1} % ({2}) · стан:', [study.testCode, study.criterionPct, study.criterionSource]) }} <b>{{ study.status }}</b></div>
+          <div class="text-subtitle1">{{ tr('{0} · критерій |різниця| ≤ {1} % ({2}) · стан:', [study.testCode, study.criterionPct, study.criterionSource]) }} <b>{{ study.status | status }}</b></div>
           <div class="row q-col-gutter-sm q-my-sm items-center" v-if="study.status === 'PLANNED'">
             <div class="col-12 col-md-4"><q-input v-model="pullBarcodes" dense outlined :label="tr('Штрихкоди зразків (через кому)')" data-guide-id="eqa-comp-pull-input" /></div>
             <div class="col-auto"><q-btn flat dense color="primary" :label="tr('Підтягнути з ЛІС')" :disable="!canCompare" data-guide-id="eqa-comp-pull" @click="pull" /></div>

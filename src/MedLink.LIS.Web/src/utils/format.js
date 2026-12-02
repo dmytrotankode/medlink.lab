@@ -151,3 +151,10 @@ export function testTitle (name) {
   const t = s.replace(/\s*\([A-Za-z0-9%#_\-./ ]{1,16}\)\s*$/, '').trim();
   return t || s;
 }
+
+/** «10^9/л» → «10⁹/л»: степінь показується верхнім індексом (значення в довіднику не змінюється). */
+export function formatUnit (unit) {
+  if (!unit) return unit == null ? '' : unit;
+  const sup = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻', '−': '⁻' };
+  return String(unit).replace(/\^\s*([+\-−]?\d+)/g, (m, p) => p.split('').map(c => sup[c] || c).join(''));
+}

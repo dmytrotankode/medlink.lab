@@ -43,7 +43,7 @@
             <q-chip v-else-if="current.orderId" icon="assignment_turned_in" color="positive" text-color="white" :label="$tr('Направлення {0}', [current.orderNumber || ''])" />
           </div>
           <div class="text-subtitle2">{{ $tr('Відповіді') }}</div>
-          <div v-for="r in current.replies" :key="r.id" class="text-body2 q-mb-xs"><q-icon name="reply" /> {{ r.sentAt | datetime }} · {{ r.toAddress }} · {{ r.status }} — {{ r.body }}</div>
+          <div v-for="r in current.replies" :key="r.id" class="text-body2 q-mb-xs"><q-icon name="reply" /> {{ r.sentAt | datetime }} · {{ r.toAddress }} · {{ r.status | status }} — {{ r.body }}</div>
           <div v-if="canReply" class="row q-gutter-sm items-start q-mt-xs">
             <q-input data-guide-id="mail-reply-text" v-model="reply" dense outlined type="textarea" autogrow :label="$tr('Відповідь відправнику')" class="col" />
             <q-btn data-guide-id="mail-reply-send" unelevated color="primary" icon="send" :label="$tr('Надіслати')" :disable="!reply.trim()" @click="sendReply" />

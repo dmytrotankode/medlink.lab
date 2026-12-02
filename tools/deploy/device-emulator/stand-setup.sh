@@ -45,9 +45,9 @@ step_publish() {
 step_register() {
   if [ -f "$DATA/appsettings.local.json" ]; then say "коннектор уже зареєстровано ($DATA/appsettings.local.json)"; return; fi
   local created key
-  created="$(api POST /connectors '{"name":"Стенд — прилади (емулятори)","pollIntervalSec":30,"heartbeatIntervalSec":30}')"
+  created="$(api POST /connectors '{"name":"Шлюз приладів КДЛ","pollIntervalSec":30,"heartbeatIntervalSec":30}')"
   key="$(printf '%s' "$created" | python3 -c 'import json,sys; print(json.load(sys.stdin)["installKey"])')"
-  sudo -u "$SVC_USER" "$BIN/MedLink.LabConnector" setup --server "$LIS_URL" --install-key "$key" --name "Стенд lab-v2" --data-dir "$DATA" --status-port 5193 >/dev/null
+  sudo -u "$SVC_USER" "$BIN/MedLink.LabConnector" setup --server "$LIS_URL" --install-key "$key" --name "kdl-gw-01" --data-dir "$DATA" --status-port 5193 >/dev/null
   chmod 600 "$DATA/appsettings.local.json"
   say "коннектор зареєстровано; ключ API збережено лише у $DATA/appsettings.local.json"
 }

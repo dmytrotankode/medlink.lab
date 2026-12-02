@@ -11,7 +11,7 @@
         <div class="row q-col-gutter-sm text-caption text-grey-8 q-mb-sm">
           <div class="col-6">{{ $tr('Пацієнт:') }} <b>{{ row.patientName || '—' }}</b> {{ row.patientAgeGender ? `(${row.patientAgeGender})` : '' }}</div>
           <div class="col-6">{{ $tr('Штрихкод:') }} <b class="mono">{{ row.barcode || '—' }}</b></div>
-          <div class="col-6">{{ $tr('Норма:') }} <b>{{ reference }}</b> {{ row.unit }}</div>
+          <div class="col-6">{{ $tr('Норма:') }} <b>{{ reference }}</b> {{ row.unit | unit }}</div>
           <div class="col-6" v-if="row.previousValue !== undefined && row.previousValue !== null">{{ $tr('Попередній:') }} <b>{{ row.previousValue | num }}</b> ({{ row.previousAt | datetime }})</div>
           <div class="col-12" v-if="row.isLockedOut"><q-badge color="purple-6" icon="lock">{{ $tr('Аналізатор заблоковано за ВКЯ — автоверифікація недоступна') }}</q-badge></div>
         </div>
@@ -49,7 +49,7 @@
           v-else
           v-model="numericInput"
           outlined dense
-          :label="$tr('Числове значення{0}', [row.unit ? ', ' + row.unit : ''])"
+          :label="$tr('Числове значення{0}', [row.unit ? ', ' + unitText(row.unit) : ''])"
           inputmode="decimal"
           :hint="livePreview"
           data-testid="resultNumeric"
@@ -76,7 +76,7 @@
 
 <script>
 import { tr as _tr } from '@/i18n';
-import { parseDecimal, referenceDisplay, formatNumber } from '../../utils/format';
+import { parseDecimal, referenceDisplay, formatNumber, formatUnit } from '../../utils/format';
 
 export default {
   name: 'ResultEditorDialog',
@@ -152,6 +152,7 @@ export default {
     }
   },
   methods: {
+    unitText (u) { return formatUnit(u); },
     async save () {
       if (!this.canSave) return;
       this.saving = true;

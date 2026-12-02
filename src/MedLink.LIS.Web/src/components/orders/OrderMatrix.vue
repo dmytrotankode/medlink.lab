@@ -22,8 +22,8 @@
         </thead>
         <tbody>
           <template v-for="section in groupedRows">
-            <tr :key="'s' + section.name" class="matrix-section"><td colspan="8"><q-icon name="folder" size="14px" class="q-mr-xs" />{{ section.name }} <span class="text-grey-6">({{ section.count }})</span></td></tr>
-            <template v-for="cat in section.categories">
+            <tr :key="'s' + section.name" class="matrix-section cursor-pointer" @click="toggleSection(section.name)"><td colspan="8"><q-icon :name="isOpen(section.name) ? 'expand_more' : 'chevron_right'" size="16px" class="q-mr-xs" />{{ section.name }} <span class="text-grey-6">({{ section.count }})</span></td></tr>
+            <template v-for="cat in (isOpen(section.name) ? section.categories : [])">
               <tr v-if="cat.name" :key="'c' + section.name + cat.name" class="matrix-category"><td colspan="8">{{ cat.name }}</td></tr>
               <tr data-guide-id="ordermatrix-mx-row" v-for="row in cat.rows" :key="row.key" :class="{ 'matrix-row--selected': isSelected(row), 'matrix-row--profile': row.kind === 'PROFILE' }" class="cursor-pointer" :data-testid="`matrix-${row.code}`" @click="toggle(row)">
                 <td @click.stop><q-checkbox :value="isSelected(row)" dense @input="toggle(row)" /></td>
@@ -85,7 +85,7 @@ export default {
     value: { type: Object, default: () => ({ profileIds: [], testIds: [] }) },
     height: { type: String, default: '46vh' }
   },
-  data () { return { rows: [], loading: false, error: '', search: '', selectedKeys: [], favorites: [] }; },
+  data () { return { rows: [], loading: false, error: '', search: '', selectedKeys: [], favorites: [], openSections: [] }; },
   computed: {
     employeeId () { return this.$store.state.context.employeeId; },
     filteredRows () {
@@ -108,7 +108,9 @@ export default {
         categories: Object.keys(bySection[name]).sort().map(cat => ({ name: cat, rows: bySection[name][cat].sort((a, b) => (a.kind === b.kind ? a.code.localeCompare(b.code) : (a.kind === 'PROFILE' ? -1 : 1))) }))
       }));
     },
-    selectedRows () { return this.rows.filter(r => this.selectedKeys.includes(r.key)); },
+    selectedSet () { return new Set(this.selectedKeys); },
+    favoriteSet () { return new Set(this.favorites); },
+    selectedRows () { return this.rows.filter(r => this.selectedSet.has(r.key)); },
     favoriteRows () { return this.rows.filter(r => this.favorites.includes(r.key)); },
     allTestCodes () {
       const codes = new Set();
@@ -139,8 +141,10 @@ export default {
   },
   created () { this.load(); },
   methods: {
-    isSelected (r) { return this.selectedKeys.includes(r.key); },
-    isFavorite (r) { return this.favorites.includes(r.key); },
+    isOpen (name) { return this.rows.length <= 300 || !!(this.search && this.search.trim()) || this.openSections.includes(name); },
+    toggleSection (name) { this.openSections = this.openSections.includes(name) ? this.openSections.filter(n => n !== name) : [...this.openSections, name]; },
+    isSelected (r) { return this.selectedSet.has(r.key); },
+    isFavorite (r) { return this.favoriteSet.has(r.key); },
     toggle (r) { this.selectedKeys = this.isSelected(r) ? this.selectedKeys.filter(k => k !== r.key) : [...this.selectedKeys, r.key]; },
     clear () { this.selectedKeys = []; },
     emitSelection () {

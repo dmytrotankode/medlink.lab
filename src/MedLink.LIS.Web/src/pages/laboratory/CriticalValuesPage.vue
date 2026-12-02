@@ -16,7 +16,7 @@
             <td>{{ v.testCode }} <span class="text-grey-7">{{ v.testName }}</span></td>
             <td class="text-right">{{ v.critLow === null ? '—' : v.critLow }}</td>
             <td class="text-right">{{ v.critHigh === null ? '—' : v.critHigh }}</td>
-            <td>{{ v.unit }}</td>
+            <td>{{ v.unit | unit }}</td>
             <td>{{ v.source || '—' }}</td>
             <td><q-badge v-if="v.isApproved" color="positive" :label="v.approvedBy || $tr('Затверджено')" /><q-badge v-else color="orange-8" :label="$tr('Не затверджено')" /></td>
             <td :class="{ 'text-negative text-weight-bold': v.reviewOverdue }">{{ v.reviewDueAt ? fmt(v.reviewDueAt) : '—' }}<q-icon v-if="v.reviewOverdue" name="schedule" class="q-ml-xs" /></td>

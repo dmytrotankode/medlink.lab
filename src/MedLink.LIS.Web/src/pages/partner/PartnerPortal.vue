@@ -69,7 +69,7 @@
       <div v-show="tab === 'invoices'" v-if="me.canSeeInvoices">
         <q-list data-guide-id="partner-critical-list" bordered separator>
           <q-item v-for="i in invoices" :key="i.id" clickable @click="openInvoice(i)">
-            <q-item-section><q-item-label>{{ $tr('{0} · {1} грн', [i.number, i.amount]) }}</q-item-label><q-item-label caption>{{ fmt(i.issuedAt) }} · {{ i.status }}</q-item-label></q-item-section>
+            <q-item-section><q-item-label>{{ $tr('{0} · {1} грн', [i.number, i.amount]) }}</q-item-label><q-item-label caption>{{ fmt(i.issuedAt) }} · {{ i.status | status }}</q-item-label></q-item-section>
             <q-item-section side><q-icon name="print" /></q-item-section>
           </q-item>
           <q-item v-if="!invoices.length"><q-item-section class="text-grey-7">{{ $tr('Актів і рахунків ще немає') }}</q-item-section></q-item>

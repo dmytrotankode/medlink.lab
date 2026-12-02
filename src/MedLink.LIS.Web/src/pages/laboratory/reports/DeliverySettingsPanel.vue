@@ -23,7 +23,7 @@
       <div class="medlink-card__title"><span>{{ $tr('Журнал доставки') }}</span><q-select v-model="status" :options="statuses" clearable dense outlined :label="$tr('Стан')" style="min-width: 160px" @input="loadLog" /></div>
       <q-markup-table flat dense>
         <thead><tr><th class="text-left">{{ $tr('Час') }}</th><th class="text-left">{{ $tr('Направлення') }}</th><th class="text-left">{{ $tr('Канал') }}</th><th class="text-left">{{ $tr('Одержувач') }}</th><th class="text-left">{{ $tr('Стан') }}</th><th class="text-left">{{ $tr('Помилка') }}</th></tr></thead>
-        <tbody><tr v-for="d in log" :key="d.id"><td>{{ dt(d.sentAt || d.createdOn) }}</td><td>{{ d.orderNumber }}</td><td>{{ channelLabel(d.channel) }}</td><td>{{ d.recipientMasked }}</td><td>{{ d.status }}</td><td>{{ d.error }}</td></tr></tbody>
+        <tbody><tr v-for="d in log" :key="d.id"><td>{{ dt(d.sentAt || d.createdOn) }}</td><td>{{ d.orderNumber }}</td><td>{{ channelLabel(d.channel) }}</td><td>{{ d.recipientMasked }}</td><td>{{ d.status | status }}</td><td>{{ d.error }}</td></tr></tbody>
       </q-markup-table>
     </div>
     <q-dialog v-model="dlg">

@@ -107,7 +107,7 @@
           </div>
           <div v-else @dblclick.stop="startEdit(props.row)">
             <span :class="valueClass(props.row)">{{ displayValue(props.row) }}</span>
-            <span class="text-caption text-grey-7 q-ml-xs">{{ props.row.unit }}</span>
+            <span class="text-caption text-grey-7 q-ml-xs">{{ props.row.unit | unit }}</span>
             <q-badge v-if="props.row.isCalculated" outline color="indigo-6" class="q-ml-xs" :label="$tr('розрах.')" data-testid="badge-calc"><q-tooltip>{{ $tr('Обчислено за формулою: {0}', [props.row.formula]) }}</q-tooltip></q-badge>
             <q-badge v-if="props.row.dilutionFactor > 1" outline color="deep-purple-6" class="q-ml-xs" :label="'1:' + props.row.dilutionFactor" data-testid="badge-dilution"><q-tooltip>{{ $tr('Зразок розведено 1:{0}; результат перераховано на вихідний зразок', [props.row.dilutionFactor]) }}</q-tooltip></q-badge>
             <q-badge v-if="props.row.groupCode" outline color="blue-grey-6" class="q-ml-xs" :label="props.row.groupCode" data-testid="badge-group"><q-tooltip>{{ $tr('Підпоказник групи {0}', [props.row.groupCode]) }}</q-tooltip></q-badge>
