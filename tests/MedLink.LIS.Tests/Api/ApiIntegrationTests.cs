@@ -210,6 +210,14 @@ public class LisApiFactory : WebApplicationFactory<Program>
         return await AsAsync(new TestTenant(TenantId, DivisionId(DemoDataSeeder.DeptCode), id, identity, ProfileId(LabRoles.Ordered(roles)[0])));
     }
 
+    /// <summary>Повний прогін іде паралельно з іншими колекціями на одній БД: службові операції (VACUUM, перевірка цілісності, архів)
+    /// можуть чекати блокувань довше за типові 100 с HttpClient.</summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.Timeout = TimeSpan.FromMinutes(5);
+    }
+
     public HttpClient AsIdentity(string identityUserId)
     {
         var c = CreateClient();

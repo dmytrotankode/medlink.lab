@@ -674,8 +674,15 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), url);
         if (method is "POST" or "PUT" or "PATCH") request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-        using var response = await client.SendAsync(request);
-        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+        try
+        {
+            using var response = await client.SendAsync(request);
+            return (response.StatusCode, await response.Content.ReadAsStringAsync());
+        }
+        catch (TaskCanceledException e)
+        {
+            throw new TimeoutException($"{method} {url}: немає відповіді за {client.Timeout}", e);
+        }
     }
 
     private static bool IsNotFoundOrEmpty(HttpStatusCode status, string body)
