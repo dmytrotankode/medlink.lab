@@ -115,7 +115,7 @@ public class HoklDemoTests
         var registrar = await _f.HoklAsync("registrar");
         var created = await Json(await registrar.PostAsJsonAsync($"{Base}/mass-casualty/register", new
         {
-            victims = new[] { new { gender = "M", approxAge = 35 }, new { gender = "F", approxAge = 50 }, new { gender = (string?)null, approxAge = (int?)null } }
+            victims = new object[] { new { gender = "M", approxAge = 35 }, new { gender = "F", approxAge = 50 }, new { gender = (string?)null, approxAge = (int?)null } }
         }));
         Assert.Equal(3, I(created["count"]));
         var items = created["items"]!.AsArray();

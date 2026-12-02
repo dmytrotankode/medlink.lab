@@ -80,8 +80,6 @@ public static class TenantSeeder
                 try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<SlideViewerDemoSeeder>().SeedAsync()); }
                 catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних переглядача скелець"); }
             }
-            using (var scope = services.CreateScope())
-            {
             // довідники постаналітики (критичні значення, етикетки, звіти, розклад) і архівні версії бланків; автотести працюють на базовому наборі
             if (!services.GetRequiredService<IHostEnvironment>().IsEnvironment("Testing"))
             {

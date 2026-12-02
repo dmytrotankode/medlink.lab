@@ -216,11 +216,11 @@ public sealed class FhirController : ControllerBase
         var file = await Svc<FhirReadService>().ReportFileAsync(c, id, Request.Host.Value) ?? throw FhirException.NotFound("Binary", id);
         Response.Headers.CacheControl = "private, no-store";
         var accept = Request.Headers.Accept.ToString();
-        var bytes = file.Pdf ?? System.Text.Encoding.UTF8.GetBytes(file.Html ?? "");
-        var type = file.Pdf != null ? "application/pdf" : "text/html";
+        var bytes = file.Pdf;
+        const string type = "application/pdf";
         if (accept.Contains("fhir+json", StringComparison.OrdinalIgnoreCase) || accept.Contains("application/json", StringComparison.OrdinalIgnoreCase))
             return Fhir(new Binary { Id = id, ContentType = type, Data = bytes });
-        return File(bytes, type, file.Pdf != null ? file.FileName : null);
+        return File(bytes, type, file.FileName);
     });
 
     // ------------------------------------------------------------------ каталог

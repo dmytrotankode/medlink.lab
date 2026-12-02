@@ -56,9 +56,13 @@ internal static class TestDatabase
     public static LisDbContext Context(string connectionString) =>
         new(new DbContextOptionsBuilder<LisDbContext>().UseNpgsql(connectionString).Options);
 
-    public static void Drop(string connectionString)
+    public static void Drop(string? connectionString)
     {
-        var target = new NpgsqlConnectionStringBuilder(connectionString).Database;
+        // Фабрика могла впасти до створення БД: рядка підключення (або хоста) ще немає — прибирати нічого, testhost не валимо
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        if (string.IsNullOrWhiteSpace(builder.Host) || string.IsNullOrWhiteSpace(builder.Database)) return;
+        var target = builder.Database;
         using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Database = "postgres", Pooling = false }.ConnectionString);
         connection.Open();
         using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{target}\" WITH (FORCE)", connection);
