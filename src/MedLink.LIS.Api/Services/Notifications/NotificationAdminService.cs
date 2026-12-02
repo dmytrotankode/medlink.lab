@@ -119,7 +119,8 @@ public sealed class NotificationAdminService
 
     public async Task<object> MisListAsync(string? status, string? eventName, string? search, DateTime? from, DateTime? to, PagingQuery paging)
     {
-        var q = _db.MisEvents.AsNoTracking().AsQueryable();
+        // Архівні події (record_state ≠ 2: зняті під час очищення стенда) у журналі й лічильниках не показуються.
+        var q = _db.MisEvents.AsNoTracking().Where(e => e.RecordState == RecordStates.Active);
         if (!string.IsNullOrWhiteSpace(status)) q = q.Where(e => e.Status == status);
         if (!string.IsNullOrWhiteSpace(eventName)) q = q.Where(e => e.Event == eventName);
         if (from != null) q = q.Where(e => e.At >= from);
@@ -149,7 +150,7 @@ public sealed class NotificationAdminService
 
     public async Task<object> MisStatusAsync()
     {
-        var byStatus = await _db.MisEvents.AsNoTracking().GroupBy(e => e.Status).Select(g => new { status = g.Key, count = g.Count() }).ToListAsync();
+        var byStatus = await _db.MisEvents.AsNoTracking().Where(e => e.RecordState == RecordStates.Active).GroupBy(e => e.Status).Select(g => new { status = g.Key, count = g.Count() }).ToListAsync();
         var dict = byStatus.ToDictionary(x => x.status, x => x.count);
         string? host = null;
         if (_misOptions.HasValidUrl) host = new Uri(_misOptions.Url!).Authority;

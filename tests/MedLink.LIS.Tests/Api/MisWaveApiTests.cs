@@ -44,7 +44,7 @@ public class MisWaveApiTests
         department = "Терапія W26", ward = "3", bed = "12", package, items, schedule
     };
 
-    private static object Cbc(params string[] indicators) => new { interventionCode = "DEMO-LAB-CBC", indicators = indicators.Length == 0 ? Five : indicators };
+    private static object Cbc(params string[] indicators) => new { interventionCode = "A34011", indicators = indicators.Length == 0 ? Five : indicators };
 
     private sealed class FailingCatalogSource : IInterventionCatalogSource
     {
@@ -194,7 +194,7 @@ public class MisWaveApiTests
     [Fact]
     public async Task Selection_preview_validates_required_indicators_and_totals()
     {
-        var ok = await Json(await Doctor.PostAsJsonAsync($"{Lab}/mis/catalog/selection-preview", new { interventionCode = "DEMO-LAB-CBC", indicators = Five }));
+        var ok = await Json(await Doctor.PostAsJsonAsync($"{Lab}/mis/catalog/selection-preview", new { interventionCode = "A34011", indicators = Five }));
         Assert.True(ok["valid"]!.GetValue<bool>());
         Assert.Equal(5, ok["summary"]!["count"]!.GetValue<int>());
         Assert.True(ok["summary"]!["newTubes"]!.GetValue<int>() >= 1);
@@ -202,12 +202,12 @@ public class MisWaveApiTests
         Assert.True(ok["showWindow"]!.GetValue<bool>());
         Assert.Contains(ok["indicators"]!.AsArray(), i => S(i!["code"]) == "HGB" && i!["locked"]!.GetValue<bool>());
 
-        var bad = await Json(await Doctor.PostAsJsonAsync($"{Lab}/mis/catalog/selection-preview", new { interventionCode = "DEMO-LAB-CBC", indicators = new[] { "WBC", "RBC" } }));
+        var bad = await Json(await Doctor.PostAsJsonAsync($"{Lab}/mis/catalog/selection-preview", new { interventionCode = "A34011", indicators = new[] { "WBC", "RBC" } }));
         Assert.False(bad["valid"]!.GetValue<bool>());
         Assert.Equal("required-indicator-missing", S(bad["errors"]![0]!["code"]));
 
         // типовий набір: без переданих показників — обов'язкові + типові
-        var typical = await Json(await Doctor.PostAsJsonAsync($"{Lab}/mis/catalog/selection-preview", new { interventionCode = "DEMO-LAB-CBC" }));
+        var typical = await Json(await Doctor.PostAsJsonAsync($"{Lab}/mis/catalog/selection-preview", new { interventionCode = "A34011" }));
         Assert.True(typical["valid"]!.GetValue<bool>());
         Assert.True(typical["summary"]!["count"]!.GetValue<int>() > 5);
 
@@ -219,7 +219,7 @@ public class MisWaveApiTests
     public async Task Mis_catalog_marks_orderable_services_and_indicator_flags()
     {
         var catalog = await Json(await Registrar.GetAsync($"{Lab}/mis/catalog"));
-        var cbc = catalog["services"]!.AsArray().First(s => S(s!["interventionCode"]) == "DEMO-LAB-CBC")!;
+        var cbc = catalog["services"]!.AsArray().First(s => S(s!["interventionCode"]) == "A34011")!;
         Assert.NotNull(cbc["orderable"]);
         Assert.True(cbc["showSelection"]!.GetValue<bool>());
         var hgb = cbc["indicators"]!.AsArray().First(i => S(i!["code"]) == "HGB")!;
@@ -266,7 +266,7 @@ public class MisWaveApiTests
         await Json(await Doctor.PostAsJsonAsync($"{Lab}/mis/referrals", new
         {
             misReferralId = id2, referralNumber = "НП-SCH-W26-2", context = "AMBULATORY", source = "POLYCLINIC", patientId = patient, doctorId = DemoDataSeeder.Doctor,
-            items = new[] { new { interventionCode = "DEMO-LAB-COAG", indicators = new[] { "PT", "INR", "APTT" } } },
+            items = new[] { new { interventionCode = "B34029", indicators = new[] { "PT", "INR", "APTT" } } },
             schedule = new { firstAt = DateTime.UtcNow.AddDays(10), intervalHours = 24, count = 2 }
         }));
         Assert.Equal(HttpStatusCode.Forbidden, (await Technician.PostAsJsonAsync($"{Lab}/mis/schedules/{id2}/cancel", new { reason = "Виписано" })).StatusCode);

@@ -85,6 +85,9 @@ public class LisApiFactory : WebApplicationFactory<Program>
         {
             ["ConnectionStrings:DefaultConnection"] = TestDatabase.App(_connectionString) + ";Options=-c app.tenant_id=00000000-0000-4000-8000-00000000b001",
             ["Lab:SeedDemoData"] = "true",
+            ["Ehealth:Mode"] = "Mock",
+            ["Lab:PlatformWorker"] = "false",
+            ["Lab:License:Tracking"] = "false",
             ["Lab:PublicBaseUrl"] = "http://localhost:5055",
             ["Logging:LogLevel:Default"] = "Warning"
         }).AddInMemoryCollection(ExtraSettings));

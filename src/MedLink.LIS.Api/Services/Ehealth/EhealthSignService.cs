@@ -68,6 +68,7 @@ public sealed partial class EhealthSignService
     {
         EhealthErrorKind.Auth => Problem(401, "ehealth-auth-required", "Потрібен вхід в ЄСОЗ", ex.Message),
         EhealthErrorKind.Config => Problem(409, "ehealth-not-configured", "Підключення до ЄСОЗ не налаштовано", ex.Message),
+        EhealthErrorKind.Disabled when ex.Message == EhealthClient.ViaMedLinkMessage => Problem(409, EhealthClient.ViaMedLinkCode, "Виконується в MedLink", ex.Message),
         EhealthErrorKind.Disabled => Problem(409, "ehealth-operation-disabled", "Операцію вимкнено", ex.Message),
         EhealthErrorKind.Transient => Problem(503, "ehealth-proxy-unavailable", "Сервіс ЄСОЗ тимчасово недоступний", ex.Message),
         EhealthErrorKind.Validation when ex.StatusCode == 401 => Problem(401, "ehealth-auth-required", "Потрібен вхід в ЄСОЗ", ex.Message),
@@ -105,6 +106,7 @@ public sealed partial class EhealthSignService
             level = active ? "L2" : "L0", state, detail,
             label = state switch
             {
+                "active" when _options.IsQueue => "ЄСОЗ: через MedLink",
                 "active" => "ЄСОЗ: сесія активна",
                 "unavailable" => "ЄСОЗ: проксі недоступний",
                 "notConfigured" => "ЄСОЗ: не налаштовано",
@@ -112,7 +114,8 @@ public sealed partial class EhealthSignService
             },
             loginAvailable = _options.LoginConfigured,
             testCertificate = sim ? await TestCertificateAsync() : null,
-            operations = _options.IsReal ? _options.Operations : null
+            operations = _options.IsReal ? _options.Operations : null,
+            hasAccessToken = active
         };
     }
 

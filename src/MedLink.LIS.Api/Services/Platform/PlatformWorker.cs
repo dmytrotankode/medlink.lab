@@ -1,4 +1,4 @@
-// Фоновий обробник платформи (вимкнений за замовчуванням, Lab:PlatformWorker=true): запис версії при старті (журнал оновлень, FR-TND-021), копія за розкладом (FR-TND-005),
+// Фоновий обробник платформи (Lab:PlatformWorker=true, увімкнено в appsettings.json): запис версії при старті (журнал оновлень, FR-TND-021), копія за розкладом (FR-TND-005),
 // скидання лічильників використання в БД (FR-TND-038). У середовищі Testing вимкнений (тести викликають служби напряму).
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Tenancy;
@@ -19,7 +19,7 @@ public sealed class PlatformWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // вимкнений за замовчуванням: вмикається лише Lab:PlatformWorker=true (копії за розкладом, запис версії при старті, скидання лічильників використання)
+        // вмикається Lab:PlatformWorker=true (так в appsettings.json; у тестах вимкнено): копії за розкладом, запис версії при старті, скидання лічильників використання
         if (_config.GetValue<bool?>("Lab:PlatformWorker") != true) return;
         try { await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken); } catch (OperationCanceledException) { return; }
         var first = true;

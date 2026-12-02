@@ -76,7 +76,8 @@ public sealed partial class EhealthSignService
 
     public async Task<object> MockSignAsync(string orderId, EhealthMockSignRequest req)
     {
-        if (_options.IsReal && !_signer.SupportsServerSide) throw Problem(409, "mock-sign-disabled", "Серверний підпис недоступний", "У реальному режимі підпис виконує браузерний віджет КЕП");
+        // Тестовий серверний підпис існує лише в імітаційних режимах (Mock/Replay, автотести). В інших режимах ендпоінта немає.
+        if (!_options.Simulated) throw Problem(404, "not-found", "Не знайдено", "Ресурс не знайдено");
         var o = await LoadOrderAsync(orderId);
         byte[] content;
         if (string.Equals(req.Kind, "specimen", StringComparison.OrdinalIgnoreCase))

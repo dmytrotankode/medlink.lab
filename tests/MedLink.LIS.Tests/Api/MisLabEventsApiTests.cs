@@ -69,7 +69,7 @@ internal static class MisLabKit
     public static object Referral(string patientId, string context = "AMBULATORY", object? extra = null) => new
     {
         misReferralId = Guid.NewGuid().ToString(), referralNumber = "E28-" + Guid.NewGuid().ToString("N")[..6], context, source = "POLYCLINIC", patientId, doctorId = DemoDataSeeder.Doctor,
-        department = "Терапія E28", ward = "3", bed = "12", items = new object[] { new { interventionCode = "DEMO-LAB-CBC", indicators = Five } }
+        department = "Терапія E28", ward = "3", bed = "12", items = new object[] { new { interventionCode = "A34011", indicators = Five } }
     };
 
     public sealed class OkHandler : HttpMessageHandler
@@ -307,7 +307,7 @@ public class MisLabEventsApiTests : IClassFixture<MisLabEventsFactory>
         await MisLabKit.EnterVerified(_f, o, "GLU", 5.0);
         var handler = new MisLabKit.OkHandler();
         var engine = new MisDeliveryEngine(_f.Services.GetRequiredService<IServiceScopeFactory>(),
-            new MisDeliveryOptions { Mode = "Webhook", Url = "http://mis.test/lab-events", Secret = "e28-secret" }, new MisLabKit.Factory(handler), NullLogger<MisDeliveryEngine>.Instance);
+            new MisDeliveryOptions { Mode = "Webhook", Url = "http://mis.test/lab-events", AllowHttp = true, AllowInternal = true, Secret = "e28-secret" }, new MisLabKit.Factory(handler), NullLogger<MisDeliveryEngine>.Instance);
         var sent = new List<(Dictionary<string, string> Headers, string Body)>();
         for (var pass = 0; pass < 40 && sent.Count == 0; pass++) // за прохід доставляється до 100 подій найстарішими вперед
         {

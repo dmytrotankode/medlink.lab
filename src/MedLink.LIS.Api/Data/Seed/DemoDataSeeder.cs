@@ -202,14 +202,14 @@ public sealed class DemoDataSeeder
                 HospitalizationId = DemoId("mis-hospitalization:НП-2611-0301"), Department = "Терапія", Ward = "3", Bed = "2", DoctorName = "Мельник І. П.",
                 PlannedCollectionAt = DateTime.UtcNow.Date.AddDays(1).AddHours(5),
                 Package = new MisPackageRef { Code = "PKG-POSTOP-1", Name = "Післяопераційний (стандартний)" },
-                Items = { It("DEMO-LAB-CBC", "WBC", "RBC", "HGB", "HCT", "PLT"), It("DEMO-LAB-BIO", "GLU", "CREAT", "UREA", "CRP"), It("DEMO-LAB-ELEC", "K", "NA", "CL") }
+                Items = { It("A34011", "WBC", "RBC", "HGB", "HCT", "PLT"), It("A34012", "GLU", "CREAT", "UREA", "CRP"), It("A34010", "K", "NA", "CL") }
             });
             await _mis.CreateAsync(new MisReferralRequest
             {
                 MisReferralId = DemoId("mis-referral:НП-2611-0302"), ReferralNumber = "НП-2611-0302", Context = ReferralContexts.Inpatient, PatientId = Pat(5), DoctorId = Doctor,
                 HospitalizationId = DemoId("mis-hospitalization:НП-2611-0302"), Department = "Хірургія", Ward = "5", Bed = "4", DoctorName = "Бондар Т. С.",
                 PlannedCollectionAt = DateTime.UtcNow.Date.AddDays(1).AddHours(6),
-                Items = { It("DEMO-LAB-CBC", "WBC", "RBC", "HGB", "HCT", "PLT"), It("DEMO-LAB-COAG", "PT", "INR", "APTT") }
+                Items = { It("A34011", "WBC", "RBC", "HGB", "HCT", "PLT"), It("B34029", "PT", "INR", "APTT") }
             });
         }
 
@@ -288,38 +288,38 @@ public sealed class DemoDataSeeder
             MisReferralId = DemoId("mis-referral:НП-2611-0107"), ReferralNumber = "НП-2611-0107", Context = ReferralContexts.Inpatient, PatientId = Pat(1), DoctorId = Doctor, HospitalizationId = DemoId("mis-hospitalization:НП-2611-0107"),
             Department = "ВРІТ", Ward = "1", Bed = "3", DoctorName = "Шевченко О. А. (анестезіолог)", Priority = "CITO",
             Package = new MisPackageRef { Code = "PKG-POSTOP-ICU", Name = "Післяопераційний ВРІТ (CITO)", Cito = true },
-            Items = { It("DEMO-LAB-CBC", "WBC", "RBC", "HGB", "HCT", "PLT"), It("DEMO-LAB-ABG", "PH", "PCO2", "PO2", "HCO3", "BE", "SO2", "LACTATE"), It("DEMO-LAB-ELEC", "K", "NA", "ICA"),
-                      It("DEMO-LAB-COAG", "PT", "INR", "APTT"), It("DEMO-LAB-PCT"), It("DEMO-LAB-BIO", "GLU", "CREAT", "UREA") }
+            Items = { It("A34011", "WBC", "RBC", "HGB", "HCT", "PLT"), It("A34020", "PH", "PCO2", "PO2", "HCO3", "BE", "SO2", "LACTATE"), It("A34010", "K", "NA", "ICA"),
+                      It("B34029", "PT", "INR", "APTT"), It("A34030"), It("A34012", "GLU", "CREAT", "UREA") }
         });
         await _mis.CreateAsync(new MisReferralRequest
         {
             MisReferralId = DemoId("mis-referral:НП-2611-0108"), ReferralNumber = "НП-2611-0108", Context = ReferralContexts.Inpatient, PatientId = Pat(2), DoctorId = Doctor, HospitalizationId = DemoId("mis-hospitalization:НП-2611-0108"),
             Department = "Онкохірургія (мамологія)", Ward = "6", Bed = "1", DoctorName = "Ткаченко В. Ю.", PlannedCollectionAt = DateTime.UtcNow.Date.AddDays(1).AddHours(4).AddMinutes(30),
             Package = new MisPackageRef { Code = "PKG-POSTOP-1", Name = "Післяопераційний (стандартний)" },
-            Items = { It("DEMO-LAB-CBC", "WBC", "NEUT_ABS", "LYMPH_ABS", "RBC", "HGB", "HCT", "PLT"), It("DEMO-LAB-BIO", "PROT_TOT", "ALB", "UREA", "CREAT", "GLU", "BIL_TOT", "CRP"),
-                      It("DEMO-LAB-COAG", "PT", "INR", "APTT", "FIBRINOGEN"), It("DEMO-LAB-ELEC", "K", "NA", "CL") }
+            Items = { It("A34011", "WBC", "NEUT_ABS", "LYMPH_ABS", "RBC", "HGB", "HCT", "PLT"), It("A34012", "PROT_TOT", "ALB", "UREA", "CREAT", "GLU", "BIL_TOT", "CRP"),
+                      It("B34029", "PT", "INR", "APTT", "FIBRINOGEN"), It("A34010", "K", "NA", "CL") }
         });
         await _mis.CreateAsync(new MisReferralRequest
         {
             MisReferralId = DemoId("mis-referral:0002-2026-K4P9"), ReferralNumber = "0002-2026-K4P9", Context = ReferralContexts.Ambulatory, Source = ReferralSources.Ehealth, PatientId = Pat(3),
             EhealthReferralNumber = await EnsureEReferralAsync(EReferrals[0]), Department = "Поліклініка · онкогінеколог", DoctorName = "Іваненко Л. П.",
-            Items = { It("DEMO-LAB-CBC", "WBC", "RBC", "HGB", "HCT", "PLT", "ESR"), It("DEMO-LAB-BIO", "GLU", "CREAT", "ALT", "AST"), It("DEMO-LAB-TM", "CA125") }
+            Items = { It("A34011", "WBC", "RBC", "HGB", "HCT", "PLT", "ESR"), It("A34012", "GLU", "CREAT", "ALT", "AST"), It("A33041", "CA125") }
         });
         await _mis.CreateAsync(new MisReferralRequest
         {
             MisReferralId = DemoId("mis-referral:НП-2611-0111"), ReferralNumber = "НП-2611-0111", Context = ReferralContexts.Ambulatory, Source = ReferralSources.Polyclinic, PatientId = Pat(5), DoctorId = Doctor,
-            Department = "Поліклініка · онкоуролог", DoctorName = "Кушнаренко М. В.", Items = { It("DEMO-LAB-URINE"), It("DEMO-LAB-BIO", "CREAT", "UREA") }
+            Department = "Поліклініка · онкоуролог", DoctorName = "Кушнаренко М. В.", Items = { It("A35002"), It("A34012", "CREAT", "UREA") }
         });
         await _mis.CreateAsync(new MisReferralRequest
         {
             MisReferralId = DemoId("mis-referral:0003-2026-D2X7"), ReferralNumber = "0003-2026-D2X7", Context = ReferralContexts.Ambulatory, Source = ReferralSources.Ehealth, PatientId = Pat(4),
             EhealthReferralNumber = await EnsureEReferralAsync(EReferrals[1]), Department = "АЗПСМ (інший заклад)", DoctorName = "Мартинюк С. Р.",
-            Items = { It("DEMO-LAB-CBC"), It("DEMO-LAB-COAG") }
+            Items = { It("A34011"), It("B34029") }
         });
         await _mis.CreateAsync(new MisReferralRequest
         {
             MisReferralId = DemoId("mis-referral:НП-2611-0099"), ReferralNumber = "НП-2611-0099", Context = ReferralContexts.Inpatient, PatientId = Pat(6), DoctorId = Doctor, Department = "Онкохірургія (колопроктологія)",
-            Ward = "2", Bed = "4", DoctorName = "Осокін А. Е.", Items = { It("DEMO-LAB-BIO", "PROT_TOT", "ALB", "CREAT", "UREA", "GLU", "CRP"), It("DEMO-LAB-COAG", "PT", "INR", "APTT", "FIBRINOGEN") }
+            Ward = "2", Bed = "4", DoctorName = "Осокін А. Е.", Items = { It("A34012", "PROT_TOT", "ALB", "CREAT", "UREA", "GLU", "CRP"), It("B34029", "PT", "INR", "APTT", "FIBRINOGEN") }
         });
         var confirmedId = await _db.Orders.Where(o => o.MisReferralNumber == "НП-2611-0099").Select(o => o.Id).FirstAsync();
         await _mis.ConfirmAsync(confirmedId, new DistributionConfirmRequest());

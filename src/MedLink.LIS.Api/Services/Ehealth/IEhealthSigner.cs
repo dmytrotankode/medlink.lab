@@ -200,7 +200,13 @@ public sealed class EhealthSignerFactory
     private readonly EhealthMockSignSessions _mockSessions;
     public EhealthSignerFactory(EhealthOptions o, EhealthMockSignSessions mockSessions) { _o = o; _mockSessions = mockSessions; }
 
-    public string DefaultKeySource => EhealthKeySources.Parse(_o.Signer) ?? EhealthKeySources.Workstation;
+    /// <summary>
+    /// Хмарний КЕП і Дія.Підпис не підключено: поза імітацією (Mock/Replay) їх немає в переліку, щоб користувач не обирав спосіб,
+    /// який завершиться помилкою. Робочий спосіб — ключ на робочому місці (підпис у браузері).
+    /// </summary>
+    private bool Connected(string keySource) => _o.UseMockSigner || keySource == EhealthKeySources.Workstation;
+
+    public string DefaultKeySource => EhealthKeySources.Parse(_o.Signer) is { } k && Connected(k) ? k : EhealthKeySources.Workstation;
 
     public IReadOnlyList<string> Available
     {
@@ -208,7 +214,7 @@ public sealed class EhealthSignerFactory
         {
             var list = new List<string> { DefaultKeySource };
             var extra = _o.UseMockSigner && _o.SignerKeySources.Length == 0 ? EhealthKeySources.All : _o.SignerKeySources.Select(EhealthKeySources.Parse).OfType<string>();
-            foreach (var k in extra) if (!list.Contains(k)) list.Add(k);
+            foreach (var k in extra) if (!list.Contains(k) && Connected(k)) list.Add(k);
             return list;
         }
     }

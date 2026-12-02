@@ -28,13 +28,21 @@ public sealed class MedLinkSyncService
 
     public bool Enabled => _directory.Enabled;
 
-    /// <summary>Ролі ЛІС за профілями МІС (Lab:MedLink:ProfileRoles) або роль за замовчуванням. Усі відповідні профілі дають окремі ролі.</summary>
+    /// <summary>
+    /// Ролі ЛІС за профілями МІС: профіль лабораторії (назва однієї з 16 ролей ЛІС у sys_profile) — своя роль;
+    /// інші профілі MedLink — за Lab:MedLink:ProfileRoles; жодного збігу — роль за замовчуванням. Усі відповідні профілі дають окремі ролі.
+    /// </summary>
     internal List<string> RolesFor(IEnumerable<MedLinkProfile> profiles)
     {
-        var roles = profiles.Where(p => p.Caption != null && _options.ProfileRoles.TryGetValue(p.Caption, out var role) && LabRoles.All.Contains(role))
-            .Select(p => _options.ProfileRoles[p.Caption!]).ToList();
+        var roles = new List<string>();
+        foreach (var caption in profiles.Select(p => p.Caption?.Trim()).Where(c => !string.IsNullOrEmpty(c)))
+        {
+            var own = RightsSeedHelper.Security.ForCaption(caption!)?.Code;
+            if (own != null && LabRoles.All.Contains(own)) roles.Add(own);
+            else if (_options.ProfileRoles.TryGetValue(caption!, out var mapped) && LabRoles.All.Contains(mapped)) roles.Add(mapped);
+        }
         if (roles.Count == 0 && _options.DefaultLabRole != null && LabRoles.All.Contains(_options.DefaultLabRole)) roles.Add(_options.DefaultLabRole);
-        return LabRoles.Ordered(roles);
+        return LabRoles.Ordered(roles.Distinct());
     }
 
     /// <summary>
@@ -51,7 +59,7 @@ public sealed class MedLinkSyncService
         {
             person = await _directory.PersonByIdentityUserAsync(identityUserId, ct);
             if (person == null) return;
-            employees = await _directory.EmployeesOfPersonAsync(person.Id, ct);
+            employees = await _directory.EmployeesOfPersonAsync(person.Id, identityUserId, ct);
             profiles = await _directory.ProfilesOfEmployeesAsync(employees.Select(e => e.Id).ToList(), ct);
         }
         catch (Exception ex) when (ex is NpgsqlException or TimeoutException)
@@ -97,6 +105,15 @@ public sealed class MedLinkSyncService
         if (current != null)
         {
             current.Caption = caption; current.DepartmentId = employee.DepartmentId;
+            // Профілі, додані працівнику в MedLink, доповнюють його ролі в лабораторії; зняті вручну в ЛІС ролі тут не повертаються лише без профілю.
+            if (roles.Count > 0)
+            {
+                if (current.LabSettings == null)
+                    current.LabSettings = new LabEmployeeSettings { EmployeeId = current.Id, LabRoles = roles, IsActive = true };
+                else if (roles.Except(current.LabSettings.LabRoles).Any())
+                    current.LabSettings.LabRoles = LabRoles.Ordered(current.LabSettings.LabRoles.Union(roles));
+                await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, current.Id, current.LabSettings.LabRoles);
+            }
             await _db.SaveChangesAsync(ct);
             return;
         }
@@ -140,6 +157,8 @@ public sealed class MedLinkSyncService
     /// <summary>Повторний виклик оновлює дані. Картка іншої організації — 409.</summary>
     public async Task<OrdPatient?> ImportPatientAsync(string cardId, CancellationToken ct = default)
     {
+        // Спільна база: картка MedLink і є ord_patient, копіювати нічого.
+        if (_directory.Shared) return await _db.Patients.FirstOrDefaultAsync(p => p.Id == cardId, ct);
         var card = await _directory.PatientAsync(cardId, ct);
         if (card == null) return null;
         var tenantId = TenantIds.Require(_db.CurrentTenantId);

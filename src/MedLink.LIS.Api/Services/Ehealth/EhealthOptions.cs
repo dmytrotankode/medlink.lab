@@ -94,7 +94,8 @@ public sealed class EhealthOptions
     public string? Provider { get; set; }
     public EhealthMedLinkSdkOptions MedLink { get; set; } = new();
     public string? Signer { get; set; }
-    public bool UseMockSigner => string.Equals(Signer, "Mock", StringComparison.OrdinalIgnoreCase) || (string.IsNullOrWhiteSpace(Signer) && Simulated);
+    /// <summary>Імітація підпису — лише в режимах Mock/Replay (Simulated), незалежно від Ehealth:Signer.</summary>
+    public bool UseMockSigner => Simulated && (string.IsNullOrWhiteSpace(Signer) || string.Equals(Signer, "Mock", StringComparison.OrdinalIgnoreCase));
     public string[] SignerKeySources { get; set; } = Array.Empty<string>();
     public EhealthMockSignerOptions MockSigner { get; set; } = new();
     public Dictionary<string, string> Employees { get; set; } = new();
@@ -124,6 +125,7 @@ public sealed class EhealthOptions
             if (string.Equals(Provider, EhealthModes.Mock, StringComparison.OrdinalIgnoreCase)) return EhealthModes.Mock;
             if (string.Equals(Provider, EhealthModes.Replay, StringComparison.OrdinalIgnoreCase)) return EhealthModes.Replay;
             if (string.Equals(Provider, EhealthModes.MedLinkSdk, StringComparison.OrdinalIgnoreCase)) return EhealthModes.MedLinkSdk;
+            if (string.Equals(Provider, EhealthModes.MedLinkQueue, StringComparison.OrdinalIgnoreCase)) return EhealthModes.MedLinkQueue;
             return Mode;
         }
     }
@@ -132,11 +134,13 @@ public sealed class EhealthOptions
     public bool IsProxy => string.Equals(EffectiveMode, EhealthModes.MedLinkProxy, StringComparison.OrdinalIgnoreCase);
     public bool IsReplay => string.Equals(EffectiveMode, EhealthModes.Replay, StringComparison.OrdinalIgnoreCase);
     public bool IsSdk => string.Equals(EffectiveMode, EhealthModes.MedLinkSdk, StringComparison.OrdinalIgnoreCase);
-    public bool IsMock => !IsLive && !IsProxy && !IsReplay && !IsSdk;
+    /// <summary>Передача пакетів шлюзу MedLink через чергу ehe_outbox: ЛІС не робить HTTP-викликів ЄСОЗ.</summary>
+    public bool IsQueue => string.Equals(EffectiveMode, EhealthModes.MedLinkQueue, StringComparison.OrdinalIgnoreCase);
+    public bool IsMock => !IsLive && !IsProxy && !IsReplay && !IsSdk && !IsQueue;
     public bool Simulated => IsMock || IsReplay;
     public bool IsReal => IsLive || IsProxy || IsSdk;
     public bool UsesProxyContract => !IsLive;
-    public string ModeName => IsLive ? "LIVE" : IsProxy ? "PROXY" : IsSdk ? "MEDLINK" : IsReplay ? "REPLAY" : "MOCK";
+    public string ModeName => IsQueue ? "MEDLINK_QUEUE" : IsLive ? "LIVE" : IsProxy ? "PROXY" : IsSdk ? "MEDLINK" : IsReplay ? "REPLAY" : "MOCK";
 
     public EhealthOperationFlags Operations => IsSdk ? MedLink.Operations : IsProxy ? Proxy.Operations : Live.Operations;
 
@@ -152,5 +156,8 @@ public sealed class EhealthOptions
 
     public bool LoginConfigured => Simulated || ((IsProxy || IsSdk) && !string.IsNullOrWhiteSpace(ServiceBaseUrl) && !string.IsNullOrWhiteSpace(LoginPageUrl));
 
-    public bool IsAllowed(EhealthOperation op) => !IsReal || Operations.IsEnabled(op);
+    public bool IsAllowed(EhealthOperation op) => IsQueue ? QueueOperations.Contains(op) : !IsReal || Operations.IsEnabled(op);
+
+    /// <summary>Операції, які в режимі черги виконує шлюз MedLink. Пошук, створення персони, довідники в ЛІС у цьому режимі недоступні.</summary>
+    public static readonly EhealthOperation[] QueueOperations = { EhealthOperation.SubmitDr, EhealthOperation.CancelDr, EhealthOperation.Complete, EhealthOperation.Specimen };
 }

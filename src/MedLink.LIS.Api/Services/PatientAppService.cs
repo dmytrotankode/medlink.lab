@@ -390,7 +390,7 @@ public sealed class PatientAppService
 
     private int LinkTtlSeconds() => Math.Clamp(_config.GetValue<int?>("Lab:PatientApp:ReportLinkTtlSeconds") ?? DefaultReportLinkTtlSeconds, 30, 3600);
 
-    private string Secret(LabPartnerAccess key) => (_config["Lab:VerifySecret"] is { Length: > 0 } s ? s : "medlink-lis") + "|" + key.KeyHash;
+    private string Secret(LabPartnerAccess key) => PortalAccess.VerifySecret(_config) + "|" + key.KeyHash;
 
     /// <summary>HMAC-SHA256 над інтеграцією, ключем, пацієнтом, замовленням, версією й терміном; секрет містить хеш ключа — ротація/відкликання ключа знецінює посилання.</summary>
     public string Sign(LabPartnerAccess key, string patientId, string orderId, int version, long exp)
