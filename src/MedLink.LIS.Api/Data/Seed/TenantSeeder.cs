@@ -73,6 +73,15 @@ public static class TenantSeeder
                 try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<SlideViewerDemoSeeder>().SeedAsync()); }
                 catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних переглядача скелець"); }
             }
+            using (var scope = services.CreateScope())
+            {
+            // довідники постаналітики (критичні значення, етикетки, звіти, розклад) і архівні версії бланків; автотести працюють на базовому наборі
+            if (!services.GetRequiredService<IHostEnvironment>().IsEnvironment("Testing"))
+            {
+                using var scope = services.CreateScope();
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<PostAnalyticsDemoSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-довідників постаналітики"); }
+            }
             // пакет 3.8: ресурси послуг і технологічні карти, аналіз зайнятості (власні маркери, ідемпотентно); розширений демо-набір
             // додає десятки направлень і талонів, тому вимкнений за замовчуванням: Lab:DemoExtended=true
             if (configuration.GetValue<bool?>("Lab:DemoExtended") ?? false)

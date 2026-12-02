@@ -5,6 +5,7 @@
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
+using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services.Notifications;
 using MedLink.LIS.Api.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -29,8 +30,40 @@ public static class CitoSla
     public static void Apply(LabOrder o, DateTime startAt)
     {
         if (o.PathologyKind != null) return;
-        if (o.IsUrgentCito) o.SlaDueAt ??= startAt.AddMinutes(Minutes);
-        else { o.SlaDueAt = null; o.SlaBreachedAt = null; }
+        if (o.IsUrgentCito) { if (o.SlaDueAt == null) { o.SlaDueAt = startAt.AddMinutes(Minutes); o.SlaMinutes = Minutes; } }
+        else { o.SlaDueAt = null; o.SlaBreachedAt = null; o.SlaMinutes = null; }
+    }
+
+    /// <summary>
+    /// Норматив із довідника lab_cito_sla_rule: правило відділення-замовника має пріоритет; інакше найсуворіше правило груп досліджень
+    /// замовлення; інакше загальне (DEFAULT); якщо довідник порожній — 45 хв.
+    /// </summary>
+    public static int Resolve(IEnumerable<LabCitoSlaRule> rules, string? departmentId, IEnumerable<string?> categories)
+    {
+        var active = rules.Where(r => r.IsActive && r.Minutes > 0 && r.RecordState != RecordStates.Deleted).ToList();
+        if (!string.IsNullOrEmpty(departmentId) && active.FirstOrDefault(r => r.Kind == CitoSlaRuleKinds.Department && r.DepartmentId == departmentId) is { } dep) return dep.Minutes;
+        var cats = categories.Where(c => !string.IsNullOrEmpty(c)).Select(c => c!.ToUpperInvariant()).ToHashSet();
+        var byCategory = active.Where(r => r.Kind == CitoSlaRuleKinds.Category && r.Category != null && cats.Contains(r.Category.ToUpperInvariant())).Select(r => r.Minutes).ToList();
+        if (byCategory.Count > 0) return byCategory.Min();
+        return active.FirstOrDefault(r => r.Kind == CitoSlaRuleKinds.Default)?.Minutes ?? Minutes;
+    }
+
+    public static async Task<int> MinutesAsync(LisDbContext db, LabOrder o, CancellationToken ct = default)
+    {
+        var rules = await db.CitoSlaRules.AsNoTracking().ToListAsync(ct);
+        if (rules.Count == 0) return Minutes;
+        var codes = o.Tests.Select(t => t.TestCode).Distinct().ToList();
+        var categories = codes.Count == 0 ? new List<string>() : await db.Tests.AsNoTracking().Where(d => codes.Contains(d.Code)).Select(d => d.Category).Distinct().ToListAsync(ct);
+        return Resolve(rules, o.DepartmentId, categories);
+    }
+
+    /// <summary>Строк CITO за нормативом довідника (після додавання тестів замовлення). Діє лише на щойно встановлений строк.</summary>
+    public static async Task ApplyRulesAsync(LisDbContext db, LabOrder o, DateTime startAt, CancellationToken ct = default)
+    {
+        if (!Applies(o) || o.SlaDueAt == null) return;
+        var minutes = await MinutesAsync(db, o, ct);
+        o.SlaMinutes = minutes;
+        o.SlaDueAt = startAt.AddMinutes(minutes);
     }
 
     /// <summary>Строк CITO для показу (null — SLA не застосовується).</summary>
@@ -93,11 +126,11 @@ public sealed class CitoSlaEngine
         foreach (var o in due)
         {
             var late = (int)Math.Round((now - o.SlaDueAt!.Value).TotalMinutes);
-            var text = $"CITO: замовлення №{o.OrderNumber} ({ConfidentialPolicy.PrintedPatientName(o)}) не видано у строк {CitoSla.Minutes} хв — прострочено на {late} хв. Перевірте етап виконання.";
+            var text = $"CITO: замовлення №{o.OrderNumber} ({ConfidentialPolicy.PrintedPatientName(o)}) не видано у строк {o.SlaMinutes ?? CitoSla.Minutes} хв — прострочено на {late} хв. Перевірте етап виконання.";
             var to = new List<string>();
             foreach (var h in heads)
             {
-                var channels = NotifyQueue.StaffChannels(h.Person);
+                var channels = await NotifyQueue.StaffChannelsAsync(db, h, ct);
                 foreach (var ch in channels)
                     if (await NotifyQueue.EnqueueStaffAsync(db, NotifyRecipients.Head, h.Id, o.PatientId, o.Id, ch, NotifyTemplates.CitoSlaBreach, text, ScreenLink(o.Id), $"cito-sla:{o.Id}:{h.Id}:{ch}", now) != null)
                         notifications++;
@@ -146,7 +179,81 @@ public sealed class CitoSlaService
 {
     private readonly LisDbContext _db;
     private readonly TimeProvider _time;
-    public CitoSlaService(LisDbContext db, TimeProvider time) { _db = db; _time = time; }
+    private readonly IAuditService _audit;
+    public CitoSlaService(LisDbContext db, TimeProvider time, IAuditService audit) { _db = db; _time = time; _audit = audit; }
+
+    /// <summary>Довідник нормативів CITO: загальний, за відділеннями-замовниками, за групами досліджень.</summary>
+    public async Task<object> RulesAsync()
+    {
+        var rules = await _db.CitoSlaRules.AsNoTracking().Where(r => r.RecordState != RecordStates.Deleted).ToListAsync();
+        var depIds = rules.Where(r => r.DepartmentId != null).Select(r => r.DepartmentId!).Distinct().ToList();
+        var deps = await _db.Divisions.AsNoTracking().Where(d => depIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name);
+        var categories = await _db.Tests.AsNoTracking().Where(d => d.IsActive).Select(d => d.Category).Distinct().OrderBy(c => c).ToListAsync();
+        return new
+        {
+            defaultMinutes = CitoSla.Resolve(rules, null, Array.Empty<string>()), builtInMinutes = CitoSla.Minutes, categories,
+            departments = await _db.Divisions.AsNoTracking().Where(d => d.IsActive).OrderBy(d => d.Name).Select(d => new { d.Id, d.Name }).ToListAsync(),
+            items = rules.OrderBy(r => Array.IndexOf(CitoSlaRuleKinds.All, r.Kind)).ThenBy(r => r.Category).ThenBy(r => r.DepartmentId).Select(r => new
+            {
+                r.Id, r.Kind, r.DepartmentId, departmentName = r.DepartmentId == null ? null : deps.GetValueOrDefault(r.DepartmentId), r.Category, r.Minutes, r.IsActive, r.Note
+            })
+        };
+    }
+
+    /// <summary>Замінити довідник нормативів: [{kind, departmentId?, category?, minutes, isActive, note?}]. Нові строки діють для нових CITO-замовлень.</summary>
+    public async Task<object> SaveRulesAsync(List<CitoSlaRuleRequest> items)
+    {
+        items ??= new();
+        var clean = new List<LabCitoSlaRule>();
+        foreach (var (r, i) in items.Select((r, i) => (r, i)))
+        {
+            var kind = (r.Kind ?? "").Trim().ToUpperInvariant();
+            if (!CitoSlaRuleKinds.All.Contains(kind)) throw ValidationException.Field($"items[{i}].kind", Localization.ApiText.Text("CitoSla.Rule.KindInvalid"));
+            if (r.Minutes is < 5 or > 1440) throw ValidationException.Field($"items[{i}].minutes", Localization.ApiText.Text("CitoSla.Rule.MinutesRange"));
+            var dep = kind == CitoSlaRuleKinds.Department ? (r.DepartmentId ?? "").Trim() : null;
+            var cat = kind == CitoSlaRuleKinds.Category ? (r.Category ?? "").Trim().ToUpperInvariant() : null;
+            if (kind == CitoSlaRuleKinds.Department && string.IsNullOrEmpty(dep)) throw ValidationException.Field($"items[{i}].departmentId", Localization.ApiText.Text("CitoSla.Rule.DepartmentRequired"));
+            if (kind == CitoSlaRuleKinds.Category && string.IsNullOrEmpty(cat)) throw ValidationException.Field($"items[{i}].category", Localization.ApiText.Text("CitoSla.Rule.CategoryRequired"));
+            if (clean.Any(c => c.Kind == kind && c.DepartmentId == dep && c.Category == cat)) throw ValidationException.Field($"items[{i}]", Localization.ApiText.Text("CitoSla.Rule.Duplicate"));
+            clean.Add(new LabCitoSlaRule { Kind = kind, DepartmentId = dep, Category = cat, Minutes = r.Minutes, IsActive = r.IsActive, Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim() });
+        }
+        var old = await _db.CitoSlaRules.ToListAsync();
+        var before = old.Select(o => new { o.Kind, o.DepartmentId, o.Category, o.Minutes, o.IsActive }).ToList();
+        _db.CitoSlaRules.RemoveRange(old);
+        _db.CitoSlaRules.AddRange(clean);
+        _audit.Log("CITO_SLA_RULES", "lab_cito_sla_rule", null, before, clean.Select(o => new { o.Kind, o.DepartmentId, o.Category, o.Minutes, o.IsActive }));
+        await _db.SaveChangesAsync();
+        return await RulesAsync();
+    }
+
+    /// <summary>Журнал прострочень CITO за період (за строком): видано пізніше нормативу або не видано після строку.</summary>
+    public async Task<object> BreachesAsync(DateTime? from, DateTime? to)
+    {
+        var now = _time.GetUtcNow().UtcDateTime;
+        var f = (from ?? now.Date.AddDays(-30)).Date;
+        var t = (to ?? now.Date).Date.AddDays(1);
+        var rows = await _db.Orders.AsNoTracking().Include(o => o.Patient).Include(o => o.Department)
+            .Where(o => o.IsUrgentCito && o.PathologyKind == null && o.SlaDueAt != null && o.SlaDueAt >= f && o.SlaDueAt < t && !OrderStatuses.Terminal.Contains(o.Status))
+            .OrderByDescending(o => o.SlaDueAt).Take(2000).ToListAsync();
+        var late = rows.Select(o =>
+        {
+            var end = o.ReleasedAt ?? (CitoSla.IsOpen(o) ? now : (DateTime?)null);
+            var lateMinutes = end == null ? 0 : (int)Math.Round((end.Value - o.SlaDueAt!.Value).TotalMinutes);
+            return (o, end, lateMinutes);
+        }).ToList();
+        var breached = late.Where(x => x.lateMinutes > 0 || x.o.SlaBreachedAt != null).ToList();
+        return new
+        {
+            from = f, to = t.AddDays(-1), total = rows.Count, breached = breached.Count,
+            withinPct = rows.Count == 0 ? (double?)null : Math.Round((rows.Count - breached.Count) * 100.0 / rows.Count, 1),
+            items = breached.Select(x => new
+            {
+                orderId = x.o.Id, x.o.OrderNumber, patientName = ConfidentialPolicy.PrintedPatientName(x.o), departmentName = x.o.Department?.Name,
+                slaMinutes = x.o.SlaMinutes ?? CitoSla.Minutes, orderedAt = x.o.OrderDatetime, dueAt = x.o.SlaDueAt, releasedAt = x.o.ReleasedAt,
+                open = x.o.ReleasedAt == null, lateMinutes = Math.Max(0, x.lateMinutes), notifiedAt = x.o.SlaBreachedAt
+            })
+        };
+    }
 
     public async Task<object> LiveAsync()
     {
@@ -162,11 +269,21 @@ public sealed class CitoSlaService
             return new
             {
                 orderId = o.Id, o.OrderNumber, patientName = o.Patient?.Caption, o.Status, statusLabel = UkLabels.Status(LisEntities.Order, o.Status), o.OrderDatetime,
-                dueAt = o.SlaDueAt, remainingMinutes = remaining, overdue = remaining < 0, breachedAt = o.SlaBreachedAt,
+                dueAt = o.SlaDueAt, slaMinutes = o.SlaMinutes ?? CitoSla.Minutes, remainingMinutes = remaining, overdue = remaining < 0, breachedAt = o.SlaBreachedAt,
                 tests = active.Count, resulted = active.Count(t => t.Status is OrderTestStatuses.Resulted or OrderTestStatuses.NeedsReview || OrderTestStatuses.VerifiedAny.Contains(t.Status)),
                 verified = active.Count(t => OrderTestStatuses.VerifiedAny.Contains(t.Status))
             };
         }).ToList();
         return new { slaMinutes = CitoSla.Minutes, now, open = items.Count, overdue = items.Count(i => i.overdue), items };
     }
+}
+
+public sealed class CitoSlaRuleRequest
+{
+    public string? Kind { get; set; }
+    public string? DepartmentId { get; set; }
+    public string? Category { get; set; }
+    public int Minutes { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Note { get; set; }
 }

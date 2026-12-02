@@ -26,6 +26,35 @@ public class LabCriticalAlert : TenantEntity
     public DateTime? AcknowledgedAt { get; set; }
     [MaxLength(64)] public string? PanicCallId { get; set; }
     [MaxLength(1024)] public string? Note { get; set; }
+    /// <summary>Час результату (верифікації, інакше введення) — початок відліку «результат → повідомлення».</summary>
+    public DateTime? ResultAt { get; set; }
+    /// <summary>Як підтверджено: CALL (дзвінок у журналі), LINK (лікар за посиланням із повідомлення), LIS (у ЛІС).</summary>
+    [MaxLength(16)] public string? AckSource { get; set; }
+    [MaxLength(64)] public string? AckById { get; set; }
+    [MaxLength(256)] public string? AckByName { get; set; }
+}
+
+public static class CriticalAckSources
+{
+    public const string Call = "CALL", Link = "LINK", Lis = "LIS";
+}
+
+/// <summary>Норматив CITO (хв від замовлення до видачі): DEFAULT — загальний, DEPARTMENT — для відділення-замовника, CATEGORY — для групи досліджень.</summary>
+[Table("lab_cito_sla_rule")]
+public class LabCitoSlaRule : TenantEntity
+{
+    [MaxLength(16)] public string Kind { get; set; } = "DEFAULT";
+    [MaxLength(64)] public string? DepartmentId { get; set; }
+    [MaxLength(64)] public string? Category { get; set; }
+    public int Minutes { get; set; }
+    public bool IsActive { get; set; } = true;
+    [MaxLength(256)] public string? Note { get; set; }
+}
+
+public static class CitoSlaRuleKinds
+{
+    public const string Default = "DEFAULT", Department = "DEPARTMENT", Category = "CATEGORY";
+    public static readonly string[] All = { Default, Department, Category };
 }
 
 public static class CriticalAlertStatuses
@@ -33,7 +62,7 @@ public static class CriticalAlertStatuses
     public const string Open = "OPEN", Escalated = "ESCALATED", Acknowledged = "ACKNOWLEDGED", Closed = "CLOSED";
     public static string Label(string s) => s switch
     {
-        Open => "Лікаря сповіщено, чекаємо дзвінка", Escalated => "Ескальовано завідувачу", Acknowledged => "Дзвінок зафіксовано", Closed => "Закрито", _ => s
+        Open => "Лікаря сповіщено, чекаємо дзвінка", Escalated => "Ескальовано завідувачу", Acknowledged => "Підтверджено", Closed => "Закрито", _ => s
     };
 }
 

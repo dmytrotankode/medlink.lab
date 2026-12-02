@@ -199,7 +199,7 @@ public sealed class PartnerPortalService
         return node;
     }
 
-    public async Task<(byte[]? Pdf, string? Html, string FileName)> ReportAsync(LabPartnerAccess a, string id, string host)
+    public async Task<(byte[] Pdf, string FileName)> ReportAsync(LabPartnerAccess a, string id, string host)
     {
         var order = await _db.Orders.AsNoTracking().Include(o => o.Tests).FirstOrDefaultAsync(o => o.Id == id && (a.Kind == PartnerKinds.Doctor ? o.DoctorId == a.SubjectId : o.PayerId == a.SubjectId))
             ?? throw NotFoundException.For("Замовлення", id);
@@ -208,8 +208,8 @@ public sealed class PartnerPortalService
         var variant = ResultPublicationService.IsPublished(order) ? "final" : "preliminary";
         _audit.Log("PARTNER_REPORT", "lab_order", order.Id, null, new { a.Kind, a.SubjectName });
         await _db.SaveChangesAsync();
-        var pdf = await _reports.PdfAsync(id, host, variant);
-        return pdf != null ? (pdf, null, $"results-{order.OrderNumber}.pdf") : (null, await _reports.HtmlAsync(id, host, variant), $"results-{order.OrderNumber}.html");
+        var pdf = await _reports.PdfAsync(id, host, variant) ?? throw ReportService.PdfUnavailable();
+        return (pdf, $"results-{order.OrderNumber}.pdf");
     }
 
     public async Task<List<object>> CriticalAsync(LabPartnerAccess a, int days)

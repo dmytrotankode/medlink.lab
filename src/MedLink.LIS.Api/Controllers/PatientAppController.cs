@@ -106,7 +106,6 @@ public sealed class PatientAppIntegrationController : LisControllerBase
             if (file.Version != null) Response.Headers["X-Report-Version"] = file.Version;
             if (file.Hash != null) Response.Headers["X-MedLink-Content-Hash"] = file.Hash;
             Response.Headers.CacheControl = "private, no-store";
-            if (file.Pdf == null) { Response.Headers["X-MedLink-Pdf-Fallback"] = "html"; return Content(file.Html!, "text/html; charset=utf-8"); }
             return (IActionResult)File(file.Pdf, "application/pdf", file.FileName);
         }, ct);
     }

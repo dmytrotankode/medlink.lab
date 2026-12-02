@@ -36,6 +36,18 @@ public sealed class NotificationsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.NotificationChannelSet))]
     public async Task<IActionResult> SetChannel(string channel, [FromBody] SetChannelRequest req) => Ok(await _svc.SetChannelAsync(channel, req.Enabled));
 
+    [HttpGet("notifications/templates")]
+    [OperationRight(nameof(ApplicationOperations.NotificationsRead))]
+    public async Task<IActionResult> Templates([FromServices] NotifyTemplateService templates) => Ok(await templates.ListAsync());
+
+    [HttpPut("notifications/templates/{code}/{kind}")]
+    [OperationRight(nameof(ApplicationOperations.NotificationChannelSet))]
+    public async Task<IActionResult> SaveTemplate(string code, string kind, [FromBody] NotifyTemplateRequest req, [FromServices] NotifyTemplateService templates) => Ok(await templates.SaveAsync(code, kind, req));
+
+    [HttpDelete("notifications/templates/{code}/{kind}")]
+    [OperationRight(nameof(ApplicationOperations.NotificationChannelSet))]
+    public async Task<IActionResult> ResetTemplate(string code, string kind, [FromServices] NotifyTemplateService templates) => Ok(await templates.ResetAsync(code, kind));
+
     [HttpGet("mis-events")]
     [OperationRight(nameof(ApplicationOperations.MisEventsRead))]
     public async Task<IActionResult> MisEventsList([FromQuery] string? status, [FromQuery(Name = "event")] string? eventName, [FromQuery] string? search, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] PagingQuery paging)
@@ -51,3 +63,50 @@ public sealed class NotificationsController : LisControllerBase
 }
 
 public sealed class SetChannelRequest { public bool Enabled { get; set; } }
+
+/// <summary>Вебхуки ботів Telegram і Viber: прив'язка пацієнта до чату. Доступ — лише з секретом / підписом бота.</summary>
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
+public sealed class MessengerWebhooksController : LisControllerBase
+{
+    private readonly MessengerLinkService _links;
+    private readonly NotifyOptions _options;
+    public MessengerWebhooksController(MessengerLinkService links, NotifyOptions options) { _links = links; _options = options; }
+
+    [HttpPost("notify/telegram/webhook")]
+    public async Task<IActionResult> Telegram()
+    {
+        var secret = _options.Telegram.WebhookSecret;
+        var got = Request.Headers[TelegramBotProvider.SecretHeader].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(_options.Telegram.ApiKey)) return NotFound();
+        if (got == null || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(got), System.Text.Encoding.UTF8.GetBytes(secret))) return Unauthorized();
+        using var doc = await System.Text.Json.JsonDocument.ParseAsync(Request.Body, cancellationToken: HttpContext.RequestAborted);
+        await _links.TelegramUpdateAsync(doc.RootElement, HttpContext.RequestAborted);
+        return Ok();
+    }
+
+    [HttpPost("notify/viber/webhook")]
+    public async Task<IActionResult> Viber()
+    {
+        if (string.IsNullOrWhiteSpace(_options.Viber.ApiKey)) return NotFound();
+        using var reader = new StreamReader(Request.Body, System.Text.Encoding.UTF8);
+        var body = await reader.ReadToEndAsync(HttpContext.RequestAborted);
+        if (!ViberBotProvider.ValidSignature(_options.Viber.ApiKey, body, Request.Headers[ViberBotProvider.SignatureHeader].FirstOrDefault())) return Unauthorized();
+        using var doc = System.Text.Json.JsonDocument.Parse(body);
+        var reply = await _links.ViberEventAsync(doc.RootElement, HttpContext.RequestAborted);
+        return reply == null ? Ok() : Ok(reply);
+    }
+}
+
+/// <summary>Вхід пацієнта до кабінету за одноразовим кодом (e-mail або SMS).</summary>
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
+public sealed class PortalAuthController : LisControllerBase
+{
+    private readonly PortalLoginService _login;
+    public PortalAuthController(PortalLoginService login) => _login = login;
+
+    [HttpGet("portal-auth/options")] public IActionResult Options() => Ok(_login.Options());
+
+    [HttpPost("portal-auth/code")] public async Task<IActionResult> Code([FromBody] PortalCodeRequest req) => Ok(await _login.RequestCodeAsync(req, HttpContext.RequestAborted));
+
+    [HttpPost("portal-auth/verify")] public async Task<IActionResult> Verify([FromBody] PortalVerifyRequest req) => Ok(await _login.VerifyAsync(req, HttpContext.RequestAborted));
+}

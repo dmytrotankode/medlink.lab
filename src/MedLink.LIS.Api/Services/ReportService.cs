@@ -378,6 +378,10 @@ public sealed partial class ReportService
         return sb.ToString();
     }
 
+    /// <summary>PDF не сформовано (збій рушія): користувач отримує зрозумілу помилку замість підміненого HTML.</summary>
+    public static LisException PdfUnavailable() =>
+        new(503, Localization.ApiText.Text("Report.PdfUnavailable.Title"), Localization.ApiText.Text("Report.PdfUnavailable.Detail")) { Code = "PDF_UNAVAILABLE" };
+
     /// <summary>PDF через QuestPDF (шрифт Lato з кирилицею вбудований у бібліотеку). Повертає null, якщо генерація недоступна.</summary>
     public async Task<byte[]?> PdfAsync(string orderId, string? host, string? variant = null, string? pageSize = null, string? lang = null, string? units = null, bool includeConfidential = false, string? templateId = null, bool confidentialAuthorized = false)
     {

@@ -8,6 +8,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services;
 
+/// <summary>Сигнал «є новий результат»: прохід критичних результатів запускається одразу, не чекаючи інтервалу.</summary>
+public static class CriticalAlertSignal
+{
+    private static readonly SemaphoreSlim Wake = new(0, 1);
+    public static void Raise() { try { if (Wake.CurrentCount == 0) Wake.Release(); } catch (SemaphoreFullException) { } }
+    public static Task<bool> WaitAsync(TimeSpan timeout, CancellationToken ct) => Wake.WaitAsync(timeout, ct);
+}
+
 public sealed record CriticalAlertRunResult(bool Enabled, int Detected, int DoctorNotifications, int Escalated, int Acknowledged, int Closed);
 
 public sealed class CriticalAlertEngine
@@ -18,9 +26,10 @@ public sealed class CriticalAlertEngine
     private readonly IServiceScopeFactory _scopes;
     private readonly TimeProvider _time;
     private readonly ILogger<CriticalAlertEngine> _log;
+    private readonly IConfiguration _config;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public CriticalAlertEngine(IServiceScopeFactory scopes, TimeProvider time, ILogger<CriticalAlertEngine> log) { _scopes = scopes; _time = time; _log = log; }
+    public CriticalAlertEngine(IServiceScopeFactory scopes, TimeProvider time, ILogger<CriticalAlertEngine> log, IConfiguration config) { _scopes = scopes; _time = time; _log = log; _config = config; }
 
     public DateTime Now => _time.GetUtcNow().UtcDateTime;
 
@@ -79,7 +88,7 @@ public sealed class CriticalAlertEngine
             .Where(r => (r.Flag == ResultFlags.CritHigh || r.Flag == ResultFlags.CritLow) && r.EnteredAt >= since
                         && r.OrderTest!.Status != OrderTestStatuses.Rejected && r.OrderTest.Order!.Status != OrderStatuses.Cancelled
                         && !db.CriticalAlerts.Any(a => a.ResultId == r.Id))
-            .Select(r => new { r.Id, r.OrderTestId, r.Flag, r.OrderTest!.TestCode, r.OrderTest.OrderId, r.OrderTest.Order!.PatientId, r.OrderTest.Order.OrderNumber, r.OrderTest.Order.DoctorId, r.OrderTest.Order.ReferrerDoctorName, r.OrderTest.Order.PayerId })
+            .Select(r => new { r.Id, r.OrderTestId, r.Flag, r.EnteredAt, r.VerifiedAt, r.OrderTest!.TestCode, r.OrderTest.OrderId, r.OrderTest.Order!.PatientId, r.OrderTest.Order.OrderNumber, r.OrderTest.Order.DoctorId, r.OrderTest.Order.ReferrerDoctorName, r.OrderTest.Order.PayerId })
             .Take(200).ToListAsync(ct);
         foreach (var r in fresh)
         {
@@ -87,13 +96,13 @@ public sealed class CriticalAlertEngine
             var alert = new LabCriticalAlert
             {
                 ResultId = r.Id, OrderTestId = r.OrderTestId, OrderId = r.OrderId, PatientId = r.PatientId, TestCode = r.TestCode, Flag = r.Flag,
-                DetectedAt = now, EscalateAt = now.AddMinutes(firstDelay), CreatedOn = now, Status = CriticalAlertStatuses.Open
+                DetectedAt = now, EscalateAt = now.AddMinutes(firstDelay), CreatedOn = now, Status = CriticalAlertStatuses.Open, ResultAt = r.VerifiedAt ?? r.EnteredAt
             };
             db.CriticalAlerts.Add(alert);
             detected++;
             if (call != null)
             {
-                alert.Status = CriticalAlertStatuses.Acknowledged; alert.AcknowledgedAt = call.NotifiedAt; alert.PanicCallId = call.Id;
+                alert.Status = CriticalAlertStatuses.Acknowledged; alert.AcknowledgedAt = call.NotifiedAt; alert.PanicCallId = call.Id; alert.AckSource = CriticalAckSources.Call;
                 alert.Note = "Дзвінок лікарю зафіксовано до автоматичного сповіщення";
                 Audit(db, "CRITICAL_ACK", alert, now, alert.Note);
                 acknowledged++;
@@ -104,7 +113,7 @@ public sealed class CriticalAlertEngine
             var doctor = r.DoctorId == null ? null : await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == r.DoctorId, ct);
             alert.DoctorEmployeeId = doctor?.Id;
             alert.DoctorName = doctor?.Caption ?? r.ReferrerDoctorName;
-            var channels = NotifyQueue.StaffChannels(doctor?.Person);
+            var channels = await NotifyQueue.StaffChannelsAsync(db, doctor, ct);
             if (doctor == null || channels.Count == 0)
             {
                 alert.Note = doctor == null ? "Лікаря-направника в картках співробітників немає — сповіщення не надіслано, чекаємо дзвінка" : "У лікаря-направника немає e-mail і телефону — сповіщення не надіслано, чекаємо дзвінка";
@@ -113,7 +122,7 @@ public sealed class CriticalAlertEngine
             }
             var text = $"Лабораторія: критичний результат у направленні №{r.OrderNumber}. Потрібен зв'язок із лабораторією{(string.IsNullOrWhiteSpace(settings.PanicPhone) ? "" : " за тел. " + settings.PanicPhone)}.";
             foreach (var ch in channels)
-                if (await NotifyQueue.EnqueueStaffAsync(db, NotifyRecipients.Doctor, doctor.Id, r.PatientId, r.OrderId, ch, NotifyTemplates.CriticalResult, text, ScreenLink(r.Id), $"crit:{r.Id}:doctor:{ch}", now) != null)
+                if (await NotifyQueue.EnqueueStaffAsync(db, NotifyRecipients.Doctor, doctor.Id, r.PatientId, r.OrderId, ch, NotifyTemplates.CriticalResult, text, CriticalAckLink.Path(_config, alert.Id), $"crit:{r.Id}:doctor:{ch}", now) != null)
                     doctorQueued++;
             alert.DoctorNotifiedAt = now; alert.DoctorChannels = string.Join(",", channels);
             Audit(db, "CRITICAL_NOTIFY_DOCTOR", alert, now, $"Сповіщення лікарю {alert.DoctorName}: {alert.DoctorChannels}");
@@ -126,7 +135,7 @@ public sealed class CriticalAlertEngine
             var call = await db.PanicCalls.AsNoTracking().Where(p => p.ResultId == a.ResultId && p.RecordState != RecordStates.Deleted).OrderBy(p => p.NotifiedAt).FirstOrDefaultAsync(ct);
             if (call != null)
             {
-                a.Status = CriticalAlertStatuses.Acknowledged; a.AcknowledgedAt = call.NotifiedAt; a.PanicCallId = call.Id; a.ModifiedOn = now;
+                a.Status = CriticalAlertStatuses.Acknowledged; a.AcknowledgedAt = call.NotifiedAt; a.PanicCallId = call.Id; a.AckSource = CriticalAckSources.Call; a.ModifiedOn = now;
                 Audit(db, "CRITICAL_ACK", a, now, $"Дзвінок лікарю зафіксовано через {Math.Max(0, (int)(call.NotifiedAt - a.DetectedAt).TotalMinutes)} хв");
                 acknowledged++;
                 continue;
@@ -154,7 +163,7 @@ public sealed class CriticalAlertEngine
                 var to = new List<string>();
                 foreach (var h in heads)
                 {
-                    var channels = NotifyQueue.StaffChannels(h.Person);
+                    var channels = await NotifyQueue.StaffChannelsAsync(db, h, ct);
                     foreach (var ch in channels)
                         await NotifyQueue.EnqueueStaffAsync(db, NotifyRecipients.Head, h.Id, a.PatientId, a.OrderId, ch, NotifyTemplates.CriticalEscalation, text, ScreenLink(a.ResultId), $"crit:{a.ResultId}:head:{h.Id}:{ch}", now);
                     if (channels.Count > 0) to.Add(h.Id);
@@ -184,7 +193,7 @@ public sealed class CriticalAlertEngine
         var to = new List<string>();
         foreach (var h in people)
         {
-            var channels = NotifyQueue.StaffChannels(h.Person);
+            var channels = await NotifyQueue.StaffChannelsAsync(db, h, ct);
             foreach (var ch in channels)
                 await NotifyQueue.EnqueueStaffAsync(db, isLast ? NotifyRecipients.Head : NotifyRecipients.Staff, h.Id, a.PatientId, a.OrderId, ch, NotifyTemplates.CriticalEscalation, text,
                     ScreenLink(a.ResultId), $"crit:{a.ResultId}:esc{step.StepNo}:{h.Id}:{ch}", now);
@@ -242,7 +251,13 @@ public sealed class CriticalAlertWorker : BackgroundService
             try { await _engine.RunAsync(stoppingToken); }
             catch (OperationCanceledException) { break; }
             catch (Exception ex) { _log.LogError(ex, "Помилка проходу сповіщень про критичні результати"); }
-            try { await Task.Delay(interval, stoppingToken); } catch (OperationCanceledException) { break; }
+            try
+            {
+                // новий критичний результат (CriticalAlertSignal) запускає прохід одразу; мінімальна пауза — 3 с
+                await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+                await CriticalAlertSignal.WaitAsync(interval, stoppingToken);
+            }
+            catch (OperationCanceledException) { break; }
         }
     }
 }
@@ -270,6 +285,7 @@ public sealed class CriticalAlertService
         var names = await _db.Employees.AsNoTracking().Where(e => empIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
         var orderIds = rows.Select(r => r.OrderId).Distinct().ToList();
         var numbers = await _db.Orders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.OrderNumber);
+        var sent = await DoctorSentAsync(orderIds);
         return new
         {
             enabled = settings.CriticalNotifyEnabled, escalationMinutes = settings.CriticalEscalationMinutes, now,
@@ -280,10 +296,26 @@ public sealed class CriticalAlertService
                 a.EscalateAt, a.EscalatedAt, a.EscalationLevel, escalatedTo = (a.EscalatedToIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => names.GetValueOrDefault(id) ?? id).ToList(),
                 a.AcknowledgedAt, a.PanicCallId, a.Note,
                 minutesToEscalation = a.Status == CriticalAlertStatuses.Open ? (int?)Math.Floor((a.EscalateAt - now).TotalMinutes) : null,
-                minutesToAck = a.AcknowledgedAt != null ? (int?)Math.Max(0, (int)(a.AcknowledgedAt.Value - a.DetectedAt).TotalMinutes) : null
+                minutesToAck = a.AcknowledgedAt != null ? (int?)Math.Max(0, (int)(a.AcknowledgedAt.Value - a.DetectedAt).TotalMinutes) : null,
+                a.ResultAt, doctorSentAt = sent.GetValueOrDefault(a.ResultId), minutesToNotify = MinutesToNotify(a, sent),
+                a.AckSource, a.AckByName
             })
         };
     }
+
+    /// <summary>Перший фактично надісланий (SENT) лист / SMS / повідомлення лікарю за кожним критичним результатом.</summary>
+    private async Task<Dictionary<string, DateTime>> DoctorSentAsync(List<string> orderIds)
+    {
+        var rows = await _db.Notifications.AsNoTracking()
+            .Where(n => n.OrderId != null && orderIds.Contains(n.OrderId) && n.RecipientType == NotifyRecipients.Doctor && n.SentAt != null && n.IdempotencyKey.StartsWith("crit:"))
+            .Select(n => new { n.IdempotencyKey, n.SentAt }).ToListAsync();
+        return rows.Select(n => (Key: n.IdempotencyKey.Split(':') is { Length: >= 3 } p ? p[1] : "", n.SentAt))
+            .Where(x => x.Key.Length > 0).GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.Min(x => x.SentAt!.Value));
+    }
+
+    /// <summary>Хвилини від результату до першого надісланого повідомлення лікарю (null — ще не надіслано).</summary>
+    private static int? MinutesToNotify(LabCriticalAlert a, Dictionary<string, DateTime> sent) =>
+        sent.TryGetValue(a.ResultId, out var at) ? Math.Max(0, (int)Math.Round((at - (a.ResultAt ?? a.DetectedAt)).TotalMinutes)) : null;
 
     public async Task<CriticalAlertRunResult> RunNowAsync() => await _engine.RunAsync(default, _db.CurrentTenantId);
 
@@ -300,12 +332,16 @@ public sealed class CriticalAlertService
         var steps = await _db.CriticalEscalationSteps.AsNoTracking().Where(s => s.IsActive && s.RecordState != RecordStates.Deleted).OrderBy(s => s.AfterMinutes).ToListAsync();
         var targetMin = steps.Count > 0 ? steps[0].AfterMinutes : settings.CriticalEscalationMinutes;
         var ack = rows.Where(a => a.AcknowledgedAt != null).Select(a => Math.Max(0, (a.AcknowledgedAt!.Value - a.DetectedAt).TotalMinutes)).ToList();
+        var sent = await DoctorSentAsync(rows.Select(a => a.OrderId).Distinct().ToList());
+        var toNotify = rows.Select(a => MinutesToNotify(a, sent)).Where(m => m != null).Select(m => (double)m!.Value).ToList();
         static double? Round(double? v) => v == null ? null : Math.Round(v.Value, 1);
         return new
         {
             from = f, to = t.AddDays(-1), total = rows.Count, acknowledged = ack.Count, targetMinutes = targetMin,
             medianMinutesToAck = Round(TatCalculator.Median(ack)), p90MinutesToAck = Round(TatCalculator.P90(ack)),
             withinTargetPct = ack.Count == 0 ? (double?)null : Math.Round(ack.Count(m => m <= targetMin) * 100.0 / ack.Count, 1),
+            notified = toNotify.Count, medianMinutesToNotify = Round(TatCalculator.Median(toNotify)), p90MinutesToNotify = Round(TatCalculator.P90(toNotify)),
+            ackBySource = rows.Where(a => a.AckSource != null).GroupBy(a => a.AckSource!).ToDictionary(g => g.Key, g => g.Count()),
             escalated = rows.Count(a => a.EscalatedAt != null),
             byLevel = Enumerable.Range(1, Math.Max(1, steps.Count)).Select(level => new
             {

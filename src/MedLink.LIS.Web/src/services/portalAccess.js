@@ -19,3 +19,14 @@ export function portalAccessQuery (patientId) {
   const token = portalAccessToken(patientId);
   return token ? `?access=${encodeURIComponent(token)}` : '';
 }
+
+export function forgetPortalAccess () {
+  try {
+    const keys = [];
+    for (let i = 0; i < window.sessionStorage.length; i++) {
+      const k = window.sessionStorage.key(i);
+      if (k && k.indexOf(KEY) === 0) keys.push(k);
+    }
+    keys.forEach(k => window.sessionStorage.removeItem(k));
+  } catch (e) { return; }
+}

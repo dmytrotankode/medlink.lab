@@ -77,3 +77,50 @@ public class LabNotifyChannel : TenantEntity
     [MaxLength(16)] public string Channel { get; set; } = "";
     public bool IsEnabled { get; set; } = true;
 }
+
+/// <summary>Шаблон тексту сповіщення лабораторії. Kind: EMAIL — лист (тема й текст), TEXT — SMS / Viber / Telegram. Без запису діє вбудований текст.</summary>
+[Table("lab_notify_template")]
+public class LabNotifyTemplate : TenantEntity
+{
+    [MaxLength(32)] public string Code { get; set; } = "";
+    [MaxLength(8)] public string Kind { get; set; } = "EMAIL";
+    [MaxLength(256)] public string? Subject { get; set; }
+    [MaxLength(4000)] public string Body { get; set; } = "";
+    /// <summary>Додавати PDF бланка до листа (лише для шаблонів результатів).</summary>
+    public bool AttachReport { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>Прив'язка пацієнта до чату месенджера (Telegram chat_id, Viber user id), встановлена самим пацієнтом через бота.</summary>
+[Table("lab_patient_messenger_link")]
+public class LabPatientMessengerLink : TenantEntity
+{
+    [MaxLength(64)] public string PatientId { get; set; } = "";
+    [MaxLength(16)] public string Channel { get; set; } = "";
+    [MaxLength(128)] public string ExternalId { get; set; } = "";
+    public DateTime LinkedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? RevokedAt { get; set; }
+}
+
+/// <summary>Прив'язка співробітника (лікаря, завідувача) до чату месенджера: сповіщення про критичні результати й ескалації.</summary>
+[Table("lab_employee_messenger_link")]
+public class LabEmployeeMessengerLink : TenantEntity
+{
+    [MaxLength(64)] public string EmployeeId { get; set; } = "";
+    [MaxLength(16)] public string Channel { get; set; } = "";
+    [MaxLength(128)] public string ExternalId { get; set; } = "";
+    public DateTime LinkedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? RevokedAt { get; set; }
+}
+
+/// <summary>Одноразовий код входу пацієнта до кабінету. Контакт і код зберігаються лише як хеші.</summary>
+[Table("lab_portal_otp")]
+public class LabPortalOtp : TenantEntity
+{
+    [MaxLength(64)] public string ContactHash { get; set; } = "";
+    [MaxLength(64)] public string CodeHash { get; set; } = "";
+    [MaxLength(16)] public string Channel { get; set; } = "";
+    public DateTime ExpiresAt { get; set; }
+    public int Attempts { get; set; }
+    public DateTime? ConsumedAt { get; set; }
+}

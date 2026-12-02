@@ -139,6 +139,11 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabReportRun> ReportRuns => Set<LabReportRun>();
     public DbSet<LabStatDaily> StatDaily => Set<LabStatDaily>();
     public DbSet<LabNotifyChannel> NotifyChannelSettings => Set<LabNotifyChannel>();
+    public DbSet<LabNotifyTemplate> NotifyTemplates => Set<LabNotifyTemplate>();
+    public DbSet<LabPatientMessengerLink> PatientMessengerLinks => Set<LabPatientMessengerLink>();
+    public DbSet<LabPortalOtp> PortalOtps => Set<LabPortalOtp>();
+    public DbSet<LabCitoSlaRule> CitoSlaRules => Set<LabCitoSlaRule>();
+    public DbSet<LabEmployeeMessengerLink> EmployeeMessengerLinks => Set<LabEmployeeMessengerLink>();
     public DbSet<LabEhealthIntervention> Interventions => Set<LabEhealthIntervention>();
     public DbSet<LabInterventionMap> InterventionMaps => Set<LabInterventionMap>();
     public DbSet<LabInterventionMapTest> InterventionMapTests => Set<LabInterventionMapTest>();
@@ -531,6 +536,14 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabReportRun>().HasOne<OrdPatient>().WithMany().HasForeignKey(r => r.PatientId);
         mb.Entity<LabStatDaily>().HasIndex(s => s.Day);
         mb.Entity<LabNotifyChannel>().HasIndex(c => c.Channel).IsUnique();
+        mb.Entity<LabNotifyTemplate>().HasIndex(t => new { t.Code, t.Kind }).IsUnique();
+        mb.Entity<LabPatientMessengerLink>().HasIndex(l => new { l.PatientId, l.Channel });
+        mb.Entity<LabPatientMessengerLink>().HasIndex(l => new { l.Channel, l.ExternalId });
+        mb.Entity<LabPatientMessengerLink>().HasOne<OrdPatient>().WithMany().HasForeignKey(l => l.PatientId);
+        mb.Entity<LabPortalOtp>().HasIndex(o => new { o.ContactHash, o.CreatedOn });
+        mb.Entity<LabCitoSlaRule>().HasIndex(r => new { r.Kind, r.DepartmentId, r.Category });
+        mb.Entity<LabEmployeeMessengerLink>().HasIndex(l => new { l.EmployeeId, l.Channel });
+        mb.Entity<LabEmployeeMessengerLink>().HasIndex(l => new { l.Channel, l.ExternalId });
         mb.Entity<LabPatientNotification>().HasIndex(n => n.IdempotencyKey).IsUnique();
         mb.Entity<LabPatientNotification>().HasIndex(n => new { n.Status, n.NextAttemptAt });
         mb.Entity<LabPatientNotification>().HasOne<OrgEmployee>().WithMany().HasForeignKey(n => n.RecipientEmployeeId);

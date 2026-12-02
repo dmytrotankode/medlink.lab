@@ -5,12 +5,15 @@ public static class NotifyChannels
     public const string Email = "EMAIL", Sms = "SMS", Viber = "VIBER", Telegram = "TELEGRAM";
     public static readonly string[] All = { Email, Sms, Viber, Telegram };
     public static string Label(string c) => c switch { Email => "Електронна пошта", Sms => "SMS", Viber => "Viber", Telegram => "Telegram", "PUSH" => "Push", _ => c };
-    public static string[] ConfigKeys(string c)
-    {
-        if (c == Email) return new[] { "Notify:Email:Host", "Notify:Email:From", "Notify:Email:User", "Notify:Email:Password" };
-        var name = char.ToUpperInvariant(c[0]) + c[1..].ToLowerInvariant();
-        return new[] { $"Notify:{name}:Url", $"Notify:{name}:ApiKey" };
-    }
+    /// <summary>Вид шаблону для каналу: EMAIL — лист, TEXT — коротке повідомлення (SMS, Viber, Telegram).</summary>
+    public static string TemplateKind(string c) => c == Email ? NotifyTemplateKinds.Email : NotifyTemplateKinds.Text;
+}
+
+public static class NotifyTemplateKinds
+{
+    public const string Email = "EMAIL", Text = "TEXT";
+    public static readonly string[] All = { Email, Text };
+    public static string Label(string k) => k == Email ? NotifyChannels.Label(NotifyChannels.Email) : "SMS, Viber, Telegram";
 }
 
 public static class NotifyStatuses
@@ -27,10 +30,10 @@ public static class NotifyStatuses
 public static class NotifyReasons
 {
     public const string NotConfigured = "NOT_CONFIGURED", ChannelOff = "CHANNEL_OFF", NoConsent = "NO_CONSENT", NoContact = "NO_CONTACT", PatientMissing = "PATIENT_MISSING", Unsupported = "UNSUPPORTED_CHANNEL", Superseded = "SUPERSEDED",
-        EmployeeMissing = "EMPLOYEE_MISSING";
+        EmployeeMissing = "EMPLOYEE_MISSING", NoMessengerLink = "NO_MESSENGER_LINK";
     public static string Label(string? r) => r switch
     {
-        EmployeeMissing => "Співробітника не знайдено",
+        EmployeeMissing => "Співробітника не знайдено", NoMessengerLink => MedLink.LIS.Api.Localization.ApiText.Text("Notify.Reason.NoMessengerLink"),
         NotConfigured => "Канал не налаштовано", ChannelOff => "Канал вимкнено адміністратором", NoConsent => "Немає згоди пацієнта на сповіщення",
         NoContact => "У пацієнта немає контакту для цього каналу", PatientMissing => "Пацієнта не знайдено", Unsupported => "Канал не підтримується", Superseded => "Замінено підсумковим сповіщенням", _ => ""
     };
@@ -66,29 +69,34 @@ public static class NotifyTemplates
         CapaReminder => "Нагадування про коригувальну дію", ContactDoctor => "Зверніться до лікаря", _ => "Повідомлення"
     };
 
+    /// <summary>Одноразовий код входу пацієнта до кабінету.</summary>
+    public const string PortalCode = "PORTAL_CODE";
+
+    /// <summary>Вбудовані тексти (довідник у Data/Seed). Лабораторія може замінити будь-який через lab_notify_template.</summary>
+    public static IReadOnlyList<NotifyTemplateDefault> Defaults => MedLink.LIS.Api.Data.Seed.NotifyTemplateDefaults.All;
+
+    /// <summary>Шаблони, до яких можна додати PDF бланка.</summary>
+    public static bool SupportsAttachment(string code) => code is ResultReady or ResultCorrected;
+
+    public static NotifyTemplateDefault? Default(string? code, string kind) => Defaults.FirstOrDefault(d => d.Code == code && d.Kind == kind);
+
+    public static string Fill(string template, string? link = null, string? text = null, string? code = null) =>
+        template.Replace("{link}", link ?? "").Replace("{text}", text ?? "").Replace("{code}", code ?? "").Trim();
+
     public static (string Subject, string Body) RenderStaff(string? code, string channel, string text, string link)
     {
-        var subject = code == CriticalEscalation ? "Ескалація: критичний результат без підтвердження" : "Критичний результат лабораторного дослідження";
-        if (channel == NotifyChannels.Email)
-            return (subject, $"{text}\n\nВідкрити в ЛІС: {link}\n\nЦе автоматичне повідомлення лабораторії.");
-        return ("", $"{text} {link}");
+        var d = Default(code, NotifyChannels.TemplateKind(channel)) ?? Default(CriticalResult, NotifyChannels.TemplateKind(channel))!;
+        return (d.Subject ?? "", Fill(d.Body, link, text));
     }
 
     public static (string Subject, string Body) Render(string? code, string channel, string link)
     {
-        if (code == ResultCorrected)
-            return channel == NotifyChannels.Email
-                ? ("Результати лабораторних досліджень оновлено",
-                    $"Добрий день! Лабораторія оновила (виправила) результати ваших досліджень. Актуальну версію можна переглянути за посиланням: {link}\n\nЦе автоматичне повідомлення, відповідати на нього не потрібно.")
-                : ("", $"Лабораторія: результати оновлено. Перегляд: {link}");
-        var partial = code == ResultPartial;
-        if (channel == NotifyChannels.Email)
-            return (partial ? "Нові результати лабораторних досліджень" : "Результати лабораторних досліджень готові",
-                (partial ? "Добрий день! Готові нові результати ваших лабораторних досліджень." : "Добрий день! Результати ваших лабораторних досліджень готові.")
-                + $"\n\nПереглянути їх можна за посиланням: {link}\n\nЦе автоматичне повідомлення, відповідати на нього не потрібно.");
-        return ("", partial ? $"Лабораторія: готові нові результати. Перегляд: {link}" : $"Лабораторія: результати готові. Перегляд: {link}");
+        var d = Default(code, NotifyChannels.TemplateKind(channel)) ?? Default(ResultReady, NotifyChannels.TemplateKind(channel))!;
+        return (d.Subject ?? "", Fill(d.Body, link));
     }
 }
+
+public sealed record NotifyTemplateDefault(string Code, string Kind, string? Subject, string Body, bool AttachReport, bool Staff);
 
 public static class NotifyMask
 {
@@ -124,13 +132,53 @@ public sealed class NotifyEmailOptions
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(From);
 }
 
+public static class NotifyProviderNames
+{
+    /// <summary>TurboSMS (api.turbosms.ua): SMS і Viber за номером телефону.</summary>
+    public const string TurboSms = "TurboSms";
+    /// <summary>Viber REST Bot API (chatapi.viber.com): лише пацієнтам, які підключили бота.</summary>
+    public const string ViberBot = "ViberBot";
+    /// <summary>Telegram Bot API (api.telegram.org): лише пацієнтам, які підключили бота.</summary>
+    public const string TelegramBot = "TelegramBot";
+    /// <summary>Власний HTTP-шлюз лабораторії: POST JSON {messageId, channel, to, text, sender}.</summary>
+    public const string Gateway = "Gateway";
+}
+
 public sealed class NotifyHttpChannelOptions
 {
+    /// <summary>TurboSms | ViberBot | TelegramBot | Gateway. Порожньо: Gateway, якщо задано Url, інакше типовий для каналу.</summary>
+    public string? Provider { get; set; }
+    /// <summary>Адреса API. Для TurboSMS / Viber / Telegram необов'язкова (типова адреса провайдера); для Gateway — обов'язкова.</summary>
     public string? Url { get; set; }
+    /// <summary>Токен: TurboSMS — токен API, Viber — X-Viber-Auth-Token, Telegram — токен бота, Gateway — Bearer.</summary>
     public string? ApiKey { get; set; }
+    /// <summary>Підпис відправника: альфа-ім'я TurboSMS або ім'я бота Viber.</summary>
     public string? Sender { get; set; }
+    /// <summary>Telegram: ім'я бота без @ (для посилання t.me/…?start=).</summary>
+    public string? BotUsername { get; set; }
+    /// <summary>Viber: chatURI публічного акаунта (для посилання viber://pa?chatURI=…).</summary>
+    public string? ChatUri { get; set; }
+    /// <summary>Telegram: секрет вебхука (заголовок X-Telegram-Bot-Api-Secret-Token).</summary>
+    public string? WebhookSecret { get; set; }
     public int TimeoutSeconds { get; set; } = 15;
-    public bool IsConfigured => Uri.TryCreate(Url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
+
+    public bool HasValidUrl => Uri.TryCreate(Url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
+    public bool IsConfigured => HasValidUrl;
+
+    public string EffectiveProvider(string channel)
+    {
+        if (!string.IsNullOrWhiteSpace(Provider))
+        {
+            var p = Provider.Trim();
+            foreach (var known in new[] { NotifyProviderNames.TurboSms, NotifyProviderNames.ViberBot, NotifyProviderNames.TelegramBot, NotifyProviderNames.Gateway })
+                if (string.Equals(p, known, StringComparison.OrdinalIgnoreCase)) return known;
+            return p;
+        }
+        if (!string.IsNullOrWhiteSpace(Url)) return NotifyProviderNames.Gateway;
+        return channel switch { NotifyChannels.Viber => NotifyProviderNames.ViberBot, NotifyChannels.Telegram => NotifyProviderNames.TelegramBot, _ => NotifyProviderNames.TurboSms };
+    }
+
+    public string BaseUrl(string fallback) => (HasValidUrl ? Url! : fallback).TrimEnd('/');
 }
 
 public sealed class NotifyOptions
