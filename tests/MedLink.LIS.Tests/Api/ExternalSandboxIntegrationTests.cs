@@ -243,9 +243,13 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
         Assert.Equal("success", callback!.ResultCode);
         Assert.Equal(purchase.ExternalRef, callback.ExternalRef);
 
-        await Problem(await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { registerId, amount = 10.13m, method = "CARD" }), HttpStatusCode.Conflict, "TERMINAL_DECLINED");
+        var declinedResponse = await admin.PostAsJsonAsync($"{Base}/orders/{orderId}/payments", new { registerId, amount = 10.13m, method = "CARD" });
+        var declinedText = await declinedResponse.Content.ReadAsStringAsync();
+        await Problem(declinedResponse, HttpStatusCode.Conflict, "TERMINAL_DECLINED");
         Assert.Equal(1, await InTenant((_, db) => db.Payments.AsNoTracking().CountAsync(p => p.OrderId == orderId)));
-        Assert.True(await InTenant((_, db) => db.IntegrationExchanges.AsNoTracking().AnyAsync(x => x.Operation == ExchangeOperations.PosPurchase && x.Status == ExchangeStatuses.Failed && x.ResultCode == "59")));
+        var purchases = await InTenant((_, db) => db.IntegrationExchanges.AsNoTracking().Where(x => x.Operation == ExchangeOperations.PosPurchase).ToListAsync());
+        Assert.True(purchases.Any(x => x.Status == ExchangeStatuses.Failed && x.ResultCode == "59"),
+            declinedText + " :: " + string.Join("; ", purchases.Select(x => $"{x.Status}/{x.ResultCode}/{x.Amount}/{x.ResultText}")));
 
         var refund = await InTenant((sp, _) => sp.GetRequiredService<PosTerminalClient>().RefundAsync("KT1", 5m, "повернення", purchase.ExternalRef));
         Assert.True(refund.Approved, refund.Error);

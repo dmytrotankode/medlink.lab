@@ -16,8 +16,9 @@ public sealed class PosTerminalClient
     private readonly AcquiringClient _acq;
     private readonly LisDbContext _db;
     private readonly ILogger<PosTerminalClient> _log;
+    private readonly IServiceScopeFactory _scopes;
 
-    public PosTerminalClient(AcquiringClient acq, LisDbContext db, ILogger<PosTerminalClient> log) { _acq = acq; _db = db; _log = log; }
+    public PosTerminalClient(AcquiringClient acq, LisDbContext db, ILogger<PosTerminalClient> log, IServiceScopeFactory scopes) { _acq = acq; _db = db; _log = log; _scopes = scopes; }
 
     public string Code => AdapterCode;
 
@@ -44,7 +45,7 @@ public sealed class PosTerminalClient
         catch (ExternalServiceException ex)
         {
             row.Status = ExchangeStatuses.Failed; row.ResultText = ex.Message; row.CompletedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync(CancellationToken.None);
+            await SaveRowAsync(row);
             _log.LogWarning("Термінал {Terminal}: оплата {Reference} не виконана: {Error}", terminal, reference, ex.Message);
             return new PosTerminalResult(false, null, null, null, terminal, ex.Message);
         }
@@ -68,7 +69,7 @@ public sealed class PosTerminalClient
         catch (ExternalServiceException ex)
         {
             row.Status = ExchangeStatuses.Failed; row.ResultText = ex.Message; row.CompletedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync(CancellationToken.None);
+            await SaveRowAsync(row);
             return new PosTerminalResult(false, null, null, null, original.EntityId, ex.Message);
         }
     }
@@ -78,7 +79,29 @@ public sealed class PosTerminalClient
         row.Status = p.IsApproved ? ExchangeStatuses.Done : ExchangeStatuses.Failed;
         row.ResultCode = p.ErrCode ?? p.Status; row.ResultText = error; row.ExternalRef = p.Rrn; row.CompletedAt = DateTime.UtcNow;
         row.ResponseJson = JsonSerializer.Serialize(p);
-        await _db.SaveChangesAsync(CancellationToken.None);
+        await SaveRowAsync(row);
         return new PosTerminalResult(p.IsApproved, p.ApprovalCode, p.Rrn, p.MaskedPan, p.TerminalId, error, p.PaymentId);
+    }
+
+    /// <summary>
+    /// Запис журналу обміну. Невдала операція (відмова банку, тайм-аут, збій зв'язку) веде до 409 у касі, а запит працює в транзакції тенанта,
+    /// яку виняток відкочує, — тому такий рядок зберігається окремою транзакцією, щоб відмова лишилася в журналі.
+    /// </summary>
+    private async Task SaveRowAsync(LabIntegrationExchange row)
+    {
+        var tenantId = _db.CurrentTenantId;
+        if (row.Status != ExchangeStatuses.Failed || _db.Database.CurrentTransaction == null || string.IsNullOrEmpty(tenantId))
+        {
+            await _db.SaveChangesAsync(CancellationToken.None);
+            return;
+        }
+        _db.Entry(row).State = EntityState.Detached;
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        await db.RunAsTenantAsync(tenantId, async () =>
+        {
+            db.IntegrationExchanges.Add(row);
+            await db.SaveChangesAsync(CancellationToken.None);
+        }, CancellationToken.None);
     }
 }
