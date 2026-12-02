@@ -248,6 +248,7 @@ builder.Services.AddScoped<MisReferralService>();
 builder.Services.AddScoped<PathologyService>();
 builder.Services.AddScoped<PathologyExtService>();
 MedLink.LIS.Api.Services.Notifications.NotificationsServiceCollectionExtensions.AddNotificationsAndMisDelivery(builder.Services);
+MedLink.LIS.Api.Services.Fhir.FhirRegistration.AddFhirIntegrations(builder.Services, builder.Configuration); // HL7 FHIR R4 /fhir/r4 і вебхуки подій
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddScoped<MisCatalogSeeder>();

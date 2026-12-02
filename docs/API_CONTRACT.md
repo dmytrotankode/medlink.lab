@@ -1917,3 +1917,74 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 | `/sandbox` | Службова сторінка: журнал обміну, кнопки «Надіслати направлення», «Прогнати чергу ЄСОЗ», рішення за гарантійним запитом, скидання |
 
 Шлюз черги ЄСОЗ (`Sandbox:Gateway:ConnectionString`) обробляє `ehe_outbox` за розд. 19: захоплення, `WAITING_JOB` з `job_id`, `DONE`/`FAILED` (`VALIDATION`, `CONFLICT`, `AUTH`, `CONFIG`, `JOB_FAILED`) і `DEAD` після вичерпання спроб. Розгортання: `tools/deploy/external-sandbox/` (systemd-одиниця, `install-external-sandbox.sh`, приклади env).
+
+## 19. HL7 FHIR R4 і екран «Інтеграції» (потік FX-fhir, 01.12.2026; міграція `0043_fhir_integrations`)
+
+ЛІС — самостійна система, що інтегрується з будь-якою МІС через REST та/або HL7 FHIR R4. Бібліотека — Firely SDK `Hl7.Fhir.R4` 6.8.0 (BSD-3, .NET 8). Код — `Controllers/Fhir`, `Services/Fhir`.
+
+**Адреса:** `{Lab:PublicBaseUrl}/fhir/r4` (або `Lab:Fhir:PublicBaseUrl`). Формат — `application/fhir+json`; помилки — `OperationOutcome` з кодом HTTP (400 структура/валідація SDK, 401 ключ, 404, 409, 422 бізнес-правило).
+
+**Доступ:** ключ клієнта інтеграції (`mlf_…`, у БД лише SHA-256 у `lab_partner_access`, kind `FHIR`) у заголовку `Authorization: Bearer <ключ>` або `X-MedLink-Fhir-Key`. Ключ FHIR не відкриває портали партнерів, і навпаки. Область даних клієнта: `OWN` — лише замовлення, створені його ServiceRequest; `ALL` — усі замовлення лабораторії. Анонімні замовлення й конфіденційні показники (без дозволу передачі) не видаються. Кожне звернення — у журнал аудиту (`FHIR_CALL` / `FHIR_DENIED`: клієнт, метод, шлях, код; без ПІБ).
+
+| Ресурс | Операції | Пошук |
+|---|---|---|
+| `metadata` | CapabilityStatement (без ключа) | — |
+| `Patient` | read, search | `_id`, `identifier` (РНОКПП `http://e-health.gov.ua/fhir/sid/rnokpp`, ідентифікатор ЛІС, ідентифікатори МІС), `family`, `birthdate` |
+| `Practitioner`, `Organization` | read | — |
+| `ServiceRequest` | read, search, create, update (лише `status=revoked`) | `identifier`, `subject`, `status`, `_lastUpdated` |
+| `[base]` POST | transaction Bundle (Patient + ServiceRequest[] + Practitioner) | — |
+| `Specimen` | search (штрихкод — `identifier` `…/sid/barcode`) | `subject`, `identifier`, `based-on` |
+| `Observation` | read, search (UCUM, референтні інтервали, інтерпретація H/L/HH/LL) | `subject`, `based-on`, `code`, `category`, `_lastUpdated` |
+| `DiagnosticReport` | read, search (PDF — `presentedForm.url` → `Binary/{id}`) | `_id`, `subject`, `based-on`, `status`, `_lastUpdated`, `_include=DiagnosticReport:result` |
+| `Binary/{id}` | PDF бланка; з `Accept: application/fhir+json` — ресурс Binary | — |
+| `ObservationDefinition`, `ActivityDefinition` | каталог показників і профілів | `code`, `name` |
+| `Subscription` | create, read, search, delete (вимкнення) | `status` |
+
+Пагінація: `_count` (типово 20, максимум 100), `_page`; Bundle `searchset` з `total` і посиланнями `self/first/previous/next/last`.
+
+**Прийом замовлення.** `ServiceRequest.identifier` обов'язковий — ключ ідемпотентності в межах клієнта: повторна передача повертає `200` з тим самим ресурсом без нового замовлення. Код дослідження — `https://medlink.ua/fhir/lis/CodeSystem/lab-test` / `lab-profile`, LOINC або код послуги ЄСОЗ (`http://e-health.gov.ua/fhir/CodeSystem/services`). Пацієнт зіставляється: ідентифікатор ЛІС → РНОКПП → інші ідентифікатори → ПІБ + дата народження; інакше створюється. Одне замовлення ЛІС на пацієнта й `requisition`. `status=revoked` (у Bundle або `PUT ServiceRequest/{id}`) скасовує ще не розпочаті дослідження (розпочаті — 409). Замовлення створюються через ту саму реєстрацію (`OrderService`), платник — з налаштувань клієнта.
+
+```json
+{ "resourceType": "Bundle", "type": "transaction", "entry": [
+  { "fullUrl": "urn:uuid:7d1c…", "request": { "method": "POST", "url": "Patient" },
+    "resource": { "resourceType": "Patient", "identifier": [{ "system": "http://e-health.gov.ua/fhir/sid/rnokpp", "value": "3012345678" }],
+      "name": [{ "family": "Петренко", "given": ["Олена"] }], "gender": "female", "birthDate": "1980-03-04" } },
+  { "fullUrl": "urn:uuid:a51e…", "request": { "method": "POST", "url": "ServiceRequest" },
+    "resource": { "resourceType": "ServiceRequest", "status": "active", "intent": "order",
+      "identifier": [{ "system": "http://mis.example/sid/sr", "value": "SR-2026-0001" }],
+      "requisition": { "system": "http://mis.example/sid/referral", "value": "E-0001" },
+      "code": { "coding": [{ "system": "https://medlink.ua/fhir/lis/CodeSystem/lab-test", "code": "GLU" }] },
+      "subject": { "reference": "urn:uuid:7d1c…" } } } ] }
+```
+
+Відповідь — Bundle `transaction-response`: для кожного ServiceRequest `201 Created` (або `200 OK` при повторі) і `location` `ServiceRequest/{id}/_history/1`; ServiceRequest містить номер замовлення ЛІС (`…/sid/order-number`).
+
+**Результати.** `DiagnosticReport` = замовлення (id = id замовлення), статус `registered` → `partial` → `final` → `corrected`; `Observation` = видане дослідження (id = id дослідження замовлення). Приклад: `GET /fhir/r4/DiagnosticReport?subject=Patient/{id}&_lastUpdated=ge2026-12-01&_include=DiagnosticReport:result`.
+
+**Підписки FHIR (R4 rest-hook).** `POST Subscription` з `criteria` `DiagnosticReport?status=final|partial|corrected&subject=…&based-on=…`, `channel.type=rest-hook`, `channel.endpoint`, `channel.payload` (`application/fhir+json` → `PUT {endpoint}/DiagnosticReport/{id}` з ресурсом; порожньо → `POST {endpoint}` без тіла), `channel.header` (до 10, значення назовні не повертаються). Адреса перевіряється `ReportWebhookGuard` (https, без приватних і службових адрес, з'єднання на перевірену IP, без редиректів); хости МІС у локальній мережі закладу дозволяються явно `Lab:Fhir:TrustedHosts`. Доставка — черга `lab_fhir_notification` з повторами (`MaxAttempts` 8, пауза 30 с × 2ⁿ до 1 год); після вичерпання — статус підписки `error`.
+
+```json
+{ "resourceType": "Subscription", "status": "requested", "reason": "Результати в МІС", "criteria": "DiagnosticReport?status=final",
+  "channel": { "type": "rest-hook", "endpoint": "https://mis.example/fhir", "payload": "application/fhir+json", "header": ["Authorization: Bearer …"] } }
+```
+
+**Вебхуки подій ЛІС** (екран «Інтеграції»). Підписка: назва, адреса (перевірка `ReportWebhookGuard`), перелік подій із 12: `RECEIVED, COLLECTED, IN_PROGRESS, RESULT_READY, RESULT_PRELIMINARY, RESULT_FINAL, RESULT_CORRECTED, RESULT_ANNULLED, CRITICAL_RESULT, SAMPLE_REJECTED, CANCELLED, COMPLETED`. Джерело — журнал подій МІС `lab_mis_event_log` (події формуються для замовлень з направлення МІС). Тіло й заголовки — як у основного вебхука МІС: `{ id, event, orderId, misReferralId, occurredAt, payload }`, `X-MedLink-Event-Id` = `Idempotency-Key`, `X-MedLink-Event`, `X-MedLink-Timestamp`, `X-MedLink-Signature: sha256=HMAC_SHA256(secret, "{timestamp}.{body}")`. Секрет (`whs_…`) показується один раз. Подія `TEST` — кнопка «Надіслати тестову подію».
+
+**Адміністрування** (`/api/v1/lab`, права `IntegrationsRead` / `IntegrationsManage`):
+
+| Метод | Шлях | Призначення |
+|---|---|---|
+| GET | `/integrations` | адреса FHIR, клієнти й ключі (лише підказка `…abcd`), підписки FHIR, вебхуки, типи подій |
+| POST | `/integrations/clients` | `{ name, scope: OWN\|ALL, payerId?, days? }` → ключ (один раз) |
+| PUT | `/integrations/clients/{id}` | назва, область, платник |
+| POST | `/integrations/clients/{id}/rotate` | новий ключ; попередній діє ще `graceHours` (типово 24) |
+| POST | `/integrations/clients/{id}/disable` | відкликати ключі, вимкнути підписки |
+| POST | `/integrations/fhir-subscriptions/{id}/on\|off\|test` | керування підпискою FHIR; test — POST без тіла на адресу |
+| POST/PUT/DELETE | `/integrations/webhooks[/{id}]` | `{ name, url, events[], isActive }`; створення повертає `secret` один раз |
+| POST | `/integrations/webhooks/{id}/rotate-secret` | новий секрет підпису |
+| POST | `/integrations/webhooks/{id}/test` | тестова подія, результат одразу |
+| GET | `/integrations/deliveries?status=QUEUED\|FAILED\|DELIVERED` | журнал доставки (вебхуки й FHIR) |
+| POST | `/integrations/deliveries/{WEBHOOK\|FHIR}/{id}/retry` | повтор доставки |
+| GET | `/integrations/calls` | останні звернення до FHIR |
+
+**Таблиці** (міграція `0043_fhir_integrations`, RLS за організацією): `lab_fhir_client`, `lab_fhir_service_request`, `lab_fhir_subscription`, `lab_fhir_notification`, `lab_webhook_subscription`, `lab_webhook_delivery`. **Параметри** `Lab:Fhir`: `PublicBaseUrl`, `DefaultPageSize`, `MaxPageSize`, `TrustedHosts`, `AllowHttp`, `MaxAttempts`, `BackoffBaseSeconds`, `BackoffMaxSeconds`, `PollIntervalSeconds`, `WorkerEnabled`. Приклади запитів — `docs/fhir/fhir-r4.http`.

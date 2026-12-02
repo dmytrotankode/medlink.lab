@@ -88,6 +88,7 @@ export const ROUTE_OPERATIONS = {
   'lab-biobank-retention': ['RetentionPolicyManage', 'SampleDisposalAct'],
   'lab-queue': ['QueueTicketsRead', 'QueueSetupRead'],
   'lab-partner-access': 'PartnerKeysRead',
+  'lab-integrations': 'IntegrationsRead',
   'lab-path-intake': 'PathologyRead',
   'lab-path-cases': 'PathologyRead',
   'lab-cyto-cases': 'PathologyRead',

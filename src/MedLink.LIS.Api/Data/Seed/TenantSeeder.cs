@@ -63,6 +63,11 @@ public static class TenantSeeder
                 try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<DemoReferenceSeeder>().SeedAsync()); }
                 catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних довідників"); }
             }
+            using (var scope = services.CreateScope())
+            {
+                try { await scope.ServiceProvider.GetRequiredService<LisDbContext>().RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<MedLink.LIS.Api.Services.Fhir.DemoIntegrationsSeeder>().SeedAsync()); }
+                catch (Exception ex) { logger.LogError(ex, "Помилка створення демо-даних інтеграцій"); }
+            }
             // пакет 3.8: ресурси послуг і технологічні карти, аналіз зайнятості (власні маркери, ідемпотентно); розширений демо-набір
             // додає десятки направлень і талонів, тому вимкнений за замовчуванням: Lab:DemoExtended=true
             if (configuration.GetValue<bool?>("Lab:DemoExtended") ?? false)

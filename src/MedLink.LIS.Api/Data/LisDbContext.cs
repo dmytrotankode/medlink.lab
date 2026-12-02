@@ -255,6 +255,12 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabPatientAppLink> PatientAppLinks => Set<LabPatientAppLink>();
     public DbSet<LabPatientAppLinkRequest> PatientAppLinkRequests => Set<LabPatientAppLinkRequest>();
     public DbSet<LabIntegrationExchange> IntegrationExchanges => Set<LabIntegrationExchange>();
+    public DbSet<LabFhirClient> FhirClients => Set<LabFhirClient>();
+    public DbSet<LabFhirServiceRequest> FhirServiceRequests => Set<LabFhirServiceRequest>();
+    public DbSet<LabFhirSubscription> FhirSubscriptions => Set<LabFhirSubscription>();
+    public DbSet<LabFhirNotification> FhirNotifications => Set<LabFhirNotification>();
+    public DbSet<LabWebhookSubscription> WebhookSubscriptions => Set<LabWebhookSubscription>();
+    public DbSet<LabWebhookDelivery> WebhookDeliveries => Set<LabWebhookDelivery>();
     public DbSet<LabPathReferral> PathReferrals => Set<LabPathReferral>();
     public DbSet<LabPathObject> PathObjects => Set<LabPathObject>();
     public DbSet<LabPathBlock> PathBlocks => Set<LabPathBlock>();

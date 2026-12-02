@@ -178,7 +178,8 @@ export default {
             { name: 'mis-operations', label: _tr('Операції МІС'), icon: 'fas fa-hospital-user', to: { name: 'lab-mis-operations' } },
             { name: 'mail-cards', label: _tr('Пошта направлень (РМК)'), icon: 'fas fa-envelope-open-text', to: { name: 'lab-mail-cards' } },
             { name: 'messages', label: _tr('Журнал обміну'), icon: 'fas fa-exchange-alt', to: { name: 'lab-analyzer-messages' } },
-            { name: 'import', label: _tr('Імпорт результатів'), icon: 'fas fa-file-import', to: { name: 'lab-import' } }
+            { name: 'import', label: _tr('Імпорт результатів'), icon: 'fas fa-file-import', to: { name: 'lab-import' } },
+            { name: 'integrations', label: _tr('API, FHIR і вебхуки'), icon: 'fas fa-plug', to: { name: 'lab-integrations' } }
           ]
         },
         {

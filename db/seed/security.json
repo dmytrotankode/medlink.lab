@@ -388,6 +388,8 @@
     "PatientAppKeyIssue": ["LAB_ADMIN"],
     "PatientAppKeyRevoke": ["LAB_ADMIN"],
     "PatientAppLinkManage": ["LAB_ADMIN", "REGISTRAR"],
+    "IntegrationsRead": ["LAB_ADMIN", "AUDITOR"],
+    "IntegrationsManage": ["LAB_ADMIN"],
     "PathologyRead": ["LAB_ADMIN", "PATHOLOGIST", "HISTOTECHNICIAN", "PATHOLOGY_REGISTRAR", "AUDITOR"],
     "PathologyReferralCreate": ["LAB_ADMIN", "PATHOLOGIST", "PATHOLOGY_REGISTRAR"],
     "PathologyIntakeAccept": ["LAB_ADMIN", "PATHOLOGIST", "HISTOTECHNICIAN", "PATHOLOGY_REGISTRAR"],

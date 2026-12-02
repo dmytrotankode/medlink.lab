@@ -24,5 +24,7 @@ public static class PartnerKinds
     public const string Doctor = "DOCTOR", Clinic = "CLINIC";
     /// <summary>Службовий ключ інтеграції застосунку пацієнта (шлюз PIS): доступ лише до прив'язаних пацієнтів, портали /partner недоступні.</summary>
     public const string PatientApp = "PATIENT_APP";
-    public static string Label(string k) => k == Doctor ? "Лікар-замовник" : k == PatientApp ? "Застосунок пацієнта" : "Клініка-клієнт";
+    /// <summary>Ключ клієнта FHIR-інтеграції (lab_fhir_client): лише /fhir/r4, портали /partner недоступні.</summary>
+    public const string Fhir = "FHIR";
+    public static string Label(string k) => k == Doctor ? "Лікар-замовник" : k == PatientApp ? "Застосунок пацієнта" : k == Fhir ? "FHIR-інтеграція" : "Клініка-клієнт";
 }
