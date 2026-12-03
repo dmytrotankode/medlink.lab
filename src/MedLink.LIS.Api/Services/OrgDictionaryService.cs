@@ -46,6 +46,8 @@ public sealed class EmployeeView
     public string? Email { get; set; }
     public string? DigitalSignatureCertId { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>Лікар: доступний у списку «Лікар закладу» і як черговий відділення.</summary>
+    public bool IsDoctor { get; set; }
     public List<string> AllowedDepartmentIds { get; set; } = new();
     /// <summary>У cmn_person.user_id вже стоїть id користувача identity.</summary>
     public bool IdentityLinked { get; set; }
@@ -163,7 +165,7 @@ public sealed class OrgDictionaryService
         Id = e.Id, FullName = e.Caption ?? "", LastName = e.Person?.LastName, FirstName = e.Person?.Name, MiddleName = e.Person?.MiddleName,
         Position = e.LabSettings?.PositionName ?? (positionCaptions == null ? null : JoinCaptions(e.PositionTypeIds, positionCaptions)), PositionTypeIds = e.PositionTypeIds.ToList(),
         LabRoles = LabRoles.Ordered(e.LabRoles), DepartmentId = e.DepartmentId, DepartmentName = e.Department?.Name,
-        Phone = e.Person?.Phone, Email = e.Person?.Email, DigitalSignatureCertId = e.LabSettings?.DigitalSignatureCertId, IsActive = e.LabSettings?.IsActive ?? true,
+        Phone = e.Person?.Phone, Email = e.Person?.Email, DigitalSignatureCertId = e.LabSettings?.DigitalSignatureCertId, IsActive = e.LabSettings?.IsActive ?? true, IsDoctor = e.LabSettings?.IsDoctor ?? false,
         AllowedDepartmentIds = allowedDepartmentIds ?? new(), IdentityLinked = !string.IsNullOrEmpty(e.Person?.UserId)
     };
 
@@ -256,7 +258,7 @@ public sealed class OrgDictionaryService
         p.Caption = CmnPerson.BuildCaption(p.LastName, p.Name, p.MiddleName);
         e.Caption = p.Caption; e.DepartmentId = v.DepartmentId;
         e.PositionTypeIds = id == null || (rolesChanged && !body.TryGetProperty("positionTypeIds", out _)) ? await PositionTypeIdsForAsync(v.LabRoles) : (v.PositionTypeIds ?? new()).Distinct().ToList();
-        e.LabSettings!.LabRoles = v.LabRoles; e.LabSettings.PositionName = v.Position; e.LabSettings.DigitalSignatureCertId = v.DigitalSignatureCertId; e.LabSettings.IsActive = v.IsActive;
+        e.LabSettings!.LabRoles = v.LabRoles; e.LabSettings.PositionName = v.Position; e.LabSettings.DigitalSignatureCertId = v.DigitalSignatureCertId; e.LabSettings.IsActive = v.IsActive; e.LabSettings.IsDoctor = v.IsDoctor;
         if (id == null || body.TryGetProperty("allowedDepartmentIds", out _)) await SetAllowedDepartmentsAsync(e, v.AllowedDepartmentIds ?? new());
         var profileChanged = await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, e.Id, v.LabRoles);
         var membershipRoleIds = await MembershipRoleIdsAsync(v.LabRoles);

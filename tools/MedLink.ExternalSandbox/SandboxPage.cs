@@ -42,7 +42,7 @@ public static class SandboxPage
                   "nav a{margin-right:10px}form{display:inline}button{padding:4px 10px;margin:2px;border:1px solid #9fb3c8;background:#fff;border-radius:4px;cursor:pointer}" +
                   ".ok{color:#1b7f3a}.bad{color:#b3261e}pre{white-space:pre-wrap;word-break:break-all;margin:0;max-height:120px;overflow:auto;font-size:11px}</style></head><body>");
         sb.Append("<h1>Емулятор зовнішніх сервісів</h1><nav><a href=/sandbox>Усі</a>");
-        foreach (var m in new[] { "pay", "prro", "ehealth", "mis", "insurance", "accounting" }) sb.Append($"<a href=\"/sandbox?module={m}\">{m}</a>");
+        foreach (var m in new[] { "pay", "prro", "ehealth", "mis", "insurance", "accounting", "pbx" }) sb.Append($"<a href=\"/sandbox?module={m}\">{m}</a>");
         sb.Append("</nav>");
 
         lock (store.Gate)

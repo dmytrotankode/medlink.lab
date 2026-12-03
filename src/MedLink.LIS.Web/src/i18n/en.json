@@ -5919,5 +5919,20 @@
   "b.53d3872fa2": "Laboratory head",
   "b.22ce689ceb": "Quality manager",
   "b.9552504787": "Bacteriologist",
-  "b.19960936ff": "Auditor"
+  "b.19960936ff": "Auditor",
+  "b.43b8c2c9e6": "Escalation: critical value",
+  "b.a4bd5fcea1": "Call the doctor on duty",
+  "b.01037af13c": "Doctor on duty · {0}",
+  "b.016396a208": "Doctor on duty",
+  "b.ed543b6f0a": "Call started {0}",
+  "b.a67ceca0f9": "Call",
+  "b.64c64d7ef8": "Via PBX",
+  "b.c4c2fa24f9": "No doctor on duty is set for the department",
+  "b.11e42ea83c": "Could not determine the doctor on duty",
+  "b.dcb28179c3": "PBX call started",
+  "b.04b45457e0": "Could not record the call start",
+  "b.b149c6ea4d": "To on-duty",
+  "b.c19d6d5e03": "Doctor notified",
+  "b.75d0e7a8c7": "Choose a doctor / employee",
+  "b.f90d9c0b07": "Show more"
 }

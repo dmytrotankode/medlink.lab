@@ -10,6 +10,8 @@ public sealed class ExternalIntegrationsOptions
 
     public InsuranceIntegrationOptions Insurance { get; set; } = new();
     public AccountingIntegrationOptions Accounting { get; set; } = new();
+    /// <summary>АТС для набору дзвінка черговому лікарю з ЛІС (click-to-call). Не налаштовано — лише посилання tel:.</summary>
+    public PbxIntegrationOptions Pbx { get; set; } = new();
     /// <summary>Фоновий обробник (дочитування рішень страхової, актів, проведень). null — увімкнено поза Testing.</summary>
     public bool? WorkerEnabled { get; set; }
     public int PollIntervalSeconds { get; set; } = 30;
@@ -46,5 +48,14 @@ public sealed class AccountingIntegrationOptions
     public string Format { get; set; } = "XML";
     /// <summary>ЄДРПОУ організації в заголовку пакета.</summary>
     public string? OrganizationEdrpou { get; set; }
+    public bool IsConfigured => Uri.TryCreate(BaseUrl, UriKind.Absolute, out _) && !string.IsNullOrWhiteSpace(ApiKey);
+}
+
+/// <summary>АТС: початок дзвінка з робочого місця. BaseUrl — до /pbx/api/v1, ApiKey — заголовок X-Api-Key, Extension — внутрішній номер, з якого набирається дзвінок.</summary>
+public sealed class PbxIntegrationOptions
+{
+    public string? BaseUrl { get; set; }
+    public string? ApiKey { get; set; }
+    public string? Extension { get; set; }
     public bool IsConfigured => Uri.TryCreate(BaseUrl, UriKind.Absolute, out _) && !string.IsNullOrWhiteSpace(ApiKey);
 }

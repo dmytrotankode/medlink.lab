@@ -16,6 +16,8 @@ public class LabEmployeeSettings : AuditableEntity, ITenantScoped
     [MaxLength(256)] public string? PositionName { get; set; }
     [MaxLength(128)] public string? DigitalSignatureCertId { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>Лікар (може бути лікарем закладу в направленні та черговим відділення для критичних значень).</summary>
+    public bool IsDoctor { get; set; }
 
     [ForeignKey(nameof(EmployeeId))] public OrgEmployee? Employee { get; set; }
 }

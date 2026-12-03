@@ -12,6 +12,16 @@ const CACHE = 'lis-shell-v1';
 const BASE = self.registration.scope;
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.add(BASE).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// клік по системному сповіщенню про критичне значення (StaffAlertsListener): повертає у вікно ЛІС і відкриває замовлення
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || BASE;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const c = list.find(x => 'focus' in x);
+    if (c) return c.focus().then(w => (w && 'navigate' in w ? w.navigate(url) : undefined));
+    return self.clients.openWindow(url);
+  }));
+});
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;

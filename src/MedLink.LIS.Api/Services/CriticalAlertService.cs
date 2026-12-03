@@ -3,6 +3,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services.Notifications;
+using MedLink.LIS.Api.Services.Realtime;
 using MedLink.LIS.Core.Clinical;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,7 +30,16 @@ public sealed class CriticalAlertEngine
     private readonly IConfiguration _config;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public CriticalAlertEngine(IServiceScopeFactory scopes, TimeProvider time, ILogger<CriticalAlertEngine> log, IConfiguration config) { _scopes = scopes; _time = time; _log = log; _config = config; }
+    private readonly IStaffAlertNotifier? _push;
+
+    public CriticalAlertEngine(IServiceScopeFactory scopes, TimeProvider time, ILogger<CriticalAlertEngine> log, IConfiguration config, IStaffAlertNotifier? push = null) { _scopes = scopes; _time = time; _log = log; _config = config; _push = push; }
+
+    private async Task FlushPushAsync(LisDbContext db, List<StaffAlertMessage> pushes)
+    {
+        if (_push == null) { pushes.Clear(); return; }
+        foreach (var m in pushes) await _push.SendAsync(db.CurrentTenantId, m);
+        pushes.Clear();
+    }
 
     public DateTime Now => _time.GetUtcNow().UtcDateTime;
 
@@ -82,6 +92,7 @@ public sealed class CriticalAlertEngine
         var steps = await db.CriticalEscalationSteps.AsNoTracking().Where(st => st.IsActive && st.RecordState != RecordStates.Deleted).OrderBy(st => st.AfterMinutes).ToListAsync(ct);
         var firstDelay = steps.Count > 0 ? steps[0].AfterMinutes : minutes;
         int detected = 0, doctorQueued = 0, escalated = 0, acknowledged = 0, closed = 0;
+        var pushes = new List<StaffAlertMessage>();
 
         var since = now - Lookback;
         var fresh = await db.Results.AsNoTracking()
@@ -108,6 +119,11 @@ public sealed class CriticalAlertEngine
                 acknowledged++;
                 continue;
             }
+            var orderDepartment = await db.Orders.AsNoTracking().Where(o => o.Id == r.OrderId).Select(o => o.DepartmentId).FirstOrDefaultAsync(ct);
+            var onDuty = await DutyService.OnDutyEmployeeIdAsync(db, orderDepartment, now);
+            pushes.Add(new StaffAlertMessage(StaffAlertKinds.Critical, alert.Id, r.OrderId, r.OrderNumber, r.Id, r.TestCode,
+                $"Критичне значення: {r.TestCode}, замовлення №{r.OrderNumber}. Зв'яжіться з лікарем відділення.",
+                new[] { r.DoctorId, onDuty }.Where(x => !string.IsNullOrEmpty(x)).Cast<string>().Distinct().ToList()));
             // FR-REF-004: клініка-направник (платник CLINIC) отримує сповіщення про критичне значення в чергу SMS/e-mail за контактами з картки платника
             await QueueClinicAsync(db, r.PayerId, r.OrderId, r.PatientId, r.OrderNumber, r.Id, settings.PanicPhone, now, alert, ct);
             var doctor = r.DoctorId == null ? null : await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == r.DoctorId, ct);
@@ -128,6 +144,7 @@ public sealed class CriticalAlertEngine
             Audit(db, "CRITICAL_NOTIFY_DOCTOR", alert, now, $"Сповіщення лікарю {alert.DoctorName}: {alert.DoctorChannels}");
         }
         if (detected > 0) await db.SaveChangesAsync(ct);
+        await FlushPushAsync(db, pushes);
 
         var waiting = await db.CriticalAlerts.Where(a => a.Status == CriticalAlertStatuses.Open || a.Status == CriticalAlertStatuses.Escalated).ToListAsync(ct);
         foreach (var a in waiting)
@@ -151,7 +168,7 @@ public sealed class CriticalAlertEngine
             }
             if (steps.Count > 0)
             {
-                if (a.EscalationLevel < steps.Count && a.EscalateAt <= now && await EscalateStepAsync(db, a, steps, now, ct)) escalated++;
+                if (a.EscalationLevel < steps.Count && a.EscalateAt <= now && await EscalateStepAsync(db, a, steps, now, pushes, ct)) escalated++;
                 continue;
             }
             if (a.Status == CriticalAlertStatuses.Open && a.EscalateAt <= now)
@@ -168,6 +185,8 @@ public sealed class CriticalAlertEngine
                         await NotifyQueue.EnqueueStaffAsync(db, NotifyRecipients.Head, h.Id, a.PatientId, a.OrderId, ch, NotifyTemplates.CriticalEscalation, text, ScreenLink(a.ResultId), $"crit:{a.ResultId}:head:{h.Id}:{ch}", now);
                     if (channels.Count > 0) to.Add(h.Id);
                 }
+                pushes.Add(new StaffAlertMessage(StaffAlertKinds.Escalation, a.Id, a.OrderId, order?.OrderNumber, a.ResultId, a.TestCode,
+                    $"Ескалація: критичне значення {a.TestCode}, замовлення №{order?.OrderNumber}, дзвінок лікарю не зафіксовано понад {minutes} хв.", heads.Select(h => h.Id).ToList()));
                 a.Status = CriticalAlertStatuses.Escalated; a.EscalatedAt = now; a.ModifiedOn = now;
                 a.EscalatedToIds = to.Count == 0 ? null : string.Join(",", to);
                 if (to.Count == 0) a.Note = "Немає завідувача КДЛ із контактами — ескалацію зафіксовано лише в журналі";
@@ -176,12 +195,13 @@ public sealed class CriticalAlertEngine
             }
         }
         await db.SaveChangesAsync(ct);
+        await FlushPushAsync(db, pushes);
         if (detected + escalated > 0) _log.LogInformation("Критичні результати: нових {Detected}, сповіщень лікарю {Doctor}, ескалацій {Escalated}", detected, doctorQueued, escalated);
         return new CriticalAlertRunResult(true, detected, doctorQueued, escalated, acknowledged, closed);
     }
 
     /// <summary>Наступна ланка ланцюга: сповіщення співробітнику ланки (або всім адміністраторам), рівень +1, строк наступної ланки.</summary>
-    private static async Task<bool> EscalateStepAsync(LisDbContext db, LabCriticalAlert a, List<LabCriticalEscalationStep> steps, DateTime now, CancellationToken ct)
+    private static async Task<bool> EscalateStepAsync(LisDbContext db, LabCriticalAlert a, List<LabCriticalEscalationStep> steps, DateTime now, List<StaffAlertMessage> pushes, CancellationToken ct)
     {
         var step = steps[a.EscalationLevel];
         var isLast = a.EscalationLevel == steps.Count - 1;
@@ -199,6 +219,8 @@ public sealed class CriticalAlertEngine
                     ScreenLink(a.ResultId), $"crit:{a.ResultId}:esc{step.StepNo}:{h.Id}:{ch}", now);
             if (channels.Count > 0) to.Add(h.Id);
         }
+        pushes.Add(new StaffAlertMessage(StaffAlertKinds.Escalation, a.Id, a.OrderId, order?.OrderNumber, a.ResultId, a.TestCode,
+            $"Ескалація ({step.Title}): критичне значення {a.TestCode}, замовлення №{order?.OrderNumber}, дзвінок лікарю не зафіксовано понад {step.AfterMinutes} хв.", people.Select(p => p.Id).ToList()));
         a.EscalationLevel++;
         a.Status = CriticalAlertStatuses.Escalated; a.EscalatedAt = now; a.ModifiedOn = now;
         if (!isLast) a.EscalateAt = a.DetectedAt.AddMinutes(steps[a.EscalationLevel].AfterMinutes);

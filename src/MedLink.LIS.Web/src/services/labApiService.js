@@ -196,6 +196,10 @@ const labApi = {
   createPanicCall: body => data(http.post('/panic-calls', body)),
   updatePanicCall: (id, body) => data(http.put(`/panic-calls/${id}`, body)),
   deletePanicCall: id => data(http.delete(`/panic-calls/${id}`)),
+  dutyCurrent: params => data(http.get('/duty/current', { params: clean(params) })),
+  dutyShifts: params => data(http.get('/duty/shifts', { params: clean(params) })),
+  dialDuty: body => data(http.post('/calls/dial', body)),
+  callAttempts: params => data(http.get('/calls/attempts', { params: clean(params) })),
   deleteBatch: id => data(http.delete(`/worklist/batches/${id}`)),
   panicPending: () => data(http.get('/panic/pending')),
   criticalAlerts: params => data(http.get('/critical-alerts', { params: clean(params) })),
@@ -608,7 +612,7 @@ const labApi = {
   attachmentUrl: id => `${API_BASE}/attachments/${id}/content`,
 
   // ---------- Кабінет пацієнта ----------
-  portalOrders: patientId => data(http.get(`/portal/${patientId}/orders`, portalRequestConfig(patientId))),
+  portalOrders: (patientId, params) => data(http.get(`/portal/${patientId}/orders`, { ...portalRequestConfig(patientId), params: clean(params) })),
   portalProfile: patientId => data(http.get(`/portal/${patientId}/profile`, portalRequestConfig(patientId))),
   portalOrder: (patientId, id) => data(http.get(`/portal/${patientId}/orders/${id}`, portalRequestConfig(patientId))),
   portalPdfUrl: (patientId, id) => absoluteUrl(`/portal/${patientId}/orders/${id}/report.pdf${portalAccessQuery(patientId)}`),

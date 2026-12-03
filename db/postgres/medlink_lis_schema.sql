@@ -944,6 +944,30 @@ CREATE INDEX IF NOT EXISTS ix_lab_calibration_analyzer_id ON lab_calibration (an
 CREATE INDEX IF NOT EXISTS ix_lab_calibration_reagent_lot_id ON lab_calibration (reagent_lot_id);
 CREATE INDEX IF NOT EXISTS ix_lab_calibration_tenant_id_analyzer_id_test_code_performed_at ON lab_calibration (tenant_id, analyzer_id, test_code, performed_at);
 
+-- [ЛІС] lab_call_attempt (LabCallAttempt)
+CREATE TABLE IF NOT EXISTS lab_call_attempt (
+    id uuid NOT NULL,
+    callee_employee_id uuid,
+    callee_name varchar(256) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    error varchar(512),
+    method varchar(8) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    order_id uuid,
+    pbx_call_id uuid,
+    pbx_status varchar(32),
+    phone varchar(32) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    result_id uuid,
+    started_at timestamp without time zone NOT NULL,
+    started_by_id uuid NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_call_attempt PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_call_attempt_tenant_id_started_at ON lab_call_attempt (tenant_id, started_at);
+
 -- [ЛІС] lab_cancel_reason (LabCancelReason)
 CREATE TABLE IF NOT EXISTS lab_cancel_reason (
     id integer NOT NULL,
@@ -1609,6 +1633,26 @@ CREATE TABLE IF NOT EXISTS lab_downtime_incident (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_downtime_incident_tenant_id_started_at ON lab_downtime_incident (tenant_id, started_at);
 
+-- [ЛІС] lab_duty_shift (LabDutyShift)
+CREATE TABLE IF NOT EXISTS lab_duty_shift (
+    id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    department_id uuid NOT NULL,
+    employee_id uuid NOT NULL,
+    ends_at timestamp without time zone NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(256),
+    record_state integer NOT NULL DEFAULT 2,
+    shift varchar(8) NOT NULL,
+    starts_at timestamp without time zone NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_duty_shift PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_duty_shift_employee_id ON lab_duty_shift (employee_id);
+CREATE INDEX IF NOT EXISTS ix_lab_duty_shift_tenant_id_department_id_starts_at ON lab_duty_shift (tenant_id, department_id, starts_at);
+
 -- [ЛІС] lab_ehealth_exchange_log (LabEhealthExchangeLog)
 CREATE TABLE IF NOT EXISTS lab_ehealth_exchange_log (
     id uuid NOT NULL,
@@ -1778,6 +1822,7 @@ CREATE TABLE IF NOT EXISTS lab_employee_settings (
     created_on timestamp without time zone NOT NULL,
     digital_signature_cert_id varchar(128),
     is_active boolean NOT NULL,
+    is_doctor boolean NOT NULL,
     lab_role varchar(32)[] NOT NULL,
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
@@ -3474,6 +3519,8 @@ CREATE INDEX IF NOT EXISTS ix_lab_order_test_tenant_id_assigned_analyzer_id_stat
 -- [ЛІС] lab_panic_call (LabPanicCall)
 CREATE TABLE IF NOT EXISTS lab_panic_call (
     id uuid NOT NULL,
+    call_method varchar(8),
+    call_started_at timestamp without time zone,
     comments varchar(1024),
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
@@ -7100,6 +7147,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_c
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_critical_alert_patient_id') THEN ALTER TABLE lab_critical_alert ADD CONSTRAINT fk_lab_critical_alert_patient_id FOREIGN KEY (patient_id) REFERENCES ord_patient (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_culture_order_order_id') THEN ALTER TABLE lab_culture_order ADD CONSTRAINT fk_lab_culture_order_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_culture_order_order_test_id') THEN ALTER TABLE lab_culture_order ADD CONSTRAINT fk_lab_culture_order_order_test_id FOREIGN KEY (order_test_id) REFERENCES lab_order_test (id) ON DELETE CASCADE; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_duty_shift_employee_id') THEN ALTER TABLE lab_duty_shift ADD CONSTRAINT fk_lab_duty_shift_employee_id FOREIGN KEY (employee_id) REFERENCES org_employee (id) ON DELETE CASCADE; END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_ehealth_specimen_sample_id') THEN ALTER TABLE lab_ehealth_specimen ADD CONSTRAINT fk_lab_ehealth_specimen_sample_id FOREIGN KEY (sample_id) REFERENCES lab_order_sample (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_ehealth_submission_order_id') THEN ALTER TABLE lab_ehealth_submission ADD CONSTRAINT fk_lab_ehealth_submission_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_employee_settings_employee_id') THEN ALTER TABLE lab_employee_settings ADD CONSTRAINT fk_lab_employee_settings_employee_id FOREIGN KEY (employee_id) REFERENCES org_employee (id) ON DELETE CASCADE; END IF; END $$; -- → [MedLink]

@@ -84,6 +84,7 @@
           <q-tooltip>{{ $t('header.organizationTip') }}</q-tooltip>
         </div>
 
+        <staff-alerts-listener v-if="hasActiveUser" />
         <critical-alerts-bell v-if="hasActiveUser" />
         <q-btn v-if="hasActiveUser" flat no-caps dense class="header-user" data-testid="headerUser">
           <q-avatar color="primary" text-color="white" size="28px" icon="person" class="q-mr-sm" />
@@ -158,6 +159,7 @@ import AccessDenied from '../../components/common/AccessDenied.vue';
 import EhealthSessionChip from '../../components/common/EhealthSessionChip.vue';
 import MedlinkShell from '../../components/medlink-shell/MedlinkShell.vue';
 import CriticalAlertsBell from '../../components/CriticalAlertsBell.vue';
+import StaffAlertsListener from '../../components/notifications/StaffAlertsListener.vue';
 import { routeAllowed } from '../../utils/menuAccess';
 import authLayoutMixin from '../../mixins/authLayoutMixin';
 import { ROLE } from '../../utils/statuses';
@@ -174,7 +176,7 @@ const STAND_ROLE_TITLES = {
 
 export default {
   name: 'BaseLayout',
-  components: { MenuDrawer, ProfilesMenu, AccessDenied, EhealthSessionChip, MedlinkShell, CriticalAlertsBell },
+  components: { MenuDrawer, ProfilesMenu, AccessDenied, EhealthSessionChip, MedlinkShell, CriticalAlertsBell, StaffAlertsListener },
   mixins: [authLayoutMixin],
   data () {
     return {

@@ -35,7 +35,7 @@ public sealed class ContextController : LisControllerBase
         var organization = await _db.Tenants.AsNoTracking().Where(o => o.Id == _db.CurrentTenantId).Select(o => new { o.Id, name = o.Name }).FirstOrDefaultAsync();
         return Ok(new
         {
-            employee = emp == null ? null : new { emp.Id, fullName = emp.Caption, position = emp.LabSettings?.PositionName ?? OrgDictionaryService.JoinCaptions(emp.PositionTypeIds, positionCaptions), labRoles = LabRoles.Ordered(emp.LabRoles), emp.DepartmentId, departmentName = emp.Department?.Name, emp.Person?.Email, emp.Person?.Phone },
+            employee = emp == null ? null : new { emp.Id, fullName = emp.Caption, position = emp.LabSettings?.PositionName ?? OrgDictionaryService.JoinCaptions(emp.PositionTypeIds, positionCaptions), labRoles = LabRoles.Ordered(emp.LabRoles), emp.DepartmentId, departmentName = emp.Department?.Name, isDoctor = emp.LabSettings?.IsDoctor ?? false, emp.Person?.Email, emp.Person?.Phone },
             organization,
             requestedEmployeeId = _current.EmployeeId, isResolved = _current.IsResolved,
             lab = lab == null ? null : new { lab.Name, lab.Edrpou, lab.Address, lab.Phone, lab.Email, lab.LicenseNumber, lab.DirectorName, lab.WorkingHours, lab.PanicPhone },

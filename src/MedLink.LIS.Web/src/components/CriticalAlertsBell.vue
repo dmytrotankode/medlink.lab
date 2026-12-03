@@ -40,8 +40,9 @@ export default {
   created () {
     this.load();
     this.timer = setInterval(this.load, 60000);
+    this.$root.$on('critical-alerts-changed', this.load);
   },
-  beforeDestroy () { if (this.timer) clearInterval(this.timer); },
+  beforeDestroy () { if (this.timer) clearInterval(this.timer); this.$root.$off('critical-alerts-changed', this.load); },
   methods: {
     async load () {
       try {

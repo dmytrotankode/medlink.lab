@@ -52,6 +52,7 @@
   "Ehealth.Authorized": "eHealth: signed in",
   "Errors.ActionFailed.Title": "The action could not be completed",
   "Errors.ApiUnavailable.ServiceDown": "The laboratory API is unavailable. Check that the MedLink.LIS.Api service is running.",
+  "Errors.ApiUnavailable.Slow": "The server is responding slowly. The request is still being processed — try again in a moment.",
   "Errors.ApiUnavailable.Title": "The laboratory API is unavailable",
   "Errors.HttpStatus": "HTTP {status}",
   "Errors.Offline.Body": "The laboratory server does not respond. The page is shown without data: no actions are performed and no results are simulated. Check the connection and press Retry.",

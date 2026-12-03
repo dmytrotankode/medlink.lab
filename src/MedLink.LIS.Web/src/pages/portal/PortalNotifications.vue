@@ -35,6 +35,7 @@
           </q-item-section>
         </q-item>
       </q-list>
+      <div v-else-if="!loaded" class="q-pa-md" data-testid="portalNotificationsSkeleton"><q-skeleton v-for="n in 3" :key="n" type="text" class="q-mb-sm" /></div>
       <empty-state v-else :title="$t('Portal.Notifications.Empty')" icon="notifications_none" />
     </div>
   </div>
@@ -47,7 +48,7 @@ export default {
   name: 'PortalNotifications',
   mixins: [apiMixin],
   props: { patientId: { type: String, required: true } },
-  data () { return { items: [], messengers: [] }; },
+  data () { return { items: [], messengers: [], loaded: false }; },
   created () { this.load(); },
   methods: {
     channelIcon (c) { return { SMS: 'sms', EMAIL: 'email', VIBER: 'chat', TELEGRAM: 'send' }[c] || 'notifications'; },
@@ -57,6 +58,7 @@ export default {
       if (res !== undefined) this.items = this.asList(res).sort((a, b) => new Date(b.sentAt) - new Date(a.sentAt));
       const m = await this.callApi(() => this.$api.portalMessengers(this.patientId));
       if (m !== undefined) this.messengers = this.asList(m);
+      this.loaded = true;
     },
     async unlink (m) {
       const res = await this.callApi(() => this.$api.portalMessengerUnlink(this.patientId, m.channel));

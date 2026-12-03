@@ -24,7 +24,8 @@
             <td class="text-center"><flag-marker :flag="p.flag || 'NONE'" show-label /></td>
             <td class="text-right">{{ delta(i) }}</td>
           </tr>
-          <tr v-if="!sorted.length"><td colspan="5" class="text-center text-grey-6 q-pa-md">{{ $tr('Історії результатів ще немає') }}</td></tr>
+          <tr v-if="!sorted.length && !loaded"><td colspan="5" class="q-pa-md"><q-skeleton type="text" /></td></tr>
+          <tr v-else-if="!sorted.length"><td colspan="5" class="text-center text-grey-6 q-pa-md">{{ $tr('Історії результатів ще немає') }}</td></tr>
         </tbody>
       </q-markup-table>
     </div>
@@ -42,7 +43,7 @@ export default {
   mixins: [apiMixin],
   components: { TrendChart },
   props: { patientId: { type: String, required: true }, testCode: { type: String, required: true } },
-  data () { return { code: this.testCode, points: [], view: { mode: 'NONE', showChart: false } }; },
+  data () { return { code: this.testCode, points: [], loaded: false, view: { mode: 'NONE', showChart: false } }; },
   computed: {
     tests () { return this.$store.getters['dictionaries/items']('tests'); },
     testOptions () { return this.tests.map(t => ({ value: t.code, label: `${t.code} — ${t.name}` })); },
@@ -58,6 +59,7 @@ export default {
       const res = await this.callApi(() => this.$api.portalTrendView(this.patientId, this.code));
       this.view = res || { mode: 'NONE', showChart: false };
       // колір точки — за схемою ЛІС (зелений/жовтий/червоний), межі норми — застосовані до кожної точки
+      this.loaded = true;
       this.points = res === undefined ? [] : ((res.points || []).map(p => ({ ...p, flag: pointFlag(p) }))).sort((a, b) => new Date(a.at) - new Date(b.at));
     },
     changeTest () { this.$router.replace({ name: 'portal-trend', params: { patientId: this.patientId, testCode: this.code } }); }

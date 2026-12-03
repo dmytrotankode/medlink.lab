@@ -241,7 +241,14 @@ public sealed class PortalController : LisControllerBase
         if (!wanted.Contains(PatientPortalStages.Cancelled)) q = q.Where(o => o.Status != OrderStatuses.Cancelled);
         if (from != null) q = q.Where(o => o.OrderDatetime >= from.Value);
         if (to != null) q = q.Where(o => o.OrderDatetime <= to.Value);
-        var orders = await q.OrderByDescending(o => o.OrderDatetime).ThenByDescending(o => o.Id).ToListAsync();
+        // Без фільтрів за етапом/зміною вибірка обмежується в БД (limit+1): кабінет не вантажить усю історію, коли потрібна перша сторінка
+        var take = limit != null ? Math.Clamp(limit.Value, 1, MaxLimit) : envelope == 1 ? DefaultEnvelopeLimit : int.MaxValue;
+        var dbPaged = wanted.Count == 0 && updatedSince == null;
+        DateTime? cursorAt = null; string? cursorId = null;
+        if (cursor != null) { (var cdt0, cursorId) = DecodeCursor(cursor); cursorAt = cdt0; }
+        if (dbPaged && cursorAt != null) q = q.Where(o => o.OrderDatetime <= cursorAt.Value);
+        var ordered = q.OrderByDescending(o => o.OrderDatetime).ThenByDescending(o => o.Id);
+        var orders = dbPaged && cursor == null && take < int.MaxValue ? await ordered.Take(take + 1).ToListAsync() : await ordered.ToListAsync();
         var extras = await PatientPortalProjection.LoadExtrasAsync(_db, orders);
         var rows = orders.Select(o => (Order: o, X: extras[o.Id], Changed: PatientPortalProjection.StatusChangedAt(o, extras[o.Id]))).ToList();
         if (wanted.Count > 0) rows = rows.Where(r => wanted.Contains(PatientPortalProjection.Stage(r.Order)) || wanted.Contains(ProgressiveReleaseService.PortalStatus(r.Order)) || wanted.Contains(r.Order.Status)).ToList();
@@ -253,11 +260,7 @@ public sealed class PortalController : LisControllerBase
         var serverTime = DateTime.UtcNow;
         var hasMore = false; string? next = null;
         if (cursor != null)
-        {
-            var (cdt, cid) = DecodeCursor(cursor);
-            rows = rows.Where(r => r.Order.OrderDatetime < cdt || (r.Order.OrderDatetime == cdt && string.CompareOrdinal(r.Order.Id, cid) < 0)).ToList();
-        }
-        var take = limit != null ? Math.Clamp(limit.Value, 1, MaxLimit) : envelope == 1 ? DefaultEnvelopeLimit : int.MaxValue;
+            rows = rows.Where(r => r.Order.OrderDatetime < cursorAt!.Value || (r.Order.OrderDatetime == cursorAt.Value && string.CompareOrdinal(r.Order.Id, cursorId) < 0)).ToList();
         if (rows.Count > take)
         {
             hasMore = true; rows = rows.Take(take).ToList();

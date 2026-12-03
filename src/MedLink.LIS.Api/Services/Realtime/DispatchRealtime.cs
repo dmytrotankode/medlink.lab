@@ -99,3 +99,35 @@ public sealed class DispatchChangeInterceptor : SaveChangesInterceptor
     public override void SaveChangesFailed(DbContextErrorEventData eventData) { if (eventData.Context != null) Pending.Remove(eventData.Context); }
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default) { if (eventData.Context != null) Pending.Remove(eventData.Context); return Task.CompletedTask; }
 }
+
+/// <summary>
+/// Сповіщення в системі про критичні значення й ескалацію (FR-GAP-020): спливаюче вікно зі звуком у відкритих сеансах співробітників.
+/// Додається до листа/SMS (канал черги сповіщень), а не замінює їх. Мобільний push — канал PUSH (NotifyChannels.Push) — лише заділ: надсилання з мобільного застосунку не реалізовано.
+/// Повідомлення не містить даних пацієнта: номер замовлення, код показника, посилання на замовлення.
+/// </summary>
+public sealed record StaffAlertMessage(string Kind, string AlertId, string OrderId, string? OrderNumber, string ResultId, string TestCode, string Text, IReadOnlyList<string> Recipients);
+
+public static class StaffAlertKinds
+{
+    public const string Critical = "CRITICAL", Escalation = "ESCALATION";
+}
+
+public interface IStaffAlertNotifier
+{
+    Task SendAsync(string tenantId, StaffAlertMessage message);
+}
+
+public sealed class StaffAlertNotifier : IStaffAlertNotifier
+{
+    public const string Event = "criticalAlert";
+    private readonly IHubContext<DispatchHub> _hub;
+    private readonly ILogger<StaffAlertNotifier> _log;
+    public StaffAlertNotifier(IHubContext<DispatchHub> hub, ILogger<StaffAlertNotifier> log) { _hub = hub; _log = log; }
+
+    /// <summary>Рядок recipients порожній — повідомлення для всіх підключених співробітників закладу (екран відфільтровує за своїм профілем).</summary>
+    public async Task SendAsync(string tenantId, StaffAlertMessage m)
+    {
+        try { await _hub.Clients.Group(DispatchHubInfo.Group(tenantId)).SendAsync(Event, m); }
+        catch (Exception ex) { _log.LogWarning(ex, "Сповіщення в системі про критичне значення не надіслано"); }
+    }
+}

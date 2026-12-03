@@ -143,6 +143,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
     public DbSet<LabPatientMessengerLink> PatientMessengerLinks => Set<LabPatientMessengerLink>();
     public DbSet<LabPortalOtp> PortalOtps => Set<LabPortalOtp>();
     public DbSet<LabCitoSlaRule> CitoSlaRules => Set<LabCitoSlaRule>();
+    public DbSet<LabDutyShift> DutyShifts => Set<LabDutyShift>();
+    public DbSet<LabCallAttempt> CallAttempts => Set<LabCallAttempt>();
     public DbSet<LabEmployeeMessengerLink> EmployeeMessengerLinks => Set<LabEmployeeMessengerLink>();
     public DbSet<LabEhealthIntervention> Interventions => Set<LabEhealthIntervention>();
     public DbSet<LabInterventionMap> InterventionMaps => Set<LabInterventionMap>();
@@ -543,6 +545,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabPatientMessengerLink>().HasOne<OrdPatient>().WithMany().HasForeignKey(l => l.PatientId);
         mb.Entity<LabPortalOtp>().HasIndex(o => new { o.ContactHash, o.CreatedOn });
         mb.Entity<LabCitoSlaRule>().HasIndex(r => new { r.Kind, r.DepartmentId, r.Category });
+        mb.Entity<LabDutyShift>().HasIndex(d => new { d.DepartmentId, d.StartsAt });
+        mb.Entity<LabCallAttempt>().HasIndex(c => c.StartedAt);
         mb.Entity<LabEmployeeMessengerLink>().HasIndex(l => new { l.EmployeeId, l.Channel });
         mb.Entity<LabEmployeeMessengerLink>().HasIndex(l => new { l.Channel, l.ExternalId });
         mb.Entity<LabPatientNotification>().HasIndex(n => n.IdempotencyKey).IsUnique();
