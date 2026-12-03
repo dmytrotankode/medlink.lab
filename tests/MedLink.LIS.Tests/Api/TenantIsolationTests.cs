@@ -280,6 +280,11 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "POST api/v1/lab/stand-console/events/critical", "POST api/v1/lab/stand-console/events/mass-casualty", "POST api/v1/lab/stand-console/events/mis-referral",
         "POST api/v1/lab/stand-console/reset", "PUT api/v1/lab/biobank/disposal-acts/{id}/commission", "PUT api/v1/lab/collection-points/{id}/active", "PUT api/v1/lab/integrations/clients/{id}",
         "PUT api/v1/lab/integrations/webhooks/{id}", "PUT api/v1/lab/mass-casualty/panel",
+        // Потоки R3/R4/F3: чергування й дзвінки, реєстраційні журнали, каталог програм коннектора, тренди КПІ, шапка кабінету пацієнта, підготовка пульта показу.
+        "DELETE api/v1/lab/duty/shifts/{id}", "GET api/v1/lab/analytics/kpi/trends", "GET api/v1/lab/calls/attempts", "GET api/v1/lab/connector-installers", "GET api/v1/lab/connector-installers/{id}/download",
+        "GET api/v1/lab/duty/current", "GET api/v1/lab/duty/shifts", "GET api/v1/lab/orders/{id}/registrations", "GET api/v1/lab/portal/{patientId}/profile", "GET api/v1/lab/registration-journal-entries",
+        "GET api/v1/lab/registration-journals", "GET api/v1/lab/registration-journals/{id}/print", "POST api/v1/lab/analytics/kpi/daily/rebuild", "POST api/v1/lab/calls/dial", "POST api/v1/lab/duty/shifts",
+        "POST api/v1/lab/registration-journal-entries/{id}/corrections", "POST api/v1/lab/registration-journals", "POST api/v1/lab/stand-console/prepare", "PUT api/v1/lab/registration-journals/{id}",
         // HL7 FHIR R4: виклики від імені ключа інтеграції організації Б.
         "DELETE fhir/r4/{type}/{id}", "DELETE fhir/r4/Subscription/{id}", "GET fhir/r4/{type}", "GET fhir/r4/{type}/{id}", "GET fhir/r4/ActivityDefinition", "GET fhir/r4/Binary/{id}",
         "GET fhir/r4/DiagnosticReport", "GET fhir/r4/DiagnosticReport/{id}", "GET fhir/r4/metadata", "GET fhir/r4/Observation", "GET fhir/r4/Observation/{id}", "GET fhir/r4/ObservationDefinition",
@@ -501,11 +506,14 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["guide/sets/{id}"] = "SELECT id::text FROM guide.gd_set WHERE tenant_id = @a AND code = 'iso-guide.set'",
         ["guide/anchors/{id}"] = "SELECT id::text FROM guide.gd_anchor WHERE tenant_id = @a AND code = 'iso-guide.anchor'",
         ["guide/anchor-reports/{id}"] = "SELECT id::text FROM guide.gd_anchor_report WHERE tenant_id = @a",
+        ["shifts/{id}"] = "SELECT id FROM lab_duty_shift WHERE tenant_id = @a",
+        ["registration-journals/{id}"] = "SELECT id FROM lab_reg_journal WHERE tenant_id = @a",
+        ["registration-journal-entries/{id}"] = "SELECT id FROM lab_reg_entry WHERE tenant_id = @a",
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active",
         ["organizations/{id}"] = "SELECT id::text FROM tn_tenant WHERE id = @a"
     };
 
-    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide", ["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9", ["recycle-bin/{entity}"] = "units", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram", ["tiles/{level:int}"] = "0", ["{level:int}/{tile}"] = "0_0.jpg", ["messengers/{channel}"] = "TELEGRAM", ["my-messengers/{channel}"] = "TELEGRAM", ["templates/{code}"] = "RESULT_READY", ["templates/{code}/{kind}"] = "EMAIL", ["deliveries/{kind}"] = "WEBHOOK", ["r4/{type}"] = "Specimen" };
+    private static readonly Dictionary<string, string> FixedParameters = new() { ["package/{version}"] = "9.9.9", ["{version}/{fileName}"] = "MedLink.LabConnector-9.9.9.zip", ["profiles/{code}"] = "STANDARD", ["by-analyzer/{analyzerId}"] = "none", ["by-service/{serviceCode}"] = "GLU", ["reports/{type}"] = "workload", ["channels/{channel}"] = "EMAIL", ["presentations/{code}"] = "overview", ["guide/apps/{appCode}"] = "iso-guide", ["presentations/{code}/{kind}"] = "video", ["preferences/{key}"] = "iso.pref", ["icdo/{axis}"] = "MORPH", ["cost-norms/{testCode}"] = "GLU", ["forms/{kind}"] = "referral", ["medlink/patients/{cardId}"] = "0a11ce00-0000-4000-8000-0000000000c9", ["recycle-bin/{entity}"] = "units", ["bots/{channel}"] = "TELEGRAM", ["support-bots/{channel}"] = "telegram", ["tiles/{level:int}"] = "0", ["{level:int}/{tile}"] = "0_0.jpg", ["messengers/{channel}"] = "TELEGRAM", ["my-messengers/{channel}"] = "TELEGRAM", ["templates/{code}"] = "RESULT_READY", ["templates/{code}/{kind}"] = "EMAIL", ["deliveries/{kind}"] = "WEBHOOK", ["r4/{type}"] = "Specimen", ["connector-installers/{id}"] = "none" };
 
     private static readonly HashSet<string> SharedSystemDictionaries = new() { "biomaterials", "tube-types", "method-types", "analyzer-types", "organisms", "antibiotics" };
 
@@ -1001,6 +1009,14 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
             }
             if (!await db.EpiSignals.AnyAsync())
                 db.EpiSignals.Add(new LabEpiSignal { Phenotype = "CRE", OrganismCode = "KPNE", OrganismName = "Klebsiella pneumoniae", Ward = "Ізоляція, відділення", WindowStart = DateTime.UtcNow.AddDays(-5), WindowEnd = DateTime.UtcNow, IsolateCount = 3, MinIsolates = 3, WindowDays = 14, IsolateIds = "", DetectedAt = DateTime.UtcNow });
+            // Чергування й реєстраційні журнали (потоки R3/R4): зміна чергування і запис журналу з реєстрацією замовлення організації A
+            if (!await db.DutyShifts.AnyAsync()) db.DutyShifts.Add(new LabDutyShift { DepartmentId = isoDivision.Id, EmployeeId = DemoDataSeeder.Doctor, StartsAt = DateTime.UtcNow.AddHours(-1), EndsAt = DateTime.UtcNow.AddHours(11), Note = "Ізоляція, чергування" });
+            if (!await db.RegEntries.AnyAsync())
+            {
+                var regJournal = new LabRegJournal { Code = "ISO-REGJ", Name = "Ізоляція, журнал реєстрації", Kind = RegJournalKinds.Referrals };
+                db.RegJournals.Add(regJournal);
+                db.RegEntries.Add(new LabRegEntry { JournalId = regJournal.Id, SequenceValue = 1, PeriodKey = "2036", RegNumber = "2036-ISO001", SourceKind = RegEntrySources.Order, SourceRef = orderTest.OrderId, OrderId = orderTest.OrderId, OrderNumber = orderTest.Order!.OrderNumber, PatientName = "Ізоляція, пацієнт журналу", TestsText = "Ізоляція, перелік досліджень" });
+            }
             await db.SaveChangesAsync();
         });
     }
