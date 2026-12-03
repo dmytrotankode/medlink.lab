@@ -115,7 +115,7 @@
             <span><q-icon name="wifi" color="teal-6" class="q-mr-xs" />{{ $tr('Шлюз аналізаторів') }}</span>
             <q-btn data-guide-id="dashboard-conn" flat dense size="sm" color="primary" :label="$tr('Коннектори')" :to="{ name: 'lab-analyzers' }" />
           </div>
-          <q-list v-if="connectors.length || analyzers.length" dense separator>
+          <q-list v-if="connectors.length || gatewayAnalyzers.length" dense separator>
             <q-item v-for="c in connectors" :key="'c' + c.id">
               <q-item-section avatar><q-icon :name="c.status === 'ACTIVE' ? 'wifi' : 'wifi_off'" :color="c.status === 'ACTIVE' ? 'positive' : 'negative'" /></q-item-section>
               <q-item-section>
@@ -124,7 +124,7 @@
               </q-item-section>
               <q-item-section side><status-chip :value="c.status" type="connector" dense /></q-item-section>
             </q-item>
-            <q-item v-for="a in analyzers" :key="'a' + a.id">
+            <q-item v-for="a in gatewayAnalyzers" :key="'a' + a.id">
               <q-item-section avatar><q-icon name="memory" :color="a.isOnline ? 'positive' : 'grey-5'" /></q-item-section>
               <q-item-section>
                 <q-item-label>{{ a.name }}<q-tooltip>{{ a.code }}</q-tooltip></q-item-label>
@@ -234,6 +234,8 @@ export default {
   },
   computed: {
     ...mapState('laboratory', ['summary', 'connectors', 'analyzers', 'activeLockouts']),
+    // у блоці коннекторів — лише прилади, підключені до шлюзу (без «офлайн» для приладів із неналаштованим підключенням)
+    gatewayAnalyzers () { return this.analyzers.filter(a => a.connectorId); },
     lockouts () { return this.activeLockouts; },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     /** analytics/tat вимагає ReportsRead — без права віджет TAT не показується і запит не виконується */

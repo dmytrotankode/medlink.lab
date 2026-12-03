@@ -12,7 +12,7 @@
 
     <div v-show="tab === 'cards'" class="row q-col-gutter-md">
       <div class="col-12 col-md-5">
-        <q-banner v-if="!configured" dense class="bg-orange-1 text-grey-9 q-mb-sm">{{ $tr('Поштову скриньку не підключено') }}</q-banner>
+        <q-banner v-if="!configured && !cards.length" dense class="bg-orange-1 text-grey-9 q-mb-sm">{{ $tr('Поштову скриньку не підключено') }}</q-banner>
         <div class="row q-gutter-sm q-mb-sm">
           <q-select data-guide-id="mail-status-filter" v-model="status" dense outlined clearable emit-value map-options :options="statusOptions" :label="$tr('Статус')" style="min-width: 160px" @input="load" />
           <q-input v-model="search" dense outlined clearable :label="$tr('Пошук')" @keyup.enter="load" />
