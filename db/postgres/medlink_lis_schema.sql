@@ -3254,6 +3254,7 @@ CREATE INDEX IF NOT EXISTS ix_lab_order_tenant_id_order_datetime ON lab_order (t
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_order_tenant_id_order_number ON lab_order (tenant_id, order_number);
 CREATE INDEX IF NOT EXISTS ix_lab_order_tenant_id_referral_type ON lab_order (tenant_id, referral_type);
 CREATE INDEX IF NOT EXISTS ix_lab_order_tenant_id_status ON lab_order (tenant_id, status);
+CREATE INDEX IF NOT EXISTS ix_lab_order_tenant_id_patient_id_order_datetime ON lab_order (tenant_id, patient_id, order_datetime);
 
 -- [ЛІС] lab_order_attachment (LabOrderAttachment)
 CREATE TABLE IF NOT EXISTS lab_order_attachment (

@@ -5,7 +5,8 @@ namespace MedLink.LIS.Api.Data;
 public static class MigrationHelpers
 {
     public const string PolicyName = "tenant_isolation";
-    public const string TenantCondition = "lis_tenant_guard() AND tenant_id = lis_current_tenant()";
+    // (SELECT …) — обчислюється планувальником один раз на запит (InitPlan), а не plpgsql-викликом на кожен рядок і дає змогу використати індекс за tenant_id
+    public const string TenantCondition = "(SELECT lis_tenant_guard()) AND tenant_id = (SELECT lis_current_tenant())";
 
     public static void CreateTenantFunctions(MigrationBuilder migrationBuilder)
     {
@@ -85,7 +86,7 @@ public static class MigrationHelpers
         migrationBuilder.Sql($"ALTER TABLE {table} FORCE ROW LEVEL SECURITY;");
         migrationBuilder.Sql($"""
             CREATE POLICY {PolicyName} ON {table}
-            USING (lis_tenant_guard() AND (tenant_id = lis_current_tenant() OR ({lookupCondition})))
+            USING ((SELECT lis_tenant_guard()) AND (tenant_id = (SELECT lis_current_tenant()) OR ({lookupCondition})))
             WITH CHECK ({TenantCondition});
             """);
     }
@@ -96,8 +97,8 @@ public static class MigrationHelpers
         migrationBuilder.Sql("ALTER TABLE tn_tenant FORCE ROW LEVEL SECURITY;");
         migrationBuilder.Sql($"""
             CREATE POLICY {PolicyName} ON tn_tenant
-            USING (lis_tenant_guard() AND (id = lis_current_tenant() OR ({lookupCondition})))
-            WITH CHECK (lis_tenant_guard() AND id = lis_current_tenant());
+            USING ((SELECT lis_tenant_guard()) AND (id = (SELECT lis_current_tenant()) OR ({lookupCondition})))
+            WITH CHECK ((SELECT lis_tenant_guard()) AND id = (SELECT lis_current_tenant()));
             """);
     }
 

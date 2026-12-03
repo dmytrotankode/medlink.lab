@@ -186,7 +186,7 @@ public sealed class PartnerPortalService
     public async Task<object> OrderAsync(LabPartnerAccess a, string id)
     {
         var order = await OrdersOf(a).AsNoTracking().Select(o => o.Id).FirstOrDefaultAsync(o => o == id) ?? throw NotFoundException.For("Замовлення", id);
-        var full = await _orders.FullQuery().AsNoTracking().FirstAsync(o => o.Id == order);
+        var full = await _orders.LoadAsync(order);
         // FR-REF-005: дані замовлення клініці-направнику — лише за згодою пацієнта (якщо клініка вимагає згоду)
         await OrderConsentService.EnsureAsync(_db, full.Id, full.OrderNumber, ConsentRecipients.Clinic);
         // FR-GAP-004.4: конфіденційні значення в порталі клініки — лише якщо договір клієнта дозволяє (lab_payer.allow_confidential_portal); анонімні — ніколи

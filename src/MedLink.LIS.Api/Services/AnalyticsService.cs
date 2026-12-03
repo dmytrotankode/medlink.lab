@@ -32,6 +32,9 @@ public sealed class AnalyticsService
     /// <summary>SLA CITO-замовлення (FR-REG-004): 45 хв від замовлення до видачі.</summary>
     public const int CitoSlaMinutes = 45;
 
+    /// <summary>Скільки замовлень із найбільшим перевищенням SLA повертає аналітика TAT (повна кількість порушень — у slaViolations).</summary>
+    public const int MaxSlaViolationRows = 200;
+
     private sealed record OrderTat(string OrderId, string OrderNumber, bool Cito, string? ProfileId, string? ProfileName, int SlaHours, TatBreakdown Tat)
     {
         /// <summary>Норма часу, хв: CITO — 45 хв, інакше строк профілю (turnaround_hours).</summary>
@@ -44,19 +47,22 @@ public sealed class AnalyticsService
         var orderQ = _db.Orders.AsNoTracking()
             .Where(o => o.OrderDatetime >= from && o.OrderDatetime <= to && o.Status != OrderStatuses.Cancelled && (cito == null || o.IsUrgentCito == cito));
         if (profileId != null) orderQ = orderQ.Where(o => o.Tests.Any(t => t.Profile != null && (t.Profile.Id == profileId || t.Profile.Code == profileId)));
-        var ids = orderQ.Select(o => o.Id);
         var orders = await orderQ.Select(o => new { o.Id, o.OrderNumber, o.IsUrgentCito, o.OrderDatetime, o.ReleasedAt }).ToListAsync();
-        var testAgg = (await _db.OrderTests.AsNoTracking().Where(t => ids.Contains(t.OrderId))
-                .Select(t => new { t.OrderId, t.AnalysisStartedAt, EnteredAt = t.Result != null ? (DateTime?)t.Result.EnteredAt : null, VerifiedAt = t.Result != null ? t.Result.VerifiedAt : null })
-                .GroupBy(t => t.OrderId)
-                .Select(g => new { OrderId = g.Key, ResultedAt = g.Max(x => x.EnteredAt), VerifiedAt = g.Max(x => x.VerifiedAt), StartedAt = g.Min(x => x.AnalysisStartedAt) })
-                .ToListAsync()).ToDictionary(x => x.OrderId);
+        // ідентифікатори — списком-параметром (= ANY): підзапит IN (SELECT …) на PostgreSQL повторював вибірку замовлень у кожному агрегаті
+        var ids = orders.Select(o => o.Id).ToList();
+        // тести з результатами — один прохід за парою (замовлення, профіль): з нього рахуються і час за етапами, і профіль замовлення
+        var testPairs = await (from t in _db.OrderTests.AsNoTracking()
+                               where ids.Contains(t.OrderId)
+                               join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId into rj
+                               from r in rj.DefaultIfEmpty()
+                               group new { t.AnalysisStartedAt, EnteredAt = r != null ? (DateTime?)r.EnteredAt : null, VerifiedAt = r != null ? r.VerifiedAt : null } by new { t.OrderId, t.ProfileId } into g
+                               select new { g.Key.OrderId, g.Key.ProfileId, ResultedAt = g.Max(x => x.EnteredAt), VerifiedAt = g.Max(x => x.VerifiedAt), StartedAt = g.Min(x => x.AnalysisStartedAt) }).ToListAsync();
+        var testAgg = testPairs.GroupBy(x => x.OrderId)
+            .ToDictionary(g => g.Key, g => new { ResultedAt = g.Max(x => x.ResultedAt), VerifiedAt = g.Max(x => x.VerifiedAt), StartedAt = g.Min(x => x.StartedAt) });
         var sampleAgg = (await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId))
                 .GroupBy(s => s.OrderId).Select(g => new { OrderId = g.Key, CollectedAt = g.Min(s => s.CollectedAt), ReceivedAt = g.Min(s => s.ReceivedAt) })
                 .ToListAsync()).ToDictionary(x => x.OrderId);
-        var orderProfiles = (await _db.OrderTests.AsNoTracking().Where(t => ids.Contains(t.OrderId) && t.ProfileId != null)
-                .Select(t => new { t.OrderId, ProfileId = t.ProfileId! }).Distinct().ToListAsync())
-            .ToLookup(x => x.OrderId, x => x.ProfileId);
+        var orderProfiles = testPairs.Where(x => x.ProfileId != null).ToLookup(x => x.OrderId, x => x.ProfileId!);
         var profiles = await _db.Profiles.AsNoTracking().Select(p => new { p.Id, p.Name, p.TurnaroundHours }).ToDictionaryAsync(p => p.Id);
         var list = new List<OrderTat>(orders.Count);
         foreach (var o in orders)
@@ -95,7 +101,9 @@ public sealed class AnalyticsService
             var vals = g.Where(d => d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
             return new { profileId = g.Key.ProfileId, profileName = g.Key.ProfileName, slaHours = g.Key.SlaHours, slaMinutes = g.Key.SlaMinutes, n = g.Count(), completed = vals.Count, medianMin = Round(TatCalculator.Median(vals)), p90Min = Round(TatCalculator.P90(vals)), slaViolations = vals.Count(v => v > g.Key.SlaMinutes) };
         }).OrderBy(x => x.profileName).ToList();
-        var violations = data.Where(d => d.Tat.TotalMinutes.HasValue && d.Tat.TotalMinutes > d.SlaMinutes)
+        var allViolations = data.Where(d => d.Tat.TotalMinutes.HasValue && d.Tat.TotalMinutes > d.SlaMinutes).ToList();
+        // у відповідь — найбільші перевищення (повний перелік — тисячі рядків); кількість порушень — повна
+        var violations = allViolations.OrderByDescending(d => d.Tat.TotalMinutes!.Value - d.SlaMinutes).Take(MaxSlaViolationRows)
             .Select(d => new { d.OrderId, d.OrderNumber, d.Cito, d.ProfileName, slaHours = d.SlaHours, slaMinutes = d.SlaMinutes, totalMin = d.Tat.TotalMinutes, overMin = Math.Round(d.Tat.TotalMinutes!.Value - d.SlaMinutes) }).ToList();
         var citoVals = data.Where(d => d.Cito && d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
         var routineVals = data.Where(d => !d.Cito && d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();
@@ -125,7 +133,7 @@ public sealed class AnalyticsService
             analytics = new { stage = "started→resulted", n = analyticsVals.Count, medianMin = Round(TatCalculator.Median(analyticsVals)), p90Min = Round(TatCalculator.P90(analyticsVals)) },
             cito = new { n = citoVals.Count, medianMin = Round(TatCalculator.Median(citoVals)), p90Min = Round(TatCalculator.P90(citoVals)) },
             routine = new { n = routineVals.Count, medianMin = Round(TatCalculator.Median(routineVals)), p90Min = Round(TatCalculator.P90(routineVals)) },
-            stages, byProfile, slaViolations = violations.Count, slaViolationOrders = violations,
+            stages, byProfile, slaViolations = allViolations.Count, slaViolationOrders = violations,
             tiles, norms,
             waterfall = TatCalculator.StageNames.Select(name =>
             {
@@ -269,9 +277,54 @@ public sealed class AnalyticsService
         };
     }
 
+    /// <summary>Групи обсягів, що рахуються в SQL (ключ групи — стовпець замовлення, тесту чи результату); «employee» потребує зіставлення з довідником співробітників — окремо.</summary>
+    private static readonly HashSet<string> SqlVolumeGroups = new() { "analyzer", "day", "test", "department", "profile" };
+
+    private async Task<object> VolumeSqlAsync(DateTime f, DateTime t, string groupBy)
+    {
+        var kind = SqlVolumeGroups.Contains(groupBy) ? groupBy : "profile";
+        var period = _db.OrderTests.AsNoTracking().Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled);
+        // ключ групи — окремий рядок (день — дата замовлення): група й лічильники рахуються на боці БД, у пам'ять потрапляють лише згруповані рядки
+        var src = kind switch
+        {
+            "analyzer" => period.Select(x => new { Key = x.Result != null && x.Result.Analyzer != null ? x.Result.Analyzer.Name : "Ручне введення", Day = default(DateTime), x.OrderId, x.Status, HasResult = x.Result != null, Auto = x.Result != null && x.Result.IsAutoVerified, Flag = x.Result != null ? x.Result.Flag : null, Cito = x.Order!.IsUrgentCito }),
+            "day" => period.Select(x => new { Key = "", Day = x.Order!.OrderDatetime.Date, x.OrderId, x.Status, HasResult = x.Result != null, Auto = x.Result != null && x.Result.IsAutoVerified, Flag = x.Result != null ? x.Result.Flag : null, Cito = x.Order.IsUrgentCito }),
+            "test" => period.Select(x => new { Key = x.TestCode, Day = default(DateTime), x.OrderId, x.Status, HasResult = x.Result != null, Auto = x.Result != null && x.Result.IsAutoVerified, Flag = x.Result != null ? x.Result.Flag : null, Cito = x.Order!.IsUrgentCito }),
+            "department" => period.Select(x => new { Key = x.Order!.DepartmentId ?? "—", Day = default(DateTime), x.OrderId, x.Status, HasResult = x.Result != null, Auto = x.Result != null && x.Result.IsAutoVerified, Flag = x.Result != null ? x.Result.Flag : null, Cito = x.Order.IsUrgentCito }),
+            _ => period.Select(x => new { Key = x.Profile != null ? x.Profile.Name : "Окремі тести", Day = default(DateTime), x.OrderId, x.Status, HasResult = x.Result != null, Auto = x.Result != null && x.Result.IsAutoVerified, Flag = x.Result != null ? x.Result.Flag : null, Cito = x.Order!.IsUrgentCito })
+        };
+        var cells = await src.GroupBy(x => new { x.Key, x.Day, x.Status, x.HasResult, x.Auto, x.Flag, x.Cito })
+            .Select(g => new { g.Key.Key, g.Key.Day, g.Key.Status, g.Key.HasResult, g.Key.Auto, g.Key.Flag, g.Key.Cito, N = g.Count() }).ToListAsync();
+        var orderCounts = (await src.GroupBy(x => new { x.Key, x.Day }).Select(g => new { g.Key.Key, g.Key.Day, N = g.Select(x => x.OrderId).Distinct().Count() }).ToListAsync())
+            .ToDictionary(x => (x.Key, x.Day), x => x.N);
+        var totalOrders = await period.Select(x => x.OrderId).Distinct().CountAsync();
+        var canReadResults = DtoMapper.CanReadResults(_policy);
+        var rows = cells.GroupBy(c => (c.Key, c.Day)).Select(g =>
+        {
+            var row = new Dictionary<string, object>
+            {
+                ["key"] = kind == "day" ? g.Key.Day.ToString("yyyy-MM-dd") : g.Key.Key, ["tests"] = g.Sum(x => x.N), ["orders"] = orderCounts.GetValueOrDefault(g.Key), ["resulted"] = g.Where(x => x.HasResult).Sum(x => x.N),
+                ["verified"] = g.Where(x => OrderTestStatuses.VerifiedAny.Contains(x.Status)).Sum(x => x.N), ["autoVerified"] = g.Where(x => x.Auto).Sum(x => x.N)
+            };
+            if (canReadResults)
+            {
+                row["critical"] = g.Where(x => x.HasResult && ResultFlags.IsCritical(x.Flag!)).Sum(x => x.N);
+                row["abnormal"] = g.Where(x => x.HasResult && ResultFlags.IsAbnormal(x.Flag!)).Sum(x => x.N);
+            }
+            row["cito"] = g.Where(x => x.Cito).Sum(x => x.N);
+            row["revenue"] = 0m;
+            return row;
+        }).ToList();
+        // дні — за календарем, решта груп — за спаданням кількості тестів
+        rows = kind == "day" ? rows.OrderBy(r => (string)r["key"], StringComparer.Ordinal).ToList() : rows.OrderByDescending(r => (int)r["tests"]).ToList();
+        var revenue = await _db.Orders.AsNoTracking().Where(o => o.OrderDatetime >= f && o.OrderDatetime <= t && o.Status != OrderStatuses.Cancelled).SumAsync(o => o.TotalPrice);
+        return new { from = f, to = t, groupBy, totalTests = cells.Sum(c => c.N), totalOrders, totalRevenue = revenue, rows };
+    }
+
     public async Task<object> VolumeAsync(DateTime? from, DateTime? to, string groupBy)
     {
         var f = from ?? DateTime.UtcNow.AddDays(-30); var t = to ?? DateTime.UtcNow;
+        if (SqlVolumeGroups.Contains(groupBy.ToLowerInvariant()) || !string.Equals(groupBy, "employee", StringComparison.OrdinalIgnoreCase)) return await VolumeSqlAsync(f, t, groupBy.ToLowerInvariant());
         var tests = await VolumeRows(f, t).ToListAsync();
         var employees = await _db.Employees.AsNoTracking().Select(e => new { e.Id, e.Caption }).ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
         IEnumerable<IGrouping<string, VolumeRow>> groups = groupBy.ToLowerInvariant() switch

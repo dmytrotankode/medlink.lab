@@ -366,6 +366,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabOrder>().HasIndex(o => o.OrderNumber).IsUnique();
         mb.Entity<LabOrder>().HasIndex(o => o.Status);
         mb.Entity<LabOrder>().HasIndex(o => o.PatientId);
+        // список замовлень пацієнта (кабінет, картка) — за датою без окремого сортування
+        mb.Entity<LabOrder>().HasIndex(o => new { o.TenantId, o.PatientId, o.OrderDatetime });
         mb.Entity<LabOrder>().HasIndex(o => o.OrderDatetime);
         mb.Entity<LabOrder>().HasIndex(o => o.VerifyToken);
         mb.Entity<LabOrderSample>().HasIndex(s => s.Barcode).IsUnique();
