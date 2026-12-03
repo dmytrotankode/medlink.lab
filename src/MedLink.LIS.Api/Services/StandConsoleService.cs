@@ -72,6 +72,14 @@ public sealed class StandConsoleService
         return new { counts };
     }
 
+    public async Task<object> PrepareAsync()
+    {
+        var report = await _hokl.PrepareAsync();
+        _audit.Log("STAND_PREPARE", "lab_order", _db.CurrentTenantId, null, report, "Пульт показу: підготовка стенду до запису");
+        await _db.SaveChangesAsync();
+        return report;
+    }
+
     private async Task<OrdPatient> RandomPatientAsync()
     {
         var temp = await MassCasualtyService.TemporaryPatientIdsAsync(_db);

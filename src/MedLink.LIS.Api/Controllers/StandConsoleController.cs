@@ -32,6 +32,10 @@ public sealed class StandConsoleController : LisControllerBase, IActionFilter
     [OperationRight(nameof(ApplicationOperations.StandConsoleManage))]
     public async Task<IActionResult> Reset() => Ok(await _svc.ResetAsync());
 
+    [HttpPost("stand-console/prepare")]
+    [OperationRight(nameof(ApplicationOperations.StandConsoleManage))]
+    public async Task<IActionResult> Prepare() => Ok(await _svc.PrepareAsync());
+
     [HttpPost("stand-console/events/mis-referral")]
     [OperationRight(nameof(ApplicationOperations.StandConsoleManage))]
     public async Task<IActionResult> MisReferral([FromBody] StandEventRequest? req) => Ok(await _svc.MisReferralAsync(req ?? new StandEventRequest()));

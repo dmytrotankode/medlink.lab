@@ -2077,6 +2077,8 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 **Пульт показу** (право `StandConsoleManage` — лише адміністратор; вмикається `Lab:StandConsole:Enabled=true`, інакше `GET status` → `{enabled:false}`, решта — 404): `GET /stand-console/status`, `POST /stand-console/reset` (лише для тенанта ХОКЛ: видаляє замовлення, пацієнтів і всі залежні записи тенанта за зовнішніми ключами PostgreSQL і будує історію заново), `POST /stand-console/events/mis-referral` (`{template?}`; якщо задано `Lab:StandConsole:SandboxUrl` — виклик пісочниці `POST {url}/mis/referrals/send?template=N`, інакше `MisReferralService`), `POST /stand-console/events/analyzer-result`, `POST /stand-console/events/critical` (CITO-замовлення, забір і прийом, пакет результатів через `ConnectorService.AcceptResultsAsync` від коннектора ургентної лабораторії), `POST /stand-console/events/mass-casualty` (`{count}`).
 
+**Підготовка стенду до запису** (`POST /stand-console/prepare`, право `StandConsoleManage`; лише ХОКЛ; повторювана, історію не скидає): видаляє тимчасові картки масового надходження й усе, що на них посилається (рекурсивно за зовнішніми ключами PostgreSQL), закриває незавершені замовлення старші за 12 год (CITO — після строку 45 хв), створює 6–9 свіжих відкритих CITO й поточні замовлення, наповнює електронну чергу й журнал відділення за сьогодні. Відповідь: `{massCardsRemoved, ordersRemoved, closed, generatedOrders, openCito, openOrders, queueTicketsToday}`.
+
 ## 19. Аналітика лабораторії: показники, антибіотикограма, епідмоніторинг, економіка тесту
 
 | Метод | Шлях | Право | Призначення |

@@ -149,6 +149,9 @@ public sealed class HoklDemoSeeder
             await _services.GetRequiredService<RegJournalsDemoSeeder>().SeedAsync();
             return await _db.RegJournals.CountAsync();
         });
+        await Step(HoklLiveRepair.Marker, "Закриття застарілих замовлень і CITO", async () => (await _services.GetRequiredService<HoklLiveRepair>().RepairHistoryAsync()).Closed);
+        await Step("", "Свіжі CITO і поточні замовлення", async () => (await _services.GetRequiredService<HoklLiveRepair>().PrepareLiveAsync()).GeneratedOrders);
+        await Step("", "Екрани роликів", async () => { await _services.GetRequiredService<HoklScreensSeeder>().RunAsync(); return 0; });
     }
 
     /// <summary>Агрегати сирої історії — з оперативних даних; старші періоди до KpiYears років — модель із сезонністю (HoklKpiHistory).</summary>
@@ -403,6 +406,29 @@ public sealed class HoklDemoSeeder
         ["charges"] = await _db.OrderCharges.CountAsync()
     };
 
+
+    /// <summary>
+    /// Підготовка стенду до запису (безпечна, без скидання історії): прибирає тимчасові картки масового надходження й усе, що на них посилається,
+    /// закриває застарілі замовлення, створює свіжі CITO та поточні замовлення, наповнює електронну чергу і журнал відділення за сьогодні.
+    /// </summary>
+    public async Task<object> PrepareAsync()
+    {
+        if (!IsHoklTenant) throw new ConflictException("Підготовка доступна лише для демо-організації ХОКЛ") { Code = "NOT_DEMO_TENANT" };
+        await ActAsAdminAsync();
+        var temp = await MassCasualtyService.TemporaryPatientIdsAsync(_db);
+        var removed = await TenantPurge.DeleteRowsAsync(_db, "ord_patient", temp);
+        _db.ChangeTracker.Clear();
+        await ActAsAdminAsync();
+        var queueDay = ElectronicQueueService.Day(DateTime.UtcNow, LabClock.Zone(null));
+        var live = await _services.GetRequiredService<HoklLiveRepair>().PrepareLiveAsync();
+        await ActAsAdminAsync();
+        await _services.GetRequiredService<HoklScreensSeeder>().PrepareDayAsync();
+        return new
+        {
+            massCardsRemoved = temp.Count, ordersRemoved = removed.GetValueOrDefault("lab_order"), live.Closed, live.GeneratedOrders, live.OpenCito, live.OpenOrders,
+            queueTicketsToday = await _db.QueueTickets.CountAsync(t => t.QueueDay == queueDay)
+        };
+    }
     /// <summary>Повертає дані ХОКЛ до вихідного стану: видаляє замовлення, пацієнтів і залежні записи тенанта, будує історію заново.</summary>
     public async Task<Dictionary<string, int>> ResetAsync()
     {
@@ -412,12 +438,14 @@ public sealed class HoklDemoSeeder
         // запит уже може йти в транзакції тенанта (RLS) — тоді точка збереження замість власної транзакції
         await using (var tx = await _db.BeginNestedAsync())
         {
-            await TenantPurge.DeleteDependentsAsync(_db, new[] { "lab_order", "ord_patient" }, new[] { "lab_panic_call", "lab_patient_merge", "lab_invoice", "lab_report_handover_act" });
+            await TenantPurge.DeleteDependentsAsync(_db, new[] { "lab_order", "ord_patient" }, new[] { "lab_panic_call", "lab_patient_merge", "lab_invoice", "lab_report_handover_act", "lab_courier_checkpoint", "lab_sample_logistics", "lab_work_rack", "lab_plate_run", "lab_send_out", "lab_preauth" });
             await _db.SeedMarkers.Where(m => m.Code == marker).ExecuteDeleteAsync();
             var pathMarker = SeedService.MarkerCode(HoklPathologySeeder.Marker);
             await _db.SeedMarkers.Where(m => m.Code == pathMarker).ExecuteDeleteAsync();
             var docMarker = SeedService.MarkerCode(HoklDocumentsSeeder.Marker);
             await _db.SeedMarkers.Where(m => m.Code == docMarker).ExecuteDeleteAsync();
+            await _db.SeedMarkers.Where(m => m.Code == SeedService.MarkerCode(HoklLiveRepair.Marker)).ExecuteDeleteAsync();
+            await HoklScreensSeeder.ClearMarkersAsync(_db);
             await tx.CommitAsync();
         }
         _db.ChangeTracker.Clear();

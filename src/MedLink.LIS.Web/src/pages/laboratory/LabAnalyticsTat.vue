@@ -21,7 +21,7 @@
       <div class="col-6 col-md-3"><div data-testid="tatMedian" class="kpi-tile kpi-tile--accent"><div class="kpi-tile__label">{{ $tr('Медіана TAT') }}</div><div class="kpi-tile__value">{{ tat.medianMin | minutes }}</div><div class="kpi-tile__hint">{{ $tr('замовлення → видача') }}</div></div></div>
       <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--warning' : 'kpi-tile--positive'"><div data-guide-id="tat-k-p90" class="kpi-tile__label">P90</div><div class="kpi-tile__value">{{ tat.p90Min | minutes }}</div><div class="kpi-tile__hint">{{ $tr('90-й перцентиль') }}</div></div></div>
       <div class="col-6 col-md-3"><div class="kpi-tile" :class="Number(tat.slaViolations) ? 'kpi-tile--negative' : 'kpi-tile--positive'"><div data-guide-id="tat-k-sla" class="kpi-tile__label">{{ $tr('Порушень SLA') }}</div><div class="kpi-tile__value">{{ tat.slaViolations || 0 }}</div><div class="kpi-tile__hint">{{ $tr('понад строк виконання послуги') }}</div></div></div>
-      <div class="col-6 col-md-3"><div class="kpi-tile"><div data-guide-id="tat-k-orders" class="kpi-tile__label">{{ $tr('Замовлень') }}</div><div class="kpi-tile__value">{{ tat.ordersCount || tat.count || totalVolume }}</div><div class="kpi-tile__hint">{{ $tr('за період') }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile"><div data-guide-id="tat-k-orders" class="kpi-tile__label">{{ $tr('Замовлень') }}</div><div class="kpi-tile__value">{{ tat.ordersCount || tat.count || tat.orders || totalVolume }}</div><div class="kpi-tile__hint">{{ $tr('за період') }}</div></div></div>
     </div>
 
     <div v-if="tat && tat.tiles" class="row q-col-gutter-sm q-mb-md" data-guide-id="tat-tiles" data-testid="tatTiles">
@@ -120,7 +120,7 @@ export default {
       vw: 600, vh: 220,
       profileColumns: [
         { name: 'name', label: _tr('Профіль'), field: r => r.profileName || r.name || r.profileCode, align: 'left', sortable: true },
-        { name: 'count', label: _tr('К-сть'), field: r => r.count || r.ordersCount || 0, align: 'right', sortable: true },
+        { name: 'count', label: _tr('К-сть'), field: r => r.count || r.ordersCount || r.n || 0, align: 'right', sortable: true },
         { name: 'medianMin', label: _tr('Медіана'), field: 'medianMin', align: 'right', sortable: true },
         { name: 'p90Min', label: 'P90', field: 'p90Min', align: 'right', sortable: true },
         { name: 'sla', label: 'SLA', field: 'slaViolations', align: 'right', sortable: true },
@@ -137,7 +137,8 @@ export default {
     maxProfileMin () { return Math.max(...this.byProfile.map(r => Number(r.medianMin) || 0), 0); },
     volumeRows () {
       const list = Array.isArray(this.volume) ? this.volume : (this.volume && (this.volume.items || this.volume.rows)) || [];
-      return list.map(v => ({ label: v.label || v.key || v.name || v.day || v.date || v.group || '—', count: Number(v.count || v.total || v.value) || 0 }));
+      const rows = list.map(v => ({ label: v.label || v.key || v.name || v.day || v.date || v.group || '—', count: Number(v.count || v.total || v.value || v.tests || v.orders) || 0 }));
+      return this.groupBy === 'day' ? rows.sort((a, b) => String(a.label).localeCompare(String(b.label))) : rows;
     },
     totalVolume () { return this.volumeRows.reduce((s, v) => s + v.count, 0); },
     maxVolume () { return Math.max(...this.volumeRows.map(v => v.count), 1); },
