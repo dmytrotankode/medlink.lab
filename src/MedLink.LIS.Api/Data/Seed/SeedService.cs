@@ -342,12 +342,15 @@ public sealed partial class SeedService
     private async Task SeedPerformersAsync()
     {
         var existing = (await _db.Performers.Select(p => p.Code).ToListAsync()).ToHashSet();
+        // Демо-дані можуть перейменувати засіяного виконавця (ХОКЛ: SYNEVO → DIALAB) — тоді код уже інший, а ідентифікатор той самий.
+        var existingIds = (await _db.Performers.Select(p => p.Id).ToListAsync()).ToHashSet();
         var tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Id);
         foreach (var el in ReadResource<List<JsonElement>>("performers.json"))
         {
             var p = JsonSerializer.Deserialize<LabPerformer>(el.GetRawText(), Json)!;
             if (!existing.Add(p.Code)) continue;
             p.Id = _demoTenant && Str(el, "id") is { } jsonId ? jsonId : SeedId("performer:" + p.Code);
+            if (existingIds.Contains(p.Id)) continue;
             p.Tests = new();
             foreach (var t in el.GetProperty("tests").EnumerateArray())
             {
