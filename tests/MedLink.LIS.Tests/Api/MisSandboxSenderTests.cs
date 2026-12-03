@@ -63,7 +63,7 @@ public class MisSandboxSenderTests
         var lis = new CapturingHandler(r => r.RequestUri!.AbsolutePath.EndsWith("/mis/referrals")
             ? Json(HttpStatusCode.Created, """{"orderId":"ord-1","orderNumber":"2612-000100","referralNumber":"НП-1"}""")
             : Json(HttpStatusCode.OK, "[]"));
-        var (sender, _) = Sender(lis, configToken: "config-token");
+        var (sender, store) = Sender(lis, configToken: "config-token");
         var req = new MisSendRequest
         {
             PatientId = "pat-1", ReferralNumber = "НП-261203-1234", Context = "INPATIENT", Department = "Приймальне відділення (ЕМД)", Priority = "CITO",
@@ -84,6 +84,9 @@ public class MisSandboxSenderTests
         Assert.Equal("CITO", body["priority"]!.GetValue<string>());
         Assert.Equal("pat-1", body["patientId"]!.GetValue<string>());
         Assert.Equal("DEMO-LAB-ABG", body["items"]![0]!["interventionCode"]!.GetValue<string>());
+        // токен користувача ЛІС лише передається далі: у стані пісочниці (файл стану, сторінка /sandbox) і в тілі запиту його немає
+        Assert.DoesNotContain("user-token", System.Text.Json.JsonSerializer.Serialize(store.State));
+        Assert.DoesNotContain("user-token", call.Body);
     }
 
     [Fact]
