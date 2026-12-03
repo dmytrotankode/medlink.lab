@@ -42,23 +42,44 @@ public sealed class OrderService
     }
 
     // ------------------------------------------------------------------ queries
-    public IQueryable<LabOrder> FullQuery() => _db.Orders
+    /// <summary>Шапка замовлення з навігаціями «один» (пацієнт, лікар, відділення, направлення, платник); колекції дозавантажує <see cref="LoadChildrenAsync"/>.</summary>
+    public IQueryable<LabOrder> HeaderQuery() => _db.Orders
         .Include(o => o.Patient).Include(o => o.Doctor).Include(o => o.Department)
-        .Include(o => o.Referral).ThenInclude(r => r!.Status).Include(o => o.PaperReferral).Include(o => o.Payer).Include(o => o.Charges)
-        .Include(o => o.Items).ThenInclude(i => i.Indicators)
-        .Include(o => o.Samples).ThenInclude(s => s.TubeType)
-        .Include(o => o.Samples).ThenInclude(s => s.BiomaterialType)
-        .Include(o => o.Tests).ThenInclude(t => t.Test).ThenInclude(d => d!.LabSection)
-        .Include(o => o.Tests).ThenInclude(t => t.Profile)
-        .Include(o => o.Tests).ThenInclude(t => t.Sample)
-        .Include(o => o.Tests).ThenInclude(t => t.AssignedAnalyzer)
-        .Include(o => o.Tests).ThenInclude(t => t.Performer)
-        .Include(o => o.Tests).ThenInclude(t => t.Result).ThenInclude(r => r!.Analyzer)
-        .AsSplitQuery();
+        .Include(o => o.Referral).ThenInclude(r => r!.Status).Include(o => o.PaperReferral).Include(o => o.Payer);
+
+    /// <summary>
+    /// Колекції повного графа (нарахування, позиції з показниками, пробірки, тести з довідниками й результатами) — окремими простими запитами за списком замовлень.
+    /// Один запит з ~15 Include і AsSplitQuery на PostgreSQL перевищував ліміти злиття з'єднань планувальника й сканував усі тести тенанта (≈6 с на замовлення).
+    /// Замовлення мають бути відстежуваними: зв'язки з'єднує виправлення навігацій EF.
+    /// </summary>
+    public async Task LoadChildrenAsync(IReadOnlyCollection<LabOrder> orders)
+    {
+        var ids = orders.Select(o => o.Id).Distinct().ToList();
+        if (ids.Count == 0) return;
+        await _db.OrderCharges.Where(c => ids.Contains(c.OrderId)).ToListAsync();
+        await _db.OrderItems.Where(i => ids.Contains(i.OrderId)).Include(i => i.Indicators).ToListAsync();
+        await _db.Samples.Where(s => ids.Contains(s.OrderId)).Include(s => s.TubeType).Include(s => s.BiomaterialType).ToListAsync();
+        await _db.OrderTests.Where(t => ids.Contains(t.OrderId))
+            .Include(t => t.Test).ThenInclude(d => d!.LabSection)
+            .Include(t => t.Profile).Include(t => t.AssignedAnalyzer).Include(t => t.Performer)
+            .Include(t => t.Result).ThenInclude(r => r!.Analyzer)
+            .ToListAsync();
+    }
 
     public async Task<LabOrder> LoadAsync(string id)
     {
-        return await FullQuery().FirstOrDefaultAsync(o => o.Id == id) ?? throw NotFoundException.For("Замовлення", id);
+        var order = await HeaderQuery().FirstOrDefaultAsync(o => o.Id == id) ?? throw NotFoundException.For("Замовлення", id);
+        await LoadChildrenAsync(new[] { order });
+        return order;
+    }
+
+    /// <summary>Замовлення лише з пробірками й тестами без довідників і результатів — для екранів, яким потрібні статуси (дозволені дії).</summary>
+    public async Task<LabOrder> LoadLightAsync(string id)
+    {
+        var order = await _db.Orders.FirstOrDefaultAsync(o => o.Id == id) ?? throw NotFoundException.For("Замовлення", id);
+        await _db.Samples.Where(s => s.OrderId == id).ToListAsync();
+        await _db.OrderTests.Where(t => t.OrderId == id).ToListAsync();
+        return order;
     }
 
     public async Task<OrderDto> GetAsync(string id)
@@ -140,7 +161,7 @@ public sealed class OrderService
 
     public async Task<object> TransitionsAsync(string id)
     {
-        var order = await LoadAsync(id);
+        var order = await LoadLightAsync(id);
         return new
         {
             orderId = order.Id, status = order.Status, roles = _current.LabRoles,

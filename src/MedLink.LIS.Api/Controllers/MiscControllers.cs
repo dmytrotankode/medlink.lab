@@ -237,7 +237,7 @@ public sealed class PortalController : LisControllerBase
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
         await _patients.LoadAsync(patientId);
         var wanted = (status ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.ToUpperInvariant()).ToHashSet();
-        var q = _orders.FullQuery().AsNoTracking().Where(o => o.PatientId == patientId && !o.IsAnonymous);
+        var q = _orders.HeaderQuery().Where(o => o.PatientId == patientId && !o.IsAnonymous);
         if (!wanted.Contains(PatientPortalStages.Cancelled)) q = q.Where(o => o.Status != OrderStatuses.Cancelled);
         if (from != null) q = q.Where(o => o.OrderDatetime >= from.Value);
         if (to != null) q = q.Where(o => o.OrderDatetime <= to.Value);
@@ -249,6 +249,7 @@ public sealed class PortalController : LisControllerBase
         if (dbPaged && cursorAt != null) q = q.Where(o => o.OrderDatetime <= cursorAt.Value);
         var ordered = q.OrderByDescending(o => o.OrderDatetime).ThenByDescending(o => o.Id);
         var orders = dbPaged && cursor == null && take < int.MaxValue ? await ordered.Take(take + 1).ToListAsync() : await ordered.ToListAsync();
+        await _orders.LoadChildrenAsync(orders);
         var extras = await PatientPortalProjection.LoadExtrasAsync(_db, orders);
         var rows = orders.Select(o => (Order: o, X: extras[o.Id], Changed: PatientPortalProjection.StatusChangedAt(o, extras[o.Id]))).ToList();
         if (wanted.Count > 0) rows = rows.Where(r => wanted.Contains(PatientPortalProjection.Stage(r.Order)) || wanted.Contains(ProgressiveReleaseService.PortalStatus(r.Order)) || wanted.Contains(r.Order.Status)).ToList();
@@ -300,7 +301,8 @@ public sealed class PortalController : LisControllerBase
     {
         var requestedPid = patientId;
         patientId = await PatientMergeService.ResolveAsync(_db, patientId);
-        var order = await _orders.FullQuery().AsNoTracking().FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId && !o.IsAnonymous) ?? throw NotFoundException.For("Замовлення пацієнта", id);
+        var order = await _orders.HeaderQuery().FirstOrDefaultAsync(o => o.Id == id && o.PatientId == patientId && !o.IsAnonymous) ?? throw NotFoundException.For("Замовлення пацієнта", id);
+        await _orders.LoadChildrenAsync(new[] { order });
         var extras = await PatientPortalProjection.LoadExtrasAsync(_db, new[] { order });
         return Ok(PatientPortalProjection.Project(order, includeTests: true, await ReadyDatePlanner.LoadContextAsync(_db), extras[order.Id], ReportUrl(requestedPid, order.Id)));
     }

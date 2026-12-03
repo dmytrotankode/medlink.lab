@@ -14482,6 +14482,9 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasIndex("TenantId", "Status")
                         .HasDatabaseName("ix_lab_order_tenant_id_status");
 
+                    b.HasIndex("TenantId", "PatientId", "OrderDatetime")
+                        .HasDatabaseName("ix_lab_order_tenant_id_patient_id_order_datetime");
+
                     b.ToTable("lab_order");
                 });
 

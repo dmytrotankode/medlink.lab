@@ -2151,3 +2151,10 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 | GET | `/registration-journals/{id}/print?date&shiftFromHour&shiftToHour` | — | аркуш за день або зміну для вклеювання (зміна через північ: `shiftFromHour=20&shiftToHour=8`) |
 | GET | `/orders/{id}/registrations` | — | `[{id, journalId, journalName, regNumber, registeredAt}]` — реєстраційні номери замовлення |
 
+
+## 7. Продуктивність на обсязі ХОКЛ (потік F1, 03.12.2026; міграція `0052_f1_perf_indexes`)
+
+- `GET /analytics/tat`: поле `slaViolationOrders` містить не більше 200 замовлень із найбільшим перевищенням SLA (за спаданням `overMin`); `slaViolations` — повна кількість порушень; `orders` — кількість замовлень періоду (екран показує саме її).
+- `GET /analytics/volume`: для `groupBy=day|profile|analyzer|test|department` групування виконується в SQL; рядки `day` повертаються за календарем (за зростанням `key`), інші групи — за спаданням `tests`; кількість тестів групи — поле `tests`.
+- Політики RLS `tenant_isolation` викликають `lis_tenant_guard()` і `lis_current_tenant()` як `(SELECT …)` — один виклик на запит; нових таблиць і змін відповідей немає. Додано індекс `ix_lab_order_tenant_id_patient_id_order_datetime` (`lab_order`: `tenant_id, patient_id, order_datetime`).
+- `GET /orders/{id}`, `/orders/{id}/transitions`, `/portal/{patientId}/orders`, `/portal/{patientId}/orders/{id}`: формат відповіді без змін; граф замовлення читається окремими простими запитами за списком замовлень (шапка, нарахування, позиції, пробірки, тести з довідниками й результатами), `transitions` — лише статуси пробірок і тестів.
