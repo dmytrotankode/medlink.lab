@@ -4,6 +4,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed.Hokl;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Core.Clinical;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -47,11 +48,15 @@ public class HoklScreensTests
     [Fact]
     public async Task Panic_values_without_a_call_stay_a_small_number()
     {
-        var uncalled = await _f.InHoklAsync((_, db) => db.Results.AsNoTracking().CountAsync(r => r.EnteredAt < DateTime.UtcNow.AddHours(-72) && r.Flag != null
-            && (r.Flag == "CRITICAL_HIGH" || r.Flag == "CRITICAL_LOW") && !db.PanicCalls.Any(p => p.ResultId == r.Id)));
-        Assert.Equal(0, uncalled);
-        var all = await _f.InHoklAsync((_, db) => db.Results.AsNoTracking().CountAsync(r => (r.Flag == "CRITICAL_HIGH" || r.Flag == "CRITICAL_LOW") && !db.PanicCalls.Any(p => p.ResultId == r.Id)));
-        Assert.InRange(all, 0, 8);
+        // S1: прапорці критичних значень — CRIT_HIGH / CRIT_LOW (раніше тест перевіряв неіснуючі коди і проходив завжди);
+        // лічильник дашборда — критичні без дзвінка за вікно WorklistService.PanicWindowHours, після підготовки — не більше кількох свіжих
+        var admin = await _f.HoklAsync("admin");
+        await Json(await admin.PostAsync($"{Base}/stand-console/prepare", null));
+        var uncalled = await _f.InHoklAsync((_, db) => db.Results.AsNoTracking().CountAsync(r => (r.Flag == ResultFlags.CritHigh || r.Flag == ResultFlags.CritLow)
+            && r.OrderTest!.Status != OrderTestStatuses.Rejected && r.EnteredAt >= DateTime.UtcNow.AddHours(-WorklistService.PanicWindowHours) && !db.PanicCalls.Any(p => p.ResultId == r.Id)));
+        Assert.InRange(uncalled, 0, HoklLiveRepair.UncalledCriticalKept);
+        var summary = await Json(await admin.GetAsync($"{Base}/worklist/summary"));
+        Assert.InRange(summary["panic"]!.GetValue<int>(), 0, 10);
     }
 
     [Fact]

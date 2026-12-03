@@ -56,6 +56,25 @@ public static class AstmParseHelpers
         return score;
     }
 
+    /// <summary>
+    /// Номер проби Sysmex у полі специмена «^^стійка^позиція^номер^атрибут» (атрибут — одна літера: B, M, A…): компонент перед атрибутом.
+    /// Для контрольного матеріалу це номер лоту ВКЯ («XN1-24091»), який загальна оцінка кандидатів програє короткому номеру позиції («10»).
+    /// Порожній рядок — якщо поле не в цьому форматі.
+    /// </summary>
+    public static string SysmexSampleNumber(string? field)
+    {
+        if (string.IsNullOrWhiteSpace(field)) return "";
+        var t = field.Trim();
+        int rep = t.IndexOf('\\');
+        if (rep >= 0) t = t[..rep];
+        var parts = t.Split('^');
+        if (parts.Length < 3) return "";
+        var attr = parts[^1].Trim();
+        if (attr.Length != 1 || !char.IsLetter(attr[0])) return "";
+        var sample = CleanBarcode(parts[^2]);
+        return sample.Length >= 3 ? sample : "";
+    }
+
     /// <summary>Чистить штрихкод: пробіли, «!», лапки.</summary>
     public static string CleanBarcode(string? s) => (s ?? "").Trim().Trim('!', '"', '\'', ' ');
 
@@ -318,6 +337,13 @@ public class AstmSysmexParser : AstmGenericParser
 
     protected override string OrderBarcode(AstmRecord? o, AstmRecord? p, AstmMessage msg)
     {
+        // S1: номер проби — компонент перед атрибутом (O-3 або O-4), зокрема лот ВКЯ контрольного вимірювання
+        if (o != null)
+            foreach (var f in new[] { 3, 4 })
+            {
+                var sample = AstmParseHelpers.SysmexSampleNumber(o.Field(f));
+                if (sample.Length > 0) return sample;
+            }
         var b = base.OrderBarcode(o, p, msg);
         // legacy: LOCATE('P|1|||')+6 → поле P-5, лише цифри
         if (b.Length < 4 && p != null) b = AstmParseHelpers.DigitsOf(AstmParseHelpers.FirstNonEmpty(p.Field(5), p.Field(4), p.Field(3)));

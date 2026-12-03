@@ -99,13 +99,17 @@ public sealed partial class MisCatalogService
                 if (changed) updated++;
             }
             var present = rows.Select(r => r.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var iv in existing.Where(i => i.IsActive && !present.Contains(i.Code) && !i.Code.StartsWith(DemoPrefix, StringComparison.OrdinalIgnoreCase)))
-            {
-                iv.IsActive = false; iv.SyncedOn = now;
-                deactivated++;
-            }
+            // S1: порожня відповідь каталогу (немає послуг категорій організації) — це не «усі послуги зникли»: словник не деактивується,
+            // інакше нічна синхронізація за розкладом вимикала б увесь словник і каталог МІС організації ставав порожнім
+            var emptySource = rows.Count == 0;
+            if (!emptySource)
+                foreach (var iv in existing.Where(i => i.IsActive && !present.Contains(i.Code) && !i.Code.StartsWith(DemoPrefix, StringComparison.OrdinalIgnoreCase)))
+                {
+                    iv.IsActive = false; iv.SyncedOn = now;
+                    deactivated++;
+                }
             sw.Stop();
-            var summary = new { total = rows.Count, added, updated, deactivated, reactivated };
+            var summary = new { total = rows.Count, added, updated, deactivated, reactivated, emptySource };
             var log = new LabEhealthExchangeLog
             {
                 Mode = "SYNC", Method = "SYNC", Url = batch.Location.Length > 512 ? batch.Location[..512] : batch.Location, StatusCode = 200, DurationMs = (int)sw.ElapsedMilliseconds, At = now,
@@ -113,10 +117,10 @@ public sealed partial class MisCatalogService
                 ResponseJson = JsonSerializer.Serialize(summary, JsonDefaults.Options)
             };
             _db.EhealthExchangeLog.Add(log);
-            _audit.Log("INTERVENTIONS_SYNC", "lab_ehealth_intervention", null, null, new { trigger, source = batch.Source, categories, summary.total, added, updated, deactivated, reactivated });
+            _audit.Log("INTERVENTIONS_SYNC", "lab_ehealth_intervention", null, null, new { trigger, source = batch.Source, categories, summary.total, added, updated, deactivated, reactivated, emptySource });
             await _db.SaveChangesAsync();
             await RecomputeReadinessAsync();
-            return new { synced = rows.Count, added, created = added, updated, deactivated, reactivated, at = now, source = batch.Source, location = batch.Location, categories, sourceVersion = version, exchangeLogId = log.Id };
+            return new { synced = rows.Count, added, created = added, updated, deactivated, reactivated, emptySource, at = now, source = batch.Source, location = batch.Location, categories, sourceVersion = version, exchangeLogId = log.Id };
         }
         finally { SyncGate.Release(); }
     }

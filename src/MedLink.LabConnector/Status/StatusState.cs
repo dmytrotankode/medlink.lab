@@ -133,6 +133,12 @@ public sealed class StatusState
         s.Errors++;
     });
 
+    /// <summary>
+    /// S1: помилка приладу знята — після успішної доставки чистих результатів остання помилка (сервер був недоступний, попередження розбору)
+    /// більше не актуальна; лічильник помилок і час останньої лишаються. Heartbeat передає серверу порожню помилку — червона позначка зникає.
+    /// </summary>
+    public void ClearError(string analyzerId) => Update(analyzerId, s => s.LastError = null);
+
     public void AddMessage(MessageLogEntry entry)
     {
         _messages.Enqueue(entry);

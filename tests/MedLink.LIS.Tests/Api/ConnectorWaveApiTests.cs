@@ -107,6 +107,28 @@ public class ConnectorWaveApiTests
     }
 
     [Fact]
+    public async Task Analyzer_assigned_to_a_connector_without_connection_settings_is_not_counted_as_gateway_analyzer()
+    {
+        // S1: на стенді прилад, призначений коннектору без адреси й порту, давав «Онлайн (3/5)» — коннектор його не відкриває, тож він ніколи не на зв'язку
+        var before = await Status();
+        var (connectorId, _, _) = await NewConnector(_f);
+        var id = await NewAnalyzer(_f, connectorId);
+        // форма вимагає порт; прилад без параметрів з'єднання на стенді створено сідером — відтворюємо цей стан у БД
+        await _f.InTenantAsync(async db =>
+        {
+            var a = await db.Analyzers.FirstAsync(x => x.Id == id);
+            a.TcpHost = null; a.TcpPort = null;
+            await db.SaveChangesAsync();
+            return true;
+        });
+        var created = await Json(await Admin.GetAsync($"/api/v1/lab/analyzers/{id}"));
+        Assert.False(created["connectionConfigured"]!.GetValue<bool>());
+        var s = await Status();
+        Assert.Equal(M(before), M(s));
+        Assert.Equal(N(before), N(s));
+    }
+
+    [Fact]
     public async Task Badge_is_tenant_scoped_and_empty_for_an_organization_without_analyzers()
     {
         var tenantB = await _f.CreateTenantAsync();

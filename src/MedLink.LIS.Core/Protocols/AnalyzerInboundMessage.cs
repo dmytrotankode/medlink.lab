@@ -81,7 +81,8 @@ public sealed class AnalyzerInboundMessage
             return;
         }
         barcode = (barcode ?? "").Trim();
-        if (barcode.Length == 0 && !_warnedMissingBarcode)
+        // контрольне вимірювання (ВКЯ) зіставляється за лотом, а не із замовленням пацієнта — попередження про штрихкод тут хибне
+        if (barcode.Length == 0 && !IsQc && !_warnedMissingBarcode)
         {
             _warnedMissingBarcode = true;
             Warnings.Add("Штрихкод проби відсутній у повідомленні приладу: результат не можна зіставити із замовленням (потрібне ручне зіставлення)");
