@@ -109,6 +109,18 @@ public sealed partial class WorkReportsService
         .GroupBy(x => new { x.Year, x.Month })
         .Select(g => new CitoTestsAgg { Year = g.Key.Year, Month = g.Key.Month, Tests = g.Count(), Cito = g.Count(x => x.IsUrgentCito) });
 
+    internal sealed class DepartmentTestsAgg { public string Department { get; init; } = ""; public int Tests { get; init; } public int Results { get; init; } public int Rejected { get; init; } }
+
+    /// <summary>Показники звіту «Відділення-замовники»: ті самі замовлення періоду (ScopeOrders, без фільтра приладу), один GROUP BY за відділенням.</summary>
+    internal IQueryable<DepartmentTestsAgg> DepartmentTestsQuery(WorkFilter f) =>
+        (from o in ScopeOrders(f)
+         join t in _db.OrderTests.AsNoTracking() on o.Id equals t.OrderId
+         join r0 in _db.Results.AsNoTracking() on t.Id equals r0.OrderTestId into rs
+         from r in rs.DefaultIfEmpty()
+         select new { Department = o.RequestingDepartmentName ?? NoDepartment, HasResult = r != null, t.Status })
+        .GroupBy(x => x.Department)
+        .Select(g => new DepartmentTestsAgg { Department = g.Key, Tests = g.Count(), Results = g.Count(x => x.HasResult), Rejected = g.Count(x => x.Status == OrderTestStatuses.Rejected) });
+
     private async Task<ReportTable> WorkloadAsync(WorkFilter f)
     {
         var tests = ScopeTests(f);
@@ -135,19 +147,19 @@ public sealed partial class WorkReportsService
 
     private async Task<ReportTable> DepartmentsAsync(WorkFilter f)
     {
-        var orders = await ScopeOrders(f).Select(o => new
-        {
-            Department = o.RequestingDepartmentName ?? NoDepartment, o.PatientId, o.IsUrgentCito, Released = o.ReleasedAt != null, Tests = o.Tests.Count(), Results = o.Tests.Count(t => t.Result != null), Rejected = o.Tests.Count(t => t.Status == OrderTestStatuses.Rejected)
-        }).ToListAsync();
+        var orders = await ScopeOrders(f).Select(o => new { Department = o.RequestingDepartmentName ?? NoDepartment, o.PatientId, o.IsUrgentCito, Released = o.ReleasedAt != null }).ToListAsync();
+        // показники — одним GROUP BY за відділенням (раніше три корельовані підзапити на кожне замовлення періоду; потік K3)
+        var tests = (await DepartmentTestsQuery(f).ToListAsync()).ToDictionary(x => x.Department);
+        var none = new DepartmentTestsAgg();
         var rows = orders.GroupBy(o => o.Department).Select(g => new Dictionary<string, object?>
         {
-            ["department"] = g.Key, ["orders"] = g.Count(), ["patients"] = g.Select(o => o.PatientId).Distinct().Count(), ["tests"] = g.Sum(o => o.Tests), ["results"] = g.Sum(o => o.Results),
-            ["released"] = g.Count(o => o.Released), ["cito"] = g.Count(o => o.IsUrgentCito), ["citoPct"] = Pct(g.Count(o => o.IsUrgentCito), g.Count()), ["rejected"] = g.Sum(o => o.Rejected)
+            ["department"] = g.Key, ["orders"] = g.Count(), ["patients"] = g.Select(o => o.PatientId).Distinct().Count(), ["tests"] = tests.GetValueOrDefault(g.Key, none).Tests, ["results"] = tests.GetValueOrDefault(g.Key, none).Results,
+            ["released"] = g.Count(o => o.Released), ["cito"] = g.Count(o => o.IsUrgentCito), ["citoPct"] = Pct(g.Count(o => o.IsUrgentCito), g.Count()), ["rejected"] = tests.GetValueOrDefault(g.Key, none).Rejected
         }).OrderByDescending(r => r["orders"]).ThenBy(r => (string)r["department"]!, StringComparer.Create(Uk, true)).ToList();
         var total = new Dictionary<string, object?>
         {
-            ["department"] = "Разом", ["orders"] = orders.Count, ["patients"] = orders.Select(o => o.PatientId).Distinct().Count(), ["tests"] = orders.Sum(o => o.Tests), ["results"] = orders.Sum(o => o.Results),
-            ["released"] = orders.Count(o => o.Released), ["cito"] = orders.Count(o => o.IsUrgentCito), ["citoPct"] = Pct(orders.Count(o => o.IsUrgentCito), orders.Count), ["rejected"] = orders.Sum(o => o.Rejected)
+            ["department"] = "Разом", ["orders"] = orders.Count, ["patients"] = orders.Select(o => o.PatientId).Distinct().Count(), ["tests"] = tests.Values.Sum(x => x.Tests), ["results"] = tests.Values.Sum(x => x.Results),
+            ["released"] = orders.Count(o => o.Released), ["cito"] = orders.Count(o => o.IsUrgentCito), ["citoPct"] = Pct(orders.Count(o => o.IsUrgentCito), orders.Count), ["rejected"] = tests.Values.Sum(x => x.Rejected)
         };
         return new ReportTable
         {

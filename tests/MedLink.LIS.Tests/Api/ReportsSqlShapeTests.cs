@@ -47,4 +47,7 @@ public class ReportsSqlShapeTests
 
     [Fact, Trait("TZ", "FR-PERF-024")]
     public void Cito_report_counts_urgent_tests_per_month_in_one_pass() => AssertSinglePass(Sql((s, f) => s.CitoTestsQuery(f)));
+
+    [Fact, Trait("TZ", "FR-PERF-025")]
+    public void Departments_report_counts_tests_per_department_in_one_pass_instead_of_three_subqueries_per_order() => AssertSinglePass(Sql((s, f) => s.DepartmentTestsQuery(f)));
 }
