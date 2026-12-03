@@ -97,6 +97,16 @@ public class ConnectorWaveApiTests
     }
 
     [Fact]
+    public async Task Analyzer_without_a_connector_is_not_counted_as_gateway_analyzer()
+    {
+        var before = await Status();
+        await NewAnalyzer(_f, null!);
+        var s = await Status();
+        Assert.Equal(M(before), M(s));
+        Assert.Equal(N(before), N(s));
+    }
+
+    [Fact]
     public async Task Badge_is_tenant_scoped_and_empty_for_an_organization_without_analyzers()
     {
         var tenantB = await _f.CreateTenantAsync();

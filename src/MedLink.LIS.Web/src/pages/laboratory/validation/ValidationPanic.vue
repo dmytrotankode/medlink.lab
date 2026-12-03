@@ -211,7 +211,7 @@ export default {
       callColumns: [
         { name: 'notifiedAt', label: _tr('Коли'), field: 'notifiedAt', align: 'left', sortable: true },
         { name: 'patientName', label: _tr('Пацієнт'), field: 'patientName', align: 'left' },
-        { name: 'testCode', label: _tr('Тест'), field: 'testCode', align: 'left' },
+        { name: 'testCode', label: _tr('Тест'), field: r => this.testNameOf(r.testCode), align: 'left' },
         { name: 'value', label: _tr('Значення'), field: 'value', align: 'right' },
         { name: 'doctor', label: _tr('Лікар'), field: r => r.doctorNotifiedName || r.doctorName, align: 'left' },
         { name: 'phone', label: _tr('Телефон'), field: 'phone', align: 'left' },
@@ -240,9 +240,11 @@ export default {
   created () {
     if (this.$route.query.tab === 'panic' || this.$route.query.tab === 'pending') this.tab = 'pending';
     else if (this.$route.query.tab === 'calls') this.tab = 'calls';
+    this.$store.dispatch('dictionaries/loadMany', ['tests']);
     this.load();
   },
   methods: {
+    testNameOf (code) { const t = (this.$store.getters['dictionaries/items']('tests') || []).find(x => x.code === code); return t && t.name ? t.name : code; },
     unitText (u) { return formatUnit(u); },
     isCritical, referenceDisplay, formatNumber, formatDateTime,
     editReason (row) { return enterBlockReason(row, this.rules.rights); },

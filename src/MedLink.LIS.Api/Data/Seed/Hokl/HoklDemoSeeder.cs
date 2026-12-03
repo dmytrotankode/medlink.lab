@@ -150,6 +150,7 @@ public sealed class HoklDemoSeeder
             return await _db.RegJournals.CountAsync();
         });
         await Step(HoklLiveRepair.Marker, "Закриття застарілих замовлень і CITO", async () => (await _services.GetRequiredService<HoklLiveRepair>().RepairHistoryAsync()).Closed);
+        await Step(HoklLiveRepair.TatMarker, "Реалістичний час виконання (TAT)", () => _services.GetRequiredService<HoklLiveRepair>().RetimeTatAsync());
         await Step("", "Свіжі CITO і поточні замовлення", async () => (await _services.GetRequiredService<HoklLiveRepair>().PrepareLiveAsync()).GeneratedOrders);
         await Step("", "Екрани роликів", async () => { await _services.GetRequiredService<HoklScreensSeeder>().RunAsync(); return 0; });
     }
@@ -445,6 +446,7 @@ public sealed class HoklDemoSeeder
             var docMarker = SeedService.MarkerCode(HoklDocumentsSeeder.Marker);
             await _db.SeedMarkers.Where(m => m.Code == docMarker).ExecuteDeleteAsync();
             await _db.SeedMarkers.Where(m => m.Code == SeedService.MarkerCode(HoklLiveRepair.Marker)).ExecuteDeleteAsync();
+            await _db.SeedMarkers.Where(m => m.Code == SeedService.MarkerCode(HoklLiveRepair.TatMarker)).ExecuteDeleteAsync();
             await HoklScreensSeeder.ClearMarkersAsync(_db);
             await tx.CommitAsync();
         }

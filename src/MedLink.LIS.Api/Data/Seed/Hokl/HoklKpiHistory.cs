@@ -114,7 +114,7 @@ public sealed class HoklKpiHistory
 
                 // час виконання: логнормальні розподіли CITO і планових; частка завершених ≈ 96 %
                 var done = 0.96 - 0.02 * (speed - 1);
-                foreach (var (cito, count, median, sigma) in new[] { ("1", citoTotal, 38.0 * speed, 0.46), ("0", routineOrders, 235.0 * speed, 0.50) })
+                foreach (var (cito, count, median, sigma) in new[] { ("1", citoTotal, 30.0 * Math.Pow(speed, 0.5), 0.28), ("0", routineOrders, 160.0 * Math.Pow(speed, 0.7), 0.35) })
                 {
                     var nDone = (int)Math.Round(count * done);
                     if (nDone == 0) continue;
@@ -128,7 +128,7 @@ public sealed class HoklKpiHistory
                         prev = cdf;
                         Add(KpiMetrics.Hist, KpiMetrics.Bucket(b), cito, cnt, 0);
                     }
-                    var limit = cito == "1" ? KpiMetrics.CitoNormMin : 330.0;
+                    var limit = cito == "1" ? KpiMetrics.CitoNormMin : 270.0;
                     var inNorm = (int)Math.Round(nDone * Phi((Math.Log(limit) - mu) / sigma));
                     var sum = nDone * Math.Exp(mu + sigma * sigma / 2);
                     Add(KpiMetrics.Tat, "", cito, nDone, sum);

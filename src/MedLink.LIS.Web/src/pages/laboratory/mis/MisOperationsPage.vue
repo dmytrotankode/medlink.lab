@@ -24,7 +24,7 @@
           <tbody>
             <tr v-for="i in pv.indicators" :key="i.code">
               <td class="text-center"><q-checkbox :value="chosen.includes(i.code)" dense :disable="i.locked" @input="toggle(i.code)" /></td>
-              <td><b>{{ i.code }}</b> {{ i.name }}</td>
+              <td>{{ i.name }}<q-tooltip>{{ i.code }}</q-tooltip></td>
               <td class="text-center"><q-icon v-if="i.isRequired" name="lock" /></td>
               <td class="text-center"><q-icon v-if="i.isDefault" name="check" /></td>
               <td class="text-caption">{{ i.autoAddedLabel || (i.dependsOn.length ? ($tr('залежить від') + ' ') + i.dependsOn.join(', ') : '') }}</td>
@@ -117,6 +117,17 @@ export default {
         this.schedules = Array.isArray(s) ? s : (s.items || []); this.offline = o;
       });
       this.loadCriticals();
+      this.preloadPreview();
+    },
+    // екран відкривається з уже показаним складом першої послуги каталогу: код вводити не потрібно
+    async preloadPreview () {
+      if (this.pvCode || !this.canPreview) return;
+      const cat = await this.callApi(() => this.$api.misCatalog(), { silent: true });
+      const list = (cat && cat.services) || [];
+      const first = list.find(x => x.orderable && x.showSelection && !x.isPathology) || list.find(x => x.orderable) || list[0];
+      if (!first || this.pvCode) return;
+      this.pvCode = first.interventionCode;
+      this.preview(true);
     },
     async loadCriticals () {
       const c = await this.callApi(() => this.$api.misDepartmentCriticals({ department: this.department }), { silent: true });

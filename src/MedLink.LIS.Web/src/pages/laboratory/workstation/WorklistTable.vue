@@ -73,8 +73,7 @@
           <q-badge v-if="props.row.isLockedOut" color="purple-6" class="q-ml-xs"><q-icon name="lock" size="10px" /></q-badge>
         </q-td>
         <q-td key="test" :props="props">
-          <span class="text-weight-bold">{{ props.row.testCode }}</span>
-          <span class="text-grey-7 q-ml-xs">{{ props.row.testName }}</span>
+          <span class="text-weight-bold">{{ props.row.testName || props.row.testCode }}<q-tooltip v-if="props.row.testName">{{ props.row.testCode }}</q-tooltip></span>
           <q-icon v-if="props.row.isConfidential" name="lock" color="purple-9" size="xs" class="q-ml-xs" data-testid="confidentialIcon"><q-tooltip>{{ $tr('Конфіденційне дослідження{0}', [props.row.valueMasked ? $tr(': значення доступне лише з правом перегляду конфіденційних результатів') : '']) }}</q-tooltip></q-icon>
         </q-td>
         <q-td key="value" :props="props" class="text-right value-cell" @click.stop>

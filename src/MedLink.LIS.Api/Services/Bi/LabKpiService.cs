@@ -23,6 +23,29 @@ public sealed class KpiQuery
     public bool CitoOnly { get; set; }
 }
 
+/// <summary>Короткий кеш результатів KPI: ключ — організація, період і фільтри; запис діє TTL і не переживає перезапуск.</summary>
+public sealed class KpiResultCache
+{
+    public const int DefaultSeconds = 60;
+    private const int MaxEntries = 256;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Expires, Task<object> Value)> _items = new();
+    private readonly Func<DateTime> _now;
+    public KpiResultCache() : this(() => DateTime.UtcNow) { }
+    public KpiResultCache(Func<DateTime> now) { _now = now; }
+
+    public Task<object> GetOrAddAsync(string key, TimeSpan ttl, Func<Task<object>> factory)
+    {
+        if (ttl <= TimeSpan.Zero) return factory();
+        var now = _now();
+        if (_items.TryGetValue(key, out var hit) && hit.Expires > now && !hit.Value.IsFaulted && !hit.Value.IsCanceled) return hit.Value;
+        if (_items.Count >= MaxEntries) foreach (var kv in _items.Where(kv => kv.Value.Expires <= now).ToList()) _items.TryRemove(kv.Key, out _);
+        if (_items.Count >= MaxEntries) _items.Clear();
+        var task = factory();
+        _items[key] = (now + ttl, task);
+        return task;
+    }
+}
+
 public sealed class LabKpiService
 {
     public const string OwnCustomer = "Власні відділення";
@@ -32,7 +55,9 @@ public sealed class LabKpiService
     private static readonly string[] Weekdays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
     private readonly LisDbContext _db;
     private readonly AnalyticsService _analytics;
-    public LabKpiService(LisDbContext db, AnalyticsService analytics) { _db = db; _analytics = analytics; }
+    private readonly KpiResultCache _cache;
+    private readonly IConfiguration _config;
+    public LabKpiService(LisDbContext db, AnalyticsService analytics, KpiResultCache cache, IConfiguration config) { _db = db; _analytics = analytics; _cache = cache; _config = config; }
 
     private sealed record OrderRow(string Id, DateTime OrderedAt, bool Cito, string Department, string Customer, string Source, DateTime? ReleasedAt, TatBreakdown Tat, int Tests, int Samples, int RejectedSamples);
 
@@ -210,7 +235,15 @@ public sealed class LabKpiService
         }).ToList();
     }
 
-    public async Task<object> KpiAsync(KpiQuery q)
+    /// <summary>Зведення показників; результат кешується на Lab:Kpi:CacheSeconds (типово 60 с) за організацією, періодом і фільтрами — без зміни точності (час життя запису обмежений).</summary>
+    public Task<object> KpiAsync(KpiQuery q)
+    {
+        var seconds = _config.GetValue<int?>("Lab:Kpi:CacheSeconds") ?? KpiResultCache.DefaultSeconds;
+        var key = $"{_db.CurrentTenantId}|{q.From:O}|{q.To:O}|{q.Department}|{q.Customer}|{q.CitoOnly}";
+        return _cache.GetOrAddAsync(key, TimeSpan.FromSeconds(seconds), () => ComputeKpiAsync(q));
+    }
+
+    private async Task<object> ComputeKpiAsync(KpiQuery q)
     {
         var p = Normalize(q);
         var span = p.To - p.From;

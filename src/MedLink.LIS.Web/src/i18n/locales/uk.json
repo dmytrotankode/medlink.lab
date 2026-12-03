@@ -162,6 +162,7 @@
   "header.barcode": "Штрихкод пробірки / № направлення",
   "header.critical": "Критичні:",
   "header.gateway": "Шлюз аналізаторів:",
+  "header.gatewayOnline": "Онлайн",
   "header.languageEn": "Англійська",
   "header.languageUk": "Українська",
   "header.lockout": "ВКЯ: блокувань",

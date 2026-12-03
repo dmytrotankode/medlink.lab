@@ -167,6 +167,7 @@ builder.Services.AddScoped<ResultExtrasService>(); // графіки з прил
 builder.Services.AddScoped<StockService>(); // склад витратних матеріалів, заявки, інвентаризація, собівартість (FR-REA-005…008)
 builder.Services.AddScoped<MicrobiologyExtService>(); // WHONET, експертні правила EUCAST, локалізація інфекції, імпорт мікробіологічних приладів (FR-MIC-009…013)
 builder.Services.AddScoped<BacteriologyStatsService>(); // статистика бактеріологічних результатів (FR-TND-019)
+builder.Services.AddSingleton<MedLink.LIS.Api.Services.Bi.KpiResultCache>(); // кеш результатів KPI (60 с)
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.LabKpiService>(); // дашборд «Показники лабораторії»
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.AntibiogramService>(); // антибіотикограма закладу
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.KpiDailyService>(); // денні агрегати й порівняння за роками

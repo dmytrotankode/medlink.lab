@@ -21,8 +21,8 @@ public sealed record HoklLiveReport(int Closed, int CitoRetimed, int PanicCalls,
 
 public sealed class HoklLiveRepair
 {
-    public const string Marker = "hokl.f3.history";
-    public const double CitoInNormShare = 0.89;
+    public const string Marker = "hokl.f3.history", TatMarker = "hokl.g1.tat";
+    public const double CitoInNormShare = 0.89, RoutineInNormShare = 0.93;
     public const int FreshCitoMin = 6, FreshCitoTarget = 9;
     private const int UncalledCriticalKept = 5;
 
@@ -56,7 +56,7 @@ public sealed class HoklLiveRepair
     {
         var now = DateTime.UtcNow;
         var (closed, citoClosed, calls, from, to) = await CloseOldAsync(now);
-        var (retimed, f2, t2) = await RetimeCitoAsync(null, now.AddHours(-3), from, to); from = f2; to = t2;
+        var (retimed, f2, t2) = await RetimeAsync(null, now.AddHours(-3), from, to); from = f2; to = t2;
         await RebuildKpiAsync(from, to);
         _log.LogInformation("ХОКЛ F3: закрито {Closed} застарілих направлень, CITO підігнано {Cito}, дзвінків {Calls}", closed, retimed, calls);
         return new HoklLiveReport(closed, retimed, calls, 0, await OpenCitoAsync(now), await OpenOrdersAsync());
@@ -67,9 +67,10 @@ public sealed class HoklLiveRepair
     public async Task<HoklLiveReport> PrepareLiveAsync(int routineTarget = 45)
     {
         var now = DateTime.UtcNow;
-        var (closed, citoClosed, calls, from, to) = await CloseOldAsync(now);
+        await FreshenMisCitoAsync(now);
+        var (closed, closedIds, calls, from, to) = await CloseOldAsync(now);
         var retimed = 0;
-        if (citoClosed.Count > 0) { var rr = await RetimeCitoAsync(citoClosed, now.AddHours(-3), from, to); retimed = rr.Count; from = rr.From; to = rr.To; }
+        if (closedIds.Count > 0) { var rr = await RetimeAsync(closedIds, now.AddHours(-3), from, to); retimed = rr.Count; from = rr.From; to = rr.To; }
         if (from.HasValue) await RebuildKpiAsync(from, to);
 
         var generated = 0;
@@ -87,6 +88,21 @@ public sealed class HoklLiveRepair
         }
         _log.LogInformation("ХОКЛ F3: живий зріз — закрито {Closed}, додано {Gen} направлень, відкритих CITO {Cito}", closed, generated, openCito);
         return new HoklLiveReport(closed, retimed, calls, generated, await OpenCitoAsync(now), await OpenOrdersAsync());
+    }
+
+    /// <summary>Невиконане CITO-направлення з МІС лишається відкритим (воно потрібне екрану направлень), тож його строк не повинен минати на стенді: ті, що чекають понад 30 хв, перепризначаються як щойно отримані.</summary>
+    private async Task FreshenMisCitoAsync(DateTime now)
+    {
+        var stale = await _db.Orders.Where(o => o.IsUrgentCito && o.MisReferralId != null && o.PathologyKind == null && o.ReleasedAt == null
+            && !OrderStatuses.Terminal.Contains(o.Status) && o.OrderDatetime < now.AddMinutes(-30)).ToListAsync();
+        if (stale.Count == 0) return;
+        foreach (var o in stale)
+        {
+            o.OrderDatetime = now.AddMinutes(-3);
+            o.SlaDueAt = o.OrderDatetime.AddMinutes(o.SlaMinutes ?? 45);
+            o.SlaBreachedAt = null;
+        }
+        await _db.SaveChangesAsync();
     }
 
     private Task<int> OpenFreshCitoAsync(DateTime now) =>
@@ -109,7 +125,9 @@ public sealed class HoklLiveRepair
         var ids = await _db.Orders.AsNoTracking()
             .Where(o => o.PathologyKind == null && o.LabDepartment == null && OpenStatuses.Contains(o.Status) && o.ReleasedAt == null
                         && (o.OrderDatetime < routineCutoff || (o.IsUrgentCito && o.OrderDatetime < citoCutoff))
-                        && o.MisReferralId == null && (o.ClinicalNotes == null || !o.ClinicalNotes.StartsWith("Масове надходження")))
+                        && o.MisReferralId == null
+                        && (o.ClinicalNotes == null || !o.ClinicalNotes.StartsWith("Масове надходження")
+                            || !_db.PatientIdentifiers.Any(i => i.PatientId == o.PatientId && i.System == MedLink.LIS.Api.Services.MassCasualtyService.TemporarySystem)))
             .Select(o => o.Id).ToListAsync();
         if (ids.Count == 0) return (0, new List<string>(), 0, null, null);
 
@@ -126,7 +144,7 @@ public sealed class HoklLiveRepair
             {
                 CloseOrder(o, now, doctor, tech, pending);
                 closed++;
-                if (o.IsUrgentCito) citoIds.Add(o.Id);
+                citoIds.Add(o.Id);
                 var d = o.OrderDatetime.Date;
                 if (from == null || d < from) from = d;
                 if (to == null || d > to) to = d;
@@ -227,17 +245,36 @@ public sealed class HoklLiveRepair
         return added;
     }
 
-    // ------------------------------------------------------------------ підгонка CITO до норми
+    // ------------------------------------------------------------------ підгонка часу виконання до норми
+
+    /// <summary>Мінімальна норма профілю планового замовлення, год: коротші строки (1–3 год від реєстрації) для демо-лабораторії нереалістичні.</summary>
+    public const int MinProfileNormHours = 4;
 
     /// <summary>
-    /// Стискає або розтягує хронологію виданих CITO так, щоб ≈ 89 % вклалися в норму 45 хв, а решта мала помірне перевищення (до 95 хв).
-    /// onlyIds — лише ці направлення; інакше всі видані CITO, старші за olderThan.
+    /// Цільовий час від замовлення до видачі, хв. Детермінований за ідентифікатором: CITO — ≈ 89 % у нормі 45 хв (22–43 хв, медіана ≈ 32), решта 50–90 хв;
+    /// планові — ≈ 93 % у нормі (1–4 год, медіана 2–3 год, не вище 92 % норми), решта — 108–153 % норми.
     /// </summary>
-    private async Task<(int Count, DateTime? From, DateTime? To)> RetimeCitoAsync(List<string>? onlyIds, DateTime olderThan, DateTime? from, DateTime? to)
+    public static double TargetMinutes(string orderId, bool cito, double normMin)
     {
-        var q = _db.Orders.AsNoTracking().Where(o => o.IsUrgentCito && o.PathologyKind == null && o.LabDepartment == null && o.ReleasedAt != null && o.OrderDatetime < olderThan);
+        var inNorm = Stable01("g1" + orderId) < (cito ? CitoInNormShare : RoutineInNormShare);
+        var u = Stable01("u" + orderId);
+        if (cito) return inNorm ? 22 + 21 * u : 50 + 40 * u;
+        if (!inNorm) return normMin * (1.08 + 0.45 * u);
+        var hi = Math.Min(240, normMin * 0.92);
+        var lo = Math.Min(70, hi * 0.4);
+        return lo + (hi - lo) * u;
+    }
+
+    /// <summary>
+    /// Стискає або розтягує хронологію виданих замовлень (CITO і планових) до цільового часу (TargetMinutes). Норма планового — найменша з норми профілів
+    /// замовлення і SlaDueAt. onlyIds — лише ці направлення; інакше всі видані, старші за olderThan. Повторний запуск нічого не змінює.
+    /// </summary>
+    private async Task<(int Count, DateTime? From, DateTime? To)> RetimeAsync(List<string>? onlyIds, DateTime olderThan, DateTime? from, DateTime? to)
+    {
+        var q = _db.Orders.AsNoTracking().Where(o => o.PathologyKind == null && o.LabDepartment == null && o.ReleasedAt != null && o.Status != OrderStatuses.Cancelled && o.OrderDatetime < olderThan);
         if (onlyIds != null) q = q.Where(o => onlyIds.Contains(o.Id));
         var ids = await q.Select(o => o.Id).ToListAsync();
+        var profileHours = await _db.Profiles.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.TurnaroundHours);
         var count = 0;
         foreach (var chunk in ids.Chunk(150))
         {
@@ -247,10 +284,11 @@ public sealed class HoklLiveRepair
             {
                 var total = (o.ReleasedAt!.Value - o.OrderDatetime).TotalMinutes;
                 if (total <= 0) continue;
-                var rnd = new Random((int)Stable("t" + o.Id));
-                double target;
-                if (Stable01(o.Id) < CitoInNormShare) target = total <= 45 ? total : U(rnd, 22, 43);
-                else target = total is > 46 and <= 95 ? total : total <= 45 ? U(rnd, 48, 85) : U(rnd, 55, 90);
+                double norm = 24 * 60;
+                var fromProfiles = o.Tests.Where(t => t.ProfileId != null && profileHours.ContainsKey(t.ProfileId)).Select(t => Math.Max(MinProfileNormHours, profileHours[t.ProfileId!]) * 60.0).ToList();
+                if (fromProfiles.Count > 0) norm = fromProfiles.Min();
+                if (o.SlaDueAt.HasValue) norm = Math.Min(norm, Math.Max(30, (o.SlaDueAt.Value - o.OrderDatetime).TotalMinutes));
+                var target = TargetMinutes(o.Id, o.IsUrgentCito, norm);
                 if (Math.Abs(target - total) < 0.5) continue;
                 var f = target / total;
                 var t0 = o.OrderDatetime;
@@ -273,6 +311,17 @@ public sealed class HoklLiveRepair
             _db.ChangeTracker.Clear();
         }
         return (count, from, to);
+    }
+
+    /// <summary>G1 (маркер hokl.g1.tat): норма профілів не менша за 4 год, час усіх виданих замовлень — до реалістичних значень, добові агрегати перебудовуються. Замовлення не видаляються.</summary>
+    public async Task<int> RetimeTatAsync()
+    {
+        var now = DateTime.UtcNow;
+        await _db.Profiles.Where(p => p.TurnaroundHours < MinProfileNormHours).ExecuteUpdateAsync(u => u.SetProperty(p => p.TurnaroundHours, MinProfileNormHours));
+        var (count, from, to) = await RetimeAsync(null, now.AddHours(-3), null, null);
+        await RebuildKpiAsync(from, to);
+        _log.LogInformation("ХОКЛ G1: час виконання підігнано в {Count} направленнях", count);
+        return count;
     }
 
     // ------------------------------------------------------------------ агрегати показників сирого вікна

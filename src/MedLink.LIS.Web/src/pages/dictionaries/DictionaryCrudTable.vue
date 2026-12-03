@@ -25,6 +25,7 @@
         <template v-slot:body-cell="props">
           <q-td :props="props">
             <template v-if="props.col.name === 'colorCode'"><div :style="{ background: props.value || '#ccc', width: '18px', height: '18px', borderRadius: '50%', border: '1px solid #999' }" :title="props.value" /></template>
+            <template v-else-if="props.col.name === 'code' && (name === 'tests' || name === 'profiles')"><span class="text-caption text-grey-6">{{ props.value }}</span></template>
             <template v-else-if="props.col.name === 'exchType'"><q-badge color="teal-7" :label="props.value" /></template>
             <template v-else-if="props.col.name === 'labRoles'">{{ roleLabels(props.value) || '—' }}</template>
             <template v-else-if="props.col.name === 'category' && name === 'analyzer-types'">{{ categoryLabel(props.value) }}</template>
@@ -120,7 +121,7 @@ export default {
   components: { DictionaryFormDialog, TableExportButton },
   props: { name: { type: String, required: true }, allowImport: { type: Boolean, default: true } },
   data () {
-    return { items: [], search: '', onlyActive: true, onlyNoRole: false, formOpen: false, viewOpen: false, deleteOpen: false, importOpen: false, active: null, usedIn: [], importFile: null, importPreview: null, importing: false, importShowAll: false, importLimit: 5000, pagination: { rowsPerPage: 25, sortBy: 'code' } };
+    return { items: [], search: '', onlyActive: true, onlyNoRole: false, formOpen: false, viewOpen: false, deleteOpen: false, importOpen: false, active: null, usedIn: [], importFile: null, importPreview: null, importing: false, importShowAll: false, importLimit: 5000, pagination: { rowsPerPage: 25, sortBy: 'name' } };
   },
   computed: {
     schema () { return DICTIONARIES[this.name] || { title: this.name, fields: [], columns: ['code', 'name'], icon: 'list' }; },

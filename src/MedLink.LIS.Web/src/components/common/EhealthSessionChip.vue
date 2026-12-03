@@ -58,8 +58,8 @@ export default {
     return { status: {}, dlg: false, busy: false, waiting: false, timer: null, poll: null, polls: 0 };
   },
   computed: {
-    // Чип потрібен лише для справжнього ЄСОЗ; на стенді з імітацією сесії він не показується.
-    visible () { return this.status.simulated === false; },
+    // Чип потрібен лише для справжнього ЄСОЗ; на стенді (імітація сесії або демо-режим) він не показується.
+    visible () { return this.status.simulated === false && !this.status.demoStand; },
     state () { return this.status.state || 'none'; },
     chipClass () { return this.state === 'active' ? 'header-chip--ok' : 'header-chip--bad'; },
     rights () { return this.$store.state.context.rights; },

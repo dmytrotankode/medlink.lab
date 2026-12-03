@@ -65,7 +65,7 @@ public sealed class ConnectorService
            && (nowUtc - lastHeartbeatAt.Value).TotalSeconds < Math.Max(10, heartbeatIntervalSec) * 3;
 
     /// <summary>
-    /// Бейдж шапки «Шлюз аналізаторів: Онлайн (N/M)»: M — активні прилади (увімкнені, в експлуатації, не «ручна постановка»),
+    /// Бейдж шапки «Шлюз аналізаторів: Онлайн (N/M)»: M — активні прилади (увімкнені, в експлуатації, не «ручна постановка», з призначеним коннектором),
     /// N — з них ті, що на зв'язку (прилад підключений за останнім heartbeat і його коннектор на зв'язку).
     /// </summary>
     public async Task<GatewayStatus> GatewayStatusAsync()
@@ -80,7 +80,8 @@ public sealed class ConnectorService
         var online = conn.Where(c => c.IsOnline).Select(c => c.Id).ToHashSet();
         var list = analyzers.Select(a =>
         {
-            var active = a.IsActive && a.Kind != AnalyzerKinds.Manual && a.ServiceStatus == AnalyzerServiceStatuses.Active;
+            // прилад без коннектора (підключення не налаштовано) до шлюзу не належить і не рахується активним
+            var active = a.IsActive && a.Kind != AnalyzerKinds.Manual && a.ServiceStatus == AnalyzerServiceStatuses.Active && a.ConnectorId != null;
             return new GatewayAnalyzer(a.Id, a.Code, a.Name, a.ConnectorId, active, active && a.IsOnline && a.ConnectorId != null && online.Contains(a.ConnectorId), a.OfflineSince, a.LastMessageAt, a.LastError);
         }).ToList();
         var activeCount = list.Count(a => a.IsActive);

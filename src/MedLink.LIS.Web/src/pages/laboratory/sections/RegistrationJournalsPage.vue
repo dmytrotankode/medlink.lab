@@ -127,7 +127,7 @@ export default {
         { name: 'orderNumber', label: _tr('Замовлення'), field: 'orderNumber', align: 'left' },
         { name: 'barcodes', label: _tr('Штрихкод / матеріал'), field: 'barcodes', align: 'left' },
         { name: 'patientName', label: _tr('Пацієнт / прилад'), field: r => r.patientName || r.origin || '', align: 'left' },
-        { name: 'testsText', label: _tr('Дослідження'), field: 'testsText', align: 'left' },
+        { name: 'testsText', label: _tr('Дослідження'), field: r => this.testsLabel(r.testsText), align: 'left' },
         { name: 'resultsText', label: _tr('Результат'), field: r => r.resultsText || '', align: 'left' },
         { name: 'executorName', label: _tr('Виконавець'), field: 'executorName', align: 'left' },
         { name: 'note', label: _tr('Примітка'), field: 'note', align: 'left' },
@@ -147,9 +147,18 @@ export default {
     resetOptions () { return [{ label: _tr('Щороку'), value: 'YEAR' }, { label: _tr('Ніколи'), value: 'NEVER' }]; },
     shiftOptions () { return [{ label: _tr('Увесь день'), value: 'day' }, { label: _tr('Денна 08:00–20:00'), value: 'dayshift' }, { label: _tr('Нічна 20:00–08:00'), value: 'night' }]; }
   },
-  created () { this.init(); },
+  created () { this.$store.dispatch('dictionaries/loadMany', ['tests']); this.init(); },
   beforeDestroy () { clearTimeout(this.timer); },
   methods: {
+    // у журналі зберігається «КОД Назва»; на екрані — лише назви (код відомого показника підставляється з довідника)
+    testsLabel (text) {
+      const byCode = {};
+      (this.$store.getters['dictionaries/items']('tests') || []).forEach(t => { byCode[t.code] = t.name; });
+      return String(text || '').split(';').map(x => x.trim()).filter(Boolean).map(x => {
+        const m = /^([A-Z][A-Z0-9_.-]*)(?:\s+(.+))?$/.exec(x);
+        return m ? (m[2] || byCode[m[1]] || m[1]) : x;
+      }).join('; ');
+    },
     kindLabel (k) { const o = this.kindOptions.find(x => x.value === k); return o ? o.label : k; },
     async init () {
       const res = await Promise.allSettled([this.$api.registrationJournals(), this.$api.sections()]);
