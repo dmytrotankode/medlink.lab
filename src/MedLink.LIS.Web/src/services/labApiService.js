@@ -57,6 +57,7 @@ const labApi = {
   updateSection: (id, body) => data(http.put(`/sections/${id}`, body)),
   deleteSection: id => data(http.delete(`/sections/${id}`)),
   sectionJournal: (id, date) => data(http.get(`/sections/${id}/journal`, { params: clean({ date }) })),
+  workflowTemplates: () => data(http.get('/workflow-templates')),
   sectionRenumberPreview: (id, body) => data(http.post(`/sections/${id}/journal/renumber-preview`, body || {})),
   registrationJournals: params => data(http.get('/registration-journals', { params: clean(params) })),
   createRegistrationJournal: body => data(http.post('/registration-journals', body)),

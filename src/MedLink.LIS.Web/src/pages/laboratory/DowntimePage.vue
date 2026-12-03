@@ -183,7 +183,7 @@ export default {
       try {
         const [pat, tests] = await Promise.all([this.$api.searchPatients(''), this.$api.dictList('tests')]);
         const pl = (Array.isArray(pat) ? pat : (pat && pat.items) || []).map(p => ({ id: p.id, label: patientDisplay(p) }));
-        const tl = (Array.isArray(tests) ? tests : (tests && tests.items) || []).map(t => ({ code: t.code, label: `${t.code} — ${t.name}` }));
+        const tl = (Array.isArray(tests) ? tests : (tests && tests.items) || []).map(t => ({ code: t.code, label: t.name || t.code }));
         if (pl.length) await idbSet('cache', PATIENTS_KEY, pl);
         if (tl.length) await idbSet('cache', TESTS_KEY, tl);
       } catch (e) { /* без зв'язку працюємо з тим, що вже в кеші */ }
@@ -204,8 +204,9 @@ export default {
     },
     async filterTests (val, update) {
       const q = (val || '').trim().toLowerCase();
-      const list = (await idbGet('cache', TESTS_KEY)) || (this.$store.getters['dictionaries/items']('tests') || []).map(t => ({ code: t.code, label: `${t.code} — ${t.name}` }));
-      update(() => { this.testOptions = (q ? list.filter(t => t.label.toLowerCase().includes(q)) : list).slice(0, 50); });
+      const list = (await idbGet('cache', TESTS_KEY)) || (this.$store.getters['dictionaries/items']('tests') || []).map(t => ({ code: t.code, label: t.name || t.code }));
+      // підпис — назва; пошук і за кодом
+      update(() => { this.testOptions = (q ? list.filter(t => `${t.label} ${t.code}`.toLowerCase().includes(q)) : list).slice(0, 50); });
     },
     async reload () {
       if (this.tab === 'forms') this.overview = await this.callApi(() => this.$api.downtimeOverview());

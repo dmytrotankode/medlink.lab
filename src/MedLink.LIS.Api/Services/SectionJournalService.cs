@@ -61,9 +61,12 @@ public sealed class SectionJournalService
 
     public async Task<object> CreateAsync(SectionRequest req)
     {
-        Validate(req);
-        if (await _db.Sections.AnyAsync(s => s.Code == req.Code && s.RecordState != RecordStates.Deleted)) throw new ConflictException($"Підрозділ із кодом {req.Code} вже існує");
         var s = new LabSection();
+        // Код підрозділу — службовий ключ лічильника журналу (journal:{код}); на екрані його немає (правило B1),
+        // тож якщо клієнт його не передав, сервер генерує незмінний код з ідентифікатора.
+        if (string.IsNullOrWhiteSpace(req.Code)) req.Code = "SEC-" + s.Id.Replace("-", "")[..8].ToUpperInvariant();
+        Validate(req);
+        if (await _db.Sections.AnyAsync(x => x.Code == req.Code && x.RecordState != RecordStates.Deleted)) throw new ConflictException($"Підрозділ «{req.Name}» не збережено: службовий код {req.Code} уже зайнято");
         Apply(s, req);
         _db.Sections.Add(s);
         _audit.Log("CREATE", "lab_section", s.Id, null, req);

@@ -340,6 +340,9 @@ public class MisCatalogApiTests
         var packages = await Json(await Technician.GetAsync($"{Lab}/mis/catalog/packages"));
         var package = packages.AsArray().First(p => S(p!["code"]) == "G25M-PKG")!;
         Assert.Equal("G25MHGB", S(package["items"]![0]!["indicators"]![0]));
+        // правило B1: склад пакета для екрана — назвами (код інтервенції і коди показників лишаються для інтеграції)
+        Assert.Equal("Загальний аналіз крові розгорнутий G25M", S(package["items"]![0]!["serviceName"]));
+        Assert.Equal("Гемоглобін G25M", S(package["items"]![0]!["indicatorNames"]![0]));
         Assert.DoesNotContain((await Json(await otherAdmin.GetAsync($"{Lab}/mis/catalog/packages"))).AsArray(), p => S(p!["code"]) == "G25M-PKG");
         await Denied(await Courier.GetAsync($"{Lab}/mis/catalog/packages"), nameof(ApplicationOperations.MisServiceCatalogRead));
     }

@@ -76,7 +76,7 @@
           <q-list separator dense>
             <q-item v-for="j in journals" :key="j.id">
               <q-item-section>
-                <q-item-label>{{ j.name }} <span class="text-grey-6">· {{ j.code }}</span></q-item-label>
+                <q-item-label>{{ j.name }}</q-item-label>
                 <q-item-label caption>{{ kindLabel(j.kind) }} · {{ j.sectionName || $tr('усі підрозділи') }} · {{ j.numberMask }} · {{ j.resetPeriod === 'YEAR' ? $tr('щороку') : $tr('ніколи') }} · {{ $tr('записів') }}: {{ j.entriesCount }}</q-item-label>
               </q-item-section>
               <q-item-section side><q-toggle :value="j.isActive" dense @input="toggleActive(j)" /></q-item-section>

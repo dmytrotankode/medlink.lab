@@ -144,7 +144,7 @@ export default {
       if (!val || val.length < 2) { update(() => {}); return; }
       try {
         const list = this.asList(await this.$api.dictList('tests', { search: val, pageSize: 30 }));
-        update(() => { this.testOptions = list.map(t => ({ id: t.id, label: `${t.code} · ${t.name}` })); });
+        update(() => { this.testOptions = list.map(t => ({ id: t.id, label: t.name || t.code })); });
       } catch (e) { update(() => { this.testOptions = []; }); }
     },
     openCreate () { this.form = { payer: null, patient: null, tests: [], note: '' }; this.createOpen = true; },
