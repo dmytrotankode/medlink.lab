@@ -65,15 +65,29 @@ public sealed class HoklClientsSeeder
         var byTest = priceList.Items.Where(i => i.TestId != null).ToDictionary(i => i.TestId!, i => i.Price);
         var tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Price);
 
-        var candidates = await _db.Orders.Include(o => o.Tests).Include(o => o.Charges)
-            .Where(o => o.PayerId == null && o.RequestingDepartmentName == poly && o.Status != OrderStatuses.Cancelled).OrderBy(o => o.OrderDatetime).ToListAsync();
+        // на повному обсязі кандидатів тисячі: спершу лише ідентифікатори (у порядку часу), сутності — пакетами з очищенням трекера
+        var candidateIds = await _db.Orders.AsNoTracking()
+            .Where(o => o.PayerId == null && o.RequestingDepartmentName == poly && o.Status != OrderStatuses.Cancelled).OrderBy(o => o.OrderDatetime).Select(o => o.Id).ToListAsync();
         var weights = commercial.Select(c => HoklData.CommercialClinics.First(x => x.Code == c.Code).Weight).ToArray();
         var total = weights.Sum();
         var moved = 0;
-        for (var i = 0; i < candidates.Count; i++)
+        var selected = candidateIds.Select((id, i) => (Id: id, Index: i)).Where(x => Stable("hokl:clients:" + x.Id) % 1000 < RepairShare * 1000).ToList();
+        foreach (var chunk in selected.Chunk(200))
         {
-            var o = candidates[i];
-            if (Stable("hokl:clients:" + o.Id) % 1000 >= RepairShare * 1000) continue;
+            var chunkIds = chunk.Select(x => x.Id).ToList();
+            var loaded = (await _db.Orders.Include(o => o.Tests).Include(o => o.Charges).Where(o => chunkIds.Contains(o.Id)).ToListAsync()).ToDictionary(o => o.Id);
+            foreach (var (id, i) in chunk)
+            {
+                if (!loaded.TryGetValue(id, out var o)) continue;
+                MoveToClinic(o, i);
+            }
+            await _db.SaveChangesAsync();
+            _db.ChangeTracker.Clear();
+        }
+        return moved;
+
+        void MoveToClinic(LabOrder o, int i)
+        {
             var pick = Stable("hokl:clients:payer:" + o.Id) % 1000 / 1000.0 * total;
             var k = 0; var acc = weights[0];
             while (pick > acc && k < weights.Length - 1) acc += weights[++k];
@@ -94,16 +108,13 @@ public sealed class HoklClientsSeeder
                     PriceListId = priceList.Id, Amount = price, PayerAmount = price, CreatedOn = o.OrderDatetime
                 });
             }
-            if (charges.Count == 0) continue;
+            if (charges.Count == 0) return;
             foreach (var c in o.Charges.ToList()) _db.OrderCharges.Remove(c);
             foreach (var c in charges) _db.OrderCharges.Add(c);
             o.PayerId = payer.Id; o.ReferralType = ReferralTypes.ExternalClinic; o.ReferrerOrganizationName = payer.OrganizationName; o.ReferrerNumber = $"{payer.Code[3..]}-{1000 + i % 9000}";
             o.ReferrerDoctorName = "Лікар клініки-замовника"; o.RequestingDepartmentName = null; if (reception != null) o.DepartmentId = reception;
             o.TotalPrice = charges.Sum(c => c.Amount); o.PayerAmount = o.TotalPrice; o.PatientAmount = 0;
             moved++;
-            if (moved % 200 == 0) await _db.SaveChangesAsync();
         }
-        await _db.SaveChangesAsync();
-        return moved;
     }
 }

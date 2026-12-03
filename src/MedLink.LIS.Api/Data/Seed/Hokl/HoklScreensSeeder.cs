@@ -65,6 +65,8 @@ public sealed partial class HoklScreensSeeder
 
     private async Task StepAsync(string name, string note, Func<Task<int>> action)
     {
+        // точка збереження: на PostgreSQL помилка всередині транзакції блокує всі наступні команди, тож збій кроку відкочується лише до його початку
+        await using var tx = await _db.BeginNestedAsync();
         try
         {
             await ActAsAsync();
@@ -72,9 +74,15 @@ public sealed partial class HoklScreensSeeder
             var n = await action();
             await ActAsAsync();
             await MarkAsync(name, $"{note}: {n}");
+            await tx.CommitAsync();
             _log.LogInformation("ХОКЛ F3: {Note} — {N}", note, n);
         }
-        catch (Exception ex) { _log.LogError(ex, "ХОКЛ F3: крок «{Note}» не виконано", note); Failures.Add(name + ": " + ex.GetType().Name + ": " + ex.Message); _db.ChangeTracker.Clear(); }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "ХОКЛ F3: крок «{Note}» не виконано", note); Failures.Add(name + ": " + ex.GetType().Name + ": " + ex.Message);
+            await tx.RollbackAsync();
+            _db.ChangeTracker.Clear();
+        }
     }
 
     /// <summary>Усі блоки з одноразовими маркерами (порядок: довідники й документи → дані, що спираються на замовлення → сервісні сценарії).</summary>

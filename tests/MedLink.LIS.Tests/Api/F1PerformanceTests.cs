@@ -181,20 +181,21 @@ public class F1PerformanceTests
     private readonly ITestOutputHelper _out;
     public F1PerformanceTests(HoklPerfApiFactory f, ITestOutputHelper o) { _f = f; _out = o; }
 
-    private async Task Time(HttpClient c, string label, string url, int maxMs)
+    private readonly List<string> _failures = new();
+
+    /// <summary>Холодний (перший виклик) і теплий (повторний) замір; поріг — для теплого, для холодного — coldMaxMs.</summary>
+    private async Task Time(HttpClient c, string label, string url, int maxMs, int? coldMaxMs = null)
     {
-        await c.GetAsync(url); // прогрів
-        _f.Commands.Clear(); _f.Capture = true;
-        var sw = Stopwatch.StartNew();
-        var r = await c.GetAsync(url);
-        var body = await r.Content.ReadAsStringAsync();
-        sw.Stop(); _f.Capture = false;
-        var cmds = _f.Commands.ToList();
-        _out.WriteLine($"{label}: {sw.ElapsedMilliseconds} мс, {body.Length} байт, запитів {cmds.Count}, HTTP {(int)r.StatusCode}");
-        foreach (var (ms, sql) in cmds.OrderByDescending(x => x.Ms).Take(4))
+        var cold = await _f.MeasureAsync(c, url);
+        var warm = await _f.MeasureAsync(c, url);
+        _out.WriteLine($"| {label} | {cold.Ms} | {warm.Ms} | {warm.Bytes} | {warm.Commands.Count} |");
+        _out.WriteLine($"    холодний: {cold}");
+        _out.WriteLine($"    теплий: {warm}");
+        foreach (var (ms, sql) in cold.Commands.OrderByDescending(x => x.Ms).Take(3))
             _out.WriteLine($"    {ms} мс: {Regex.Replace(sql, @"\s+", " ")[..Math.Min(300, Regex.Replace(sql, @"\s+", " ").Length)]}");
-        Assert.True(r.IsSuccessStatusCode, body);
-        Assert.True(sw.ElapsedMilliseconds < maxMs, $"{label}: {sw.ElapsedMilliseconds} мс > {maxMs}");
+        Assert.True(warm.Status is >= 200 and < 300, warm.Body);
+        if (warm.Ms >= maxMs) _failures.Add($"{label}: теплий {warm.Ms} мс ≥ {maxMs}");
+        if (cold.Ms >= (coldMaxMs ?? int.MaxValue)) _failures.Add($"{label}: холодний {cold.Ms} мс ≥ {coldMaxMs}");
     }
 
     [Fact]
@@ -202,6 +203,8 @@ public class F1PerformanceTests
     {
         if (Environment.GetEnvironmentVariable("LIS_PERF") != "1") return;
         lock (_f.SeederLog) foreach (var line in _f.SeederLog) _out.WriteLine(line);
+        var seedPeak = _f.TakePeaks();
+        _out.WriteLine($"Пам'ять процесу під час засівання (пік): робочий набір {seedPeak.Ws} МБ, приватні {seedPeak.Priv} МБ; керована зараз {GC.GetTotalMemory(false) / (1024 * 1024)} МБ, жива після повного збирання {GC.GetTotalMemory(true) / (1024 * 1024)} МБ; GC: {(System.Runtime.GCSettings.IsServerGC ? "серверний" : "робочої станції")}");
         var c = await _f.HoklAsync("admin");
         var (orderId, patientId) = await _f.InHoklAsync(async (_, db) =>
         {
@@ -211,12 +214,20 @@ public class F1PerformanceTests
         });
         var to = DateTime.UtcNow.Date.AddDays(1);
         var q = $"from={to.AddDays(-30):yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+        _out.WriteLine("| Запит | Холодний, мс | Теплий, мс | Байт | SQL-запитів (теплий) |");
+        _out.WriteLine("|---|---|---|---|---|");
         await Time(c, "orders/{id}", $"/api/v1/lab/orders/{orderId}", 800);
         await Time(c, "orders/{id}/transitions", $"/api/v1/lab/orders/{orderId}/transitions", 800);
         await Time(c, "portal orders", $"/api/v1/lab/portal/{patientId}/orders?envelope=1&limit=20", 1500);
+        await Time(c, "worklist/summary", "/api/v1/lab/worklist/summary", 1500);
         await Time(c, "analytics/tat", $"/api/v1/lab/analytics/tat?{q}", 1500);
         await Time(c, "analytics/volume", $"/api/v1/lab/analytics/volume?{q}&groupBy=day", 1500);
-        await Time(c, "analytics/kpi", $"/api/v1/lab/analytics/kpi?{q}", 1500);
-        await Time(c, "analytics/kpi/trends", $"/api/v1/lab/analytics/kpi/trends?mode=years3&from={to.AddDays(-90):yyyy-MM-dd}&to={to:yyyy-MM-dd}", 1000);
+        // KPI з кешем (як на стенді): холодний — перший виклик для періоду (обчислення), теплий — з кешу
+        await Time(c, "analytics/kpi (30 діб)", $"/api/v1/lab/analytics/kpi?{q}", 1500, 2000);
+        await Time(c, "analytics/kpi (90 діб)", $"/api/v1/lab/analytics/kpi?from={to.AddDays(-90):yyyy-MM-dd}&to={to:yyyy-MM-dd}", 1500, 4000);
+        await Time(c, "analytics/kpi/trends", $"/api/v1/lab/analytics/kpi/trends?mode=years3&from={to.AddDays(-90):yyyy-MM-dd}&to={to:yyyy-MM-dd}", 1000, 2000);
+        var queryPeak = _f.TakePeaks();
+        _out.WriteLine($"Пам'ять процесу під час запитів (пік): робочий набір {queryPeak.Ws} МБ, приватні {queryPeak.Priv} МБ");
+        Assert.True(_failures.Count == 0, string.Join("; ", _failures));
     }
 }

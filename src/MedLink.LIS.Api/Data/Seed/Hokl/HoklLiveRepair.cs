@@ -118,7 +118,7 @@ public sealed class HoklLiveRepair
         var doctor = HoklDemoSeeder.EmployeeId("doctor1");
         var tech = HoklDemoSeeder.EmployeeId("tech2");
         var citoIds = new List<string>();
-        var pending = new List<(LabTestResult Result, LabOrder Order, LabOrderTest Test, string? Department)>();
+        var pending = new List<CriticalSnapshot>(); // знімок полів, а не сутності: граф замовлень не утримується в пам'яті між пакетами
         DateTime? from = null, to = null;
         var closed = 0;
         foreach (var chunk in ids.Chunk(150))
@@ -142,7 +142,7 @@ public sealed class HoklLiveRepair
         return (closed, citoIds, calls, from, to);
     }
 
-    private void CloseOrder(LabOrder o, DateTime now, string doctor, string tech, List<(LabTestResult, LabOrder, LabOrderTest, string?)> pending)
+    private void CloseOrder(LabOrder o, DateTime now, string doctor, string tech, List<CriticalSnapshot> pending)
     {
         var rnd = new Random((int)Stable(o.Id));
         var t0 = o.OrderDatetime;
@@ -172,7 +172,7 @@ public sealed class HoklLiveRepair
                 res.IsAutoVerified = false; res.VerifiedAt = vAt; res.VerifiedById = doctor; res.AutoVerifyBlockReason = null;
                 t.Status = OrderTestStatuses.Verified;
             }
-            if (ResultFlags.IsCritical(res.Flag)) pending.Add((res, o, t, o.RequestingDepartmentName));
+            if (ResultFlags.IsCritical(res.Flag)) pending.Add(new CriticalSnapshot(res.Id, res.EnteredAt, res.VerifiedAt, res.NumericValue, res.StringValue, o.Id, o.IsUrgentCito, t.TestCode, o.RequestingDepartmentName));
         }
         if (live.Count == 0) return;
         var last = live.Max(t => t.Result!.VerifiedAt ?? t.Result.EnteredAt);
@@ -200,26 +200,30 @@ public sealed class HoklLiveRepair
         return res;
     }
 
-    private async Task<int> AddPanicCallsAsync(List<(LabTestResult Result, LabOrder Order, LabOrderTest Test, string? Department)> pending, DateTime now)
+    private sealed record CriticalSnapshot(string ResultId, DateTime EnteredAt, DateTime? VerifiedAt, double? NumericValue, string? StringValue, string OrderId, bool Cito, string TestCode, string? Department);
+
+    private async Task<int> AddPanicCallsAsync(List<CriticalSnapshot> pending, DateTime now)
     {
         if (pending.Count == 0) return 0;
-        var have = (await _db.PanicCalls.AsNoTracking().Where(p => pending.Select(x => x.Result.Id).Contains(p.ResultId)).Select(p => p.ResultId).ToListAsync()).ToHashSet();
-        var candidates = pending.Where(x => !have.Contains(x.Result.Id)).OrderByDescending(x => x.Result.VerifiedAt).ToList();
+        var pendingIds = pending.Select(x => x.ResultId).ToList();
+        var have = (await _db.PanicCalls.AsNoTracking().Where(p => pendingIds.Contains(p.ResultId)).Select(p => p.ResultId).ToListAsync()).ToHashSet();
+        var candidates = pending.Where(x => !have.Contains(x.ResultId)).OrderByDescending(x => x.VerifiedAt).ToList();
         var recentLimit = now.AddHours(-48);
-        var skip = candidates.Where(x => x.Result.VerifiedAt >= recentLimit).Take(UncalledCriticalKept).Select(x => x.Result.Id).ToHashSet();
+        var skip = candidates.Where(x => x.VerifiedAt >= recentLimit).Take(UncalledCriticalKept).Select(x => x.ResultId).ToHashSet();
         var doctor = HoklDemoSeeder.EmployeeId("doctor1");
-        var names = await _db.Orders.AsNoTracking().Where(o => candidates.Select(c => c.Order.Id).Contains(o.Id)).Select(o => new { o.Id, Name = o.Patient != null ? o.Patient.Caption : "" }).ToDictionaryAsync(x => x.Id, x => x.Name ?? "");
+        var candidateOrders = candidates.Select(c => c.OrderId).Distinct().ToList();
+        var names = await _db.Orders.AsNoTracking().Where(o => candidateOrders.Contains(o.Id)).Select(o => new { o.Id, Name = o.Patient != null ? o.Patient.Caption : "" }).ToDictionaryAsync(x => x.Id, x => x.Name ?? "");
         var rnd = new Random(20261203);
         var added = 0;
-        foreach (var x in candidates.Where(x => !skip.Contains(x.Result.Id)))
+        foreach (var x in candidates.Where(x => !skip.Contains(x.ResultId)))
         {
-            var v = x.Result.VerifiedAt ?? x.Result.EnteredAt;
+            var v = x.VerifiedAt ?? x.EnteredAt;
             _db.PanicCalls.Add(new LabPanicCall
             {
-                ResultId = x.Result.Id, OrderId = x.Order.Id, PatientName = names.GetValueOrDefault(x.Order.Id, ""), TestCode = x.Test.TestCode,
-                Value = x.Result.NumericValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? x.Result.StringValue ?? "",
+                ResultId = x.ResultId, OrderId = x.OrderId, PatientName = names.GetValueOrDefault(x.OrderId, ""), TestCode = x.TestCode,
+                Value = x.NumericValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? x.StringValue ?? "",
                 DoctorNotifiedName = x.Department != null ? "Черговий лікар: " + x.Department : "Черговий лікар відділення", Phone = "внутр. " + rnd.Next(200, 699), Department = x.Department,
-                ReadbackConfirmed = true, NotifiedById = doctor, NotifiedAt = v.AddMinutes(U(rnd, 1, x.Order.IsUrgentCito ? 8 : 20)), CreatedOn = v,
+                ReadbackConfirmed = true, NotifiedById = doctor, NotifiedAt = v.AddMinutes(U(rnd, 1, x.Cito ? 8 : 20)), CreatedOn = v,
                 Comments = "Повідомлено телефоном, значення продиктовано і повторено"
             });
             if (++added % 500 == 0) { await _db.SaveChangesAsync(); _db.ChangeTracker.Clear(); }

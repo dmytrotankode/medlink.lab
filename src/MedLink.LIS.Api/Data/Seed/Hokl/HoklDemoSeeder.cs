@@ -58,7 +58,11 @@ public sealed class HoklDemoSeeder
             await TenantSeeder.SeedTenantAsync(services, tenantId, cfg, logger);
             using var scope = services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
-            await db.RunAsTenantAsync(tenantId, () => scope.ServiceProvider.GetRequiredService<HoklDemoSeeder>().SeedAsync());
+            // без спільної транзакції: кожен етап (структура, історія, агрегати, наповнення екранів) фіксується окремо — збій пізнього етапу
+            // на великому обсязі не відкочує вже створену організацію і персонал
+            using (db.Tenant.RunAs(tenantId))
+            using (db.Division.RunAs(null))
+                await scope.ServiceProvider.GetRequiredService<HoklDemoSeeder>().SeedAsync();
         }
         catch (Exception ex) { logger.LogError(ex, "Демо-організацію ХОКЛ не створено"); }
     }
@@ -88,48 +92,66 @@ public sealed class HoklDemoSeeder
     public async Task SeedAsync()
     {
         if (!IsHoklTenant) throw new InvalidOperationException("Сідер ХОКЛ виконується лише в тенанті ХОКЛ");
-        if (!await MarkedAsync(OrgMarker))
+        await StageAsync("Структура", async () =>
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            await SeedOrganizationAsync();
-            await MarkAsync(OrgMarker, "Структура демо-організації ХОКЛ");
-            _log.LogInformation("ХОКЛ: структуру створено за {Ms} мс", sw.ElapsedMilliseconds);
-        }
-        else
+            if (!await MarkedAsync(OrgMarker))
+            {
+                await SeedOrganizationAsync();
+                await MarkAsync(OrgMarker, "Структура демо-організації ХОКЛ");
+            }
+            else
+            {
+                await EnsureStaffAsync(); // персонал, доданий після першого засівання (патоморфологія)
+                await EnsureChannelMapsAsync();
+            }
+            await ActAsAdminAsync();
+            await _services.GetRequiredService<HoklClientsSeeder>().EnsureClientsAsync();
+        });
+        await StageAsync("Історія замовлень", async () =>
         {
-            await EnsureStaffAsync(); // персонал, доданий після першого засівання (патоморфологія)
-            await EnsureChannelMapsAsync();
-        }
-        await ActAsAdminAsync();
-        await _services.GetRequiredService<HoklClientsSeeder>().EnsureClientsAsync();
-        if (!await MarkedAsync(HistoryMarker))
-        {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
+            if (await MarkedAsync(HistoryMarker)) return;
             var n = await new HoklHistoryGenerator(_db, Days, OrdersPerDay, RandomSeed, DateTime.UtcNow).RunAsync();
             await MarkAsync(HistoryMarker, $"Історія ХОКЛ: {n} замовлень");
-            _log.LogInformation("ХОКЛ: історію ({Orders} замовлень) створено за {Ms} мс", n, sw.ElapsedMilliseconds);
-        }
-        if (KpiYears > 0 && !await MarkedAsync(KpiMarker))
+            _log.LogInformation("ХОКЛ: історія — {Orders} замовлень", n);
+        });
+        if (KpiYears > 0)
+            await StageAsync("Добові агрегати показників", async () =>
+            {
+                if (await MarkedAsync(KpiMarker)) return;
+                var n = await SeedKpiHistoryAsync();
+                await MarkAsync(KpiMarker, $"Добові агрегати показників: {n} рядків за {KpiYears} р.");
+            });
+        await StageAsync("Патоморфологія", async () =>
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            var n = await SeedKpiHistoryAsync();
-            await MarkAsync(KpiMarker, $"Добові агрегати показників: {n} рядків за {KpiYears} р.");
-            _log.LogInformation("ХОКЛ: добові агрегати показників ({Rows} рядків, {Years} р.) створено за {Ms} мс", n, KpiYears, sw.ElapsedMilliseconds);
-        }
-        if (!await MarkedAsync(HoklPathologySeeder.Marker))
-        {
+            if (await MarkedAsync(HoklPathologySeeder.Marker)) return;
             var cases = await _services.GetRequiredService<HoklPathologySeeder>().SeedAsync();
             await ActAsAdminAsync();
             if (cases > 0) await MarkAsync(HoklPathologySeeder.Marker, $"Патоморфологія ХОКЛ: {cases} справ");
-        }
+        });
         await SeedDemoContentAsync();
+    }
+
+    /// <summary>
+    /// Етап засівання у власній транзакції тенанта (під час старту — фіксується одразу; у запиті з наявною транзакцією — виконується в ній).
+    /// Пише в журнал тривалість і пам'ять процесу: на повному обсязі (≈ 40 тис. замовлень) сідер має вкладатися в ліміт пам'яті стенду.
+    /// </summary>
+    private async Task StageAsync(string name, Func<Task> action)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await _db.RunInTenantAsync(action);
+        _db.ChangeTracker.Clear();
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        _log.LogInformation("ХОКЛ: етап «{Stage}» — {Ms} мс, пам'ять процесу {WorkingSetMb} МБ (керована {ManagedMb} МБ)",
+            name, sw.ElapsedMilliseconds, process.WorkingSet64 / (1024 * 1024), GC.GetTotalMemory(false) / (1024 * 1024));
     }
 
     /// <summary>Наповнення екранів роликів: клініки-замовники, контроль якості, документи, лікарі й чергування. Кожен крок ідемпотентний і не зупиняє інші.</summary>
     private async Task SeedDemoContentAsync()
     {
-        async Task Step(string marker, string note, Func<Task<int>> action)
+        // кожен крок — окремий етап із точкою збереження: помилка кроку відкочує лише його, а не перериває транзакцію для наступних
+        async Task Step(string marker, string note, Func<Task<int>> action) => await StageAsync(note, async () =>
         {
+            await using var tx = await _db.BeginNestedAsync();
             try
             {
                 await ActAsAdminAsync();
@@ -137,9 +159,15 @@ public sealed class HoklDemoSeeder
                 var n = await action();
                 await ActAsAdminAsync();
                 if (marker != "") await MarkAsync(marker, $"{note}: {n}");
+                await tx.CommitAsync();
             }
-            catch (Exception ex) { _log.LogError(ex, "ХОКЛ: крок «{Note}» не виконано", note); _db.ChangeTracker.Clear(); }
-        }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "ХОКЛ: крок «{Note}» не виконано", note);
+                await tx.RollbackAsync();
+                _db.ChangeTracker.Clear();
+            }
+        });
         await Step(HoklClientsSeeder.Marker, "Клініки-замовники", () => _services.GetRequiredService<HoklClientsSeeder>().RepairHistoryAsync());
         await Step("", "Лікарі й чергування", () => _services.GetRequiredService<HoklDutySeeder>().SeedAsync());
         await Step(HoklQualitySeeder.Marker, "Контроль якості", () => _services.GetRequiredService<HoklQualitySeeder>().SeedAsync());

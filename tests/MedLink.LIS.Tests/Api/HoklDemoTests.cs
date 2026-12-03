@@ -41,7 +41,8 @@ public class HoklApiFactory : LisApiFactory
                 var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
                 await db.RunAsTenantAsync(HoklDemoSeeder.DefaultTenantId, async () =>
                 {
-                    var employee = await db.Employees.FirstAsync(e => e.Id == employeeId);
+                    var employee = await db.Employees.FirstOrDefaultAsync(e => e.Id == employeeId)
+                        ?? throw new InvalidOperationException($"Демо-організацію ХОКЛ не засіяно: співробітника «{key}» немає (див. журнал сідера)");
                     (await db.Persons.FirstAsync(p => p.Id == employee.PersonId)).UserId = identity;
                     await db.SaveChangesAsync();
                 });
@@ -110,6 +111,28 @@ public class HoklDemoTests
         var patientNames = await _f.InHoklAsync((_, db) => db.Patients.AsNoTracking().Select(p => p.LastName).Distinct().ToListAsync());
         Assert.True(patientNames.Count > 20);
         Assert.DoesNotContain(patientNames, n => HoklData.Staff.Any(s => s.LastName == n));
+    }
+
+    [Fact]
+    public async Task Startup_seeding_commits_each_stage_separately_without_an_ambient_transaction()
+    {
+        await _f.HoklAsync("admin");
+        // як під час старту: лише контекст тенанта, без спільної транзакції — кожен етап відкриває й фіксує власну
+        using var scope = _f.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        var seeder = scope.ServiceProvider.GetRequiredService<HoklDemoSeeder>();
+        using (db.Tenant.RunAs(HoklDemoSeeder.DefaultTenantId))
+        using (db.Division.RunAs(null))
+        {
+            var before = await db.RunInTenantAsync(() => seeder.CountsAsync());
+            await seeder.SeedAsync();
+            Assert.Null(db.Database.CurrentTransaction);
+            Assert.Equal(before, await db.RunInTenantAsync(() => seeder.CountsAsync()));
+            // маркери етапів зафіксовано окремо (структура, історія, патоморфологія, закриття застарілих і TAT)
+            var markers = new[] { HoklDemoSeeder.OrgMarker, HoklDemoSeeder.HistoryMarker, HoklPathologySeeder.Marker, HoklLiveRepair.Marker, HoklLiveRepair.TatMarker }
+                .Select(SeedService.MarkerCode).ToList();
+            Assert.Equal(markers.Count, await db.RunInTenantAsync(() => db.SeedMarkers.AsNoTracking().CountAsync(m => markers.Contains(m.Code))));
+        }
     }
 
     [Fact]

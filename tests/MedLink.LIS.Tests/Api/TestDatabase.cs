@@ -26,11 +26,12 @@ internal static class TestDatabase
 
     private static readonly object MigrateLock = new();
 
-    public static string Create(string? targetMigration = null)
+    /// <summary>Створює тестову БД (з іменем name — повторно використовує наявну, міграції ідемпотентні); повертає рядок власника.</summary>
+    public static string Create(string? targetMigration = null, string? name = null)
     {
         var connectionString = new NpgsqlConnectionStringBuilder(AppConnectionString)
         {
-            Database = $"medlink_lab_test_{Guid.NewGuid():N}",
+            Database = name ?? $"medlink_lab_test_{Guid.NewGuid():N}",
             Username = OwnerUsername,
             Password = OwnerPassword
         }.ConnectionString;

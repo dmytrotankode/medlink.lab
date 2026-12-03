@@ -36,7 +36,13 @@ public class LisApiFactory : WebApplicationFactory<Program>
     public const string AdminIdentityUserId = "00000000-0000-4000-8000-00000000a001";
 
     private static readonly string[] DemoEmployees = { DemoDataSeeder.Admin, DemoDataSeeder.Doctor, DemoDataSeeder.Technician, DemoDataSeeder.Nurse, DemoDataSeeder.Courier, DemoDataSeeder.Registrar, DemoDataSeeder.Pathologist, DemoDataSeeder.Histotechnician, DemoDataSeeder.LabHead, DemoDataSeeder.QualityManager, DemoDataSeeder.Bacteriologist, DemoDataSeeder.Auditor, DemoDataSeeder.CourierMan };
-    private readonly string _connectionString = TestDatabase.Create();
+    private readonly string _connectionString;
+    private readonly bool _keepDatabase;
+
+    public LisApiFactory() => (_connectionString, _keepDatabase) = OpenDatabase();
+
+    /// <summary>Тимчасова БД тесту (видаляється в Dispose); похідні фабрики можуть повернути збережену БД (keep = true), яку Dispose не чіпає.</summary>
+    protected virtual (string ConnectionString, bool Keep) OpenDatabase() => (TestDatabase.Create(), false);
     private readonly ConcurrentDictionary<string, bool> _selected = new();
     private readonly Dictionary<string, Guid> _roleIds = new();
     private readonly Dictionary<string, Guid> _employeeProfileIds = new();
@@ -245,7 +251,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        TestDatabase.Drop(_connectionString);
+        if (!_keepDatabase) TestDatabase.Drop(_connectionString);
         try { if (Directory.Exists(WsiDir)) Directory.Delete(WsiDir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }
