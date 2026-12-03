@@ -2,12 +2,12 @@
   <div class="settings-page" data-testid="settingsPage">
     <page-header :title="$tr('Налаштування лабораторії')" icon="fas fa-cog" :subtitle="$tr('Реквізити, логотип, нумератори, принтер етикеток, бланки, телефон паніки, retention')" :breadcrumbs="[{ label: $tr('Адміністрування') }, { label: $tr('Налаштування') }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
-      <q-btn data-guide-id="settings-save" unelevated dense color="primary" icon="save" :label="$tr('Зберегти')" :loading="saving" data-testid="settingsSave" @click="save" />
+      <q-btn v-if="can.edit" data-guide-id="settings-save" unelevated dense color="primary" icon="save" :label="$tr('Зберегти')" :loading="saving" data-testid="settingsSave" @click="save" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
-    <div class="row q-col-gutter-md">
+    <div class="row q-col-gutter-md" :inert="!can.edit" data-testid="settingsForm">
       <div class="col-12 col-lg-6">
         <div class="medlink-card q-pa-md q-mb-md">
           <div class="section-title">{{ $tr('Реквізити') }}</div>
@@ -36,8 +36,8 @@
               </div>
             </div>
             <div class="col">
-              <q-file data-testid="settingsLogoFile" v-model="logoFile" outlined dense :label="$tr('PNG / SVG / JPG до 300 КБ')" accept="image/*" @input="readLogo" />
-              <q-btn v-if="form.logoBase64" flat dense color="negative" :label="$tr('Прибрати')" class="q-mt-xs" @click="form.logoBase64 = null" />
+              <q-file v-if="can.edit" data-testid="settingsLogoFile" v-model="logoFile" outlined dense :label="$tr('PNG / SVG / JPG до 300 КБ')" accept="image/*" @input="readLogo" />
+              <q-btn v-if="can.edit && form.logoBase64" flat dense color="negative" :label="$tr('Прибрати')" class="q-mt-xs" @click="form.logoBase64 = null" />
             </div>
           </div>
         </div>
@@ -62,21 +62,21 @@
                 <tr v-for="(v, k) in numeratorRows" :key="k"><td>{{ k }}</td><td class="text-center"><q-input v-model.number="numeratorRows[k]" dense borderless type="number" input-class="text-center" /></td></tr>
               </tbody>
             </q-markup-table>
-            <q-btn data-guide-id="settings-numsave" flat dense color="primary" :label="$tr('Зберегти нумератори')" class="q-mt-xs" @click="saveNumerators" />
+            <q-btn v-if="can.numerators" data-guide-id="settings-numsave" flat dense color="primary" :label="$tr('Зберегти нумератори')" class="q-mt-xs" @click="saveNumerators" />
           </div>
         </div>
 
         <div class="medlink-card q-pa-md q-mb-md" data-testid="moduleSettings">
           <div class="section-title">{{ $tr('Модулі') }}</div>
           <div class="row q-col-gutter-sm">
-            <div class="col-12 col-md-8">
+            <div class="col-12" :class="{ 'col-md-8': can.applyProfile }">
               <q-select data-guide-id="settings-clinic-profile-select" v-model="clinicProfileCode" :options="clinicProfiles" option-value="code" option-label="caption" emit-value map-options outlined dense :label="$tr('Профіль налаштувань (набір правил однією дією)')" data-testid="settingsProfile">
                 <template v-slot:option="scope">
                   <q-item v-bind="scope.itemProps" v-on="scope.itemEvents"><q-item-section><q-item-label>{{ scope.opt.caption }}</q-item-label><q-item-label caption>{{ scope.opt.description }}</q-item-label></q-item-section></q-item>
                 </template>
               </q-select>
             </div>
-            <div class="col-12 col-md-4"><q-btn data-guide-id="settings-clinic-profile-apply" outline color="primary" icon="playlist_add_check" :label="$tr('Застосувати профіль')" class="full-width" :disable="!clinicProfileCode" :loading="applying" data-testid="settingsProfileApply" @click="applyProfile" /></div>
+            <div v-if="can.applyProfile" class="col-12 col-md-4"><q-btn data-guide-id="settings-clinic-profile-apply" outline color="primary" icon="playlist_add_check" :label="$tr('Застосувати профіль')" class="full-width" :disable="!clinicProfileCode" :loading="applying" data-testid="settingsProfileApply" @click="applyProfile" /></div>
             <div v-if="form.clinicProfile" class="col-12 text-caption text-grey-7">{{ $tr('Останній застосований профіль:') }} <b>{{ clinicProfileCaption(form.clinicProfile) }}</b>{{ $tr('. Окремі правила нижче можна змінити й зберегти.') }}</div>
             <div class="col-12"><q-toggle data-guide-id="settings-simplified-process" v-model="form.simplifiedProcess" color="primary" :label="$tr('Спрощений процес: без забору, тари та приймання')" data-testid="settingsSimplifiedProcess" /></div>
             <div class="col-12"><q-select data-guide-id="settings-result-publish-select" v-model="form.resultPublishOn" outlined dense emit-value map-options :options="publishOptions" :label="$tr('Коли відкривати результат пацієнту (кабінет і сповіщення)')" data-testid="settingsResultPublishOn" /></div>
@@ -174,6 +174,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
+import { allows } from '../../utils/resultRules';
 import { printTest, printerFromSettings, AGENT_UNREACHABLE_MESSAGE } from '../../services/printAgentService';
 
 
@@ -230,6 +231,10 @@ export default {
     testOptions () {
       const f = (this.testFilter || '').toLowerCase();
       return (this.$store.getters['dictionaries/items']('tests') || []).filter(t => !f || (t.name || '').toLowerCase().includes(f) || (t.code || '').toLowerCase().includes(f)).map(t => ({ value: t.code, label: t.name || t.code }));
+    },
+    can () {
+      const rights = this.$store.state.context.rights;
+      return { edit: allows(rights, 'LabSettingsUpdate'), numerators: allows(rights, 'NumeratorUpdate'), applyProfile: allows(rights, 'ClinicProfileApply') };
     },
     me () { return this.$store.getters['context/currentEmployee']; },
     employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },

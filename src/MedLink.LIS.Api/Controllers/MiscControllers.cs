@@ -166,10 +166,10 @@ public sealed class SettingsController : LisControllerBase
     private readonly DictionaryService _dict;
     public SettingsController(SettingsService settings, DictionaryService dict) { _settings = settings; _dict = dict; }
 
-    /// <summary>Реквізити лабораторії, принтер етикеток (TCP/RAW 9100), шаблони бланків.</summary>
+    /// <summary>Реквізити лабораторії, принтер етикеток (TCP/RAW 9100), шаблони бланків. Читання без окремого права: контекст кожного профілю бере звідси принтер, бланки й модулі.</summary>
     [HttpGet("settings/lab")] public async Task<IActionResult> Lab() => Ok(await _settings.GetAsync());
     [HttpPut("settings/lab")] [OperationRight(nameof(ApplicationOperations.LabSettingsUpdate))] public async Task<IActionResult> UpdateLab([FromBody] LabSettingsRequest req) => Ok(await _settings.UpdateAsync(req));
-    [HttpGet("settings/lab/profiles")] [OperationRight(nameof(ApplicationOperations.ClinicProfilesRead))] public IActionResult Profiles() => Ok(SettingsService.Profiles());
+    [HttpGet("settings/lab/profiles")] [OperationRight(nameof(ApplicationOperations.ClinicProfilesRead))] [OperationRight(nameof(ApplicationOperations.LabSettingsRead))] public IActionResult Profiles() => Ok(SettingsService.Profiles());
     [HttpPost("settings/lab/profiles/{code}/apply")] [OperationRight(nameof(ApplicationOperations.ClinicProfileApply))] public async Task<IActionResult> ApplyProfile(string code) => Ok(await _settings.ApplyProfileAsync(code));
 
     /// <summary>Користувачі = org_employee (CRUD, LAB_ADMIN).</summary>
@@ -179,7 +179,7 @@ public sealed class SettingsController : LisControllerBase
     [HttpPut("settings/users/{id}")] public async Task<IActionResult> UpdateUser(string id, [FromBody] System.Text.Json.JsonElement body) => Ok(await _dict.UpdateAsync("employees", id, body));
     [HttpDelete("settings/users/{id}")] [OperationRight(nameof(ApplicationOperations.DictionaryEntryDelete))] public async Task<IActionResult> DeleteUser(string id) => Ok(await _dict.DeleteAsync("employees", id));
 
-    [HttpGet("settings/numerators")] public async Task<IActionResult> Numerators() => Ok(await _settings.NumeratorsAsync());
+    [HttpGet("settings/numerators")] [OperationRight(nameof(ApplicationOperations.LabSettingsRead))] [OperationRight(nameof(ApplicationOperations.NumeratorUpdate))] public async Task<IActionResult> Numerators() => Ok(await _settings.NumeratorsAsync());
     [HttpPut("settings/numerators/{code}")] [OperationRight(nameof(ApplicationOperations.NumeratorUpdate))] public async Task<IActionResult> UpdateNumerator(string code, [FromBody] NumeratorRequest req) => Ok(await _settings.UpdateNumeratorAsync(code, req));
     [HttpGet("settings/counters")] public async Task<IActionResult> Counters() => Ok(await _settings.CountersAsync());
 }

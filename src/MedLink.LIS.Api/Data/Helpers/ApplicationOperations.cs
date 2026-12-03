@@ -274,6 +274,9 @@ public static class ApplicationOperations
     [Display(Name = "Видалення аналізатора", Description = "Видалення аналізатора")]
     public static readonly string AnalyzerDelete = "Видалення аналізатора";
 
+    [Display(Name = "Аналізатори та коннектори: перегляд", Description = "Сторінка «Аналізатори та коннектори» без змін: картка й журнал коннектора, симулятор повідомлення, попередній перегляд замовлення для приладу (T-542)")]
+    public static readonly string AnalyzersRead = "Аналізатори та коннектори: перегляд";
+
     [Display(Name = "Видалення запису журналу", Description = "Видалення запису журналу обміну аналізатора")]
     public static readonly string AnalyzerMessageDelete = "Видалення запису журналу";
 
@@ -417,6 +420,9 @@ public static class ApplicationOperations
 
     [Display(Name = "Зміна налаштувань лабораторії", Description = "Зміна налаштувань лабораторії")]
     public static readonly string LabSettingsUpdate = "Зміна налаштувань лабораторії";
+
+    [Display(Name = "Налаштування лабораторії: перегляд", Description = "Сторінка «Налаштування лабораторії» без змін: нумератори, профілі налаштувань клініки (T-542)")]
+    public static readonly string LabSettingsRead = "Налаштування лабораторії: перегляд";
 
     [Display(Name = "Перегляд профілів налаштувань клініки", Description = "Перегляд профілів налаштувань клініки")]
     public static readonly string ClinicProfilesRead = "Перегляд профілів налаштувань клініки";

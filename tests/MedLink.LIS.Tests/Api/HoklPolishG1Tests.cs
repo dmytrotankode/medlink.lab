@@ -82,7 +82,7 @@ public class HoklPolishG1Tests
         Assert.Equal(OrderStatuses.Released, left.Status);
         Assert.NotNull(left.ReleasedAt);
         var live = await Json(await (await _f.HoklAsync("admin")).GetAsync($"{Base}/cito/sla"));
-        Assert.Equal(0, live["overdue"]!.GetValue<int>());
+        Assert.True(live["overdue"]!.GetValue<int>() == 0, "прострочені CITO: " + live["items"]!.AsArray().Where(i => i!["overdue"]!.GetValue<bool>()).Select(i => i!.ToJsonString()).FirstOrDefault());
     }
 
     [Fact]

@@ -67,12 +67,12 @@ public class DataIndependenceTests
     public void Permission_catalog_maps_every_operation_to_130_docx_form_codes()
     {
         var operations = ApplicationOperations.GetDeclaredOperations().Select(o => o.OperationName).ToList();
-        Assert.Equal(477, operations.Count);
-        Assert.Equal(477, PermissionCatalog.CodeByOperation.Count);
+        Assert.Equal(479, operations.Count);
+        Assert.Equal(479, PermissionCatalog.CodeByOperation.Count);
         Assert.All(operations, o => Assert.True(PermissionCatalog.CodeByOperation.ContainsKey(o), o));
         var permissions = PermissionCatalog.Permissions().ToList();
-        Assert.Equal(456, permissions.Count);
-        Assert.Equal(456, permissions.Select(p => p.Code).Distinct().Count());
+        Assert.Equal(458, permissions.Count);
+        Assert.Equal(458, permissions.Select(p => p.Code).Distinct().Count());
         Assert.All(permissions, p => Assert.Matches(new Regex("^[a-z_]+(\\.[a-z_]+)+$"), p.Code));
         Assert.All(permissions, p => Assert.InRange(p.Caption.Length, 1, 512));
         Assert.All(DocxCodes, c => Assert.Contains(c, permissions.Select(p => p.Code)));
@@ -81,6 +81,7 @@ public class DataIndependenceTests
     [Fact]
     public void Lab_roles_keep_the_same_rights_under_the_permission_codes()
     {
+        // 03.12.2026 (T-542): +2 операції перегляду AnalyzersRead (адміністратор, лікар-лаборант, завідувач) і LabSettingsRead (адміністратор, завідувач)
         // 02.12.2026: +10 операцій потоків FX-hokl (масове надходження, пульт показу) і FX-bi (KPI, економіка тесту, антибіотикограма, епідмоніторинг)
         var security = RightsSeedHelper.Security;
         Assert.All(PermissionCatalog.CodeByOperation.GroupBy(kv => kv.Value), group =>
@@ -89,8 +90,8 @@ public class DataIndependenceTests
             Assert.True(roleSets.Count == 1, $"{group.Key}: {string.Join(" / ", roleSets)}");
         });
         var rights = security.LabRoles.ToDictionary(r => r.Code, r => security.OperationsOf(r.Code).Select(o => PermissionCatalog.CodeByOperation[o]).ToHashSet());
-        Assert.Equal(451, rights["LAB_ADMIN"].Count);
-        Assert.Equal(245, rights["LAB_DOCTOR"].Count);
+        Assert.Equal(453, rights["LAB_ADMIN"].Count);
+        Assert.Equal(246, rights["LAB_DOCTOR"].Count);
         Assert.Equal(41, rights["PATHOLOGIST"].Count);
         Assert.Equal(141, rights["LAB_TECHNICIAN"].Count);
         Assert.Equal(30, rights["HISTOTECHNICIAN"].Count);
@@ -101,11 +102,11 @@ public class DataIndependenceTests
         Assert.Equal(105, rights["REGISTRAR"].Count);
         Assert.Equal(18, rights["PATHOLOGY_REGISTRAR"].Count);
         Assert.Equal(34, rights["FINANCIER"].Count);
-        Assert.Equal(259, rights["LAB_HEAD"].Count);
+        Assert.Equal(261, rights["LAB_HEAD"].Count);
         Assert.Equal(57, rights["QUALITY_MANAGER"].Count);
         Assert.Equal(39, rights["BACTERIOLOGIST"].Count);
         Assert.Equal(53, rights["AUDITOR"].Count);
-        Assert.Equal(1718, rights.Values.Sum(r => r.Count));
+        Assert.Equal(1723, rights.Values.Sum(r => r.Count));
         Assert.Equal(security.OperationRoles[nameof(ApplicationOperations.ResultsRead)].OrderBy(r => r), security.OperationRoles[nameof(ApplicationOperations.OrderPrintReport)].OrderBy(r => r));
     }
 
