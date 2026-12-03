@@ -189,6 +189,21 @@ public class F1PerformanceLogicTests
         await using var idx = new NpgsqlCommand("SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'ix_lab_order_tenant_id_patient_id_order_datetime'", connection);
         Assert.Equal(1L, (long)(await idx.ExecuteScalarAsync())!);
     }
+
+    [Fact]
+    public async Task Tenant_functions_are_parallel_safe_and_verified_at_index_exists()
+    {
+        // функції політик RLS лише читають параметри сеансу — PARALLEL SAFE; інакше жоден запит під роллю застосунку не отримує паралельного плану (аналітика в 2–5 разів повільніша)
+        await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
+        await connection.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT proname::text, proparallel::text FROM pg_proc WHERE proname IN ('lis_tenant_guard', 'lis_current_tenant') ORDER BY proname", connection);
+        var functions = new Dictionary<string, string>();
+        await using (var r = await cmd.ExecuteReaderAsync())
+            while (await r.ReadAsync()) functions[r.GetString(0)] = r.GetString(1);
+        Assert.Equal(new Dictionary<string, string> { ["lis_current_tenant"] = "s", ["lis_tenant_guard"] = "s" }, functions);
+        await using var idx = new NpgsqlCommand("SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'ix_lab_test_result_tenant_id_verified_at'", connection);
+        Assert.Equal(1L, (long)(await idx.ExecuteScalarAsync())!);
+    }
 }
 
 /// <summary>Повний обсяг ХОКЛ (90 діб × 450 замовлень): час відповіді; запускається лише зі змінною середовища LIS_PERF=1.</summary>

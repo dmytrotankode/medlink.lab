@@ -2172,4 +2172,5 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
   - `/analytics/volume`: `totalOrders` і `orders` для `groupBy=day|department` — за таблицею замовлень (замовлення періоду, що мають тести), без повторного з'єднання тест↔результат.
   - `/analytics/tat`: `tiles.samples` і `tiles.rejectedSamples` — одним агрегатом.
   - `/worklist/summary`: `pending`, `resulted`, `needsReview`, `noEquipment` — одним групуванням активних тестів; `verifiedToday` і `autoVerifiedToday` — одним запитом за новим індексом `ix_lab_test_result_tenant_id_verified_at` (`lab_test_result`: `tenant_id, verified_at`).
+- Міграція `0053_k1_result_verified_at_index`: індекс `ix_lab_test_result_tenant_id_verified_at` і атрибут `PARALLEL SAFE` функцій політик RLS `lis_tenant_guard()`, `lis_current_tenant()` (лише читають параметри сеансу) — запити під роллю застосунку отримують паралельні плани; відповіді API без змін.
 - Засівання демо-організації ХОКЛ (`Lab:Hokl:Enabled`) під час старту фіксує кожен етап окремою транзакцією; кроки наповнення мають точку збереження (помилка кроку не відкочує організацію). Скидання з пульта показу — без змін.

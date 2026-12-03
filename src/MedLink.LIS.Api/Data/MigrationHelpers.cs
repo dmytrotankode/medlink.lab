@@ -12,7 +12,7 @@ public static class MigrationHelpers
     {
         migrationBuilder.Sql("""
             CREATE OR REPLACE FUNCTION lis_tenant_guard() RETURNS boolean
-            LANGUAGE plpgsql STABLE COST 0.0001 AS $$
+            LANGUAGE plpgsql STABLE PARALLEL SAFE COST 0.0001 AS $$
             BEGIN
                 IF coalesce(current_setting('app.tenant_id', true), '') <> '' THEN
                     RETURN true;
@@ -30,7 +30,7 @@ public static class MigrationHelpers
             """);
         migrationBuilder.Sql("""
             CREATE OR REPLACE FUNCTION lis_current_tenant() RETURNS uuid
-            LANGUAGE plpgsql STABLE AS $$
+            LANGUAGE plpgsql STABLE PARALLEL SAFE AS $$
             BEGIN
                 PERFORM lis_tenant_guard();
                 RETURN NULLIF(current_setting('app.tenant_id', true), '')::uuid;
@@ -49,7 +49,7 @@ public static class MigrationHelpers
         var checks = string.Join("\n                    OR ", lookupSettings.Select(s => $"coalesce(current_setting('{s}', true), '') <> ''"));
         migrationBuilder.Sql($"""
             CREATE OR REPLACE FUNCTION lis_tenant_guard() RETURNS boolean
-            LANGUAGE plpgsql STABLE COST 0.0001 AS $$
+            LANGUAGE plpgsql STABLE PARALLEL SAFE COST 0.0001 AS $$
             BEGIN
                 IF coalesce(current_setting('app.tenant_id', true), '') <> '' THEN
                     RETURN true;
