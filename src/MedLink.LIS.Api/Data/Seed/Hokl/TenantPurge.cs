@@ -51,6 +51,37 @@ SELECT table_name AS ""Value"" FROM information_schema.columns WHERE table_schem
         return order;
     }
 
+    /// <summary>
+    /// Видаляє рядки кореневої таблиці за переліком id і всі рядки, що на них посилаються (рекурсивно, за зовнішніми ключами PostgreSQL), лише в межах поточного тенанта.
+    /// Інші дані тенанта не зачіпаються. Повертає кількість видалених рядків за таблицями.
+    /// </summary>
+    public static async Task<Dictionary<string, int>> DeleteRowsAsync(LisDbContext db, string rootTable, IReadOnlyCollection<string> ids)
+    {
+        var counts = new Dictionary<string, int>();
+        if (ids.Count == 0) return counts;
+        if (ids.Any(i => !Guid.TryParse(i, out _))) throw new ArgumentException("Очікуються GUID-ідентифікатори", nameof(ids));
+        var tenant = db.CurrentTenantId;
+        if (string.IsNullOrEmpty(tenant)) throw new InvalidOperationException("Тенант не визначено");
+        var withTenant = (await db.Database.SqlQueryRaw<string>(TenantColumnSql).ToListAsync()).ToHashSet();
+        var fks = await db.Database.SqlQueryRaw<FkRow>(FkSql).ToListAsync();
+        db.Database.SetCommandTimeout(600);
+
+        async Task Rec(string table, string cond, List<string> path)
+        {
+            foreach (var fk in fks.Where(f => f.Parent == table && f.Child != table && !path.Contains(f.Child)))
+                await Rec(fk.Child, $"{Q(fk.ChildColumn)} IN (SELECT id FROM {Q(table)} WHERE {cond})", path.Append(table).ToList());
+            foreach (var fk in fks.Where(f => f.Parent == table && f.Child == table && f.Nullable))
+                await db.Database.ExecuteSqlRawAsync($"UPDATE {Q(table)} SET {Q(fk.ChildColumn)} = NULL WHERE {Q(fk.ChildColumn)} IN (SELECT id FROM {Q(table)} WHERE {cond})");
+            var sql = withTenant.Contains(table)
+                ? $"DELETE FROM {Q(table)} WHERE ({cond}) AND tenant_id::text = {{0}}"
+                : $"DELETE FROM {Q(table)} WHERE {cond}";
+            var n = await db.Database.ExecuteSqlRawAsync(sql, tenant);
+            if (n > 0) counts[table] = counts.GetValueOrDefault(table) + n;
+        }
+        await Rec(rootTable, $"id IN ({string.Join(",", ids.Select(i => "'" + i + "'"))})", new List<string>());
+        return counts;
+    }
+
     public static async Task<Dictionary<string, int>> DeleteDependentsAsync(LisDbContext db, IEnumerable<string> roots, IEnumerable<string> extraTables)
     {
         var tenant = db.CurrentTenantId;

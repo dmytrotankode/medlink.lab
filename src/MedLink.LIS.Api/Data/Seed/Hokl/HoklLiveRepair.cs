@@ -1,0 +1,287 @@
+// =============================================================================
+// Живий зріз демо-організації ХОКЛ (F3). Історія, згенерована під час розгортання, лишає «хвіст» незавершених направлень (результати на
+// перегляді, проби в дорозі), які з часом стають прострочені на сотні діб: на екранах CITO, диспетчерського посту, дашборду і паніки це
+// виглядає як зламана лабораторія. Тут:
+//  • RepairHistoryAsync (маркер hokl.f3.history, один раз): старі незавершені направлення доводяться до видачі з реалістичним часом; історичні CITO
+//    підганяються до норми 45 хв (≈ 89 % у нормі, решта — помірні порушення); для підтверджених критичних значень записуються дзвінки
+//    (без дзвінка лишається кілька свіжих — для сцени «паніка»); добові агрегати показників сирого вікна перебудовуються;
+//  • PrepareLiveAsync (без маркера, повторюваний, перед записом роликів): ще раз закриває все, що встигло застаріти, і додає «живу зміну» —
+//    свіжі направлення за останні години та 6–12 відкритих CITO зі свіжими термінами.
+// Агрегати давніх періодів (HoklKpiHistory) і дані якості (HoklQualitySeeder) не чіпаються.
+// =============================================================================
+using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Services.Bi;
+using MedLink.LIS.Core.Clinical;
+using Microsoft.EntityFrameworkCore;
+
+namespace MedLink.LIS.Api.Data.Seed.Hokl;
+
+public sealed record HoklLiveReport(int Closed, int CitoRetimed, int PanicCalls, int GeneratedOrders, int OpenCito, int OpenOrders);
+
+public sealed class HoklLiveRepair
+{
+    public const string Marker = "hokl.f3.history";
+    public const double CitoInNormShare = 0.89;
+    public const int FreshCitoMin = 6, FreshCitoTarget = 9;
+    private const int UncalledCriticalKept = 5;
+
+    private static readonly string[] OpenStatuses =
+    {
+        OrderStatuses.New, OrderStatuses.Collected, OrderStatuses.InTransit, OrderStatuses.Received, OrderStatuses.InProgress, OrderStatuses.PartiallyCompleted, OrderStatuses.Completed
+    };
+
+    private readonly LisDbContext _db;
+    private readonly IConfiguration _cfg;
+    private readonly ILogger<HoklLiveRepair> _log;
+    private Dictionary<string, LabTestDefinition> _tests = new();
+
+    public HoklLiveRepair(LisDbContext db, IConfiguration cfg, ILogger<HoklLiveRepair> log) { _db = db; _cfg = cfg; _log = log; }
+
+    // ------------------------------------------------------------------ детермінована випадковість
+
+    private static uint Stable(string s)
+    {
+        var h = 2166136261u;
+        foreach (var c in s) { h ^= c; h *= 16777619u; }
+        return h;
+    }
+
+    private static double Stable01(string s) => Stable(s) / (double)uint.MaxValue;
+    private static double U(Random r, double a, double b) => a + r.NextDouble() * (b - a);
+
+    // ------------------------------------------------------------------ історія (один раз)
+
+    public async Task<HoklLiveReport> RepairHistoryAsync()
+    {
+        var now = DateTime.UtcNow;
+        var (closed, citoClosed, calls, from, to) = await CloseOldAsync(now);
+        var (retimed, f2, t2) = await RetimeCitoAsync(null, now.AddHours(-3), from, to); from = f2; to = t2;
+        await RebuildKpiAsync(from, to);
+        _log.LogInformation("ХОКЛ F3: закрито {Closed} застарілих направлень, CITO підігнано {Cito}, дзвінків {Calls}", closed, retimed, calls);
+        return new HoklLiveReport(closed, retimed, calls, 0, await OpenCitoAsync(now), await OpenOrdersAsync());
+    }
+
+    // ------------------------------------------------------------------ живий зріз (повторюваний)
+
+    public async Task<HoklLiveReport> PrepareLiveAsync(int routineTarget = 45)
+    {
+        var now = DateTime.UtcNow;
+        var (closed, citoClosed, calls, from, to) = await CloseOldAsync(now);
+        var retimed = 0;
+        if (citoClosed.Count > 0) { var rr = await RetimeCitoAsync(citoClosed, now.AddHours(-3), from, to); retimed = rr.Count; from = rr.From; to = rr.To; }
+        if (from.HasValue) await RebuildKpiAsync(from, to);
+
+        var generated = 0;
+        var seed = (_cfg.GetValue<int?>("Lab:Hokl:Seed") ?? 20261201) ^ (int)(now.Ticks / TimeSpan.TicksPerMinute);
+        var recent = await _db.Orders.AsNoTracking().CountAsync(o => o.PathologyKind == null && o.LabDepartment == null && o.OrderDatetime >= now.AddHours(-3));
+        var openCito = await OpenFreshCitoAsync(now);
+        for (var round = 0; round < 4 && (openCito < FreshCitoMin || recent < routineTarget); round++)
+        {
+            var addCito = openCito < FreshCitoMin ? FreshCitoTarget - openCito + round * 2 : 0;
+            var addRoutine = Math.Max(0, routineTarget - recent);
+            var gen = new HoklHistoryGenerator(_db, 1, 1, seed + round * 7919, DateTime.UtcNow);
+            generated += await gen.AddLiveAsync(addRoutine, addCito, 180);
+            recent = await _db.Orders.AsNoTracking().CountAsync(o => o.PathologyKind == null && o.LabDepartment == null && o.OrderDatetime >= now.AddHours(-3));
+            openCito = await OpenFreshCitoAsync(now);
+        }
+        _log.LogInformation("ХОКЛ F3: живий зріз — закрито {Closed}, додано {Gen} направлень, відкритих CITO {Cito}", closed, generated, openCito);
+        return new HoklLiveReport(closed, retimed, calls, generated, await OpenCitoAsync(now), await OpenOrdersAsync());
+    }
+
+    private Task<int> OpenFreshCitoAsync(DateTime now) =>
+        _db.Orders.AsNoTracking().CountAsync(o => o.IsUrgentCito && o.PathologyKind == null && o.LabDepartment == null && o.ReleasedAt == null && !OrderStatuses.Terminal.Contains(o.Status) && o.OrderDatetime >= now.AddHours(-3));
+
+    private Task<int> OpenCitoAsync(DateTime now) =>
+        _db.Orders.AsNoTracking().CountAsync(o => o.IsUrgentCito && o.PathologyKind == null && o.ReleasedAt == null && o.Status != OrderStatuses.Released && !OrderStatuses.Terminal.Contains(o.Status));
+
+    private Task<int> OpenOrdersAsync() =>
+        _db.Orders.AsNoTracking().CountAsync(o => o.PathologyKind == null && o.LabDepartment == null && OpenStatuses.Contains(o.Status));
+
+    // ------------------------------------------------------------------ закриття застарілих
+
+    /// <summary>Доводить до видачі незавершені направлення, старші за 12 год (CITO — за 46 хв, тобто після строку). Повертає: кількість, ідентифікатори CITO, дзвінки, межі дат.</summary>
+    private async Task<(int Closed, List<string> CitoClosed, int Calls, DateTime? From, DateTime? To)> CloseOldAsync(DateTime now)
+    {
+        _tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Code, StringComparer.OrdinalIgnoreCase);
+        var routineCutoff = now.AddHours(-12);
+        var citoCutoff = now.AddMinutes(-46);
+        var ids = await _db.Orders.AsNoTracking()
+            .Where(o => o.PathologyKind == null && o.LabDepartment == null && OpenStatuses.Contains(o.Status) && o.ReleasedAt == null
+                        && (o.OrderDatetime < routineCutoff || (o.IsUrgentCito && o.OrderDatetime < citoCutoff))
+                        && o.MisReferralId == null && (o.ClinicalNotes == null || !o.ClinicalNotes.StartsWith("Масове надходження")))
+            .Select(o => o.Id).ToListAsync();
+        if (ids.Count == 0) return (0, new List<string>(), 0, null, null);
+
+        var doctor = HoklDemoSeeder.EmployeeId("doctor1");
+        var tech = HoklDemoSeeder.EmployeeId("tech2");
+        var citoIds = new List<string>();
+        var pending = new List<(LabTestResult Result, LabOrder Order, LabOrderTest Test, string? Department)>();
+        DateTime? from = null, to = null;
+        var closed = 0;
+        foreach (var chunk in ids.Chunk(150))
+        {
+            var orders = await _db.Orders.Include(o => o.Samples).Include(o => o.Tests).ThenInclude(t => t.Result).Where(o => chunk.Contains(o.Id)).ToListAsync();
+            foreach (var o in orders)
+            {
+                CloseOrder(o, now, doctor, tech, pending);
+                closed++;
+                if (o.IsUrgentCito) citoIds.Add(o.Id);
+                var d = o.OrderDatetime.Date;
+                if (from == null || d < from) from = d;
+                if (to == null || d > to) to = d;
+            }
+            await _db.SaveChangesAsync();
+            _db.ChangeTracker.Clear();
+        }
+
+        // дзвінки за підтвердженими критичними значеннями; кілька найсвіжіших лишаються без дзвінка (сцена «паніка»)
+        var calls = await AddPanicCallsAsync(pending, now);
+        return (closed, citoIds, calls, from, to);
+    }
+
+    private void CloseOrder(LabOrder o, DateTime now, string doctor, string tech, List<(LabTestResult, LabOrder, LabOrderTest, string?)> pending)
+    {
+        var rnd = new Random((int)Stable(o.Id));
+        var t0 = o.OrderDatetime;
+        var cito = o.IsUrgentCito;
+        foreach (var s in o.Samples.Where(s => s.Status is SampleStatuses.Pending or SampleStatuses.Collected))
+        {
+            s.CollectedAt ??= t0.AddMinutes(cito ? U(rnd, 2, 9) : U(rnd, 10, 45));
+            s.ReceivedAt = s.CollectedAt.Value.AddMinutes(cito ? U(rnd, 3, 12) : U(rnd, 15, 55));
+            s.CollectedById ??= HoklDemoSeeder.EmployeeId("nurse"); s.ReceivedById = tech;
+            s.Status = SampleStatuses.Received;
+        }
+        var received = o.Samples.Where(s => s.ReceivedAt != null).Select(s => s.ReceivedAt!.Value).DefaultIfEmpty(t0.AddMinutes(30)).Min();
+        var live = o.Tests.Where(t => t.Status != OrderTestStatuses.Rejected && t.Status != OrderTestStatuses.SentOut).ToList();
+        foreach (var t in live)
+        {
+            var res = t.Result;
+            if (res == null)
+            {
+                var at = received.AddMinutes(cito ? U(rnd, 10, 30) : U(rnd, 35, 170));
+                res = NormalResult(t, at, rnd);
+                t.Result = res;
+                t.AnalysisStartedAt ??= at.AddMinutes(-U(rnd, 3, 12));
+            }
+            if (t.Status is not (OrderTestStatuses.Verified or OrderTestStatuses.AutoVerified))
+            {
+                var vAt = res.EnteredAt.AddMinutes(cito ? U(rnd, 2, 9) : U(rnd, 8, 70));
+                res.IsAutoVerified = false; res.VerifiedAt = vAt; res.VerifiedById = doctor; res.AutoVerifyBlockReason = null;
+                t.Status = OrderTestStatuses.Verified;
+            }
+            if (ResultFlags.IsCritical(res.Flag)) pending.Add((res, o, t, o.RequestingDepartmentName));
+        }
+        if (live.Count == 0) return;
+        var last = live.Max(t => t.Result!.VerifiedAt ?? t.Result.EnteredAt);
+        var rel = last.AddMinutes(cito ? U(rnd, 1, 6) : U(rnd, 5, 90));
+        o.CompletedAt = last; o.ReleasedAt = rel; o.ReleasedById = doctor; o.Status = OrderStatuses.Released;
+        foreach (var t in live) t.ReleasedAt = rel;
+    }
+
+    private LabTestResult NormalResult(LabOrderTest t, DateTime at, Random r)
+    {
+        var res = new LabTestResult
+        {
+            OrderTestId = t.Id, EnteredAt = at, MeasuredAt = at.AddMinutes(-1), AnalyzerId = t.AssignedAnalyzerId, EnteredById = t.AssignedAnalyzerId == null ? HoklDemoSeeder.EmployeeId("tech2") : null,
+            Flag = ResultFlags.Normal, CreatedOn = at, ReferenceDisplay = ""
+        };
+        _tests.TryGetValue(t.TestCode, out var def);
+        res.Unit = def?.Unit;
+        if (def != null && def.ResultType == "NUMERIC" && HoklData.Norms.TryGetValue(def.Code, out var n))
+        {
+            var v = Math.Round(n.Low + (n.High - n.Low) * U(r, 0.25, 0.75), n.Decimals);
+            res.NumericValue = v; res.NormLow = n.Low; res.NormHigh = n.High; res.CritLow = n.CritLow; res.CritHigh = n.CritHigh;
+            res.ReferenceDisplay = $"{n.Low.ToString(System.Globalization.CultureInfo.InvariantCulture)}–{n.High.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        }
+        else res.StringValue = def?.DropdownOptions is { Count: > 0 } opts ? opts[0] : "не виявлено";
+        return res;
+    }
+
+    private async Task<int> AddPanicCallsAsync(List<(LabTestResult Result, LabOrder Order, LabOrderTest Test, string? Department)> pending, DateTime now)
+    {
+        if (pending.Count == 0) return 0;
+        var have = (await _db.PanicCalls.AsNoTracking().Where(p => pending.Select(x => x.Result.Id).Contains(p.ResultId)).Select(p => p.ResultId).ToListAsync()).ToHashSet();
+        var candidates = pending.Where(x => !have.Contains(x.Result.Id)).OrderByDescending(x => x.Result.VerifiedAt).ToList();
+        var recentLimit = now.AddHours(-48);
+        var skip = candidates.Where(x => x.Result.VerifiedAt >= recentLimit).Take(UncalledCriticalKept).Select(x => x.Result.Id).ToHashSet();
+        var doctor = HoklDemoSeeder.EmployeeId("doctor1");
+        var names = await _db.Orders.AsNoTracking().Where(o => candidates.Select(c => c.Order.Id).Contains(o.Id)).Select(o => new { o.Id, Name = o.Patient != null ? o.Patient.Caption : "" }).ToDictionaryAsync(x => x.Id, x => x.Name ?? "");
+        var rnd = new Random(20261203);
+        var added = 0;
+        foreach (var x in candidates.Where(x => !skip.Contains(x.Result.Id)))
+        {
+            var v = x.Result.VerifiedAt ?? x.Result.EnteredAt;
+            _db.PanicCalls.Add(new LabPanicCall
+            {
+                ResultId = x.Result.Id, OrderId = x.Order.Id, PatientName = names.GetValueOrDefault(x.Order.Id, ""), TestCode = x.Test.TestCode,
+                Value = x.Result.NumericValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? x.Result.StringValue ?? "",
+                DoctorNotifiedName = x.Department != null ? "Черговий лікар: " + x.Department : "Черговий лікар відділення", Phone = "внутр. " + rnd.Next(200, 699), Department = x.Department,
+                ReadbackConfirmed = true, NotifiedById = doctor, NotifiedAt = v.AddMinutes(U(rnd, 1, x.Order.IsUrgentCito ? 8 : 20)), CreatedOn = v,
+                Comments = "Повідомлено телефоном, значення продиктовано і повторено"
+            });
+            if (++added % 500 == 0) { await _db.SaveChangesAsync(); _db.ChangeTracker.Clear(); }
+        }
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        return added;
+    }
+
+    // ------------------------------------------------------------------ підгонка CITO до норми
+
+    /// <summary>
+    /// Стискає або розтягує хронологію виданих CITO так, щоб ≈ 89 % вклалися в норму 45 хв, а решта мала помірне перевищення (до 95 хв).
+    /// onlyIds — лише ці направлення; інакше всі видані CITO, старші за olderThan.
+    /// </summary>
+    private async Task<(int Count, DateTime? From, DateTime? To)> RetimeCitoAsync(List<string>? onlyIds, DateTime olderThan, DateTime? from, DateTime? to)
+    {
+        var q = _db.Orders.AsNoTracking().Where(o => o.IsUrgentCito && o.PathologyKind == null && o.LabDepartment == null && o.ReleasedAt != null && o.OrderDatetime < olderThan);
+        if (onlyIds != null) q = q.Where(o => onlyIds.Contains(o.Id));
+        var ids = await q.Select(o => o.Id).ToListAsync();
+        var count = 0;
+        foreach (var chunk in ids.Chunk(150))
+        {
+            var orders = await _db.Orders.Include(o => o.Samples).Include(o => o.Tests).ThenInclude(t => t.Result).Where(o => chunk.Contains(o.Id)).ToListAsync();
+            var calls = await _db.PanicCalls.Where(p => chunk.Contains(p.OrderId)).ToListAsync();
+            foreach (var o in orders)
+            {
+                var total = (o.ReleasedAt!.Value - o.OrderDatetime).TotalMinutes;
+                if (total <= 0) continue;
+                var rnd = new Random((int)Stable("t" + o.Id));
+                double target;
+                if (Stable01(o.Id) < CitoInNormShare) target = total <= 45 ? total : U(rnd, 22, 43);
+                else target = total is > 46 and <= 95 ? total : total <= 45 ? U(rnd, 48, 85) : U(rnd, 55, 90);
+                if (Math.Abs(target - total) < 0.5) continue;
+                var f = target / total;
+                var t0 = o.OrderDatetime;
+                DateTime S(DateTime x) => t0.AddMinutes((x - t0).TotalMinutes * f);
+                DateTime? Sn(DateTime? x) => x.HasValue ? S(x.Value) : null;
+                foreach (var s in o.Samples) { s.CollectedAt = Sn(s.CollectedAt); s.ReceivedAt = Sn(s.ReceivedAt); }
+                foreach (var t in o.Tests)
+                {
+                    t.AnalysisStartedAt = Sn(t.AnalysisStartedAt); t.ReleasedAt = Sn(t.ReleasedAt);
+                    if (t.Result is { } r) { r.EnteredAt = S(r.EnteredAt); r.MeasuredAt = Sn(r.MeasuredAt); r.VerifiedAt = Sn(r.VerifiedAt); }
+                }
+                o.CompletedAt = Sn(o.CompletedAt); o.ReleasedAt = Sn(o.ReleasedAt);
+                foreach (var c in calls.Where(c => c.OrderId == o.Id)) { c.NotifiedAt = S(c.NotifiedAt); c.CreatedOn = S(c.CreatedOn); }
+                count++;
+                var d = t0.Date;
+                if (from == null || d < from) from = d;
+                if (to == null || d > to) to = d;
+            }
+            await _db.SaveChangesAsync();
+            _db.ChangeTracker.Clear();
+        }
+        return (count, from, to);
+    }
+
+    // ------------------------------------------------------------------ агрегати показників сирого вікна
+
+    private async Task RebuildKpiAsync(DateTime? from, DateTime? to)
+    {
+        if (from == null || to == null) return;
+        if (!await _db.SeedMarkers.AnyAsync(m => m.Code == SeedService.MarkerCode(HoklDemoSeeder.KpiMarker))) return;
+        var zone = LabClock.Zone(null);
+        await new KpiDailyService(_db).RebuildAsync(from.Value.ToLab(zone).Date.AddDays(-1), to.Value.ToLab(zone).Date.AddDays(1));
+    }
+}

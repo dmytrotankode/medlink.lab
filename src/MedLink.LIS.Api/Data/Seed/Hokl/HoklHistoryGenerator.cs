@@ -63,6 +63,35 @@ public sealed class HoklHistoryGenerator
         finally { _db.ChangeTracker.AutoDetectChangesEnabled = detect; _db.ChangeTracker.Clear(); }
     }
 
+    /// <summary>
+    /// «Жива» зміна для запису роликів: свіжі направлення за останні години (частина ще в роботі), серед них задана кількість термінових (CITO)
+    /// зі свіжими термінами. Додається до наявної історії: пацієнти й нумерація продовжуються, штрихкоди не повторюються.
+    /// </summary>
+    public async Task<int> AddLiveAsync(int routine, int cito, int withinMinutes)
+    {
+        var detect = _db.ChangeTracker.AutoDetectChangesEnabled;
+        _db.ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            await LoadAsync();
+            _patients = await _db.Patients.AsNoTracking().Where(p => p.Caption != null && !p.Caption.StartsWith("Невідом")).OrderBy(p => p.Id).Take(800).ToListAsync();
+            if (_patients.Count == 0) return 0;
+            foreach (var at in new[] { _now, _now.AddMinutes(-withinMinutes) })
+            {
+                var ym = at.ToLab(_tz).ToString("yyMM");
+                if (_monthSeq.ContainsKey(ym)) continue;
+                var last = await _db.Orders.AsNoTracking().Where(o => o.OrderNumber.StartsWith("K" + ym + "-")).Select(o => o.OrderNumber).OrderByDescending(n => n).FirstOrDefaultAsync();
+                _monthSeq[ym] = last != null && int.TryParse(last[(last.IndexOf('-') + 1)..], out var n) ? n : 0;
+            }
+            var batch = new List<LabOrder>(); var panics = new List<LabPanicCall>(); var cultures = new List<LabCultureOrder>();
+            for (var i = 0; i < cito; i++) { var o = BuildOrder(_now.AddMinutes(-U(3, 22)), panics, cultures, true); if (o != null) batch.Add(o); }
+            for (var i = 0; i < routine; i++) { var o = BuildOrder(_now.AddMinutes(-U(12, withinMinutes)), panics, cultures, false); if (o != null) batch.Add(o); }
+            await FlushAsync(batch, panics, cultures);
+            return _orders;
+        }
+        finally { _db.ChangeTracker.AutoDetectChangesEnabled = detect; _db.ChangeTracker.Clear(); }
+    }
+
     private async Task LoadAsync()
     {
         _tests = (await _db.Tests.AsNoTracking().ToListAsync()).ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
@@ -160,13 +189,13 @@ public sealed class HoklHistoryGenerator
         orders.Clear(); panics.Clear(); cultures.Clear();
     }
 
-    private LabOrder? BuildOrder(DateTime t0, List<LabPanicCall> panics, List<LabCultureOrder> cultures)
+    private LabOrder? BuildOrder(DateTime t0, List<LabPanicCall> panics, List<LabCultureOrder> cultures, bool? forceCito = null)
     {
-        var district = _districts.Count > 0 && t0.ToLab(_tz).Hour is >= 7 and <= 16 && Chance(HoklData.DistrictShare * 2) ? Pick(HoklData.AllClients, x => x.Weight) : null;
+        var district = forceCito != true && _districts.Count > 0 && t0.ToLab(_tz).Hour is >= 7 and <= 16 && Chance(HoklData.DistrictShare * 2) ? Pick(HoklData.AllClients, x => x.Weight) : null;
         var payer = district == null ? null : _districts.FirstOrDefault(p => p.Code == district.Code);
-        var dept = district != null ? null : Pick(HoklData.Departments, x => x.Weight);
+        var dept = district != null ? null : forceCito == true ? Pick(HoklData.Departments.Where(d => d.CitoShare >= 0.15).ToList(), x => x.Weight) : Pick(HoklData.Departments, x => x.Weight);
         var deptCode = dept?.Code ?? HoklData.Reception;
-        var cito = dept != null ? Chance(dept.CitoShare) : Chance(0.03);
+        var cito = forceCito ?? (dept != null ? Chance(dept.CitoShare) : Chance(0.03));
         var severity = dept?.Severity ?? 1.0;
         var urgentDept = dept != null && HoklData.UrgentDepartments.Contains(dept.Code);
 
