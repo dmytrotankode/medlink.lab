@@ -118,7 +118,7 @@ export default {
     protocol () { return (this.selectedType && this.selectedType.exchType) || this.form.protocol || '—'; },
     connectorOptions () { return this.connectors.map(c => ({ value: c.id, label: `${c.name}${c.hostName ? ' · ' + c.hostName : ''}` })); },
     departmentOptions () { return this.$store.getters['dictionaries/options']('departments'); },
-    testCodeOptions () { const f = this.testFilter.toLowerCase(); return this.$store.getters['dictionaries/items']('tests').filter(t => !f || `${t.code} ${t.name}`.toLowerCase().includes(f)).map(t => ({ value: t.code, label: `${t.code} — ${t.name}` })); }
+    testCodeOptions () { const f = this.testFilter.toLowerCase(); return this.$store.getters['dictionaries/items']('tests').filter(t => !f || `${t.code} ${t.name}`.toLowerCase().includes(f)).map(t => ({ value: t.code, label: t.name || t.code })); }
   },
   watch: {
     value (v) {

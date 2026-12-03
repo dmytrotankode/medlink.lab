@@ -71,7 +71,7 @@ export default {
         col('notInvoiced', _tr('Ще не виставлено, грн'), r => money(r.notInvoiced))
       ],
       marginColumns: [
-        { name: 'name', label: _tr('Послуга'), field: r => `${r.code} · ${r.name}`, align: 'left' },
+        { name: 'name', label: _tr('Послуга'), field: r => r.name || r.code, align: 'left' },
         col('revenue', _tr('Виручка, грн'), r => money(r.revenue)), col('cost', _tr('Собівартість, грн'), r => money(r.sendOutCost)), col('margin', _tr('Маржа, грн'), r => money(r.margin))
       ],
       perfColumns: [

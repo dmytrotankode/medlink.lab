@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
@@ -474,6 +475,29 @@ public sealed partial class MisCatalogService
         return (new { catalogVersion = version, generatedAt = DateTime.UtcNow, services }, version);
     }
 
-    public async Task<object> PackagesAsync() => (await _db.ServicePackages.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Code).ToListAsync())
-        .Select(p => new { p.Id, p.Code, p.Name, p.Context, p.Purpose, p.IsCito, items = JsonSerializer.Deserialize<JsonElement>(p.ItemsJson), p.SourceVersion, p.SyncedOn });
+    /// <summary>
+    /// Пакети МІС. Склад пакета зберігається кодами (serviceCode — інтервенція, indicators — показники); для екрана
+    /// кожна позиція доповнюється назвами (serviceName, indicatorNames) — правило B1: користувач бачить назви, не коди.
+    /// </summary>
+    public async Task<object> PackagesAsync()
+    {
+        var packages = await _db.ServicePackages.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Code).ToListAsync();
+        var items = packages.ToDictionary(p => p.Id, p => JsonNode.Parse(string.IsNullOrWhiteSpace(p.ItemsJson) ? "[]" : p.ItemsJson) as JsonArray ?? new JsonArray());
+        var positions = items.Values.SelectMany(a => a).OfType<JsonObject>().ToList();
+        string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var x) ? x : null;
+        var serviceCodes = positions.Select(i => Str(i["serviceCode"])).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!).Distinct().ToList();
+        var testCodes = positions.SelectMany(i => (i["indicators"] as JsonArray ?? new JsonArray()).Select(Str)).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!).Distinct().ToList();
+        var serviceNames = serviceCodes.Count == 0 ? new Dictionary<string, string>() : (await _db.Interventions.AsNoTracking()
+                .Where(i => serviceCodes.Contains(i.Code) && i.RecordState != RecordStates.Deleted && i.Name != "").Select(i => new { i.Code, i.Name }).ToListAsync())
+            .GroupBy(i => i.Code).ToDictionary(g => g.Key, g => g.First().Name);
+        var testNames = await DisplayNames.TestNamesAsync(_db, testCodes);
+        foreach (var i in positions)
+        {
+            var sc = Str(i["serviceCode"]);
+            i["serviceName"] = sc != null && serviceNames.TryGetValue(sc, out var sn) ? sn : null;
+            i["indicatorNames"] = new JsonArray((i["indicators"] as JsonArray ?? new JsonArray()).Select(Str).Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => (JsonNode?)JsonValue.Create(testNames.TryGetValue(c!, out var tn) ? tn : c)).ToArray());
+        }
+        return packages.Select(p => new { p.Id, p.Code, p.Name, p.Context, p.Purpose, p.IsCito, items = items[p.Id], p.SourceVersion, p.SyncedOn });
+    }
 }

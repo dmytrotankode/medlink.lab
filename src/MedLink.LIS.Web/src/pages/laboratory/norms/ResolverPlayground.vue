@@ -78,7 +78,7 @@ export default {
     };
   },
   computed: {
-    testOptions () { const f = this.testFilter.toLowerCase(); return this.$store.getters['dictionaries/items']('tests').filter(t => !f || `${t.code} ${t.name}`.toLowerCase().includes(f)).map(t => ({ value: t.code, label: `${t.code} — ${t.name}` })); },
+    testOptions () { const f = this.testFilter.toLowerCase(); return this.$store.getters['dictionaries/items']('tests').filter(t => !f || `${t.code} ${t.name}`.toLowerCase().includes(f)).map(t => ({ value: t.code, label: t.name || t.code })); },
     methodOptions () { return this.$store.getters['dictionaries/items']('method-types').map(m => ({ value: m.code, label: m.name })); },
     trace () { return (this.result && (this.result.auditTrace || this.result.trace)) || []; }
   },

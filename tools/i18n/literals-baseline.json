@@ -1,7 +1,7 @@
 {
-  "total": 18821,
+  "total": 18814,
   "files": 631,
-  "sha256": "658175154b50dbedc242d2619859294248401228823d9b8339c397bee1af88d6",
+  "sha256": "78c1e7a7e0e5417b01bf7c51d2b0e115c4a269731987ced41a5911bdf97d5c91",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
@@ -505,7 +505,7 @@
     "src/MedLink.LIS.Web/src/pages/laboratory/route/ServiceResourcesPage.vue": 83,
     "src/MedLink.LIS.Web/src/pages/laboratory/samples/SampleProcessing.vue": 39,
     "src/MedLink.LIS.Web/src/pages/laboratory/sections/DepartmentJournalPage.vue": 21,
-    "src/MedLink.LIS.Web/src/pages/laboratory/sections/LabSectionsPage.vue": 48,
+    "src/MedLink.LIS.Web/src/pages/laboratory/sections/LabSectionsPage.vue": 41,
     "src/MedLink.LIS.Web/src/pages/laboratory/sections/RegistrationJournalsPage.vue": 61,
     "src/MedLink.LIS.Web/src/pages/laboratory/stock/StockPage.vue": 104,
     "src/MedLink.LIS.Web/src/pages/laboratory/utilization/UtilizationPage.vue": 191,

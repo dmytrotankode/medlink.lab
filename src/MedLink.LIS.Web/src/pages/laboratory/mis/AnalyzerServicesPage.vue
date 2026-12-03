@@ -33,7 +33,7 @@
                 <q-icon :name="a.longOffline ? 'wifi_off' : a.isOnline || a.kind === 'MANUAL' ? 'wifi' : 'portable_wifi_off'" :color="a.longOffline ? 'negative' : a.isOnline || a.kind === 'MANUAL' ? 'positive' : 'grey-6'" size="14px">
                   <q-tooltip>{{ $tr('{0} · черга {1}', [a.longOffline ? $tr('Без зв’язку — тести переназначаються') : a.isOnline ? $tr('На зв’язку') : $tr('Немає даних про зв’язок'), a.queue]) }}</q-tooltip>
                 </q-icon>
-                <q-badge v-if="a.lockouts.length" color="negative" icon="lock" class="q-ml-xs"><q-tooltip>{{ $tr('Блокування за ВКЯ: {0}', [a.lockouts.join(', ')]) }}</q-tooltip></q-badge>
+                <q-badge v-if="a.lockouts.length" color="negative" icon="lock" class="q-ml-xs"><q-tooltip>{{ $tr('Блокування за ВКЯ: {0}', [namesOf(a.lockouts)]) }}</q-tooltip></q-badge>
               </th>
             </tr>
           </thead>
@@ -41,13 +41,13 @@
             <tr data-guide-id="anservices-row" v-for="r in matrix.rows" :key="r.mapId" class="cursor-pointer" @click="openCard(r.serviceCode)">
               <td class="sticky-col">
                 <div class="text-weight-bold">{{ r.serviceName }}</div>
-                <div class="text-caption text-grey-7">{{ $tr('{0} · {1} · {2} · {3} пок.', [r.serviceCode, r.profileCode || $tr('набір показників'), r.modeLabel, r.indicators]) }}</div>
+                <div class="text-caption text-grey-7">{{ $tr('{0} · {1} · {2} пок.', [r.profileName || $tr('набір показників'), r.modeLabel, r.indicators]) }}</div>
               </td>
               <td class="text-center"><q-badge :color="readinessColor(r.readiness)" :label="r.readinessLabel" /></td>
               <td v-for="a in matrix.analyzers" :key="a.id" class="text-center">
                 <template v-if="r.cells[a.id]">
                   <q-badge :color="cellColor(r.cells[a.id])" :label="cellLabel(r.cells[a.id])">
-                    <q-tooltip>{{ $tr('{0} з {1} показників', [r.cells[a.id].covered, r.cells[a.id].total]) }}<span v-if="r.cells[a.id].unavailable.length"> {{ $tr('· блокування за ВКЯ: {0}', [r.cells[a.id].unavailable.join(', ')]) }}</span><span v-if="!r.cells[a.id].enabled"> {{ $tr('· вимкнено') }}</span></q-tooltip>
+                    <q-tooltip>{{ $tr('{0} з {1} показників', [r.cells[a.id].covered, r.cells[a.id].total]) }}<span v-if="r.cells[a.id].unavailable.length"> {{ $tr('· блокування за ВКЯ: {0}', [namesOf(r.cells[a.id].unavailable)]) }}</span><span v-if="!r.cells[a.id].enabled"> {{ $tr('· вимкнено') }}</span></q-tooltip>
                   </q-badge>
                 </template>
               </td>
@@ -83,14 +83,14 @@
         <q-card flat bordered>
           <q-card-section>
             <div class="text-weight-bold">{{ p.name }} <q-badge v-if="p.isCito" color="deep-orange-6" :label="$tr('Терміново')" /></div>
-            <div class="text-caption text-grey-7">{{ p.code }} · {{ p.context === 'INPATIENT' ? $tr('стаціонар') : p.context === 'AMBULATORY' ? $tr('амбулаторія') : $tr('будь-який контур') }}<span v-if="p.purpose"> · {{ p.purpose }}</span></div>
+            <div class="text-caption text-grey-7">{{ p.context === 'INPATIENT' ? $tr('стаціонар') : p.context === 'AMBULATORY' ? $tr('амбулаторія') : $tr('будь-який контур') }}<span v-if="p.purpose"> · {{ p.purpose }}</span></div>
           </q-card-section>
           <q-separator />
           <q-list dense>
             <q-item v-for="(i, n) in p.items" :key="n">
               <q-item-section>
-                <q-item-label>{{ i.serviceCode }}</q-item-label>
-                <q-item-label caption>{{ (i.indicators || []).join(', ') || $tr('типовий склад') }}</q-item-label>
+                <q-item-label>{{ i.serviceName || $tr('Послуга ЄСОЗ') }}</q-item-label>
+                <q-item-label caption>{{ namesOf(i.indicatorNames || i.indicators) || $tr('типовий склад') }}</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
@@ -111,7 +111,7 @@
         <div class="text-weight-bold">{{ sec.title }} ({{ (coverage[sec.key] || []).length }})</div>
         <div v-if="!(coverage[sec.key] || []).length" class="text-caption text-grey-7">{{ $tr('Немає') }}</div>
         <q-list dense v-else>
-          <q-item v-for="r in coverage[sec.key]" :key="r.code || r.id"><q-item-section><q-item-label>{{ r.code }} · {{ r.name }}</q-item-label></q-item-section></q-item>
+          <q-item v-for="r in coverage[sec.key]" :key="r.code || r.id"><q-item-section><q-item-label>{{ r.name }}</q-item-label></q-item-section></q-item>
         </q-list>
       </div>
     </div>
@@ -131,13 +131,13 @@
     <q-dialog v-model="mapOpen">
       <q-card v-if="mapRow" style="width: 640px; max-width: 96vw" data-testid="mapDialog">
         <q-card-section>
-          <div class="text-subtitle1 text-weight-bold">{{ mapRow.code }} · {{ mapRow.name }}</div>
+          <div class="text-subtitle1 text-weight-bold">{{ mapRow.name }}</div>
           <div class="text-caption text-grey-7">{{ $tr('Оберіть послугу ЛІС (підказка за кодом НК 025, LOINC і назвою)') }}</div>
         </q-card-section>
         <q-card-section class="q-pt-none">
           <q-list dense bordered separator>
             <q-item v-for="s in suggestions" :key="s.code" clickable :active="mapProfileId === s.id" @click="mapProfileId = s.id">
-              <q-item-section><q-item-label>{{ s.code }} · {{ s.name }}</q-item-label><q-item-label caption>{{ (s.reasons || []).join('; ') }}</q-item-label></q-item-section>
+              <q-item-section><q-item-label>{{ s.name }}</q-item-label><q-item-label caption>{{ (s.reasons || []).join('; ') }}</q-item-label></q-item-section>
               <q-item-section side><q-badge color="primary" :label="s.score" /></q-item-section>
             </q-item>
             <q-item v-if="!suggestions.length"><q-item-section class="text-grey-7">{{ $tr('Підказок немає — оберіть послугу зі списку') }}</q-item-section></q-item>
@@ -159,7 +159,7 @@
         <q-card-section class="row items-center">
           <div class="col">
             <div class="text-subtitle1 text-weight-bold">{{ card.serviceName || card.profileName }}</div>
-            <div class="text-caption text-grey-7">{{ $tr('{0} · профіль {1} ·', [card.serviceCode, card.profileCode]) }} <q-badge :color="readinessColor(card.readiness)" :label="readinessText(card.readiness)" /></div>
+            <div class="text-caption text-grey-7"><span v-if="card.profileName && card.serviceName">{{ $tr('Послуга ЛІС: {0}', [card.profileName]) }} </span><q-badge :color="readinessColor(card.readiness)" :label="readinessText(card.readiness)" /></div>
           </div>
           <q-select data-guide-id="anservices-card-mode" v-if="card.mapId" v-model="cardMode" dense outlined emit-value map-options :label="$tr('Режим вибору показників')" style="min-width: 260px" :options="modeOptions" />
         </q-card-section>
@@ -185,7 +185,7 @@
               <thead><tr><th class="text-left">{{ $tr('Показник') }}</th><th>{{ $tr('Обов.') }}</th><th>{{ $tr('Типовий') }}</th><th v-for="a in card.analyzers" :key="a.id">{{ a.name }}</th></tr></thead>
               <tbody>
                 <tr v-for="i in cardIndicators" :key="i.code">
-                  <td><b>{{ i.code }}</b>&nbsp;<span class="text-grey-7">{{ i.name }}</span></td>
+                  <td>{{ i.name || testTitle(i.code) }}</td>
                   <td class="text-center"><q-checkbox v-model="i.isRequired" dense /></td>
                   <td class="text-center"><q-checkbox v-model="i.isDefault" dense :disable="i.isRequired" /></td>
                   <td v-for="a in card.analyzers" :key="a.id" class="text-center">
@@ -211,20 +211,21 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { allows } from '../../../utils/resultRules';
 
 const READINESS = { READY: [_tr('Готово'), 'positive'], PARTIAL: [_tr('Частково'), 'orange-7'], NO_EQUIPMENT: [_tr('Немає обладнання'), 'negative'], UNMAPPED: [_tr('Не співставлено'), 'grey-6'] };
 
 export default {
   name: 'AnalyzerServicesPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       tab: 'matrix', coverage: {}, proposals: {}, mapOpen: false, mapRow: null, suggestions: [], mapProfileId: null, mapMode: 'SELECTABLE', mapWarnings: [], profileOptions: [], matrix: { analyzers: [], rows: [] }, interventions: {}, packages: [], ivSearch: '', ivStatus: null,
       cardOpen: false, card: null, cardKey: null, cardMode: null, cardAnalyzers: [], cardIndicators: [],
       coverageSections: [{ key: 'unmapped', title: _tr('Не співставлено') }, { key: 'noEquipment', title: _tr('Немає обладнання') }, { key: 'partial', title: _tr('Частково') }, { key: 'analyzersWithoutInterventions', title: _tr('Прилади без інтервенцій') }],
       propColumns: [
-        { name: 'code', label: _tr('Інтервенція'), field: r => `${r.interventionCode} ${r.interventionName || ''}`, align: 'left' },
+        { name: 'code', label: _tr('Інтервенція'), field: r => r.interventionName || '', align: 'left' },
         { name: 'profile', label: _tr('Обрана послуга'), field: r => r.profileName || '—', align: 'left' },
         { name: 'order', label: _tr('Замовлення'), field: r => r.orderNumber || '', align: 'left' },
         { name: 'at', label: _tr('Запропоновано'), field: r => this.$options.filters.datetime(r.proposedAt), align: 'left' },
@@ -233,8 +234,7 @@ export default {
       readinessOptions: Object.keys(READINESS).map(k => ({ value: k, label: READINESS[k][0] })),
       modeOptions: [{ value: 'FIXED', label: _tr('Фіксований склад') }, { value: 'SELECTABLE', label: _tr('За вибором (обов’язкові + на вибір)') }, { value: 'SELECTABLE_ANY', label: _tr('За вибором (хоча б один)') }],
       ivColumns: [
-        { name: 'code', label: _tr('Код'), field: 'code', align: 'left', sortable: true },
-        { name: 'name', label: _tr('Інтервенція ЄСОЗ'), field: 'name', align: 'left' },
+        { name: 'name', label: _tr('Інтервенція ЄСОЗ'), field: 'name', align: 'left', sortable: true },
         { name: 'group', label: _tr('Група'), field: r => r.isPathology ? _tr('патоморфологія') : r.serviceGroup || '', align: 'left' },
         { name: 'profile', label: _tr('Послуга ЛІС'), field: r => r.profileName || (r.mapId ? _tr('набір показників') : '—'), align: 'left' },
         { name: 'mode', label: _tr('Режим'), field: r => ({ FIXED: _tr('Усі обов’язкові'), SELECTABLE: _tr('За вибором'), SELECTABLE_ANY: _tr('За вибором (хоча б один)') }[r.mode] || r.mode || ''), align: 'left' },
@@ -253,6 +253,8 @@ export default {
     canMap () { return allows(this.$store.state.context.rights, 'InterventionMapEdit'); }
   },
   methods: {
+    /** Перелік показників назвами (коди блокувань ВКЯ / складу пакета → назви з довідника). */
+    namesOf (codes) { return (codes || []).map(c => this.testTitle(c)).join(', '); },
     readinessText (s) { return (READINESS[s] || [s])[0]; },
     readinessColor (s) { return (READINESS[s] || [s, 'grey-6'])[1]; },
     cellLabel (c) { return c.separate ? _tr('окр.') : c.partial ? '½' : String(c.priority); },
@@ -275,7 +277,7 @@ export default {
       this.suggestions = (await this.callApi(() => this.$api.interventionSuggest(row.id), { silent: true })) || [];
       if (!this.profileOptions.length) {
         const rows = (await this.callApi(() => this.$api.dictList('profiles'), { silent: true })) || [];
-        this.profileOptions = (rows.items || rows).map(p => ({ value: p.id, label: `${p.code} · ${p.name}` }));
+        this.profileOptions = (rows.items || rows).map(p => ({ value: p.id, label: p.name || p.code }));
       }
       this.mapOpen = true;
     },
@@ -291,7 +293,7 @@ export default {
       this.mapOpen = false; this.load();
     },
     acceptProposal (row) {
-      this.$q.dialog({ title: _tr('Прийняти пропозицію?'), message: _tr('Інтервенцію {0} буде співставлено з послугою {1}.', [row.interventionCode, row.profileName]), cancel: _tr('Скасувати'), ok: _tr('Прийняти') })
+      this.$q.dialog({ title: _tr('Прийняти пропозицію?'), message: _tr('Інтервенцію «{0}» буде співставлено з послугою «{1}».', [row.interventionName, row.profileName]), cancel: _tr('Скасувати'), ok: _tr('Прийняти') })
         .onOk(async () => { if (await this.callApi(() => this.$api.acceptInterventionProposal(row.id), { success: _tr('Співставлення створено') })) this.load(); });
     },
     rejectProposal (row) {

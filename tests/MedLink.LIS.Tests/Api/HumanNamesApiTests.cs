@@ -123,6 +123,55 @@ public class HumanNamesApiTests
         }
     }
 
+    // Сухий прогін роликів 03.12.2026 (U2): попередження про дубль показувало «Лімфоцити, % (LYMPH_PCT) уже призначено…»
+    [Fact]
+    public async Task Duplicate_order_warning_names_the_test_without_its_code()
+    {
+        var patient = await NewPatient(_f);
+        var first = await Json(await Admin.PostAsJsonAsync($"{Base}/orders", new
+        {
+            patientId = patient, doctorId = DemoDataSeeder.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode), testIds = new[] { "LYMPH_PCT" }
+        }));
+        var dups = (await Json(await Admin.PostAsJsonAsync($"{Base}/orders/duplicate-check", new { patientId = patient, testIds = new[] { "LYMPH_PCT" } }))).AsArray();
+        var dup = dups.First(d => S(d!["testCode"]) == "LYMPH_PCT")!;
+        var message = S(dup["message"])!;
+        var name = S(dup["testName"])!;
+        Assert.False(string.IsNullOrWhiteSpace(name));
+        Assert.StartsWith(name + " уже призначено в замовленні №" + S(first["orderNumber"]), message);
+        Assert.DoesNotContain("LYMPH_PCT", message);
+    }
+
+    // «Підрозділи лабораторії»: код підрозділу на екрані не показується й не вводиться — сервер генерує його сам
+    [Fact]
+    public async Task Section_created_without_code_gets_a_generated_one_and_keeps_it_on_update()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var created = await Json(await Admin.PostAsJsonAsync($"{Base}/sections", new
+        {
+            name = "Підрозділ без коду " + tag, sectionType = "HEMATOLOGY", journalMask = "H{yy}-{seq5}", journalResetPeriod = "YEAR", autoReleaseVerified = false, workflowTemplateCode = "CLINICAL"
+        }));
+        var id = S(created["id"])!;
+        var code = S(created["code"])!;
+        Assert.Matches("^SEC-[0-9A-F]{8}$", code);
+        Assert.Equal("HEMATOLOGY", S(created["sectionType"]));
+        Assert.False(created["autoReleaseVerified"]!.GetValue<bool>());
+
+        var updated = await Json(await Admin.PutAsJsonAsync($"{Base}/sections/{id}", new
+        {
+            name = "Підрозділ перейменовано " + tag, sectionType = "COAG", journalMask = "H{yy}-{seq5}", journalResetPeriod = "MONTH", autoReleaseVerified = true, workflowTemplateCode = "CLINICAL"
+        }));
+        Assert.Equal(code, S(updated["code"]));
+        Assert.Equal("COAG", S(updated["sectionType"]));
+        Assert.Equal("MONTH", S(updated["journalResetPeriod"]));
+
+        // попередній перегляд номера, який показує форма (поле mask, перший номер — journalNumber)
+        var preview = await Json(await Admin.PostAsJsonAsync($"{Base}/sections/{id}/journal/renumber-preview", new { mask = "H{yy}-{seq5}", resetPeriod = "MONTH", count = 1 }));
+        Assert.StartsWith("H", S(preview["preview"]![0]!["journalNumber"]));
+        // назви шаблонів процесу для списку підрозділів
+        var templates = (await Json(await Admin.GetAsync($"{Base}/workflow-templates"))).AsArray();
+        Assert.Contains(templates, t => S(t!["code"]) == "CLINICAL" && !string.IsNullOrWhiteSpace(S(t["name"])));
+    }
+
     [Fact]
     public void Display_texts_use_names_and_words_not_codes()
     {

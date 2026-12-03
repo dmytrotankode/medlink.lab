@@ -12894,39 +12894,6 @@
         },
         {
           "stepType": "input",
-          "title": "Код",
-          "body": "Введіть код — наприклад {{secCode}}.",
-          "route": "/laboratory/sections",
-          "highlight": "element",
-          "parentLevels": 0,
-          "placement": "auto",
-          "expect": "input",
-          "inputValue": "{{secCode}}",
-          "inputMode": "prefill",
-          "optional": false,
-          "transcript": "Введіть код підрозділу.",
-          "anchor": {
-            "code": "lab.ol.sc-code",
-            "caption": "Код підрозділу",
-            "routePattern": "/laboratory/sections",
-            "strategies": [
-              {
-                "type": "testid",
-                "value": "[data-testid=\"sectionCode\"]",
-                "weight": 100
-              }
-            ],
-            "fingerprint": {
-              "attrs": {
-                "data-testid": "sectionCode"
-              },
-              "label": "Код підрозділу"
-            },
-            "parentLevels": 0
-          }
-        },
-        {
-          "stepType": "input",
           "title": "Назва",
           "body": "Введіть назву — наприклад {{secName}}.",
           "route": "/laboratory/sections",

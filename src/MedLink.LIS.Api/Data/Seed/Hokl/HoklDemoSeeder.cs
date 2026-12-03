@@ -449,7 +449,10 @@ public sealed class HoklDemoSeeder
         _db.ChangeTracker.Clear();
         await ActAsAdminAsync();
         var queueDay = ElectronicQueueService.Day(DateTime.UtcNow, LabClock.Zone(null));
-        var live = await _services.GetRequiredService<HoklLiveRepair>().PrepareLiveAsync();
+        var repair = _services.GetRequiredService<HoklLiveRepair>();
+        var live = await repair.PrepareLiveAsync();
+        // S1: давні критичні без дзвінка — лише в підготовці стенду (засівання під час старту лічильників не змінює)
+        var panicCalls = await repair.CapUncalledCriticalAsync(DateTime.UtcNow);
         await ActAsAdminAsync();
         var stand = await _services.GetRequiredService<HoklScreensSeeder>().PrepareStandAsync(); // черга й журнал за сьогодні, каталог МІС, конфіденційне, кабінет, маржа, Гід (S1)
         await ActAsAdminAsync();
@@ -461,7 +464,7 @@ public sealed class HoklDemoSeeder
         {
             doctorsAndShifts = doctors, integrationsToSandbox = hooks,
             massCardsRemoved = temp.Count, ordersRemoved = removed.GetValueOrDefault("lab_order"), live.Closed, live.GeneratedOrders, live.OpenCito, live.OpenOrders,
-            queueTicketsToday = await _db.QueueTickets.CountAsync(t => t.QueueDay == queueDay), stand, stand2
+            queueTicketsToday = await _db.QueueTickets.CountAsync(t => t.QueueDay == queueDay), panicCallsAdded = panicCalls, stand, stand2
         };
     }
     /// <summary>Повертає дані ХОКЛ до вихідного стану: видаляє замовлення, пацієнтів і залежні записи тенанта, будує історію заново.</summary>
