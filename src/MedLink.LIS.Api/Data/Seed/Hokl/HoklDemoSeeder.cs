@@ -144,6 +144,11 @@ public sealed class HoklDemoSeeder
         await Step("", "Лікарі й чергування", () => _services.GetRequiredService<HoklDutySeeder>().SeedAsync());
         await Step(HoklQualitySeeder.Marker, "Контроль якості", () => _services.GetRequiredService<HoklQualitySeeder>().SeedAsync());
         await Step(HoklDocumentsSeeder.Marker, "Документи", () => _services.GetRequiredService<HoklDocumentsSeeder>().SeedAsync());
+        await Step("hokl.regjournals", "Реєстраційні журнали", async () =>
+        {
+            await _services.GetRequiredService<RegJournalsDemoSeeder>().SeedAsync();
+            return await _db.RegJournals.CountAsync();
+        });
     }
 
     /// <summary>Агрегати сирої історії — з оперативних даних; старші періоди до KpiYears років — модель із сезонністю (HoklKpiHistory).</summary>
