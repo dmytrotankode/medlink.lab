@@ -27,7 +27,7 @@ public sealed class HoklPerfApiFactory : HoklApiFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
-        builder.ConfigureLogging(l => l.AddProvider(new CaptureProvider(this)));
+        builder.ConfigureLogging(l => l.ClearProviders().AddProvider(new CaptureProvider(this))); // без консолі: журнал запитів не пишемо у файл
     }
 
     private sealed class CaptureProvider : ILoggerProvider
