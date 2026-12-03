@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -53,11 +54,13 @@ public sealed partial class EhealthSignService
     private readonly EhealthSignerFactory _signers;
     private readonly EhealthIdentity _identity;
     private readonly LaboratoryEhealthProfileResolver _profiles;
+    private readonly Microsoft.Extensions.Configuration.IConfiguration _config;
 
     public EhealthSignService(LisDbContext db, ICurrentEmployee current, IAuditService audit, EhealthOptions options, IEhealthTokenProvider tokens, IEhealthGateway client,
         EhealthPackageBuilder builder, EhealthOutboxService outbox, EhealthOutboxEngine engine, EhealthMockState mock, IEhealthSigner signer, EhealthSignerFactory signers, EhealthIdentity identity,
-        LaboratoryEhealthProfileResolver profiles)
+        LaboratoryEhealthProfileResolver profiles, Microsoft.Extensions.Configuration.IConfiguration config)
     {
+        _config = config;
         _db = db; _current = current; _audit = audit; _options = options; _tokens = tokens; _client = client;
         _builder = builder; _outbox = outbox; _engine = engine; _mock = mock; _signer = signer; _signers = signers; _identity = identity; _profiles = profiles;
     }
@@ -102,7 +105,10 @@ public sealed partial class EhealthSignService
         var active = state == "active";
         return new
         {
-            mode = _options.ModeName, simulated = sim, deprecatedDirectMode = _options.IsLive,
+            mode = _options.ModeName, simulated = sim,
+            // Демо-стенд (ХОКЛ або консоль стенду): сесію ЄСОЗ веде емулятор, чип входу в шапці не потрібен.
+            demoStand = _config.GetValue<bool>("Lab:Hokl:Enabled") || _config.GetValue<bool>("Lab:StandConsole:Enabled"),
+            deprecatedDirectMode = _options.IsLive,
             level = active ? "L2" : "L0", state, detail,
             label = state switch
             {
