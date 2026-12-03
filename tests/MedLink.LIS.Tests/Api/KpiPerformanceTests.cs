@@ -130,8 +130,9 @@ public sealed class HoklPerfApiFactory : HoklApiFactory
                 _f.Note(msg);
                 return;
             }
-            var m = Regex.Match(msg, @"\((\d+)ms\)");
-            if (m.Success) lock (_f.Commands) _f.Commands.Add((double.Parse(m.Groups[1].Value), msg));
+            // час понад 999 мс EF пише з розділювачем груп розрядів за культурою («1,234ms», «1 234ms») — лише цифри
+            var m = Regex.Match(msg, @"\(([\d\s,.  ]+)ms\)");
+            if (m.Success) lock (_f.Commands) _f.Commands.Add((double.Parse(Regex.Replace(m.Groups[1].Value, @"\D", "")), msg));
         }
     }
 }
@@ -174,7 +175,7 @@ public class KpiPerformanceTests
         _out.WriteLine($"trends холодний: {trendsCold}");
         _out.WriteLine($"trends теплий: {trends}");
         foreach (var (ms, sql) in kpi.Commands.OrderByDescending(x => x.Ms).Take(8))
-            _out.WriteLine($"  {ms} мс: {Regex.Replace(sql, @"\s+", " ")[..Math.Min(420, Regex.Replace(sql, @"\s+", " ").Length)]}");
+            _out.WriteLine($"  {ms} мс: {Regex.Replace(sql, @"\s+", " ")[..Math.Min(1500, Regex.Replace(sql, @"\s+", " ").Length)]}");
         Assert.True(trends.Ms < 1000, $"trends {trends.Ms} мс");
         Assert.True(kpi.Ms < 1500, $"kpi (холодний) {kpi.Ms} мс");
         Assert.True(kpiWarm.Ms < 200, $"kpi (теплий) {kpiWarm.Ms} мс");

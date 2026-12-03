@@ -191,8 +191,8 @@ public class F1PerformanceTests
         _out.WriteLine($"| {label} | {cold.Ms} | {warm.Ms} | {warm.Bytes} | {warm.Commands.Count} |");
         _out.WriteLine($"    холодний: {cold}");
         _out.WriteLine($"    теплий: {warm}");
-        foreach (var (ms, sql) in cold.Commands.OrderByDescending(x => x.Ms).Take(3))
-            _out.WriteLine($"    {ms} мс: {Regex.Replace(sql, @"\s+", " ")[..Math.Min(300, Regex.Replace(sql, @"\s+", " ").Length)]}");
+        foreach (var (ms, sql) in cold.Commands.Where(x => x.Ms >= 100).OrderByDescending(x => x.Ms).Take(4))
+            _out.WriteLine($"    {ms} мс: {Regex.Replace(sql, @"\s+", " ")[..Math.Min(1500, Regex.Replace(sql, @"\s+", " ").Length)]}");
         Assert.True(warm.Status is >= 200 and < 300, warm.Body);
         if (warm.Ms >= maxMs) _failures.Add($"{label}: теплий {warm.Ms} мс ≥ {maxMs}");
         if (cold.Ms >= (coldMaxMs ?? int.MaxValue)) _failures.Add($"{label}: холодний {cold.Ms} мс ≥ {coldMaxMs}");

@@ -261,44 +261,62 @@ public sealed class HoklLiveRepair
     {
         var q = _db.Orders.AsNoTracking().Where(o => o.PathologyKind == null && o.LabDepartment == null && o.ReleasedAt != null && o.Status != OrderStatuses.Cancelled && o.OrderDatetime < olderThan);
         if (onlyIds != null) q = q.Where(o => onlyIds.Contains(o.Id));
-        var ids = await q.Select(o => o.Id).ToListAsync();
+        // у пам'ять — лише проекції замовлень і пари (замовлення, профіль); зміна часу — пакетними UPDATE … FROM unnest(...) у SQL
+        // (на повному обсязі ХОКЛ ≈ 40 тис. замовлень: замість ≈ 675 тис. окремих UPDATE через трекер — по 5 команд на пакет)
+        var orders = await q.Select(o => new { o.Id, o.OrderDatetime, o.ReleasedAt, o.IsUrgentCito, o.SlaDueAt }).ToListAsync();
         var profileHours = await _db.Profiles.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.TurnaroundHours);
         var count = 0;
-        foreach (var chunk in ids.Chunk(150))
+        foreach (var chunk in orders.Chunk(2000))
         {
-            var orders = await _db.Orders.Include(o => o.Samples).Include(o => o.Tests).ThenInclude(t => t.Result).Where(o => chunk.Contains(o.Id)).ToListAsync();
-            var calls = await _db.PanicCalls.Where(p => chunk.Contains(p.OrderId)).ToListAsync();
-            foreach (var o in orders)
+            var chunkIds = chunk.Select(o => o.Id).ToList();
+            var profilesOf = (await _db.OrderTests.AsNoTracking().Where(t => chunkIds.Contains(t.OrderId) && t.ProfileId != null)
+                    .Select(t => new { t.OrderId, t.ProfileId }).Distinct().ToListAsync())
+                .ToLookup(x => x.OrderId, x => x.ProfileId!);
+            var ids = new List<Guid>();
+            var factors = new List<double>();
+            foreach (var o in chunk)
             {
                 var total = (o.ReleasedAt!.Value - o.OrderDatetime).TotalMinutes;
                 if (total <= 0) continue;
                 double norm = 24 * 60;
-                var fromProfiles = o.Tests.Where(t => t.ProfileId != null && profileHours.ContainsKey(t.ProfileId)).Select(t => Math.Max(MinProfileNormHours, profileHours[t.ProfileId!]) * 60.0).ToList();
+                var fromProfiles = profilesOf[o.Id].Where(profileHours.ContainsKey).Select(p => Math.Max(MinProfileNormHours, profileHours[p]) * 60.0).ToList();
                 if (fromProfiles.Count > 0) norm = fromProfiles.Min();
                 if (o.SlaDueAt.HasValue) norm = Math.Min(norm, Math.Max(30, (o.SlaDueAt.Value - o.OrderDatetime).TotalMinutes));
                 var target = TargetMinutes(o.Id, o.IsUrgentCito, norm);
                 if (Math.Abs(target - total) < 0.5) continue;
-                var f = target / total;
-                var t0 = o.OrderDatetime;
-                DateTime S(DateTime x) => t0.AddMinutes((x - t0).TotalMinutes * f);
-                DateTime? Sn(DateTime? x) => x.HasValue ? S(x.Value) : null;
-                foreach (var s in o.Samples) { s.CollectedAt = Sn(s.CollectedAt); s.ReceivedAt = Sn(s.ReceivedAt); }
-                foreach (var t in o.Tests)
-                {
-                    t.AnalysisStartedAt = Sn(t.AnalysisStartedAt); t.ReleasedAt = Sn(t.ReleasedAt);
-                    if (t.Result is { } r) { r.EnteredAt = S(r.EnteredAt); r.MeasuredAt = Sn(r.MeasuredAt); r.VerifiedAt = Sn(r.VerifiedAt); }
-                }
-                o.CompletedAt = Sn(o.CompletedAt); o.ReleasedAt = Sn(o.ReleasedAt);
-                foreach (var c in calls.Where(c => c.OrderId == o.Id)) { c.NotifiedAt = S(c.NotifiedAt); c.CreatedOn = S(c.CreatedOn); }
+                ids.Add(Guid.Parse(o.Id));
+                factors.Add(target / total);
                 count++;
-                var d = t0.Date;
+                var d = o.OrderDatetime.Date;
                 if (from == null || d < from) from = d;
                 if (to == null || d > to) to = d;
             }
-            await _db.SaveChangesAsync();
-            _db.ChangeTracker.Clear();
+            if (ids.Count > 0) await ScaleTimelineAsync(ids, factors);
         }
         return (count, from, to);
+    }
+
+    /// <summary>
+    /// Масштабує хронологію замовлень відносно часу замовлення (t0 + (x − t0) · f): пробірки, тести, результати, дзвінки, саме замовлення.
+    /// Ті самі поля, що й раніше змінювались через трекер; NULL лишається NULL.
+    /// </summary>
+    private async Task ScaleTimelineAsync(List<Guid> ids, List<double> factors)
+    {
+        const string src = "FROM unnest(@ids, @fs) AS r(id, f) JOIN lab_order o ON o.id = r.id";
+        static string S(string col) => $"{col} = o.order_datetime + (x.{col} - o.order_datetime) * r.f";
+        var sql = new[]
+        {
+            $"UPDATE lab_order_sample x SET {S("collected_at")}, {S("received_at")} {src} WHERE x.order_id = r.id",
+            $"UPDATE lab_order_test x SET {S("analysis_started_at")}, {S("released_at")} {src} WHERE x.order_id = r.id",
+            $"UPDATE lab_test_result x SET {S("entered_at")}, {S("measured_at")}, {S("verified_at")} {src} JOIN lab_order_test t ON t.order_id = r.id WHERE x.order_test_id = t.id",
+            $"UPDATE lab_panic_call x SET {S("notified_at")}, {S("created_on")} {src} WHERE x.order_id = r.id",
+            // саме замовлення — останнім: попередні команди беруть t0 з lab_order (order_datetime не змінюється)
+            "UPDATE lab_order x SET completed_at = x.order_datetime + (x.completed_at - x.order_datetime) * r.f, released_at = x.order_datetime + (x.released_at - x.order_datetime) * r.f FROM unnest(@ids, @fs) AS r(id, f) WHERE x.id = r.id"
+        };
+        foreach (var command in sql)
+            await _db.Database.ExecuteSqlRawAsync(command,
+                new Npgsql.NpgsqlParameter("ids", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Uuid) { Value = ids.ToArray() },
+                new Npgsql.NpgsqlParameter("fs", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Double) { Value = factors.ToArray() });
     }
 
     /// <summary>G1 (маркер hokl.g1.tat): норма профілів не менша за 4 год, час усіх виданих замовлень — до реалістичних значень, добові агрегати перебудовуються. Замовлення не видаляються.</summary>
