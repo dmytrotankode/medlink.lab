@@ -123,9 +123,9 @@ export const ROUTE_OPERATIONS = {
   'lab-pricing': ['PayersEdit', 'PriceListsEdit', 'PricePackageEdit', 'PriceListDelete', 'PayerDelete'],
   'lab-norms': ['NormsEdit', 'NormsDelete'],
   'lab-sections': ['SectionCreate', 'SectionUpdate', 'SectionDelete'],
-  'lab-analyzers': ['AnalyzerCreate', 'AnalyzerUpdate', 'ConnectorCreate', 'ConnectorEdit'],
+  'lab-analyzers': ['AnalyzersRead', 'AnalyzerCreate', 'AnalyzerUpdate', 'ConnectorCreate', 'ConnectorEdit'], // перегляд — AnalyzersRead (T-542)
   'lab-import': 'ResultsImport',
-  'lab-admin-settings': 'LabSettingsUpdate',
+  'lab-admin-settings': ['LabSettingsRead', 'LabSettingsUpdate'],
   'lab-admin-users': 'EmployeeSave'
 };
 
