@@ -20,8 +20,7 @@
         <q-table :data="services" :columns="serviceColumns" row-key="testCode" dense flat bordered :loading="loading" :rows-per-page-options="[25, 100]" :no-data-label="$tr('Показників немає')" data-guide-id="res-services-table">
           <template v-slot:body="p">
             <q-tr :props="p" class="cursor-pointer" @click="openCard(p.row)">
-              <q-td key="testCode" :props="p"><b>{{ p.row.testCode }}</b></q-td>
-              <q-td key="testName" :props="p">{{ p.row.testName }}</q-td>
+              <q-td key="testName" :props="p">{{ p.row.testName }}<q-tooltip>{{ p.row.testCode }}</q-tooltip></q-td>
               <q-td key="resources" :props="p">{{ p.row.resources || '—' }}</q-td>
               <q-td key="minutes" :props="p">{{ p.row.resources ? p.row.minutes : '—' }}</q-td>
               <q-td key="personnelCost" :props="p">{{ p.row.resources ? p.row.personnelCost : '—' }}</q-td>
@@ -74,7 +73,7 @@
     <q-dialog v-model="cardOpen" maximized>
       <q-card v-if="card" data-guide-id="res-card">
         <q-card-section class="row items-center q-pb-none">
-          <div class="text-h6">{{ card.testCode }} · {{ card.testName }}</div>
+          <div class="text-h6">{{ card.testName }}<q-tooltip>{{ card.testCode }}</q-tooltip></div>
           <q-space />
           <q-btn flat round dense icon="close" v-close-popup />
         </q-card-section>
@@ -186,7 +185,7 @@ export default {
       rateOpen: false, rateForm: {},
       kindOptions: KINDS, rateKindOptions: RATE_KIND_OPTIONS, stageOptions: STAGES, competencyKinds: ['TEST', 'ANALYZER', 'SECTION', 'PROCEDURE'],
       serviceColumns: [
-        { name: 'testCode', label: _tr('Код'), field: 'testCode', align: 'left' }, { name: 'testName', label: _tr('Показник'), field: 'testName', align: 'left' },
+        { name: 'testName', label: _tr('Показник'), field: 'testName', align: 'left' },
         { name: 'resources', label: _tr('Ресурсів'), field: 'resources', align: 'right' }, { name: 'minutes', label: _tr('Хв персоналу'), field: 'minutes', align: 'right' },
         { name: 'personnelCost', label: _tr('Персонал'), field: 'personnelCost', align: 'right' }, { name: 'equipmentCost', label: _tr('Обладнання'), field: 'equipmentCost', align: 'right' },
         { name: 'resourceCost', label: _tr('Вартість ресурсів'), field: 'resourceCost', align: 'right' }

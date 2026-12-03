@@ -57,7 +57,7 @@ export const DICTIONARIES = {
   },
   tests: {
     title: _tr('Показники'), icon: 'fas fa-list-ol', description: _tr('Лабораторні показники: LOINC, одиниці, тип результату, біоматеріал, методика, delta-check'),
-    columns: ['code', 'name', 'unit', 'resultType', 'category', 'biomaterialTypeId', 'tubeTypeId', 'requiredVolumeMl', 'requiresSeparateTube', 'deltaCheckMaxPct', 'requiresManualVerification', 'isQcTracked', 'isActive'],
+    columns: ['name', 'code', 'unit', 'resultType', 'category', 'biomaterialTypeId', 'tubeTypeId', 'requiredVolumeMl', 'requiresSeparateTube', 'deltaCheckMaxPct', 'requiresManualVerification', 'isQcTracked', 'isActive'],
     fields: [...codeName,
       { name: 'shortName', label: _tr('Коротка назва'), type: 'text', col: 4 },
       { name: 'nameEn', label: _tr('Назва англійською (для бланка en)'), type: 'text', col: 8 },
@@ -89,7 +89,7 @@ export const DICTIONARIES = {
   profiles: {
     title: _tr('Послуги (профілі)'), icon: 'fas fa-notes-medical', description: _tr('Послуги прайсу: набір показників, строк виконання, підготовка'),
     sourceHint: _tr('Назва та ціна послуги редагуються в МІС.'),
-    columns: ['code', 'name', 'category', 'turnaroundHours', 'price', 'itemsCount', 'organizationServiceId', 'isActive'],
+    columns: ['name', 'code', 'category', 'turnaroundHours', 'price', 'itemsCount', 'organizationServiceId', 'isActive'],
     fields: [
       { name: 'organizationServiceId', label: _tr('Послуга прайсу МІС'), type: 'text', col: 4, readonly: true, hint: _tr('призначається МІС') },
       { name: 'code', label: _tr('Код'), type: 'text', required: true, col: 3 },

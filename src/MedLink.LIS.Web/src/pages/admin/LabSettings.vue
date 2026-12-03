@@ -112,8 +112,8 @@
             <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-clinic-portal-toggle" v-model="form.moduleClinicPortal" color="primary" :label="$tr('Портал клініки-клієнта')" data-testid="settingsModuleClinicPortal" /></div>
             <div class="col-6 col-md-3"><q-toggle data-guide-id="settings-module-finance-toggle" v-model="form.moduleFinance" color="primary" :label="$tr('Фінанси')" data-testid="settingsModuleFinance" /></div>
             <div class="col-12 col-md-4"><q-toggle data-guide-id="settings-module-blood-group-toggle" v-model="form.moduleBloodGroupJournal" color="primary" :label="$tr('Журнал групи крові і резус')" data-testid="settingsModuleBloodGroup" /></div>
-            <div class="col-12 col-md-4"><q-input data-guide-id="settings-blood-group-codes" v-model="form.bloodGroupTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" :label="$tr('Коди показників групи крові')" :hint="$tr('Через кому; типово BLOOD_ABO')" maxlength="256" data-testid="settingsBloodGroupCodes" /></div>
-            <div class="col-12 col-md-4"><q-input data-guide-id="settings-rh-codes" v-model="form.rhTestCodes" outlined dense :disable="!form.moduleBloodGroupJournal" :label="$tr('Коди показників резусу')" :hint="$tr('Через кому; типово RH_FACTOR')" maxlength="256" data-testid="settingsRhCodes" /></div>
+            <div class="col-12 col-md-4"><q-select data-guide-id="settings-blood-group-codes" v-model="bloodGroupModel" :options="testOptions" multiple use-chips use-input emit-value map-options outlined dense :disable="!form.moduleBloodGroupJournal" :label="$tr('Показники групи крові')" data-testid="settingsBloodGroupCodes" @filter="filterTests" /></div>
+            <div class="col-12 col-md-4"><q-select data-guide-id="settings-rh-codes" v-model="rhModel" :options="testOptions" multiple use-chips use-input emit-value map-options outlined dense :disable="!form.moduleBloodGroupJournal" :label="$tr('Показники резусу')" data-testid="settingsRhCodes" @filter="filterTests" /></div>
             <div class="col-12"><q-toggle data-guide-id="settings-blood-group-verified" v-model="form.bloodGroupJournalOnlyVerified" color="primary" :disable="!form.moduleBloodGroupJournal" :label="$tr('У журнал — лише результати, підтверджені лікарем')" data-testid="settingsBloodGroupOnlyVerified" /></div>
             <div class="col-12"><q-input data-guide-id="settings-mis-open-url" v-model="form.misOpenUrlTemplate" outlined dense clearable :label="$tr('Посилання «Відкрити в МІС» (шаблон)')" :hint="$tr('Підстановки: {patientId}, {orderId}, {visitId}')" maxlength="512" data-testid="settingsMisOpenUrl" /></div>
           </div>
@@ -211,7 +211,7 @@ export default {
         { value: 'EXPIRED', label: _tr('Блокувати при простроченому або скасованому допуску') },
         { value: 'STRICT', label: _tr('Верифікація лише з чинним допуском до показника (розділу) і приладу') }
       ],
-      numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null, clinicProfiles: [], clinicProfileCode: null, applying: false
+      numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null, clinicProfiles: [], clinicProfileCode: null, applying: false, testFilter: ''
     };
   },
   computed: {
@@ -219,14 +219,27 @@ export default {
       get () { return (this.form.pathDoubleSignTypes || '').split(',').filter(Boolean); },
       set (v) { this.form = { ...this.form, pathDoubleSignTypes: (v || []).join(',') }; }
     },
+    bloodGroupModel: {
+      get () { return (this.form.bloodGroupTestCodes || '').split(',').map(x => x.trim()).filter(Boolean); },
+      set (v) { this.form = { ...this.form, bloodGroupTestCodes: (v || []).join(',') }; }
+    },
+    rhModel: {
+      get () { return (this.form.rhTestCodes || '').split(',').map(x => x.trim()).filter(Boolean); },
+      set (v) { this.form = { ...this.form, rhTestCodes: (v || []).join(',') }; }
+    },
+    testOptions () {
+      const f = (this.testFilter || '').toLowerCase();
+      return (this.$store.getters['dictionaries/items']('tests') || []).filter(t => !f || (t.name || '').toLowerCase().includes(f) || (t.code || '').toLowerCase().includes(f)).map(t => ({ value: t.code, label: t.name || t.code }));
+    },
     me () { return this.$store.getters['context/currentEmployee']; },
     employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
     roleLabel () { return this.$store.getters['context/currentRoleLabel'] || '—'; },
     profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
     logoSrc () { const b = this.form.logoBase64 || ''; return b.startsWith('data:') ? b : `data:image/png;base64,${b}`; }
   },
-  created () { this.load(); this.loadProfiles(); },
+  created () { this.$store.dispatch('dictionaries/loadMany', ['tests']); this.load(); this.loadProfiles(); },
   methods: {
+    filterTests (val, update) { update(() => { this.testFilter = val; }); },
     async load () {
       const res = await this.callApi(() => this.$api.labSettings());
       if (res) {

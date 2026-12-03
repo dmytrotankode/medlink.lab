@@ -25,7 +25,7 @@
         <div class="row items-center justify-between">
           <div>
             <div class="text-caption text-grey-7">{{ $tr('Показник') }}</div>
-            <div class="text-subtitle1 text-weight-bold">{{ row.testName }} <span class="text-grey-7">({{ row.testCode }})</span></div>
+            <div class="text-subtitle1 text-weight-bold">{{ row.testName || row.testCode }}<q-tooltip v-if="row.testName">{{ row.testCode }}</q-tooltip></div>
           </div>
           <status-chip :value="row.status" type="test" icon />
         </div>

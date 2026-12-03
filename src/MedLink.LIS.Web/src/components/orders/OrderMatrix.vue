@@ -6,7 +6,7 @@
       </div>
       <div class="col-12 col-md-7 row items-center q-gutter-xs">
         <span class="text-caption text-grey-7"><q-icon name="star" color="amber-7" /> {{ $tr('Обране:') }}</span>
-        <q-chip v-for="f in favoriteRows" :key="'fav' + f.key" dense clickable removable color="amber-1" text-color="grey-9" :icon="isSelected(f) ? 'check_box' : 'check_box_outline_blank'" @click="toggle(f)" @remove="toggleFavorite(f)">{{ f.code }}</q-chip>
+        <q-chip v-for="f in favoriteRows" :key="'fav' + f.key" dense clickable removable color="amber-1" text-color="grey-9" :icon="isSelected(f) ? 'check_box' : 'check_box_outline_blank'" @click="toggle(f)" @remove="toggleFavorite(f)">{{ f.name }}<q-tooltip>{{ f.code }}</q-tooltip></q-chip>
         <span v-if="!favoriteRows.length" class="text-caption text-grey-5">{{ $tr('немає — натисніть ☆ біля рядка') }}</span>
         <q-btn data-guide-id="ordermatrix-mx-clear" dense flat size="sm" color="grey-7" icon="clear_all" :label="$tr('Очистити вибір')" :disable="!selectedKeys.length" @click="clear" />
       </div>
@@ -18,18 +18,17 @@
     <div v-else class="matrix-scroll medlink-card" :style="{ maxHeight: height }">
       <q-markup-table dense flat class="matrix-table">
         <thead>
-          <tr><th style="width: 36px" /><th style="width: 30px" /><th class="text-left">{{ $tr('Код') }}</th><th class="text-left">{{ $tr('Назва') }}</th><th class="text-left">{{ $tr('Біоматеріал') }}</th><th class="text-center">{{ $tr('Пробірка') }}</th><th class="text-right">{{ $tr('Ціна') }}</th><th class="text-center">TAT</th></tr>
+          <tr><th style="width: 36px" /><th style="width: 30px" /><th class="text-left">{{ $tr('Назва') }}</th><th class="text-left">{{ $tr('Біоматеріал') }}</th><th class="text-center">{{ $tr('Пробірка') }}</th><th class="text-right">{{ $tr('Ціна') }}</th><th class="text-center">TAT</th></tr>
         </thead>
         <tbody>
           <template v-for="section in groupedRows">
-            <tr :key="'s' + section.name" class="matrix-section cursor-pointer" @click="toggleSection(section.name)"><td colspan="8"><q-icon :name="isOpen(section.name) ? 'expand_more' : 'chevron_right'" size="16px" class="q-mr-xs" />{{ section.name }} <span class="text-grey-6">({{ section.count }})</span></td></tr>
+            <tr :key="'s' + section.name" class="matrix-section cursor-pointer" @click="toggleSection(section.name)"><td colspan="7"><q-icon :name="isOpen(section.name) ? 'expand_more' : 'chevron_right'" size="16px" class="q-mr-xs" />{{ section.name }} <span class="text-grey-6">({{ section.count }})</span></td></tr>
             <template v-for="cat in (isOpen(section.name) ? section.categories : [])">
-              <tr v-if="cat.name" :key="'c' + section.name + cat.name" class="matrix-category"><td colspan="8">{{ cat.name }}</td></tr>
+              <tr v-if="cat.name" :key="'c' + section.name + cat.name" class="matrix-category"><td colspan="7">{{ cat.name }}</td></tr>
               <tr data-guide-id="ordermatrix-mx-row" v-for="row in cat.rows" :key="row.key" :class="{ 'matrix-row--selected': isSelected(row), 'matrix-row--profile': row.kind === 'PROFILE' }" class="cursor-pointer" :data-testid="`matrix-${row.code}`" @click="toggle(row)">
                 <td @click.stop><q-checkbox :value="isSelected(row)" dense @input="toggle(row)" /></td>
                 <td @click.stop><q-icon data-testid="mxFavorite" :name="isFavorite(row) ? 'star' : 'star_border'" :color="isFavorite(row) ? 'amber-7' : 'grey-4'" size="18px" class="cursor-pointer" @click="toggleFavorite(row)" /></td>
-                <td class="mono">{{ row.code }}<q-badge v-if="row.kind === 'PROFILE'" color="primary" :label="$tr('профіль')" class="q-ml-xs" /></td>
-                <td><div>{{ row.name }}</div><div v-if="row.kind === 'PROFILE'" class="text-caption text-grey-6">{{ (row.memberTestCodes || []).join(', ') }}</div></td>
+                <td><div>{{ row.name }}<q-badge v-if="row.kind === 'PROFILE'" color="primary" :label="$tr('профіль')" class="q-ml-xs" /><q-tooltip>{{ row.code }}</q-tooltip></div><div v-if="row.kind === 'PROFILE'" class="text-caption text-grey-6">{{ (row.memberTestCodes || []).map(testName).join(', ') }}</div></td>
                 <td class="text-caption">{{ row.biomaterialName || '—' }}</td>
                 <td class="text-center"><div v-if="row.tubeColor" :style="{ background: row.tubeColor, width: '14px', height: '22px', borderRadius: '3px 3px 7px 7px', border: '1px solid #999', margin: '0 auto' }" :title="row.tubeName" /><span v-else class="text-grey-5">—</span></td>
                 <td class="text-right">{{ row.price | money }}</td>
@@ -37,7 +36,7 @@
               </tr>
             </template>
           </template>
-          <tr v-if="!groupedRows.length"><td colspan="8" class="text-center text-grey-6 q-pa-md">{{ $tr('Нічого не знайдено') }}</td></tr>
+          <tr v-if="!groupedRows.length"><td colspan="7" class="text-center text-grey-6 q-pa-md">{{ $tr('Нічого не знайдено') }}</td></tr>
         </tbody>
       </q-markup-table>
     </div>
@@ -50,7 +49,7 @@
           <q-list v-if="tubePlan.length" dense separator>
             <q-item v-for="t in tubePlan" :key="t.key">
               <q-item-section avatar><div :style="{ background: t.color, width: '18px', height: '28px', borderRadius: '3px 3px 8px 8px', border: '1px solid #999' }" /></q-item-section>
-              <q-item-section><q-item-label>{{ t.tubeName }} <span class="text-grey-7">· {{ t.biomaterialName }}</span></q-item-label><q-item-label caption>{{ t.tests.join(', ') }}</q-item-label></q-item-section>
+              <q-item-section><q-item-label>{{ t.tubeName }} <span class="text-grey-7">· {{ t.biomaterialName }}</span></q-item-label><q-item-label caption>{{ t.tests.map(testName).join(', ') }}</q-item-label></q-item-section>
               <q-item-section side><q-badge color="grey-7" :label="$tr('{0} тест.', [t.tests.length])" /></q-item-section>
             </q-item>
           </q-list>
@@ -88,6 +87,7 @@ export default {
   data () { return { rows: [], loading: false, error: '', search: '', selectedKeys: [], favorites: [], openSections: [] }; },
   computed: {
     employeeId () { return this.$store.state.context.employeeId; },
+    testNames () { const m = {}; this.rows.filter(r => r.kind === 'TEST').forEach(r => { m[r.code] = r.name; }); return m; },
     filteredRows () {
       const s = (this.search || '').toLowerCase();
       return this.rows.filter(r => !s || `${r.code} ${r.name} ${r.biomaterialName || ''} ${(r.memberTestCodes || []).join(' ')} ${(r.synonyms || []).join(' ')}`.toLowerCase().includes(s));
@@ -141,6 +141,7 @@ export default {
   },
   created () { this.load(); },
   methods: {
+    testName (code) { return this.testNames[code] || code; },
     isOpen (name) { return this.rows.length <= 300 || !!(this.search && this.search.trim()) || this.openSections.includes(name); },
     toggleSection (name) { this.openSections = this.openSections.includes(name) ? this.openSections.filter(n => n !== name) : [...this.openSections, name]; },
     isSelected (r) { return this.selectedSet.has(r.key); },
