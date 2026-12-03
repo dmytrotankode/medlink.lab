@@ -84,7 +84,7 @@ export default {
         { key: 'departments', label: _tr('Підрозділи') },
         { key: 'employees', label: _tr('Співробітники') },
         { key: 'analyzers', label: _tr('Аналізатори') },
-        { key: 'districts', label: _tr('Районні лікарні') },
+        { key: 'districts', label: _tr('Клініки-замовники') },
         { key: 'reagentLots', label: _tr('Партії реагентів') },
         { key: 'patients', label: _tr('Пацієнти') },
         { key: 'orders', label: _tr('Замовлення') },

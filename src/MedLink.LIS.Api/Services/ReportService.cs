@@ -62,6 +62,7 @@ public sealed partial class ReportService
         ["auto"] = ("Автоматична верифікація: {0} показник(ів) за правилами ЛІС", "Automatic verification: {0} result(s) by LIS rules"),
         ["auth"] = ("Перевірка автентичності", "Authenticity check"),
         ["prelimWm"] = ("ПОПЕРЕДНІЙ", "PRELIMINARY"), ["prelimBanner"] = ("ПОПЕРЕДНІЙ БЛАНК — результати не видано", "PRELIMINARY REPORT — results not released"),
+        ["noteLbl"] = ("Примітка", "Note"), ["signature"] = ("Підпис", "Signature"),
         ["crit"] = ("КРИТ", "CRIT"), ["years"] = ("р.", "y."), ["page"] = ("Сторінка", "Page"), ["of"] = ("з", "of"),
         ["duplicate"] = ("ДУБЛІКАТ", "DUPLICATE"), ["amended"] = ("ВИПРАВЛЕНО", "AMENDED"),
         ["amendNote"] = ("Версія {0}. Замінює бланк версії {1} від {2}. Причина: {3}", "Version {0}. Replaces report version {1} dated {2}. Reason: {3}"),
@@ -663,16 +664,35 @@ public sealed partial class ReportService
         }
     }
 
+    private const string Brand = "#4274A7", BrandLight = "#eef3f9", Line = "#cfd8e3";
+
+    /// <summary>Логотип лабораторії з data-URI: SVG або растр (PNG/JPEG); некоректний логотип пропускається.</summary>
+    private static void ComposeLogo(IContainer c, string? dataUri)
+    {
+        if (string.IsNullOrWhiteSpace(dataUri) || !dataUri.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            var comma = dataUri.IndexOf(',');
+            if (comma < 0) return;
+            var raw = Convert.FromBase64String(dataUri[(comma + 1)..]);
+            if (dataUri.StartsWith("data:image/svg", StringComparison.OrdinalIgnoreCase)) c.Width(54).Height(54).Svg(Encoding.UTF8.GetString(raw));
+            else c.Width(54).Height(54).Image(raw).FitArea();
+        }
+        catch (FormatException) { }
+    }
+
     private static void ComposeHeader(IContainer c, ReportModel m)
     {
         var lab = m.Lab; var o = m.Order; var L = m.Lang; var L1 = L == "both" ? "en" : L;
         c.Column(col =>
         {
-            col.Item().BorderBottom(2).BorderColor("#4274A7").PaddingBottom(4).Row(r =>
+            col.Item().Height(6).Background(Brand);
+            col.Item().BorderBottom(1.2f).BorderColor(Brand).PaddingVertical(6).Row(r =>
             {
-                r.RelativeItem().Column(cc =>
+                if (!string.IsNullOrWhiteSpace(lab.LogoBase64)) r.ConstantItem(62).AlignMiddle().Element(x => ComposeLogo(x, lab.LogoBase64));
+                r.RelativeItem().AlignMiddle().Column(cc =>
                 {
-                    cc.Item().Text(lab.Name).FontSize(14).Bold().FontColor("#4274A7");
+                    cc.Item().Text(lab.Name).FontSize(14).Bold().FontColor(Brand);
                     cc.Item().Text($"{lab.Address}  ·  {Tx(L1, "tel")}: {lab.Phone}  ·  {lab.Email}").FontSize(8).FontColor("#555");
                     cc.Item().Text($"{lab.LicenseNumber}  ·  ЄДРПОУ {lab.Edrpou}").FontSize(8).FontColor("#555");
                 });
@@ -694,7 +714,7 @@ public sealed partial class ReportService
         var o = m.Order; var p = o.Patient; var L = m.Lang;
         c.PaddingTop(6).Column(col =>
         {
-            col.Item().Row(r =>
+            col.Item().Background(BrandLight).Border(0.5f).BorderColor(Line).Padding(6).Row(r =>
             {
                 r.RelativeItem().Column(cc =>
                 {
@@ -718,11 +738,12 @@ public sealed partial class ReportService
                 table.Header(h =>
                 {
                     foreach (var title in new[] { Tx(L, "test"), Tx(L, "result"), Tx(L, "unit"), Tx(L, "ref"), Tx(L, "flag"), Tx(L, "prev") })
-                        h.Cell().Background("#eef3f9").Border(0.5f).BorderColor("#bbb").Padding(3).Text(title).Bold();
+                        h.Cell().Background(Brand).Border(0.5f).BorderColor(Brand).Padding(3).Text(title).Bold().FontColor(Colors.White);
                 });
+                var rowNo = 0;
                 foreach (var grp in VisibleTests(m).OrderBy(t => t.DisplayOrder).GroupBy(t => GroupTitle(t, L)))
                 {
-                    table.Cell().ColumnSpan(6).Background("#f7f7f7").Border(0.5f).BorderColor("#bbb").Padding(3).Text(grp.Key).Bold();
+                    table.Cell().ColumnSpan(6).Background(BrandLight).Border(0.5f).BorderColor(Line).Padding(3).Text(grp.Key).Bold().FontColor(Brand);
                     foreach (var t in grp)
                     {
                         var r = t.Result;
@@ -732,7 +753,8 @@ public sealed partial class ReportService
                         var isAbn = !hidden && ResultFlags.IsAbnormal(r?.Flag);
                         var color = isCrit ? "#b91c1c" : isAbn ? "#b45309" : "#212121";
                         var prev = !hidden && r?.PreviousValue != null ? $"{r.PreviousValue.Value.ToString("0.##", CultureInfo.InvariantCulture)} ({r.PreviousAt?.ToLab(m.Zone):dd.MM.yy}){(r.DeltaPercent.HasValue ? $" Δ{r.DeltaPercent:+0.0;-0.0}%" : "")}" : "";
-                        IContainer Cell() => table.Cell().Border(0.5f).BorderColor("#bbb").Padding(3).Background(isCrit ? "#fee2e2" : "#ffffff");
+                        rowNo++;
+                        IContainer Cell() => table.Cell().Border(0.5f).BorderColor(Line).Padding(3).Background(isCrit ? "#fee2e2" : rowNo % 2 == 0 ? "#f8fafc" : "#ffffff");
                         var note = TestNote(t, m.MethodNames);
                         Cell().Text(txt =>
                         {
@@ -755,11 +777,23 @@ public sealed partial class ReportService
                 col.Item().PaddingTop(6).Border(0.5f).BorderColor("#bbb").Padding(4).Text(t => { t.Span(Tx(L, "orderInterp") + ": ").Bold(); t.Span(m.OrderInterpretation); });
             var doctors = o.Tests.Select(t => t.Result?.VerifiedById).Where(v => v != null).Distinct().Select(v => m.Employees.TryGetValue(v!, out var n) ? n : v!).ToList();
             var autoCount = o.Tests.Count(t => t.Result?.IsAutoVerified == true);
-            col.Item().PaddingTop(12).Text(t => { t.Span(Tx(L, "physician") + ": ").Bold(); t.Span(doctors.Count > 0 ? string.Join(", ", doctors) : "—"); });
-            if (autoCount > 0) col.Item().Text(Tx(L, "auto", autoCount)).FontSize(8).FontColor("#555");
-            col.Item().Text(t => { t.Span(Tx(L, "director") + ": ").Bold(); t.Span(m.Lab.DirectorName ?? ""); });
-            col.Item().PaddingTop(6).Text(m.FooterText ?? "").FontSize(8).FontColor("#555");
-            col.Item().PaddingTop(4).Text($"{Tx(L, "auth")}: {m.VerifyUrl}").FontSize(8).FontColor("#555");
+            if (!string.IsNullOrWhiteSpace(m.FooterText))
+                col.Item().PaddingTop(8).Background(BrandLight).Border(0.5f).BorderColor(Line).Padding(5).Text(t => { t.Span(Tx(L, "noteLbl") + ": ").Bold().FontSize(8); t.Span(m.FooterText).FontSize(8).FontColor("#555"); });
+            col.Item().PaddingTop(14).Row(r =>
+            {
+                r.RelativeItem().Column(cc =>
+                {
+                    cc.Item().Text(t => { t.Span(Tx(L, "physician") + ": ").Bold(); t.Span(doctors.Count > 0 ? string.Join(", ", doctors) : "—"); });
+                    cc.Item().PaddingTop(14).Row(rr => { rr.ConstantItem(34).Text(Tx(L, "signature") + ":").FontSize(8).FontColor("#555"); rr.ConstantItem(120).BorderBottom(0.6f).BorderColor("#777").Height(10); });
+                    if (autoCount > 0) cc.Item().PaddingTop(3).Text(Tx(L, "auto", autoCount)).FontSize(8).FontColor("#555");
+                });
+                r.RelativeItem().Column(cc =>
+                {
+                    cc.Item().Text(t => { t.Span(Tx(L, "director") + ": ").Bold(); t.Span(m.Lab.DirectorName ?? ""); });
+                    cc.Item().PaddingTop(14).Row(rr => { rr.ConstantItem(34).Text(Tx(L, "signature") + ":").FontSize(8).FontColor("#555"); rr.ConstantItem(120).BorderBottom(0.6f).BorderColor("#777").Height(10); });
+                });
+            });
+            col.Item().PaddingTop(8).Text($"{Tx(L, "auth")}: {m.VerifyUrl}").FontSize(8).FontColor("#555");
         });
     }
 

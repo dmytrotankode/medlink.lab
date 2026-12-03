@@ -110,7 +110,7 @@ export default {
             { name: 'work-racks', label: _tr('Робочі штативи'), icon: 'fas fa-vials', to: { name: 'lab-work-racks' } },
             { name: 'preanalytics-setup', label: _tr('Пункти забору'), icon: 'fas fa-map-marker-alt', to: { name: 'lab-preanalytics-setup' } },
             { name: 'clients', label: _tr('Клієнти (клініки)'), icon: 'fas fa-handshake', to: { name: 'lab-clients' } },
-            { name: 'districts', label: _tr('Районні лікарні'), icon: 'fas fa-clinic-medical', to: { name: 'lab-districts' } },
+            { name: 'districts', label: _tr('Клініки-замовники'), icon: 'fas fa-clinic-medical', to: { name: 'lab-districts' } },
             { name: 'partner-access', label: _tr('Доступ до порталів'), icon: 'fas fa-key', to: { name: 'lab-partner-access' } },
             { name: 'send-out', label: _tr('Зовнішні лабораторії'), icon: 'fas fa-share-square', to: { name: 'lab-send-out' } },
             { name: 'workstation', label: _tr('Робочий стіл лаборанта'), icon: 'fas fa-microscope', to: { name: 'lab-workstation' }, badgeKey: 'pending' },

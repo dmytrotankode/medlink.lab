@@ -422,7 +422,7 @@ public sealed partial class BillingService
         (await _db.Payers.AsNoTracking().Include(p => p.PriceList).Where(p => p.RecordState != RecordStates.Deleted).OrderBy(p => p.Kind).ThenBy(p => p.Name).ToListAsync())
         .Select(p => (object)new
         {
-            p.Id, p.Code, p.Name, p.Kind, kindName = PayerKinds.Label(p.Kind), p.OrganizationName, p.Edrpou, p.ContractNumber, p.ContractDate, p.ContractValidTo, p.PriceListId,
+            p.Id, p.Code, p.Name, p.Kind, kindName = PayerKinds.Label(p.Kind), p.ClinicType, clinicTypeName = p.Kind == PayerKinds.Clinic ? ClinicTypes.Label(p.ClinicType) : null, p.OrganizationName, p.Edrpou, p.ContractNumber, p.ContractDate, p.ContractValidTo, p.PriceListId,
             priceListName = p.PriceList?.Name, p.CoveragePct, p.FranchiseAmount, p.RequiresPolicy, p.RequiresAuthorization, p.MedicalProgramId, p.MedlinkContractId,
             p.ContactPerson, p.Phone, p.Email, p.AllowConfidentialPortal, p.IsActive, p.CreditLimitAmount, p.CreditLimitMode, p.AnnualLimitAmount, p.VisitLimitAmount
         }).ToList();
@@ -435,10 +435,12 @@ public sealed partial class BillingService
         var code = req.Code.Trim().ToUpperInvariant();
         if (await _db.Payers.AnyAsync(p => p.Code == code && p.Id != id && p.RecordState != RecordStates.Deleted)) throw new ConflictException($"Платник з кодом {code} вже існує");
         if (req.PriceListId != null && !await _db.PriceLists.AnyAsync(l => l.Id == req.PriceListId)) throw ValidationException.Field("priceListId", "Прайс-лист не знайдено");
+        var clinicType = string.IsNullOrWhiteSpace(req.ClinicType) ? null : req.ClinicType.Trim().ToUpperInvariant();
+        if (clinicType != null && !ClinicTypes.All.Contains(clinicType)) throw ValidationException.Field("clinicType", "Тип клініки: " + string.Join(", ", ClinicTypes.All));
         LabPayer p;
         if (id == null) { p = new LabPayer(); _db.Payers.Add(p); }
         else p = await _db.Payers.FirstOrDefaultAsync(x => (x.Id == id || x.Code == id) && x.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Платник", id);
-        p.Code = code; p.Name = req.Name.Trim(); p.Kind = req.Kind; p.OrganizationName = req.OrganizationName; p.Edrpou = req.Edrpou; p.ContractNumber = req.ContractNumber;
+        p.Code = code; p.Name = req.Name.Trim(); p.Kind = req.Kind; p.ClinicType = req.Kind == PayerKinds.Clinic ? clinicType ?? ClinicTypes.Other : null; p.OrganizationName = req.OrganizationName; p.Edrpou = req.Edrpou; p.ContractNumber = req.ContractNumber;
         p.ContractDate = req.ContractDate; p.ContractValidTo = req.ContractValidTo; p.PriceListId = req.PriceListId; p.CoveragePct = req.CoveragePct; p.FranchiseAmount = req.FranchiseAmount;
         p.RequiresPolicy = req.RequiresPolicy; p.RequiresAuthorization = req.RequiresAuthorization; p.MedicalProgramId = req.MedicalProgramId; p.MedlinkContractId = req.MedlinkContractId;
         p.ContactPerson = req.ContactPerson; p.Phone = req.Phone; p.Email = req.Email; p.IsActive = req.IsActive;

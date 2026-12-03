@@ -11,6 +11,13 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MedLink.LIS.Api.Data.Entities;
 
+public static class ClinicTypes
+{
+    public const string DistrictHospital = "DISTRICT_HOSPITAL", Commercial = "COMMERCIAL", Other = "OTHER";
+    public static readonly string[] All = { DistrictHospital, Commercial, Other };
+    public static string Label(string? t) => t switch { DistrictHospital => "Районна лікарня", Commercial => "Комерційна клініка", Other => "Інший заклад", _ => "—" };
+}
+
 public static class PayerKinds
 {
     /// <summary>Пацієнт (каса, роздрібний прайс).</summary>
@@ -92,6 +99,8 @@ public class LabPayer : TenantEntity
     [MaxLength(16)] public string Kind { get; set; } = PayerKinds.Patient;
     /// <summary>Юридична особа платника (страхова компанія, підприємство).</summary>
     [MaxLength(256)] public string? OrganizationName { get; set; }
+    /// <summary>Тип клініки-замовника (лише Kind = CLINIC): DISTRICT_HOSPITAL | COMMERCIAL | OTHER (<see cref="ClinicTypes"/>).</summary>
+    [MaxLength(24)] public string? ClinicType { get; set; }
     [MaxLength(16)] public string? Edrpou { get; set; }
     [MaxLength(64)] public string? ContractNumber { get; set; }
     public DateTime? ContractDate { get; set; }

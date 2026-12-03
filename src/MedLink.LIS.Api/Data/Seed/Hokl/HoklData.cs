@@ -17,9 +17,11 @@ public static class HoklData
 {
     public const string TenantName = "КНП ХОР «Обласна клінічна лікарня»";
     public const string LegalName = "Комунальне некомерційне підприємство Харківської обласної ради «Обласна клінічна лікарня»";
-    public const string Edrpou = "02003563";
-    public const string Address = "м. Харків, просп. Незалежності, 13";
+    public const string Edrpou = "39145872";
+    public const string Address = "м. Харків, вул. Лікарняна, 21";
     public const string LabName = "Клініко-діагностична лабораторія ОКЛ";
+    public const string Phone = "+380 57 700-12-34", PanicPhone = "+380 57 700-12-00", Email = "lab@okl-demo.example", License = "Ліцензія МОЗ України: серія АЕ № 000417 від 15.03.2024",
+        Director = "Савчук Ігор Петрович", WorkingHours = "Цілодобово", OldEdrpou = "02003563";
 
     public const string LabKdl = "LAB-KDL", LabUrgent = "LAB-URG", LabMicro = "LAB-MICRO", LabPath = "LAB-PATH", Reception = "LAB-RCPT";
 
@@ -77,6 +79,27 @@ public static class HoklData
         new("RL-BOHO", "Богодухівський район", "Лікарня Богодухівського району", "Д-06/2026", 1.1, 90, 210),
         new("RL-BERE", "Берестинський район", "Лікарня Берестинського району", "Д-07/2026", 1.2, 110, 240)
     };
+
+    /// <summary>Комерційні клініки й сторонні заклади-замовники (вигадані назви): комерційний прайс, договори, доставка проб власним транспортом.</summary>
+    public static readonly HoklDistrict[] CommercialClinics =
+    {
+        new("CK-1", "Клініка 1", "Клініка 1", "К-01/2026", 2.2, 25, 70),
+        new("CK-2", "Клініка 2", "Клініка 2", "К-02/2026", 1.7, 30, 80),
+        new("CK-PMC", "Приватний медичний центр", "Приватний медичний центр «Лікувальний дім»", "К-03/2026", 1.3, 20, 60),
+        new("CK-POLY", "Стороння поліклініка", "Поліклініка № 7 (стороння)", "К-04/2026", 1.0, 35, 90)
+    };
+
+    /// <summary>Усі клієнти-замовники: районні лікарні й комерційні клініки.</summary>
+    public static readonly HoklDistrict[] AllClients = Districts.Concat(CommercialClinics).ToArray();
+
+    public const string CommercialPriceList = "OKL-COMMERCIAL";
+    public const decimal CommercialPriceFactor = 1.6m;
+    public static bool IsClient(string? code) => code != null && (code.StartsWith("RL-", StringComparison.Ordinal) || code.StartsWith("CK-", StringComparison.Ordinal));
+    public static bool IsCommercial(string? code) => code != null && code.StartsWith("CK-", StringComparison.Ordinal);
+    /// <summary>Тип клініки за кодом замовника: РЛ — районна лікарня, CK-POLY — інший заклад, решта CK — комерційна клініка.</summary>
+    public static string ClinicTypeOf(string code) => code.StartsWith("RL-", StringComparison.Ordinal) ? Entities.ClinicTypes.DistrictHospital : code == "CK-POLY" ? Entities.ClinicTypes.Other : Entities.ClinicTypes.Commercial;
+    /// <summary>Ціна послуги для замовника: комерційний прайс — з націнкою (округлено до 5 грн), договірний прайс районних лікарень — без.</summary>
+    public static decimal ClientPrice(decimal basePrice, string? clientCode) => IsCommercial(clientCode) ? Math.Round(basePrice * CommercialPriceFactor / 5m, 0, MidpointRounding.AwayFromZero) * 5m : basePrice;
 
     /// <summary>Частка направлень від районних лікарень у загальному потоці.</summary>
     public const double DistrictShare = 0.08;

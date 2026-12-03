@@ -49,12 +49,19 @@
           <div v-for="s in round.samples" :key="s.id" class="q-mb-sm">
             <div class="text-weight-medium">{{ tr('Зразок {0} · штрихкод {1}', [s.sampleCode, s.barcode]) }}</div>
             <q-markup-table dense flat>
-              <thead><tr><th class="text-left">{{ tr('Показник') }}</th><th>{{ tr('Наш результат') }}</th><th>{{ tr('Приписане') }}</th><th>z</th><th>SDI</th><th>{{ tr('Відхилення, %') }}</th><th>TEa, %</th><th class="text-left">{{ tr('Оцінка') }}</th></tr></thead>
+              <thead><tr><th class="text-left">{{ tr('Показник') }}</th><th>{{ tr('Наш результат') }}</th><th>{{ tr('Приписане') }}</th><th>{{ tr('Група: середнє') }}</th><th>{{ tr('Учасників') }}</th><th>z</th><th class="text-left" style="width: 190px">{{ tr('Позиція серед групи') }}</th><th>SDI</th><th>{{ tr('Відхилення, %') }}</th><th>TEa, %</th><th class="text-left">{{ tr('Оцінка') }}</th></tr></thead>
               <tbody>
                 <tr v-for="r in s.results" :key="r.id">
                   <td class="text-left">{{ r.testCode }}</td>
                   <td><q-input v-if="canEnter && round.status === 'OPEN'" :value="r.measuredValue" type="number" dense borderless style="width: 90px" @change="v => setResult(r, v)" /><span v-else>{{ r.measuredValue }}</span> <small v-if="r.valueSource === 'CONNECTOR'">{{ tr('(прилад)') }}</small></td>
-                  <td>{{ r.assignedValue }}</td><td>{{ r.zScore }}</td><td>{{ r.sdi }}</td><td>{{ r.deviationPct }}</td><td>{{ r.teaPct }}</td>
+                  <td>{{ r.assignedValue }}</td><td>{{ r.peerMean }}</td><td>{{ r.participants }}</td><td>{{ r.zScore }}</td>
+                  <td class="text-left" data-testid="eqaZBar">
+                    <svg v-if="r.zScore !== null && r.zScore !== undefined" viewBox="0 0 160 18" width="160" height="18" role="img" :aria-label="'z = ' + r.zScore">
+                      <rect x="0" y="4" width="160" height="10" fill="#fdecea" /><rect x="32" y="4" width="96" height="10" fill="#fff4d6" /><rect x="64" y="4" width="32" height="10" fill="#e3f5e7" />
+                      <line x1="80" y1="2" x2="80" y2="16" stroke="#4274A7" stroke-width="1.5" />
+                      <circle :cx="Math.max(4, Math.min(156, 80 + r.zScore * 20))" cy="9" r="4.5" :fill="Math.abs(r.zScore) > 3 ? '#d04f45' : Math.abs(r.zScore) > 2 ? '#e6a700' : '#21ba45'" stroke="#fff" />
+                    </svg>
+                  </td><td>{{ r.sdi }}</td><td>{{ r.deviationPct }}</td><td>{{ r.teaPct }}</td>
                   <td class="text-left"><q-chip dense square :color="evalColor(r.evaluation)">{{ r.evaluationLabel }}</q-chip></td>
                 </tr>
               </tbody>
