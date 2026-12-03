@@ -240,6 +240,30 @@ public sealed class HoklKpiHistory
     private async Task<int> FlushAsync(List<LabKpiDaily> buffer)
     {
         if (buffer.Count == 0) return 0;
+        if (_db.Database.IsNpgsql())
+        {
+            // PostgreSQL: один INSERT … SELECT FROM unnest на пакет (≈ 5 тис. рядків) замість сутностей у трекері — 3 роки агрегатів (≈ 200 тис. рядків)
+            // записувались через EF кілька хвилин; службові колонки — як у StampAudit для системної дії (нульовий GUID), організація — поточна
+            const string sql = """
+                INSERT INTO lab_kpi_daily (id, tenant_id, day, metric, dim, dim2, cnt, sum_value, created_on, created_by, modified_by, record_state)
+                SELECT gen_random_uuid(), @tenant::uuid, r.d, r.m, r.a, r.b, r.c, r.s, @now, @author::uuid, @author::uuid, @state
+                FROM unnest(@days, @metrics, @dims, @dims2, @cnts, @sums) AS r(d, m, a, b, c, s)
+                """;
+            await _db.Database.ExecuteSqlRawAsync(sql,
+                new Npgsql.NpgsqlParameter("tenant", _db.CurrentTenantId),
+                new Npgsql.NpgsqlParameter("now", NpgsqlTypes.NpgsqlDbType.Timestamp) { Value = DateTime.UtcNow },
+                new Npgsql.NpgsqlParameter("author", MedLinkEnums.EmptyGuid),
+                new Npgsql.NpgsqlParameter("state", RecordStates.Active),
+                new Npgsql.NpgsqlParameter("days", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Timestamp) { Value = buffer.Select(x => x.Day).ToArray() },
+                new Npgsql.NpgsqlParameter("metrics", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Text) { Value = buffer.Select(x => x.Metric).ToArray() },
+                new Npgsql.NpgsqlParameter("dims", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Text) { Value = buffer.Select(x => x.Dim).ToArray() },
+                new Npgsql.NpgsqlParameter("dims2", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Text) { Value = buffer.Select(x => x.Dim2).ToArray() },
+                new Npgsql.NpgsqlParameter("cnts", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Integer) { Value = buffer.Select(x => x.Cnt).ToArray() },
+                new Npgsql.NpgsqlParameter("sums", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Double) { Value = buffer.Select(x => x.SumValue).ToArray() });
+            var written = buffer.Count;
+            buffer.Clear();
+            return written;
+        }
         _db.KpiDaily.AddRange(buffer);
         _db.ChangeTracker.DetectChanges();
         await _db.SaveChangesAsync();
