@@ -1,7 +1,7 @@
 {
-  "total": 18755,
+  "total": 18754,
   "files": 630,
-  "sha256": "46f0b94374c0d7fe07a61f8028755eccecd24ec2c04038986f2b656c897956e2",
+  "sha256": "2beaf88bd0fbb525f5bc3f46ff16deff13a6e3ddb94f5ecdf8485fb7e1bcd3b7",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
@@ -437,7 +437,7 @@
     "src/MedLink.LIS.Web/src/pages/laboratory/WorkRacksPage.vue": 43,
     "src/MedLink.LIS.Web/src/pages/laboratory/analyzers/AnalyzerFormDialog.vue": 59,
     "src/MedLink.LIS.Web/src/pages/laboratory/analyzers/AnalyzerMessages.vue": 26,
-    "src/MedLink.LIS.Web/src/pages/laboratory/analyzers/AnalyzersPage.vue": 152,
+    "src/MedLink.LIS.Web/src/pages/laboratory/analyzers/AnalyzersPage.vue": 151,
     "src/MedLink.LIS.Web/src/pages/laboratory/analyzers/MonitoringPage.vue": 40,
     "src/MedLink.LIS.Web/src/pages/laboratory/bi/AntibiogramPage.vue": 19,
     "src/MedLink.LIS.Web/src/pages/laboratory/bi/EpiSignalsPage.vue": 36,
