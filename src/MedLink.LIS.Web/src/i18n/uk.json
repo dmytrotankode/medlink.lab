@@ -104,7 +104,6 @@
   "header.barcodeAria": "Пошук за штрихкодом",
   "header.barcodeFind": "Знайти",
   "header.barcodePrompt": "Штрихкод пробірки або номер направлення",
-  "header.gatewayOnline": "Онлайн",
   "header.criticalTip": "Критичні результати без зареєстрованого дзвінка за останні 72 години",
   "header.lockoutTip": "Аналізатори, заблоковані за результатами внутрішнього контролю якості (ВКЯ)",
   "common.save": "Зберегти",

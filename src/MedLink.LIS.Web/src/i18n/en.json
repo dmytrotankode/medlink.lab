@@ -104,7 +104,6 @@
   "header.barcodeAria": "Barcode search",
   "header.barcodeFind": "Find",
   "header.barcodePrompt": "Tube barcode or order number",
-  "header.gatewayOnline": "Online",
   "header.criticalTip": "Critical results without a registered call in the last 72 hours",
   "header.lockoutTip": "Analyzers locked out by internal quality control (IQC) results",
   "common.save": "Save",

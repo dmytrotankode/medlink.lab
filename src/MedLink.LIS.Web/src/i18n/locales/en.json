@@ -162,6 +162,7 @@
   "header.barcode": "Tube barcode / order No.",
   "header.critical": "Critical:",
   "header.gateway": "Analyzer gateway:",
+  "header.gatewayOnline": "Online",
   "header.languageEn": "English",
   "header.languageUk": "Ukrainian",
   "header.lockout": "IQC lockouts:",
