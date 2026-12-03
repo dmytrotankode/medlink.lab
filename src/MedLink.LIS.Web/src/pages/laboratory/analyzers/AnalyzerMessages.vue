@@ -78,7 +78,7 @@ export default {
   },
   computed: {
     analyzers () { return this.$store.state.laboratory.analyzers; },
-    analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: `${a.name} (${a.code})` })); },
+    analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: (a.name || a.code) })); },
     filtered () {
       const s = (this.search || '').toLowerCase();
       return this.rows.filter(r => (!this.direction || r.direction === this.direction) && (this.parsed === null || this.parsed === undefined || !!r.parsedOk === this.parsed) && (!s || (r.rawText || '').toLowerCase().includes(s)));

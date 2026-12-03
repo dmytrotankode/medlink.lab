@@ -2184,3 +2184,12 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 - `GET /gateway/status`: прилад онлайн, лише якщо він активний, не ручний і має призначений коннектор з актуальним heartbeat (розд. 2.9).
 - SPA-маршрут `/laboratory/security` перенаправляє на `/laboratory/result-access`.
 - Автоматично змінюються лише демо-дані ХОКЛ (маркер `hokl.g1.tat`, масштабування часу виконання виданих замовлень); добові агрегати `lab_kpi_daily` сирого вікна перебудовуються (розд. 23).
+
+## 29. Назви замість кодів і картка посіву (потік U1, 03.12.2026; міграцій немає)
+
+- `GET /microbiology/cultures?status=&search=` — `search` фільтрує на сервері (без урахування регістру, зокрема кирилиці) за номером замовлення, ПІБ пацієнта, штрихкодом проби, локусом, кодом, латинською або українською назвою мікроорганізму ізоляту; `status` — без урахування регістру.
+- Посів (`GET /microbiology/cultures`, `/{id}`) додатково повертає `barcode` (штрихкод проби тесту-посіву), `testName`, `growthIntensityLabel` (`HEAVY_3+` → «Рясний ріст (3+)»). Антибіотикограма ізоляту — масив `isolates[].susceptibilities` (`antibioticName`, `group`, `method`, `zoneDiameterMm`, `micValueMgL`, `interpretationLabel`, `ruleComment`, `inferred`). Заголовок картки — номер замовлення або штрихкод, службовий `id` на екрані не показується. Зміна статусу — лише `POST /microbiology/cultures/{id}/transition {status: PRELIMINARY|ISOLATE|COMPLETE}` за `allowedActions`.
+- `WorklistRowDto` (`/worklist`, `/results/{orderTestId}`, `/panic/pending`, стіл) додатково містить `methodName` (назва методики з довідника `method-types`, шарів норм або каталогу; `null`, якщо назви немає — службовий код на екран не виводиться) і `groupName` (назва групового показника).
+- `GET /dictionaries/order-matrix`: профілі мають `memberTestNames` (той самий порядок, що `memberTestCodes`).
+- Реєстраційні журнали: `testsText` нових записів — назви показників (без коду), прапорець результату — словами («критично високо»). Старі записи «КОД Назва» SPA показує назвою.
+- Акт районної лікарні (`GET /analytics/districts/{payerId}/act`, PDF/XLSX) — без колонки коду послуги.

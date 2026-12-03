@@ -1,6 +1,6 @@
 <template>
   <div class="culture-card" data-testid="cultureCard">
-    <page-header :title="culture ? $tr('Посів {0}', [culture.cultureNumber || culture.barcode || shortId(culture.id)]) : $tr('Картка посіву')" icon="fas fa-bacterium" show-subtitle :subtitle="culture ? `${culture.specimenType || culture.specimen || ''} · ${culture.patientName || ''}` : ''" :breadcrumbs="[{ label: $tr('Мікробіологія'), to: { name: 'lab-microbiology' } }, { label: $tr('Посів') }]">
+    <page-header :title="culture ? cultureTitle(culture) : $tr('Картка посіву')" icon="fas fa-bacterium" show-subtitle :subtitle="culture ? [culture.specimenLocus, culture.patientName].filter(Boolean).join(' · ') : ''" :breadcrumbs="[{ label: $tr('Мікробіологія'), to: { name: 'lab-microbiology' } }, { label: $tr('Посів') }]">
       <template v-slot:title-after><status-chip v-if="culture" :value="culture.status" type="culture" icon /></template>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn data-guide-id="microbiology-report" outline dense color="primary" icon="description" :label="$tr('Протокол')" :disable="!culture" @click="openReport" />
@@ -16,27 +16,32 @@
           <div class="section-title">{{ $tr('Посів') }}</div>
           <q-markup-table dense flat>
             <tbody>
-              <tr><td class="text-grey-7">{{ $tr('Пацієнт') }}</td><td><b>{{ culture.patientName || (culture.patient && culture.patient.fullName) || '—' }}</b></td></tr>
+              <tr><td class="text-grey-7">{{ $tr('Пацієнт') }}</td><td><b>{{ culture.patientName || '—' }}</b></td></tr>
+              <tr><td class="text-grey-7">{{ $tr('Замовлення') }}</td><td>{{ culture.orderNumber || '—' }}</td></tr>
               <tr><td class="text-grey-7">{{ $tr('Проба') }}</td><td class="mono">{{ culture.barcode || '—' }}</td></tr>
-              <tr><td class="text-grey-7">{{ $tr('Локус') }}</td><td>{{ culture.specimenType || culture.specimen }}</td></tr>
-              <tr><td class="text-grey-7">{{ $tr('Інкубація з') }}</td><td>{{ culture.incubationStartedAt | datetime }}</td></tr>
-              <tr><td class="text-grey-7">{{ $tr('Ріст') }}</td><td><q-badge :color="culture.hasGrowth ? 'deep-orange-6' : 'positive'" :label="culture.hasGrowth ? $tr('є ріст') : $tr('росту немає')" /> {{ culture.growthDescription }}</td></tr>
-              <tr v-if="culture.clinicalNotes"><td class="text-grey-7">{{ $tr('Клініка') }}</td><td>{{ culture.clinicalNotes }}</td></tr>
+              <tr><td class="text-grey-7">{{ $tr('Локус') }}</td><td>{{ culture.specimenLocus || '—' }}</td></tr>
+              <tr><td class="text-grey-7">{{ $tr('Середовище') }}</td><td>{{ culture.cultureMedium || '—' }}</td></tr>
+              <tr><td class="text-grey-7">{{ $tr('Інкубація з') }}</td><td>{{ culture.incubationStart | datetime }}</td></tr>
+              <tr><td class="text-grey-7">{{ $tr('Ріст') }}</td><td><q-badge v-if="culture.growthDetected != null" :color="culture.growthDetected ? 'deep-orange-6' : 'positive'" :label="culture.growthDetected ? $tr('є ріст') : $tr('росту немає')" /><span v-else class="text-grey-6">{{ $tr('в інкубації') }}</span> {{ [culture.growthIntensityLabel, culture.cfuPerMl].filter(Boolean).join(' · ') }}</td></tr>
+              <tr v-if="culture.preliminaryReport"><td class="text-grey-7">{{ $tr('Попередній висновок') }}</td><td>{{ culture.preliminaryReport }}</td></tr>
             </tbody>
           </q-markup-table>
-          <div class="section-title q-mt-md">{{ $tr('Статус') }}</div>
-          <div class="row q-gutter-xs">
-            <q-btn v-for="s in statusFlow" :key="s" dense size="sm" :outline="culture.status !== s" :color="statusColor(s)" :label="statusLabel(s)" no-caps @click="setStatus(s)" />
-          </div>
+          <template v-if="transitions.length">
+            <div class="section-title q-mt-md">{{ $tr('Статус') }}</div>
+            <div class="row q-gutter-xs">
+              <q-btn v-for="a in transitions" :key="a.action" dense size="sm" outline :color="statusColor(a.toStatus)" :label="a.label" no-caps :data-testid="`cultureAction-${a.action}`" @click="transition(a)" />
+            </div>
+          </template>
         </div>
       </div>
 
       <div class="col-12 col-md-8">
         <div data-guide-id="microbiology-isolate" v-for="iso in isolates" :key="iso.id" class="medlink-card q-mb-md" :data-testid="`isolate-${iso.id}`">
           <div class="medlink-card__title">
-            <span><q-icon name="coronavirus" color="purple-6" class="q-mr-xs" /><b>{{ iso.organismName || iso.organism || organismName(iso.organismId) }}</b>
-              <span class="text-grey-7 q-ml-sm">{{ iso.cfuPerMl ? $tr('{0} КУО/мл', [iso.cfuPerMl]) : '' }} {{ iso.gramStain ? '· ' + iso.gramStain : '' }}</span>
-              <q-badge v-for="ph in (iso.phenotypes || iso.resistancePhenotypes || [])" :key="ph" color="negative" :label="ph" class="q-ml-xs" />
+            <span><q-icon name="coronavirus" color="purple-6" class="q-mr-xs" /><b>{{ iso.organismName || iso.organismLatin || organismName(iso.organismId) }}</b>
+              <i v-if="iso.organismName && iso.organismLatin" class="text-grey-7 q-ml-xs">{{ iso.organismLatin }}</i>
+              <span class="text-grey-7 q-ml-sm">{{ iso.quantitativeCount || '' }}</span>
+              <q-badge v-for="ph in (iso.phenotypes || [])" :key="ph" color="negative" :label="ph" class="q-ml-xs" />
             </span>
             <span>
               <q-btn data-guide-id="microbiology-susc-add" flat dense round size="sm" icon="add" color="primary" @click="openSusc(iso)"><q-tooltip>{{ $tr('Додати антибіотик') }}</q-tooltip></q-btn>
@@ -44,12 +49,12 @@
               <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="askDeleteIsolate(iso)" />
             </span>
           </div>
-          <q-table :data="iso.susceptibility || iso.susceptibilityResults || []" :columns="suscColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="id" :no-data-label="$tr('Антибіотикограма ще не внесена')">
-            <template v-slot:body-cell-antibiotic="props"><q-td :props="props">{{ props.row.antibioticName || antibioticName(props.row.antibioticId) }}</q-td></template>
-            <template v-slot:body-cell-method="props"><q-td :props="props">{{ props.row.method === 'MIC' ? $tr('МІК') : $tr('Диск-дифузія') }}</q-td></template>
-            <template v-slot:body-cell-value="props"><q-td :props="props" class="text-right">{{ props.row.method === 'MIC' ? (formatNumber(props.row.mic) + (' ' + $tr('мг/л'))) : (formatNumber(props.row.zoneMm) + (' ' + $tr('мм'))) }}</q-td></template>
-            <template v-slot:body-cell-breakpoints="props"><q-td :props="props" class="text-caption text-grey-7">{{ breakpointText(props.row) }}</q-td></template>
-            <template v-slot:body-cell-sir="props"><q-td :props="props" class="text-center"><span data-guide-id="microbiology-sir" class="sir-chip" :class="`sir-${props.row.interpretation || props.row.sir}`" :data-testid="`sir-${props.row.antibioticId}`">{{ props.row.interpretation || props.row.sir || '?' }}</span></q-td></template>
+          <q-table :data="suscRows(iso)" :columns="suscColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="id" :no-data-label="$tr('Антибіотикограма ще не внесена')" :data-testid="`susc-${iso.id}`">
+            <template v-slot:body-cell-antibiotic="props"><q-td :props="props">{{ props.row.antibioticName || antibioticName(props.row.antibioticId) }}<span v-if="props.row.group" class="text-caption text-grey-6 q-ml-xs">{{ props.row.group }}</span></q-td></template>
+            <template v-slot:body-cell-method="props"><q-td :props="props">{{ methodLabel(props.row) }}</q-td></template>
+            <template v-slot:body-cell-value="props"><q-td :props="props" class="text-right">{{ valueText(props.row) }}</q-td></template>
+            <template v-slot:body-cell-breakpoints="props"><q-td :props="props" class="text-caption text-grey-7">{{ props.row.ruleComment || '' }}</q-td></template>
+            <template v-slot:body-cell-sir="props"><q-td :props="props" class="text-center"><span data-guide-id="microbiology-sir" class="sir-chip" :class="`sir-${props.row.interpretation}`" :data-testid="`sir-${props.row.antibioticId}`">{{ props.row.interpretation || '?' }}<q-tooltip v-if="props.row.interpretationLabel">{{ props.row.interpretationLabel }}</q-tooltip></span></q-td></template>
             <template v-slot:body-cell-actions="props"><q-td :props="props" class="text-right"><q-btn data-guide-id="dicttests-del-confirm" flat dense round size="sm" icon="delete" color="grey-7" @click="deleteSusc(props.row)" /></q-td></template>
           </q-table>
         </div>
@@ -64,11 +69,9 @@
         <q-card-section class="row items-center bg-purple-6 text-white q-py-sm"><q-icon name="coronavirus" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ isolateForm.id ? $tr('Ізолят') : $tr('Новий ізолят') }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
           <q-select v-model="isolateForm.organismId" outlined dense :label="$tr('Мікроорганізм *')" :options="organismOptions" emit-value map-options use-input input-debounce="0" @filter="filterOrganisms" data-testid="organismSelect" />
-          <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-input v-model="isolateForm.cfuPerMl" outlined dense :label="$tr('КУО/мл')" /></div>
-            <div class="col-6"><q-select v-model="isolateForm.gramStain" outlined dense clearable :label="$tr('Грам')" :options="[$tr('Грам+'), $tr('Грам−'), $tr('Гриби')]" /></div>
-          </div>
-          <q-input v-model="isolateForm.comment" outlined dense :label="$tr('Коментар')" />
+          <q-input v-model="isolateForm.quantitativeCount" outlined dense :label="$tr('КУО/мл')" data-testid="isolateCount" />
+          <q-input v-model="isolateForm.colonyMorphology" outlined dense :label="$tr('Морфологія колоній')" />
+          <q-toggle v-model="isolateForm.isClinicallySignificant" :label="$tr('Клінічно значущий')" color="purple-6" />
           <div v-if="isolateError" class="text-negative">{{ isolateError }}</div>
         </q-card-section>
         <q-card-actions align="right" class="bg-grey-1"><q-btn flat :label="$tr('Скасувати')" v-close-popup /><q-btn color="purple-6" icon="save" :label="$tr('Зберегти')" :loading="saving" :disable="!isolateForm.organismId" data-testid="isolateSave" @click="saveIsolate" /></q-card-actions>
@@ -103,6 +106,7 @@ import CultureDialog from './CultureDialog.vue';
 import HtmlPreviewDialog from '../../../components/common/HtmlPreviewDialog.vue';
 import { CULTURE_STATUS } from '../../../utils/statuses';
 import { formatNumber, parseDecimal } from '../../../utils/format';
+import { cultureRef, suscRows } from '../../../utils/displayNames';
 
 export default {
   name: 'CultureCard',
@@ -116,12 +120,11 @@ export default {
       isolateForm: {}, isolateError: '', suscForm: {}, suscError: '', saving: false, activeIsolate: null,
       organismFilter: '', antibioticFilter: '',
       reportHtml: '', reportLoading: false, reportError: '',
-      statusFlow: ['REGISTERED', 'INCUBATING', 'GROWTH', 'NO_GROWTH', 'IDENTIFIED', 'COMPLETED', 'RELEASED'],
       suscColumns: [
         { name: 'antibiotic', label: _tr('Антибіотик'), align: 'left' },
         { name: 'method', label: _tr('Метод'), align: 'left' },
         { name: 'value', label: _tr('Значення'), align: 'right' },
-        { name: 'breakpoints', label: 'Breakpoints EUCAST', align: 'left' },
+        { name: 'breakpoints', label: _tr('Примітка'), align: 'left' },
         { name: 'sir', label: 'S/I/R', align: 'center' },
         { name: 'actions', label: '', align: 'right' }
       ]
@@ -129,6 +132,8 @@ export default {
   },
   computed: {
     isolates () { return (this.culture && this.culture.isolates) || []; },
+    // переходи статусу з машини станів сервера (лише ті, що дозволені ролі)
+    transitions () { return ((this.culture && this.culture.allowedActions) || []).filter(a => a.toStatus); },
     organisms () { return this.$store.getters['dictionaries/items']('organisms'); },
     antibiotics () { return this.$store.getters['dictionaries/items']('antibiotics'); },
     organismOptions () { const f = this.organismFilter.toLowerCase(); return this.organisms.filter(o => !f || `${o.name} ${o.code || ''}`.toLowerCase().includes(f)).map(o => ({ value: o.id, label: o.name })); },
@@ -137,20 +142,23 @@ export default {
   created () { this.$store.dispatch('dictionaries/loadMany', ['organisms', 'antibiotics']); this.load(); },
   methods: {
     formatNumber,
-    shortId (id) { return String(id).slice(0, 8); },
+    suscRows,
+    cultureTitle (c) { const ref = cultureRef(c); return ref ? this.$tr('Посів {0}', [ref]) : this.$tr('Посів'); },
     statusLabel (s) { return (CULTURE_STATUS[s] || {}).label || s; },
     statusColor (s) { return (CULTURE_STATUS[s] || {}).color || 'grey'; },
-    organismName (id) { const o = this.organisms.find(x => String(x.id) === String(id)); return o ? o.name : (id || '—'); },
-    antibioticName (id) { const a = this.antibiotics.find(x => String(x.id) === String(id)); return a ? a.name : (id || '—'); },
-    breakpointText (r) {
-      if (r.breakpointS !== undefined || r.breakpointR !== undefined) return r.method === 'MIC' ? `S ≤ ${formatNumber(r.breakpointS)} · R > ${formatNumber(r.breakpointR)}` : `S ≥ ${formatNumber(r.breakpointS)} · R < ${formatNumber(r.breakpointR)}`;
-      return r.breakpointText || '';
+    organismName (id) { const o = this.organisms.find(x => String(x.id) === String(id)); return o ? o.name : '—'; },
+    antibioticName (id) { const a = this.antibiotics.find(x => String(x.id) === String(id)); return a ? a.name : '—'; },
+    methodLabel (r) { return r.inferred ? _tr('за правилом') : r.method === 'MIC' ? _tr('МІК') : _tr('Диск-дифузія'); },
+    valueText (r) {
+      if (r.micValueMgL != null) return `${formatNumber(r.micValueMgL)} ${_tr('мг/л')}`;
+      if (r.zoneDiameterMm != null) return `${formatNumber(r.zoneDiameterMm)} ${_tr('мм')}`;
+      return '—';
     },
     async load () { const res = await this.callApi(() => this.$api.culture(this.id)); if (res) this.culture = res; },
-    async setStatus (s) { try { await this.$api.updateCulture(this.culture.id, { ...this.culture, status: s, isolates: undefined }); this.notifyOk(_tr('Статус: {0}', [this.statusLabel(s)])); this.load(); } catch (e) { this.notifyError(e); } },
+    async transition (a) { try { await this.$api.cultureTransition(this.culture.id, { status: a.action }); this.notifyOk(a.label); this.load(); } catch (e) { this.notifyError(e); } },
     filterOrganisms (val, update) { update(() => { this.organismFilter = val || ''; }); },
     filterAntibiotics (val, update) { update(() => { this.antibioticFilter = val || ''; }); },
-    openIsolate (iso) { this.activeIsolate = iso; this.isolateForm = iso ? { id: iso.id, organismId: iso.organismId, cfuPerMl: iso.cfuPerMl, gramStain: iso.gramStain, comment: iso.comment } : { id: null, organismId: null, cfuPerMl: '', gramStain: null, comment: '' }; this.isolateError = ''; this.isolateOpen = true; },
+    openIsolate (iso) { this.activeIsolate = iso; this.isolateForm = iso ? { id: iso.id, organismId: iso.organismId, quantitativeCount: iso.quantitativeCount || '', colonyMorphology: iso.colonyMorphology || '', isClinicallySignificant: iso.isClinicallySignificant !== false } : { id: null, organismId: null, quantitativeCount: '', colonyMorphology: '', isClinicallySignificant: true }; this.isolateError = ''; this.isolateOpen = true; },
     async saveIsolate () {
       this.saving = true; this.isolateError = '';
       const body = { ...this.isolateForm }; delete body.id;
@@ -164,11 +172,11 @@ export default {
     openSusc (iso) { this.activeIsolate = iso; this.suscForm = { antibioticId: null, method: 'DISK', zoneMm: '', mic: '' }; this.suscError = ''; this.suscOpen = true; },
     async saveSusc () {
       this.saving = true; this.suscError = '';
-      const body = { antibioticId: this.suscForm.antibioticId, method: this.suscForm.method, zoneMm: this.suscForm.method === 'DISK' ? parseDecimal(this.suscForm.zoneMm) : null, mic: this.suscForm.method === 'MIC' ? parseDecimal(this.suscForm.mic) : null };
+      const body = { antibioticId: this.suscForm.antibioticId, method: this.suscForm.method === 'MIC' ? 'MIC' : 'DISK_DIFFUSION', zoneMm: this.suscForm.method === 'DISK' ? parseDecimal(this.suscForm.zoneMm) : null, mic: this.suscForm.method === 'MIC' ? parseDecimal(this.suscForm.mic) : null };
       try {
         const res = await this.$api.addSusceptibility(this.activeIsolate.id, body);
         const sir = res && (res.interpretation || res.sir);
-        this.$q.notify({ type: sir === 'R' ? 'warning' : 'positive', message: `${this.antibioticName(body.antibioticId)}: ${sir || 'збережено'}${res && (res.phenotypes || []).length ? ' · фенотип ' + res.phenotypes.join(', ') : ''}` });
+        this.$q.notify({ type: sir === 'R' ? 'warning' : 'positive', message: `${this.antibioticName(body.antibioticId)}: ${sir || _tr('збережено')}${res && (res.phenotypes || []).length ? ' · ' + _tr('фенотип {0}', [res.phenotypes.join(', ')]) : ''}` });
         this.suscForm = { ...this.suscForm, antibioticId: null, zoneMm: '', mic: '' };
         this.load();
       } catch (e) { this.suscError = e.userMessage || _tr('Помилка'); } finally { this.saving = false; }

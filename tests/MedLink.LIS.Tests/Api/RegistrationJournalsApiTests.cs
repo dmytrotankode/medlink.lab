@@ -119,6 +119,9 @@ public class RegistrationJournalsApiTests : IClassFixture<LisApiFactory>
         var qcEntry = (await Json(await admin.GetAsync($"{Lab}/registration-journal-entries?journalId={qcJournal}")))["items"]![0]!;
         Assert.Matches(@"^\d{2}/\d{5}$", qcEntry["regNumber"]!.GetValue<string>());
         Assert.Contains("у межах", qcEntry["resultsText"]!.GetValue<string>());
+        // у журналі — назва показника, а не код (правило B1)
+        Assert.NotEqual("GLU", qcEntry["testsText"]!.GetValue<string>());
+        Assert.DoesNotContain("GLU", qcEntry["testsText"]!.GetValue<string>());
 
         var registrar = _f.As(DemoDataSeeder.Registrar);
         var nurse = _f.As(DemoDataSeeder.Nurse);
@@ -137,6 +140,7 @@ public class RegistrationJournalsApiTests : IClassFixture<LisApiFactory>
         var resEntries = (await Json(await admin.GetAsync($"{Lab}/registration-journal-entries?journalId={resJournal}")))["items"]!.AsArray();
         Assert.Single(resEntries);
         Assert.Contains("5.2", resEntries[0]!["resultsText"]!.GetValue<string>());
+        Assert.DoesNotContain("GLU", resEntries[0]!["testsText"]!.GetValue<string>());
         Assert.Equal(detail["orderNumber"]!.GetValue<string>(), resEntries[0]!["orderNumber"]!.GetValue<string>());
 
         foreach (var url in new[]

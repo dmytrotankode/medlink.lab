@@ -108,7 +108,7 @@
             <thead><tr><th class="text-left">{{ $tr('Реагент') }}</th><th class="text-left">{{ $tr('Лот') }}</th><th class="text-left">{{ $tr('Прилад') }}</th><th class="text-left">{{ $tr('Показник') }}</th><th class="text-right">{{ $tr('Списано') }}</th><th class="text-right">{{ $tr('Нестача') }}</th><th class="text-right">{{ $tr('Вимірювань') }}</th><th class="text-right">{{ $tr('Залишок') }}</th></tr></thead>
             <tbody>
               <tr v-for="b in report.byLot" :key="b.lotId" :class="b.belowMinimum ? 'text-negative' : ''">
-                <td>{{ b.reagentName }}</td><td class="mono">{{ b.lotNumber }}</td><td>{{ b.analyzer || '—' }}</td><td>{{ b.testCode || $tr('усі') }}</td>
+                <td>{{ b.reagentName }}</td><td class="mono">{{ b.lotNumber }}</td><td>{{ b.analyzer || '—' }}</td><td>{{ b.testCode ? testLabel(b.testCode) : $tr('усі') }}</td>
                 <td class="text-right">{{ b.units }}</td><td class="text-right">{{ b.shortfall }}</td><td class="text-right">{{ b.runs }}</td><td class="text-right">{{ b.remaining }} <span class="text-caption">{{ $tr('/ мін. {0}', [b.minimum]) }}</span></td>
               </tr>
               <tr v-if="!report.byLot.length"><td colspan="8" class="text-grey-7">{{ $tr('За період списань немає') }}</td></tr>
@@ -174,7 +174,7 @@ export default {
     analyzers () { return this.$store.state.laboratory.analyzers; },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
     allTests () { return this.$store.getters['dictionaries/items']('tests'); },
-    testOptions () { const f = this.testFilter.toLowerCase(); return this.allTests.filter(t => !f || `${t.code} ${t.name || ''}`.toLowerCase().includes(f)).map(t => ({ value: t.code, label: t.name ? `${t.name} (${t.code})` : t.code })); },
+    testOptions () { const f = this.testFilter.toLowerCase(); return this.allTests.filter(t => !f || `${t.code} ${t.name || ''}`.toLowerCase().includes(f)).map(t => ({ value: t.code, label: t.name || t.code })); },
     filtered () {
       const s = (this.search || '').toLowerCase();
       return this.lots.filter(l => (!s || `${l.reagentName} ${l.lotNumber} ${l.manufacturer || ''} ${this.analyzerName(l.analyzerId)}`.toLowerCase().includes(s)) && (!this.onlyProblems || this.expired(l) || this.low(l) || this.soon(l)));
@@ -183,7 +183,7 @@ export default {
   created () { this.$store.dispatch('dictionaries/load', 'tests'); this.load(); },
   methods: {
     analyzerName (id) { const a = this.analyzers.find(x => x.id === id); return a ? a.name : '—'; },
-    testLabel (code) { if (!code) return '—'; const t = this.allTests.find(x => x.code === code); return t && t.name ? `${t.name} (${code})` : code; },
+    testLabel (code) { if (!code) return '—'; const t = this.allTests.find(x => x.code === code); return (t && t.name) || code; },
     onInitialChange (v) { if (!this.form.id && !this.remainingEdited) this.form.testsRemaining = v; },
     remaining (l) { return Number(l.testsRemaining) || 0; },
     initial (l) { return Number(l.testsInitial) || 0; },

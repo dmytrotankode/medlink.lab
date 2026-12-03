@@ -377,8 +377,12 @@ public sealed class WorklistRowDto
     /// <summary>FR-TND-026: методика результату (або запланована для повтору, або показника за замовчуванням).</summary>
     public string? MethodCode { get; set; }
     public string? PlannedMethodCode { get; set; }
+    /// <summary>Назва методики для екрана (правило B1: без коду HEX_IFCC тощо); null — назва невідома.</summary>
+    public string? MethodName { get; set; }
     /// <summary>FR-TND-027: код показника-групи, якщо це підпоказник.</summary>
     public string? GroupCode { get; set; }
+    /// <summary>Назва показника-групи для екрана.</summary>
+    public string? GroupName { get; set; }
     public List<string> Warnings { get; set; } = new();
     public List<AllowedActionDto> AllowedActions { get; set; } = new();
 }

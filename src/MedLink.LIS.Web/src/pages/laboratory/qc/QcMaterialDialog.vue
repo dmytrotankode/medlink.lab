@@ -55,7 +55,7 @@ export default {
   props: { value: Boolean, material: { type: Object, default: null } },
   data () { return { form: this.empty(), saving: false, error: '', levels: QC_LEVELS, testFilter: '' }; },
   computed: {
-    analyzerOptions () { return this.$store.state.laboratory.analyzers.map(a => ({ value: a.id, label: `${a.name} (${a.code})` })); },
+    analyzerOptions () { return this.$store.state.laboratory.analyzers.map(a => ({ value: a.id, label: (a.name || a.code) })); },
     tests () { return this.$store.getters['dictionaries/items']('tests'); },
     testCodes () { const f = this.testFilter.toLowerCase(); return this.tests.map(t => t.code).filter(c => !f || c.toLowerCase().includes(f)); }
   },

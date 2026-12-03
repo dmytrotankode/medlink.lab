@@ -215,7 +215,7 @@ export default {
     async loadRates () { const r = await this.callApi(() => this.$api.serviceResourceRates(this.rateKind)); this.rates = this.asList(r); },
     codeOptions (kind) {
       const rk = { PERSONNEL: 'POSITION', EQUIPMENT: 'EQUIPMENT', ROOM: 'ROOM' }[kind];
-      return this.allRates.filter(r => r.kind === rk && r.isActive).map(r => ({ value: r.code, label: `${r.name} (${r.code})` }));
+      return this.allRates.filter(r => r.kind === rk && r.isActive).map(r => ({ value: r.code, label: (r.name || r.code) }));
     },
     rowCost (r) {
       const rk = { PERSONNEL: 'POSITION', EQUIPMENT: 'EQUIPMENT', ROOM: 'ROOM' }[r.kind];

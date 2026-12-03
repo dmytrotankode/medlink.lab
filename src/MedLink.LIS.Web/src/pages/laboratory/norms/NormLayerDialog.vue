@@ -3,7 +3,7 @@
     <q-card style="min-width: 760px; max-width: 96vw" data-testid="layerDialog">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
         <q-icon name="layers" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold">{{ form.id ? $tr('Шар норми') : $tr('Новий шар норми') }} — {{ form.testCode }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ form.id ? $tr('Шар норми') : $tr('Новий шар норми') }} — {{ $store.getters['dictionaries/testName'](form.testCode) }}</div>
         <q-space /><q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
       <q-card-section style="max-height: 70vh; overflow: auto">
@@ -81,7 +81,7 @@ export default {
     };
   },
   computed: {
-    methodOptions () { return this.$store.getters['dictionaries/items']('method-types').map(m => ({ value: m.code, label: `${m.name} (${m.code})` })); }
+    methodOptions () { return this.$store.getters['dictionaries/items']('method-types').map(m => ({ value: m.code, label: (m.name || m.code) })); }
   },
   watch: {
     value (v) {
@@ -89,7 +89,7 @@ export default {
         this.error = '';
         const l = this.layer;
         this.form = l ? { ...this.empty(), ...l, normLow: this.str(l.normLow), normHigh: this.str(l.normHigh), critLow: this.str(l.critLow), critHigh: this.str(l.critHigh), deltaCheckMaxPct: this.str(l.deltaCheckMaxPct) } : { ...this.empty(), testCode: this.testCode, testId: this.testId, unit: this.unit };
-        this.$store.dispatch('dictionaries/load', 'method-types');
+        this.$store.dispatch('dictionaries/load', 'method-types'); this.$store.dispatch('dictionaries/load', 'tests');
       }
     }
   },

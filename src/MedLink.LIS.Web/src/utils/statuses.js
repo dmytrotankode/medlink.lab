@@ -97,14 +97,12 @@ export const QC_STATUS = {
   LOCKOUT: { label: _tr('Блокування ВКЯ'), color: 'negative' }
 };
 
+// статуси посіву — як у машині станів сервера (LisStateMachine.CultureRules)
 export const CULTURE_STATUS = {
-  REGISTERED: { label: _tr('Зареєстровано'), color: 'blue-7' },
   INCUBATING: { label: _tr('Інкубація'), color: 'orange-7' },
-  GROWTH: { label: _tr('Є ріст'), color: 'deep-orange-6' },
-  NO_GROWTH: { label: _tr('Росту немає'), color: 'positive' },
-  IDENTIFIED: { label: _tr('Ідентифіковано'), color: 'purple-6' },
-  COMPLETED: { label: _tr('Завершено'), color: 'green-9' },
-  RELEASED: { label: _tr('Видано'), color: 'positive' }
+  PRELIMINARY: { label: _tr('Попередній результат'), color: 'deep-orange-6' },
+  ISOLATED: { label: _tr('Ізоляти виділено'), color: 'purple-6' },
+  COMPLETED: { label: _tr('Завершено'), color: 'green-9' }
 };
 
 export const ROLE = {
@@ -150,6 +148,28 @@ export const AGE_UNITS = [
   { value: 'MONTHS', label: _tr('місяців') },
   { value: 'YEARS', label: _tr('років') }
 ];
+
+// Категорія показника в довіднику — код (BIOCHEM, HEMATOLOGY…); на екрані — назва. Профілі МІС мають категорію текстом — вона лишається як є.
+export const TEST_CATEGORY = {
+  BIOCHEM: _tr('Біохімія'),
+  CLINICAL_BIOCHEM: _tr('Біохімія'),
+  HEMATOLOGY: _tr('Гематологія'),
+  IMMUNO: _tr('Імунологія'),
+  COAG: _tr('Коагулологія'),
+  URINE: _tr('Аналіз сечі'),
+  URINALYSIS: _tr('Аналіз сечі'),
+  MICROBIOLOGY: _tr('Мікробіологія'),
+  MICRO: _tr('Мікробіологія'),
+  CYTOLOGY: _tr('Цитологія'),
+  PATHOLOGY: _tr('Патоморфологія'),
+  BLOODGAS: _tr('Гази крові'),
+  GENETICS: _tr('Генетика'),
+  OTHER: _tr('Інше')
+};
+
+export function categoryLabel (category) {
+  return (category && TEST_CATEGORY[category]) || category || '';
+}
 
 export const EXCH_TYPES = ['ASTM', 'ASTM_ASK', 'ASTM2', 'HL7', 'TEXT', 'HUMA5L', 'UC1000', 'CYAN', 'JUNIOR', 'IRIS', 'RAPID', 'FUJI', 'TXT'];
 export const ANALYZER_CATEGORIES = [

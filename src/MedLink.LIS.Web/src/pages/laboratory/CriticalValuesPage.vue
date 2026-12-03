@@ -13,7 +13,7 @@
         <thead><tr><th class="text-left">{{ $tr('Показник') }}</th><th class="text-right">{{ $tr('Нижня межа') }}</th><th class="text-right">{{ $tr('Верхня межа') }}</th><th class="text-left">{{ $tr('Одиниці') }}</th><th class="text-left">{{ $tr('Джерело') }}</th><th class="text-left">{{ $tr('Затвердив') }}</th><th class="text-left">{{ $tr('Перегляд до') }}</th><th></th></tr></thead>
         <tbody>
           <tr v-for="v in items" :key="v.id" :data-testid="`crit-${v.testCode}`">
-            <td>{{ v.testCode }} <span class="text-grey-7">{{ v.testName }}</span></td>
+            <td>{{ v.testName || v.testCode }}</td>
             <td class="text-right">{{ v.critLow === null ? '—' : v.critLow }}</td>
             <td class="text-right">{{ v.critHigh === null ? '—' : v.critHigh }}</td>
             <td>{{ v.unit | unit }}</td>

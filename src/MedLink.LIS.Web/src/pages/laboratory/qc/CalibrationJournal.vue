@@ -124,7 +124,7 @@ export default {
     analyzers () { return this.$store.state.laboratory.analyzers; },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
     allTests () { return this.$store.getters['dictionaries/items']('tests'); },
-    testOptions () { const f = this.testFilter.toLowerCase(); return this.allTests.filter(t => !f || `${t.code} ${t.name || ''}`.toLowerCase().includes(f)).map(t => ({ value: t.code, label: t.name ? `${t.name} (${t.code})` : t.code })); },
+    testOptions () { const f = this.testFilter.toLowerCase(); return this.allTests.filter(t => !f || `${t.code} ${t.name || ''}`.toLowerCase().includes(f)).map(t => ({ value: t.code, label: t.name ? (t.name || t.code) : t.code })); },
     lotOptions () { return this.lots.filter(l => !this.form.analyzerId || !l.analyzerId || l.analyzerId === this.form.analyzerId).map(l => ({ value: l.id, label: _tr('{0}, лот {1}', [l.reagentName, l.lotNumber]) })); },
     rows () {
       if (!this.onlyCurrent || this.filters.status) return this.items;
@@ -138,7 +138,7 @@ export default {
   created () { this.$store.dispatch('dictionaries/load', 'tests'); this.load(); },
   methods: {
     sameDay (a, b) { if (!a || !b) return null; return String(a).slice(0, 10) === String(b).slice(0, 10); },
-    testLabel (code) { const t = this.allTests.find(x => x.code === code); return t && t.name ? `${t.name} (${code})` : code; },
+    testLabel (code) { const t = this.allTests.find(x => x.code === code); return (t && t.name) || code; },
     statusColor (s) { return { VALID: 'positive', EXPIRING: 'warning', EXPIRED: 'negative', REJECTED: 'negative', LOT_INVALID: 'deep-orange-7' }[s] || 'grey'; },
     rowClass (r) { return r.status === 'EXPIRED' || r.status === 'REJECTED' || r.status === 'LOT_INVALID' ? 'row-status--cancelled' : (r.status === 'EXPIRING' ? 'row-status--overdue' : ''); },
     problemText (p) {

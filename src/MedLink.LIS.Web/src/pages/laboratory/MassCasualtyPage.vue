@@ -281,14 +281,14 @@ export default {
       if (!p) return;
       this.panel = p;
       this.panelCodes = (p.tests || []).map(t => t.code);
-      this.allPanelOptions = (p.available || []).map(t => ({ value: t.code, label: `${t.name} (${t.code})` }));
+      this.allPanelOptions = (p.available || []).map(t => ({ value: t.code, label: (t.name || t.code) }));
       this.panelOptions = this.allPanelOptions;
       this.panelDialog = true;
     },
     filterPanel (val, update) {
       update(() => {
         const q = (val || '').toLowerCase();
-        this.panelOptions = q ? this.allPanelOptions.filter(o => o.label.toLowerCase().includes(q)) : this.allPanelOptions;
+        this.panelOptions = q ? this.allPanelOptions.filter(o => `${o.label} ${o.value}`.toLowerCase().includes(q)) : this.allPanelOptions;
       });
     },
     async savePanel () {

@@ -152,7 +152,8 @@ public sealed partial class ResultPipelineService
             throw new ConflictException(codes.Count == 0 ? $"У зразку {bc} немає показників для введення" : $"У зразку {bc} немає показників {string.Join(", ", codes)}") { Code = "NO_TESTS" };
         var ordered = codes.Count == 0 ? tests.OrderBy(t => t.DisplayOrder).ToList() : tests.OrderBy(t => codes.IndexOf(t.TestCode.ToUpperInvariant())).ThenBy(t => t.DisplayOrder).ToList();
         var rows = ordered.Select(t => DtoMapper.ToWorklistRow(t, false, _policy)).ToList();
-        var first = rows.FirstOrDefault(r => r.Value == null && OrderTestStatuses.AllowsResultEntry.Contains(r.Status));
+        await DisplayNames.FillWorklistAsync(_db, rows);
+        var first =rows.FirstOrDefault(r => r.Value == null && OrderTestStatuses.AllowsResultEntry.Contains(r.Status));
         return new
         {
             barcode = sample.Barcode, sampleId = sample.Id, orderId = sample.OrderId, orderNumber = sample.Order?.OrderNumber,

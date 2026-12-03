@@ -54,23 +54,56 @@ public sealed class MicrobiologyService
     }
 
     private IQueryable<LabCultureOrder> Query() => _db.Cultures
-        .Include(c => c.OrderTest).Include(c => c.Order).ThenInclude(o => o!.Patient)
+        .Include(c => c.OrderTest).ThenInclude(t => t!.Sample).Include(c => c.Order).ThenInclude(o => o!.Patient)
         .Include(c => c.Isolates).ThenInclude(i => i.Organism)
         .Include(c => c.Isolates).ThenInclude(i => i.Susceptibilities).ThenInclude(s => s.Antibiotic);
 
     public async Task<LabCultureOrder> LoadAsync(string id) => await Query().FirstOrDefaultAsync(c => c.Id == id && c.RecordState != RecordStates.Deleted) ?? throw NotFoundException.For("Посів", id);
 
-    public async Task<List<object>> ListAsync(string? status)
+    /// <summary>
+    /// Перелік посівів зі статусом і пошуком (FR-MIC-001): підрядок у ПІБ пацієнта, номері замовлення, штрихкоді проби, локусі,
+    /// латинській або українській назві чи коді мікроорганізму ізоляту. Без урахування регістру (варіанти регістру — колація БД може не знати кирилиці).
+    /// </summary>
+    public async Task<List<object>> ListAsync(string? status, string? search = null)
     {
-        var items = await Query().AsNoTracking().Where(c => c.RecordState != RecordStates.Deleted && (status == null || c.Status == status.ToUpper())).OrderByDescending(c => c.CreatedOn).ToListAsync();
+        var q = Query().AsNoTracking().Where(c => c.RecordState != RecordStates.Deleted);
+        if (!string.IsNullOrWhiteSpace(status)) { var st = status.Trim().ToUpperInvariant(); q = q.Where(c => c.Status == st); }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim(); var lo = s.ToLowerInvariant(); var up = s.ToUpperInvariant();
+            var ti = char.ToUpperInvariant(lo[0]) + lo[1..];
+            q = q.Where(c =>
+                (c.Order != null && (c.Order.OrderNumber.Contains(s) || c.Order.OrderNumber.Contains(up)
+                    || (c.Order.Patient != null && c.Order.Patient.Caption != null && (c.Order.Patient.Caption.Contains(s) || c.Order.Patient.Caption.Contains(lo) || c.Order.Patient.Caption.Contains(up) || c.Order.Patient.Caption.Contains(ti)))))
+                || (c.OrderTest != null && c.OrderTest.Sample != null && (c.OrderTest.Sample.Barcode.Contains(s) || c.OrderTest.Sample.Barcode.Contains(up)))
+                || (c.SpecimenLocus != null && (c.SpecimenLocus.Contains(s) || c.SpecimenLocus.Contains(lo) || c.SpecimenLocus.Contains(up) || c.SpecimenLocus.Contains(ti)))
+                || c.Isolates.Any(i => i.Organism != null && (i.Organism.Code == up
+                    || i.Organism.LatinName.Contains(s) || i.Organism.LatinName.Contains(lo) || i.Organism.LatinName.Contains(up) || i.Organism.LatinName.Contains(ti)
+                    || (i.Organism.CommonName != null && (i.Organism.CommonName.Contains(s) || i.Organism.CommonName.Contains(lo) || i.Organism.CommonName.Contains(up) || i.Organism.CommonName.Contains(ti))))));
+        }
+        var items = await q.OrderByDescending(c => c.CreatedOn).ToListAsync();
         return items.Select(ToDto).ToList();
     }
 
     public async Task<object> GetAsync(string id) => ToDto(await LoadAsync(id));
 
+    /// <summary>Підпис інтенсивності росту для екрана (у БД — код шкали NO_GROWTH | SCANTY_1+ | …).</summary>
+    public static string? GrowthIntensityLabel(string? code) => code switch
+    {
+        null or "" => null,
+        "NO_GROWTH" => "Росту немає",
+        "SCANTY_1+" => "Скудний ріст (1+)",
+        "MODERATE_2+" => "Помірний ріст (2+)",
+        "HEAVY_3+" => "Рясний ріст (3+)",
+        "PROFUSE_4+" => "Дуже рясний ріст (4+)",
+        _ => code
+    };
+
     public object ToDto(LabCultureOrder c) => new
     {
-        c.Id, c.OrderTestId, c.OrderId, orderNumber = c.Order?.OrderNumber, patientName = c.Order?.Patient?.Caption, testCode = c.OrderTest?.TestCode,
+        c.Id, c.OrderTestId, c.OrderId, orderNumber = c.Order?.OrderNumber, patientName = c.Order?.Patient?.Caption, testCode = c.OrderTest?.TestCode, testName = c.OrderTest?.TestName,
+        // заголовок картки — номер замовлення і штрихкод проби, а не службовий ідентифікатор посіву
+        barcode = c.OrderTest?.Sample?.Barcode, growthIntensityLabel = GrowthIntensityLabel(c.GrowthIntensity),
         c.SpecimenLocus, c.IncubationStart, c.IncubationHoursRecommended, incubationHoursElapsed = Math.Round((DateTime.UtcNow - c.IncubationStart).TotalHours, 1),
         c.CultureMedium, c.GrowthDetected, c.GrowthIntensity, c.CfuPerMl, c.PreliminaryReport, c.FinalMicroscopyDescription, c.Status, c.CreatedOn,
         c.InfectionLocusCode, c.InfectionType, c.AdmissionAt, c.SpecimenTakenAt, c.HospitalAcquired, c.HospitalAcquiredAuto,

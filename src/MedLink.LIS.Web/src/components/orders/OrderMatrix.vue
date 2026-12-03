@@ -24,7 +24,7 @@
           <template v-for="section in groupedRows">
             <tr :key="'s' + section.name" class="matrix-section cursor-pointer" @click="toggleSection(section.name)"><td colspan="7"><q-icon :name="isOpen(section.name) ? 'expand_more' : 'chevron_right'" size="16px" class="q-mr-xs" />{{ section.name }} <span class="text-grey-6">({{ section.count }})</span></td></tr>
             <template v-for="cat in (isOpen(section.name) ? section.categories : [])">
-              <tr v-if="cat.name" :key="'c' + section.name + cat.name" class="matrix-category"><td colspan="7">{{ cat.name }}</td></tr>
+              <tr v-if="cat.name" :key="'c' + section.name + cat.name" class="matrix-category"><td colspan="7">{{ categoryLabel(cat.name) }}</td></tr>
               <tr data-guide-id="ordermatrix-mx-row" v-for="row in cat.rows" :key="row.key" :class="{ 'matrix-row--selected': isSelected(row), 'matrix-row--profile': row.kind === 'PROFILE' }" class="cursor-pointer" :data-testid="`matrix-${row.code}`" @click="toggle(row)">
                 <td @click.stop><q-checkbox :value="isSelected(row)" dense @input="toggle(row)" /></td>
                 <td @click.stop><q-icon data-testid="mxFavorite" :name="isFavorite(row) ? 'star' : 'star_border'" :color="isFavorite(row) ? 'amber-7' : 'grey-4'" size="18px" class="cursor-pointer" @click="toggleFavorite(row)" /></td>
@@ -76,7 +76,8 @@ import { tr as _tr } from '@/i18n';
  * biomaterialName, tubeName, tubeColor, price, turnaroundHours, memberTestIds[], memberTestCodes[] }.
  * Fallback (404): будується з довідників profiles/tests/biomaterials/tube-types.
  */
-import { LAB_SECTIONS } from '../../utils/statuses';
+import { LAB_SECTIONS, categoryLabel } from '../../utils/statuses';
+import { nameOf } from '../../utils/displayNames';
 
 export default {
   name: 'OrderMatrix',
@@ -87,7 +88,15 @@ export default {
   data () { return { rows: [], loading: false, error: '', search: '', selectedKeys: [], favorites: [], openSections: [] }; },
   computed: {
     employeeId () { return this.$store.state.context.employeeId; },
-    testNames () { const m = {}; this.rows.filter(r => r.kind === 'TEST').forEach(r => { m[r.code] = r.name; }); return m; },
+    // код → назва: рядки-показники матриці + складові профілів (memberTestNames з API) + довідник показників
+    testNames () {
+      const m = { ...this.$store.getters['dictionaries/testNames'] };
+      this.rows.forEach(r => {
+        if (r.kind === 'TEST' && r.name) m[r.code] = r.name;
+        (r.memberTestCodes || []).forEach((c, i) => { const n = (r.memberTestNames || [])[i]; if (n && !m[c]) m[c] = n; });
+      });
+      return m;
+    },
     filteredRows () {
       const s = (this.search || '').toLowerCase();
       return this.rows.filter(r => !s || `${r.code} ${r.name} ${r.biomaterialName || ''} ${(r.memberTestCodes || []).join(' ')} ${(r.synonyms || []).join(' ')}`.toLowerCase().includes(s));
@@ -141,7 +150,8 @@ export default {
   },
   created () { this.load(); },
   methods: {
-    testName (code) { return this.testNames[code] || code; },
+    testName (code) { return nameOf(this.testNames, code); },
+    categoryLabel,
     isOpen (name) { return this.rows.length <= 300 || !!(this.search && this.search.trim()) || this.openSections.includes(name); },
     toggleSection (name) { this.openSections = this.openSections.includes(name) ? this.openSections.filter(n => n !== name) : [...this.openSections, name]; },
     isSelected (r) { return this.selectedSet.has(r.key); },
@@ -213,6 +223,7 @@ export default {
         key: `${kind}:${r.id}`,
         memberTestIds: r.memberTestIds || (r.items || []).map(i => i.testId),
         memberTestCodes: r.memberTestCodes || (r.items || []).map(i => i.testCode).filter(Boolean),
+        memberTestNames: r.memberTestNames || (r.items || []).filter(i => i.testCode).map(i => i.testName || i.testCode),
         tubeColor: r.tubeColor || r.tubeColorCode || (r.tube && r.tube.colorCode),
         tubeName: r.tubeName || (r.tube && r.tube.name),
         turnaroundHours: r.turnaroundHours || r.tatHours || null,

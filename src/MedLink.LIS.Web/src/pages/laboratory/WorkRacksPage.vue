@@ -58,7 +58,7 @@
               <tbody>
                 <tr v-for="r in worklist.positions" :key="r.position">
                   <td>{{ r.position }}</td><td>{{ r.barcode }}</td>
-                  <td>{{ r.tests.map(t => t.testCode).join(', ') || '—' }}</td>
+                  <td>{{ r.tests.map(t => testTitle(t)).join(', ') || '—' }}</td>
                 </tr>
               </tbody>
             </q-markup-table>
@@ -73,11 +73,12 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
+import testNamesMixin from '../../mixins/testNamesMixin';
 import { allows } from '../../utils/resultRules';
 
 export default {
   name: 'WorkRacksPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       racks: [], analyzers: [], worklist: null, current: null, found: null, lookupBarcode: '', place: { barcode: '', position: null },

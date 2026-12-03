@@ -155,7 +155,7 @@
               <tr><td class="text-grey-7">{{ $tr('Коннектор') }}</td><td>{{ connectorName(activeAnalyzer.connectorId) }}</td></tr>
               <tr><td class="text-grey-7">{{ $tr('Стан') }}</td><td><q-badge :color="onlineState(activeAnalyzer).color" :label="onlineState(activeAnalyzer).label" /> <template v-if="activeAnalyzer.lastMessageAt">{{ $tr('останнє повідомлення {0}', [_f('datetime')(activeAnalyzer.lastMessageAt)]) }}</template></td></tr>
               <tr v-if="activeAnalyzer.lastError"><td class="text-grey-7">{{ $tr('Помилка') }}</td><td class="text-negative">{{ activeAnalyzer.lastError }}</td></tr>
-              <tr><td class="text-grey-7">{{ $tr('Карта параметрів') }}</td><td><q-chip v-for="p in (activeAnalyzer.parameterMap || [])" :key="p.analyzerCode" dense size="sm" color="blue-1" text-color="primary">{{ p.analyzerCode }} → {{ p.testCode }}</q-chip><span v-if="!(activeAnalyzer.parameterMap || []).length" class="text-grey-6">—</span></td></tr>
+              <tr><td class="text-grey-7">{{ $tr('Карта параметрів') }}</td><td><q-chip v-for="p in (activeAnalyzer.parameterMap || [])" :key="p.analyzerCode" dense size="sm" color="blue-1" text-color="primary">{{ p.analyzerCode }} → {{ testTitle(p) }}</q-chip><span v-if="!(activeAnalyzer.parameterMap || []).length" class="text-grey-6">—</span></td></tr>
             </tbody>
           </q-markup-table>
         </q-card-section>
@@ -185,7 +185,7 @@
                   <thead><tr><th class="text-left">{{ $tr('Штрихкод') }}</th><th class="text-left">{{ $tr('Код приладу') }}</th><th class="text-left">{{ $tr('→ Тест') }}</th><th>{{ $tr('Значення') }}</th><th class="text-left">{{ $tr('Од.') }}</th><th>{{ $tr('Прапорці') }}</th></tr></thead>
                   <tbody>
                     <tr v-for="(r, i) in (simResult.parsedResults || [])" :key="i">
-                      <td class="mono">{{ r.barcode }}</td><td class="mono">{{ r.analyzerCode }}</td><td>{{ r.testCode || '—' }}</td><td class="text-right text-weight-bold">{{ r.value }}</td><td>{{ r.unit }}</td><td class="text-center">{{ r.flags }}</td>
+                      <td class="mono">{{ r.barcode }}</td><td class="mono">{{ r.analyzerCode }}</td><td>{{ r.testCode ? testTitle(r) : '—' }}</td><td class="text-right text-weight-bold">{{ r.value }}</td><td>{{ r.unit }}</td><td class="text-center">{{ r.flags }}</td>
                     </tr>
                     <tr v-if="!(simResult.parsedResults || []).length"><td colspan="6" class="text-grey-6 text-center">{{ $tr('Результатів не розпізнано') }}</td></tr>
                   </tbody>
@@ -225,6 +225,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { CONNECTOR_STATUS, toOptions } from '../../../utils/statuses';
 import { getOperationAccessLevel } from '../../../services/securityService';
 import AnalyzerFormDialog from './AnalyzerFormDialog.vue';
@@ -232,7 +233,7 @@ import { copyToClipboard } from '../../../utils/format';
 
 export default {
   name: 'AnalyzersPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   components: { AnalyzerFormDialog },
   data () {
     return {

@@ -257,6 +257,9 @@ public class HoklDemoTests
         var sum = rows.Sum(r => r!["sum"]!.GetValue<decimal>());
         Assert.Equal(sum, act["totalRow"]!["sum"]!.GetValue<decimal>());
         Assert.Equal(busiest["amount"]!.GetValue<decimal>() > 0, sum > 0);
+        // правило B1: в акті — назва послуги, без службового коду PROF_*
+        Assert.DoesNotContain(act["columns"]!.AsArray(), c => c!["key"]!.GetValue<string>() == "code");
+        Assert.All(rows, r => Assert.DoesNotMatch(@"^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$", r!["name"]!.GetValue<string>()));
 
         var pdf = await economist.GetAsync($"{Base}/analytics/districts/{payerId}/act?from={from}&to={to}&format=pdf");
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType!.MediaType);

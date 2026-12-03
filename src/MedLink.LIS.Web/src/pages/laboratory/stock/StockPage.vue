@@ -203,7 +203,7 @@ export default {
     /** Номенклатура, мінімуми, норми витрат, заявки — StockManage; надходження, переміщення, списання, інвентаризація — StockMovement */
     canManage () { return allows(this.rights, 'StockManage'); },
     canMove () { return allows(this.rights, 'StockMovement'); },
-    itemOptions () { return this.items.map(i => ({ value: i.id, label: `${i.name} (${i.code})` })); }
+    itemOptions () { return this.items.map(i => ({ value: i.id, label: (i.name || i.code) })); }
   },
   created () { this.loadAll(); },
   methods: {

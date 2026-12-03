@@ -78,7 +78,7 @@
               <div class="col-12 col-md-3 text-right"><q-btn color="primary" icon="add" :label="$tr('Додати шар')" :disable="!normsTest && tests.length !== 1" data-testid="layerAdd" @click="openLayer(null)" /></div>
             </div>
             <div v-for="group in groupedLayers" :key="group.key" class="medlink-card q-mb-sm">
-              <div class="medlink-card__title"><span><b>{{ group.testCode }}</b> <span class="text-grey-7">{{ group.testName }}</span> {{ $tr('· методика: {0}', [group.methodName || group.methodCode || $tr('будь-яка')]) }}</span><span class="text-caption text-grey-6">{{ $tr('{0} шар.', [group.layers.length]) }}</span></div>
+              <div class="medlink-card__title"><span><b>{{ group.testName || group.testCode }}</b><q-tooltip v-if="group.testName">{{ group.testCode }}</q-tooltip> {{ $tr('· методика: {0}', [group.methodName || group.methodCode || $tr('будь-яка')]) }}</span><span class="text-caption text-grey-6">{{ $tr('{0} шар.', [group.layers.length]) }}</span></div>
               <q-markup-table dense flat>
                 <thead><tr><th class="text-left">{{ $tr('Тип') }}</th><th>{{ $tr('Пріор.') }}</th><th class="text-left">{{ $tr('Назва') }}</th><th>{{ $tr('Стать') }}</th><th>{{ $tr('Вік') }}</th><th class="text-left">{{ $tr('Умова') }}</th><th>{{ $tr('Норма') }}</th><th>{{ $tr('Критичні') }}</th><th class="text-left">{{ $tr('Текст') }}</th><th>{{ $tr('Прилад') }}</th><th /></tr></thead>
                 <tbody>
