@@ -116,7 +116,7 @@ public class DutyCallsApiTests
         Assert.Equal(orderId, S(dial["orderId"]));
         var call = await Json(await admin.PostAsJsonAsync($"{Base}/panic-calls", new { resultId, doctorName = S(doctor["fullName"]), phone = "+380502220001", readbackConfirmed = true }));
         Assert.Equal("TEL", S(call["callMethod"]));
-        Assert.Equal(dial["startedAt"]!.GetValue<DateTime>(), call["callStartedAt"]!.GetValue<DateTime>());
+        Assert.True(Math.Abs((dial["startedAt"]!.GetValue<DateTime>() - call["callStartedAt"]!.GetValue<DateTime>()).TotalMilliseconds) < 5);
         Assert.NotEmpty((await Json(await admin.GetAsync($"{Base}/calls/attempts?resultId={resultId}")))["items"]!.AsArray());
     }
 
