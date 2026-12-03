@@ -68,21 +68,51 @@ public sealed partial class WorkReportsService
         return start.HasValue && entered.HasValue && entered > start ? (entered.Value - start.Value).TotalMinutes : null;
     }
 
+    internal sealed class WorkloadAgg { public string Section { get; init; } = ""; public string Service { get; init; } = ""; public int Orders { get; init; } public int Tests { get; init; } public int Results { get; init; } public int Verified { get; init; } public int Cito { get; init; } public int Rejected { get; init; } }
+    internal sealed class CriticalAgg { public string TestCode { get; init; } = ""; public string? TestName { get; init; } public int Results { get; init; } public int Abnormal { get; init; } public int Critical { get; init; } }
+    internal sealed class CitoTestsAgg { public int Year { get; init; } public int Month { get; init; } public int Tests { get; init; } public int Cito { get; init; } }
+
+    // Дефект П8 (повторно, 03.12): EF Core 8 не «піднімає» агрегат з умовою (Count(x => …)) у GROUP BY, якщо умова звертається до колонки,
+    // приєднаної через навігацію (t.Result, t.Order, t.Profile), — і на кожну групу генерує корельований підзапит, що заново виконує
+    // увесь обмежений запит періоду (critical за 30 днів на стенді — 13 с). Тому таблиці приєднуються явними join: умовні лічильники
+    // стають count(*) FILTER (WHERE …) одного проходу. Форму SQL перевіряє ReportsSqlShapeTests.
+    internal IQueryable<WorkloadAgg> WorkloadQuery(WorkFilter f) =>
+        (from t in ScopeTests(f)
+         join o in _db.Orders.AsNoTracking() on t.OrderId equals o.Id
+         join r0 in _db.Results.AsNoTracking() on t.Id equals r0.OrderTestId into rs
+         from r in rs.DefaultIfEmpty()
+         join p0 in _db.Profiles.AsNoTracking() on t.ProfileId equals p0.Id into ps
+         from p in ps.DefaultIfEmpty()
+         select new { Section = p != null ? p.Category : NoService, Service = p != null ? p.Name : NoService, t.OrderId, t.Status, HasResult = r != null, Cito = o.IsUrgentCito })
+        .GroupBy(x => new { x.Section, x.Service })
+        .Select(g => new WorkloadAgg
+        {
+            Section = g.Key.Section, Service = g.Key.Service, Orders = g.Select(x => x.OrderId).Distinct().Count(), Tests = g.Count(), Results = g.Count(x => x.HasResult),
+            Verified = g.Count(x => x.Status == OrderTestStatuses.Verified || x.Status == OrderTestStatuses.AutoVerified),
+            Cito = g.Where(x => x.Cito).Select(x => x.OrderId).Distinct().Count(), Rejected = g.Count(x => x.Status == OrderTestStatuses.Rejected)
+        });
+
+    internal IQueryable<CriticalAgg> CriticalQuery(WorkFilter f) =>
+        (from t in ScopeTests(f)
+         join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId
+         select new { t.TestCode, t.TestName, r.Flag })
+        .GroupBy(x => x.TestCode)
+        .Select(g => new CriticalAgg
+        {
+            TestCode = g.Key, TestName = g.Max(x => x.TestName), Results = g.Count(), Abnormal = g.Count(x => AbnormalFlags.Contains(x.Flag)), Critical = g.Count(x => CriticalFlags.Contains(x.Flag))
+        });
+
+    internal IQueryable<CitoTestsAgg> CitoTestsQuery(WorkFilter f) =>
+        (from t in ScopeTests(f)
+         join o in _db.Orders.AsNoTracking() on t.OrderId equals o.Id
+         select new { o.OrderDatetime.Year, o.OrderDatetime.Month, o.IsUrgentCito })
+        .GroupBy(x => new { x.Year, x.Month })
+        .Select(g => new CitoTestsAgg { Year = g.Key.Year, Month = g.Key.Month, Tests = g.Count(), Cito = g.Count(x => x.IsUrgentCito) });
+
     private async Task<ReportTable> WorkloadAsync(WorkFilter f)
     {
         var tests = ScopeTests(f);
-        // плоска проєкція до групування: умовні лічильники — агрегати одного проходу, без корельованих підзапитів (дефект П8)
-        var raw = await tests.Select(t => new
-            {
-                Section = t.Profile != null ? t.Profile.Category : NoService, Service = t.Profile != null ? t.Profile.Name : NoService,
-                t.OrderId, t.Status, HasResult = t.Result != null, Cito = t.Order!.IsUrgentCito
-            })
-            .GroupBy(x => new { x.Section, x.Service })
-            .Select(g => new
-            {
-                g.Key.Section, g.Key.Service, Orders = g.Select(x => x.OrderId).Distinct().Count(), Tests = g.Count(), Results = g.Count(x => x.HasResult),
-                Verified = g.Count(x => x.Status == OrderTestStatuses.Verified || x.Status == OrderTestStatuses.AutoVerified), Cito = g.Where(x => x.Cito).Select(x => x.OrderId).Distinct().Count(), Rejected = g.Count(x => x.Status == OrderTestStatuses.Rejected)
-            }).ToListAsync();
+        var raw = await WorkloadQuery(f).ToListAsync();
         var rows = raw.OrderBy(r => r.Section, StringComparer.Create(Uk, true)).ThenByDescending(r => r.Tests).ThenBy(r => r.Service, StringComparer.Create(Uk, true)).Select(r => new Dictionary<string, object?>
         {
             ["section"] = r.Section, ["service"] = r.Service, ["orders"] = r.Orders, ["tests"] = r.Tests, ["results"] = r.Results, ["verified"] = r.Verified, ["cito"] = r.Cito, ["rejected"] = r.Rejected
@@ -130,12 +160,8 @@ public sealed partial class WorkReportsService
     private async Task<ReportTable> CriticalAsync(WorkFilter f)
     {
         var tests = ScopeTests(f).Where(t => t.Result != null);
-        // Спершу плоска проєкція (з'єднання з результатом до групування), потім одна агрегація: умовні лічильники стають COUNT(CASE …),
-        // а не корельованими підзапитами на кожну групу; підсумки рахуються з тих самих рядків — один прохід замість трьох (дефект П8)
-        var all = await tests.Select(t => new { t.TestCode, t.TestName, t.Result!.Flag }).GroupBy(x => x.TestCode).Select(g => new
-        {
-            TestCode = g.Key, TestName = g.Max(x => x.TestName), Results = g.Count(), Abnormal = g.Count(x => AbnormalFlags.Contains(x.Flag)), Critical = g.Count(x => CriticalFlags.Contains(x.Flag))
-        }).ToListAsync();
+        // одна агрегація за всіма показниками періоду; підсумки — з тих самих рядків (дефект П8)
+        var all = await CriticalQuery(f).ToListAsync();
         var res = all.Where(r => r.Critical > 0).ToList();
         var calls = await (from c in _db.PanicCalls.AsNoTracking()
                            join r in _db.Results.AsNoTracking() on c.ResultId equals r.Id
@@ -170,8 +196,7 @@ public sealed partial class WorkReportsService
     {
         var orders = await ScopeOrders(f).Select(o => new { o.OrderDatetime.Year, o.OrderDatetime.Month, o.IsUrgentCito }).ToListAsync();
         var tat = await ScopeTests(f).Where(t => t.Result != null).Select(t => new { t.Order!.OrderDatetime.Year, t.Order.OrderDatetime.Month, t.Order.IsUrgentCito, Rec = t.Sample != null ? t.Sample.ReceivedAt : null, Col = t.Sample != null ? t.Sample.CollectedAt : null, End = t.Result!.EnteredAt }).ToListAsync();
-        var testsBy = await ScopeTests(f).Select(t => new { t.Order!.OrderDatetime.Year, t.Order.OrderDatetime.Month, t.Order.IsUrgentCito }).GroupBy(x => new { x.Year, x.Month })
-            .Select(g => new { g.Key.Year, g.Key.Month, Tests = g.Count(), Cito = g.Count(x => x.IsUrgentCito) }).ToListAsync();
+        var testsBy = await CitoTestsQuery(f).ToListAsync();
 
         Dictionary<string, object?> Row(string label, IEnumerable<(int Y, int M, bool Cito)> os, IEnumerable<(bool Cito, double? Tat)> ts, int tests, int citoTests)
         {
