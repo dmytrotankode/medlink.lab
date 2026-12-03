@@ -43,6 +43,19 @@ public class HoklPolishG1Tests
     }
 
     [Fact]
+    public void Cito_in_norm_share_is_even_for_any_run_of_consecutive_orders()
+    {
+        // за порядковим номером CITO частка «у нормі» в будь-якому відрізку з n замовлень відхиляється від заданої не більше ніж на 1/n — без біноміального розкиду
+        foreach (var n in new[] { 20, 37, 40, 60, 500 })
+            foreach (var start in new[] { 0, 1, 7, 113, 2024 })
+            {
+                var inNorm = Enumerable.Range(start, n).Count(k => HoklLiveRepair.TargetMinutes("c" + k, true, 45, k) <= 45);
+                Assert.InRange(inNorm / (double)n, HoklLiveRepair.CitoInNormShare - 1.0 / n, HoklLiveRepair.CitoInNormShare + 1.0 / n);
+            }
+        Assert.Equal(HoklLiveRepair.TargetMinutes("x", true, 45, 5), HoklLiveRepair.TargetMinutes("x", true, 45, 5));
+    }
+
+    [Fact]
     public async Task Analytics_tat_shows_realistic_sla_figures_and_repair_is_idempotent()
     {
         var admin = await _f.HoklAsync("admin");

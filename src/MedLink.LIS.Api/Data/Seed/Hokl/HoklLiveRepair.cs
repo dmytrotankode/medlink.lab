@@ -258,9 +258,18 @@ public sealed class HoklLiveRepair
     /// Цільовий час від замовлення до видачі, хв. Детермінований за ідентифікатором: CITO — ≈ 89 % у нормі 45 хв (22–43 хв, медіана ≈ 32), решта 50–90 хв;
     /// планові — ≈ 93 % у нормі (1–4 год, медіана 2–3 год, не вище 92 % норми), решта — 108–153 % норми.
     /// </summary>
-    public static double TargetMinutes(string orderId, bool cito, double normMin)
+    public static double TargetMinutes(string orderId, bool cito, double normMin) => TargetMinutes(orderId, cito, normMin, null);
+
+    /// <summary>
+    /// citoSequence — порядковий номер CITO-замовлення організації (за часом створення): ознака «у нормі» береться з рівномірної послідовності
+    /// ⌊s·(k+1)⌋ − ⌊s·k⌋, тож у будь-якому відрізку з n закритих CITO у нормі рівно ≈ s·n (±1), а не випадкова біноміальна частка за хешем ідентифікатора
+    /// (на малих обсягах вона виходила за 75–97 %). Без номера — як раніше, за хешем.
+    /// </summary>
+    public static double TargetMinutes(string orderId, bool cito, double normMin, int? citoSequence)
     {
-        var inNorm = Stable01("g1" + orderId) < (cito ? CitoInNormShare : RoutineInNormShare);
+        var inNorm = cito && citoSequence is { } k
+            ? Math.Floor(CitoInNormShare * (k + 1)) > Math.Floor(CitoInNormShare * k)
+            : Stable01("g1" + orderId) < (cito ? CitoInNormShare : RoutineInNormShare);
         var u = Stable01("u" + orderId);
         if (cito) return inNorm ? 22 + 21 * u : 50 + 40 * u;
         if (!inNorm) return normMin * (1.08 + 0.45 * u);
@@ -281,6 +290,11 @@ public sealed class HoklLiveRepair
         // (на повному обсязі ХОКЛ ≈ 40 тис. замовлень: замість ≈ 675 тис. окремих UPDATE через трекер — по 5 команд на пакет)
         var orders = await q.Select(o => new { o.Id, o.OrderDatetime, o.ReleasedAt, o.IsUrgentCito, o.SlaDueAt }).ToListAsync();
         var profileHours = await _db.Profiles.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.TurnaroundHours);
+        // порядкові номери всіх CITO організації за часом створення (а не замовлення: його змінює підготовка стенду) — стабільні між запусками,
+        // нові CITO додаються в кінець, тож повторний запуск дає ті самі цілі
+        var citoSequence = (await _db.Orders.AsNoTracking().Where(o => o.IsUrgentCito && o.PathologyKind == null && o.LabDepartment == null)
+                .OrderBy(o => o.CreatedOn).ThenBy(o => o.Id).Select(o => o.Id).ToListAsync())
+            .Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
         var count = 0;
         foreach (var chunk in orders.Chunk(2000))
         {
@@ -298,7 +312,7 @@ public sealed class HoklLiveRepair
                 var fromProfiles = profilesOf[o.Id].Where(profileHours.ContainsKey).Select(p => Math.Max(MinProfileNormHours, profileHours[p]) * 60.0).ToList();
                 if (fromProfiles.Count > 0) norm = fromProfiles.Min();
                 if (o.SlaDueAt.HasValue) norm = Math.Min(norm, Math.Max(30, (o.SlaDueAt.Value - o.OrderDatetime).TotalMinutes));
-                var target = TargetMinutes(o.Id, o.IsUrgentCito, norm);
+                var target = TargetMinutes(o.Id, o.IsUrgentCito, norm, citoSequence.TryGetValue(o.Id, out var k) ? k : (int?)null);
                 if (Math.Abs(target - total) < 0.5) continue;
                 ids.Add(o.Id);
                 factors.Add(target / total);
