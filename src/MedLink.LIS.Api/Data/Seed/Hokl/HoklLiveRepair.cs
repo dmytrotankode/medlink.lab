@@ -67,6 +67,7 @@ public sealed class HoklLiveRepair
     public async Task<HoklLiveReport> PrepareLiveAsync(int routineTarget = 45)
     {
         var now = DateTime.UtcNow;
+        await FreshenMisCitoAsync(now);
         var (closed, closedIds, calls, from, to) = await CloseOldAsync(now);
         var retimed = 0;
         if (closedIds.Count > 0) { var rr = await RetimeAsync(closedIds, now.AddHours(-3), from, to); retimed = rr.Count; from = rr.From; to = rr.To; }
@@ -87,6 +88,21 @@ public sealed class HoklLiveRepair
         }
         _log.LogInformation("ХОКЛ F3: живий зріз — закрито {Closed}, додано {Gen} направлень, відкритих CITO {Cito}", closed, generated, openCito);
         return new HoklLiveReport(closed, retimed, calls, generated, await OpenCitoAsync(now), await OpenOrdersAsync());
+    }
+
+    /// <summary>Невиконане CITO-направлення з МІС лишається відкритим (воно потрібне екрану направлень), тож його строк не повинен минати на стенді: ті, що чекають понад 30 хв, перепризначаються як щойно отримані.</summary>
+    private async Task FreshenMisCitoAsync(DateTime now)
+    {
+        var stale = await _db.Orders.Where(o => o.IsUrgentCito && o.MisReferralId != null && o.PathologyKind == null && o.ReleasedAt == null
+            && !OrderStatuses.Terminal.Contains(o.Status) && o.OrderDatetime < now.AddMinutes(-30)).ToListAsync();
+        if (stale.Count == 0) return;
+        foreach (var o in stale)
+        {
+            o.OrderDatetime = now.AddMinutes(-3);
+            o.SlaDueAt = o.OrderDatetime.AddMinutes(o.SlaMinutes ?? 45);
+            o.SlaBreachedAt = null;
+        }
+        await _db.SaveChangesAsync();
     }
 
     private Task<int> OpenFreshCitoAsync(DateTime now) =>

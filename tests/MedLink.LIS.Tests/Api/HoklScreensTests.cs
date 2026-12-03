@@ -36,7 +36,7 @@ public class HoklScreensTests
         var live = await Json(await admin.GetAsync($"{Base}/cito/sla"));
         var open = live["open"]!.GetValue<int>();
         Assert.InRange(open, HoklLiveRepair.FreshCitoMin, 15);
-        Assert.Equal(0, live["overdue"]!.GetValue<int>());
+        Assert.True(live["overdue"]!.GetValue<int>() == 0, "прострочені CITO: " + live["items"]!.AsArray().Where(i => i!["overdue"]!.GetValue<bool>()).Select(i => i!.ToJsonString()).FirstOrDefault());
 
         var stale = await _f.InHoklAsync((_, db) => db.Orders.AsNoTracking().CountAsync(o => o.PathologyKind == null && o.LabDepartment == null && o.ReleasedAt == null
             && o.OrderDatetime < DateTime.UtcNow.AddHours(-13) && o.Status != OrderStatuses.Cancelled && o.Status != OrderStatuses.Rejected
@@ -180,7 +180,7 @@ public class HoklScreensTests
         Assert.Equal(0, after.temp);
         var live = await Json(await admin.GetAsync($"{Base}/cito/sla"));
         Assert.InRange(live["open"]!.GetValue<int>(), HoklLiveRepair.FreshCitoMin, 15);
-        Assert.Equal(0, live["overdue"]!.GetValue<int>());
+        Assert.True(live["overdue"]!.GetValue<int>() == 0, "прострочені CITO: " + live["items"]!.AsArray().Where(i => i!["overdue"]!.GetValue<bool>()).Select(i => i!.ToJsonString()).FirstOrDefault());
     }
 
     private static async Task<string> Snapshot(MedLink.LIS.Api.Data.LisDbContext db) =>
