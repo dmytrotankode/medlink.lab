@@ -103,10 +103,7 @@ public sealed partial class UtilizationService
     public async Task<RecommendationsResult> RecommendationsAsync(UtilizationFilter f)
     {
         var p = await ResolveAsync(f);
-        var eq = await EquipmentAsync(f, p);
-        var staff = await StaffAsync(f, p);
-        var pts = await PointsAsync(f, p);
-        var rgt = await ReagentForecastAsync(f, p);
+        var (eq, staff, pts, rgt) = await SourcesAsync(f, p);
         var list = new List<Recommendation>();
         void Add(string code, string sev, string type, string? id, string name, string title, string detail, params (string K, object? V)[] prm) =>
             list.Add(new Recommendation { Code = code, Severity = sev, ResourceType = type, ResourceId = id, ResourceName = name, Title = title, Detail = detail, Params = prm.ToDictionary(x => x.K, x => x.V) });

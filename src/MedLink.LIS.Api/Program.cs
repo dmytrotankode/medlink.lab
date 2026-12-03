@@ -200,6 +200,7 @@ builder.Services.AddScoped<RouteService>(); // технологічні карт
 builder.Services.AddScoped<RouteControlService>();
 builder.Services.AddScoped<RouteAnalyticsService>();
 builder.Services.AddScoped<UtilizationService>(); // аналіз зайнятості обладнання, персоналу, пунктів забору (FR-UTL)
+builder.Services.AddSingleton<UtilizationResultCache>(); // короткий кеш звітів зайнятості (Lab:Utilization:CacheSeconds, FR-PERF-027)
 builder.Services.AddScoped<DemoRouteSeeder>();
 builder.Services.AddScoped<DemoUtilizationSeeder>();
 builder.Services.AddScoped<DemoReferenceSeeder>();

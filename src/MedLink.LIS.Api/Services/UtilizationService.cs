@@ -127,7 +127,14 @@ public sealed partial class UtilizationService
     private static readonly Regex HoursRx = new(@"(\d{1,2})(?::\d{2})?\s*[-–—]\s*(\d{1,2})(?::\d{2})?", RegexOptions.Compiled);
     private readonly LisDbContext _db;
 
-    public UtilizationService(LisDbContext db) => _db = db;
+    private readonly IServiceScopeFactory? _scopes;
+    private readonly UtilizationResultCache? _cache;
+    private readonly IConfiguration? _config;
+
+    public UtilizationService(LisDbContext db, IServiceScopeFactory? scopes = null, UtilizationResultCache? cache = null, IConfiguration? config = null)
+    {
+        _db = db; _scopes = scopes; _cache = cache; _config = config;
+    }
 
     /// <summary>Період: «До» без часу — кінець цього дня включно (так надсилає вебінтерфейс).</summary>
     private static (DateTime From, DateTime To) PeriodOf(DateTime? from, DateTime? to)
@@ -218,7 +225,7 @@ public sealed partial class UtilizationService
     private static string LevelOf(double pct, UtilParams p) => pct >= p.HighPct ? UtilLevels.High : pct < p.LowPct ? UtilLevels.Low : UtilLevels.Normal;
 
     // ------------------------------------------------------------------------------------------------- обладнання (FR-UTL-001)
-    public async Task<EquipmentResult> EquipmentAsync(UtilizationFilter f, UtilParams? resolved = null)
+    private async Task<EquipmentResult> EquipmentCoreAsync(UtilizationFilter f, UtilParams? resolved)
     {
         var p = resolved ?? await ResolveAsync(f);
         var aq = _db.Analyzers.AsNoTracking().Where(a => a.IsActive);

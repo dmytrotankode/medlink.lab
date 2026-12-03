@@ -56,7 +56,7 @@ public sealed class ReagentForecastResult
 
 public sealed partial class UtilizationService
 {
-    public async Task<ReagentForecastResult> ReagentForecastAsync(UtilizationFilter f, UtilParams? resolved = null)
+    private async Task<ReagentForecastResult> ReagentForecastCoreAsync(UtilizationFilter f, UtilParams? resolved)
     {
         var p = resolved ?? await ResolveAsync(f);
         var now = DateTime.UtcNow;
