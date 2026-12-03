@@ -2163,3 +2163,13 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 
 **G1 (03.12.2026).** `GET /analytics/kpi` кешується на `Lab:Kpi:CacheSeconds` (типово 60 с, 0 — без кешу) за організацією, періодом і фільтрами. SPA-маршрут `/laboratory/security` перенаправляє на `/laboratory/result-access`.
+
+
+## 29. Продуктивність і пам'ять на повному обсязі ХОКЛ (потік K1, 03.12.2026; міграція `0053_k1_result_verified_at_index`)
+
+- Формати відповідей `GET /analytics/kpi`, `/analytics/tat`, `/analytics/volume`, `/worklist/summary` без змін; змінено лише спосіб обчислення (ті самі рядки БД, менше проходів):
+  - `/analytics/kpi`: поля `tiles.*Prev` (попередній рівний період) рахуються одним проходом тест↔результат і одним проходом пробірок, згрупованими за приладом і CITO-замовленням; значення збігаються з прямим розрахунком того самого періоду (тест `Kpi_previous_period_tiles_equal_a_direct_calculation_of_that_period`).
+  - `/analytics/volume`: `totalOrders` і `orders` для `groupBy=day|department` — за таблицею замовлень (замовлення періоду, що мають тести), без повторного з'єднання тест↔результат.
+  - `/analytics/tat`: `tiles.samples` і `tiles.rejectedSamples` — одним агрегатом.
+  - `/worklist/summary`: `pending`, `resulted`, `needsReview`, `noEquipment` — одним групуванням активних тестів; `verifiedToday` і `autoVerifiedToday` — одним запитом за новим індексом `ix_lab_test_result_tenant_id_verified_at` (`lab_test_result`: `tenant_id, verified_at`).
+- Засівання демо-організації ХОКЛ (`Lab:Hokl:Enabled`) під час старту фіксує кожен етап окремою транзакцією; кроки наповнення мають точку збереження (помилка кроку не відкочує організацію). Скидання з пульта показу — без змін.

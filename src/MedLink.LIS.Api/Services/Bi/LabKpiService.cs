@@ -139,8 +139,9 @@ public sealed class LabKpiService
         }).ToListAsync();
         // ідентифікатори — списком-параметром (= ANY): підзапит IN (SELECT …) із з'єднаннями на PostgreSQL дає хвилини
         var ids = raw.Select(o => o.Id).ToList();
-        // для попереднього періоду (details = false) потрібен час виконання лише CITO-замовлень; пробірки — одним агрегатом
-        var tatIds = details ? ids : raw.Where(o => o.IsUrgentCito).Select(o => o.Id).ToList();
+        if (!details) return await CollectPreviousAsync(raw.Select(o => new OrderHead(o.Id, o.OrderDatetime, o.IsUrgentCito, o.RequestingDepartmentName, o.DivisionName,
+            o.ReferrerOrganizationName, o.ReferralType, o.ReferralContext, o.PayerName, o.PayerKind, o.ReleasedAt)).ToList());
+        var tatIds = ids;
 
         // тести з результатами — один прохід з'єднання (раніше три: за замовленням, за годиною, за показником): з нього рахуються і рядок замовлення, і лічильники
         var testRows = await (from t in _db.OrderTests.AsNoTracking()
@@ -162,41 +163,16 @@ public sealed class LabKpiService
                 .ToListAsync())
             .ToDictionary(x => x.OrderId);
 
-        var sampleTotals = details ? null : await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId)).GroupBy(s => 1)
-            .Select(g => new { N = g.Count(), Rejected = g.Count(s => s.Status == SampleStatuses.Rejected) }).FirstOrDefaultAsync();
-
         var orders = raw.Select(o =>
         {
             testAgg.TryGetValue(o.Id, out var ta);
             sampleAgg.TryGetValue(o.Id, out var sa);
-            var tat = TatCalculator.Compute(new TatTimestamps
-            {
-                OrderedAt = o.OrderDatetime,
-                CollectedAt = sa?.CollectedAt,
-                ReceivedAt = sa?.ReceivedAt,
-                ResultedAt = ta?.ResultedAt,
-                VerifiedAt = ta?.VerifiedAt,
-                ReleasedAt = o.ReleasedAt
-            });
-            var source = ReferralSources.Of(new LabOrder { ReferralType = o.ReferralType, ReferralContext = o.ReferralContext });
-            return new OrderRow(o.Id, o.OrderDatetime, o.IsUrgentCito, DepartmentOf(o.RequestingDepartmentName, o.DivisionName), CustomerOf(o.ReferrerOrganizationName, o.PayerName, o.PayerKind),
-                source, o.ReleasedAt, tat, ta?.Tests ?? 0, sa?.Samples ?? 0, sa?.Rejected ?? 0);
+            return ToRow(new OrderHead(o.Id, o.OrderDatetime, o.IsUrgentCito, o.RequestingDepartmentName, o.DivisionName, o.ReferrerOrganizationName, o.ReferralType, o.ReferralContext, o.PayerName, o.PayerKind, o.ReleasedAt),
+                new OrderStats(ta?.Tests ?? 0, ta?.ResultedAt, ta?.VerifiedAt), new SampleStats(sa?.CollectedAt, sa?.ReceivedAt, sa?.Samples ?? 0, sa?.Rejected ?? 0));
         }).ToList();
 
         // результати: лічильники за приладом, годиною й показником
         var resultRows = testRows.Where(t => t.HasResult);
-        if (!details)
-        {
-            // попередній період: лише підсумки за приладом (тести для нього завантажено лише для CITO — рахуємо окремим агрегатом у SQL)
-            var light = (await (from t in _db.OrderTests.AsNoTracking()
-                                where ids.Contains(t.OrderId)
-                                join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId
-                                group r by r.AnalyzerId into g
-                                select new { AnalyzerId = g.Key, Results = g.Count(), Verified = g.Sum(r => r.VerifiedAt != null || r.IsAutoVerified ? 1 : 0), Auto = g.Sum(r => r.IsAutoVerified ? 1 : 0) }).ToListAsync())
-                .Select(x => new AnalyzerBucket(x.AnalyzerId, x.Results, x.Verified, x.Auto)).ToList();
-            return new Data { Orders = orders, ByAnalyzer = light, SamplesOverride = sampleTotals?.N ?? 0, RejectedOverride = sampleTotals?.Rejected ?? 0 };
-        }
-
         var perHour = resultRows.GroupBy(r => new { r.AnalyzerId, r.EnteredAt!.Value.Date, r.EnteredAt.Value.Hour })
             .Select(g => new { g.Key.AnalyzerId, g.Key.Date, g.Key.Hour, Results = g.Count(), Verified = g.Count(r => r.VerifiedAt != null || r.IsAuto), Auto = g.Count(r => r.IsAuto) }).ToList();
         var byAnalyzer = perHour.GroupBy(x => x.AnalyzerId).Select(g => new AnalyzerBucket(g.Key, g.Sum(x => x.Results), g.Sum(x => x.Verified), g.Sum(x => x.Auto))).ToList();
@@ -210,6 +186,61 @@ public sealed class LabKpiService
                 .Select(s => new { s.OrderId, s.RejectReason, s.IsHemolyzed, s.IsClotted, s.IsInsufficientVolume }).ToListAsync())
             .Select(s => new RejectedSample(s.OrderId, s.RejectReason, s.IsHemolyzed, s.IsClotted, s.IsInsufficientVolume)).ToList();
         return new Data { Orders = orders, ByAnalyzer = byAnalyzer, ByHour = byHour, ByTest = byTest, BlockReasons = blockReasons, Rejected = rejected };
+    }
+
+    private sealed record OrderHead(string Id, DateTime OrderedAt, bool Cito, string? RequestingDepartmentName, string? DivisionName, string? ReferrerOrganizationName,
+        string? ReferralType, string? ReferralContext, string? PayerName, string? PayerKind, DateTime? ReleasedAt);
+
+    private sealed record OrderStats(int Tests, DateTime? ResultedAt, DateTime? VerifiedAt);
+
+    private sealed record SampleStats(DateTime? CollectedAt, DateTime? ReceivedAt, int Samples, int Rejected);
+
+    private static OrderRow ToRow(OrderHead o, OrderStats t, SampleStats s)
+    {
+        var tat = TatCalculator.Compute(new TatTimestamps
+        {
+            OrderedAt = o.OrderedAt, CollectedAt = s.CollectedAt, ReceivedAt = s.ReceivedAt, ResultedAt = t.ResultedAt, VerifiedAt = t.VerifiedAt, ReleasedAt = o.ReleasedAt
+        });
+        var source = ReferralSources.Of(new LabOrder { ReferralType = o.ReferralType, ReferralContext = o.ReferralContext });
+        return new OrderRow(o.Id, o.OrderedAt, o.Cito, DepartmentOf(o.RequestingDepartmentName, o.DivisionName), CustomerOf(o.ReferrerOrganizationName, o.PayerName, o.PayerKind),
+            source, o.ReleasedAt, tat, t.Tests, s.Samples, s.Rejected);
+    }
+
+    /// <summary>
+    /// Попередній період (дельти плиток): один прохід тест↔результат і один прохід пробірок, згруповані за приладом і CITO-замовленням
+    /// (раніше — окремі з'єднання для часу CITO і для підсумків за приладом, кожне з повним переглядом таблиць). Точність та сама: ті самі рядки, інше групування.
+    /// </summary>
+    private async Task<Data> CollectPreviousAsync(List<OrderHead> heads)
+    {
+        var ids = heads.Select(o => o.Id).ToList();
+        var citoIds = heads.Where(o => o.Cito).Select(o => o.Id).ToList();
+        var groups = await (from t in _db.OrderTests.AsNoTracking()
+                            where ids.Contains(t.OrderId)
+                            join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId into rj
+                            from r in rj.DefaultIfEmpty()
+                            group new
+                            {
+                                HasResult = r != null ? 1 : 0, Verified = r != null && (r.VerifiedAt != null || r.IsAutoVerified) ? 1 : 0, Auto = r != null && r.IsAutoVerified ? 1 : 0,
+                                EnteredAt = r != null ? (DateTime?)r.EnteredAt : null, VerifiedAt = r != null ? r.VerifiedAt : null
+                            } by new { CitoOrderId = citoIds.Contains(t.OrderId) ? t.OrderId : null, AnalyzerId = r != null ? r.AnalyzerId : null } into g
+                            select new
+                            {
+                                g.Key.CitoOrderId, g.Key.AnalyzerId, Tests = g.Count(), Results = g.Sum(x => x.HasResult), Verified = g.Sum(x => x.Verified), Auto = g.Sum(x => x.Auto),
+                                ResultedAt = g.Max(x => x.EnteredAt), VerifiedAt = g.Max(x => x.VerifiedAt)
+                            }).ToListAsync();
+        var byAnalyzer = groups.GroupBy(x => x.AnalyzerId).Select(g => new AnalyzerBucket(g.Key, g.Sum(x => x.Results), g.Sum(x => x.Verified), g.Sum(x => x.Auto)))
+            .Where(b => b.Results > 0).ToList();
+        var citoTests = groups.Where(x => x.CitoOrderId != null).GroupBy(x => x.CitoOrderId!)
+            .ToDictionary(g => g.Key, g => new OrderStats(g.Sum(x => x.Tests), g.Max(x => x.ResultedAt), g.Max(x => x.VerifiedAt)));
+        var samples = await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId))
+            .GroupBy(s => citoIds.Contains(s.OrderId) ? s.OrderId : null)
+            .Select(g => new { CitoOrderId = g.Key, CollectedAt = g.Min(s => s.CollectedAt), ReceivedAt = g.Min(s => s.ReceivedAt), Samples = g.Count(), Rejected = g.Count(s => s.Status == SampleStatuses.Rejected) })
+            .ToListAsync();
+        var citoSamples = samples.Where(x => x.CitoOrderId != null).ToDictionary(x => x.CitoOrderId!, x => new SampleStats(x.CollectedAt, x.ReceivedAt, x.Samples, x.Rejected));
+        var noTests = new OrderStats(0, null, null);
+        var noSamples = new SampleStats(null, null, 0, 0);
+        var orders = heads.Select(o => ToRow(o, citoTests.GetValueOrDefault(o.Id) ?? noTests, citoSamples.GetValueOrDefault(o.Id) ?? noSamples)).ToList();
+        return new Data { Orders = orders, ByAnalyzer = byAnalyzer, SamplesOverride = samples.Sum(x => x.Samples), RejectedOverride = samples.Sum(x => x.Rejected) };
     }
 
     private sealed record Tiles(double? CitoInNormPct, double? CitoMedianMin, double? AutoVerifiedPct, double? RejectedPct, double? CriticalNotifyMedianMin, int Tests, int Orders);

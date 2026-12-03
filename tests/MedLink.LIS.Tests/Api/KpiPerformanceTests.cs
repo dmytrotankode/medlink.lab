@@ -57,6 +57,23 @@ public sealed class HoklPerfApiFactory : HoklApiFactory
             (GC.GetTotalPauseDuration() - pause0).TotalMilliseconds, GC.CollectionCount(2) - gen2, (p.TotalProcessorTime - cpu0).TotalMilliseconds);
     }
 
+    private int _analyzed;
+
+    /// <summary>
+    /// Один раз після засівання — ANALYZE власником БД (на стенді статистику після масового завантаження оновлює autovacuum): без неї планувальник
+    /// недооцінює кількість рядків і вибирає вкладені цикли на сотні тисяч рядків, тож заміри залежали б від того, чи встиг автоаналіз.
+    /// </summary>
+    public async Task AnalyzeOnceAsync()
+    {
+        if (Interlocked.Exchange(ref _analyzed, 1) == 1) return;
+        var sw = Stopwatch.StartNew();
+        await using var cn = new Npgsql.NpgsqlConnection(OwnerConnectionString);
+        await cn.OpenAsync();
+        await using var cmd = new Npgsql.NpgsqlCommand("ANALYZE", cn) { CommandTimeout = 900 };
+        await cmd.ExecuteNonQueryAsync();
+        Note($"ANALYZE після засівання — {sw.ElapsedMilliseconds} мс");
+    }
+
     public void SampleMemory()
     {
         using var p = Process.GetCurrentProcess();
@@ -160,6 +177,7 @@ public class KpiPerformanceTests
         if (Environment.GetEnvironmentVariable("LIS_PERF") != "1") return;
         lock (_f.SeederLog) foreach (var line in _f.SeederLog) _out.WriteLine(line);
         var c = await _f.HoklAsync("admin");
+        await _f.AnalyzeOnceAsync();
         var to = DateTime.UtcNow.Date.AddDays(1);
         string Kpi(int fromDays, int toDays) => $"/api/v1/lab/analytics/kpi?from={to.AddDays(-fromDays):yyyy-MM-dd}&to={to.AddDays(-toDays):yyyy-MM-dd}";
         var trendsUrl = $"/api/v1/lab/analytics/kpi/trends?mode=years3&from={to.AddDays(-90):yyyy-MM-dd}&to={to:yyyy-MM-dd}";

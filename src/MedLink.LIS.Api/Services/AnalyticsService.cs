@@ -114,9 +114,11 @@ public sealed class AnalyticsService
             var done = data.Where(d => d.Cito == cito && d.Tat.TotalMinutes.HasValue).ToList();
             return done.Count == 0 ? null : Math.Round(done.Count(d => d.Tat.TotalMinutes <= d.SlaMinutes) * 100.0 / done.Count, 1);
         }
-        var periodSamples = _db.Samples.AsNoTracking().Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled);
-        var samplesTotal = await periodSamples.CountAsync();
-        var samplesRejected = await periodSamples.CountAsync(x => x.Status == SampleStatuses.Rejected);
+        // пробірки періоду — один агрегат (усього й браковані)
+        var sampleCounts = await _db.Samples.AsNoTracking().Where(x => x.Order!.OrderDatetime >= f && x.Order.OrderDatetime <= t && x.Order.Status != OrderStatuses.Cancelled)
+            .GroupBy(x => x.Status == SampleStatuses.Rejected).Select(g => new { Rejected = g.Key, N = g.Count() }).ToListAsync();
+        var samplesTotal = sampleCounts.Sum(x => x.N);
+        var samplesRejected = sampleCounts.Where(x => x.Rejected).Sum(x => x.N);
         var resultedInPeriod = await _db.Results.AsNoTracking().CountAsync(r => r.EnteredAt >= f && r.EnteredAt <= t);
         var shifts = Math.Max(1.0, (t - f).TotalHours / TatShiftHours);
         var tiles = new
@@ -295,9 +297,25 @@ public sealed class AnalyticsService
         };
         var cells = await src.GroupBy(x => new { x.Key, x.Day, x.Status, x.HasResult, x.Auto, x.Flag, x.Cito })
             .Select(g => new { g.Key.Key, g.Key.Day, g.Key.Status, g.Key.HasResult, g.Key.Auto, g.Key.Flag, g.Key.Cito, N = g.Count() }).ToListAsync();
-        var orderCounts = (await src.GroupBy(x => new { x.Key, x.Day }).Select(g => new { g.Key.Key, g.Key.Day, N = g.Select(x => x.OrderId).Distinct().Count() }).ToListAsync())
-            .ToDictionary(x => (x.Key, x.Day), x => x.N);
-        var totalOrders = await period.Select(x => x.OrderId).Distinct().CountAsync();
+        // замовлення з тестами за період — за таблицею замовлень (EXISTS за індексом), без повторного з'єднання тест↔замовлення↔результат
+        var ordersWithTests = _db.Orders.AsNoTracking().Where(o => o.OrderDatetime >= f && o.OrderDatetime <= t && o.Status != OrderStatuses.Cancelled && o.Tests.Any());
+        Dictionary<(string Key, DateTime Day), int> orderCounts;
+        int totalOrders;
+        if (kind is "day" or "department")
+        {
+            // ключ — поле замовлення: кількість різних замовлень у групі = кількість замовлень із цим ключем
+            var perKey = kind == "day"
+                ? await ordersWithTests.GroupBy(o => o.OrderDatetime.Date).Select(g => new { Key = "", Day = g.Key, N = g.Count() }).ToListAsync()
+                : await ordersWithTests.GroupBy(o => o.DepartmentId ?? "—").Select(g => new { Key = g.Key, Day = default(DateTime), N = g.Count() }).ToListAsync();
+            orderCounts = perKey.ToDictionary(x => (x.Key, x.Day), x => x.N);
+            totalOrders = perKey.Sum(x => x.N);
+        }
+        else
+        {
+            orderCounts = (await src.GroupBy(x => new { x.Key, x.Day }).Select(g => new { g.Key.Key, g.Key.Day, N = g.Select(x => x.OrderId).Distinct().Count() }).ToListAsync())
+                .ToDictionary(x => (x.Key, x.Day), x => x.N);
+            totalOrders = await ordersWithTests.CountAsync();
+        }
         var canReadResults = DtoMapper.CanReadResults(_policy);
         var rows = cells.GroupBy(c => (c.Key, c.Day)).Select(g =>
         {

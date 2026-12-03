@@ -380,6 +380,8 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
         mb.Entity<LabTestResult>().HasIndex(r => r.OrderTestId).IsUnique();
         mb.Entity<LabTestResult>().HasIndex(r => r.Flag);
         mb.Entity<LabTestResult>().HasIndex(r => r.EnteredAt);
+        // «верифіковано сьогодні» у зведенні робочого списку й аналітиці — діапазон за тенантом без повного перегляду результатів
+        mb.Entity<LabTestResult>().HasIndex(r => new { r.TenantId, r.VerifiedAt });
         mb.Entity<LabTestDefinition>().HasIndex(t => t.Code).IsUnique();
         mb.Entity<LabTestProfile>().HasIndex(p => p.Code).IsUnique();
         mb.Entity<LabReferenceLayer>().HasIndex(l => new { l.TestCode, l.MethodCode, l.PriorityOrder });

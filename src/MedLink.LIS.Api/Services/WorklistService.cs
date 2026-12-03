@@ -139,18 +139,26 @@ public sealed class WorklistService
     {
         var today = DateTime.UtcNow.Date;
         var active = await _access.ScopeSectionsAsync(_db.OrderTests.AsNoTracking().Where(t => t.Order!.Status != OrderStatuses.Cancelled && t.Order.Status != OrderStatuses.Released));
-        var pending = await active.CountAsync(t => t.Status == OrderTestStatuses.Pending || t.Status == OrderTestStatuses.InAnalysis || t.Status == OrderTestStatuses.Rerun);
-        var resulted = await active.CountAsync(t => t.Status == OrderTestStatuses.Resulted);
-        var needsReview = await active.CountAsync(t => t.Status == OrderTestStatuses.NeedsReview);
+        // активні тести — один прохід із групуванням за статусом (раніше чотири окремі COUNT по тест↔замовлення)
+        var open = new[] { OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Rerun, OrderTestStatuses.Resulted, OrderTestStatuses.NeedsReview };
+        var byStatus = await active.Where(t => open.Contains(t.Status))
+            .GroupBy(t => new { t.Status, NoEquipment = t.RoutingStatus == RoutingStatuses.NoEquipment })
+            .Select(g => new { g.Key.Status, g.Key.NoEquipment, N = g.Count() }).ToListAsync();
+        int CountOf(params string[] statuses) => byStatus.Where(x => statuses.Contains(x.Status)).Sum(x => x.N);
+        var pending = CountOf(OrderTestStatuses.Pending, OrderTestStatuses.InAnalysis, OrderTestStatuses.Rerun);
+        var resulted = CountOf(OrderTestStatuses.Resulted);
+        var needsReview = CountOf(OrderTestStatuses.NeedsReview);
+        var noEquipment = byStatus.Where(x => x.NoEquipment && x.Status == OrderTestStatuses.Pending).Sum(x => x.N);
         var panic = await PanicWithoutCallQuery().CountAsync();
         var cito = await _db.Orders.AsNoTracking().CountAsync(o => o.IsUrgentCito && (o.Status != OrderStatuses.Released && o.Status != OrderStatuses.Cancelled && o.Status != OrderStatuses.Rejected));
-        var autoVerifiedToday = await _db.Results.AsNoTracking().CountAsync(r => r.IsAutoVerified && r.VerifiedAt >= today);
-        var verifiedToday = await _db.Results.AsNoTracking().CountAsync(r => r.VerifiedAt >= today);
+        // верифіковані сьогодні — один запит за індексом (tenant_id, verified_at)
+        var verified = await _db.Results.AsNoTracking().Where(r => r.VerifiedAt >= today).GroupBy(r => r.IsAutoVerified).Select(g => new { Auto = g.Key, N = g.Count() }).ToListAsync();
+        var autoVerifiedToday = verified.Where(x => x.Auto).Sum(x => x.N);
+        var verifiedToday = verified.Sum(x => x.N);
         var ordersToday = await _db.Orders.AsNoTracking().CountAsync(o => o.OrderDatetime >= today);
         var lockouts = await _db.Lockouts.AsNoTracking().CountAsync(l => l.ResolvedAt == null);
         var unmatched = await _db.UnmatchedResults.AsNoTracking().CountAsync(u => !u.IsLinked);
         var distributionPending = await _db.Orders.AsNoTracking().CountAsync(o => o.Status != OrderStatuses.Cancelled && (o.DistributionStatus == "PROPOSED" || o.DistributionStatus == "NEEDS_SELECTION"));
-        var noEquipment = await active.CountAsync(t => t.RoutingStatus == RoutingStatuses.NoEquipment && t.Status == OrderTestStatuses.Pending);
         var pathActive = _db.PathReferrals.AsNoTracking().Where(r => r.IntakeStatus == PathIntake.Accepted && r.Stage != PathStages.Signed);
         var pathologyIncoming = await _db.PathReferrals.CountAsync(r => r.IntakeStatus == PathIntake.Incoming && r.Order!.Status != OrderStatuses.Cancelled);
         var pathologyCito = await pathActive.CountAsync(r => r.Order!.IsUrgentCito);

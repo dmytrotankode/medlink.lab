@@ -157,6 +157,24 @@ public class F1PerformanceLogicTests
     }
 
     [Fact]
+    public async Task Kpi_previous_period_tiles_equal_a_direct_calculation_of_that_period()
+    {
+        // дельти плиток рахуються окремим легким проходом (групування за приладом і CITO-замовленням) — вони мають збігатися з повним розрахунком того самого періоду
+        var admin = await _f.HoklAsync("admin");
+        var to = DateTime.UtcNow.Date;
+        var from = to.AddDays(-1);
+        var kpi = await Json(await admin.GetAsync($"{Base}/analytics/kpi?{Range(from, to)}"));
+        var direct = await Json(await admin.GetAsync($"{Base}/analytics/kpi?{Range(from.AddDays(-2), from.AddDays(-1))}"));
+        Assert.Equal(direct["from"]!.GetValue<DateTime>(), kpi["previous"]!["from"]!.GetValue<DateTime>());
+        Assert.Equal(direct["to"]!.GetValue<DateTime>(), kpi["previous"]!["to"]!.GetValue<DateTime>());
+        var tiles = kpi["tiles"]!;
+        var d = direct["tiles"]!;
+        Assert.True(d["orders"]!.GetValue<int>() > 0, "у попередньому періоді мають бути замовлення");
+        foreach (var name in new[] { "orders", "tests", "citoInNormPct", "citoMedianMin", "autoVerifiedPct", "rejectedPct", "criticalNotifyMedianMin" })
+            Assert.True(JsonNode.DeepEquals(d[name], tiles[name + "Prev"]), $"{name}: прямий розрахунок {d[name]?.ToJsonString()} ≠ попередній період {tiles[name + "Prev"]?.ToJsonString()}");
+    }
+
+    [Fact]
     public async Task Tenant_policies_evaluate_tenant_functions_once_per_query_and_patient_index_exists()
     {
         await using var connection = new NpgsqlConnection(_f.OwnerConnectionString);
@@ -206,6 +224,7 @@ public class F1PerformanceTests
         var seedPeak = _f.TakePeaks();
         _out.WriteLine($"Пам'ять процесу під час засівання (пік): робочий набір {seedPeak.Ws} МБ, приватні {seedPeak.Priv} МБ; керована зараз {GC.GetTotalMemory(false) / (1024 * 1024)} МБ, жива після повного збирання {GC.GetTotalMemory(true) / (1024 * 1024)} МБ; GC: {(System.Runtime.GCSettings.IsServerGC ? "серверний" : "робочої станції")}");
         var c = await _f.HoklAsync("admin");
+        await _f.AnalyzeOnceAsync();
         var (orderId, patientId) = await _f.InHoklAsync(async (_, db) =>
         {
             var o = await db.Orders.AsNoTracking().Where(x => x.Status == OrderStatuses.Released && !x.IsAnonymous).OrderByDescending(x => x.Tests.Count).Select(x => new { x.Id }).FirstAsync();
