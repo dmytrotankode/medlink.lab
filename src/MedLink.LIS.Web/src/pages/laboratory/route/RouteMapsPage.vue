@@ -22,7 +22,7 @@
             <q-tr :props="p" class="cursor-pointer" @click="openMap(p.row)">
               <q-td key="code" :props="p"><b>{{ p.row.code }}</b></q-td>
               <q-td key="name" :props="p">{{ p.row.name }}</q-td>
-              <q-td key="scope" :props="p">{{ p.row.testCode ? p.row.testCode : (p.row.sectionCode || $tr('Усі')) }}</q-td>
+              <q-td key="scope" :props="p">{{ p.row.testCode ? testTitle(p.row) : (p.row.sectionName || p.row.sectionCode || $tr('Усі')) }}</q-td>
               <q-td key="stepsCount" :props="p">{{ p.row.stepsCount }}</q-td>
               <q-td key="totalNormMinutes" :props="p">{{ p.row.totalNormMinutes }}</q-td>
               <q-td key="isDefault" :props="p"><q-icon v-if="p.row.isDefault" name="star" color="amber" /></q-td>
@@ -252,6 +252,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { allows } from '../../../utils/resultRules';
 
 const TRIGGERS = [{ value: 'HEMOLYSIS', label: _tr('Гемоліз') }, { value: 'ANALYZER_DOWN', label: _tr('Прилад на обслуговуванні') }, { value: 'CITO', label: 'CITO' }, { value: 'OVERDUE', label: _tr('Прострочення') }];
@@ -262,7 +263,7 @@ const RECS = { OK: 'OK', NO_NORM: _tr('Немає норми'), ADD_CAPACITY: _t
 
 export default {
   name: 'RouteMapsPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     const today = new Date(); const ago = new Date(today.getTime() - 30 * 86400000);
     return {

@@ -85,7 +85,9 @@ public sealed partial class ResultPipelineService
     {
         var t = await LoadAsync(orderTestId);
         var locked = await IsLockedOutAsync(t.Result?.AnalyzerId ?? t.AssignedAnalyzerId, t.TestCode);
-        return DtoMapper.ToWorklistRow(t, locked, _policy);
+        var row = DtoMapper.ToWorklistRow(t, locked, _policy);
+        await DisplayNames.FillWorklistAsync(_db, new[] { row });
+        return row;
     }
 
     private async Task<bool> BlockOnCalibrationAsync() =>

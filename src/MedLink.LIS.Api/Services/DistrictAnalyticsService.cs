@@ -110,7 +110,7 @@ public sealed class DistrictAnalyticsService
         var lines = charges.GroupBy(c => new { c.Code, c.Name }).OrderBy(g => g.Key.Name)
             .Select((g, i) => new Dictionary<string, object?>
             {
-                ["n"] = i + 1, ["code"] = g.Key.Code, ["name"] = g.Key.Name, ["qty"] = g.Count(),
+                ["n"] = i + 1, ["name"] = string.IsNullOrWhiteSpace(g.Key.Name) ? g.Key.Code : g.Key.Name, ["qty"] = g.Count(),
                 ["price"] = Math.Round(g.Sum(x => x.PayerAmount) / g.Count(), 2), ["sum"] = g.Sum(x => x.PayerAmount)
             }).ToList();
         var requisites = await _db.Requisites.AsNoTracking().FirstOrDefaultAsync();
@@ -121,7 +121,8 @@ public sealed class DistrictAnalyticsService
             Title = $"Акт виконаних робіт за {f:dd.MM.yyyy}–{t:dd.MM.yyyy}. Замовник: {payer.OrganizationName ?? payer.Name}",
             Columns = new()
             {
-                new("n", "№", true), new("code", "Код"), new("name", "Послуга"), new("qty", "Кількість", true), new("price", "Ціна, грн", true), new("sum", "Сума, грн", true)
+                // службовий код послуги (PROF_*) в акт не виводиться — лише назва (правило B1)
+                new("n", "№", true), new("name", "Послуга"), new("qty", "Кількість", true), new("price", "Ціна, грн", true), new("sum", "Сума, грн", true)
             },
             Rows = lines,
             TotalRow = new() { ["name"] = "Разом", ["qty"] = charges.Count, ["sum"] = total },

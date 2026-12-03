@@ -104,7 +104,7 @@ export default {
   },
   computed: {
     roles () { return this.catalog.roles || []; },
-    sectionOptions () { return (this.catalog.sections || []).map(s => ({ value: s.id, label: `${s.name} (${s.code})` })); },
+    sectionOptions () { return (this.catalog.sections || []).map(s => ({ value: s.id, label: (s.name || s.code) })); },
     reportResources () { return (this.catalog.reports || []).map(r => ({ value: r.type, label: r.title })); },
     dictionaryResources () { return (this.catalog.dictionaries || []).map(d => ({ value: d, label: d })); },
     groupResources () { return (this.catalog.groups || []).map(g => ({ value: g.code, label: g.title })); },

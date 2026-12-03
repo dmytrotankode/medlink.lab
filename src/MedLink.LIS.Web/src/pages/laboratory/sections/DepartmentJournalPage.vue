@@ -20,7 +20,7 @@
         <template v-slot:body-cell-journalNumber="props"><q-td :props="props"><b class="mono">{{ props.row.journalNumber }}</b></q-td></template>
         <template v-slot:body-cell-order="props"><q-td :props="props"><router-link v-if="props.row.orderId" :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary">{{ props.row.orderNumber }}</router-link><span v-else>{{ props.row.orderNumber }}</span></q-td></template>
         <template v-slot:body-cell-barcode="props"><q-td :props="props"><router-link v-if="props.row.barcode" :to="{ name: 'lab-sample-processing', params: { barcode: props.row.barcode } }" class="mono text-primary">{{ props.row.barcode }}</router-link></q-td></template>
-        <template v-slot:body-cell-tests="props"><q-td :props="props" class="text-caption">{{ (props.row.tests || props.row.testCodes || []).map(t => t.testCode || t).join(', ') }}</q-td></template>
+        <template v-slot:body-cell-tests="props"><q-td :props="props" class="text-caption">{{ (props.row.tests || props.row.testCodes || []).map(t => testTitle(typeof t === 'object' ? t : { testCode: t })).join(', ') }}</q-td></template>
         <template v-slot:body-cell-status="props"><q-td :props="props"><status-chip :value="props.row.status || props.row.orderStatus" :type="props.row.testStatus ? 'test' : 'order'" /></q-td></template>
         <template v-slot:body-cell-registeredAt="props"><q-td :props="props">{{ props.row.registeredAt || props.row.createdOn || props.row.at | datetime }}</q-td></template>
         <template v-slot:body-cell-actions="props">
@@ -38,11 +38,12 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { todayIso, toIsoDate } from '../../../utils/format';
 
 export default {
   name: 'DepartmentJournalPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       sections: [], rows: [], sectionId: null, date: todayIso(), search: '',
@@ -60,7 +61,7 @@ export default {
     };
   },
   computed: {
-    sectionOptions () { return this.sections.map(s => ({ value: s.id, label: `${s.name} (${s.code})` })); },
+    sectionOptions () { return this.sections.map(s => ({ value: s.id, label: (s.name || s.code) })); },
     sectionName () { const s = this.sections.find(x => x.id === this.sectionId); return s ? s.name : _tr('Підрозділ'); },
     filtered () { const q = (this.search || '').toLowerCase(); return this.rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q)); }
   },

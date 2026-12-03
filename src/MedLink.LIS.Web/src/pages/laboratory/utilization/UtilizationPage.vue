@@ -138,7 +138,7 @@
           <div class="text-caption text-grey-7 q-mb-sm">{{ tr('Темп витрати за останні {0} діб; прогноз потреби на {1} діб. Дата вичерпання — за поточним темпом.', [reagents.windowDays || params.windowDays || 28, reagents.horizonDays || params.horizonDays || 30]) }}</div>
           <q-table data-guide-id="util-reagent-table" data-testid="utilReagentTable" :data="reagents.lots || []" :columns="reagentColumns" row-key="reagentName" dense flat :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Лотів реагентів немає')">
             <template v-slot:body-cell-severity="props"><q-td :props="props"><q-badge :color="sevColor(props.row.severity)" :label="sevLabel(props.row.severity)" /></q-td></template>
-            <template v-slot:body-cell-reagentName="props"><q-td :props="props"><b>{{ props.row.reagentName }}</b><span v-if="props.row.testCode" class="text-grey-7"> · {{ props.row.testCode }}</span><div v-if="props.row.analyzerName" class="text-caption text-grey-7">{{ props.row.analyzerName }}</div></q-td></template>
+            <template v-slot:body-cell-reagentName="props"><q-td :props="props"><b>{{ props.row.reagentName }}</b><span v-if="props.row.testCode" class="text-grey-7"> · {{ testTitle(props.row) }}</span><div v-if="props.row.analyzerName" class="text-caption text-grey-7">{{ props.row.analyzerName }}</div></q-td></template>
             <template v-slot:body-cell-daysLeft="props"><q-td :props="props" class="text-right"><span :class="props.row.severity === 'CRITICAL' ? 'text-negative text-weight-bold' : ''">{{ props.row.daysLeft === null || props.row.daysLeft === undefined ? '—' : props.row.daysLeft }}</span></q-td></template>
             <template v-slot:body-cell-runOutDate="props"><q-td :props="props">{{ props.row.runOutDate ? fmtDate(props.row.runOutDate) : '—' }}</q-td></template>
             <template v-slot:body-cell-earliestExpiry="props"><q-td :props="props">{{ fmtDate(props.row.earliestExpiry) }}</q-td></template>
@@ -186,6 +186,7 @@ import { tr as _tr } from '@/i18n';
 import { tr } from '../../../utils/text';
 import { allows } from '../../../utils/resultRules';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import UtilHeatmap from '../../../components/charts/UtilHeatmap.vue';
 import { daysAgoIso, todayIso, formatDate } from '../../../utils/format';
 
@@ -196,7 +197,7 @@ const KINDS = { SAMPLE_COLLECT: _tr('забір проб'), SAMPLE_RECEIVE: _tr(
 export default {
   name: 'UtilizationPage',
   components: { UtilHeatmap },
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       tab: 'equipment', paramsOpen: false, filters: { from: daysAgoIso(13), to: todayIso(), ...DEFAULTS },

@@ -78,7 +78,7 @@ public sealed class MicrobiologyController : LisControllerBase
     private readonly MicrobiologyService _micro;
     public MicrobiologyController(MicrobiologyService micro) => _micro = micro;
 
-    [HttpGet("microbiology/cultures")] [OperationRight(nameof(ApplicationOperations.ResultsRead))] public async Task<IActionResult> List([FromQuery] string? status) => Ok(await _micro.ListAsync(status));
+    [HttpGet("microbiology/cultures")] [OperationRight(nameof(ApplicationOperations.ResultsRead))] public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? search) => Ok(await _micro.ListAsync(status, search));
     [HttpGet("microbiology/cultures/{id}")] [OperationRight(nameof(ApplicationOperations.ResultsRead))] public async Task<IActionResult> Get(string id) => Ok(await _micro.GetAsync(id));
     [HttpPost("microbiology/cultures")] [OperationRight(nameof(ApplicationOperations.CultureCreate))] public async Task<IActionResult> Create([FromBody] CultureRequest req) => StatusCode(201, await _micro.CreateAsync(req));
     [HttpPut("microbiology/cultures/{id}")] public async Task<IActionResult> Update(string id, [FromBody] CultureRequest req) => Ok(await _micro.UpdateAsync(id, req));

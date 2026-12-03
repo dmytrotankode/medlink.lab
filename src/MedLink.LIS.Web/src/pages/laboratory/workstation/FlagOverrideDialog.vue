@@ -2,7 +2,7 @@
   <q-dialog :value="value" persistent @input="$emit('input', $event)" @show="onShow">
     <q-card style="min-width: 460px; max-width: 96vw" data-testid="flagOverrideDialog">
       <q-card-section class="row items-center bg-primary text-white q-py-sm">
-        <div class="text-subtitle1 text-weight-bold">{{ $tr('Прапорець результату{0}', [row ? ' — ' + row.testCode : '']) }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ $tr('Прапорець результату{0}', [row ? ' — ' + (row.testName || row.testCode) : '']) }}</div>
         <q-space /><q-btn flat round dense icon="close" :aria-label="$tr('Закрити')" v-close-popup />
       </q-card-section>
       <q-card-section class="q-gutter-y-sm">

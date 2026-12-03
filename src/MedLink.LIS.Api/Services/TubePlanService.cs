@@ -120,7 +120,7 @@ public sealed class TubePlanService
                 foreach (var ex in existing.Where(e => e.ActualVolumeMl.HasValue && !e.ClosedForAddOn && e.BiomaterialTypeId == tube.BiomaterialTypeId && e.TubeTypeId == tube.TubeTypeId))
                 {
                     var bc = order.Samples.First(x => x.Id == ex.SampleId).Barcode;
-                    addOnWarnings.Add($"Пробірка {bc}: залишку матеріалу ({ex.ActualVolumeMl:0.##} мл, використано {ex.Tests.Sum(x => x.RequiredVolumeMl ?? 0):0.##} мл) не вистачає для {string.Join(", ", tube.NewTests.Select(x => x.Code))} — потрібен новий забір");
+                    addOnWarnings.Add($"Пробірка {bc}: залишку матеріалу ({ex.ActualVolumeMl:0.##} мл, використано {ex.Tests.Sum(x => x.RequiredVolumeMl ?? 0):0.##} мл) не вистачає для {string.Join(", ", tube.NewTests.Select(x => string.IsNullOrWhiteSpace(x.Name) ? x.Code : x.Name))} — потрібен новий забір");
                 }
         plan.Warnings.AddRange(addOnWarnings.Distinct());
         return plan;

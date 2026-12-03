@@ -501,6 +501,7 @@ const labApi = {
   createCulture: body => data(http.post('/microbiology/cultures', body)),
   updateCulture: (id, body) => data(http.put(`/microbiology/cultures/${id}`, body)),
   deleteCulture: id => data(http.delete(`/microbiology/cultures/${id}`)),
+  cultureTransition: (id, body) => data(http.post(`/microbiology/cultures/${id}/transition`, body)),
   updateIsolate: (id, body) => data(http.put(`/microbiology/isolates/${id}`, body)),
   deleteIsolate: id => data(http.delete(`/microbiology/isolates/${id}`)),
   deleteSusceptibility: id => data(http.delete(`/microbiology/susceptibility/${id}`)),

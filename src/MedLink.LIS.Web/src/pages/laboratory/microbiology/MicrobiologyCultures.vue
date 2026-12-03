@@ -8,16 +8,16 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
     <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
-      <div class="col-12 col-md-4"><q-input data-guide-id="microbiology-search" v-model="search" dense outlined clearable :placeholder="$tr('Пацієнт, штрихкод, локус, мікроорганізм')" @keyup.enter="load" @clear="load"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
+      <div class="col-12 col-md-4"><q-input data-guide-id="microbiology-search" v-model="search" dense outlined clearable :placeholder="$tr('Пацієнт, штрихкод, локус, мікроорганізм')" debounce="400" @input="load" @keyup.enter="load"><template v-slot:prepend><q-icon name="search" /></template></q-input></div>
       <div class="col-6 col-md-3"><q-select data-guide-id="microbiology-status-title" v-model="status" dense outlined clearable :label="$tr('Статус')" :options="statusOptions" emit-value map-options @input="load" /></div>
     </div>
 
     <div class="medlink-card">
       <q-table data-guide-id="microbiology-cultures-table" :data="rows" :columns="columns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Посівів немає')" data-testid="culturesTable" @row-click="(e, row) => open(row)" class="cursor-pointer">
         <template v-slot:body-cell-status="props"><q-td :props="props"><status-chip :value="props.row.status" type="culture" /></q-td></template>
-        <template v-slot:body-cell-growth="props"><q-td :props="props"><q-badge v-if="props.row.hasGrowth" color="deep-orange-6" :label="$tr('ріст')" /><q-badge v-else-if="props.row.status === 'NO_GROWTH'" color="positive" :label="$tr('немає')" /><span v-else class="text-grey-5">—</span></q-td></template>
-        <template v-slot:body-cell-isolates="props"><q-td :props="props"><q-chip v-for="iso in (props.row.isolates || [])" :key="iso.id" dense size="sm" color="purple-1" text-color="purple-9">{{ iso.organismName || iso.organism }}<q-badge v-for="ph in (iso.phenotypes || [])" :key="ph" color="negative" :label="ph" class="q-ml-xs" /></q-chip><span v-if="!(props.row.isolates || []).length" class="text-grey-5">—</span></q-td></template>
-        <template v-slot:body-cell-registeredAt="props"><q-td :props="props">{{ props.row.registeredAt || props.row.createdOn | datetime }}</q-td></template>
+        <template v-slot:body-cell-growth="props"><q-td :props="props"><q-badge v-if="props.row.growthDetected" color="deep-orange-6" :label="$tr('ріст')" /><q-badge v-else-if="props.row.growthDetected === false" color="positive" :label="$tr('немає')" /><span v-else class="text-grey-5">—</span></q-td></template>
+        <template v-slot:body-cell-isolates="props"><q-td :props="props"><q-chip v-for="iso in (props.row.isolates || [])" :key="iso.id" dense size="sm" color="purple-1" text-color="purple-9">{{ iso.organismName || iso.organismLatin }}<q-badge v-for="ph in (iso.phenotypes || [])" :key="ph" color="negative" :label="ph" class="q-ml-xs" /></q-chip><span v-if="!(props.row.isolates || []).length" class="text-grey-5">—</span></q-td></template>
+        <template v-slot:body-cell-registeredAt="props"><q-td :props="props">{{ props.row.createdOn | datetime }}</q-td></template>
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap" @click.stop>
             <q-btn flat dense round size="sm" icon="open_in_new" color="primary" @click="open(props.row)" />
@@ -49,9 +49,10 @@ export default {
       dialogOpen: false, deleteOpen: false, active: null,
       columns: [
         { name: 'registeredAt', label: _tr('Зареєстровано'), align: 'left', sortable: true },
-        { name: 'patient', label: _tr('Пацієнт'), field: r => r.patientName || (r.patient && r.patient.fullName) || '—', align: 'left' },
+        { name: 'orderNumber', label: _tr('Замовлення'), field: 'orderNumber', align: 'left' },
+        { name: 'patient', label: _tr('Пацієнт'), field: r => r.patientName || '—', align: 'left' },
         { name: 'barcode', label: _tr('Штрихкод'), field: 'barcode', align: 'left' },
-        { name: 'specimen', label: _tr('Локус'), field: r => r.specimenType || r.specimen, align: 'left' },
+        { name: 'specimen', label: _tr('Локус'), field: 'specimenLocus', align: 'left' },
         { name: 'growth', label: _tr('Ріст'), align: 'center' },
         { name: 'isolates', label: _tr('Ізоляти / фенотипи'), align: 'left' },
         { name: 'status', label: _tr('Статус'), align: 'left' },

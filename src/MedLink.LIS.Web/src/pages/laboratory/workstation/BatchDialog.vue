@@ -15,7 +15,7 @@
           <q-tab-panel name="create" class="q-px-none">
             <q-select data-guide-id="workstation-batch-analyzer" v-model="analyzerId" outlined dense clearable :label="$tr('Аналізатор (порожньо — ручна постановка)')" :options="analyzerOptions" emit-value map-options />
             <q-input data-guide-id="workstation-batch-code" v-model="batchCode" outlined dense :label="$tr('Код батча (необов’язково)')" class="q-mt-sm" />
-            <div class="text-caption q-mt-sm">{{ $tr('Обрано рядків:') }} <b>{{ items.length }}</b> — {{ items.map(i => i.testCode).slice(0, 12).join(', ') }}<span v-if="items.length > 12">…</span></div>
+            <div class="text-caption q-mt-sm">{{ $tr('Обрано рядків:') }} <b>{{ items.length }}</b> — {{ items.map(i => i.testName || i.testCode).slice(0, 12).join(', ') }}<span v-if="items.length > 12">…</span></div>
             <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
           </q-tab-panel>
           <q-tab-panel name="list" class="q-px-none">
@@ -57,7 +57,7 @@ export default {
     };
   },
   computed: {
-    analyzerOptions () { return this.$store.state.laboratory.analyzers.map(a => ({ value: a.id, label: `${a.name} (${a.code})` })); }
+    analyzerOptions () { return this.$store.state.laboratory.analyzers.map(a => ({ value: a.id, label: (a.name || a.code) })); }
   },
   watch: {
     value (v) { if (v) { this.error = ''; this.tab = this.items.length ? 'create' : 'list'; this.loadBatches(); } }

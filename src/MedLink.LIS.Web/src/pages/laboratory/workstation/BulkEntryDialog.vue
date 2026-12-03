@@ -7,7 +7,7 @@
       </q-card-section>
 
       <q-card-section v-if="mode === 'bulk'" class="q-gutter-y-sm">
-        <div class="text-caption text-grey-7">{{ $tr('Показник:') }} <b>{{ testCode || $tr('різні показники — виберіть рядки одного показника') }}</b></div>
+        <div class="text-caption text-grey-7">{{ $tr('Показник:') }} <b>{{ testCode ? testTitle : $tr('різні показники — виберіть рядки одного показника') }}</b></div>
         <q-select v-if="dict.length" v-model="shortCode" :options="dict" option-value="shortCode" option-label="label" emit-value map-options outlined dense :label="$tr('Значення зі словника')" data-guide-id="bulk-value" data-testid="bulkDictValue" />
         <q-input v-else v-model="numeric" outlined dense :label="$tr('Числове значення')" data-testid="bulkNumeric" />
         <div v-if="error" class="text-negative" data-testid="bulkError">{{ error }}</div>
@@ -19,7 +19,7 @@
         <div v-if="scanned" data-testid="scanResult">
           <div class="text-caption text-grey-7">{{ scanned.orderNumber }} · {{ scanned.patientName }}</div>
           <div v-for="r in scanned.rows" :key="r.orderTestId" class="row items-center q-my-xs">
-            <div class="col-4">{{ r.testCode }}</div>
+            <div class="col-4">{{ r.testName || r.testCode }}</div>
             <div class="col">
               <q-input v-model="values[r.orderTestId]" dense outlined :disable="r.value !== null && r.value !== undefined && !editable(r)" :placeholder="r.value === null ? $tr('значення') : String(r.value)" :data-testid="`scanValue-${r.testCode}`" @keydown.enter.prevent="saveOne(r)" />
             </div>
@@ -47,7 +47,8 @@ export default {
   props: { value: Boolean, mode: { type: String, default: 'bulk' }, items: { type: Array, default: () => [] } },
   data () { return { dict: [], shortCode: null, numeric: '', error: '', busy: false, barcode: '', codes: '', scanned: null, values: {} }; },
   computed: {
-    testCode () { const c = Array.from(new Set(this.items.map(i => i.testCode))); return c.length === 1 ? c[0] : null; }
+    testCode () { const c = Array.from(new Set(this.items.map(i => i.testCode))); return c.length === 1 ? c[0] : null; },
+    testTitle () { const r = this.items.find(i => i.testCode === this.testCode); return (r && r.testName) || this.testCode; }
   },
   methods: {
     editable (r) { return ['PENDING', 'RESULTED', 'NEEDS_REVIEW', 'RERUN'].includes(r.status); },

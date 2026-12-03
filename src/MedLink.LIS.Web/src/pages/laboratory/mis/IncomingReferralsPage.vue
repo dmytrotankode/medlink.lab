@@ -224,7 +224,7 @@ export default {
     },
     testName (code) {
       const t = this.tests.find(x => x.code === code);
-      return t ? `${t.name} (${code})` : code;
+      return (t && t.name) || code;
     },
     sortedNames (codes) {
       return (codes || []).map(c => { const t = this.tests.find(x => x.code === c); return t ? t.name : c; }).sort((a, b) => a.localeCompare(b, 'uk'));

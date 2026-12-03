@@ -45,7 +45,7 @@
 
         <div class="medlink-card q-pa-md q-mb-sm">
           <div class="row items-center justify-between q-mb-xs">
-            <div class="text-subtitle2 text-weight-bold">{{ $tr('Карта Леві-Дженнінгса') }} <span v-if="chart" class="text-grey-7">— {{ materialLabel }}, {{ testCode }}</span></div>
+            <div class="text-subtitle2 text-weight-bold">{{ $tr('Карта Леві-Дженнінгса') }} <span v-if="chart" class="text-grey-7">— {{ materialLabel }}, {{ testTitle(testCode) }}</span></div>
             <div class="text-caption text-grey-7">{{ $tr('N = {0} · вікно Вестгарда 10 точок', [chart ? chart.n : 0]) }}</div>
           </div>
           <levey-jennings-chart v-if="chart" :points="chart.points || []" :mean="Number(chart.targetMean) || 0" :sd="Number(chart.targetSd) || 1" @point-click="editPoint" />
@@ -91,7 +91,7 @@
           <q-table :data="materials" :columns="materialColumns" dense flat row-key="id" :loading="loading" :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Контрольних матеріалів немає')" data-testid="qcMaterialsTable">
             <template v-slot:body-cell-level="props"><q-td :props="props">{{ levelLabel(props.row.level) }}</q-td></template>
             <template v-slot:body-cell-expiryDate="props"><q-td :props="props" :class="expired(props.row) ? 'text-negative text-weight-bold' : ''">{{ props.row.expiryDate | date }}</q-td></template>
-            <template v-slot:body-cell-targets="props"><q-td :props="props"><q-chip v-for="t in (props.row.targets || [])" :key="t.testCode" dense size="sm" color="blue-1" text-color="primary">{{ t.testCode }}: {{ t.targetMean | num }}±{{ t.targetSd | num }}</q-chip></q-td></template>
+            <template v-slot:body-cell-targets="props"><q-td :props="props"><q-chip v-for="t in (props.row.targets || [])" :key="t.testCode" dense size="sm" color="blue-1" text-color="primary">{{ testTitle(t) }}: {{ t.targetMean | num }}±{{ t.targetSd | num }}</q-chip></q-td></template>
             <template v-slot:body-cell-isActive="props"><q-td :props="props"><q-icon :name="props.row.isActive === false ? 'cancel' : 'check_circle'" :color="props.row.isActive === false ? 'grey-5' : 'positive'" /></q-td></template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
@@ -167,7 +167,7 @@
       <q-card style="min-width: 520px" data-testid="resolveDialog">
         <q-card-section class="row items-center bg-negative text-white q-py-sm"><q-icon name="lock_open" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ $tr('Протокол зняття блокування') }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section class="q-gutter-y-sm">
-          <div v-if="activeLockout" class="text-body2">{{ analyzerName(activeLockout.analyzerId) }} <span v-if="activeLockout.testCode">· {{ activeLockout.testCode }}</span> — <b>{{ activeLockout.reason }}</b></div>
+          <div v-if="activeLockout" class="text-body2">{{ analyzerName(activeLockout.analyzerId) }} <span v-if="activeLockout.testCode">· {{ testTitle(activeLockout.testCode) }}</span> — <b>{{ activeLockout.reason }}</b></div>
           <q-select v-model="resolve.cause" outlined dense :label="$tr('Встановлена причина *')" :options="causes" use-input new-value-mode="add-unique" data-testid="resolveCause" />
           <q-select v-model="resolve.action" outlined dense :label="$tr('Коригувальна дія *')" :options="actions" use-input new-value-mode="add-unique" data-testid="resolveAction" />
           <q-input v-model="resolve.comment" outlined dense autogrow :label="$tr('Коментар / результат повторного контролю *')" data-testid="resolveComment" />
@@ -189,6 +189,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import canMixin from '../../../mixins/canMixin';
 import LeveyJenningsChart from '../../../components/charts/LeveyJenningsChart.vue';
 import QcMaterialDialog from './QcMaterialDialog.vue';
@@ -197,7 +198,7 @@ import { formatNumber, parseDecimal, daysAgoIso, todayIso, formatDateTime } from
 
 export default {
   name: 'QualityControl',
-  mixins: [apiMixin, canMixin],
+  mixins: [apiMixin, testNamesMixin, canMixin],
   components: { LeveyJenningsChart, QcMaterialDialog },
   data () {
     return {

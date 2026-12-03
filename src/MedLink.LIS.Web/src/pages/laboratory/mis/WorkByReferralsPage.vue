@@ -103,7 +103,7 @@
               <!-- клік по показнику — перехід до рядка на робочому столі лаборанта -->
               <span data-guide-id="work-chip" data-testid="wrTestChip" v-for="t in s.tests" :key="t.orderTestId" class="test-chip" :class="[`test-chip--${t.view}`, { 'cursor-pointer test-chip--link': canOpenWorkstation }]"
                 :tabindex="canOpenWorkstation ? 0 : undefined" @click="openWorkstation(o.orderId, o.orderNumber, t.testCode)" @keyup.enter="openWorkstation(o.orderId, o.orderNumber, t.testCode)">
-                {{ t.testCode }}<span v-if="t.value"> {{ t.value }}</span><q-tooltip>{{ t.viewLabel }}<span v-if="t.analyzer"> · {{ t.analyzer }}</span><div v-if="canOpenWorkstation">{{ $tr('Відкрити на робочому столі') }}</div></q-tooltip>
+                {{ testTitle(t) }}<span v-if="t.value"> {{ t.value }}</span><q-tooltip>{{ t.viewLabel }}<span v-if="t.analyzer"> · {{ t.analyzer }}</span><div v-if="canOpenWorkstation">{{ $tr('Відкрити на робочому столі') }}</div></q-tooltip>
               </span>
             </div>
           </div>
@@ -161,12 +161,13 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { testTitle } from '../../../utils/format';
 import { routeModuleEnabled, routeRightGranted } from '../../../utils/menuAccess';
 
 export default {
   name: 'WorkByReferralsPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       tab: 'analyzers', citoOnly: false,
@@ -214,7 +215,7 @@ export default {
       });
       return [...new Set(names)].join(', ');
     },
-    testName (code) { const t = this.$store.getters['dictionaries/items']('tests').find(x => x.code === code); return t && t.name ? `${t.name} (${code})` : code; },
+    testName (code) { const t = this.$store.getters['dictionaries/items']('tests').find(x => x.code === code); return (t && t.name) || code; },
     shortAnalyzer (a) { return a ? a.replace(/^(Mindray|MedicalSystem|Sysmex|Roche)\s+/, '') : '—'; },
     async load () {
       await this.callApi(async () => {

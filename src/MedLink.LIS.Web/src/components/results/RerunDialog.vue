@@ -2,7 +2,7 @@
   <q-dialog :value="value" @input="$emit('input', $event)" persistent>
     <q-card style="min-width: 420px; max-width: 96vw" data-testid="rerunDialog">
       <q-card-section class="row items-center q-pb-none">
-        <div class="text-h6">{{ $tr('Повтор: {0}', [row.testCode]) }}</div>
+        <div class="text-h6">{{ $tr('Повтор: {0}', [row.testName || row.testCode]) }}</div>
         <q-space />
         <q-btn flat round dense icon="close" :disable="busy" v-close-popup />
       </q-card-section>
@@ -21,12 +21,14 @@
 </template>
 
 <script>
+import { methodOptionsOf } from '../../utils/displayNames';
+
 export default {
   name: 'RerunDialog',
   props: { value: Boolean, row: { type: Object, default: () => ({}) } },
   data () { return { reason: '', dilution: '', methodCode: null, busy: false }; },
   computed: {
-    methodOptions () { return this.$store.getters['dictionaries/items']('method-types').map(m => ({ value: m.code, label: `${m.code} — ${m.name}` })); },
+    methodOptions () { return methodOptionsOf(this.$store.getters['dictionaries/items']('method-types'), this.row); },
     valid () { return (this.dilution === '' || this.dilution === null || Number(this.dilution) >= 1) && (!this.methodCode || (this.reason || '').trim().length >= 3); }
   },
   watch: { value (v) { if (v) { this.reason = ''; this.dilution = ''; this.methodCode = null; this.busy = false; this.$store.dispatch('dictionaries/load', 'method-types'); } } },

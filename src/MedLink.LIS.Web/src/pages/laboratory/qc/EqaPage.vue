@@ -24,7 +24,7 @@
         <div class="medlink-card q-pa-sm q-mb-sm text-right"><q-btn unelevated dense color="primary" icon="add" :label="tr('Нова програма')" :disable="!canManage" data-guide-id="eqa-program-add" data-testid="programAdd" @click="openProgram" /></div>
         <div class="medlink-card">
           <q-table :data="programs" :columns="programColumns" row-key="id" dense flat :pagination="{ rowsPerPage: 25 }" :no-data-label="tr('Програм ще не зареєстровано')" data-testid="programTable">
-            <template v-slot:body-cell-analytes="props"><q-td :props="props">{{ props.row.analytes.map(a => a.testCode).join(', ') }}</q-td></template>
+            <template v-slot:body-cell-analytes="props"><q-td :props="props">{{ props.row.analytes.map(a => testTitle(a)).join(', ') }}</q-td></template>
           </q-table>
         </div>
       </q-tab-panel>
@@ -52,7 +52,7 @@
               <thead><tr><th class="text-left">{{ tr('Показник') }}</th><th>{{ tr('Наш результат') }}</th><th>{{ tr('Приписане') }}</th><th>{{ tr('Група: середнє') }}</th><th>{{ tr('Учасників') }}</th><th>z</th><th class="text-left" style="width: 190px">{{ tr('Позиція серед групи') }}</th><th>SDI</th><th>{{ tr('Відхилення, %') }}</th><th>TEa, %</th><th class="text-left">{{ tr('Оцінка') }}</th></tr></thead>
               <tbody>
                 <tr v-for="r in s.results" :key="r.id">
-                  <td class="text-left">{{ r.testCode }}</td>
+                  <td class="text-left">{{ testTitle(r) }}</td>
                   <td><q-input v-if="canEnter && round.status === 'OPEN'" :value="r.measuredValue" type="number" dense borderless style="width: 90px" @change="v => setResult(r, v)" /><span v-else>{{ r.measuredValue }}</span> <small v-if="r.valueSource === 'CONNECTOR'">{{ tr('(прилад)') }}</small></td>
                   <td>{{ r.assignedValue }}</td><td>{{ r.peerMean }}</td><td>{{ r.participants }}</td><td>{{ r.zScore }}</td>
                   <td class="text-left" data-testid="eqaZBar">
@@ -191,6 +191,7 @@
 
 <script>
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { formatDateTime } from '../../../utils/format';
 import { allows } from '../../../utils/resultRules';
 
@@ -199,7 +200,7 @@ const _tr = (text, params) => (params ? String(text).replace(/\{(\d+)\}/g, (m, i
 
 export default {
   name: 'EqaPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       tab: 'programs', analyzers: [], reminders: { overdue: [], dueSoon: [] },

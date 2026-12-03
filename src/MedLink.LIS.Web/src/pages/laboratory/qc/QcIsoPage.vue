@@ -48,7 +48,7 @@
             <rect x="40" y="10" width="360" height="260" fill="#fafafa" stroke="#ccc" />
             <polygon v-for="z in zones" :key="z.sigma" :points="z.points" :fill="z.color" opacity="0.35" />
             <text v-for="z in zones" :key="'t' + z.sigma" :x="z.lx" :y="z.ly" font-size="10" fill="#444">{{ z.sigma }}σ</text>
-            <circle v-for="p in sigma.filter(r => r.chartX != null)" :key="'c' + p.materialId" :cx="40 + Math.min(p.chartX, 0.5) / 0.5 * 360" :cy="270 - Math.min(p.chartY, 0.5) / 0.5 * 260" r="5" fill="#1565c0"><title>{{ p.testCode }}: σ = {{ p.sigma }}</title></circle>
+            <circle v-for="p in sigma.filter(r => r.chartX != null)" :key="'c' + p.materialId" :cx="40 + Math.min(p.chartX, 0.5) / 0.5 * 360" :cy="270 - Math.min(p.chartY, 0.5) / 0.5 * 260" r="5" fill="#1565c0"><title>{{ testTitle(p) }}: σ = {{ p.sigma }}</title></circle>
             <text x="220" y="292" font-size="10" text-anchor="middle">CV / TEa</text>
             <text x="12" y="140" font-size="10" transform="rotate(-90 12 140)" text-anchor="middle">|bias| / TEa</text>
           </svg>
@@ -194,6 +194,7 @@
 
 <script>
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { formatDateTime } from '../../../utils/format';
 import { allows } from '../../../utils/resultRules';
 
@@ -202,7 +203,7 @@ const _tr = (text, params) => (params ? String(text).replace(/\{(\d+)\}/g, (m, i
 
 export default {
   name: 'QcIsoPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       tab: 'sigma', analyzerId: null, testCode: '', analyzers: [],

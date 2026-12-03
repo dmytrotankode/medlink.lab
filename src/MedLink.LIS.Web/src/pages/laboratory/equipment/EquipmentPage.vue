@@ -194,7 +194,7 @@
             <template v-slot:body="props">
               <q-tr :props="props">
                 <q-td key="order" :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }">{{ props.row.orderNumber }}</router-link></q-td>
-                <q-td key="test" :props="props">{{ props.row.testCode }}</q-td>
+                <q-td key="test" :props="props">{{ testTitle(props.row) }}</q-td>
                 <q-td key="value" :props="props">{{ props.row.value }} {{ props.row.unit }}</q-td>
                 <q-td key="status" :props="props"><q-chip dense square :color="props.row.status === 'PENDING' ? 'orange-2' : 'green-2'">{{ props.row.statusLabel || props.row.status }}</q-chip></q-td>
                 <q-td key="act" :props="props">
@@ -244,6 +244,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { allows } from '../../../utils/resultRules';
 import { formatDateTime, formatDate } from '../../../utils/format';
 
@@ -256,7 +257,7 @@ const toLocalInput = d => (d ? String(d).substring(0, 16) : '');
 
 export default {
   name: 'EquipmentPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       items: [], card: null, cardOpen: false, tab: 'passport', passport: {}, events: [], returnCheck: null, saving: false,

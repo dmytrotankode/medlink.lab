@@ -39,7 +39,7 @@
           <q-banner dense rounded class="bg-blue-1">
             <q-badge :color="layerColor(result.winningLayer.layerType)" :label="layerLabel(result.winningLayer.layerType)" class="q-mr-sm" />
             <b>{{ result.winningLayer.normName || result.winningLayer.id }}</b> {{ $tr('· пріоритет {0}', [result.winningLayer.priorityOrder]) }}
-            <span v-if="result.winningLayer.methodCode"> · {{ result.winningLayer.methodCode }}</span>
+            <span v-if="result.winningLayer.methodCode"> · {{ result.winningLayer.methodName || result.winningLayer.methodCode }}</span>
             <div class="text-caption text-grey-8">{{ describeLayer(result.winningLayer) }}</div>
           </q-banner>
         </div>

@@ -147,7 +147,7 @@ export default {
       try {
         this.me = await partnerApi.me();
         await Promise.all([this.loadOrders(), this.loadCritical()]);
-        if (this.me.canCreateOrders) { const c = await partnerApi.catalog(); this.catalog = [...c.profiles, ...c.tests].map(x => ({ label: `${x.name} (${x.code})`, value: x.code })); this.catalogOptions = this.catalog; }
+        if (this.me.canCreateOrders) { const c = await partnerApi.catalog(); this.catalog = [...c.profiles, ...c.tests].map(x => ({ label: (x.name || x.code), value: x.code })); this.catalogOptions = this.catalog; }
         if (this.me.canSeeInvoices) this.invoices = await partnerApi.invoices();
       } catch (e) { this.fail(e); if (!this.me) rememberPartnerKey(null); } finally { this.busy = false; }
     },
@@ -162,7 +162,7 @@ export default {
     async loadLabels () { try { this.labels = await partnerApi.labels(this.order.id); } catch (e) { this.fail(e); } },
     printLabels () { window.print(); },
     async openInvoice (i) { try { await partnerApi.openInvoice(i.id, i.number); } catch (e) { this.fail(e); } },
-    filterCatalog (val, update) { update(() => { const v = (val || '').toLowerCase(); this.catalogOptions = this.catalog.filter(c => c.label.toLowerCase().includes(v)); }); },
+    filterCatalog (val, update) { update(() => { const v = (val || '').toLowerCase(); this.catalogOptions = this.catalog.filter(c => `${c.label} ${c.value}`.toLowerCase().includes(v)); }); },
     async createOrder () {
       this.busy = true; this.error = null;
       try {

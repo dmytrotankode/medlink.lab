@@ -62,7 +62,7 @@ public sealed class OrderMatrixService
         {
             id = t.Id, code = t.Code, name = t.Name, shortName = t.ShortName, synonyms = synonyms.TryGetValue(t.Code, out var syn) ? syn : Array.Empty<string>(), isProfile = false, category = t.Category, labSectionId = t.LabSectionId, labSectionName = t.LabSection?.Name,
             biomaterial = t.BiomaterialType?.Name, tubeColor = t.TubeType?.ColorCode, tubeName = t.TubeType?.Name, price = t.Price, tatHours = (int?)null, unit = t.Unit, resultType = t.ResultType,
-            memberTestCodes = Array.Empty<string>(), isActive = t.IsActive
+            memberTestCodes = Array.Empty<string>(), memberTestNames = Array.Empty<string>(), isActive = t.IsActive
         };
         object ProfileCol(LabTestProfile p)
         {
@@ -74,7 +74,10 @@ public sealed class OrderMatrixService
                 biomaterial = p.DefaultBiomaterialTypeId.HasValue && bm.TryGetValue(p.DefaultBiomaterialTypeId.Value, out var b) ? b : null,
                 tubeColor = p.DefaultTubeTypeId.HasValue && tubes.TryGetValue(p.DefaultTubeTypeId.Value, out var tb) ? tb.ColorCode : null, tubeName = p.DefaultTubeTypeId.HasValue && tubes.TryGetValue(p.DefaultTubeTypeId.Value, out var tn) ? tn.Name : null,
                 price = p.Price, tatHours = (int?)p.TurnaroundHours, unit = (string?)null, resultType = "PROFILE",
-                memberTestCodes = p.Items.OrderBy(i => i.DisplayOrder).Select(i => i.Test?.Code ?? "").Where(c => c != "").ToArray(), isActive = p.IsActive,
+                memberTestCodes = p.Items.OrderBy(i => i.DisplayOrder).Select(i => i.Test?.Code ?? "").Where(c => c != "").ToArray(),
+                // назви складових профілю в тому ж порядку — для екрана (правило B1: без кодів)
+                memberTestNames = p.Items.OrderBy(i => i.DisplayOrder).Where(i => !string.IsNullOrEmpty(i.Test?.Code)).Select(i => string.IsNullOrWhiteSpace(i.Test!.Name) ? i.Test.Code : i.Test.Name).ToArray(),
+                isActive = p.IsActive,
                 organizationServiceId = (string?)null, ehealthServiceCode = p.EhealthService?.Code, fastingRequired = p.FastingRequired
             };
         }
