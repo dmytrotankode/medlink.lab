@@ -169,7 +169,7 @@
 | Метод | Шлях | Опис |
 |---|---|---|
 | GET | `/worklist?status=&analyzerId=&flag=&cito=&search=&orderId=&testCode=&labSectionId=&page=` | рядки: `{orderTestId, resultId?, orderNumber, barcode, patientName, patientAgeGender, testCode, testName, value, unit, normLow, normHigh, referenceDisplay, flag, deltaPercent, deltaAlert, status, analyzerName, isCito, isAutoVerified, isLockedOut, enteredAt, verifiedAt}`. Фільтри: `orderId` — лише тести одного замовлення (показує й ще не прийняті в лабораторії, див. розд. 9, «Візуальний прохід №4»); `testCode` — лише показник із цим кодом; `labSectionId` — лише тести підрозділу лабораторії (саме `labSectionId`, не `sectionId`). Робочий стіл передає `orderId`/`testCode` з адреси `/laboratory/workstation?orderId=&orderNumber=&testCode=` (ТЗ FR-WS-017, ред. 20.11.2026; `orderNumber` — лише підпис чипа, на сервер не передається) |
-| GET | `/worklist/summary` | лічильники: pending, needsReview, panic, cito, autoVerifiedToday |
+| GET | `/worklist/summary` | лічильники: pending, needsReview, panic, cito, autoVerifiedToday; `panic` — критичні результати без зареєстрованого дзвінка за останні 72 год (`WorklistService.PanicWindowHours`; відхилені тести не враховуються), той самий набір, що повертає `/panic/pending` (єдине джерело для плитки, вкладки «Паніка без дзвінка» й бейджа меню) |
 | PUT | `/results/{orderTestId}` | `{numericValue? , stringValue?, comment?}` — ручне введення: резолв норми за каскадом, прапорець, delta-check, reflex, автоверифікація → повертає рядок worklist |
 | POST | `/results/{orderTestId}/verify` | `{comment?, override?:bool}` (LAB_DOCTOR) → `VERIFIED`; при CRIT_* коментар обов'язковий. Атомарно: паралельна друга верифікація/відхилення того ж тесту → 409 `ALREADY_VERIFIED` |
 | POST | `/results/verify-batch` | `{orderTestIds[]}` → `{verified, skipped:[{id, reason}]}` |
@@ -180,7 +180,7 @@
 | POST | `/worklist/autoverify` | `{orderTestIds[]?}` → `{verified, blocked:[{id, reason}]}` |
 | GET/POST | `/worklist/batches` | робочі листи (батчі) для аналізатора/ручної постановки; `GET /worklist/batches/{id}/print` |
 | GET | `/panic-calls`, POST `/panic-calls` | `{resultId, doctorName, phone, department?, readbackConfirmed, comments}` |
-| GET | `/panic/pending` | критичні результати без зареєстрованого дзвінка |
+| GET | `/panic/pending` | критичні результати без зареєстрованого дзвінка за останні 72 год (старіші не повертаються й не входять у `summary.panic`); нові першими за часом внесення |
 
 ### 2.8. Контроль якості `/qc`
 | Метод | Шлях | Опис |
@@ -1236,7 +1236,7 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 | `GET /dispatch/config` | персонал лабораторії | `{refreshSeconds, defaultSlaHours, citoSlaHours, panels: [{code, title, defaultTitle, isEnabled, displayOrder, warnMinutes, critMinutes, maxRows}]}` |
 | `PUT /dispatch/config` | `DispatchConfigure` | часткова зміна; 400 при виході за межі: інтервал 10…60 с, SLA 1…720 год, CITO-SLA 1…72 год, пороги 0…10080 хв і критично не менше за увагу, рядків 1…200, невідомий код панелі; аудит `DISPATCH_CONFIG` |
 
-Коди панелей: `STAGES`, `OVERDUE`, `CITO`, `ANALYZERS`, `SECTIONS`, `CRITICALS`, `QUEUE`. Кожна панель має `code`, `title`, `severity` (`ok`, `warn`, `crit`) і власні дані (`stages`, `items`). Строк виконання — час реєстрації плюс найменший `TurnaroundHours` профілів направлення (або типовий SLA); для CITO береться менше з профілю й CITO-SLA. Поріг «увага» панелі «Прострочені» — пільговий період після строку.
+Коди панелей: `STAGES`, `OVERDUE`, `CITO`, `ANALYZERS`, `SECTIONS`, `CRITICALS`, `QUEUE`. Кожна панель має `code`, `title`, `severity` (`ok`, `warn`, `crit`) і власні дані (`stages`, `items`). Строк виконання — час реєстрації плюс найменший `TurnaroundHours` профілів направлення (або типовий SLA); для CITO береться менше з профілю й CITO-SLA. Поріг «увага» панелі «Прострочені» — пільговий період після строку. Елемент панелі `CRITICALS` (`items[]`): `alertId, orderId, orderNumber, testCode, testName` (назва показника з довідника; екран показує її, код — лише в підказці), `flag, status, statusLabel, detectedAt, ageMinutes, doctorName, doctorNotifiedAt, escalatedAt, escalateAt, severity`.
 
 ## 13. Зовнішні інтеграції: міст eHealth, підпис КЕП через віджет, фіскалізація, пакет і десктоп (потік ext; хвиля 2, 24.11.2026)
 
@@ -1984,7 +1984,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 Шлюз черги ЄСОЗ (`Sandbox:Gateway:ConnectionString`) обробляє `ehe_outbox` за розд. 19: захоплення, `WAITING_JOB` з `job_id`, `DONE`/`FAILED` (`VALIDATION`, `CONFLICT`, `AUTH`, `CONFIG`, `JOB_FAILED`) і `DEAD` після вичерпання спроб. Розгортання: `tools/deploy/external-sandbox/` (systemd-одиниця, `install-external-sandbox.sh`, приклади env).
 
-## 19. HL7 FHIR R4 і екран «Інтеграції» (потік FX-fhir, 01.12.2026; міграція `0045_fhir_integrations`)
+## 21. HL7 FHIR R4 і екран «Інтеграції» (потік FX-fhir, 01.12.2026; міграція `0045_fhir_integrations`)
 
 ЛІС — самостійна система, що інтегрується з будь-якою МІС через REST та/або HL7 FHIR R4. Бібліотека — Firely SDK `Hl7.Fhir.R4` 6.8.0 (BSD-3, .NET 8). Код — `Controllers/Fhir`, `Services/Fhir`.
 
@@ -2057,7 +2057,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 **Таблиці** (міграція `0045_fhir_integrations`, RLS за організацією): `lab_fhir_client`, `lab_fhir_service_request`, `lab_fhir_subscription`, `lab_fhir_notification`, `lab_webhook_subscription`, `lab_webhook_delivery`. **Параметри** `Lab:Fhir`: `PublicBaseUrl`, `DefaultPageSize`, `MaxPageSize`, `TrustedHosts`, `AllowHttp`, `MaxAttempts`, `BackoffBaseSeconds`, `BackoffMaxSeconds`, `PollIntervalSeconds`, `WorkerEnabled`. Приклади запитів — `docs/fhir/fhir-r4.http`.
 
-## 19. Демо-організація ХОКЛ, масове надходження, районні лікарні, пульт показу (потік FX-hokl, 02.12.2026; без міграцій)
+## 22. Демо-організація ХОКЛ, масове надходження, районні лікарні, пульт показу (потік FX-hokl, 02.12.2026; без міграцій)
 
 **Демо-організація ХОКЛ.** Окремий сідер `HoklDemoSeeder`, вмикається `Lab:Hokl:Enabled=true` (параметри: `Lab:Hokl:TenantId` — типово `0c0f1a00-0000-4000-8000-0000000000c1`, `Lab:Hokl:Days` — 90, `Lab:Hokl:OrdersPerDay` — 450, `Lab:Hokl:Seed`). Створює тенант (`tn_tenant`, `org_organization`, `org_department`/`tn_division`), 24 відділення + підрозділи лабораторії, 18 вигаданих співробітників (зокрема патологоанатомічне відділення: реєстратор PATHOLOGY_REGISTRAR, два PATHOLOGIST, HISTOTECHNICIAN; економіст — FINANCIER, епідеміолог — QUALITY_MANAGER) (`cmn_person`, `org_employee`, `id_membership`, профілі прав), 11 аналізаторів, коннектор ургентної лабораторії з картою каналів ABL800, 7 районних лікарень як платників-клінік з прайсом `OKL-DISTRICT`, склад і партії реагентів з тендерними сумами, посів `CULTURE_AST`, панель «Травма», критичні значення; далі історію за N діб (вигадані пацієнти `ord_patient`, замовлення, проби з браком і порушенням температури, результати, автоверифікація, повідомлення про критичні, нарахування районам, посіви з ізолятами й антибіотикограмою). Патоморфологія (`HoklPathologySeeder`, маркер `hokl.pathology`): 5 справ на пацієнтах історії, проведених через `PathologyService` (від нового направлення до підписаного висновку); скельця операційної справи й біопсії мають знімки з `DemoAssets/wsi` і анотації патологоанатома. Персонал, доданий після першого засівання, дозасівається. Ідемпотентний: маркери `hokl.org`, `hokl.history`, `hokl.pathology` у `lab_seed_marker`.
 
@@ -2079,7 +2079,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 **Підготовка стенду до запису** (`POST /stand-console/prepare`, право `StandConsoleManage`; лише ХОКЛ; повторювана, історію не скидає): видаляє тимчасові картки масового надходження й усе, що на них посилається (рекурсивно за зовнішніми ключами PostgreSQL), закриває незавершені замовлення старші за 12 год (CITO — після строку 45 хв), створює 6–9 свіжих відкритих CITO й поточні замовлення, наповнює електронну чергу й журнал відділення за сьогодні. Відповідь: `{massCardsRemoved, ordersRemoved, closed, generatedOrders, openCito, openOrders, queueTicketsToday}`.
 
-## 19. Аналітика лабораторії: показники, антибіотикограма, епідмоніторинг, економіка тесту
+## 23. Аналітика лабораторії: показники, антибіотикограма, епідмоніторинг, економіка тесту
 
 | Метод | Шлях | Право | Призначення |
 |---|---|---|---|
@@ -2103,7 +2103,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 **Демо-історія** (`Lab:DemoExtended=true`, маркер `demo.analytics`): 90 діб замовлень відділень і районних лікарень, ВКЯ й калібрування, ~600 ізолятів з антибіотикограмами (кластери CRE у ВАІТ і MRSA у хірургії), норми витрат на 30 показників і списання з перевитратою 3–8 %.
 
-## 52. Чергування, дзвінок черговому лікарю, сповіщення в системі, пагінація списку кабінету (потік R3, 02.12.2026)
+## 24. Чергування, дзвінок черговому лікарю, сповіщення в системі, пагінація списку кабінету (потік R3, 02.12.2026)
 
 Модель «співробітник — відділення — чергування»: співробітник (`org_employee`) має відділення (`department_id`), телефон (`cmn_person.phone`) і ознаку лікаря (`lab_employee_settings.is_doctor`, ознака `isDoctor` у `/dictionaries/employees` та `/context/me`); чергування — таблиця `lab_duty_shift`. Поточний черговий відділення — зміна, що містить момент «зараз».
 
@@ -2127,7 +2127,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 **GET-запити клієнта:** при мережевій помилці, тайм-ауті або 502/503/504 повторюються до двох разів (паузи 0,7 і 1,8 с); тайм-аут показується як «Сервер відповідає повільно…», а не як недоступність API.
 
 **Таблиці (міграція `0050_r3_duty_calls`):** `lab_duty_shift` (department_id, employee_id, starts_at, ends_at, shift, note), `lab_call_attempt` (result_id, order_id, callee_employee_id, callee_name, phone, method, started_at, started_by_id, pbx_call_id, pbx_status, error); колонки `lab_employee_settings.is_doctor`, `lab_panic_call.call_started_at`, `lab_panic_call.call_method`. Обидві нові таблиці — з RLS за `tenant_id`.
-## 19. Наповнення демо-організації ХОКЛ для роликів: контроль якості, клініки-замовники, документи, чергування (потік R1, 02.12.2026; міграція `0050_r1_clinic_type_duty`)
+## 25. Наповнення демо-організації ХОКЛ для роликів: контроль якості, клініки-замовники, документи, чергування (потік R1, 02.12.2026; міграція `0050_r1_clinic_type_duty`)
 
 Сідери ідемпотентні, виконуються під час старту тенанта ХОКЛ (`Lab:Hokl:Enabled=true`) і дозаповнюють наявну базу стенду без видалення історії; маркери `hokl.clients`, `hokl.quality`, `hokl.documents`; чергування дозаповнюються при кожному старті (вікно: 7 діб назад, 14 вперед).
 
@@ -2135,7 +2135,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 - **Контроль якості.** Для приладів ОКЛ — два матеріали ВКЯ (рівні `LEVEL_1_LOW`, `LEVEL_2_NORMAL`), 6–8 показників на прилад, 60 точок за 30 діб на показник і рівень, довідник TEa (`lab_qc_tea`) по парі «прилад + показник», закладені порушення Вестгарда: `1_3s` (ALT, cobas c 303), `2_2s` (WBC, XN), `R_4s` (K, ABL800 ургентна), `4_1s` (TSH, cobas e 402), `10_x` (АЧТЧ, коагулометр), активне блокування `1_3s` (FT3, IMMULITE). Кожне блокування має запис невідповідності; розблоковані — причину, коригувальну дію, виконавця й протокол. Журнал калібрувань (`lab_calibration`: прийняті, відхилені, термін спливає, термін минув), події на картах (`lab_qc_event`), 3 програми ЗОЯ, 11 раундів (відкритий, подано, оцінений, закритий) із z-score, SDI і порівнянням з групою (`peerMean`, `peerSd`, `participants`) та CAPA на незадовільний результат.
 - **Реквізити й документи.** `tn_requisites`: вигадані ЄДРПОУ, ліцензія, адреса, телефон, нейтральний логотип (SVG у `logo_url` як data-URI; бланк PDF малює його в шапці). 8 шаблонів висновку, висновки за шаблонами на готових направленнях, акти передачі бланків клінікам-замовникам (`lab_report_handover_act`).
 - **Лікарі й чергування.** `lab_employee_settings.is_doctor` (також у `EmployeeView.isDoctor` і тілі збереження співробітника) і відділення співробітника (`departmentId`, телефон — `phone` картки особи). Графік — `lab_duty_shift` `{departmentId, employeeId, startsAt, endsAt (UTC), shift (DAY|NIGHT|FULL), note}`; API `GET /duty/current`, `GET /duty/shifts`, `POST /duty/shifts`, `DELETE /duty/shifts/{id}` реалізує потік R3 (моделі збігаються дослівно). Сідер створює 22 лікарі клінічних відділень (по два на 11 відділень), позначає лабораторних лікарів і будує денні (08:00–20:00) та нічні (20:00–08:00) зміни за часовою зоною лабораторії.
-## 14. Реєстраційні журнали лабораторії (потік R4, 02.12.2026; міграція `0060_r4_registration_journals`)
+## 26. Реєстраційні журнали лабораторії (потік R4, 02.12.2026; міграція `0060_r4_registration_journals`)
 
 Журнал — сутність `lab_reg_journal` (RLS `tenant_isolation`): `code` (унікальний у межах організації), `name`, `kind` (`REFERRALS` — реєстрація направлень і проб; `SECTION_RESULTS` — журнал підрозділу з результатами; `QC` — журнал контролю якості), `labSectionId` (порожньо — усі підрозділи), `numberMask` (`{yyyy} {yy} {MM} {dd} {seq} {seqN}`; має містити `{seq…}`), `resetPeriod` (`YEAR` — щороку з 1, `NEVER` — наскрізна), `formBasis`, `isActive`. Окрема послідовність у `tn_sequence` (ключ `reg_journal:{id}`, ключ періоду `yyyy` або `ALL`): атомарний `INSERT … ON CONFLICT DO UPDATE … RETURNING`, номер видається в тій самій транзакції, що й збереження джерела (замовлення, верифікації, результату ВКЯ), тому без дублів при паралельній роботі й без пропусків при відкаті.
 
@@ -2154,7 +2154,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 | GET | `/orders/{id}/registrations` | — | `[{id, journalId, journalName, regNumber, registeredAt}]` — реєстраційні номери замовлення |
 
 
-## 7. Продуктивність на обсязі ХОКЛ (потік F1, 03.12.2026; міграція `0052_f1_perf_indexes`)
+## 27. Продуктивність на обсязі ХОКЛ (потік F1, 03.12.2026; міграція `0052_f1_perf_indexes`)
 
 - `GET /analytics/tat`: поле `slaViolationOrders` містить не більше 200 замовлень із найбільшим перевищенням SLA (за спаданням `overMin`); `slaViolations` — повна кількість порушень; `orders` — кількість замовлень періоду (екран показує саме її).
 - `GET /analytics/volume`: для `groupBy=day|profile|analyzer|test|department` групування виконується в SQL; рядки `day` повертаються за календарем (за зростанням `key`), інші групи — за спаданням `tests`; кількість тестів групи — поле `tests`.
@@ -2162,4 +2162,10 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 - `GET /orders/{id}`, `/orders/{id}/transitions`, `/portal/{patientId}/orders`, `/portal/{patientId}/orders/{id}`: формат відповіді без змін; граф замовлення читається окремими простими запитами за списком замовлень (шапка, нарахування, позиції, пробірки, тести з довідниками й результатами), `transitions` — лише статуси пробірок і тестів.
 
 
-**G1 (03.12.2026).** `GET /analytics/kpi` кешується на `Lab:Kpi:CacheSeconds` (типово 60 с, 0 — без кешу) за організацією, періодом і фільтрами. SPA-маршрут `/laboratory/security` перенаправляє на `/laboratory/result-access`.
+## 28. Доведення стенду до запису відео (потік G1, 03.12.2026; міграцій немає)
+
+- `GET /analytics/kpi` кешується на `Lab:Kpi:CacheSeconds` (типово 60 с, 0 — без кешу) за організацією, періодом і фільтрами; формат відповіді не змінено.
+- `GET /ehealth/session` додатково повертає `demoStand` (`Lab:Hokl:Enabled` або `Lab:StandConsole:Enabled`); у шапці чип входу в ЄСОЗ показується лише коли `simulated = false` і `demoStand = false`.
+- `GET /gateway/status`: прилад онлайн, лише якщо він активний, не ручний і має призначений коннектор з актуальним heartbeat (розд. 2.9).
+- SPA-маршрут `/laboratory/security` перенаправляє на `/laboratory/result-access`.
+- Автоматично змінюються лише демо-дані ХОКЛ (маркер `hokl.g1.tat`, масштабування часу виконання виданих замовлень); добові агрегати `lab_kpi_daily` сирого вікна перебудовуються (розд. 23).

@@ -141,6 +141,40 @@ ssh -i $K $H 'set -e; TS=$(cat /root/lab-v2-backup/LAST); B=/root/lab-v2-backup/
 
 Після `pg_restore` перевірити, що ролі `lab_app`/`lab_migrator` мають права на таблиці (при `--no-owner` власник стає `postgres`): `GRANT ... ON ALL TABLES IN SCHEMA public` за потреби, як у `medlink-lab-v2-install.sh`. Перевірити `/health` як у розділі 7.
 
+## 9. Підсумок двох передеплоїв 03.12.2026 (R1–R4 і F1–F3)
+
+Що з'ясувалось на практиці; джерело — журнал викладок `docs/analysis/STATE_2026-12-02/progress/DEPLOY.md`.
+
+**База й міграції.**
+- На стенді БД називається `lis_v3` (контейнер `medlink-lab-v2-pg`), а не `lis`; перед викладкою перевірити назву (`\l`) і підставити її в `pg_dump`/`pg_restore` розділів 3 і 8.
+- Нові міграції: `0050_kpi_daily`, `0050_r3_duty_calls`, `0051_r1_clinic_type`, `0060_r4_registration_journals` (перша викладка) і `0052_f1_perf_indexes` (друга). Скрипт `v2-migrations.sql` будувати з зібраної (не `--no-build` зі старої збірки) версії: перший прогін `dotnet ef … --no-build` дав застарілий скрипт без 0052 — звіряти SHA-256 скрипта на ПК і на сервері та наявність `0052` у файлі.
+- `0052` переписує `USING`/`WITH CHECK` політик RLS (`ALTER POLICY`, ідемпотентно); після накату перевірити ізоляцію: під `lab_app` без `app.tenant_id` — помилка, чужий тенант — 0 рядків.
+- Права на нові таблиці для `lab_app` перевіряти після кожної міграції.
+
+**Старт.** Сідери (`hokl.*`, у т. ч. `hokl.regjournals`, `hokl.f3.*`, історія KPI на 170 тис. рядків) виконуються до початку прослуховування: перший старт після міграцій — 3–7 хв до `/health` 200. Чекати до 10 хв, не перезапускати службу.
+
+**Програми для приладів.** Каталог `Lab__InstallerDir` задається drop-in `/etc/systemd/system/medlink-lab-v2.service.d/installers.conf` (`/srv/medlink-lab-v2/installers`: `catalog.json` і файли пакетів; `sizeBytes` і SHA-256 звіряти з каталогом). Скрипт `tools/deploy/upload-connector-installers.sh` тепер бере файли за записами `catalog.json` і зупиняється, якщо файла немає або `scp` не вдався (раніше `|| true` мовчки пропускав `.tar.gz`, коли не було `.deb`, і викладався лише `.exe`).
+
+**АТС (дзвінок черговому).** Емулятор `/pbx` входить у `tools/MedLink.ExternalSandbox`: після оновлення перезібрати й розгорнути sandbox (`/opt/medlink-external-sandbox`), у `/etc/medlink/external-sandbox.env` додати `Sandbox__Pbx__ApiKey` і `Sandbox__Pbx__RingSeconds`, в `app.env` ЛІС — `Lab__Integrations__Pbx__BaseUrl=http://127.0.0.1:5195/pbx/api/v1`, `Lab__Integrations__Pbx__ApiKey` (той самий ключ), `Lab__Integrations__Pbx__Extension=100`. Без цього `POST /calls/dial` з `method=PBX` повертає `TEL` і пояснення в `error`.
+
+**Пам'ять служби.** Із сідерами ХОКЛ процес використовує ≈830–880 МБ при ліміті 1 ГБ у unit-файлі. Додати drop-in `/etc/systemd/system/medlink-lab-v2.service.d/memory.conf`:
+
+```ini
+[Service]
+MemoryHigh=900M
+MemoryMax=1536M
+Environment=DOTNET_gcConcurrent=0
+Environment=DOTNET_GCConserveMemory=5
+```
+
+`MemoryMax` у drop-in перекриває `MemoryMax=1G` з unit-файлу; перевірити `systemctl show medlink-lab-v2 -p MemoryHigh -p MemoryMax`.
+
+**Підготовка до запису відео: `prepare`, а не `reset`.** Перед записом викликати `POST /stand-console/prepare` (`node tools/demo/hokl-prepare-stand.mjs prepare`, ≈2 с): видаляє тимчасові картки масового надходження, закриває застарілі замовлення, створює свіжі CITO й поточні замовлення, наповнює чергу й журнал за сьогодні. `reset` (повна перебудова історії ХОКЛ) довгий і для підготовки не потрібен; використовувати лише для повернення стенда у вихідний стан.
+
+**Перевірка після викладки.** `/health`; `GET /connector-installers` (2 записи); `GET /duty/current`; `GET /registration-journals`; `GET /analytics/kpi/trends`; час відповіді `GET /orders/{id}` до 0,8 с, `portal/{id}/orders?envelope=1&limit=20` до 1,5 с, `analytics/kpi` ≈2 с (з кешем G1 — менше); лічильник «Критичні» в шапці не більший за 10.
+
+**Відомі відкриті пункти.** Роль «Завідувач лабораторії» не бачить «Аналізатори та коннектори» (матриця прав); дзвінок через АТС з інтерфейсу на стенді не запускався (перевірено лише ендпоїнт sandbox).
+
 ## Схема без журналу
 
 Коли БД стенда містить таблиці, а `__EFMigrationsHistory` немає (стан на 2026-11-28), варіанти (рішення за власником стенда):
