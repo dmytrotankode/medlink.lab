@@ -87,7 +87,6 @@ public sealed class HoklLiveRepair
             recent = await _db.Orders.AsNoTracking().CountAsync(o => o.PathologyKind == null && o.LabDepartment == null && o.OrderDatetime >= now.AddHours(-3));
             openCito = await OpenFreshCitoAsync(now);
         }
-        calls += await CapUncalledCriticalAsync(DateTime.UtcNow);
         _log.LogInformation("ХОКЛ F3: живий зріз — закрито {Closed}, додано {Gen} направлень, відкритих CITO {Cito}", closed, generated, openCito);
         return new HoklLiveReport(closed, retimed, calls, generated, await OpenCitoAsync(now), await OpenOrdersAsync());
     }
