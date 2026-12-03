@@ -98,6 +98,15 @@ public sealed partial class EhealthSignService
         return new SignerInfo { Drfo = drfo, Name = e?.Caption ?? _current.FullName, CertSerial = "DEMO-" + drfo[^4..] + "-KEP", ValidTo = DateTime.UtcNow.Date.AddYears(1) };
     }
 
+    /// <summary>Демо-стенд (ХОКЛ або пульт показу): ЄСОЗ і МІС ведуть емулятори, справжніх ключів КЕП на стенді немає.</summary>
+    private bool DemoStand => _config.GetValue<bool>("Lab:Hokl:Enabled") || _config.GetValue<bool>("Lab:StandConsole:Enabled");
+
+    /// <summary>
+    /// Демонстраційний сертифікат КЕП (підписувач = поточний співробітник): у режимах імітації і на демо-стенді, де ЄСОЗ веде емулятор
+    /// у режимі черги чи проксі. На робочому сервері (не імітація, не стенд) його немає — підпис лише особистим ключем у браузері.
+    /// </summary>
+    public bool DemoCertificateAvailable => _options.Simulated || DemoStand;
+
     public async Task<object> StatusAsync()
     {
         var (state, detail) = await SessionStateAsync();
@@ -107,7 +116,7 @@ public sealed partial class EhealthSignService
         {
             mode = _options.ModeName, simulated = sim,
             // Демо-стенд (ХОКЛ або консоль стенду): сесію ЄСОЗ веде емулятор, чип входу в шапці не потрібен.
-            demoStand = _config.GetValue<bool>("Lab:Hokl:Enabled") || _config.GetValue<bool>("Lab:StandConsole:Enabled"),
+            demoStand = DemoStand,
             deprecatedDirectMode = _options.IsLive,
             level = active ? "L2" : "L0", state, detail,
             label = state switch
@@ -119,7 +128,7 @@ public sealed partial class EhealthSignService
                 _ => "ЄСОЗ: не підключено"
             },
             loginAvailable = _options.LoginConfigured,
-            testCertificate = sim ? await TestCertificateAsync() : null,
+            testCertificate = DemoCertificateAvailable ? await TestCertificateAsync() : null,
             operations = _options.IsReal ? _options.Operations : null,
             hasAccessToken = active
         };

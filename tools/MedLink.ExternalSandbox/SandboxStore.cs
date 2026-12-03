@@ -173,8 +173,12 @@ public sealed class MisSentRec
     public string Template { get; set; } = "";
     public DateTime At { get; set; }
     public int? Status { get; set; }
+    public string? OrderId { get; set; }
     public string? OrderNumber { get; set; }
+    public string? PatientId { get; set; }
     public string? Error { get; set; }
+    /// <summary>Причина невдачі: CONFIG (пісочницю не налаштовано), LIS_REJECTED (ЛІС відповіла помилкою), LIS_UNAVAILABLE (ЛІС не відповідає).</summary>
+    public string? Failure { get; set; }
 }
 
 public sealed class PolicyRec

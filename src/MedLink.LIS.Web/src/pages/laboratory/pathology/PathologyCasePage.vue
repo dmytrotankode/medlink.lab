@@ -536,6 +536,7 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+    <batch-signing-key-dialog :visible-dialog="!!keyRequest" @keyReady="onKeyReady" @closeDialog="onKeyClosed" />
   </div>
 </template>
 
@@ -544,6 +545,9 @@ import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { getOperationAccessLevel } from '../../../services/securityService';
 import PathologyExtPanel from './PathologyExtPanel.vue';
+import BatchSigningKeyDialog from '../../../components/signing/BatchSigningKeyDialog.vue';
+import { signerOf } from '../../../services/signing/batch-sign-data';
+import { signGlobalWidget } from '../../../services/signing/global-sign-widget';
 
 const LAB_STAGES = ['DECALC', 'PROC', 'EMB', 'SECT', 'STAIN'];
 const STAGE_LABELS = { RCV: _tr('Прийнято'), GROSS: _tr('Вирізка'), DECALC: _tr('Декальцинація'), COVER: _tr('Покриття скла'), PROC: _tr('Проводка'), EMB: _tr('Заливка'), SECT: _tr('Мікротомія'), STAIN: _tr('Фарбування'), MICRO: _tr('Мікроскопія й опис'), SIGNED: _tr('Підписано') };
@@ -563,7 +567,7 @@ const placeholdersOf = text => Array.from(new Set(trim(text).match(PLACEHOLDER_R
 
 export default {
   name: 'PathologyCasePage',
-  components: { PathologyExtPanel },
+  components: { PathologyExtPanel, BatchSigningKeyDialog },
   mixins: [apiMixin],
   props: { id: { type: String, required: true } },
   data () {
@@ -571,7 +575,7 @@ export default {
       c: null, tab: this.$route.query.tab || 'ref', dict: { templates: [], topo: [], morph: [], stains: [], icd10: [], prices: {} }, form: null, highlight: true,
       gross: { macro: '', templateName: null, objects: [] }, prep: { objects: [], note: '' }, screenNote: '', scan: '', rep: this.emptyReport(), microTemplate: null, composing: false,
       disposeOpen: false, dispose: { slide: null, reason: '', recreate: false }, repeatOpen: false, repeat: { reason: '', method: 'PAP' }, dispatchOpen: false, dispatch: { address: '' },
-      topoQuery: '', morphQuery: '', icd10Query: '', repSnapshot: '', prelimOpen: false, prelimText: '',
+      topoQuery: '', morphQuery: '', icd10Query: '', repSnapshot: '', prelimOpen: false, prelimText: '', keyRequest: null,
       addendumOpen: false, addendum: { type: null, text: '', reason: '', consultantName: '', icdoMorph: null, changesDiagnosis: false },
       citoOpen: false, cito: { text: '', notifiedPerson: '', method: 'PHONE', readBack: false, repeat: false },
       citoMethods: [{ label: _tr('Телефон'), value: 'PHONE' }, { label: _tr('Інтерком'), value: 'INTERCOM' }, { label: _tr('Особисто'), value: 'IN_PERSON' }],
@@ -808,15 +812,30 @@ export default {
       const c = await this.callApi(() => this.$api.pathPreliminary(this.c.id, this.prelimText.trim()), { success: _tr('Попередній висновок надіслано в МІС') });
       if (c) { this.prelimOpen = false; this.prelimText = ''; this.apply(c); }
     },
+    // Підписувач: на демо-стенді й у режимах імітації — демонстраційний сертифікат сервера; інакше — особистий ключ КЕП
+    // у браузері (файл, апаратний ключ або віджет ІІТ), як для звітів ЄСОЗ. null — користувач закрив вибір ключа.
     async signer () {
-      const s = await this.$api.ehealthSession();
-      return s && s.testCertificate;
+      let s = null;
+      try { s = await this.$api.ehealthSession(); } catch (e) { s = null; }
+      if (s && s.testCertificate) return s.testCertificate;
+      return new Promise(resolve => { this.keyRequest = { resolve }; });
+    },
+    onKeyReady ({ certificate }) {
+      const req = this.keyRequest;
+      this.keyRequest = null;
+      signGlobalWidget.disappearingSignWidgetFrame(true);
+      if (req) req.resolve(signerOf(certificate));
+    },
+    onKeyClosed () {
+      const req = this.keyRequest;
+      this.keyRequest = null;
+      if (req) req.resolve(null);
     },
     async sign () {
       if (!this.canSign) return;
       if (!(await this.saveReport(true))) return;
       const cert = await this.signer();
-      if (!cert) { this.$q.notify({ type: 'negative', message: _tr('Сертифікат КЕП недоступний — підписати неможливо') }); return; }
+      if (!cert) return;
       const pending = this.ihcPending;
       const message = _tr('Підписати висновок справи {0} сертифікатом {1} ({2})?', [this.c.caseNo, cert.name, cert.certSerial])
         + (pending.length ? (' ' + _tr('Результатів ІГХ немає для: {0} — їх буде оформлено доповненням.', [pending.join(', ')])) : '');
@@ -828,7 +847,7 @@ export default {
     openAddendum () { this.addendum = { type: null, text: '', reason: '', consultantName: '', icdoMorph: null, changesDiagnosis: false }; this.addendumOpen = true; },
     async doAddendum () {
       const cert = await this.signer();
-      if (!cert) { this.$q.notify({ type: 'negative', message: _tr('Сертифікат КЕП недоступний — підписати неможливо') }); return; }
+      if (!cert) return;
       const body = { ...this.addendum, icdoMorph: this.addendum.icdoMorph || null, ihc: this.addendum.type === 'IHC' ? this.reportBody().ihc.filter(i => i.resultText) : null, signer: cert };
       const c = await this.callApi(() => this.$api.pathAddendum(this.c.id, body), { success: _tr('Доповнення підписано й передано в МІС') });
       if (c) { this.addendumOpen = false; this.apply(c); }
