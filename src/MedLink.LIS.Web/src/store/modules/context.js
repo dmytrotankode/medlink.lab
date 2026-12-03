@@ -22,7 +22,8 @@ const state = {
   user: null,
   rights: null,
   authenticated: readAuthenticated(),
-  userName: _tr('Не авторизовано'),
+  // до завантаження користувача ім'я порожнє: під час старту SPA (П9) у шапці не блимає «Не авторизовано»
+  userName: '',
   employeeId: null,
   employees: [],
   employee: null,
@@ -134,7 +135,7 @@ const actions = {
     } else if (data && data.employeeCaption) {
       commit('SET_USER_NAME', data.employeeCaption);
     } else {
-      commit('SET_USER_NAME', _tr('Не авторизовано'));
+      commit('SET_USER_NAME', '');
     }
   },
 

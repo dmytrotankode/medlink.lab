@@ -71,7 +71,7 @@ export default {
         message: title, caption: msg.text,
         classes: 'staff-alert-toast', attrs: { 'data-testid': 'staffAlertToast' },
         actions: [
-          { label: _tr('Відкрити замовлення'), color: 'white', 'data-testid': 'staffAlertOpen', handler: open },
+          { label: _tr('Відкрити замовлення'), color: 'white', attrs: { 'data-testid': 'staffAlertOpen' }, handler: open },
           { icon: 'close', color: 'white', round: true, dense: true }
         ]
       });

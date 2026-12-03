@@ -22,7 +22,13 @@ public sealed class ContextController : LisControllerBase
     private readonly IRolePolicy _policy;
     private readonly OrgDictionaryService _org;
     private readonly IConfiguration _cfg;
-    public ContextController(LisDbContext db, ICurrentEmployee current, IRolePolicy policy, OrgDictionaryService org, IConfiguration cfg) { _db = db; _current = current; _policy = policy; _org = org; _cfg = cfg; }
+    private readonly TimeProvider _time;
+    public ContextController(LisDbContext db, ICurrentEmployee current, IRolePolicy policy, OrgDictionaryService org, IConfiguration cfg, TimeProvider time) { _db = db; _current = current; _policy = policy; _org = org; _cfg = cfg; _time = time; }
+
+    /// <summary>Типові відділення й лікар нового направлення для поточного співробітника (лікар — сам; реєстратор — відділення і черговий лікар).</summary>
+    [HttpGet("context/referral-defaults")]
+    public async Task<IActionResult> ReferralDefaultsForMe() =>
+        Ok(await ReferralDefaults.ForAsync(_db, _current.EmployeeId, _time.GetUtcNow().UtcDateTime));
 
     /// <summary>Поточний співробітник (з обраного профілю) та лабораторія.</summary>
     [HttpGet("context/me")]

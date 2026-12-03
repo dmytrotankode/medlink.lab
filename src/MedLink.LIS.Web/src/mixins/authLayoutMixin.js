@@ -8,8 +8,19 @@ export default {
   data () {
     return {
       oidcManager: new Oidc(),
-      authProcessIsOn: true
+      authProcessIsOn: true,
+      // напис «Триває процес авторизації» — лише якщо вхід триває довше 1,5 с; звичайне перезавантаження сторінки показує тільки індикатор (П9)
+      authSlow: false,
+      authSlowTimer: null
     };
+  },
+
+  created () {
+    this.authSlowTimer = setTimeout(() => { this.authSlow = true; }, 1500);
+  },
+
+  beforeDestroy () {
+    clearTimeout(this.authSlowTimer);
   },
 
   computed: {
