@@ -1583,6 +1583,8 @@ MedLink.LabConnector (Worker Service, .NET 8)
 | `patients.json` | 5 демонстраційних пацієнтів (у т.ч. вагітна, новонароджений, 70+ р.) | тест-кейси розд. 5.4 |
 | `settings.json`, `numerators.json` | Реквізити демо-лабораторії, маска `{yyMM}-{000000}`, лічильник `tube_barcode_ean8` | — |
 
+Повторний сід ідемпотентний і для записів, які демо-дані перейменували: виконавця, чий код змінено (ХОКЛ: SYNEVO → DIALAB, той самий ідентифікатор), сідер не вставляє вдруге (03.12.2026; тест `SeedPerformerRenameTests`).
+
 ### 7.6. Перенесення у PostgreSQL / evomis (кроки)
 
 1. PostgreSQL вже є основним провайдером (`UseNpgsql`, legacy-режим дат Npgsql: `timestamp without time zone`, значення UTC); пошук `ILIKE`, українське сортування `uk-x-icu` — `Data/PgQueryInterceptor.cs`.
