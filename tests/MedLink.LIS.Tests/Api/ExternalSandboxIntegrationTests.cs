@@ -554,6 +554,25 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
     }
 
     [Fact]
+    public async Task Stand_console_mis_referral_without_template_sends_the_cito_panel_with_codes_of_the_tenant_catalog()
+    {
+        // S2: без номера шаблону пульт сам складає CITO-направлення (гази крові, електроліти, ЗАК) з кодів співставлень організації,
+        // а не з кодів шаблонів пісочниці (DEMO-LAB-*), яких в організації може не бути
+        var r = await Json(await Lis.As(DemoDataSeeder.Admin).PostAsJsonAsync($"{Base}/stand-console/events/mis-referral", new { }));
+        Assert.Equal("sandbox", S(r["source"]));
+        var number = S(r["referralNumber"]);
+        var sent = _x.Sandbox.Services.GetRequiredService<SandboxStore>().State.MisSent.Last(m => m.Number == number);
+        Assert.Null(sent.Error);
+        var referral = await Json(await Lis.As(DemoDataSeeder.Admin).GetAsync($"{Base}/mis/referrals/{Uri.EscapeDataString(number)}"));
+        Assert.Equal(S(r["orderId"]), S(referral["orderId"]));
+        var orderId = S(r["orderId"]);
+        var codes = await Lis.InTenantAsync(db => db.OrderItems.AsNoTracking().Where(i => i.OrderId == orderId).Select(i => i.InterventionCode).ToListAsync());
+        Assert.NotEmpty(codes);
+        Assert.DoesNotContain(codes, c => c.StartsWith("DEMO-"));
+        Assert.True(await Lis.InTenantAsync(db => db.Orders.AsNoTracking().Where(o => o.Id == orderId).Select(o => o.IsUrgentCito).SingleAsync()));
+    }
+
+    [Fact]
     public async Task Stand_console_mis_referral_rejected_by_the_lis_returns_409_with_the_reason_instead_of_a_bare_gateway_error()
     {
         var template = SandboxTemplate("Невідома послуга (тест пульта)", "NO-SUCH-IV-" + Guid.NewGuid().ToString("N")[..6]);

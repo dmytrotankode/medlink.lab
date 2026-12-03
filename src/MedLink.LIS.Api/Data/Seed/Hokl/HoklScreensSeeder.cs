@@ -104,6 +104,7 @@ public sealed partial class HoklScreensSeeder
         await StepAsync("sendout", "Зовнішні лабораторії (реєстри)", SeedSendOutsAsync);
         await StepAsync("mis", "Вхідні направлення МІС", SeedMisReferralsAsync);
         await PrepareStandAsync();
+        await PrepareStand2Async(backupCheck: false);
     }
 
     /// <summary>Блоки, що залежать від поточної дати: електронна черга й журнал відділення за сьогодні. Маркер — на добу.</summary>

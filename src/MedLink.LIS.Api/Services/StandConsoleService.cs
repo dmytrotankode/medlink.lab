@@ -16,6 +16,7 @@ using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Core.Contracts;
 using Microsoft.EntityFrameworkCore;
+using RecordStates = MedLink.LIS.Api.Data.Entities.RecordStates;
 
 namespace MedLink.LIS.Api.Services;
 
@@ -43,6 +44,7 @@ public sealed class StandConsoleService
     private readonly IConfiguration _cfg;
     private readonly HoklDemoSeeder _hokl;
     private readonly MisReferralService _mis;
+    private readonly MisCatalogService _catalog;
     private readonly OrderService _orders;
     private readonly SampleService _samples;
     private readonly ConnectorService _connector;
@@ -52,10 +54,10 @@ public sealed class StandConsoleService
     private readonly IHttpContextAccessor _httpContext;
     private readonly Random _r = new();
 
-    public StandConsoleService(LisDbContext db, IConfiguration cfg, HoklDemoSeeder hokl, MisReferralService mis, OrderService orders, SampleService samples,
+    public StandConsoleService(LisDbContext db, IConfiguration cfg, HoklDemoSeeder hokl, MisReferralService mis, MisCatalogService catalog, OrderService orders, SampleService samples,
         ConnectorService connector, MassCasualtyService mass, IHttpClientFactory http, IAuditService audit, IHttpContextAccessor httpContext)
     {
-        _db = db; _cfg = cfg; _hokl = hokl; _mis = mis; _orders = orders; _samples = samples; _connector = connector; _mass = mass; _http = http; _audit = audit; _httpContext = httpContext;
+        _db = db; _cfg = cfg; _hokl = hokl; _mis = mis; _catalog = catalog; _orders = orders; _samples = samples; _connector = connector; _mass = mass; _http = http; _audit = audit; _httpContext = httpContext;
     }
 
     public static bool Enabled(IConfiguration cfg) => cfg.GetValue<bool>("Lab:StandConsole:Enabled");
@@ -97,12 +99,15 @@ public sealed class StandConsoleService
     private async Task<string?> EmergencyDivisionAsync() =>
         await _db.Divisions.AsNoTracking().Where(d => d.Code == MassCasualtyService.EmergencyDivisionCode).Select(d => d.Id).FirstOrDefaultAsync();
 
-    /// <summary>Надійшло направлення з МІС.</summary>
+    /// <summary>
+    /// Надійшло направлення з МІС. Без номера шаблону — сценарне CITO-направлення (гази крові, електроліти, ЗАК) з кодами інтервенцій
+    /// каталогу поточної організації; з номером шаблону — шаблон пісочниці МІС як є (кнопки пісочниці, перевірка відмов).
+    /// </summary>
     public async Task<object> MisReferralAsync(StandEventRequest req)
     {
         var patient = await RandomPatientAsync();
         var number = $"НП-{DateTime.UtcNow:yyMMdd}-{_r.Next(1000, 9999)}";
-        var cito = await _db.Interventions.AnyAsync(i => i.Code == "DEMO-LAB-ABG") ? CitoReferral(patient.Id, number) : null;
+        var cito = req.Template == null ? await CitoReferralAsync(patient.Id, number) : null;
 
         if (SandboxUrl is { } url) return await ViaSandboxAsync(url, req, patient, number, cito);
 
@@ -120,18 +125,51 @@ public sealed class StandConsoleService
         return new { source = "lis", referralNumber = number, patient = patient.Caption, orderId = order.Id, orderNumber = order.OrderNumber };
     }
 
-    /// <summary>Сценарне направлення: CITO гази крові, електроліти й ЗАК з приймального відділення.</summary>
-    private MisReferralRequest CitoReferral(string patientId, string number) => new()
+    /// <summary>Послуги сценарного CITO-направлення: послуга ЛІС (профіль) і показники, які призначає лікар.</summary>
+    public static readonly (string Profile, string[] Indicators)[] CitoPanel =
     {
-        MisReferralId = Guid.NewGuid().ToString(), ReferralNumber = number, Context = ReferralContexts.Inpatient, PatientId = patientId,
-        Department = "Приймальне відділення (ЕМД)", Ward = "1", Bed = (1 + _r.Next(12)).ToString(), DoctorName = "Черговий лікар ЕМД", Priority = "CITO",
-        Items =
-        {
-            new MisReferralItemRequest { InterventionCode = "DEMO-LAB-ABG", Indicators = { "PH", "PCO2", "PO2", "HCO3", "BE", "LACTATE" } },
-            new MisReferralItemRequest { InterventionCode = "DEMO-LAB-ELEC", Indicators = { "K", "NA", "CL" } },
-            new MisReferralItemRequest { InterventionCode = "DEMO-LAB-CBC", Indicators = { "WBC", "RBC", "HGB", "HCT", "PLT" } }
-        }
+        ("PROF_ABG", new[] { "PH", "PCO2", "PO2", "HCO3", "BE", "LACTATE" }),
+        ("PROF_ELECTROLYTES", new[] { "K", "NA", "CL" }),
+        ("PROF_CBC", new[] { "WBC", "RBC", "HGB", "HCT", "PLT" })
     };
+
+    /// <summary>
+    /// Сценарне направлення: CITO гази крові, електроліти й ЗАК. Коди інтервенцій беруться зі співставлень каталогу МІС організації
+    /// (у кожної організації свої коди НК 025, напр. A34020 у ХОКЛ), показники — лише ті, що входять до послуги, разом з обов'язковими.
+    /// Жодної співставленої послуги — null (подія йде шаблоном пісочниці або звичайним замовленням).
+    /// </summary>
+    private async Task<MisReferralRequest?> CitoReferralAsync(string patientId, string number)
+    {
+        var items = new List<MisReferralItemRequest>();
+        foreach (var (profile, wanted) in CitoPanel)
+        {
+            var map = await _db.InterventionMaps.AsNoTracking().Include(m => m.Profile).Include(m => m.Intervention)
+                .Where(m => m.IsActive && !m.IsPathology && m.Profile != null && m.Profile.Code == profile && m.Intervention != null && m.Intervention.RecordState != RecordStates.Deleted)
+                .OrderByDescending(m => m.Intervention!.IsActive).ThenBy(m => m.Intervention!.Code).FirstOrDefaultAsync();
+            if (map == null) continue;
+            var defs = await _catalog.IndicatorsAsync(map);
+            var codes = defs.Where(d => d.IsRequired || wanted.Contains(d.Test.Code, StringComparer.OrdinalIgnoreCase)).Select(d => d.Test.Code).ToList();
+            if (codes.Count == 0) continue;
+            items.Add(new MisReferralItemRequest { InterventionCode = map.Intervention!.Code, Indicators = codes });
+        }
+        if (items.Count == 0) return null;
+
+        // у демо-організації ХОКЛ направлення — з ВАІТ хірургічної від її лікаря-анестезіолога, інакше — з приймального відділення
+        var icu = _hokl.IsHoklTenant ? HoklDutySeeder.Doctors.FirstOrDefault(d => d.Division == IcuDivisionCode) : null;
+        var icuName = icu == null ? null : await _db.Divisions.AsNoTracking().Where(d => d.Code == IcuDivisionCode).Select(d => d.Name).FirstOrDefaultAsync();
+        var doctorId = icu == null || icuName == null ? null : HoklDutySeeder.DoctorEmployeeId(icu.Key);
+        if (doctorId != null && !await _db.Employees.AsNoTracking().AnyAsync(e => e.Id == doctorId)) doctorId = null;
+        return new MisReferralRequest
+        {
+            MisReferralId = Guid.NewGuid().ToString(), ReferralNumber = number, Context = ReferralContexts.Inpatient, PatientId = patientId,
+            Department = icuName ?? "Приймальне відділення (ЕМД)", Ward = icuName == null ? "1" : "2", Bed = (1 + _r.Next(12)).ToString(),
+            DoctorId = doctorId, DoctorName = icu != null && icuName != null ? $"{icu.LastName} {icu.FirstName[0]}. {icu.MiddleName[0]}." : "Черговий лікар ЕМД",
+            Priority = "CITO", ClinicalNotes = "CITO: гази крові, лактат, електроліти, ЗАК", Items = items
+        };
+    }
+
+    /// <summary>Відділення-замовник сценарного CITO-направлення в демо-організації ХОКЛ (ВАІТ хірургічна).</summary>
+    public const string IcuDivisionCode = "ICU-S";
 
     /// <summary>
     /// Направлення через емулятор МІС (пісочницю): пісочниця, як справжня МІС, надсилає його у вхідний API ЛІС POST mis/referrals.
@@ -145,7 +183,7 @@ public sealed class StandConsoleService
             : new
             {
                 patientId = patient.Id, referralNumber = number, context = cito.Context, department = cito.Department, ward = cito.Ward, bed = cito.Bed,
-                doctorName = cito.DoctorName, priority = cito.Priority, clinicalNotes = "CITO: гази крові, електроліти, ЗАК",
+                doctorName = cito.DoctorName, priority = cito.Priority, clinicalNotes = cito.ClinicalNotes,
                 items = cito.Items.Select(i => new { interventionCode = i.InterventionCode, indicators = i.Indicators })
             };
         using var msg = new HttpRequestMessage(HttpMethod.Post, $"{url}/mis/referrals/send?template={Math.Max(1, req.Template ?? 1)}") { Content = JsonContent.Create(body) };
