@@ -10,7 +10,7 @@ public class EhealthAuthorizationUiTests
         var chip = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MedLink.LIS.Web", "src", "components", "common", "EhealthSessionChip.vue"));
         var css = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MedLink.LIS.Web", "src", "css", "app.styl"));
 
-        Assert.Contains("АВТОРИЗАЦІЯ E-HEALTH", chip);
+        Assert.Contains("ВХІД В ЄСОЗ", chip);
         Assert.Contains("ehealthDot", chip);
         Assert.Contains("header-chip--ok", chip);
         Assert.Contains("header-chip--bad", chip);
