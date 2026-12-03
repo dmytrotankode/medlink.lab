@@ -114,6 +114,7 @@ export default [
       lab('admin/organizations', 'lab-global-admin', 'Організації та співробітники', () => import('pages/admin/GlobalAdminPage.vue')),
       lab('admin/users', 'lab-admin-users', 'Співробітники', () => import('pages/admin/EmployeesAdmin.vue')),
       lab('admin/access', 'lab-admin-access', 'Права доступу', () => import('pages/admin/AccessRightsPage.vue')),
+      { path: 'security', redirect: 'result-access' }, // «Безпека»: журнал доступу до результатів
       lab('audit', 'lab-audit', 'Аудит', () => import('pages/admin/AuditLog.vue')),
       lab('admin/tools', 'lab-admin-tools', 'Службові інструменти', () => import('pages/admin/DictionaryToolsPage.vue')),
 
