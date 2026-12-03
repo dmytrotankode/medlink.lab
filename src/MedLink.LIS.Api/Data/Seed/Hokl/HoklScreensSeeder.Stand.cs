@@ -33,18 +33,23 @@ public sealed partial class HoklScreensSeeder
     public sealed record StandReport(int InterventionsReactivated, int ReportSchedules, string? ConfidentialOrder, int PortalFamilyCards, int SendOutTests, int GuideSetsRenamed, IReadOnlyList<string> Failures);
 
     /// <summary>
-    /// Підготовка стенду до запису: добові блоки (черга, журнал) і блоки S1. Викликається з HoklDemoSeeder.PrepareAsync і наприкінці RunAsync.
+    /// Підготовка стенду до запису: добові блоки (черга, журнал) і блоки S1. Повністю (live = true) — з HoklDemoSeeder.PrepareAsync («Підготовка стенду»).
+    /// Наприкінці RunAsync (засівання під час старту) — лише блоки, що не змінюють замовлень і пацієнтів (live = false): повторне засівання
+    /// не змінює підсумкових лічильників організації; конфіденційне направлення, друга картка кабінету й зовнішні дослідження маржі — лише в підготовці.
     /// </summary>
-    public async Task<StandReport> PrepareStandAsync()
+    public async Task<StandReport> PrepareStandAsync(bool live = true)
     {
         await PrepareDayAsync();
         int reactivated = 0, family = 0, sendOuts = 0, guide = 0;
         string? confidential = null;
         await RepairAsync("Каталог МІС", async () => reactivated = await ReactivateMisCatalogAsync());
         await StepAsync("schedules", "Розсилка звітів за розкладом", SeedReportSchedulesAsync);
-        await RepairAsync("Конфіденційне дослідження", async () => { confidential = await EnsureConfidentialOrderAsync(); return confidential == null ? 0 : 1; });
-        await RepairAsync("Кабінет пацієнта", async () => family = await EnsurePortalFamilyAsync());
-        await RepairAsync("Зовнішні дослідження у звіті маржі", async () => sendOuts = await EnsureMarginSendOutsAsync());
+        if (live)
+        {
+            await RepairAsync("Конфіденційне дослідження", async () => { confidential = await EnsureConfidentialOrderAsync(); return confidential == null ? 0 : 1; });
+            await RepairAsync("Кабінет пацієнта", async () => family = await EnsurePortalFamilyAsync());
+            await RepairAsync("Зовнішні дослідження у звіті маржі", async () => sendOuts = await EnsureMarginSendOutsAsync());
+        }
         await RepairAsync("Назва набору Гіда", async () => guide = await RenameGuideSetAsync());
         var schedules = await _db.ReportSchedules.AsNoTracking().CountAsync(s => s.RecordState != RecordStates.Deleted);
         return new StandReport(reactivated, schedules, confidential, family, sendOuts, guide, Failures.ToList());
