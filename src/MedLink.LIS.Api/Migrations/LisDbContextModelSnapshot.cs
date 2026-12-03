@@ -28295,6 +28295,9 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasIndex("TenantId", "Flag")
                         .HasDatabaseName("ix_lab_test_result_tenant_id_flag");
 
+                    b.HasIndex("TenantId", "VerifiedAt")
+                        .HasDatabaseName("ix_lab_test_result_tenant_id_verified_at");
+
                     b.ToTable("lab_test_result");
                 });
 

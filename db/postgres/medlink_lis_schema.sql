@@ -6599,6 +6599,7 @@ CREATE INDEX IF NOT EXISTS ix_lab_test_result_analyzer_id ON lab_test_result (an
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_test_result_order_test_id ON lab_test_result (order_test_id);
 CREATE INDEX IF NOT EXISTS ix_lab_test_result_tenant_id_entered_at ON lab_test_result (tenant_id, entered_at);
 CREATE INDEX IF NOT EXISTS ix_lab_test_result_tenant_id_flag ON lab_test_result (tenant_id, flag);
+CREATE INDEX IF NOT EXISTS ix_lab_test_result_tenant_id_verified_at ON lab_test_result (tenant_id, verified_at);
 
 -- [ЛІС] lab_test_synonym (LabTestSynonym)
 CREATE TABLE IF NOT EXISTS lab_test_synonym (

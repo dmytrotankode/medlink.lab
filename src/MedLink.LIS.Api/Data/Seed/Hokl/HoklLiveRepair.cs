@@ -288,7 +288,7 @@ public sealed class HoklLiveRepair
             var profilesOf = (await _db.OrderTests.AsNoTracking().Where(t => chunkIds.Contains(t.OrderId) && t.ProfileId != null)
                     .Select(t => new { t.OrderId, t.ProfileId }).Distinct().ToListAsync())
                 .ToLookup(x => x.OrderId, x => x.ProfileId!);
-            var ids = new List<Guid>();
+            var ids = new List<string>();
             var factors = new List<double>();
             foreach (var o in chunk)
             {
@@ -300,7 +300,7 @@ public sealed class HoklLiveRepair
                 if (o.SlaDueAt.HasValue) norm = Math.Min(norm, Math.Max(30, (o.SlaDueAt.Value - o.OrderDatetime).TotalMinutes));
                 var target = TargetMinutes(o.Id, o.IsUrgentCito, norm);
                 if (Math.Abs(target - total) < 0.5) continue;
-                ids.Add(Guid.Parse(o.Id));
+                ids.Add(o.Id);
                 factors.Add(target / total);
                 count++;
                 var d = o.OrderDatetime.Date;
@@ -316,8 +316,10 @@ public sealed class HoklLiveRepair
     /// Масштабує хронологію замовлень відносно часу замовлення (t0 + (x − t0) · f): пробірки, тести, результати, дзвінки, саме замовлення.
     /// Ті самі поля, що й раніше змінювались через трекер; NULL лишається NULL.
     /// </summary>
-    private async Task ScaleTimelineAsync(List<Guid> ids, List<double> factors)
+    private async Task ScaleTimelineAsync(List<string> ids, List<double> factors)
     {
+        if (!_db.Database.IsNpgsql()) { await ScaleTimelineTrackedAsync(ids, factors); return; }
+        // ідентифікатори — рядки (стовпці id — varchar), тож масив text[]
         const string src = "FROM unnest(@ids, @fs) AS r(id, f) JOIN lab_order o ON o.id = r.id";
         static string S(string col) => $"{col} = o.order_datetime + (x.{col} - o.order_datetime) * r.f";
         var sql = new[]
@@ -331,8 +333,36 @@ public sealed class HoklLiveRepair
         };
         foreach (var command in sql)
             await _db.Database.ExecuteSqlRawAsync(command,
-                new Npgsql.NpgsqlParameter("ids", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Uuid) { Value = ids.ToArray() },
+                new Npgsql.NpgsqlParameter("ids", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Text) { Value = ids.ToArray() },
                 new Npgsql.NpgsqlParameter("fs", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Double) { Value = factors.ToArray() });
+    }
+
+    /// <summary>Те саме масштабування через трекер сутностей — для провайдерів без масивів (SQLite у розробці й тестах).</summary>
+    private async Task ScaleTimelineTrackedAsync(List<string> ids, List<double> factors)
+    {
+        var factorOf = ids.Zip(factors).ToDictionary(x => x.First, x => x.Second);
+        foreach (var chunk in ids.Chunk(150))
+        {
+            var orders = await _db.Orders.Include(o => o.Samples).Include(o => o.Tests).ThenInclude(t => t.Result).Where(o => chunk.Contains(o.Id)).ToListAsync();
+            var calls = await _db.PanicCalls.Where(p => chunk.Contains(p.OrderId)).ToListAsync();
+            foreach (var o in orders)
+            {
+                var f = factorOf[o.Id];
+                var t0 = o.OrderDatetime;
+                DateTime S(DateTime x) => t0.AddMinutes((x - t0).TotalMinutes * f);
+                DateTime? Sn(DateTime? x) => x.HasValue ? S(x.Value) : null;
+                foreach (var s in o.Samples) { s.CollectedAt = Sn(s.CollectedAt); s.ReceivedAt = Sn(s.ReceivedAt); }
+                foreach (var t in o.Tests)
+                {
+                    t.AnalysisStartedAt = Sn(t.AnalysisStartedAt); t.ReleasedAt = Sn(t.ReleasedAt);
+                    if (t.Result is { } r) { r.EnteredAt = S(r.EnteredAt); r.MeasuredAt = Sn(r.MeasuredAt); r.VerifiedAt = Sn(r.VerifiedAt); }
+                }
+                o.CompletedAt = Sn(o.CompletedAt); o.ReleasedAt = Sn(o.ReleasedAt);
+                foreach (var c in calls.Where(c => c.OrderId == o.Id)) { c.NotifiedAt = S(c.NotifiedAt); c.CreatedOn = S(c.CreatedOn); }
+            }
+            await _db.SaveChangesAsync();
+            _db.ChangeTracker.Clear();
+        }
     }
 
     /// <summary>G1 (маркер hokl.g1.tat): норма профілів не менша за 4 год, час усіх виданих замовлень — до реалістичних значень, добові агрегати перебудовуються. Замовлення не видаляються.</summary>
