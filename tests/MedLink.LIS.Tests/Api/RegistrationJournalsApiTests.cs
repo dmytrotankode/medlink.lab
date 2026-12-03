@@ -47,8 +47,7 @@ public class RegistrationJournalsApiTests : IClassFixture<LisApiFactory>
 
         // номер видно для замовлення
         var reg = await Json(await admin.GetAsync($"{Lab}/orders/{ids[0]}/registrations"));
-        Assert.Single(reg.AsArray());
-        Assert.Equal(journalId, reg[0]!["journalId"]!.GetValue<string>());
+        Assert.Contains(reg.AsArray(), r => r!["journalId"]!.GetValue<string>() == journalId);
 
         // повторного запису для того самого замовлення немає
         var again = await Json(await admin.GetAsync($"{Lab}/registration-journal-entries?journalId={journalId}&search={items[0]!["orderNumber"]!.GetValue<string>()}"));

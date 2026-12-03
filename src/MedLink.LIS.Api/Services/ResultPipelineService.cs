@@ -314,6 +314,7 @@ public sealed partial class ResultPipelineService
         {
             test.Status = OrderTestStatuses.AutoVerified;
             result.VerifiedAt = now;
+            _db.EnqueueRegistration(RegistrationJournalEngine.ResultSource, test.Id, _current);
             _audit.Log("AUTO_VERIFIED", "lab_order_test", test.Id, null, new { test.TestCode, value = numeric?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? text, flag, analyzerId, source = DtoMapper.ResultSourceOf(result), rawMessageId = entry.RawMessageId });
             await _release.ReleaseVerifiedTestAsync(test, order);
         }

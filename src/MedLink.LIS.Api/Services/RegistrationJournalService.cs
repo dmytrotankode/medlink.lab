@@ -257,9 +257,12 @@ public sealed class RegJournalService
             page.Content().Table(table =>
             {
                 table.ColumnsDefinition(cd => { foreach (var w in widths) cd.RelativeColumn(w); });
-                table.Header(h => { for (var i = 0; i < cols.Length; i++) h.Cell().Background("#EEF3F9").Border(0.5f).Padding(2).AlignCenter().Text(cols[i]).Bold(); });
-                // номери граф — як у паперових журналах
-                table.Header(h => { for (var i = 0; i < cols.Length; i++) h.Cell().Border(0.5f).Padding(1).AlignCenter().Text((i + 1).ToString()).FontSize(7); });
+                table.Header(h =>
+                {
+                    for (var i = 0; i < cols.Length; i++) h.Cell().Background("#EEF3F9").Border(0.5f).Padding(2).AlignCenter().Text(cols[i]).Bold();
+                    // номери граф — як у паперових журналах
+                    for (var i = 0; i < cols.Length; i++) h.Cell().Border(0.5f).Padding(1).AlignCenter().Text((i + 1).ToString()).FontSize(7);
+                });
                 foreach (var r in rows)
                     for (var i = 0; i < cols.Length; i++) table.Cell().Border(0.5f).BorderColor("#8895A5").Padding(2).Text(i < r.Length ? r[i] : "");
                 if (rows.Count == 0) table.Cell().ColumnSpan((uint)cols.Length).Border(0.5f).Padding(6).Text("Записів за вибраний період немає.");
