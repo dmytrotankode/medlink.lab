@@ -57,7 +57,11 @@ public sealed class LabKpiService
     private readonly AnalyticsService _analytics;
     private readonly KpiResultCache _cache;
     private readonly IConfiguration _config;
-    public LabKpiService(LisDbContext db, AnalyticsService analytics, KpiResultCache cache, IConfiguration config) { _db = db; _analytics = analytics; _cache = cache; _config = config; }
+    private readonly IServiceScopeFactory? _scopes;
+    public LabKpiService(LisDbContext db, AnalyticsService analytics, KpiResultCache cache, IConfiguration config, IServiceScopeFactory? scopes = null)
+    {
+        _db = db; _analytics = analytics; _cache = cache; _config = config; _scopes = scopes;
+    }
 
     private sealed record OrderRow(string Id, DateTime OrderedAt, bool Cito, string Department, string Customer, string Source, DateTime? ReleasedAt, TatBreakdown Tat, int Tests, int Samples, int RejectedSamples);
 
@@ -143,19 +147,14 @@ public sealed class LabKpiService
             o.ReferrerOrganizationName, o.ReferralType, o.ReferralContext, o.PayerName, o.PayerKind, o.ReleasedAt)).ToList());
         var tatIds = ids;
 
-        // тести з результатами — один прохід з'єднання (раніше три: за замовленням, за годиною, за показником): з нього рахуються і рядок замовлення, і лічильники
-        var testRows = await (from t in _db.OrderTests.AsNoTracking()
-                              where tatIds.Contains(t.OrderId)
-                              join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId into rj
-                              from r in rj.DefaultIfEmpty()
-                              select new
-                              {
-                                  t.OrderId, t.TestCode, t.RerunCount, HasResult = r != null,
-                                  EnteredAt = r != null ? (DateTime?)r.EnteredAt : null, VerifiedAt = r != null ? r.VerifiedAt : null,
-                                  AnalyzerId = r != null ? r.AnalyzerId : null, BlockReason = r != null ? r.AutoVerifyBlockReason : null, IsAuto = r != null && r.IsAutoVerified
-                              }).ToListAsync();
-        var testAgg = testRows.GroupBy(t => t.OrderId)
-            .ToDictionary(g => g.Key, g => new { OrderId = g.Key, Tests = g.Count(), ResultedAt = g.Max(x => x.EnteredAt), VerifiedAt = g.Max(x => x.VerifiedAt) });
+        // Показники замовлень — агрегатами в SQL (FR-PERF-026); раніше в пам'ять читався кожен показник періоду (≈120 тис. рядків за місяць).
+        // Один прохід «показник ↔ результат», згрупований за замовленням × приладом × годиною введення (≈36 тис. рядків за місяць на даних ХОКЛ):
+        // з нього — і рядок замовлення (кількість показників, останнє введення й верифікація), і лічильники за приладом і годиною.
+        // Лічильники за показником і причиною ручної верифікації — окремим агрегатом, паралельно у власній області (окреме з'єднання).
+        var perTestLater = StartIsolated(s => s.ResultsByTestQuery(tatIds).ToListAsync());
+        var cells = await OrderAnalyzerHourQuery(tatIds).ToListAsync();
+        var testAgg = cells.GroupBy(x => x.OrderId)
+            .ToDictionary(g => g.Key, g => new OrderStats(g.Sum(x => x.Tests), g.Max(x => x.ResultedAt), g.Max(x => x.VerifiedAt)));
         // по рядку на замовлення: перший забір і прийом, кількість пробірок і бракованих
         var sampleAgg = (await _db.Samples.AsNoTracking().Where(s => tatIds.Contains(s.OrderId))
                 .GroupBy(s => s.OrderId)
@@ -163,30 +162,81 @@ public sealed class LabKpiService
                 .ToListAsync())
             .ToDictionary(x => x.OrderId);
 
+        var noTests = new OrderStats(0, null, null);
         var orders = raw.Select(o =>
         {
-            testAgg.TryGetValue(o.Id, out var ta);
             sampleAgg.TryGetValue(o.Id, out var sa);
             return ToRow(new OrderHead(o.Id, o.OrderDatetime, o.IsUrgentCito, o.RequestingDepartmentName, o.DivisionName, o.ReferrerOrganizationName, o.ReferralType, o.ReferralContext, o.PayerName, o.PayerKind, o.ReleasedAt),
-                new OrderStats(ta?.Tests ?? 0, ta?.ResultedAt, ta?.VerifiedAt), new SampleStats(sa?.CollectedAt, sa?.ReceivedAt, sa?.Samples ?? 0, sa?.Rejected ?? 0));
+                testAgg.GetValueOrDefault(o.Id) ?? noTests, new SampleStats(sa?.CollectedAt, sa?.ReceivedAt, sa?.Samples ?? 0, sa?.Rejected ?? 0));
         }).ToList();
 
         // результати: лічильники за приладом, годиною й показником
-        var resultRows = testRows.Where(t => t.HasResult);
-        var perHour = resultRows.GroupBy(r => new { r.AnalyzerId, r.EnteredAt!.Value.Date, r.EnteredAt.Value.Hour })
-            .Select(g => new { g.Key.AnalyzerId, g.Key.Date, g.Key.Hour, Results = g.Count(), Verified = g.Count(r => r.VerifiedAt != null || r.IsAuto), Auto = g.Count(r => r.IsAuto) }).ToList();
+        var perHour = cells.Where(x => x.Results > 0).GroupBy(x => new { x.AnalyzerId, Date = x.Date!.Value, Hour = x.Hour!.Value })
+            .Select(g => new { g.Key.AnalyzerId, g.Key.Date, g.Key.Hour, Results = g.Sum(x => x.Results), Verified = g.Sum(x => x.Verified), Auto = g.Sum(x => x.Auto) }).ToList();
         var byAnalyzer = perHour.GroupBy(x => x.AnalyzerId).Select(g => new AnalyzerBucket(g.Key, g.Sum(x => x.Results), g.Sum(x => x.Verified), g.Sum(x => x.Auto))).ToList();
         var byHour = perHour.GroupBy(x => (x.Date, x.Hour))
             .Select(g => new HourBucket(DateTime.SpecifyKind(g.Key.Date, DateTimeKind.Utc).AddHours(g.Key.Hour), g.Sum(x => x.Results), g.Sum(x => x.Verified), g.Sum(x => x.Auto))).ToList();
-        var perTest = resultRows.GroupBy(r => new { r.TestCode, Reason = r.BlockReason })
-            .Select(g => new { g.Key.TestCode, g.Key.Reason, Results = g.Count(), Reruns = g.Sum(r => r.RerunCount), Manual = g.Count(r => (r.VerifiedAt != null || r.IsAuto) && !r.IsAuto) }).ToList();
-        var byTest = perTest.GroupBy(x => x.TestCode).Select(g => new TestBucket(g.Key, g.Sum(x => x.Results), g.Sum(x => x.Reruns))).ToList();
-        var blockReasons = perTest.Where(x => x.Manual > 0).GroupBy(x => x.Reason).Select(g => (g.Key, g.Sum(x => x.Manual))).ToList();
         var rejected = (await _db.Samples.AsNoTracking().Where(s => ids.Contains(s.OrderId) && s.Status == SampleStatuses.Rejected)
                 .Select(s => new { s.OrderId, s.RejectReason, s.IsHemolyzed, s.IsClotted, s.IsInsufficientVolume }).ToListAsync())
             .Select(s => new RejectedSample(s.OrderId, s.RejectReason, s.IsHemolyzed, s.IsClotted, s.IsInsufficientVolume)).ToList();
+        var perTest = await perTestLater();
+        var byTest = perTest.GroupBy(x => x.TestCode).Select(g => new TestBucket(g.Key, g.Sum(x => x.Results), g.Sum(x => x.Reruns))).ToList();
+        var blockReasons = perTest.Where(x => x.Manual > 0).GroupBy(x => x.Reason).Select(g => (g.Key, g.Sum(x => x.Manual))).ToList();
         return new Data { Orders = orders, ByAnalyzer = byAnalyzer, ByHour = byHour, ByTest = byTest, BlockReasons = blockReasons, Rejected = rejected };
     }
+
+    /// <summary>Клітинка «замовлення × прилад × година введення»: показників (з результатом і без), результатів, верифікованих, автоматично верифікованих, останнє введення й верифікація.
+    /// Показники без результату — у клітинці з порожніми приладом і годиною.</summary>
+    internal sealed class OrderAnalyzerHourAgg
+    {
+        public string OrderId { get; init; } = ""; public string? AnalyzerId { get; init; } public DateTime? Date { get; init; } public int? Hour { get; init; }
+        public int Tests { get; init; } public int Results { get; init; } public int Verified { get; init; } public int Auto { get; init; } public DateTime? ResultedAt { get; init; } public DateTime? VerifiedAt { get; init; }
+    }
+    internal sealed class TestReasonAgg { public string TestCode { get; init; } = ""; public string? Reason { get; init; } public int Results { get; init; } public int Reruns { get; init; } public int Manual { get; init; } }
+
+    internal IQueryable<OrderAnalyzerHourAgg> OrderAnalyzerHourQuery(List<string> orderIds) =>
+        (from t in _db.OrderTests.AsNoTracking()
+         where orderIds.Contains(t.OrderId)
+         join r0 in _db.Results.AsNoTracking() on t.Id equals r0.OrderTestId into rj
+         from r in rj.DefaultIfEmpty()
+         select new
+         {
+             t.OrderId, AnalyzerId = r != null ? r.AnalyzerId : null, Date = r != null ? (DateTime?)r.EnteredAt.Date : null, Hour = r != null ? (int?)r.EnteredAt.Hour : null,
+             HasResult = r != null, EnteredAt = r != null ? (DateTime?)r.EnteredAt : null, VerifiedAt = r != null ? r.VerifiedAt : null,
+             Verified = r != null && (r.VerifiedAt != null || r.IsAutoVerified), Auto = r != null && r.IsAutoVerified
+         })
+        .GroupBy(x => new { x.OrderId, x.AnalyzerId, x.Date, x.Hour })
+        .Select(g => new OrderAnalyzerHourAgg
+        {
+            OrderId = g.Key.OrderId, AnalyzerId = g.Key.AnalyzerId, Date = g.Key.Date, Hour = g.Key.Hour, Tests = g.Count(), Results = g.Count(x => x.HasResult),
+            Verified = g.Count(x => x.Verified), Auto = g.Count(x => x.Auto), ResultedAt = g.Max(x => x.EnteredAt), VerifiedAt = g.Max(x => x.VerifiedAt)
+        });
+
+    /// <summary>Робота в окремій області DI (власне з'єднання й транзакція організації) — паралельно з основним контекстом запиту.
+    /// Без фабрики областей (модульні тести) — послідовно на основному контексті під час виклику результату.</summary>
+    private Func<Task<T>> StartIsolated<T>(Func<LabKpiService, Task<T>> work)
+    {
+        if (_scopes == null) return () => work(this);
+        var task = RunIsolatedAsync(work);
+        return () => task;
+    }
+
+    private async Task<T> RunIsolatedAsync<T>(Func<LabKpiService, Task<T>> work)
+    {
+        await using var scope = _scopes!.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        var svc = scope.ServiceProvider.GetRequiredService<LabKpiService>();
+        return await db.RunInTenantAsync(() => work(svc));
+    }
+
+    /// <summary>Результати за показником і причиною ручної верифікації: усього, повторів, верифіковано вручну.</summary>
+    internal IQueryable<TestReasonAgg> ResultsByTestQuery(List<string> orderIds) =>
+        (from t in _db.OrderTests.AsNoTracking()
+         where orderIds.Contains(t.OrderId)
+         join r in _db.Results.AsNoTracking() on t.Id equals r.OrderTestId
+         select new { t.TestCode, t.RerunCount, Reason = r.AutoVerifyBlockReason, Manual = r.VerifiedAt != null && !r.IsAutoVerified })
+        .GroupBy(x => new { x.TestCode, x.Reason })
+        .Select(g => new TestReasonAgg { TestCode = g.Key.TestCode, Reason = g.Key.Reason, Results = g.Count(), Reruns = g.Sum(x => x.RerunCount), Manual = g.Count(x => x.Manual) });
 
     private sealed record OrderHead(string Id, DateTime OrderedAt, bool Cito, string? RequestingDepartmentName, string? DivisionName, string? ReferrerOrganizationName,
         string? ReferralType, string? ReferralContext, string? PayerName, string? PayerKind, DateTime? ReleasedAt);
@@ -270,7 +320,9 @@ public sealed class LabKpiService
     public Task<object> KpiAsync(KpiQuery q)
     {
         var seconds = _config.GetValue<int?>("Lab:Kpi:CacheSeconds") ?? KpiResultCache.DefaultSeconds;
-        var key = $"{_db.CurrentTenantId}|{q.From:O}|{q.To:O}|{q.Department}|{q.Customer}|{q.CitoOnly}";
+        // підрозділи доступу співробітника — частина ключа: обмежений підрозділами користувач не отримує зведення, порахованого для всієї лабораторії
+        var depts = _db.AllowedDepartmentIds is { } allowed ? string.Join(",", allowed.OrderBy(x => x, StringComparer.Ordinal)) : "*";
+        var key = $"{_db.CurrentTenantId}|{depts}|{q.From:O}|{q.To:O}|{q.Department}|{q.Customer}|{q.CitoOnly}";
         return _cache.GetOrAddAsync(key, TimeSpan.FromSeconds(seconds), () => ComputeKpiAsync(q));
     }
 
@@ -280,8 +332,10 @@ public sealed class LabKpiService
         var span = p.To - p.From;
         var prev = new Period(p.From - span - TimeSpan.FromTicks(1), p.From.AddTicks(-1));
         var zone = LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync());
+        // попередній період (дельти плиток) — паралельно, у власній області (FR-PERF-026)
+        var prevLater = StartIsolated(s => s.CollectAsync(prev, q, false));
         var data = await CollectAsync(p, q, true);
-        var pData = await CollectAsync(prev, q, false);
+        var pData = await prevLater();
         var orders = data.Orders;
         var orderById = orders.ToDictionary(o => o.Id);
         var crit = await CriticalAsync(p, orderById.Keys.ToHashSet());
@@ -324,7 +378,7 @@ public sealed class LabKpiService
             .Select(g => new { Name = g.Key, Results = g.Sum(a => a.Results), Verified = g.Sum(a => a.Verified), Auto = g.Sum(a => a.Auto) }).ToList();
         var days = Math.Max(1, (int)Math.Ceiling((p.To - p.From).TotalDays));
         var byAnalyzer = analyzers.Where(a => a.Results > 0)
-            .Select(a => new { analyzer = a.Name, tests = a.Results, perDay = Math.Round(a.Results / (double)days, 1) }).OrderByDescending(x => x.tests).ToList();
+            .Select(a => new { analyzer = a.Name, tests = a.Results, perDay = Math.Round(a.Results / (double)days, 1) }).OrderByDescending(x => x.tests).ThenBy(x => x.analyzer, StringComparer.Ordinal).ToList();
 
         // брак і повтори
         string DeptOf(string orderId) => orderById.TryGetValue(orderId, out var o) ? o.Department : NoDepartment;
@@ -340,15 +394,15 @@ public sealed class LabKpiService
         var withResult = data.Results;
         var reruns = data.ByTest.Sum(t => t.Reruns);
         var rerunByTest = data.ByTest.Select(t => new { testCode = t.TestCode, tests = t.Results, reruns = t.Reruns, pct = KpiMath.Pct(t.Reruns, t.Results) })
-            .Where(x => x.reruns > 0).OrderByDescending(x => x.reruns).Take(10).ToList();
+            .Where(x => x.reruns > 0).OrderByDescending(x => x.reruns).ThenBy(x => x.testCode, StringComparer.Ordinal).Take(10).ToList();
 
         // автоверифікація
         var avTrend = data.ByHour.Where(b => b.Verified > 0).GroupBy(b => WeekStart(b.HourUtc.ToLab(zone))).OrderBy(g => g.Key)
             .Select(g => new { week = g.Key.ToString("yyyy-MM-dd"), verified = g.Sum(b => b.Verified), auto = g.Sum(b => b.Auto), pct = KpiMath.Pct(g.Sum(b => b.Auto), g.Sum(b => b.Verified)) }).ToList();
         var avByAnalyzer = analyzers.Where(a => a.Verified > 0)
-            .Select(a => new { analyzer = a.Name, verified = a.Verified, pct = KpiMath.Pct(a.Auto, a.Verified) }).OrderByDescending(x => x.verified).ToList();
+            .Select(a => new { analyzer = a.Name, verified = a.Verified, pct = KpiMath.Pct(a.Auto, a.Verified) }).OrderByDescending(x => x.verified).ThenBy(x => x.analyzer, StringComparer.Ordinal).ToList();
         var blockReasons = data.BlockReasons.GroupBy(r => string.IsNullOrWhiteSpace(r.Reason) ? "Ручна верифікація за правилом показника" : BlockReason(r.Reason!))
-            .Select(g => new { reason = g.Key, count = g.Sum(r => r.Count) }).OrderByDescending(x => x.count).Take(8).ToList();
+            .Select(g => new { reason = g.Key, count = g.Sum(r => r.Count) }).OrderByDescending(x => x.count).ThenBy(x => x.reason, StringComparer.Ordinal).Take(8).ToList();
 
         // критичні
         var notifyVals = crit.Where(c => c.NotifyMin.HasValue).Select(c => c.NotifyMin!.Value).ToList();

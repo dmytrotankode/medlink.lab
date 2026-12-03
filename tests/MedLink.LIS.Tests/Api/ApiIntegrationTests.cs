@@ -96,6 +96,7 @@ public class LisApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:MigratorConnection"] = _connectionString, // власник схеми тестової бази (обслуговування таблиць), а не база з appsettings
             ["Lab:SeedDemoData"] = "true",
             ["Lab:Kpi:CacheSeconds"] = "0", // кеш KPI вимкнено: тести пишуть дані й одразу читають показники
+            ["Lab:Utilization:CacheSeconds"] = "0", // кеш звітів зайнятості вимкнено з тієї ж причини (рекомендації все одно рахують звіти паралельно)
             ["Ehealth:Mode"] = "Mock",
             ["Lab:PlatformWorker"] = "false",
             ["Lab:License:Tracking"] = "false",

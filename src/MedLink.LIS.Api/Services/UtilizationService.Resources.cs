@@ -93,7 +93,7 @@ public sealed partial class UtilizationService
     private sealed record QRow(string ServiceCode, string Status, int Hour, double? Wait, bool Breach);
 
     // ------------------------------------------------------------------------------------------------- персонал (FR-UTL-002)
-    public async Task<StaffResult> StaffAsync(UtilizationFilter f, UtilParams? resolved = null)
+    private async Task<StaffResult> StaffCoreAsync(UtilizationFilter f, UtilParams? resolved)
     {
         var p = resolved ?? await ResolveAsync(f);
         var acts = new List<Act>();
@@ -167,7 +167,7 @@ public sealed partial class UtilizationService
     }
 
     // ------------------------------------------------------------------------------------------------- пункти забору й черга (FR-UTL-003)
-    public async Task<PointsResult> PointsAsync(UtilizationFilter f, UtilParams? resolved = null)
+    private async Task<PointsResult> PointsCoreAsync(UtilizationFilter f, UtilParams? resolved)
     {
         var p = resolved ?? await ResolveAsync(f);
         // пункт забору = підрозділ реєстрації замовлення (у лінії Артема окремого пункту забору в пробі немає)
