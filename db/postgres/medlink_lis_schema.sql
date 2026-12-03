@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-12-02. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-12-03. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -5064,6 +5064,64 @@ CREATE TABLE IF NOT EXISTS lab_reflex_rule (
 );
 CREATE INDEX IF NOT EXISTS ix_lab_reflex_rule_tenant_id ON lab_reflex_rule (tenant_id);
 
+-- [ЛІС] lab_reg_entry (LabRegEntry)
+CREATE TABLE IF NOT EXISTS lab_reg_entry (
+    id uuid NOT NULL,
+    barcodes varchar(512),
+    correction_reason varchar(512),
+    corrects_entry_id uuid,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    executor_name varchar(256),
+    journal_id uuid NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    note varchar(1024),
+    order_id uuid,
+    order_number varchar(64),
+    origin varchar(512),
+    patient_name varchar(256),
+    period_key varchar(16) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    reg_number varchar(64) NOT NULL,
+    registered_at timestamp without time zone NOT NULL,
+    registered_by_id uuid,
+    results_text varchar(2000),
+    sequence_value bigint NOT NULL,
+    source_kind varchar(16) NOT NULL,
+    source_ref varchar(64),
+    tenant_id uuid NOT NULL,
+    tests_text varchar(2000),
+    CONSTRAINT pk_lab_reg_entry PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_reg_entry_journal_id ON lab_reg_entry (journal_id);
+CREATE INDEX IF NOT EXISTS ix_lab_reg_entry_tenant_id_order_id ON lab_reg_entry (tenant_id, order_id);
+CREATE INDEX IF NOT EXISTS ix_lab_reg_entry_tenant_id_journal_id_registered_at ON lab_reg_entry (tenant_id, journal_id, registered_at);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_reg_entry_tenant_id_journal_id_period_key_sequence_value ON lab_reg_entry (tenant_id, journal_id, period_key, sequence_value);
+CREATE INDEX IF NOT EXISTS ix_lab_reg_entry_tenant_id_journal_id_source_kind_source_ref ON lab_reg_entry (tenant_id, journal_id, source_kind, source_ref);
+
+-- [ЛІС] lab_reg_journal (LabRegJournal)
+CREATE TABLE IF NOT EXISTS lab_reg_journal (
+    id uuid NOT NULL,
+    code varchar(32) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    form_basis varchar(128),
+    is_active boolean NOT NULL,
+    kind varchar(24) NOT NULL,
+    lab_section_id uuid,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    name varchar(256) NOT NULL,
+    number_mask varchar(64) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    reset_period varchar(8) NOT NULL,
+    tenant_id uuid NOT NULL,
+    CONSTRAINT pk_lab_reg_journal PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_reg_journal_lab_section_id ON lab_reg_journal (lab_section_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_reg_journal_tenant_id_code ON lab_reg_journal (tenant_id, code);
+
 -- [ЛІС] lab_rejection_reason (LabRejectionReason)
 CREATE TABLE IF NOT EXISTS lab_rejection_reason (
     id integer NOT NULL,
@@ -7186,6 +7244,8 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_q
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_queue_ticket_patient_id') THEN ALTER TABLE lab_queue_ticket ADD CONSTRAINT fk_lab_queue_ticket_patient_id FOREIGN KEY (patient_id) REFERENCES ord_patient (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_reagent_consumption_lot_id') THEN ALTER TABLE lab_reagent_consumption ADD CONSTRAINT fk_lab_reagent_consumption_lot_id FOREIGN KEY (lot_id) REFERENCES lab_reagent_lot (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_reagent_lot_analyzer_id') THEN ALTER TABLE lab_reagent_lot ADD CONSTRAINT fk_lab_reagent_lot_analyzer_id FOREIGN KEY (analyzer_id) REFERENCES lab_analyzer (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_reg_entry_journal_id') THEN ALTER TABLE lab_reg_entry ADD CONSTRAINT fk_lab_reg_entry_journal_id FOREIGN KEY (journal_id) REFERENCES lab_reg_journal (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_reg_journal_lab_section_id') THEN ALTER TABLE lab_reg_journal ADD CONSTRAINT fk_lab_reg_journal_lab_section_id FOREIGN KEY (lab_section_id) REFERENCES lab_section (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_report_archive_order_id') THEN ALTER TABLE lab_report_archive ADD CONSTRAINT fk_lab_report_archive_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_report_conclusion_interpreter_employee_id') THEN ALTER TABLE lab_report_conclusion ADD CONSTRAINT fk_lab_report_conclusion_interpreter_employee_id FOREIGN KEY (interpreter_employee_id) REFERENCES org_employee (id); END IF; END $$; -- → [MedLink]
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_lab_report_conclusion_order_id') THEN ALTER TABLE lab_report_conclusion ADD CONSTRAINT fk_lab_report_conclusion_order_id FOREIGN KEY (order_id) REFERENCES lab_order (id) ON DELETE CASCADE; END IF; END $$;
