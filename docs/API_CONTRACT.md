@@ -1196,6 +1196,15 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 
 **Канал оновлень сервера:** конфігурація `Lab:ConnectorUpdateDir`; структура `<dir>/<версія>/manifest.json` + `<dir>/<версія>/<файл>.zip`. Підпис: RSA-SHA256 (PKCS#1 v1.5) над UTF-8 рядком `версія|sha256`; відкритий ключ — у налаштуваннях коннектора (`Update:PublicKeyPem` або `Update:PublicKeyFile`), додатково `Update:AutoUpdate`, `Update:CheckMinutes`, `Update:ConfirmTimeoutSec`.
 
+**Програми для підключення приладів (потік R4, 02.12.2026).** Права — `ConnectorCreate` (`gateways.manage`).
+
+| Метод | Шлях | Відповідь |
+|---|---|---|
+| GET | `/connector-installers` | `ConnectorInstallerDto[] {id, title, platform: Windows\|Linux, kind: exe\|zip\|deb\|tar.gz, version, fileName, sha256, sizeBytes, notes, publishedAt}`; порожній масив, якщо `Lab:InstallerDir` не задано |
+| GET | `/connector-installers/{id}/download` | файл інсталятора (`application/octet-stream`); 404 — немає запису або файла |
+
+Каталог `Lab:InstallerDir`: `catalog.json` (масив записів як вище; `sizeBytes` береться з файла, порожній `sha256` обчислюється) + файли пакетів у тому ж каталозі (ім'я файла без шляху). Записи без файла ігноруються. Скрипти: `tools/deploy/make-installer-catalog.ps1`, `tools/deploy/upload-connector-installers.sh`.
+
 **CLI коннектора:** `gen-update-key --out DIR`, `sign-package --zip F --version X.Y.Z --key private.pem --out DIR`, `apply-update` (службова), `rollback-update`; для сканера — сторінка `http://localhost:5088/scan`, `POST /api/scan?analyzer=&barcode=`, `POST /api/scan/reset?analyzer=`, `GET /api/scan/rack?analyzer=`.
 ## 13. Права за групами й диспетчерський пост (потік tndrights; FR-TND-014, FR-TND-015; 24.11.2026)
 
@@ -2124,4 +2133,21 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 - **Контроль якості.** Для приладів ОКЛ — два матеріали ВКЯ (рівні `LEVEL_1_LOW`, `LEVEL_2_NORMAL`), 6–8 показників на прилад, 60 точок за 30 діб на показник і рівень, довідник TEa (`lab_qc_tea`) по парі «прилад + показник», закладені порушення Вестгарда: `1_3s` (ALT, cobas c 303), `2_2s` (WBC, XN), `R_4s` (K, ABL800 ургентна), `4_1s` (TSH, cobas e 402), `10_x` (АЧТЧ, коагулометр), активне блокування `1_3s` (FT3, IMMULITE). Кожне блокування має запис невідповідності; розблоковані — причину, коригувальну дію, виконавця й протокол. Журнал калібрувань (`lab_calibration`: прийняті, відхилені, термін спливає, термін минув), події на картах (`lab_qc_event`), 3 програми ЗОЯ, 11 раундів (відкритий, подано, оцінений, закритий) із z-score, SDI і порівнянням з групою (`peerMean`, `peerSd`, `participants`) та CAPA на незадовільний результат.
 - **Реквізити й документи.** `tn_requisites`: вигадані ЄДРПОУ, ліцензія, адреса, телефон, нейтральний логотип (SVG у `logo_url` як data-URI; бланк PDF малює його в шапці). 8 шаблонів висновку, висновки за шаблонами на готових направленнях, акти передачі бланків клінікам-замовникам (`lab_report_handover_act`).
 - **Лікарі й чергування.** `lab_employee_settings.is_doctor` (також у `EmployeeView.isDoctor` і тілі збереження співробітника) і відділення співробітника (`departmentId`, телефон — `phone` картки особи). Графік — `lab_duty_shift` `{departmentId, employeeId, startsAt, endsAt (UTC), shift (DAY|NIGHT|FULL), note}`; API `GET /duty/current`, `GET /duty/shifts`, `POST /duty/shifts`, `DELETE /duty/shifts/{id}` реалізує потік R3 (моделі збігаються дослівно). Сідер створює 22 лікарі клінічних відділень (по два на 11 відділень), позначає лабораторних лікарів і будує денні (08:00–20:00) та нічні (20:00–08:00) зміни за часовою зоною лабораторії.
+## 14. Реєстраційні журнали лабораторії (потік R4, 02.12.2026; міграція `0060_r4_registration_journals`)
+
+Журнал — сутність `lab_reg_journal` (RLS `tenant_isolation`): `code` (унікальний у межах організації), `name`, `kind` (`REFERRALS` — реєстрація направлень і проб; `SECTION_RESULTS` — журнал підрозділу з результатами; `QC` — журнал контролю якості), `labSectionId` (порожньо — усі підрозділи), `numberMask` (`{yyyy} {yy} {MM} {dd} {seq} {seqN}`; має містити `{seq…}`), `resetPeriod` (`YEAR` — щороку з 1, `NEVER` — наскрізна), `formBasis`, `isActive`. Окрема послідовність у `tn_sequence` (ключ `reg_journal:{id}`, ключ періоду `yyyy` або `ALL`): атомарний `INSERT … ON CONFLICT DO UPDATE … RETURNING`, номер видається в тій самій транзакції, що й збереження джерела (замовлення, верифікації, результату ВКЯ), тому без дублів при паралельній роботі й без пропусків при відкаті.
+
+Записи — `lab_reg_entry`: `sequenceValue`, `periodKey`, `regNumber`, `registeredAt`, `sourceKind` (`ORDER | RESULT | QC | CORRECTION`), `sourceRef` (захист від повторної реєстрації), `orderId`, `orderNumber`, `patientName` (анонімне замовлення — код), `origin`, `barcodes`, `testsText`, `resultsText` (конфіденційні — «конфіденційно»), `executorName`, `note`, `correctsEntryId`, `correctionReason`. Записи не видаляються і не змінюються; виправлення — новий запис із власним номером, посиланням на виправлений і причиною.
+
+Автоматична реєстрація: створення замовлення (усі шляхи `BuildOrderAsync`) → журнали `REFERRALS` (для журналу підрозділу — лише якщо є тести цього підрозділу); верифікація/автоверифікація результату → `SECTION_RESULTS` підрозділу тесту; результат ВКЯ → `QC`.
+
+| Метод | Шлях | Права | Тіло / відповідь |
+|---|---|---|---|
+| GET | `/registration-journals?kind&sectionId&isActive` | — | журнали з `entriesCount`, `sampleNumber` |
+| POST / PUT | `/registration-journals`, `/registration-journals/{id}` | `SectionUpdate` | `{code, name, kind, labSectionId?, numberMask, resetPeriod, formBasis?, isActive}`; 409 — дубль коду; вид журналу із записами змінити не можна |
+| GET | `/registration-journal-entries?journalId&kind&sectionId&from&to&search&page&pageSize` | — | `PagedResult` записів з `isCorrected`, `correctsNumber` |
+| POST | `/registration-journal-entries/{id}/corrections` | `JournalEntryStatusChange` | `{reason (обов'язково), patientName?, testsText?, resultsText?, note?}` → 201, новий запис; аудит `JOURNAL_CORRECT` |
+| GET | `/registration-journals/{id}/print?from&to` | — | PDF A4 альбомна: шапка (назва, підрозділ, форма, період), графи з нумерацією, виправлення в примітці, місця підписів, «Сторінка X з Y»; аудит `JOURNAL_PRINT` |
+| GET | `/registration-journals/{id}/print?date&shiftFromHour&shiftToHour` | — | аркуш за день або зміну для вклеювання (зміна через північ: `shiftFromHour=20&shiftToHour=8`) |
+| GET | `/orders/{id}/registrations` | — | `[{id, journalId, journalName, regNumber, registeredAt}]` — реєстраційні номери замовлення |
 

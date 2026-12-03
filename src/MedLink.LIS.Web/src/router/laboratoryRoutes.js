@@ -52,6 +52,7 @@ export default [
       lab('phlebotomy', 'lab-phlebotomy', 'Пункт забору біоматеріалу', () => import('pages/laboratory/PhlebotomyStation.vue')),
       lab('samples/:barcode', 'lab-sample-processing', 'Обробка зразка', () => import('pages/laboratory/samples/SampleProcessing.vue'), { props: true }),
       lab('sections', 'lab-sections', 'Підрозділи лабораторії', () => import('pages/laboratory/sections/LabSectionsPage.vue')),
+      lab('registration-journals', 'lab-registration-journals', 'Реєстраційні журнали', () => import('pages/laboratory/sections/RegistrationJournalsPage.vue')),
       lab('sections/journal', 'lab-section-journal', 'Журнал відділення', () => import('pages/laboratory/sections/DepartmentJournalPage.vue')),
       lab('logistics', 'lab-logistics', 'Логістика зразків', () => import('pages/laboratory/SpecimenLogistics.vue')),
       lab('courier-routes', 'lab-courier-routes', "Маршрути кур'єра", () => import('pages/laboratory/CourierRoutesPage.vue')),

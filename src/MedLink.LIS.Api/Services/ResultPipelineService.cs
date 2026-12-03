@@ -314,6 +314,7 @@ public sealed partial class ResultPipelineService
         {
             test.Status = OrderTestStatuses.AutoVerified;
             result.VerifiedAt = now;
+            _db.EnqueueRegistration(RegistrationJournalEngine.ResultSource, test.Id, _current);
             _audit.Log("AUTO_VERIFIED", "lab_order_test", test.Id, null, new { test.TestCode, value = numeric?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? text, flag, analyzerId, source = DtoMapper.ResultSourceOf(result), rawMessageId = entry.RawMessageId });
             await _release.ReleaseVerifiedTestAsync(test, order);
         }
@@ -490,6 +491,7 @@ public sealed partial class ResultPipelineService
             await _release.ReleaseVerifiedTestAsync(test, test.Order!);
             _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "VERIFIED", NumericValue = result.NumericValue, StringValue = result.StringValue, Flag = result.Flag, ActorId = _current.EmployeeId, Comment = req.Comment, SnapshotJson = Snapshot(result) });
             _state.RecomputeCompletion(test.Order!);
+            _db.EnqueueRegistration(RegistrationJournalEngine.ResultSource, test.Id, _current);
             _audit.Log("VERIFY", "lab_test_result", result.Id, new { status = before }, new { test.Status, req.Comment, req.Override, lockoutOverride = locked });
             await _db.SaveChangesAsync();
             if (ResultFlags.IsCritical(result.Flag)) CriticalAlertSignal.Raise();
@@ -713,6 +715,7 @@ public sealed partial class ResultPipelineService
                 _db.ResultHistory.Add(new LabResultHistory { OrderTestId = t.Id, ResultId = r.Id, Version = r.Version, Action = "AUTO_VERIFIED", NumericValue = r.NumericValue, Flag = r.Flag, ActorId = _current.EmployeeId });
                 _state.RecomputeCompletion(t.Order!);
                 verified.Add(t.Id);
+                _db.EnqueueRegistration(RegistrationJournalEngine.ResultSource, t.Id, _current);
             }
             else { r.AutoVerifyBlockReason = decision.Summary; blocked.Add(new { id = t.Id, t.TestCode, reason = decision.Summary }); }
         }

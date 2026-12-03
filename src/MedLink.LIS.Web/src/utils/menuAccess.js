@@ -113,6 +113,7 @@ export const ROUTE_OPERATIONS = {
   'lab-order-matrix': 'OrderCreate',
   'lab-phlebotomy': ['OrderCollect', 'SampleCollect'],
   'lab-section-journal': ['JournalEntryStatusChange', 'SectionJournalExport'],
+  'lab-registration-journals': ['JournalEntryStatusChange', 'SectionJournalExport', 'SectionUpdate'],
   'lab-logistics': ['TransportContainersRead', 'ManifestCreate'],
   'lab-clients': 'OrdersRead',
   'lab-send-out': ['SendOutDispatch', 'SendOutResultEnter'],

@@ -8,6 +8,7 @@
     >
       <template v-slot:title-after>
         <status-chip v-if="order" :value="order.status" type="order" icon data-testid="orderStatus" />
+        <q-chip v-for="r in registrations" :key="r.id" dense outline color="primary" icon="menu_book" data-testid="orderRegNumber" :label="$tr('Реєстр. №') + ' ' + r.regNumber"><q-tooltip>{{ r.journalName }}</q-tooltip></q-chip>
         <cito-countdown v-if="order && order.isUrgentCito" :due-at="order.citoDueAt" :overdue="order.citoOverdue" />
       </template>
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load"><q-tooltip>{{ $tr('Оновити') }}</q-tooltip></q-btn>
@@ -413,7 +414,7 @@ export default {
       ],
       audit: [],
       auditLoading: false,
-      journalEntries: [],
+      journalEntries: [], registrations: [],
       journalColumns: [
         { name: 'journalNumber', label: _tr('№ журналу'), field: 'journalNumber', align: 'left' },
         { name: 'dayNumber', label: _tr('№ за день'), field: r => r.dayNumber || r.daySeq || '—', align: 'center' },
@@ -543,6 +544,7 @@ export default {
     async loadJournal () {
       if (!this.order) return;
       try { this.journalEntries = this.asList(await this.$api.orderJournalEntries(this.order.id)); } catch (e) { this.journalEntries = []; }
+      try { this.registrations = this.asList(await this.$api.orderRegistrations(this.order.id)); } catch (e) { this.registrations = []; }
     },
     async loadTransitions () {
       if (!this.order) return;
