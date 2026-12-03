@@ -17,7 +17,7 @@
             <td class="text-right">{{ v.critLow === null ? '—' : v.critLow }}</td>
             <td class="text-right">{{ v.critHigh === null ? '—' : v.critHigh }}</td>
             <td>{{ v.unit | unit }}</td>
-            <td>{{ v.source || '—' }}</td>
+            <td>{{ (v.source || '—').replace(/\s*\(FR-[A-Z]+-\d+\)/, '') }}</td>
             <td><q-badge v-if="v.isApproved" color="positive" :label="v.approvedBy || $tr('Затверджено')" /><q-badge v-else color="orange-8" :label="$tr('Не затверджено')" /></td>
             <td :class="{ 'text-negative text-weight-bold': v.reviewOverdue }">{{ v.reviewDueAt ? fmt(v.reviewDueAt) : '—' }}<q-icon v-if="v.reviewOverdue" name="schedule" class="q-ml-xs" /></td>
             <td class="text-right">
@@ -36,7 +36,7 @@
       <div v-for="(s, i) in steps" :key="i" class="row q-col-gutter-sm items-center q-mb-xs" :data-testid="`critStep-${i}`">
         <div class="col-12 col-sm-4"><q-input v-model="s.title" dense outlined :label="$tr('Ланка')" maxlength="128" /></div>
         <div class="col-6 col-sm-2"><q-input v-model.number="s.afterMinutes" dense outlined type="number" min="1" max="1440" :label="$tr('Через, хв')" /></div>
-        <div class="col-6 col-sm-4"><q-select v-model="s.employeeId" :options="employees" option-value="id" option-label="caption" emit-value map-options clearable dense outlined :label="$tr('Співробітник (порожньо — адміністратори)')" /></div>
+        <div class="col-6 col-sm-4"><q-select v-model="s.employeeId" :options="employees" option-value="id" option-label="label" emit-value map-options clearable dense outlined :label="$tr('Співробітник (порожньо — адміністратори)')" /></div>
         <div class="col-auto"><q-toggle v-model="s.isActive" dense /><q-btn flat dense round icon="delete" color="grey-7" @click="steps.splice(i, 1)" /></div>
       </div>
       <q-btn flat dense color="primary" icon="add" :label="$tr('Додати ланку')" :disable="!canEditChain || steps.length >= 5" data-testid="critStepAdd" @click="steps.push({ title: '', afterMinutes: 15, employeeId: null, isActive: true })" />
@@ -93,7 +93,7 @@ export default {
         const chain = await this.$api.criticalEscalationSteps();
         this.steps = (chain.items || []).map(s => ({ title: s.title, afterMinutes: s.afterMinutes, employeeId: s.employeeId, isActive: s.isActive }));
         this.report = await this.$api.criticalAlertsReport({}).catch(() => null);
-        if (!this.employees.length) this.employees = (await this.$api.getEmployees().catch(() => [])) || [];
+        if (!this.employees.length) { const emp = (await this.$api.getEmployees().catch(() => [])) || []; this.employees = (emp.items || emp).map(e => ({ id: e.id, label: e.fullName || e.caption || e.name || '' })); }
       } catch (e) { this.notifyError(e); } finally { this.loading = false; }
     },
     openForm (v) {

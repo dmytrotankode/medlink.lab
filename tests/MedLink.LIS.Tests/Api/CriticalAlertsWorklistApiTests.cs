@@ -199,6 +199,28 @@ public class CriticalAlertsWorklistApiTests
     }
 
     [Fact]
+    public async Task Panic_counter_counts_only_recent_results_without_call_and_matches_pending_list()
+    {
+        var tenant = await _f.CreateTenantAsync();
+        var admin = await _f.AsAsync(tenant);
+        var patient = await TenantLabAsync(admin, "W" + Tag());
+        var fresh = await CriticalResultAsync(admin, tenant.TenantId, (await OrderAsync(admin, patient)).TestId);
+        var old = await CriticalResultAsync(admin, tenant.TenantId, (await OrderAsync(admin, patient)).TestId);
+        await _f.Db(async db =>
+        {
+            var r = await db.Results.SingleAsync(x => x.Id == old);
+            r.EnteredAt = DateTime.UtcNow.AddHours(-100);
+            await db.SaveChangesAsync();
+            return 0;
+        }, tenant.TenantId);
+        var summary = await Json(await admin.GetAsync($"{Base}/worklist/summary"));
+        var pending = await Json(await admin.GetAsync($"{Base}/panic/pending"));
+        Assert.Equal(1, summary["panic"]!.GetValue<int>());
+        Assert.Equal(1, pending.AsArray().Count);
+        Assert.NotEqual(fresh, old);
+    }
+
+    [Fact]
     public async Task Panic_call_phone_is_validated_on_create_and_update()
     {
         var tenant = await _f.CreateTenantAsync();

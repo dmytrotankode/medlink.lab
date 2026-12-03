@@ -88,7 +88,7 @@ export default {
     actionLabel,
     entityLabel,
     shortId (id) { return id ? String(id).slice(0, 8) : ''; },
-    userName (id) { const e = this.employees.find(x => x.id === id); return e ? (e.fullName || e.name) : (id ? String(id).slice(0, 8) : _tr('система')); },
+    userName (id) { const e = this.employees.find(x => x.id === id); return e ? (e.fullName || e.name) : (id && !/^[0-]+$/.test(String(id)) ? String(id).slice(0, 8) : _tr('система')); },
     actionColor (a) { const k = String(a || '').toUpperCase(); if (k.includes('DELETE') || k.includes('REJECT') || k.includes('CANCEL')) return 'negative'; if (k.includes('CREATE')) return 'positive'; if (k.includes('VERIFY') || k.includes('RELEASE')) return 'green-8'; return 'primary'; },
     apply () { this.pagination.page = 1; this.load(); },
     onRequest (props) { this.pagination = { ...this.pagination, ...props.pagination }; this.load(); },

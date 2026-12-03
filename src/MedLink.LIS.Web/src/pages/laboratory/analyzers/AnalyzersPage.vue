@@ -82,18 +82,11 @@
                 <q-item-label>{{ i.title || i.platform }}</q-item-label>
                 <q-item-label caption>{{ i.platform }} · {{ $tr('версія') }} {{ i.version }} · {{ sizeText(i.sizeBytes) }}</q-item-label>
                 <q-item-label caption class="mono" style="word-break: break-all">SHA-256: {{ i.sha256 }}</q-item-label>
-                <q-item-label v-if="i.notes" caption>{{ i.notes }}</q-item-label>
               </q-item-section>
               <q-item-section side><q-btn unelevated dense color="primary" icon="download" :label="$tr('Завантажити')" no-caps :data-testid="`installerDownload-${i.id}`" @click="$openApiFile($api.connectorInstallerUrl(i.id), { download: true })" /></q-item-section>
             </q-item>
             <q-item v-if="!installers.length && !installersLoading"><q-item-section class="text-grey-7" data-testid="installersEmpty">{{ $tr('Програми ще не викладено на сервер') }}</q-item-section></q-item>
           </q-list>
-        </q-card-section>
-        <q-card-section class="q-gutter-y-xs" data-testid="installersNext">
-          <div class="text-weight-medium">{{ $tr('Що далі') }}</div>
-          <div>1. {{ $tr('Встановіть програму на ПК, підключений до приладу') }}</div>
-          <div>2. {{ $tr('Створіть коннектор і отримайте ключ встановлення') }}</div>
-          <div>3. {{ $tr('Виконайте команду налаштування з ключем') }}</div>
         </q-card-section>
       </q-card>
     </q-dialog>

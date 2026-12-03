@@ -14,12 +14,11 @@
     <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
       <!-- СОП і форми -->
       <q-tab-panel name="forms" class="q-pa-none">
-        <div class="medlink-card q-pa-md q-mb-sm" data-testid="sopCard">
+        <div v-if="overview && overview.sops && overview.sops.length" class="medlink-card q-pa-md q-mb-sm" data-testid="sopCard">
           <div class="text-subtitle2">{{ $tr('СОП «Робота при недоступності ЛІС»') }}</div>
-          <div v-if="overview && overview.sops && overview.sops.length">
+          <div>
             <div v-for="s in overview.sops" :key="s.id" class="q-mt-xs"><q-icon name="rule" class="q-mr-xs" />{{ s.code }} — {{ s.title }}</div>
           </div>
-          <q-banner v-else-if="overview" dense class="bg-orange-1 text-deep-orange-9 q-mt-sm">{{ overview.sopHint || $tr('СОП не зареєстровано в реєстрі СОП') }}</q-banner>
         </div>
         <div class="medlink-card q-pa-md">
           <div class="text-subtitle2 q-mb-sm">{{ $tr('Порожні паперові форми (друк заздалегідь)') }}</div>

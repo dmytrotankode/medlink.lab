@@ -233,7 +233,7 @@ export default {
     badge (item) {
       switch (item.badgeKey) {
         case 'panic':
-          return this.panicCount > 0 ? { label: `${this.panicCount} CITO`, color: 'negative', hint: _tr('Усі невирішені критичні результати без дзвінка — за весь час') } : null;
+          return this.panicCount > 0 ? { label: String(this.panicCount), color: 'negative', hint: _tr('Критичні результати без дзвінка за останні 72 години') } : null;
         case 'cito':
           return this.citoCount > 0 ? { label: String(this.citoCount), color: 'deep-orange-6', hint: _tr('Термінові направлення') } : null;
         case 'pending': {

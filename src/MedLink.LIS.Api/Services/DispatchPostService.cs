@@ -299,12 +299,15 @@ public sealed class DispatchPostService
         var numbers = await _db.Orders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).Select(o => new { o.Id, o.OrderNumber }).ToDictionaryAsync(o => o.Id, o => o.OrderNumber);
         // сповіщення, що стосуються недоступних співробітнику відділень, не показуються (замовлення відфільтровано глобальним фільтром)
         alerts = alerts.Where(a => numbers.ContainsKey(a.OrderId)).ToList();
+        var testCodes = alerts.Select(a => a.TestCode).Distinct().ToList();
+        var testNames = await _db.Tests.AsNoTracking().Where(t => testCodes.Contains(t.Code)).Select(t => new { t.Code, t.Name }).ToListAsync();
+        var testNameByCode = testNames.GroupBy(t => t.Code).ToDictionary(g => g.Key, g => g.First().Name);
         return new
         {
             p.Code, p.Title, count = alerts.Count, severity = alerts.Count == 0 ? "ok" : Severity(alerts.Max(a => (now - a.DetectedAt).TotalMinutes), p.WarnMinutes, p.CritMinutes),
             items = alerts.Take(p.MaxRows).Select(a => new
             {
-                alertId = a.Id, a.OrderId, orderNumber = numbers.GetValueOrDefault(a.OrderId), a.TestCode, a.Flag, a.Status, statusLabel = CriticalAlertStatuses.Label(a.Status), a.DetectedAt,
+                alertId = a.Id, a.OrderId, orderNumber = numbers.GetValueOrDefault(a.OrderId), a.TestCode, testName = testNameByCode.GetValueOrDefault(a.TestCode), a.Flag, a.Status, statusLabel = CriticalAlertStatuses.Label(a.Status), a.DetectedAt,
                 ageMinutes = (int)(now - a.DetectedAt).TotalMinutes, a.DoctorName, a.DoctorNotifiedAt, a.EscalatedAt, a.EscalateAt, severity = Severity((now - a.DetectedAt).TotalMinutes, p.WarnMinutes, p.CritMinutes)
             })
         };
