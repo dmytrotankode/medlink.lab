@@ -48,7 +48,9 @@ public static class DisplayNames
             .Select(l => new { Code = l.MethodCode!, Name = l.MethodName! }).Distinct().ToListAsync(ct);
         foreach (var code in list)
         {
-            var name = types.FirstOrDefault(t => t.Code == code)?.Name ?? layers.FirstOrDefault(l => l.Code == code)?.Name
+            // «назва», що сама є службовим кодом (у шарі норм записано HEX_IFCC), назвою не вважається
+            var name = types.Where(t => t.Code == code && !IsInternalCode(t.Name)).Select(t => t.Name).FirstOrDefault()
+                       ?? layers.Where(l => l.Code == code && !IsInternalCode(l.Name)).Select(l => l.Name).FirstOrDefault()
                        ?? (MethodCatalog.TryGetValue(code, out var known) ? known : null);
             result[code] = name ?? (IsInternalCode(code) ? null : code);
         }

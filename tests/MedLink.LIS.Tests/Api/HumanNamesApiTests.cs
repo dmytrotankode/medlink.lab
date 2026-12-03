@@ -53,7 +53,14 @@ public class HumanNamesApiTests
         var abs = await Json(await Admin.GetAsync($"{Base}/dictionaries/antibiotics?pageSize=500"));
         var abId = abs["items"]!.AsArray().First(a => S(a!["code"]) == "CTX")!["id"]!.GetValue<int>();
         await Json(await Tech.PostAsJsonAsync($"{Base}/microbiology/isolates/{isolateId}/susceptibility", new { antibioticId = abId, zoneMm = 25 }));
-        foreach (var action in new[] { "PRELIMINARY", "ISOLATE", "COMPLETE" }) await Transition(id, action);
+        // переходи — від поточного статусу (додавання ізоляту вже може зрушити посів з інкубації)
+        var next = new Dictionary<string, string> { ["INCUBATING"] = "PRELIMINARY", ["PRELIMINARY"] = "ISOLATE", ["ISOLATED"] = "COMPLETE" };
+        for (var step = 0; step < 3; step++)
+        {
+            var status = S((await Json(await Tech.GetAsync($"{Base}/microbiology/cultures/{id}")))["status"])!;
+            if (status == "COMPLETED") break;
+            await Transition(id, next[status]);
+        }
 
         // картка завершеного посіву: номер замовлення і штрихкод (заголовок без службового id), назви, антибіотикограма
         var card = await Json(await Tech.GetAsync($"{Base}/microbiology/cultures/{id}"));
@@ -84,6 +91,7 @@ public class HumanNamesApiTests
     {
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+        using var tenant = TestTenantScope.Enter(db, _f.TenantId);
         var names = await DisplayNames.MethodNamesAsync(db, new[] { "HEX_IFCC", "NO_SUCH_METHOD", null, "" });
         Assert.False(string.IsNullOrWhiteSpace(names["HEX_IFCC"]));
         Assert.False(DisplayNames.IsInternalCode(names["HEX_IFCC"]), names["HEX_IFCC"]);
