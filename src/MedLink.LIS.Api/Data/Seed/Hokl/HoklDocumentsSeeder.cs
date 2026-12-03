@@ -102,12 +102,13 @@ public sealed class HoklDocumentsSeeder
         var templates = await _db.ConclusionTemplates.AsNoTracking().Where(t => t.ProfileId != null).ToListAsync();
         var doctor = HoklDemoSeeder.EmployeeId("doctor1");
         var added = 0;
+        var used = new HashSet<string>();
         foreach (var t in templates)
         {
             var orders = await _db.Orders.AsNoTracking().Where(o => o.Status == OrderStatuses.Released && o.Tests.Any(x => x.ProfileId == t.ProfileId)).OrderByDescending(o => o.ReleasedAt).Take(1).Select(o => o.Id).ToListAsync();
             foreach (var orderId in orders)
             {
-                if (await _db.ReportConclusions.AnyAsync(c => c.OrderId == orderId)) continue;
+                if (!used.Add(orderId) || await _db.ReportConclusions.AnyAsync(c => c.OrderId == orderId)) continue;
                 _db.ReportConclusions.Add(new LabReportConclusion
                 {
                     OrderId = orderId, Source = ConclusionSources.Template, TemplateId = t.Id, Text = t.Text, PerformerEmployeeId = doctor, InterpreterEmployeeId = doctor

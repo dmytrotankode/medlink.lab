@@ -49,7 +49,7 @@ public sealed class HoklClientsSeeder
                 PriceListId = list.Id, CoveragePct = 100, IsActive = true, ContactPerson = "Адміністратор клініки", Phone = "+380 57 " + (700 + Stable(d.Code) % 99).ToString("000") + "-00-" + (10 + Stable(d.Code + "x") % 89)
             });
         }
-        foreach (var p in codes.Values.Where(p => p.Kind == PayerKinds.Clinic && p.ClinicType == null && HoklData.IsClient(p.Code))) p.ClinicType = HoklData.ClinicTypeOf(p.Code);
+        foreach (var p in codes.Values.Where(p => p.Kind == PayerKinds.Clinic && p.ClinicType == null)) p.ClinicType = HoklData.IsClient(p.Code) ? HoklData.ClinicTypeOf(p.Code) : ClinicTypes.Other;
         await _db.SaveChangesAsync();
     }
 
