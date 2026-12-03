@@ -11774,6 +11774,80 @@ namespace MedLink.LIS.Api.Migrations
                     b.ToTable("lab_isolate");
                 });
 
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabKpiDaily", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Cnt")
+                        .HasColumnType("integer")
+                        .HasColumnName("cnt");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<DateTime>("Day")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Dim")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("dim");
+
+                    b.Property<string>("Dim2")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("dim2");
+
+                    b.Property<string>("Metric")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("metric");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<double>("SumValue")
+                        .HasColumnType("double precision")
+                        .HasColumnName("sum_value");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_kpi_daily");
+
+                    b.HasIndex("TenantId", "Metric", "Day")
+                        .HasDatabaseName("ix_lab_kpi_daily_tenant_id_metric_day");
+
+                    b.ToTable("lab_kpi_daily");
+                });
+
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabLabelTemplate", b =>
                 {
                     b.Property<string>("Id")
@@ -18724,6 +18798,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("NUMERIC(18,2)")
                         .HasColumnName("annual_limit_amount");
 
+                    b.Property<string>("ClinicType")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("clinic_type");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -22099,6 +22178,252 @@ namespace MedLink.LIS.Api.Migrations
                         .HasDatabaseName("ix_lab_reflex_rule_tenant_id");
 
                     b.ToTable("lab_reflex_rule");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabRegEntry", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Barcodes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("barcodes");
+
+                    b.Property<string>("CorrectionReason")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("correction_reason");
+
+                    b.Property<string>("CorrectsEntryId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("corrects_entry_id");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("ExecutorName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("executor_name");
+
+                    b.Property<string>("JournalId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("journal_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("OrderId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("OrderNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("order_number");
+
+                    b.Property<string>("Origin")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("origin");
+
+                    b.Property<string>("PatientName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("patient_name");
+
+                    b.Property<string>("PeriodKey")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("period_key");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("RegNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reg_number");
+
+                    b.Property<DateTime>("RegisteredAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<string>("RegisteredById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("registered_by_id");
+
+                    b.Property<string>("ResultsText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("results_text");
+
+                    b.Property<long>("SequenceValue")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence_value");
+
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source_kind");
+
+                    b.Property<string>("SourceRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_ref");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TestsText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("tests_text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_reg_entry");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_lab_reg_entry_journal_id");
+
+                    b.HasIndex("TenantId", "OrderId")
+                        .HasDatabaseName("ix_lab_reg_entry_tenant_id_order_id");
+
+                    b.HasIndex("TenantId", "JournalId", "RegisteredAt")
+                        .HasDatabaseName("ix_lab_reg_entry_tenant_id_journal_id_registered_at");
+
+                    b.HasIndex("TenantId", "JournalId", "PeriodKey", "SequenceValue")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lab_reg_entry_tenant_id_journal_id_period_key_sequence_value");
+
+                    b.HasIndex("TenantId", "JournalId", "SourceKind", "SourceRef")
+                        .HasDatabaseName("ix_lab_reg_entry_tenant_id_journal_id_source_kind_source_ref");
+
+                    b.ToTable("lab_reg_entry");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabRegJournal", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_on");
+
+                    b.Property<string>("FormBasis")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("form_basis");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LabSectionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("lab_section_id");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("modified_on");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NumberMask")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("number_mask");
+
+                    b.Property<int>("RecordState")
+                        .HasColumnType("integer")
+                        .HasColumnName("record_state");
+
+                    b.Property<string>("ResetPeriod")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("reset_period");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lab_reg_journal");
+
+                    b.HasIndex("LabSectionId")
+                        .HasDatabaseName("ix_lab_reg_journal_lab_section_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lab_reg_journal_tenant_id_code");
+
+                    b.ToTable("lab_reg_journal");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabRejectionReason", b =>
@@ -32441,6 +32766,29 @@ namespace MedLink.LIS.Api.Migrations
                         .HasConstraintName("fk_lab_reagent_lot_analyzer_id");
 
                     b.Navigation("Analyzer");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabRegEntry", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.LabRegJournal", "Journal")
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lab_reg_entry_journal_id");
+
+                    b.Navigation("Journal");
+                });
+
+            modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabRegJournal", b =>
+                {
+                    b.HasOne("MedLink.LIS.Api.Data.Entities.LabSection", "Section")
+                        .WithMany()
+                        .HasForeignKey("LabSectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lab_reg_journal_lab_section_id");
+
+                    b.Navigation("Section");
                 });
 
             modelBuilder.Entity("MedLink.LIS.Api.Data.Entities.LabReportArchive", b =>
