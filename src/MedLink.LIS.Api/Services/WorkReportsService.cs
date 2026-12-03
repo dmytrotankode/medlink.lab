@@ -63,8 +63,6 @@ public sealed partial class WorkReportsService
     {
         NormalizePeriod(f);
         var q = _db.OrderTests.AsNoTracking()
-            .Include(t => t.Order).ThenInclude(o => o!.Patient).Include(t => t.Order).ThenInclude(o => o!.Department).Include(t => t.Order).ThenInclude(o => o!.Items)
-            .Include(t => t.Sample).Include(t => t.AssignedAnalyzer).Include(t => t.Result).ThenInclude(r => r!.Analyzer).Include(t => t.Profile).Include(t => t.Test)
             .Where(t => (includeCancelled || t.Order!.Status != OrderStatuses.Cancelled) && t.Order!.LabDepartment == null);
         if (f.Status != "all") q = q.Where(t => Active.Contains(t.Status) && t.ReleasedAt == null);
         if (f.From.HasValue) q = q.Where(t => t.Order!.OrderDatetime >= f.From.Value);
@@ -80,10 +78,68 @@ public sealed partial class WorkReportsService
         return q;
     }
 
+    /// <summary>
+    /// Показники вибірки з графом, потрібним звітам і роботі за направленнями (дефект П8).
+    /// Раніше читався повний граф через Include, і для кожного показника створювалася окрема копія замовлення, пацієнта, відділення, проби й приладу з усіма колонками.
+    /// Звіт за місяць на обсязі ХОКЛ (≈123 тис. показників) виконувався понад 30 хв і вичерпував пам'ять служби.
+    /// Тепер кожна сутність читається один раз і лише з полями, які використовують звіти: показники й результати — одним запитом, замовлення, пацієнти, відділення, позиції й проби — окремими запитами за тією самою вибіркою.
+    /// Довідники (прилади, профілі, показники) підставляються з пам'яті.
+    /// Склад рядків і значення звітів не змінюються.
+    /// </summary>
     private async Task<List<LabOrderTest>> LoadAsync(WorkFilter f, bool includeCancelled = false)
     {
         // підрозділи лабораторії співробітника (FR-TND-014): звіти не показують чужі підрозділи
-        var list = await (await _access.ScopeSectionsAsync(Base(f, includeCancelled))).ToListAsync();
+        var scoped = await _access.ScopeSectionsAsync(Base(f, includeCancelled));
+        var list = await scoped.Select(t => new LabOrderTest
+        {
+            Id = t.Id, OrderId = t.OrderId, OrderItemId = t.OrderItemId, SampleId = t.SampleId, TestId = t.TestId, ProfileId = t.ProfileId, AssignedAnalyzerId = t.AssignedAnalyzerId,
+            TestCode = t.TestCode, TestName = t.TestName, Status = t.Status, ReleasedAt = t.ReleasedAt, RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy, DisplayOrder = t.DisplayOrder, RejectReason = t.RejectReason,
+            Result = t.Result == null ? null : new LabTestResult
+            {
+                Id = t.Result.Id, OrderTestId = t.Result.OrderTestId, AnalyzerId = t.Result.AnalyzerId, Flag = t.Result.Flag, NumericValue = t.Result.NumericValue, StringValue = t.Result.StringValue,
+                EnteredAt = t.Result.EnteredAt, Version = t.Result.Version
+            }
+        }).ToListAsync();
+        if (list.Count == 0) return list;
+
+        var orderIds = scoped.Select(t => t.OrderId);
+        var orders = await _db.Orders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).Select(o => new LabOrder
+        {
+            Id = o.Id, OrderNumber = o.OrderNumber, PatientId = o.PatientId, DepartmentId = o.DepartmentId, OrderDatetime = o.OrderDatetime, CreatedOn = o.CreatedOn, Status = o.Status,
+            IsUrgentCito = o.IsUrgentCito, IsAnonymous = o.IsAnonymous, AnonymousCode = o.AnonymousCode, ReferralType = o.ReferralType, ReferralContext = o.ReferralContext,
+            RequestingDepartmentName = o.RequestingDepartmentName, PackageCode = o.PackageCode, PackageName = o.PackageName, PackageChangedByDoctor = o.PackageChangedByDoctor,
+            TotalPrice = o.TotalPrice, PlannedCollectionAt = o.PlannedCollectionAt, MisReferralId = o.MisReferralId, DistributedAt = o.DistributedAt, LabDepartment = o.LabDepartment,
+            Ward = o.Ward, Bed = o.Bed, Room = o.Room
+        }).ToDictionaryAsync(o => o.Id);
+        var patients = await _db.Patients.AsNoTracking().Where(p => _db.Orders.Any(o => orderIds.Contains(o.Id) && o.PatientId == p.Id))
+            .Select(p => new OrdPatient { Id = p.Id, Caption = p.Caption }).ToDictionaryAsync(p => p.Id);
+        var departments = await _db.Divisions.AsNoTracking().Where(d => _db.Orders.Any(o => orderIds.Contains(o.Id) && o.DepartmentId == d.Id))
+            .Select(d => new TnDivision { Id = d.Id, Name = d.Name }).ToDictionaryAsync(d => d.Id);
+        var items = (await _db.OrderItems.AsNoTracking().Where(i => orderIds.Contains(i.OrderId))
+            .Select(i => new LabOrderItem { Id = i.Id, OrderId = i.OrderId, InterventionCode = i.InterventionCode, InterventionName = i.InterventionName, Status = i.Status, SelectionSource = i.SelectionSource, DisplayOrder = i.DisplayOrder })
+            .ToListAsync()).OrderBy(i => i.Id, StringComparer.Ordinal).ToLookup(i => i.OrderId);
+        var sampleIds = scoped.Where(t => t.SampleId != null).Select(t => t.SampleId);
+        var samples = await _db.Samples.AsNoTracking().Where(s => sampleIds.Contains(s.Id))
+            .Select(s => new LabOrderSample { Id = s.Id, OrderId = s.OrderId, Barcode = s.Barcode, CollectedAt = s.CollectedAt, ReceivedAt = s.ReceivedAt }).ToDictionaryAsync(s => s.Id);
+        var analyzers = await _db.Analyzers.AsNoTracking().ToDictionaryAsync(a => a.Id);
+        var profiles = await _db.Profiles.AsNoTracking().ToDictionaryAsync(p => p.Id);
+        var tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(d => d.Id);
+
+        foreach (var o in orders.Values)
+        {
+            o.Patient = patients.GetValueOrDefault(o.PatientId);
+            o.Department = o.DepartmentId != null ? departments.GetValueOrDefault(o.DepartmentId) : null;
+            o.Items = items[o.Id].ToList();
+        }
+        foreach (var t in list)
+        {
+            t.Order = orders.GetValueOrDefault(t.OrderId);
+            t.Sample = t.SampleId != null ? samples.GetValueOrDefault(t.SampleId) : null;
+            t.Profile = t.ProfileId != null ? profiles.GetValueOrDefault(t.ProfileId) : null;
+            t.Test = tests.GetValueOrDefault(t.TestId);
+            t.AssignedAnalyzer = t.AssignedAnalyzerId != null ? analyzers.GetValueOrDefault(t.AssignedAnalyzerId) : null;
+            if (t.Result is { } r) r.Analyzer = r.AnalyzerId != null ? analyzers.GetValueOrDefault(r.AnalyzerId) : null;
+        }
         if (!string.IsNullOrWhiteSpace(f.Source)) list = list.Where(t => ReferralSources.Of(t.Order!) == f.Source.ToUpperInvariant()).ToList();
         return list;
     }
