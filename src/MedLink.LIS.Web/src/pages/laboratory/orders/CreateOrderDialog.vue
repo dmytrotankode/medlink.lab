@@ -391,7 +391,9 @@ export default {
       handler (v) {
         if (v) {
           this.reset();
-          Promise.resolve(this.$store.dispatch('dictionaries/loadMany', ['profiles', 'tests', 'biomaterials', 'tube-types', 'employees', 'departments'])).then(() => this.applyCurrentUser());
+          const defaults = Promise.resolve(this.$api.referralDefaults()).catch(() => null);
+          Promise.all([this.$store.dispatch('dictionaries/loadMany', ['profiles', 'tests', 'biomaterials', 'tube-types', 'employees', 'departments']), defaults])
+            .then(([, d]) => this.applyCurrentUser(d));
         }
       }
     }
@@ -507,12 +509,23 @@ export default {
         this.referralLoading = false;
       }
     },
-    /** Відділення і лікар за поточним користувачем: відділення — з його підрозділу, лікар — він сам, якщо лікар; обидва поля можна змінити. */
-    applyCurrentUser () {
+    /**
+     * Відділення і лікар за поточним користувачем; обидва поля можна змінити. Лікар — він сам і його відділення.
+     * Реєстратор, медсестра — типові значення сервера (GET /context/referral-defaults): клінічне відділення свого підрозділу
+     * або відділення з останнього направлення, лікар — черговий цього відділення. Заповнюються лише порожні поля.
+     */
+    applyCurrentUser (defaults) {
       const me = this.$store.getters['context/currentEmployee'];
-      if (!me || !this.value) return;
-      if (!this.form.departmentId && me.departmentId) this.form.departmentId = me.departmentId;
-      if (!this.form.doctorId && (me.isDoctor || (this.employees.find(e => e.id === me.id) || {}).isDoctor)) this.form.doctorId = me.id;
+      if (!this.value) return;
+      if (me && (me.isDoctor || (this.employees.find(e => e.id === me.id) || {}).isDoctor)) {
+        if (!this.form.departmentId && me.departmentId) this.form.departmentId = me.departmentId;
+        if (!this.form.doctorId) this.form.doctorId = me.id;
+        return;
+      }
+      const d = defaults || null;
+      if (!d || !d.departmentId) return;
+      if (!this.form.departmentId) this.form.departmentId = d.departmentId;
+      if (!this.form.doctorId && d.doctorId && this.form.departmentId === d.departmentId) this.form.doctorId = d.doctorId;
     },
     onDepartmentChange () {
       // лікар іншого відділення не лишається в полі: список лікарів відділення підставляється за вибором

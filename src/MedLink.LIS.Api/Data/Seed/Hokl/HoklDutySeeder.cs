@@ -7,6 +7,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Core.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Data.Seed.Hokl;
@@ -65,8 +66,44 @@ public sealed class HoklDutySeeder
     public async Task<int> SeedAsync()
     {
         var n = await SeedDoctorsAsync();
+        n += await RepairClinicalDoctorsAsync();
         n += await SeedShiftsAsync();
         return n;
+    }
+
+    /// <summary>Службова (вигадана) адреса лікаря для сповіщень: ініціал і прізвище латиницею на домені example.ua, як у пацієнтів демо-даних.</summary>
+    public static string DemoEmail(string lastName, string firstName)
+    {
+        static string Latin(string s) => new string(TransliterationKmu2010.ToLatin(s).ToLowerInvariant().Where(c => c is >= 'a' and <= 'z').ToArray());
+        var first = Latin(firstName);
+        return (first.Length > 0 ? first[0] + "." : "") + Latin(lastName) + "@example.ua";
+    }
+
+    /// <summary>
+    /// Лікарі клінічних відділень (П4, П6 сухого прогону 03.12), зокрема додані вручну через «Співробітники»: посада «Лікар…» або тип посади «Лікарі» —
+    /// ознака лікаря (список «Лікар закладу», черговий відділення); чергові лікарі без e-mail отримують службову адресу для сповіщень про критичні значення.
+    /// </summary>
+    public async Task<int> RepairClinicalDoctorsAsync()
+    {
+        var doctorPosition = await _db.EnumRecordIdAsync("OrgPositionType", OrgDictionaryService.PositionTypeCodeFor(LabRoles.Doctor));
+        var rows = await _db.Employees.Include(e => e.Person).Include(e => e.LabSettings).Include(e => e.Department)
+            .Where(e => e.RecordState != RecordStates.Deleted && e.Department != null && e.Department.Type == DivisionTypes.Clinical && e.LabSettings != null)
+            .ToListAsync();
+        var changed = 0;
+        foreach (var e in rows)
+        {
+            var isDoctorByPosition = e.PositionTypeIds.Contains(doctorPosition) || (e.LabSettings!.PositionName ?? "").StartsWith("Лікар", StringComparison.OrdinalIgnoreCase);
+            if (!isDoctorByPosition) continue;
+            if (!e.LabSettings!.IsDoctor) { e.LabSettings.IsDoctor = true; changed++; }
+            if (!e.PositionTypeIds.Contains(doctorPosition)) { e.PositionTypeIds = e.PositionTypeIds.Append(doctorPosition).ToList(); changed++; }
+            if (e.Person != null && string.IsNullOrWhiteSpace(e.Person.Email) && !string.IsNullOrWhiteSpace(e.Person.LastName))
+            {
+                e.Person.Email = DemoEmail(e.Person.LastName!, e.Person.Name ?? "");
+                changed++;
+            }
+        }
+        if (changed > 0) await _db.SaveChangesAsync();
+        return changed;
     }
 
     private async Task<int> SeedDoctorsAsync()
@@ -78,7 +115,7 @@ public sealed class HoklDutySeeder
         {
             var id = DoctorEmployeeId(d.Key);
             if (await _db.Employees.AnyAsync(e => e.Id == id) || !divisions.TryGetValue(d.Division, out var divisionId)) continue;
-            var person = new CmnPerson { Id = DeterministicGuid.For("hokl:person:" + d.Key), LastName = d.LastName, Name = d.FirstName, MiddleName = d.MiddleName, NoIpn = true, Phone = d.Phone };
+            var person = new CmnPerson { Id = DeterministicGuid.For("hokl:person:" + d.Key), LastName = d.LastName, Name = d.FirstName, MiddleName = d.MiddleName, NoIpn = true, Phone = d.Phone, Email = DemoEmail(d.LastName, d.FirstName) };
             person.Caption = CmnPerson.BuildCaption(person.LastName, person.Name, person.MiddleName);
             _db.Persons.Add(person);
             _db.Employees.Add(new OrgEmployee

@@ -27,7 +27,7 @@
         <router-view v-if="isLogin || byAccessCode || showPageContent" :key="$route.fullPath" />
         <div v-else class="text-center q-pa-xl" data-testid="authInProgress">
           <q-spinner-dots color="primary" size="3em" />
-          <div class="text-subtitle2 text-uppercase q-mt-sm">{{ $tr('Триває процес авторизації') }}</div>
+          <div v-if="authSlow" class="text-subtitle2 text-uppercase q-mt-sm">{{ $tr('Триває процес авторизації') }}</div>
         </div>
       </q-page>
     </q-page-container>

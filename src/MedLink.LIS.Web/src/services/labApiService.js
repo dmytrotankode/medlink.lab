@@ -26,6 +26,7 @@ const labApi = {
   // ---------- 2.1 Контекст ----------
   getMe: () => data(http.get('/context/me')),
   getEmployees: () => data(http.get('/context/employees')),
+  referralDefaults: () => data(http.get('/context/referral-defaults')),
   health: () => data(http.get('/health', { baseURL: '' })),
 
   // ---------- 2.2 Довідники ----------

@@ -1,7 +1,7 @@
 {
-  "total": 18754,
+  "total": 18752,
   "files": 630,
-  "sha256": "2beaf88bd0fbb525f5bc3f46ff16deff13a6e3ddb94f5ecdf8485fb7e1bcd3b7",
+  "sha256": "4aaeff7a9d6466cd178bf5def44c17535881ce7c2ba989688f567bfbc5c7f9b2",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
@@ -536,7 +536,7 @@
     "src/MedLink.LIS.Web/src/services/signing/file-signing-service.js": 2,
     "src/MedLink.LIS.Web/src/services/signing/key-signing-service.js": 5,
     "src/MedLink.LIS.Web/src/services/uiPreferences.js": 1,
-    "src/MedLink.LIS.Web/src/store/modules/context.js": 3,
+    "src/MedLink.LIS.Web/src/store/modules/context.js": 1,
     "src/MedLink.LIS.Web/src/utils/auditLabels.js": 176,
     "src/MedLink.LIS.Web/src/utils/citoSla.js": 2,
     "src/MedLink.LIS.Web/src/utils/format.js": 7,

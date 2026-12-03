@@ -119,20 +119,28 @@ public sealed class CriticalAlertEngine
                 acknowledged++;
                 continue;
             }
+            // Отримувачі (П6 сухого прогону 03.12): лікар-направник; якщо його немає — черговий лікар відділення за графіком (lab_duty_shift);
+            // у системі — ще й черговий лікар лабораторії, що виконала дослідження (він телефонує у відділення), а без чергового лабораторії — завідувач.
             var orderDepartment = await db.Orders.AsNoTracking().Where(o => o.Id == r.OrderId).Select(o => o.DepartmentId).FirstOrDefaultAsync(ct);
             var onDuty = await DutyService.OnDutyEmployeeIdAsync(db, orderDepartment, now);
+            var labStaff = await LabOnDutyAsync(db, r.OrderTestId, now, ct);
+            if (labStaff.Count == 0) labStaff = (await HeadsAsync(db, settings, ct)).Select(h => h.Id).ToList();
             pushes.Add(new StaffAlertMessage(StaffAlertKinds.Critical, alert.Id, r.OrderId, r.OrderNumber, r.Id, r.TestCode,
                 $"Критичне значення: {r.TestCode}, замовлення №{r.OrderNumber}. Зв'яжіться з лікарем відділення.",
-                new[] { r.DoctorId, onDuty }.Where(x => !string.IsNullOrEmpty(x)).Cast<string>().Distinct().ToList()));
+                new[] { r.DoctorId, onDuty }.Concat(labStaff).Where(x => !string.IsNullOrEmpty(x)).Cast<string>().Distinct().ToList()));
             // FR-REF-004: клініка-направник (платник CLINIC) отримує сповіщення про критичне значення в чергу SMS/e-mail за контактами з картки платника
             await QueueClinicAsync(db, r.PayerId, r.OrderId, r.PatientId, r.OrderNumber, r.Id, settings.PanicPhone, now, alert, ct);
-            var doctor = r.DoctorId == null ? null : await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == r.DoctorId, ct);
+            var doctorId = r.DoctorId ?? onDuty;
+            var doctor = doctorId == null ? null : await db.Employees.AsNoTracking().Include(e => e.Person).FirstOrDefaultAsync(e => e.Id == doctorId && e.RecordState != RecordStates.Deleted, ct);
+            var byDuty = doctor != null && r.DoctorId == null;
             alert.DoctorEmployeeId = doctor?.Id;
             alert.DoctorName = doctor?.Caption ?? r.ReferrerDoctorName;
             var channels = await NotifyQueue.StaffChannelsAsync(db, doctor, ct);
             if (doctor == null || channels.Count == 0)
             {
-                alert.Note = doctor == null ? "Лікаря-направника в картках співробітників немає — сповіщення не надіслано, чекаємо дзвінка" : "У лікаря-направника немає e-mail і телефону — сповіщення не надіслано, чекаємо дзвінка";
+                alert.Note = doctor == null ? "Лікаря-направника в картках співробітників немає, чергового лікаря відділення теж — сповіщення не надіслано, чекаємо дзвінка"
+                    : byDuty ? Localization.ApiText.Text("CriticalAlert.Note.DutyNoContacts")
+                    : "У лікаря-направника немає e-mail і телефону — сповіщення не надіслано, чекаємо дзвінка";
                 Audit(db, "CRITICAL_DETECTED", alert, now, alert.Note);
                 continue;
             }
@@ -141,7 +149,7 @@ public sealed class CriticalAlertEngine
                 if (await NotifyQueue.EnqueueStaffAsync(db, NotifyRecipients.Doctor, doctor.Id, r.PatientId, r.OrderId, ch, NotifyTemplates.CriticalResult, text, CriticalAckLink.Path(_config, alert.Id), $"crit:{r.Id}:doctor:{ch}", now) != null)
                     doctorQueued++;
             alert.DoctorNotifiedAt = now; alert.DoctorChannels = string.Join(",", channels);
-            Audit(db, "CRITICAL_NOTIFY_DOCTOR", alert, now, $"Сповіщення лікарю {alert.DoctorName}: {alert.DoctorChannels}");
+            Audit(db, "CRITICAL_NOTIFY_DOCTOR", alert, now, byDuty ? Localization.ApiText.Format("CriticalAlert.Audit.DutyNotified", alert.DoctorName, alert.DoctorChannels) : $"Сповіщення лікарю {alert.DoctorName}: {alert.DoctorChannels}");
         }
         if (detected > 0) await db.SaveChangesAsync(ct);
         await FlushPushAsync(db, pushes);
@@ -230,6 +238,22 @@ public sealed class CriticalAlertEngine
         Audit(db, "CRITICAL_ESCALATE", a, now, $"Ланка {step.StepNo} «{step.Title}» (через {step.AfterMinutes} хв): " +
             (to.Count == 0 ? "немає контактів" : string.Join(", ", people.Where(h => to.Contains(h.Id)).Select(h => h.Caption))));
         return true;
+    }
+
+    /// <summary>
+    /// Черговий лікар лабораторного підрозділу, де виконано дослідження (підрозділ приладу, інакше секції проби), за графіком lab_duty_shift.
+    /// Порожньо — підрозділ невідомий або в ньому зараз ніхто не чергує.
+    /// </summary>
+    internal static async Task<List<string>> LabOnDutyAsync(LisDbContext db, string orderTestId, DateTime now, CancellationToken ct)
+    {
+        var t = await db.OrderTests.AsNoTracking().Where(x => x.Id == orderTestId)
+            .Select(x => new { Analyzer = x.AssignedAnalyzer != null ? x.AssignedAnalyzer.DepartmentId : null, Section = x.Sample != null && x.Sample.LabSection != null ? x.Sample.LabSection.DepartmentId : null })
+            .FirstOrDefaultAsync(ct);
+        var labDept = t?.Analyzer ?? t?.Section;
+        if (string.IsNullOrEmpty(labDept)) return new List<string>();
+        return await db.DutyShifts.AsNoTracking()
+            .Where(s => s.DepartmentId == labDept && s.RecordState != RecordStates.Deleted && s.StartsAt <= now && s.EndsAt > now && s.Employee!.RecordState != RecordStates.Deleted)
+            .Select(s => s.EmployeeId).Distinct().ToListAsync(ct);
     }
 
     internal static async Task<List<OrgEmployee>> HeadsAsync(LisDbContext db, LabSettings s, CancellationToken ct)
