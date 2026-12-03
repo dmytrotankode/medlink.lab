@@ -86,7 +86,7 @@
             <template v-slot:header>
               <q-item-section avatar><q-icon :name="p.kind === 'INTERNAL' ? 'home' : 'apartment'" :color="p.kind === 'INTERNAL' ? 'positive' : 'primary'" /></q-item-section>
               <q-item-section>
-                <q-item-label><b>{{ p.name }}</b> <span class="text-grey-7">({{ p.code }})</span></q-item-label>
+                <q-item-label><b>{{ p.name }}</b></q-item-label>
                 <q-item-label caption>{{ $tr('{0} · обмін: {1} · TAT {2} год', [p.kind === 'INTERNAL' ? $tr('Власна лабораторія') : $tr('Зовнішня лабораторія'), modeLabel(p.exchangeMode), p.defaultTatHours]) }}<span v-if="p.contractNumber"> {{ $tr('· договір {0}', [p.contractNumber]) }}</span></q-item-label>
               </q-item-section>
             </template>

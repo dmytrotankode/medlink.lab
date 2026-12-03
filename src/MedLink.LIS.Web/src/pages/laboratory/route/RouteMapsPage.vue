@@ -309,7 +309,7 @@ export default {
     triggerOptions () { return TRIGGERS; },
     actionOptions () { return ACTIONS; },
     competencyKinds () { return this.options.competencyKinds || []; },
-    sectionOptions () { return (this.options.sections || []).map(s => ({ value: s.code, label: `${s.code} ${s.name || ''}` })); },
+    sectionOptions () { return (this.options.sections || []).map(s => ({ value: s.code, label: s.name || s.code })); },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
     routeOptions () { return this.maps.map(m => ({ value: m.id, label: `${m.code} ${m.name}` })); },
     stageOptions () {

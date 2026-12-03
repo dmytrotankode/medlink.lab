@@ -211,7 +211,7 @@ public sealed class OrderService
         return rows.Select(r => new DuplicateOrderTestDto
         {
             TestCode = r.TestCode, TestName = r.TestName, OrderId = r.OrderId, OrderNumber = r.OrderNumber, OrderDatetime = r.OrderDatetime, OrderStatus = r.OrderStatus, TestStatus = r.Status, PayerKind = r.PayerKind,
-            Message = $"{r.TestName} ({r.TestCode}) уже призначено в замовленні №{r.OrderNumber} від {r.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm} — можлива повторна оплата"
+            Message = $"{RegistrationJournalEngine.TestTitle(r.TestName, r.TestCode)} уже призначено в замовленні №{r.OrderNumber} від {r.OrderDatetime.ToLocalTime():dd.MM.yyyy HH:mm} — можлива повторна оплата"
         }).ToList();
     }
 
@@ -492,7 +492,7 @@ public sealed class OrderService
         var order = await LoadAsync(orderId);
         var test = order.Tests.FirstOrDefault(t => t.Id == orderTestId) ?? throw NotFoundException.For("Тест замовлення", orderTestId);
         _policy.Ensure(LisEntities.Order, OrderActions.RemoveTest, order.Status, $"Замовлення {order.OrderNumber}");
-        _policy.Ensure(LisEntities.OrderTest, TestActions.Remove, test.Status, $"Тест {test.TestCode}");
+        _policy.Ensure(LisEntities.OrderTest, TestActions.Remove, test.Status, $"Тест «{RegistrationJournalEngine.TestTitle(test.TestName, test.TestCode)}»");
         order.Tests.Remove(test);
         _db.OrderTests.Remove(test);
         if (test.ProfileId == null) order.TotalPrice -= test.Test?.Price ?? 0;
@@ -526,7 +526,7 @@ public sealed class OrderService
         foreach (var tid in req.OrderTestIds)
         {
             var t = order.Tests.FirstOrDefault(x => x.Id == tid) ?? throw NotFoundException.For("Тест замовлення", tid);
-            if (t.Status != OrderTestStatuses.Pending) throw new ConflictException($"Тест {t.TestCode} вже в роботі — перенести на іншу пробірку неможливо");
+            if (t.Status != OrderTestStatuses.Pending) throw new ConflictException($"Тест «{RegistrationJournalEngine.TestTitle(t.TestName, t.TestCode)}» вже в роботі — перенести на іншу пробірку неможливо");
             t.SampleId = sample.Id;
         }
         _audit.Log("ADD_SAMPLE", "lab_order_sample", sample.Id, null, new { sample.Barcode, order.OrderNumber });
@@ -609,7 +609,7 @@ public sealed class OrderService
         // Якщо всі тести вже верифіковано, а статус ще IN_PROGRESS — довершуємо автоматично
         _state.RecomputeCompletion(order);
         var rule = _policy.Ensure(LisEntities.Order, OrderActions.Release, order.Status, $"Замовлення {order.OrderNumber}");
-        var pending = order.Tests.Where(t => !OrderTestStatuses.Final.Contains(t.Status)).Select(t => t.TestCode).ToList();
+        var pending = order.Tests.Where(t => !OrderTestStatuses.Final.Contains(t.Status)).Select(t => RegistrationJournalEngine.TestTitle(t.TestName, t.TestCode)).ToList();
         if (pending.Count > 0) throw new ConflictException($"Видача неможлива: не верифіковано тести {string.Join(", ", pending)}");
         if (!order.Tests.Any(t => OrderTestStatuses.VerifiedAny.Contains(t.Status))) throw new ConflictException("Видача неможлива: у замовленні немає верифікованих результатів");
 

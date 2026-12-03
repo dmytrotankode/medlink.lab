@@ -13,7 +13,7 @@
         <thead><tr><th class="text-left">{{ $tr('Послуга') }}</th><th class="text-right">{{ $tr('Вартість') }}</th><th class="text-right">{{ $tr('Платник') }}</th><th class="text-right">{{ $tr('Пацієнт') }}</th><th></th></tr></thead>
         <tbody>
           <tr v-for="c in b.charges" :key="c.id">
-            <td><b>{{ c.code }}</b> {{ c.name }}
+            <td>{{ c.name }}
               <q-badge v-if="c.isPackage" color="primary" :label="$tr('пакет')" class="q-ml-xs" />
               <q-badge v-if="c.isNotCovered" color="deep-orange-5" :label="$tr('не покривається')" class="q-ml-xs" />
               <q-badge v-if="c.isPatientChoice" color="grey-6" :label="$tr('сплачує сам')" class="q-ml-xs" />

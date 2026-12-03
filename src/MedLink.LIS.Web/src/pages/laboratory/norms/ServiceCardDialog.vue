@@ -74,7 +74,7 @@
           <!-- Норми -->
           <q-tab-panel name="norms">
             <div class="medlink-card q-pa-sm q-mb-sm row items-center q-col-gutter-sm">
-              <div class="col-12 col-md-4"><q-select v-model="normsTest" dense outlined clearable :label="$tr('Показник')" :options="tests.map(t => ({ value: t.code, label: `${t.code} — ${t.name}` }))" emit-value map-options /></div>
+              <div class="col-12 col-md-4"><q-select v-model="normsTest" dense outlined clearable :label="$tr('Показник')" :options="tests.map(t => ({ value: t.code, label: t.name || t.code }))" emit-value map-options /></div>
               <div class="col-12 col-md-3 text-right"><q-btn color="primary" icon="add" :label="$tr('Додати шар')" :disable="!normsTest && tests.length !== 1" data-testid="layerAdd" @click="openLayer(null)" /></div>
             </div>
             <div v-for="group in groupedLayers" :key="group.key" class="medlink-card q-mb-sm">
@@ -109,7 +109,7 @@
                   <div class="section-title">{{ $tr('Методики та аналізатори') }}</div>
                   <q-list dense separator>
                     <q-item v-for="t in tests" :key="t.id">
-                      <q-item-section><q-item-label><b>{{ t.code }}</b> {{ t.name }}</q-item-label><q-item-label caption>{{ $tr('методика: {0} · delta {1}% / {2} год · {3} зн.', [methodName(t.methodId), t.deltaCheckMaxPct || '—', t.deltaCheckHours || 72, t.decimalPlaces]) }}</q-item-label></q-item-section>
+                      <q-item-section><q-item-label><b>{{ t.name || t.code }}</b></q-item-label><q-item-label caption>{{ $tr('методика: {0} · delta {1}% / {2} год · {3} зн.', [methodName(t.methodId), t.deltaCheckMaxPct || '—', t.deltaCheckHours || 72, t.decimalPlaces]) }}</q-item-label></q-item-section>
                       <q-item-section side><q-badge v-if="t.loincCode" color="blue-grey-6" :label="'LOINC ' + t.loincCode" /></q-item-section>
                     </q-item>
                   </q-list>
@@ -120,7 +120,7 @@
                   <div class="section-title">{{ $tr('Reflex-правила') }}</div>
                   <q-list dense separator>
                     <q-item v-for="r in reflexRules" :key="r.id">
-                      <q-item-section><q-item-label>{{ r.triggerTestCode }} {{ r.conditionOperator }} {{ r.thresholdValue }} → <b>{{ r.reflexTestCode }}</b></q-item-label><q-item-label caption>{{ r.description }} {{ r.autoApprove ? $tr('· авто') : $tr('· підтвердження лаборантом') }}</q-item-label></q-item-section>
+                      <q-item-section><q-item-label>{{ testTitle(r.triggerTestCode) }} {{ r.conditionOperator }} {{ r.thresholdValue }} → <b>{{ testTitle(r.reflexTestCode) }}</b></q-item-label><q-item-label caption>{{ r.description }} {{ r.autoApprove ? $tr('· авто') : $tr('· підтвердження лаборантом') }}</q-item-label></q-item-section>
                     </q-item>
                     <q-item v-if="!reflexRules.length"><q-item-section class="text-grey-6">{{ $tr('Reflex-правил для показників профілю немає') }}</q-item-section></q-item>
                   </q-list>
@@ -149,11 +149,13 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import NormLayerDialog from './NormLayerDialog.vue';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import ResolverPlayground from './ResolverPlayground.vue';
 import { LAYER_TYPE, AGE_UNITS, MENSTRUAL_PHASES } from '../../../utils/statuses';
 
 export default {
   name: 'ServiceCardDialog',
+  mixins: [testNamesMixin],
   components: { NormLayerDialog, ResolverPlayground },
   props: { value: Boolean, profile: { type: Object, default: null } },
   data () {

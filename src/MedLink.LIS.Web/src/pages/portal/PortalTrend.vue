@@ -46,7 +46,7 @@ export default {
   data () { return { code: this.testCode, points: [], loaded: false, view: { mode: 'NONE', showChart: false } }; },
   computed: {
     tests () { return this.$store.getters['dictionaries/items']('tests'); },
-    testOptions () { return this.tests.map(t => ({ value: t.code, label: `${t.code} — ${t.name}` })); },
+    testOptions () { return this.tests.map(t => ({ value: t.code, label: t.name || t.code })); },
     testDef () { return this.tests.find(t => t.code === this.code); },
     testName () { return (this.testDef && this.testDef.name) || (this.points[0] && this.points[0].testName) || this.code; },
     unit () { return (this.points.slice(-1)[0] && this.points.slice(-1)[0].unit) || (this.testDef && this.testDef.unit) || ''; },

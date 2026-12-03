@@ -47,7 +47,7 @@
             <template v-slot:header>
               <q-item-section avatar><q-icon :name="l.isDefault ? 'storefront' : 'description'" :color="l.isDefault ? 'positive' : 'primary'" /></q-item-section>
               <q-item-section>
-                <q-item-label><b>{{ l.name }}</b> <span class="text-grey-6">· {{ l.code }}</span> <q-badge data-guide-id="pricing-retail" v-if="l.isDefault" color="positive" :label="$tr('роздрібний')" class="q-ml-xs" /> <q-badge v-if="dirty[l.id]" color="orange-8" :label="$tr('не збережено')" class="q-ml-xs" /> <q-badge v-if="l.isActive === false" color="grey-6" :label="$tr('архів')" class="q-ml-xs" /></q-item-label>
+                <q-item-label><b>{{ l.name }}</b> <q-badge data-guide-id="pricing-retail" v-if="l.isDefault" color="positive" :label="$tr('роздрібний')" class="q-ml-xs" /> <q-badge v-if="dirty[l.id]" color="orange-8" :label="$tr('не збережено')" class="q-ml-xs" /> <q-badge v-if="l.isActive === false" color="grey-6" :label="$tr('архів')" class="q-ml-xs" /></q-item-label>
                 <q-item-label caption>{{ l.validFrom | date }} — {{ l.validTo ? $options.filters.date(l.validTo) : $tr('безстроково') }} · <span v-if="l.isDefault && !l.items.length">{{ $tr('ціни беруться з прайсу МІС') }}</span><span v-else>{{ $tr('позицій {0}', [l.itemsCount]) }}</span> {{ $tr('· пакетів {0}', [l.packages.length]) }}</q-item-label>
               </q-item-section>
             </template>
@@ -80,7 +80,7 @@
                 </tbody>
               </q-markup-table>
               <div v-for="p in l.packages" :key="p.id" class="text-caption q-mb-xs">
-                <q-icon name="inventory_2" color="primary" /> {{ $tr('Пакет') }} <b>{{ p.name }}</b> · {{ p.code }} — {{ p.price | money }} <q-badge v-if="p.isActive === false" color="grey-6" :label="$tr('архів')" />
+                <q-icon name="inventory_2" color="primary" /> {{ $tr('Пакет') }} <b>{{ p.name }}</b> — {{ p.price | money }} <q-badge v-if="p.isActive === false" color="grey-6" :label="$tr('архів')" />
                 <q-btn flat dense round size="xs" icon="edit" color="primary" :disable="!canEditPackages" :data-testid="`pkgEdit-${p.code}`" @click="openPackage(l, p)" />
                 <q-btn flat dense round size="xs" icon="delete" color="grey-7" :disable="!canDeletePackages" :data-testid="`pkgDelete-${p.code}`" @click="removePackage(l, p)" />
                 <ul class="q-my-none"><li v-for="m in p.members" :key="m">{{ itemName({ profileId: m, testId: m }) }}</li></ul>
@@ -231,8 +231,9 @@ export default {
     visibleLists () { return this.lists.filter(l => this.showArchive || l.isActive !== false); },
     kindOptions () { return [['INSURANCE', _tr('Страхова програма')], ['ENTERPRISE', _tr('Підприємство')], ['CLINIC', _tr('Клініка-партнер')], ['NSZU', _tr('НСЗУ')], ['INTERNAL', _tr('Внутрішнє')], ['PATIENT', _tr('Пацієнт')]].map(([value, label]) => ({ value, label })); },
     listOptions () { return this.lists.filter(l => l.isActive !== false).map(l => ({ value: l.id, label: l.name })); },
-    memberOptions () { return [...this.profiles.map(p => ({ value: p.code, label: `${p.code} — ${p.name}` })), ...this.tests.map(t => ({ value: t.code, label: `${t.code} — ${t.name}` }))]; },
-    memberOptionsFiltered () { const f = this.memberFilter.toLowerCase(); return this.memberOptions.filter(o => !f || o.label.toLowerCase().includes(f)); },
+    memberOptions () { return [...this.profiles.map(p => ({ value: p.code, label: p.name || p.code })), ...this.tests.map(t => ({ value: t.code, label: t.name || t.code }))]; },
+    // підпис — назва; пошук і за кодом
+    memberOptionsFiltered () { const f = this.memberFilter.toLowerCase(); return this.memberOptions.filter(o => !f || `${o.label} ${o.value}`.toLowerCase().includes(f)); },
     hasDirty () { return Object.keys(this.dirty).some(k => this.dirty[k]); }
   },
   created () { this.$store.dispatch('dictionaries/loadMany', ['profiles', 'tests']); this.load(); },

@@ -6056,5 +6056,8 @@
   "b.aeb47e9765": "Entered in error",
   "b.b019817191": "Suspended",
   "b.e12b2de171": "Inactive",
-  "b.633f94b702": "Isolated"
+  "b.633f94b702": "Isolated",
+  "b.c44c076786": "{0} · {1} · {2} ind.",
+  "b.07075b4ef9": "LIS service: {0}",
+  "b.681d60da99": "Intervention «{0}» will be mapped to service «{1}»."
 }

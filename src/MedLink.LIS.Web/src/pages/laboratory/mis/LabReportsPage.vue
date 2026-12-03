@@ -56,7 +56,7 @@
               </thead>
               <tbody>
                 <tr v-for="r in g.rows" :key="r.code">
-                  <td><b>{{ r.code }}</b>&nbsp;<span class="text-grey-7">{{ r.name }}</span></td>
+                  <td>{{ r.name || testTitle(r.code) }}</td>
                   <td>{{ r.unit }}</td>
                   <td class="text-caption">{{ r.reference }}</td>
                   <td v-for="(v, vi) in r.values" :key="vi" class="text-center" :class="v && v.critical ? 'bg-red-2 text-weight-bold' : v && v.arrow ? 'bg-orange-1' : ''">

@@ -73,7 +73,7 @@
               <thead><tr><th class="text-left">{{ $tr('Показник') }}</th><th class="text-left">{{ $tr('Прилад') }}</th><th class="text-left">{{ $tr('Черга · час виконання') }}</th><th class="text-left">{{ $tr('Стан') }}</th></tr></thead>
               <tbody>
                 <tr v-for="t in item.tests" :key="t.orderTestId" :class="t.routingStatus === 'NO_EQUIPMENT' ? 'bg-red-1' : ''">
-                  <td><b>{{ t.code }}</b>&nbsp;<span class="text-grey-7">{{ t.name }}</span> <q-badge v-if="t.isRequired" outline color="grey-7" :label="$tr('обов’язковий')" class="q-ml-xs" /></td>
+                  <td>{{ t.name || t.code }} <q-badge v-if="t.isRequired" outline color="grey-7" :label="$tr('обов’язковий')" class="q-ml-xs" /></td>
                   <td style="min-width: 220px">
                     <q-select data-guide-id="refs-analyzer" v-if="editable(t)" dense outlined emit-value map-options :value="t.analyzerId" :options="candidateOptions(t)" :data-testid="`analyzer-${t.code}`"
                       @input="v => change(t, v)">
