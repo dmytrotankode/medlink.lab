@@ -1,7 +1,7 @@
 {
-  "total": 18757,
+  "total": 18755,
   "files": 630,
-  "sha256": "942eb7418819609170fdb6f1f55a66db6a2d7934452707ffbb2b09f437d2843c",
+  "sha256": "46f0b94374c0d7fe07a61f8028755eccecd24ec2c04038986f2b656c897956e2",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
@@ -361,7 +361,7 @@
     "src/MedLink.LIS.Web/src/components/orders/OrderBilling.vue": 78,
     "src/MedLink.LIS.Web/src/components/orders/OrderConsentsPanel.vue": 26,
     "src/MedLink.LIS.Web/src/components/orders/OrderItemsPanel.vue": 30,
-    "src/MedLink.LIS.Web/src/components/orders/OrderMatrix.vue": 47,
+    "src/MedLink.LIS.Web/src/components/orders/OrderMatrix.vue": 46,
     "src/MedLink.LIS.Web/src/components/orders/OrderStepper.vue": 2,
     "src/MedLink.LIS.Web/src/components/quality/SopButton.vue": 19,
     "src/MedLink.LIS.Web/src/components/results/DifferentialCounterDialog.vue": 16,
@@ -501,7 +501,7 @@
     "src/MedLink.LIS.Web/src/pages/laboratory/reports/ReportSchedulesPanel.vue": 43,
     "src/MedLink.LIS.Web/src/pages/laboratory/reports/ReportToolsPage.vue": 8,
     "src/MedLink.LIS.Web/src/pages/laboratory/route/RouteMapsPage.vue": 160,
-    "src/MedLink.LIS.Web/src/pages/laboratory/route/ServiceResourcesPage.vue": 84,
+    "src/MedLink.LIS.Web/src/pages/laboratory/route/ServiceResourcesPage.vue": 83,
     "src/MedLink.LIS.Web/src/pages/laboratory/samples/SampleProcessing.vue": 39,
     "src/MedLink.LIS.Web/src/pages/laboratory/sections/DepartmentJournalPage.vue": 21,
     "src/MedLink.LIS.Web/src/pages/laboratory/sections/LabSectionsPage.vue": 48,

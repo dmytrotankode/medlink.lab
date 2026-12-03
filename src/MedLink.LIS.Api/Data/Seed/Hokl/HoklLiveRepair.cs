@@ -111,7 +111,7 @@ public sealed class HoklLiveRepair
                         && (o.OrderDatetime < routineCutoff || (o.IsUrgentCito && o.OrderDatetime < citoCutoff))
                         && o.MisReferralId == null
                         && (o.ClinicalNotes == null || !o.ClinicalNotes.StartsWith("Масове надходження")
-                            || !_db.PatientIdentifiers.Any(i => i.PatientId == o.PatientId && i.System == MassCasualtyService.TemporarySystem)))
+                            || !_db.PatientIdentifiers.Any(i => i.PatientId == o.PatientId && i.System == MedLink.LIS.Api.Services.MassCasualtyService.TemporarySystem)))
             .Select(o => o.Id).ToListAsync();
         if (ids.Count == 0) return (0, new List<string>(), 0, null, null);
 

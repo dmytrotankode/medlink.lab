@@ -57,8 +57,10 @@ public sealed partial class HoklScreensSeeder
     /// <summary>Видаляє всі маркери F3 (скидання історії ХОКЛ): блоки, що спиралися на замовлення, наповнюються заново.</summary>
     public static Task ClearMarkersAsync(LisDbContext db)
     {
-        var prefix = SeedService.MarkerCode(MarkerPrefix);
-        return db.SeedMarkers.Where(m => m.Code.StartsWith(prefix)).ExecuteDeleteAsync();
+        // код маркера — детермінований GUID (на PostgreSQL це uuid, StartsWith неможливий): статичні блоки — за кодом, добові (черга, журнал) — за приміткою
+        var codes = new[] { "documents", "competency", "routemaps", "integrations", "mail", "cost", "racks", "logistics", "performers", "cyto", "finance", "plate", "sendout", "mis" }
+            .Select(n => SeedService.MarkerCode(MarkerPrefix + n)).ToList();
+        return db.SeedMarkers.Where(m => codes.Contains(m.Code) || (m.Note != null && (m.Note.StartsWith("Електронна черга") || m.Note.StartsWith("Журнал відділення")))).ExecuteDeleteAsync();
     }
 
     private async Task StepAsync(string name, string note, Func<Task<int>> action)

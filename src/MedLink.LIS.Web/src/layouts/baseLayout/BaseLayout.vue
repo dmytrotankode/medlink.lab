@@ -202,7 +202,7 @@ export default {
     gatewayLabel () {
       if (this.apiOffline) return this.$tr('немає зв’язку');
       if (!this.gatewayTotal) return this.$tr('не налаштовано');
-      if (this.gatewayOnline === this.gatewayTotal) return this.$tr('Онлайн');
+      if (this.gatewayOnline === this.gatewayTotal) return this.$t('header.gatewayOnline');
       return this.$tr('Онлайн ({0}/{1})', [this.gatewayOnline, this.gatewayTotal]);
     },
     gatewayClass () {
