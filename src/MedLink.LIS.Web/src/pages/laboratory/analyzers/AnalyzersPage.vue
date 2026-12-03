@@ -3,15 +3,9 @@
     <page-header :title="$tr('Аналізатори та коннектори')" icon="fas fa-network-wired" :subtitle="$tr('Шлюз приладів: інсталяції MedLink LabConnector, аналізатори (ASTM/HL7/TEXT), карти параметрів, симулятор повідомлень')" :breadcrumbs="[{ label: $tr('Аналізатори') }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn v-if="can.monitoring" data-guide-id="analyzers-monitoring-link" outline dense color="primary" icon="monitor_heart" :label="$tr('Моніторинг')" no-caps data-testid="monitoringOpen" :to="{ name: 'lab-monitoring' }" />
-      <q-btn outline dense color="primary" icon="get_app" :label="$tr('Програми для приладів')" no-caps data-testid="installersOpen" :disable="!can.connectorCreate" @click="openInstallers" />
-      <span class="inline-block">
-        <q-btn outline dense color="primary" icon="router" :label="$tr('Новий коннектор')" data-testid="connectorCreate" :disable="!can.connectorCreate" @click="connectorOpen = true" />
-        <q-tooltip v-if="!can.connectorCreate">{{ noRightHint }}</q-tooltip>
-      </span>
-      <span class="inline-block">
-        <q-btn unelevated dense color="primary" icon="add" :label="$tr('Новий аналізатор')" data-testid="analyzerCreate" :disable="!can.analyzerCreate" @click="openAnalyzer(null)" />
-        <q-tooltip v-if="!can.analyzerCreate">{{ noRightHint }}</q-tooltip>
-      </span>
+      <q-btn v-if="can.connectorCreate" outline dense color="primary" icon="get_app" :label="$tr('Програми для приладів')" no-caps data-testid="installersOpen" @click="openInstallers" />
+      <q-btn v-if="can.connectorCreate" outline dense color="primary" icon="router" :label="$tr('Новий коннектор')" data-testid="connectorCreate" @click="connectorOpen = true" />
+      <q-btn v-if="can.analyzerCreate" unelevated dense color="primary" icon="add" :label="$tr('Новий аналізатор')" data-testid="analyzerCreate" @click="openAnalyzer(null)" />
     </page-header>
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
@@ -32,11 +26,11 @@
         <template v-slot:body-cell-actions="props">
           <q-td :props="props" class="text-right no-wrap">
             <q-btn data-guide-id="analyzers-ico-card" flat dense round size="sm" icon="visibility" color="grey-8" :aria-label="$tr('Картка та журнал')" @click="openConnectorCard(props.row)"><q-tooltip>{{ $tr('Картка / журнал') }}</q-tooltip></q-btn>
-            <q-btn data-guide-id="analyzers-ico-zip" flat dense round size="sm" icon="download" color="primary" :aria-label="$tr('Завантажити налаштування')" @click="$openApiFile($api.connectorDownloadUrl(props.row.id), { download: true })"><q-tooltip>{{ $tr('Завантажити ZIP (appsettings + інструкція)') }}</q-tooltip></q-btn>
-            <q-btn data-guide-id="analyzers-ico-key" flat dense round size="sm" icon="vpn_key" color="orange-8" :aria-label="$tr('Перевипустити ключ')" :disable="!can.connectorRotateKey" @click="rotateKey(props.row)"><q-tooltip>{{ can.connectorRotateKey ? $tr('Перевипустити ключ') : noRightHint }}</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="edit" color="primary" :aria-label="$tr('Змінити коннектор')" :disable="!can.connectorEdit" @click="editConnector(props.row)"><q-tooltip>{{ can.connectorEdit ? $tr('Змінити') : noRightHint }}</q-tooltip></q-btn>
-            <q-btn data-guide-id="analyzers-ico-off" flat dense round size="sm" icon="power_off" color="negative" :aria-label="$tr('Вимкнути коннектор')" :disable="props.row.status === 'DISABLED' || !can.connectorDisable" @click="disableConnector(props.row)"><q-tooltip>{{ can.connectorDisable ? $tr('Вимкнути') : noRightHint }}</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="delete" color="grey-7" :aria-label="$tr('Видалити коннектор')" :disable="!can.connectorDelete" @click="askDeleteConnector(props.row)"><q-tooltip>{{ can.connectorDelete ? $tr('Видалити') : noRightHint }}</q-tooltip></q-btn>
+            <q-btn v-if="can.connectorCreate" data-guide-id="analyzers-ico-zip" flat dense round size="sm" icon="download" color="primary" :aria-label="$tr('Завантажити налаштування')" @click="$openApiFile($api.connectorDownloadUrl(props.row.id), { download: true })"><q-tooltip>{{ $tr('Завантажити ZIP (appsettings + інструкція)') }}</q-tooltip></q-btn>
+            <q-btn v-if="can.connectorRotateKey" data-guide-id="analyzers-ico-key" flat dense round size="sm" icon="vpn_key" color="orange-8" :aria-label="$tr('Перевипустити ключ')" @click="rotateKey(props.row)"><q-tooltip>{{ $tr('Перевипустити ключ') }}</q-tooltip></q-btn>
+            <q-btn v-if="can.connectorEdit" flat dense round size="sm" icon="edit" color="primary" :aria-label="$tr('Змінити коннектор')" @click="editConnector(props.row)"><q-tooltip>{{ $tr('Змінити') }}</q-tooltip></q-btn>
+            <q-btn v-if="can.connectorDisable" data-guide-id="analyzers-ico-off" flat dense round size="sm" icon="power_off" color="negative" :aria-label="$tr('Вимкнути коннектор')" :disable="props.row.status === 'DISABLED'" @click="disableConnector(props.row)"><q-tooltip>{{ $tr('Вимкнути') }}</q-tooltip></q-btn>
+            <q-btn v-if="can.connectorDelete" flat dense round size="sm" icon="delete" color="grey-7" :aria-label="$tr('Видалити коннектор')" @click="askDeleteConnector(props.row)"><q-tooltip>{{ $tr('Видалити') }}</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
@@ -63,8 +57,8 @@
             <q-btn flat dense round size="sm" icon="science" color="teal-7" :aria-label="$tr('Симулятор повідомлення')" @click="openSimulator(props.row)"><q-tooltip>{{ $tr('Симулятор повідомлення') }}</q-tooltip></q-btn>
             <q-btn data-guide-id="analyzers-ico-preview" flat dense round size="sm" icon="receipt_long" color="grey-8" :aria-label="$tr('Перегляд замовлення для приладу')" @click="openPreview(props.row)"><q-tooltip>{{ $tr('Попередній перегляд замовлення для приладу') }}</q-tooltip></q-btn>
             <q-btn data-guide-id="analyzers-ico-log" flat dense round size="sm" icon="list_alt" color="grey-8" :aria-label="$tr('Журнал обміну')" :to="{ name: 'lab-analyzer-messages', query: { analyzerId: props.row.id } }"><q-tooltip>{{ $tr('Журнал обміну') }}</q-tooltip></q-btn>
-            <q-btn data-guide-id="analyzers-edit" flat dense round size="sm" icon="edit" color="primary" :aria-label="$tr('Змінити аналізатор')" :disable="!can.analyzerUpdate" :data-testid="`anEdit-${props.row.code}`" @click="openAnalyzer(props.row)"><q-tooltip>{{ can.analyzerUpdate ? $tr('Змінити') : noRightHint }}</q-tooltip></q-btn>
-            <q-btn flat dense round size="sm" icon="delete" color="grey-7" :aria-label="$tr('Видалити аналізатор')" :disable="!can.analyzerDelete" @click="askDeleteAnalyzer(props.row)"><q-tooltip>{{ can.analyzerDelete ? $tr('Видалити') : noRightHint }}</q-tooltip></q-btn>
+            <q-btn v-if="can.analyzerUpdate" data-guide-id="analyzers-edit" flat dense round size="sm" icon="edit" color="primary" :aria-label="$tr('Змінити аналізатор')" :data-testid="`anEdit-${props.row.code}`" @click="openAnalyzer(props.row)"><q-tooltip>{{ $tr('Змінити') }}</q-tooltip></q-btn>
+            <q-btn v-if="can.analyzerDelete" flat dense round size="sm" icon="delete" color="grey-7" :aria-label="$tr('Видалити аналізатор')" @click="askDeleteAnalyzer(props.row)"><q-tooltip>{{ $tr('Видалити') }}</q-tooltip></q-btn>
           </q-td>
         </template>
       </q-table>
@@ -165,7 +159,7 @@
             </tbody>
           </q-markup-table>
         </q-card-section>
-        <q-card-actions align="right" class="bg-grey-1"><q-btn data-guide-id="analyzers-card-sim" flat color="teal-7" icon="science" :label="$tr('Симулятор')" @click="analyzerCardOpen = false; openSimulator(activeAnalyzer)" /><q-btn flat color="primary" icon="edit" :label="$tr('Редагувати')" :disable="!can.analyzerUpdate" @click="analyzerCardOpen = false; openAnalyzer(activeAnalyzer)"><q-tooltip v-if="!can.analyzerUpdate">{{ noRightHint }}</q-tooltip></q-btn><q-btn flat :label="$tr('Закрити')" v-close-popup /></q-card-actions>
+        <q-card-actions align="right" class="bg-grey-1"><q-btn data-guide-id="analyzers-card-sim" flat color="teal-7" icon="science" :label="$tr('Симулятор')" @click="analyzerCardOpen = false; openSimulator(activeAnalyzer)" /><q-btn v-if="can.analyzerUpdate" flat color="primary" icon="edit" :label="$tr('Редагувати')" @click="analyzerCardOpen = false; openAnalyzer(activeAnalyzer)" /><q-btn flat :label="$tr('Закрити')" v-close-popup /></q-card-actions>
       </q-card>
     </q-dialog>
 
@@ -242,7 +236,7 @@ export default {
   components: { AnalyzerFormDialog },
   data () {
     return {
-      nowTick: Date.now(), tickTimer: null, noRightHint: _tr('Недоступно для вашого профілю'),
+      nowTick: Date.now(), tickTimer: null,
       connectors: [], analyzers: [], connectorLogs: [],
       installersOpen: false, installers: [], installersLoading: false, connectorOpen: false, connectorEditOpen: false, connectorCardOpen: false, analyzerOpen: false, analyzerCardOpen: false, simulatorOpen: false, previewOpen: false, deleteAnalyzerOpen: false, deleteConnectorOpen: false,
       newConnectorName: '', connectorError: '', created: null, connectorForm: {}, saving: false,

@@ -206,6 +206,21 @@
 | GET | `/gateway/status` | `{analyzersOnline, analyzersActive, connectorsOnline, connectorsTotal, label, level(NONE/OK/PARTIAL/DOWN), checkedAt, connectors[], analyzers[]}`; бейдж шапки «Шлюз аналізаторів: Онлайн (N/M)» (FR-GW-009). Прилад онлайн: активний, не ручний, **з призначеним коннектором**, коннектор з heartbeat свіжішим за 3 інтервали (G1) |
 | GET | `/connectors/{id}/logs?page=` | |
 
+**Права перегляду й змін (T-542, 03.12.2026).** Перегляд сторінок «Аналізатори та коннектори» і «Налаштування лабораторії» відокремлено від змін; ролі: `AnalyzersRead` — LAB_ADMIN, LAB_DOCTOR, LAB_HEAD; `LabSettingsRead` — LAB_ADMIN, LAB_HEAD. Кілька операцій біля ендпоінта — достатньо будь-якої.
+
+| Ендпоінт | Операція |
+|---|---|
+| `GET /analyzers`, `GET /analyzers/{id}`, `GET /connectors`, `GET /settings/lab` | без окремого права (довідкові дані для інших сторінок і контексту профілю) |
+| `GET /connectors/{id}`, `GET /connectors/{id}/logs`, `POST /analyzers/{id}/simulate`, `GET /analyzers/{id}/order-preview/{barcode}` | `AnalyzersRead` |
+| `GET /connectors/{id}/download` (архів містить ключ інсталяції), `GET /connector-installers[/{id}/download]`, `POST /connectors` | `ConnectorCreate` |
+| `POST /analyzers` · `PUT /analyzers/{id}` · `DELETE /analyzers/{id}` | `AnalyzerCreate` · `AnalyzerUpdate` · `AnalyzerDelete` |
+| `PUT /connectors/{id}`, `POST /connectors/{id}/disable|enable|rotate-key`, `DELETE /connectors/{id}` | `ConnectorEdit`, `ConnectorDisable`, `ConnectorEnable`, `ConnectorRotateKey`, `ConnectorDelete` (перевірка в сервісі за станом коннектора) |
+| `GET /settings/numerators` | `LabSettingsRead` або `NumeratorUpdate` |
+| `GET /settings/lab/profiles` | `ClinicProfilesRead` або `LabSettingsRead` |
+| `PUT /settings/lab` · `PUT /settings/numerators/{code}` · `POST /settings/lab/profiles/{code}/apply` | `LabSettingsUpdate` · `NumeratorUpdate` · `ClinicProfileApply` |
+
+Меню SPA: `lab-analyzers` — `AnalyzersRead` або будь-яка з `AnalyzerCreate`, `AnalyzerUpdate`, `ConnectorCreate`, `ConnectorEdit`; `lab-admin-settings` — `LabSettingsRead` або `LabSettingsUpdate`. Кнопки змін без відповідного права на сторінках не показуються; без `LabSettingsUpdate` форма налаштувань лише для перегляду.
+
 ### 2.10. Біобанк, реагенти, мікробіологія, аналітика
 - `/biobank/racks` CRUD; `GET /biobank/racks/{id}/cells`; `POST /biobank/cells/place {rackId, row, col, barcode, expiryAt}`; `POST /biobank/cells/{id}/remove {reason}`; `GET /biobank/search?barcode=`.
 - `/reagents/lots` CRUD; `POST /reagents/lots/{id}/consume {tests}`; `GET /reagents/alerts` (мінімум/термін).

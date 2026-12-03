@@ -43,10 +43,12 @@ public sealed class AnalyzersController : LisControllerBase
 
     /// <summary>Парсинг тестового повідомлення (ASTM/HL7) без збереження.</summary>
     [HttpPost("analyzers/{id}/simulate")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzersRead))]
     public async Task<IActionResult> Simulate(string id, [FromBody] SimulateRequest req) => Ok(await _analyzers.SimulateAsync(id, req.RawMessage));
 
     /// <summary>Згенерований текст замовлення для приладу за штрихкодом (налагодження).</summary>
     [HttpGet("analyzers/{id}/order-preview/{barcode}")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzersRead))]
     public async Task<IActionResult> OrderPreview(string id, string barcode) => Ok(await _analyzers.OrderPreviewAsync(id, barcode));
 }
 
@@ -71,6 +73,7 @@ public sealed class ConnectorsController : LisControllerBase
     }
 
     [HttpGet("connectors/{id}")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzersRead))]
     public async Task<IActionResult> Get(string id) => Ok(await _connectors.GetAsync(id));
 
     /// <summary>Створити інсталяцію → {id, installKey, setupCommand}.</summary>
@@ -101,8 +104,10 @@ public sealed class ConnectorsController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.ConnectorCommand))]
     public async Task<IActionResult> Command(string id, [FromBody] ConnectorCommandDto cmd) { await _connectors.QueueCommandAsync(id, cmd.Type, cmd.Payload); return Accepted(); }
 
-    /// <summary>ZIP (FR-GW-010): appsettings.json у форматі коннектора (Server.BaseUrl, Server.InstallKey, Local.ConnectorName), README_UA.md, скрипти встановлення; без apiKey.</summary>
+    /// <summary>ZIP (FR-GW-010): appsettings.json у форматі коннектора (Server.BaseUrl, Server.InstallKey, Local.ConnectorName), README_UA.md, скрипти встановлення; без apiKey.
+    /// Містить ключ інсталяції, тому лише з правом створення інсталяції (T-542), а не перегляду.</summary>
     [HttpGet("connectors/{id}/download")]
+    [OperationRight(nameof(ApplicationOperations.ConnectorCreate))]
     public async Task<IActionResult> Download(string id)
     {
         var serverUrl = _config["Lab:PublicBaseUrl"] ?? $"{Request.Scheme}://{Request.Host}";
@@ -124,6 +129,7 @@ public sealed class ConnectorsController : LisControllerBase
     }
 
     [HttpGet("connectors/{id}/logs")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzersRead))]
     public async Task<IActionResult> Logs(string id, [FromQuery] PagingQuery paging) => Ok(await _connectors.LogsAsync(id, paging));
 }
 
