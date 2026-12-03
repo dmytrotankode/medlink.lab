@@ -81,6 +81,17 @@ public class SlowScreensReportsTests
         Assert.Equal(5, I(c["tests"]));
         Assert.Equal(1, I(c["citoTests"]));
 
+        // «Відділення-замовники» (потік K3): показники одним GROUP BY за відділенням — ті самі підсумки, що й підрахунок на кожне замовлення
+        var departments = await Json(await Admin.GetAsync($"{Base}/reports/departments?{period}"));
+        var dt = departments["totalRow"]!;
+        Assert.Equal(5, I(dt["orders"]));
+        Assert.Equal(5, I(dt["tests"]));
+        Assert.Equal(4, I(dt["results"]));
+        Assert.Equal(1, I(dt["cito"]));
+        Assert.Equal(0, I(dt["rejected"]));
+        Assert.Equal(5, departments["rows"]!.AsArray().Sum(r => I(r!["tests"])));
+        Assert.Equal(4, departments["rows"]!.AsArray().Sum(r => I(r!["results"])));
+
         // «Направлення за джерелами» — повний граф (замовлення, послуги, проби) окремими запитами: ті самі направлення й показники
         var sources = await Json(await Admin.GetAsync($"{Base}/reports/sources?{period}"));
         var src = sources["rows"]!.AsArray().Single()!;
