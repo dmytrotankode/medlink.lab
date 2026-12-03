@@ -1,7 +1,7 @@
 // Емулятор зовнішніх сервісів ЛІС MedLink (один процес, модулі за префіксами):
 //   /pay        еквайринг і POS-термінал;          /prro       ПРРО за протоколом Checkbox;
 //   /ehealth    ЄСОЗ preprod у контракті проксі MedLink (+ шлюз черги ehe_outbox);
-//   /mis        приймач подій ЛІС і відправник направлень у ЛІС;
+//   /mis        приймач подій ЛІС і відправник направлень у ЛІС; /mis/hooks/{name} — приймач демо-вебхуків екрана «Інтеграції»;
 //   /insurance  страхова (поліс, гарантійний лист, реєстр і акт);  /accounting  бухгалтерія (пакет XML/CSV, проведення);
 //   /pbx        АТС (початок дзвінка черговому лікарю);
 //   /sandbox    службова сторінка з журналом обміну.
@@ -37,6 +37,7 @@ public sealed class SandboxProgram
         InsuranceModule.Map(app);
         AccountingModule.Map(app);
         PbxModule.Map(app);
+        HooksModule.Map(app);
         SandboxPage.Map(app);
         app.Logger.LogInformation("Емулятор зовнішніх сервісів: шлюз ehe_outbox {Gateway}, відправник направлень у ЛІС {Mis}",
             string.IsNullOrWhiteSpace(options.Gateway.ConnectionString) ? "вимкнено" : "увімкнено", string.IsNullOrWhiteSpace(options.Mis.LisBaseUrl) ? "вимкнено" : options.Mis.LisBaseUrl);

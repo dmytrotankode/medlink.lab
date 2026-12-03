@@ -46,7 +46,7 @@
           <div class="text-subtitle1 text-weight-bold">{{ cumulative.patientName }} <span class="text-caption text-grey-7">{{ cumulative.ageGender }}</span></div>
           <q-banner v-if="cumulative.criticals.length" dense class="bg-red-1 text-negative q-my-sm">
             <b>{{ $tr('Критичні значення:') }}</b>
-            <span v-for="(c, i) in cumulative.criticals" :key="i" class="q-ml-sm">{{ c.at | datetime }} {{ c.testCode }} {{ c.value }} {{ c.arrow }}<span v-if="c.analyzer"> ({{ c.analyzer }})</span>;</span>
+            <span v-for="(c, i) in cumulative.criticals" :key="i" class="q-ml-sm">{{ c.at | datetime }} {{ testTitle(c) }} {{ c.value }} {{ c.arrow }}<span v-if="c.analyzer"> ({{ c.analyzer }})</span>;</span>
           </q-banner>
           <div v-for="(g, gi) in cumulative.groups" :key="gi" class="q-mb-md matrix-scroll">
             <div class="text-weight-bold q-mb-xs">{{ g.service }}<span v-if="g.analyzer" class="text-grey-7"> · {{ g.analyzer }}</span></div>
@@ -92,6 +92,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import PatientSelect from '../../../components/common/PatientSelect.vue';
 import { patientDisplay } from '../../../utils/format';
 
@@ -100,7 +101,7 @@ const iso = d => d.toISOString().slice(0, 10);
 export default {
   name: 'LabReportsPage',
   components: { PatientSelect },
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     const now = new Date();
     return {

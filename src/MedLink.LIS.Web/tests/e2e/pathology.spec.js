@@ -260,6 +260,21 @@ test('справа ПГД: попередній висновок у МІС і п
   expect(posts[2]).toEqual({ method: 'POST', path: `/api/v1/lab/pathology/cases/${CASE_ID}/report/sign`, body: { signer: CERT, acknowledgePendingIhc: false } });
 });
 
+test('справа ПГД: без демонстраційного сертифіката «Підписати КЕП» відкриває вибір особистого ключа КЕП, а не мовчить', async ({ page }) => {
+  const ready = { ...MICRO_CARD, report: { micro: 'Опис', conclusionText: 'Карцинома', icdoTopo: 'C50.4', icdoMorph: '8500/3', ihc: [{ marker: 'ER', slideId: 's2', resultText: 'позитивний', score: '8' }] } };
+  const posts = await caseWith(page, ready, { PathologyRead: 2, PathologyReportSave: 2, PathologyReportSign: 2 },
+    { '/api/v1/lab/ehealth/session': { mode: 'MEDLINK_QUEUE', simulated: false, demoStand: false, testCertificate: null } });
+  await page.goto(`/laboratory/pathology/cases/${CASE_ID}`);
+  await page.getByTestId('signBtn').click();
+  const keyDialog = page.getByTestId('batchSigningKeyDialog');
+  await expect(keyDialog).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Сертифікат КЕП недоступний');
+  await keyDialog.getByTestId('batchSigningCancel').first().click();
+  await expect(keyDialog).toHaveCount(0);
+  await expect.poll(() => posts.length).toBe(1); // збережено висновок, підпису без ключа немає
+  expect(posts[0].path).toBe(`/api/v1/lab/pathology/cases/${CASE_ID}/report`);
+});
+
 test('справа CITO: повідомлення в операційну лише з підтвердженням отримувача', async ({ page }) => {
   const cito = { ...MICRO_CARD, kind: 'CITO', cito: true, citoTimer: { targetMinutes: 20, minutes: 12, notifiedAt: null }, report: { micro: 'Опис', conclusionText: 'Злоякісна пухлина', icdoTopo: 'C50.4', icdoMorph: '8500/3', ihc: [] } };
   const posts = await caseWith(page, cito, { PathologyRead: 2, PathologyCitoNotice: 2 });

@@ -452,8 +452,12 @@ public sealed class HoklDemoSeeder
         var live = await _services.GetRequiredService<HoklLiveRepair>().PrepareLiveAsync();
         await ActAsAdminAsync();
         await _services.GetRequiredService<HoklScreensSeeder>().PrepareDayAsync();
+        await ActAsAdminAsync();
+        var doctors = await _services.GetRequiredService<HoklDutySeeder>().SeedAsync(); // лікарі відділень, ознака лікаря, e-mail і графік чергувань на поточні дні
+        var hooks = MedLink.LIS.Api.Services.Fhir.IntegrationHttp.SandboxBase(_cfg) is { } sandbox ? await MedLink.LIS.Api.Services.Fhir.DemoIntegrationsSeeder.PointToSandboxAsync(_db, sandbox) : 0; // вебхуки демо-даних — у пісочницю МІС
         return new
         {
+            doctorsAndShifts = doctors, integrationsToSandbox = hooks,
             massCardsRemoved = temp.Count, ordersRemoved = removed.GetValueOrDefault("lab_order"), live.Closed, live.GeneratedOrders, live.OpenCito, live.OpenOrders,
             queueTicketsToday = await _db.QueueTickets.CountAsync(t => t.QueueDay == queueDay)
         };

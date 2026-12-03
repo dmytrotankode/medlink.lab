@@ -88,7 +88,9 @@ public sealed class ExternalSandboxLisFactory : LisApiFactory
         ["Lab:Cash:Fiscal:BaseUrl"] = "http://sandbox.test/prro",
         ["Lab:Cash:Fiscal:LicenseKey"] = PrroLicense,
         ["Lab:Cash:Fiscal:CashierPinCode"] = SandboxFactory.PinCode,
-        ["Lab:Cash:Fiscal:PollDelayMs"] = "100"
+        ["Lab:Cash:Fiscal:PollDelayMs"] = "100",
+        ["Lab:StandConsole:Enabled"] = "true",
+        ["Lab:StandConsole:SandboxUrl"] = "http://sandbox.test"
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -519,5 +521,51 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
         var sent = await _x.Sandbox.Services.GetRequiredService<MisReferralSender>().SendAsync(0, CancellationToken.None);
         Assert.NotEqual(0, sent.Status);
         Assert.True(sent.Status is not (401 or 403 or 404) and < 500, $"{sent.Status}: {sent.Error}");
+    }
+
+    /// <summary>Додає шаблон направлення пісочниці МІС і повертає його номер (налаштування пісочниці — singleton).</summary>
+    private int SandboxTemplate(string name, string code, params string[] indicators)
+    {
+        var templates = _x.Sandbox.Services.GetRequiredService<SandboxOptions>().Mis.Templates;
+        lock (templates)
+        {
+            templates.Add(new MisReferralTemplate { Name = name, Items = { new MisReferralTemplateItem { InterventionCode = code, Indicators = indicators.ToList() } } });
+            return templates.Count - 1;
+        }
+    }
+
+    [Fact]
+    public async Task Stand_console_mis_referral_goes_through_the_mis_sandbox_into_the_lis_api_and_returns_the_referral_number()
+    {
+        var template = SandboxTemplate("ЗАК (тест пульта)", "A34011", "WBC", "RBC", "HGB", "HCT", "PLT");
+        var r = await Json(await Lis.As(DemoDataSeeder.Admin).PostAsJsonAsync($"{Base}/stand-console/events/mis-referral", new { template }));
+        Assert.Equal("sandbox", S(r["source"]));
+        var number = S(r["referralNumber"]);
+        Assert.StartsWith("НП-", number);
+        Assert.False(string.IsNullOrEmpty(S(r["orderNumber"])));
+
+        // направлення справді прийшло через вхідний API ЛІС (як від МІС) і видно в журналі пісочниці
+        var referral = await Json(await Lis.As(DemoDataSeeder.Admin).GetAsync($"{Base}/mis/referrals/{Uri.EscapeDataString(number)}"));
+        Assert.Equal(S(r["orderId"]), S(referral["orderId"]));
+        Assert.Equal(number, S(referral["referralNumber"]));
+        var sent = _x.Sandbox.Services.GetRequiredService<SandboxStore>().State.MisSent.Last(m => m.Number == number);
+        Assert.Null(sent.Error);
+        Assert.Equal(201, sent.Status);
+    }
+
+    [Fact]
+    public async Task Stand_console_mis_referral_rejected_by_the_lis_returns_409_with_the_reason_instead_of_a_bare_gateway_error()
+    {
+        var template = SandboxTemplate("Невідома послуга (тест пульта)", "NO-SUCH-IV-" + Guid.NewGuid().ToString("N")[..6]);
+        var resp = await Lis.As(DemoDataSeeder.Admin).PostAsJsonAsync($"{Base}/stand-console/events/mis-referral", new { template });
+        await Problem(resp, HttpStatusCode.Conflict, "stand-mis-referral-rejected");
+        var detail = JsonNode.Parse(await resp.Content.ReadAsStringAsync())!["detail"]!.GetValue<string>();
+        Assert.Contains("МІС не передала направлення", detail);
+        Assert.Contains("NO-SUCH-IV", detail);
+        Assert.DoesNotContain("502", detail);
+
+        var last = _x.Sandbox.Services.GetRequiredService<SandboxStore>().State.MisSent.Last();
+        Assert.Equal(MisSendFailures.LisRejected, last.Failure);
+        Assert.Equal(409, MisModule.StatusFor(last));
     }
 }

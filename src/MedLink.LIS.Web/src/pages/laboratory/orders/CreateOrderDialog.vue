@@ -146,7 +146,7 @@
                   <q-item v-bind="scope.itemProps" v-on="scope.itemEvents">
                     <q-item-section>
                       <q-item-label>{{ scope.opt.label }}</q-item-label>
-                      <q-item-label caption>{{ $tr('{0} · {1} · {2} показн. · TAT {3} год', [scope.opt.item.code, scope.opt.item.category, (scope.opt.item.items || []).length, scope.opt.item.turnaroundHours]) }}</q-item-label>
+                      <q-item-label caption>{{ $tr('{0} · {1} показн. · TAT {2} год', [categoryLabel(scope.opt.item.category), (scope.opt.item.items || []).length, scope.opt.item.turnaroundHours]) }}</q-item-label>
                     </q-item-section>
                     <q-item-section side><span class="text-weight-bold">{{ scope.opt.item.price | money }}</span></q-item-section>
                   </q-item>
@@ -166,7 +166,7 @@
                   <q-item v-bind="scope.itemProps" v-on="scope.itemEvents">
                     <q-item-section>
                       <q-item-label>{{ scope.opt.label }}</q-item-label>
-                      <q-item-label caption>{{ scope.opt.item.code }} · {{ scope.opt.item.unit }} · {{ biomaterialName(scope.opt.item.biomaterialTypeId) }}</q-item-label>
+                      <q-item-label caption>{{ [scope.opt.item.unit, biomaterialName(scope.opt.item.biomaterialTypeId)].filter(Boolean).join(' · ') }}</q-item-label>
                     </q-item-section>
                   </q-item>
                 </template>
@@ -214,7 +214,7 @@
                 <q-banner v-if="quote && quote.warning" dense rounded class="bg-orange-1 text-deep-orange-9 q-mb-xs">{{ quote.warning }}</q-banner>
                 <template v-if="quote">
                   <div v-for="l in quote.lines" :key="l.code" class="row justify-between text-caption">
-                    <span>{{ l.code }}<span v-if="l.isPackage" class="text-primary"> {{ $tr('(пакет)') }}</span><span v-if="l.isNotCovered" class="text-deep-orange-8"> {{ $tr('· не покривається') }}</span></span>
+                    <span>{{ l.name || $store.getters['dictionaries/profileName'](l.code) }}<span v-if="l.isPackage" class="text-primary"> {{ $tr('(пакет)') }}</span><span v-if="l.isNotCovered" class="text-deep-orange-8"> {{ $tr('· не покривається') }}</span></span>
                     <span>{{ l.amount | money }}</span>
                   </div>
                   <q-separator class="q-my-xs" />
@@ -246,6 +246,7 @@ import TubePlanList from '../../../components/samples/TubePlanList.vue';
 import { patientDisplay, genderLabel, ageFromBirthDate } from '../../../utils/format';
 import { allows } from '../../../utils/resultRules';
 import { notifyOrderWarnings } from '../../../utils/orderWarnings';
+import { categoryLabel } from '../../../utils/statuses';
 
 const emptyPaper = () => ({ number: '', date: '', requesterLegalEntityName: '', requesterLegalEntityEdrpou: '', requesterEmployeeName: '' });
 const emptyForm = () => ({
@@ -391,7 +392,9 @@ export default {
       handler (v) {
         if (v) {
           this.reset();
-          Promise.resolve(this.$store.dispatch('dictionaries/loadMany', ['profiles', 'tests', 'biomaterials', 'tube-types', 'employees', 'departments'])).then(() => this.applyCurrentUser());
+          const defaults = Promise.resolve(this.$api.referralDefaults()).catch(() => null);
+          Promise.all([this.$store.dispatch('dictionaries/loadMany', ['profiles', 'tests', 'biomaterials', 'tube-types', 'employees', 'departments']), defaults])
+            .then(([, d]) => this.applyCurrentUser(d));
         }
       }
     }
@@ -507,12 +510,23 @@ export default {
         this.referralLoading = false;
       }
     },
-    /** Відділення і лікар за поточним користувачем: відділення — з його підрозділу, лікар — він сам, якщо лікар; обидва поля можна змінити. */
-    applyCurrentUser () {
+    /**
+     * Відділення і лікар за поточним користувачем; обидва поля можна змінити. Лікар — він сам і його відділення.
+     * Реєстратор, медсестра — типові значення сервера (GET /context/referral-defaults): клінічне відділення свого підрозділу
+     * або відділення з останнього направлення, лікар — черговий цього відділення. Заповнюються лише порожні поля.
+     */
+    applyCurrentUser (defaults) {
       const me = this.$store.getters['context/currentEmployee'];
-      if (!me || !this.value) return;
-      if (!this.form.departmentId && me.departmentId) this.form.departmentId = me.departmentId;
-      if (!this.form.doctorId && (me.isDoctor || (this.employees.find(e => e.id === me.id) || {}).isDoctor)) this.form.doctorId = me.id;
+      if (!this.value) return;
+      if (me && (me.isDoctor || (this.employees.find(e => e.id === me.id) || {}).isDoctor)) {
+        if (!this.form.departmentId && me.departmentId) this.form.departmentId = me.departmentId;
+        if (!this.form.doctorId) this.form.doctorId = me.id;
+        return;
+      }
+      const d = defaults || null;
+      if (!d || !d.departmentId) return;
+      if (!this.form.departmentId) this.form.departmentId = d.departmentId;
+      if (!this.form.doctorId && d.doctorId && this.form.departmentId === d.departmentId) this.form.doctorId = d.doctorId;
     },
     onDepartmentChange () {
       // лікар іншого відділення не лишається в полі: список лікарів відділення підставляється за вибором
@@ -548,6 +562,7 @@ export default {
       const b = this.biomaterials.find(x => x.id === id);
       return b ? b.name : '';
     },
+    categoryLabel,
     onMatrix (sel) { this.form.profileIds = sel.profileIds || []; this.form.testIds = sel.testIds || []; },
     filterProfiles (val, update) { update(() => { this.profileFilter = val || ''; }); },
     filterTests (val, update) { update(() => { this.testFilter = val || ''; }); },

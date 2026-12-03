@@ -13,6 +13,10 @@ public sealed class IntegrationHttp
     private readonly ReportWebhookOptions _guard;
     private readonly FhirOptions _options;
 
+    /// <summary>Приймач подій пісочниці МІС стенду ({Lab:StandConsole:SandboxUrl}/mis/hooks/…) — лише коли пульт показу ввімкнено.</summary>
+    public const string SandboxHooksPath = "/mis/hooks/";
+    private readonly Uri? _sandbox;
+
     public IntegrationHttp(IConfiguration cfg, FhirOptions options)
     {
         _options = options;
@@ -21,14 +25,25 @@ public sealed class IntegrationHttp
         {
             AllowHttp = options.AllowHttp ?? baseOpt.AllowHttp, AllowedHosts = baseOpt.AllowedHosts, TimeoutSeconds = baseOpt.TimeoutSeconds, MaxResponseBytes = baseOpt.MaxResponseBytes
         };
+        _sandbox = SandboxBase(cfg);
     }
 
+    /// <summary>Адреса пісочниці зовнішніх систем стенду, якщо пульт показу ввімкнено (у робочій конфігурації — null).</summary>
+    public static Uri? SandboxBase(IConfiguration cfg) =>
+        cfg.GetValue<bool>("Lab:StandConsole:Enabled") && Uri.TryCreate(cfg["Lab:StandConsole:SandboxUrl"], UriKind.Absolute, out var s) && (s.Scheme == Uri.UriSchemeHttp || s.Scheme == Uri.UriSchemeHttps) ? s : null;
+
     private bool Trusted(string host) => _options.TrustedHosts.Count > 0 && ReportWebhookGuard.HostAllowed(host, _options.TrustedHosts);
+
+    /// <summary>Лише приймач подій пісочниці стенду: та сама схема, хост і порт, шлях /mis/hooks/… (інші адреси localhost лишаються забороненими).</summary>
+    private bool SandboxHook(Uri u) =>
+        _sandbox != null && u.Scheme == _sandbox.Scheme && string.Equals(u.Host, _sandbox.Host, StringComparison.OrdinalIgnoreCase) && u.Port == _sandbox.Port
+        && string.IsNullOrEmpty(u.UserInfo) && u.AbsolutePath.StartsWith(SandboxHooksPath, StringComparison.Ordinal) && !u.AbsolutePath.Contains("..", StringComparison.Ordinal);
 
     /// <summary>Перевірка адреси приймача при збереженні (синтаксис + DNS). null — адреса прийнятна.</summary>
     public async Task<string?> ValidateAsync(string? url, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u)) return "Вкажіть повну адресу (https://…)";
+        if (SandboxHook(u)) return null;
         if (Trusted(u.Host))
         {
             if (u.Scheme == Uri.UriSchemeHttp && !_guard.AllowHttp) return "Дозволено лише https";
@@ -42,9 +57,10 @@ public sealed class IntegrationHttp
     private async Task<(Uri Uri, IPAddress[] Addrs)> ResolveAsync(string url, CancellationToken ct)
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u)) throw new WebhookBlockedException("Некоректна адреса приймача");
-        if (Trusted(u.Host))
+        var sandboxHook = SandboxHook(u);
+        if (sandboxHook || Trusted(u.Host))
         {
-            if (u.Scheme == Uri.UriSchemeHttp && !_guard.AllowHttp) throw new WebhookBlockedException("Дозволено лише https");
+            if (!sandboxHook && u.Scheme == Uri.UriSchemeHttp && !_guard.AllowHttp) throw new WebhookBlockedException("Дозволено лише https");
             var host = u.Host.Trim('[', ']');
             var addrs = IPAddress.TryParse(host, out var lit) ? new[] { lit } : await Dns.GetHostAddressesAsync(host, ct);
             if (addrs.Length == 0) throw new WebhookBlockedException("Не вдалося визначити IP-адресу хоста");

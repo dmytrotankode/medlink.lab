@@ -5,10 +5,14 @@
 // від інсталяції коннектора ургентної лабораторії), критичне значення, масове надходження (MassCasualtyService).
 // Пульт вмикається лише конфігурацією Lab:StandConsole:Enabled (у робочій конфігурації вимкнено).
 // =============================================================================
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed.Hokl;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Core.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -45,12 +49,13 @@ public sealed class StandConsoleService
     private readonly MassCasualtyService _mass;
     private readonly IHttpClientFactory _http;
     private readonly IAuditService _audit;
+    private readonly IHttpContextAccessor _httpContext;
     private readonly Random _r = new();
 
     public StandConsoleService(LisDbContext db, IConfiguration cfg, HoklDemoSeeder hokl, MisReferralService mis, OrderService orders, SampleService samples,
-        ConnectorService connector, MassCasualtyService mass, IHttpClientFactory http, IAuditService audit)
+        ConnectorService connector, MassCasualtyService mass, IHttpClientFactory http, IAuditService audit, IHttpContextAccessor httpContext)
     {
-        _db = db; _cfg = cfg; _hokl = hokl; _mis = mis; _orders = orders; _samples = samples; _connector = connector; _mass = mass; _http = http; _audit = audit;
+        _db = db; _cfg = cfg; _hokl = hokl; _mis = mis; _orders = orders; _samples = samples; _connector = connector; _mass = mass; _http = http; _audit = audit; _httpContext = httpContext;
     }
 
     public static bool Enabled(IConfiguration cfg) => cfg.GetValue<bool>("Lab:StandConsole:Enabled");
@@ -95,31 +100,15 @@ public sealed class StandConsoleService
     /// <summary>Надійшло направлення з МІС.</summary>
     public async Task<object> MisReferralAsync(StandEventRequest req)
     {
-        if (SandboxUrl is { } url)
-        {
-            var client = _http.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(30);
-            using var resp = await client.PostAsync($"{url}/mis/referrals/send?template={Math.Max(1, req.Template ?? 1)}", null);
-            var body = await resp.Content.ReadAsStringAsync();
-            if (!resp.IsSuccessStatusCode) throw new ConflictException($"Пісочниця МІС відповіла {(int)resp.StatusCode}");
-            return new { source = "sandbox", response = body.Length > 2000 ? body[..2000] : body };
-        }
-
         var patient = await RandomPatientAsync();
         var number = $"НП-{DateTime.UtcNow:yyMMdd}-{_r.Next(1000, 9999)}";
-        if (await _db.Interventions.AnyAsync(i => i.Code == "DEMO-LAB-ABG"))
+        var cito = await _db.Interventions.AnyAsync(i => i.Code == "DEMO-LAB-ABG") ? CitoReferral(patient.Id, number) : null;
+
+        if (SandboxUrl is { } url) return await ViaSandboxAsync(url, req, patient, number, cito);
+
+        if (cito != null)
         {
-            var created = await _mis.CreateAsync(new MisReferralRequest
-            {
-                MisReferralId = Guid.NewGuid().ToString(), ReferralNumber = number, Context = ReferralContexts.Inpatient, PatientId = patient.Id,
-                Department = "Приймальне відділення (ЕМД)", Ward = "1", Bed = (1 + _r.Next(12)).ToString(), DoctorName = "Черговий лікар ЕМД", Priority = "CITO",
-                Items =
-                {
-                    new MisReferralItemRequest { InterventionCode = "DEMO-LAB-ABG", Indicators = { "PH", "PCO2", "PO2", "HCO3", "BE", "LACTATE" } },
-                    new MisReferralItemRequest { InterventionCode = "DEMO-LAB-ELEC", Indicators = { "K", "NA", "CL" } },
-                    new MisReferralItemRequest { InterventionCode = "DEMO-LAB-CBC", Indicators = { "WBC", "RBC", "HGB", "HCT", "PLT" } }
-                }
-            });
+            var created = await _mis.CreateAsync(cito);
             return new { source = "mis", referralNumber = number, patient = patient.Caption, referral = created };
         }
 
@@ -129,6 +118,65 @@ public sealed class StandConsoleService
             ClinicalNotes = "Направлення МІС " + number, TestIds = { "PH", "PCO2", "PO2", "LACTATE", "K", "NA", "WBC", "HGB", "PLT" }
         });
         return new { source = "lis", referralNumber = number, patient = patient.Caption, orderId = order.Id, orderNumber = order.OrderNumber };
+    }
+
+    /// <summary>Сценарне направлення: CITO гази крові, електроліти й ЗАК з приймального відділення.</summary>
+    private MisReferralRequest CitoReferral(string patientId, string number) => new()
+    {
+        MisReferralId = Guid.NewGuid().ToString(), ReferralNumber = number, Context = ReferralContexts.Inpatient, PatientId = patientId,
+        Department = "Приймальне відділення (ЕМД)", Ward = "1", Bed = (1 + _r.Next(12)).ToString(), DoctorName = "Черговий лікар ЕМД", Priority = "CITO",
+        Items =
+        {
+            new MisReferralItemRequest { InterventionCode = "DEMO-LAB-ABG", Indicators = { "PH", "PCO2", "PO2", "HCO3", "BE", "LACTATE" } },
+            new MisReferralItemRequest { InterventionCode = "DEMO-LAB-ELEC", Indicators = { "K", "NA", "CL" } },
+            new MisReferralItemRequest { InterventionCode = "DEMO-LAB-CBC", Indicators = { "WBC", "RBC", "HGB", "HCT", "PLT" } }
+        }
+    };
+
+    /// <summary>
+    /// Направлення через емулятор МІС (пісочницю): пісочниця, як справжня МІС, надсилає його у вхідний API ЛІС POST mis/referrals.
+    /// Пісочниця діє від імені користувача пульта: йому передається Authorization поточного запиту, власний токен їй не потрібен.
+    /// Відмову ЛІС або пісочниці повертаємо як 409 з причиною українською, недоступність пісочниці — як 503.
+    /// </summary>
+    private async Task<object> ViaSandboxAsync(string url, StandEventRequest req, OrdPatient patient, string number, MisReferralRequest? cito)
+    {
+        var body = cito == null
+            ? (object)new { patientId = patient.Id, referralNumber = number }
+            : new
+            {
+                patientId = patient.Id, referralNumber = number, context = cito.Context, department = cito.Department, ward = cito.Ward, bed = cito.Bed,
+                doctorName = cito.DoctorName, priority = cito.Priority, clinicalNotes = "CITO: гази крові, електроліти, ЗАК",
+                items = cito.Items.Select(i => new { interventionCode = i.InterventionCode, indicators = i.Indicators })
+            };
+        using var msg = new HttpRequestMessage(HttpMethod.Post, $"{url}/mis/referrals/send?template={Math.Max(1, req.Template ?? 1)}") { Content = JsonContent.Create(body) };
+        var auth = _httpContext.HttpContext?.Request.Headers.Authorization.ToString();
+        if (!string.IsNullOrWhiteSpace(auth)) msg.Headers.TryAddWithoutValidation("Authorization", auth);
+
+        var client = _http.CreateClient(Integrations.ExternalHttp.ClientName);
+        client.Timeout = TimeSpan.FromSeconds(30);
+        HttpResponseMessage resp;
+        try { resp = await client.SendAsync(msg); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new LisException(503, "Пісочниця МІС недоступна", $"Емулятор МІС ({url}) не відповідає: {ex.Message}") { Code = "stand-mis-sandbox-unavailable" };
+        }
+        using (resp)
+        {
+            var text = await resp.Content.ReadAsStringAsync();
+            JsonNode? node = null;
+            try { node = JsonNode.Parse(text); } catch (JsonException) { }
+            if (!resp.IsSuccessStatusCode)
+            {
+                var reason = node?["error"]?.ToString();
+                throw new LisException(409, ApiText.Errors.ConflictTitle, "МІС не передала направлення: "
+                    + (string.IsNullOrWhiteSpace(reason) ? $"емулятор МІС відповів {(int)resp.StatusCode}" : reason)) { Code = "stand-mis-referral-rejected" };
+            }
+            return new
+            {
+                source = "sandbox", referralNumber = node?["number"]?.ToString() ?? number, patient = patient.Caption,
+                orderId = node?["orderId"]?.ToString(), orderNumber = node?["orderNumber"]?.ToString(), misReferralId = node?["misReferralId"]?.ToString()
+            };
+        }
     }
 
     /// <summary>Надійшов результат з аналізатора газів крові (за потреби — з критичним значенням калію/лактату/pH).</summary>

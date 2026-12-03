@@ -198,11 +198,8 @@
             <q-table :data="tests" :columns="visibleTestColumns" row-key="id" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" :no-data-label="$tr('Показників немає')">
               <template v-slot:body="props">
                 <q-tr :props="props" :class="{ 'bg-red-1': isCritical(resultOf(props.row).flag) }" @dblclick="onTestDblClick(props.row)" :data-testid="`test-row-${props.row.testCode}`">
-                  <q-td key="testCode" :props="props">
-                    <span class="text-weight-bold">{{ props.row.testCode }}</span>
-                    <q-badge v-if="props.row.isReflex" color="purple-5" label="reflex" class="q-ml-xs" />
-                  </q-td>
-                  <q-td key="testName" :props="props">{{ props.row.testName }} <q-badge v-if="props.row.performerName" color="purple-5" :label="`→ ${props.row.performerName}`" data-testid="performerBadge"><q-tooltip>{{ $tr('Виконує зовнішня лабораторія (send-out)') }}</q-tooltip></q-badge></q-td>
+                  <q-td key="testName" :props="props"><span class="text-weight-bold">{{ props.row.testName || props.row.testCode }}</span><q-tooltip v-if="props.row.testName">{{ props.row.testCode }}</q-tooltip>
+                    <q-badge v-if="props.row.isReflex" color="purple-5" label="reflex" class="q-ml-xs" /> <q-badge v-if="props.row.performerName" color="purple-5" :label="`→ ${props.row.performerName}`" data-testid="performerBadge"><q-tooltip>{{ $tr('Виконує зовнішня лабораторія (send-out)') }}</q-tooltip></q-badge></q-td>
                   <q-td key="sample" :props="props" class="mono">{{ sampleBarcode(props.row.sampleId) }}</q-td>
                   <q-td v-if="canReadResults" key="value" :props="props" class="text-right" @dblclick.stop="onTestDblClick(props.row)">
                     <inline-result-input
@@ -251,7 +248,7 @@
               <template v-slot:body-cell-journalNumber="props"><q-td :props="props"><b class="mono">{{ props.row.journalNumber }}</b></q-td></template>
               <template v-slot:body-cell-registeredAt="props"><q-td :props="props">{{ props.row.registeredAt || props.row.createdOn || props.row.at | datetime }}</q-td></template>
               <template v-slot:body-cell-section="props"><q-td :props="props"><router-link :to="{ name: 'lab-section-journal', query: { sectionId: props.row.sectionId } }" class="text-primary">{{ props.row.sectionName || props.row.sectionCode || props.row.sectionId }}</router-link></q-td></template>
-              <template v-slot:body-cell-tests="props"><q-td :props="props" class="text-caption">{{ (props.row.tests || props.row.testCodes || []).map(t => t.testCode || t).join(', ') }}</q-td></template>
+              <template v-slot:body-cell-tests="props"><q-td :props="props" class="text-caption">{{ (props.row.tests || props.row.testCodes || []).map(t => t.testName || orderTestName(t.testCode || t)).join(', ') }}</q-td></template>
               <template v-slot:body-cell-status="props"><q-td :props="props"><status-chip :value="props.row.status" type="test" /></q-td></template>
             </q-table>
           </div>
@@ -303,8 +300,8 @@
     <confirm-dialog v-model="cancelOpen" :title="$tr('Скасувати замовлення')" :message="$tr('Замовлення {0} буде скасовано. Вкажіть причину.', [order && order.orderNumber])" :ok-label="$tr('Скасувати замовлення')" color="grey-8" icon="cancel" with-reason reason-required :reason-options="cancelReasonNames" @confirm="doCancel" />
     <confirm-dialog v-model="deleteOpen" :title="$tr('Видалити замовлення')" :message="$tr('Замовлення буде видалено (soft delete з аудитом). Дію неможливо скасувати через UI.')" :ok-label="$tr('Видалити')" color="negative" icon="delete_forever" @confirm="doDelete" />
     <confirm-dialog v-model="deleteSampleOpen" :title="$tr('Видалити пробу')" :message="$tr('Пробу {0} буде видалено.', [activeSample && activeSample.barcode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteSample" />
-    <confirm-dialog v-model="deleteResultOpen" :title="$tr('Видалити результат')" :message="$tr('Запис результату {0} буде видалено; тест повернеться у статус PENDING.', [activeRow.testCode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteResult" />
-    <confirm-dialog v-model="rejectResultOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} буде відхилено.', [activeRow.testCode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doRejectResult" />
+    <confirm-dialog v-model="deleteResultOpen" :title="$tr('Видалити результат')" :message="$tr('Запис результату {0} буде видалено; тест повернеться у статус PENDING.', [activeRow.testName || activeRow.testCode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteResult" />
+    <confirm-dialog v-model="rejectResultOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} буде відхилено.', [activeRow.testName || activeRow.testCode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doRejectResult" />
     <confirm-dialog v-model="releaseOpen" :title="$tr('Видати результати')" :message="$tr('Усі показники мають бути верифіковані (вручну або автоматично). Пацієнт отримає сповіщення, бланк отримає QR верифікації.')" :ok-label="$tr('Видати')" color="positive" icon="verified" @confirm="doRelease">
       <q-banner v-if="debt > 0" dense rounded class="bg-orange-2 text-deep-orange-10 q-mt-sm" data-testid="releaseDebtWarning">
         <template v-slot:avatar><q-icon name="warning" color="deep-orange-7" /></template>
@@ -332,7 +329,7 @@
     <q-dialog v-model="historyOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
         <q-card-section class="row items-center bg-grey-8 text-white q-py-sm">
-          <div class="text-subtitle1">{{ $tr('Історія версій результату {0}', [activeRow.testCode]) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup />
+          <div class="text-subtitle1">{{ $tr('Історія версій результату {0}', [activeRow.testName || activeRow.testCode]) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup />
         </q-card-section>
         <q-card-section>
           <div v-if="activeRow.analysisStartedAt" class="text-body2 q-mb-sm" data-guide-id="analysis-start-line">{{ $tr('Початок аналітичного процесу:') }} <b>{{ activeRow.analysisStartedAt | datetime }}</b> <span class="text-grey-7">({{ activeRow.analysisStartSource === 'INSTRUMENT' ? $tr('за повідомленням приладу') : $tr('момент передачі завдання приладу') }})</span></div>
@@ -445,7 +442,6 @@ export default {
         { name: 'actions', label: '', align: 'right' }
       ],
       testColumns: [
-        { name: 'testCode', label: _tr('Код'), align: 'left' },
         { name: 'testName', label: _tr('Показник'), align: 'left' },
         { name: 'sample', label: _tr('Проба'), align: 'left' },
         { name: 'value', label: _tr('Результат'), align: 'right' },
@@ -512,6 +508,7 @@ export default {
   },
   methods: {
     formatDateTime, isCritical, referenceDisplay,
+    orderTestName (code) { const t = (this.tests || []).find(x => x.testCode === code); return (t && t.testName) || this.$store.getters['dictionaries/testName'](code); },
     flagCss (flag) { return flagMeta(flag || 'NONE').css; },
     async load () {
       const res = await this.callApi(() => this.$api.getOrder(this.id));
@@ -649,7 +646,7 @@ export default {
       await this.runAction(async () => {
         const res = await this.$api.rerouteOrder(this.order.id, this.arAnalyzerId, this.arReason.trim(), ids);
         const sk = (res && res.skipped) || [];
-        if (sk.length) this.$q.notify({ type: 'warning', message: _tr('Перенаправлено: {0}; не перенесено: {1}', [(res.moved || []).length, sk.map(s => s.testCode + ' — ' + s.reason).join('; ')]), timeout: 7000 });
+        if (sk.length) this.$q.notify({ type: 'warning', message: _tr('Перенаправлено: {0}; не перенесено: {1}', [(res.moved || []).length, sk.map(s => (s.testName || orderTestName(s.testCode)) + ' — ' + s.reason).join('; ')]), timeout: 7000 });
         else this.notifyOk(_tr('Перенаправлено на {0}: {1}', [res.analyzer, (res.moved || []).length]));
       });
       this.arOpen = false;

@@ -107,6 +107,8 @@
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { getOperationAccessLevel } from '../../../services/securityService';
+import { testsTextLabel, flagCodesToText } from '../../../utils/displayNames';
+import { flagMeta } from '../../../utils/statuses';
 
 const emptyForm = () => ({ name: '', code: '', kind: 'REFERRALS', labSectionId: null, numberMask: '{yyyy}-{seq6}', resetPeriod: 'YEAR' });
 
@@ -128,7 +130,7 @@ export default {
         { name: 'barcodes', label: _tr('Штрихкод / матеріал'), field: 'barcodes', align: 'left' },
         { name: 'patientName', label: _tr('Пацієнт / прилад'), field: r => r.patientName || r.origin || '', align: 'left' },
         { name: 'testsText', label: _tr('Дослідження'), field: r => this.testsLabel(r.testsText), align: 'left' },
-        { name: 'resultsText', label: _tr('Результат'), field: r => r.resultsText || '', align: 'left' },
+        { name: 'resultsText', label: _tr('Результат'), field: r => this.resultsLabel(r.resultsText), align: 'left' },
         { name: 'executorName', label: _tr('Виконавець'), field: 'executorName', align: 'left' },
         { name: 'note', label: _tr('Примітка'), field: 'note', align: 'left' },
         { name: 'actions', label: '', align: 'right' }
@@ -150,15 +152,9 @@ export default {
   created () { this.$store.dispatch('dictionaries/loadMany', ['tests']); this.init(); },
   beforeDestroy () { clearTimeout(this.timer); },
   methods: {
-    // у журналі зберігається «КОД Назва»; на екрані — лише назви (код відомого показника підставляється з довідника)
-    testsLabel (text) {
-      const byCode = {};
-      (this.$store.getters['dictionaries/items']('tests') || []).forEach(t => { byCode[t.code] = t.name; });
-      return String(text || '').split(';').map(x => x.trim()).filter(Boolean).map(x => {
-        const m = /^([A-Z][A-Z0-9_.-]*)(?:\s+(.+))?$/.exec(x);
-        return m ? (m[2] || byCode[m[1]] || m[1]) : x;
-      }).join('; ');
-    },
+    // давні записи журналу зберігають «КОД Назва» і прапорець кодом; на екрані — лише назви
+    testsLabel (text) { return testsTextLabel(text, this.$store.getters['dictionaries/testNames']); },
+    resultsLabel (text) { return flagCodesToText(text, code => flagMeta(code).label); },
     kindLabel (k) { const o = this.kindOptions.find(x => x.value === k); return o ? o.label : k; },
     async init () {
       const res = await Promise.allSettled([this.$api.registrationJournals(), this.$api.sections()]);

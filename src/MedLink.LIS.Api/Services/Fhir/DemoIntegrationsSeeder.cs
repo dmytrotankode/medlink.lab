@@ -61,4 +61,30 @@ public sealed class DemoIntegrationsSeeder
         _db.SeedMarkers.Add(new LabSeedMarker { Code = SeedService.MarkerCode(Marker), Note = "Демо-дані екрана «Інтеграції»", AppliedOn = now });
         await _db.SaveChangesAsync();
     }
+
+    /// <summary>Вигадані адреси демо-даних (домен example.ua) — на стенді їх замінює приймач подій пісочниці МІС.</summary>
+    public const string DemoDomain = ".example.ua";
+
+    /// <summary>
+    /// Стенд (П12 сухого прогону 03.12): вебхуки й підписки FHIR демо-даних із вигаданими адресами переводяться на приймач подій пісочниці МІС
+    /// ({sandbox}/mis/hooks/…), тож «Надіслати тестову подію» і «Перевірити» доставляються. Стан (вимкнено/увімкнено) не змінюється. Повертає кількість змінених.
+    /// </summary>
+    public static async Task<int> PointToSandboxAsync(LisDbContext db, Uri sandbox)
+    {
+        var root = sandbox.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+        string? Target(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || !u.Host.EndsWith(DemoDomain, StringComparison.OrdinalIgnoreCase)) return null;
+            var host = u.Host[..^DemoDomain.Length].Replace('.', '-');
+            var last = u.Segments.Length > 1 ? u.Segments[^1].Trim('/') : "events";
+            return $"{root}{IntegrationHttp.SandboxHooksPath}{host}-{last}".ToLowerInvariant();
+        }
+        var changed = 0;
+        foreach (var w in await db.WebhookSubscriptions.Where(w => w.RecordState != RecordStates.Deleted).ToListAsync())
+            if (Target(w.Url) is { } t) { w.Url = t; w.LastError = null; changed++; }
+        foreach (var s in await db.FhirSubscriptions.ToListAsync())
+            if (Target(s.Endpoint) is { } t) { s.Endpoint = t; changed++; }
+        if (changed > 0) await db.SaveChangesAsync();
+        return changed;
+    }
 }

@@ -257,7 +257,13 @@ public sealed class OrgDictionaryService
         }
         p.Caption = CmnPerson.BuildCaption(p.LastName, p.Name, p.MiddleName);
         e.Caption = p.Caption; e.DepartmentId = v.DepartmentId;
-        e.PositionTypeIds = id == null || (rolesChanged && !body.TryGetProperty("positionTypeIds", out _)) ? await PositionTypeIdsForAsync(v.LabRoles) : (v.PositionTypeIds ?? new()).Distinct().ToList();
+        // тип посади: явно передані positionTypeIds (і при створенні); інакше — за ролями ЛІС для нового співробітника або при зміні ролей
+        var hasPositions = body.TryGetProperty("positionTypeIds", out var pt) && pt.ValueKind == JsonValueKind.Array;
+        var explicitPositions = hasPositions && pt.GetArrayLength() > 0;
+        e.PositionTypeIds = (id == null ? !explicitPositions : rolesChanged && !hasPositions) ? await PositionTypeIdsForAsync(v.LabRoles) : (v.PositionTypeIds ?? new()).Distinct().ToList();
+        // новий співробітник із посадою «Лікарі» без явної ознаки — лікар (доступний у «Лікар закладу» і як черговий відділення)
+        if (id == null && explicitPositions && !body.TryGetProperty("isDoctor", out _) && e.PositionTypeIds.Contains(await _db.EnumRecordIdAsync("OrgPositionType", PositionTypeCodeFor(LabRoles.Doctor))))
+            v.IsDoctor = true;
         e.LabSettings!.LabRoles = v.LabRoles; e.LabSettings.PositionName = v.Position; e.LabSettings.DigitalSignatureCertId = v.DigitalSignatureCertId; e.LabSettings.IsActive = v.IsActive; e.LabSettings.IsDoctor = v.IsDoctor;
         if (id == null || body.TryGetProperty("allowedDepartmentIds", out _)) await SetAllowedDepartmentsAsync(e, v.AllowedDepartmentIds ?? new());
         var profileChanged = await RightsSeedHelper.SetLabSecurityProfilesAsync(_db, e.Id, v.LabRoles);

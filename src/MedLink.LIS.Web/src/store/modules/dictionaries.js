@@ -2,6 +2,7 @@
  * Кеш довідників (/dictionaries/{name}) з TTL. Використовується селектами в усіх формах.
  */
 import labApi from '../../services/labApiService';
+import { nameMap, nameOf } from '../../utils/displayNames';
 
 const TTL_MS = 5 * 60 * 1000;
 
@@ -30,7 +31,12 @@ const getters = {
   items: s => name => (s.cache[name] && s.cache[name].items) || [],
   byId: s => (name, id) => ((s.cache[name] && s.cache[name].items) || []).find(x => String(x.id) === String(id)) || null,
   options: s => (name, labelField = 'name', valueField = 'id') =>
-    ((s.cache[name] && s.cache[name].items) || []).map(x => ({ value: x[valueField], label: x[labelField], item: x }))
+    ((s.cache[name] && s.cache[name].items) || []).map(x => ({ value: x[valueField], label: x[labelField], item: x })),
+  // Назви показників і профілів за кодом (правило B1: на екрані — назва, не код). Довідник завантажує сторінка: loadMany(['tests', 'profiles']).
+  testNames: s => nameMap((s.cache.tests && s.cache.tests.items) || []),
+  profileNames: s => nameMap((s.cache.profiles && s.cache.profiles.items) || []),
+  testName: (s, g) => code => nameOf(g.testNames, code),
+  profileName: (s, g) => code => nameOf(g.profileNames, code)
 };
 
 const mutations = {

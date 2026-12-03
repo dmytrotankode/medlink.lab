@@ -128,11 +128,9 @@ public sealed class WorklistService
         string? JournalNo(LabOrderTest t) => journal.FirstOrDefault(j => j.OrderId == t.OrderId && j.OrderTestIdsJson.Contains(t.Id))?.JournalNumber
                                              ?? journal.FirstOrDefault(j => j.OrderId == t.OrderId && j.LabSectionId == t.Test!.LabSectionId && (j.SampleId == null || j.SampleId == t.SampleId))?.JournalNumber;
 
-        return new PagedResult<WorklistRowDto>
-        {
-            Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize,
-            Items = rows.Select(t => DtoMapper.ToWorklistRow(t, Locked(t.Result?.AnalyzerId ?? t.AssignedAnalyzerId, t.TestCode), _policy, JournalNo(t))).ToList()
-        };
+        var items = rows.Select(t => DtoMapper.ToWorklistRow(t, Locked(t.Result?.AnalyzerId ?? t.AssignedAnalyzerId, t.TestCode), _policy, JournalNo(t))).ToList();
+        await DisplayNames.FillWorklistAsync(_db, items);
+        return new PagedResult<WorklistRowDto> { Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize, Items = items };
     }
 
     public async Task<object> SummaryAsync()
@@ -247,7 +245,9 @@ public sealed class WorklistService
     {
         var ids = await PanicWithoutCallQuery().Select(r => r.OrderTestId).ToListAsync();
         var rows = await _pipeline.RowQuery().Where(t => ids.Contains(t.Id)).OrderByDescending(t => t.Result!.EnteredAt).ToListAsync();
-        return rows.Select(t => DtoMapper.ToWorklistRow(t, false, _policy)).ToList();
+        var items = rows.Select(t => DtoMapper.ToWorklistRow(t, false, _policy)).ToList();
+        await DisplayNames.FillWorklistAsync(_db, items);
+        return items;
     }
 
     // ------------------------------------------------------------------ batches

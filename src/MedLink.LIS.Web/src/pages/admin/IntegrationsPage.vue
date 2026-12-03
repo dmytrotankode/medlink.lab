@@ -3,6 +3,11 @@
     <page-header :title="$tr('Інтеграції')" icon="fas fa-plug" :breadcrumbs="[{ label: $tr('Інтеграції') }]" />
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
+    <!-- адреса FHIR R4 потрібна на всіх вкладках: її передають МІС і для API-клієнтів, і для підписок -->
+    <div v-if="summary.fhirEndpoint" class="row items-center q-mb-xs q-gutter-x-xs">
+      <div class="text-body2">{{ $tr('FHIR R4') }}: <b data-testid="intFhirEndpoint">{{ summary.fhirEndpoint }}</b></div>
+      <q-btn flat dense round size="sm" icon="content_copy" @click="copy(summary.fhirEndpoint)" />
+    </div>
     <q-tabs v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="text-grey-8 q-mb-sm" narrow-indicator>
       <q-tab name="clients" :label="$tr('API-клієнти')" data-testid="intTabClients" />
       <q-tab name="fhir" :label="$tr('FHIR-підписки')" data-testid="intTabFhir" />
@@ -14,11 +19,9 @@
     <q-tab-panels v-model="tab" animated keep-alive>
       <!-- API-клієнти й ключі -->
       <q-tab-panel name="clients" class="q-pa-none">
-        <div class="row items-center q-mb-sm q-gutter-sm">
-          <div class="text-body2">{{ $tr('FHIR R4') }}: <b data-testid="intFhirEndpoint">{{ summary.fhirEndpoint }}</b></div>
-          <q-btn flat dense round size="sm" icon="content_copy" @click="copy(summary.fhirEndpoint)" />
+        <div v-if="canManage" class="row items-center q-mb-sm q-gutter-sm">
           <q-space />
-          <q-btn v-if="canManage" color="primary" icon="add" :label="$tr('Новий клієнт')" data-testid="intClientNew" @click="openClient()" />
+          <q-btn color="primary" icon="add" :label="$tr('Новий клієнт')" data-testid="intClientNew" @click="openClient()" />
         </div>
         <q-table :data="summary.clients" :columns="clientColumns" row-key="id" dense flat bordered :loading="loading" :no-data-label="$tr('Клієнтів ще немає')" :pagination="{ rowsPerPage: 20 }" data-testid="intClients">
           <template v-slot:body-cell-keys="p">

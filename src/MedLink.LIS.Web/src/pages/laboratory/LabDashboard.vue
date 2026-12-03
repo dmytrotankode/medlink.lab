@@ -98,7 +98,7 @@
             <q-item v-for="l in lockouts" :key="l.id">
               <q-item-section avatar><q-icon name="lock" color="negative" /></q-item-section>
               <q-item-section>
-                <q-item-label>{{ analyzerName(l.analyzerId) }} <span v-if="l.testCode" class="text-grey-7">· {{ l.testCode }}</span></q-item-label>
+                <q-item-label>{{ analyzerName(l.analyzerId) }} <span v-if="l.testCode" class="text-grey-7">· {{ testTitle(l.testCode) }}</span></q-item-label>
                 <q-item-label caption>{{ $tr('{0} · з {1}', [l.reason, _f('datetime')(l.startedAt)]) }}</q-item-label>
               </q-item-section>
             </q-item>
@@ -182,6 +182,7 @@
 import { tr as _tr } from '@/i18n';
 import { mapState } from 'vuex';
 import apiMixin from '../../mixins/apiMixin';
+import testNamesMixin from '../../mixins/testNamesMixin';
 import { todayIso } from '../../utils/format';
 import { getOperationAccessLevel } from '../../services/securityService';
 import FirstRunWizard from '../../components/admin/FirstRunWizard.vue';
@@ -209,7 +210,7 @@ const STAGE_LABELS = {
 
 export default {
   name: 'LabDashboard',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   components: { FirstRunWizard },
   data () {
     return {

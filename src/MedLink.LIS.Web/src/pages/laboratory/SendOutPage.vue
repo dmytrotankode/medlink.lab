@@ -58,7 +58,7 @@
                     <td><router-link :to="{ name: 'lab-order-card', params: { id: i.orderId } }" class="text-primary">{{ i.orderNumber }}</router-link></td>
                     <td>{{ i.patientName }}</td>
                     <td class="mono">{{ i.barcode }}</td>
-                    <td><b>{{ i.testCode }}</b> <span class="text-grey-7">{{ i.testName }}</span></td>
+                    <td><b>{{ i.testName || i.testCode }}</b></td>
                     <td>{{ i.externalCode || '—' }}</td>
                     <td>{{ i.externalOrderNumber || '—' }}</td>
                     <td>{{ fmt(i.dueAt) }}</td>
@@ -96,7 +96,7 @@
                 <thead><tr><th class="text-left">{{ $tr('Показник') }}</th><th class="text-left">{{ $tr('Код / назва в прайсі') }}</th><th class="text-right">{{ $tr('Вартість') }}</th><th class="text-right">{{ $tr('TAT, год') }}</th><th class="text-left">{{ $tr('Вимоги до зразка') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="t in p.tests" :key="t.id">
-                    <td><b>{{ t.testCode }}</b> {{ t.testName }}</td>
+                    <td><b>{{ t.testName || t.testCode }}</b></td>
                     <td>{{ t.externalCode }} {{ t.externalName }}</td>
                     <td class="text-right">{{ t.cost | money }}</td>
                     <td class="text-right">{{ t.tatHours || p.defaultTatHours }}</td>

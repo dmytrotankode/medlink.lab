@@ -49,7 +49,7 @@
               <router-link v-if="props.row.orderId" :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" data-guide-id="nc-row-order">{{ props.row.orderNumber || $tr('Направлення') }}</router-link>
               <span v-if="props.row.sampleBarcode" class="text-grey-7 q-ml-xs">· {{ props.row.sampleBarcode }}</span>
               <router-link v-if="props.row.analyzerId" :to="{ name: 'lab-analyzers', query: { id: props.row.analyzerId } }" class="q-ml-xs" data-guide-id="nc-row-analyzer">{{ props.row.analyzerName || props.row.analyzerCode || $tr('Прилад') }}</router-link>
-              <span v-if="props.row.testCode" class="text-grey-7 q-ml-xs">· {{ props.row.testCode }}</span>
+              <span v-if="props.row.testCode" class="text-grey-7 q-ml-xs">· {{ testTitle(props.row) }}</span>
             </q-td>
             <q-td key="responsible" :props="props">{{ props.row.responsibleName || '—' }}</q-td>
             <q-td key="dueDate" :props="props" :class="props.row.isOverdue ? 'text-negative text-weight-bold' : ''">{{ props.row.dueDate ? formatDate(props.row.dueDate) : '—' }}<q-icon v-if="props.row.isOverdue" name="alarm" class="q-ml-xs"><q-tooltip>{{ $tr('Строк минув') }}</q-tooltip></q-icon></q-td>
@@ -216,6 +216,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import testNamesMixin from '../../../mixins/testNamesMixin';
 import { allows } from '../../../utils/resultRules';
 import { formatDateTime, formatDate, downloadBlob } from '../../../utils/format';
 
@@ -230,7 +231,7 @@ const options = map => Object.entries(map).map(([value, label]) => ({ value, lab
 
 export default {
   name: 'NonconformityJournalPage',
-  mixins: [apiMixin],
+  mixins: [apiMixin, testNamesMixin],
   data () {
     return {
       items: [], summary: {}, analyzers: [],
@@ -270,7 +271,7 @@ export default {
     canTransition () { return allows(this.rights, 'NonconformityTransition'); },
     canSettings () { return allows(this.rights, 'NonconformityClose'); },
     employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
-    analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.code ? `${a.name} (${a.code})` : a.name })); },
+    analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: (a.name || a.code) })); },
     transitionValid () {
       const t = this.transition;
       if (!t.to) return false;

@@ -24,6 +24,18 @@ public static class WorklistDisplay
         _ => new("Без оцінки ○", "grey-5", "radio_button_unchecked")
     };
 
+    /// <summary>Прапорець словами для тексту (журнали, акти) — без значків і без коду CRIT_HIGH тощо.</summary>
+    public static string FlagText(string? flag) => flag switch
+    {
+        ResultFlags.Normal => "норма",
+        ResultFlags.Low => "нижче норми",
+        ResultFlags.High => "вище норми",
+        ResultFlags.CritLow => "критично низько",
+        ResultFlags.CritHigh => "критично високо",
+        ResultFlags.Abnormal => "патологія",
+        _ => ""
+    };
+
     /// <summary>
     /// FR-WS-010: PENDING «Очікує» (синій), RESULTED «Введено», NEEDS_REVIEW помаранчевий «Очікує лікаря», AUTO_VERIFIED зелений «Авто-валідовано» (значок «авто»),
     /// VERIFIED сірий «Закрито», REJECTED блідо-жовтий, RERUN фіолетовий.

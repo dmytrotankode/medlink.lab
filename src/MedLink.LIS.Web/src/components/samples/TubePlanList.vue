@@ -13,7 +13,7 @@
           <q-badge v-if="t.isSeparate" color="deep-orange-5" :label="$tr('окремо')" class="q-ml-xs" />
         </q-item-label>
         <q-item-label caption>
-          <span v-for="(c, i) in t.tests" :key="c.code" :class="c.isNew === false ? 'text-grey-5' : ''">{{ c.code }}{{ i < t.tests.length - 1 ? ', ' : '' }}</span>
+          <span v-for="(c, i) in t.tests" :key="c.code" :class="c.isNew === false ? 'text-grey-5' : ''">{{ c.name || c.code }}{{ i < t.tests.length - 1 ? ', ' : '' }}</span>
         </q-item-label>
         <q-item-label v-if="t.reasonTexts && t.reasonTexts.length" caption class="text-deep-orange-8">
           <q-icon name="call_split" size="14px" /> {{ t.reasonTexts.join('; ') }}
@@ -37,7 +37,8 @@ import StatusChip from '../common/StatusChip.vue';
 
 /**
  * План пробірок (FR-PRE-004) у порядку забору. Елемент:
- * { key, index, color, tubeName, biomaterialName, tests: [{ code, isNew }], usedVolumeMl, capacityMl,
+ * { key, index, color, tubeName, biomaterialName, tests: [{ code, name, isNew }], usedVolumeMl, capacityMl,
+ *   (на екрані — назва показника; код лише якщо назви немає)
  *   reasonTexts, isSeparate, inversionsCount, barcode, status, existing }
  */
 export default {

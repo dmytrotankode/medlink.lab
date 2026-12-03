@@ -35,7 +35,7 @@
         <thead><tr><th class="text-left">{{ $tr('Показник') }}</th><th class="text-right">{{ $tr('Результат') }}</th><th class="text-left">{{ $tr('Од.') }}</th><th class="text-left">{{ $tr('Референтний інтервал') }}</th><th class="text-center">{{ $tr('Оцінка') }}</th><th class="text-center">{{ $tr('Динаміка') }}</th></tr></thead>
         <tbody>
           <tr v-for="t in tests" :key="t.id" :class="{ 'bg-red-1': isCritical(res(t).flag) }" :data-testid="`portal-test-${t.testCode}`">
-            <td><div class="text-weight-bold">{{ t.testName }}</div><div class="text-caption text-grey-6">{{ t.testCode }}<span v-if="res(t).operatorComment || res(t).verificationComment"> · {{ res(t).verificationComment || res(t).operatorComment }}</span></div></td>
+            <td><div class="text-weight-bold">{{ t.testName }}</div><div v-if="res(t).operatorComment || res(t).verificationComment" class="text-caption text-grey-6">{{ res(t).verificationComment || res(t).operatorComment }}</div></td>
             <td class="text-right"><span class="text-weight-bold" :class="flagCss(res(t).flag)">{{ valueOf(t) }}</span>
               <q-icon v-if="deltaIcon(t)" :name="deltaIcon(t)" size="16px" :color="res(t).deltaAlert ? 'orange-9' : 'grey-6'" class="q-ml-xs"><q-tooltip>{{ $tr('Відносно попереднього: {0} (було {1})', [_f('pct')(res(t).deltaPercent), _f('num')(res(t).previousValue)]) }}</q-tooltip></q-icon>
             </td>

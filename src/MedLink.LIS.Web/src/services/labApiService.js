@@ -26,6 +26,7 @@ const labApi = {
   // ---------- 2.1 Контекст ----------
   getMe: () => data(http.get('/context/me')),
   getEmployees: () => data(http.get('/context/employees')),
+  referralDefaults: () => data(http.get('/context/referral-defaults')),
   health: () => data(http.get('/health', { baseURL: '' })),
 
   // ---------- 2.2 Довідники ----------
@@ -501,6 +502,7 @@ const labApi = {
   createCulture: body => data(http.post('/microbiology/cultures', body)),
   updateCulture: (id, body) => data(http.put(`/microbiology/cultures/${id}`, body)),
   deleteCulture: id => data(http.delete(`/microbiology/cultures/${id}`)),
+  cultureTransition: (id, body) => data(http.post(`/microbiology/cultures/${id}/transition`, body)),
   updateIsolate: (id, body) => data(http.put(`/microbiology/isolates/${id}`, body)),
   deleteIsolate: id => data(http.delete(`/microbiology/isolates/${id}`)),
   deleteSusceptibility: id => data(http.delete(`/microbiology/susceptibility/${id}`)),

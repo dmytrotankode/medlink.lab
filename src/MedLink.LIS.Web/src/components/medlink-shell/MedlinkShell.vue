@@ -35,11 +35,15 @@ export default {
     ...mapGetters('context', ['currentEmployee', 'currentRoleLabel', 'labName']),
     ...mapGetters('context', { enabled: 'shellEnabled' }),
     ...mapState('context', ['userName', 'user']),
+    /** До завантаження користувача (старт SPA, перезавантаження сторінки) рядок порожній — без «Не авторизовано» і типової назви лабораторії. */
     shellUserName () {
       const e = this.currentEmployee;
-      return (e && (e.fullName || e.name)) || (this.user && this.user.employeeCaption) || this.userName || '—';
+      if (e && (e.fullName || e.name)) return e.fullName || e.name;
+      if (!this.user) return '';
+      return this.user.employeeCaption || this.userName || '—';
     },
     profileLine () {
+      if (!this.user && !this.currentEmployee) return '';
       const role = this.currentRoleLabel;
       return [role, this.labName].filter(Boolean).join(' · ');
     }

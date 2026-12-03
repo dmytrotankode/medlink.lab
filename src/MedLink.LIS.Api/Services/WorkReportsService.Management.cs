@@ -71,11 +71,17 @@ public sealed partial class WorkReportsService
     private async Task<ReportTable> WorkloadAsync(WorkFilter f)
     {
         var tests = ScopeTests(f);
-        var raw = await tests.GroupBy(t => new { Section = t.Profile != null ? t.Profile.Category : NoService, Service = t.Profile != null ? t.Profile.Name : NoService })
+        // плоска проєкція до групування: умовні лічильники — агрегати одного проходу, без корельованих підзапитів (дефект П8)
+        var raw = await tests.Select(t => new
+            {
+                Section = t.Profile != null ? t.Profile.Category : NoService, Service = t.Profile != null ? t.Profile.Name : NoService,
+                t.OrderId, t.Status, HasResult = t.Result != null, Cito = t.Order!.IsUrgentCito
+            })
+            .GroupBy(x => new { x.Section, x.Service })
             .Select(g => new
             {
-                g.Key.Section, g.Key.Service, Orders = g.Select(t => t.OrderId).Distinct().Count(), Tests = g.Count(), Results = g.Count(t => t.Result != null),
-                Verified = g.Count(t => t.Status == OrderTestStatuses.Verified || t.Status == OrderTestStatuses.AutoVerified), Cito = g.Where(t => t.Order!.IsUrgentCito).Select(t => t.OrderId).Distinct().Count(), Rejected = g.Count(t => t.Status == OrderTestStatuses.Rejected)
+                g.Key.Section, g.Key.Service, Orders = g.Select(x => x.OrderId).Distinct().Count(), Tests = g.Count(), Results = g.Count(x => x.HasResult),
+                Verified = g.Count(x => x.Status == OrderTestStatuses.Verified || x.Status == OrderTestStatuses.AutoVerified), Cito = g.Where(x => x.Cito).Select(x => x.OrderId).Distinct().Count(), Rejected = g.Count(x => x.Status == OrderTestStatuses.Rejected)
             }).ToListAsync();
         var rows = raw.OrderBy(r => r.Section, StringComparer.Create(Uk, true)).ThenByDescending(r => r.Tests).ThenBy(r => r.Service, StringComparer.Create(Uk, true)).Select(r => new Dictionary<string, object?>
         {
@@ -124,17 +130,20 @@ public sealed partial class WorkReportsService
     private async Task<ReportTable> CriticalAsync(WorkFilter f)
     {
         var tests = ScopeTests(f).Where(t => t.Result != null);
-        var res = await tests.GroupBy(t => t.TestCode).Select(g => new
+        // Спершу плоска проєкція (з'єднання з результатом до групування), потім одна агрегація: умовні лічильники стають COUNT(CASE …),
+        // а не корельованими підзапитами на кожну групу; підсумки рахуються з тих самих рядків — один прохід замість трьох (дефект П8)
+        var all = await tests.Select(t => new { t.TestCode, t.TestName, t.Result!.Flag }).GroupBy(x => x.TestCode).Select(g => new
         {
-            TestCode = g.Key, TestName = g.Max(t => t.TestName), Results = g.Count(), Abnormal = g.Count(t => AbnormalFlags.Contains(t.Result!.Flag)), Critical = g.Count(t => CriticalFlags.Contains(t.Result!.Flag))
-        }).Where(r => r.Critical > 0).ToListAsync();
+            TestCode = g.Key, TestName = g.Max(x => x.TestName), Results = g.Count(), Abnormal = g.Count(x => AbnormalFlags.Contains(x.Flag)), Critical = g.Count(x => CriticalFlags.Contains(x.Flag))
+        }).ToListAsync();
+        var res = all.Where(r => r.Critical > 0).ToList();
         var calls = await (from c in _db.PanicCalls.AsNoTracking()
                            join r in _db.Results.AsNoTracking() on c.ResultId equals r.Id
                            join t in tests on r.OrderTestId equals t.Id
                            select new { t.TestCode, c.ResultId, c.ReadbackConfirmed }).ToListAsync();
         var callsBy = calls.GroupBy(c => c.TestCode).ToDictionary(g => g.Key, g => (Results: g.Select(c => c.ResultId).Distinct().Count(), Confirmed: g.Count(c => c.ReadbackConfirmed)));
-        var totalResults = await tests.CountAsync();
-        var totalAbnormal = await tests.CountAsync(t => AbnormalFlags.Contains(t.Result!.Flag));
+        var totalResults = all.Sum(r => r.Results);
+        var totalAbnormal = all.Sum(r => r.Abnormal);
         var rows = res.OrderByDescending(r => r.Critical).ThenBy(r => r.TestCode, StringComparer.Ordinal).Select(r =>
         {
             var c = callsBy.GetValueOrDefault(r.TestCode);
@@ -161,7 +170,8 @@ public sealed partial class WorkReportsService
     {
         var orders = await ScopeOrders(f).Select(o => new { o.OrderDatetime.Year, o.OrderDatetime.Month, o.IsUrgentCito }).ToListAsync();
         var tat = await ScopeTests(f).Where(t => t.Result != null).Select(t => new { t.Order!.OrderDatetime.Year, t.Order.OrderDatetime.Month, t.Order.IsUrgentCito, Rec = t.Sample != null ? t.Sample.ReceivedAt : null, Col = t.Sample != null ? t.Sample.CollectedAt : null, End = t.Result!.EnteredAt }).ToListAsync();
-        var testsBy = await ScopeTests(f).GroupBy(t => new { t.Order!.OrderDatetime.Year, t.Order.OrderDatetime.Month }).Select(g => new { g.Key.Year, g.Key.Month, Tests = g.Count(), Cito = g.Count(t => t.Order!.IsUrgentCito) }).ToListAsync();
+        var testsBy = await ScopeTests(f).Select(t => new { t.Order!.OrderDatetime.Year, t.Order.OrderDatetime.Month, t.Order.IsUrgentCito }).GroupBy(x => new { x.Year, x.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Tests = g.Count(), Cito = g.Count(x => x.IsUrgentCito) }).ToListAsync();
 
         Dictionary<string, object?> Row(string label, IEnumerable<(int Y, int M, bool Cito)> os, IEnumerable<(bool Cito, double? Tat)> ts, int tests, int citoTests)
         {

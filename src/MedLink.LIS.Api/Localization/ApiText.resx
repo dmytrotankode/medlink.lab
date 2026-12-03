@@ -378,4 +378,10 @@
   <data name="CitoSla.Rule.Duplicate" xml:space="preserve">
     <value>Такий норматив уже є в довіднику</value>
   </data>
+  <data name="CriticalAlert.Note.DutyNoContacts" xml:space="preserve">
+    <value>У чергового лікаря відділення немає e-mail і телефону — сповіщення не надіслано, чекаємо дзвінка</value>
+  </data>
+  <data name="CriticalAlert.Audit.DutyNotified" xml:space="preserve">
+    <value>Сповіщення черговому лікарю відділення {0}: {1}</value>
+  </data>
 </root>

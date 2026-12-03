@@ -101,11 +101,11 @@
     <interpretation-dialog v-model="interpretOpen" :row="interpretRow" @saved="load" />
     <bulk-entry-dialog v-model="bulkOpen" :mode="bulkMode" :items="selected" @done="load" />
     <create-order-dialog v-model="createOpen" @created="onOrderCreated" />
-    <confirm-dialog v-model="rejectOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} ({1}) буде відхилено.', [activeRow.testCode, activeRow.barcode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
-    <confirm-dialog v-model="deleteOpen" :title="$tr('Видалити результат')" :message="$tr('Запис результату {0} буде видалено; тест повернеться до PENDING.', [activeRow.testCode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDelete" />
+    <confirm-dialog v-model="rejectOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} ({1}) буде відхилено.', [activeRow.testName || activeRow.testCode, activeRow.barcode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
+    <confirm-dialog v-model="deleteOpen" :title="$tr('Видалити результат')" :message="$tr('Запис результату {0} буде видалено; тест повернеться до PENDING.', [activeRow.testName || activeRow.testCode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDelete" />
     <q-dialog v-model="historyOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
-        <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1">{{ $tr('Історія результату {0}', [activeRow.testCode]) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1">{{ $tr('Історія результату {0}', [activeRow.testName || activeRow.testCode]) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section>
           <div v-if="activeRow.analysisStartedAt" class="text-body2 q-mb-sm" data-guide-id="analysis-start-line">{{ $tr('Початок аналітичного процесу:') }} <b>{{ activeRow.analysisStartedAt | datetime }}</b> <span class="text-grey-7">({{ activeRow.analysisStartSource === 'INSTRUMENT' ? $tr('за повідомленням приладу') : $tr('момент передачі завдання приладу') }})</span></div>
           <q-table :data="history" :columns="historyColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="version" :no-data-label="$tr('Історії немає')" />
@@ -251,7 +251,7 @@ export default {
         if (idx >= 0) this.$set(this.rows, idx, { ...this.rows[idx], ...result });
         if (this.selectedRow && this.selectedRow.orderTestId === result.orderTestId) this.selectedRow = this.rows[idx];
         if (result.flag === 'CRIT_LOW' || result.flag === 'CRIT_HIGH') {
-          this.$q.notify({ type: 'negative', icon: 'warning', message: _tr('ПАНІКА: {0} = {1} {2} — потрібен дзвінок лікарю', [result.testCode, formatNumber(result.value), result.unit || '']), timeout: 8000, actions: [{ label: _tr('Паніка'), color: 'white', handler: () => this.$router.push({ name: 'lab-validation', query: { tab: 'panic' } }) }] });
+          this.$q.notify({ type: 'negative', icon: 'warning', message: _tr('ПАНІКА: {0} = {1} {2} — потрібен дзвінок лікарю', [result.testName || result.testCode, formatNumber(result.value), result.unit || '']), timeout: 8000, actions: [{ label: _tr('Паніка'), color: 'white', handler: () => this.$router.push({ name: 'lab-validation', query: { tab: 'panic' } }) }] });
         }
       } else {
         this.load();
@@ -271,7 +271,7 @@ export default {
       if (this.rerunOpen) return;
       this.activeRow = row; this.rerunOpen = true;
     },
-    afterRerun ({ row, factor }) { this.notifyOk(_tr('Показник {0} відправлено на повтор{1}', [row.testCode, factor ? (' ' + _tr('з розведенням 1:')) + factor : ''])); this.load(); },
+    afterRerun ({ row, factor }) { this.notifyOk(_tr('Показник {0} відправлено на повтор{1}', [row.testName || row.testCode, factor ?(' ' + _tr('з розведенням 1:')) + factor : ''])); this.load(); },
     askReject (row) { this.activeRow = row; this.rejectOpen = true; },
     async doReject (reason) {
       try { await this.$api.rejectResult(this.activeRow.orderTestId, reason); this.notifyOk(_tr('Результат відхилено')); this.load(); } catch (e) { this.notifyError(e); }
@@ -300,7 +300,7 @@ export default {
     /** FR-GAP-011: анулювання верифікованого результату з обов'язковою причиною; виданий бланк відкликається */
     annulRow (row) {
       this.$q.dialog({
-        title: _tr('Анулювати результат {0}', [row.testCode]),
+        title: _tr('Анулювати результат {0}', [row.testName || row.testCode]),
         message: _tr('Результат буде відкликано з бланка, пацієнт його не побачить, в ЕМК піде подія. Вкажіть причину (мінімум 5 символів).'),
         prompt: { model: '', type: 'text', isValid: v => v.trim().length >= 5 }, cancel: true, persistent: true
       }).onOk(async reason => {

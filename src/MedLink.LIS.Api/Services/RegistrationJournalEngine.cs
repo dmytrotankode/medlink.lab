@@ -44,6 +44,9 @@ public static class RegistrationJournalEngine
 
     private static string PatientName(LabOrder o) => ConfidentialPolicy.PrintedPatientName(o);
 
+    /// <summary>У журнал пишеться назва показника (правило B1: без службових кодів); код — лише якщо назви немає.</summary>
+    public static string TestTitle(string? name, string? code) => string.IsNullOrWhiteSpace(name) ? code ?? "" : name.Trim();
+
     private static string Cut(string? s, int max) => string.IsNullOrEmpty(s) ? "" : s.Length <= max ? s : s[..(max - 1)] + "…";
 
     private static async Task<Dictionary<string, string?>> SectionsOfAsync(LisDbContext db, IEnumerable<string> testIds, CancellationToken ct)
@@ -74,7 +77,7 @@ public static class RegistrationJournalEngine
                 JournalId = j.Id, SequenceValue = seq, PeriodKey = period, RegNumber = number, RegisteredAt = at, SourceKind = RegEntrySources.Order, SourceRef = order.Id,
                 OrderId = order.Id, OrderNumber = order.OrderNumber, PatientName = Cut(PatientName(order), 256),
                 Origin = Cut(string.Join(", ", new[] { order.Department?.Name, order.ReferrerDoctorName }.Where(x => !string.IsNullOrWhiteSpace(x))), 512),
-                Barcodes = Cut(string.Join(", ", barcodes), 512), TestsText = Cut(string.Join("; ", tests.Select(t => $"{t.TestCode} {t.TestName}")), 2000),
+                Barcodes = Cut(string.Join(", ", barcodes), 512), TestsText = Cut(string.Join("; ", tests.Select(t => TestTitle(t.TestName, t.TestCode))), 2000),
                 ExecutorName = db.Registrar.Name, RegisteredById = db.Registrar.Id
             });
         }
@@ -94,7 +97,7 @@ public static class RegistrationJournalEngine
             var r = t.Result;
             var value = r.NumericValue.HasValue ? $"{r.NumericValue.Value.ToString(CultureInfo.InvariantCulture)} {r.Unit}".Trim() : r.StringValue ?? "";
             var norm = string.IsNullOrEmpty(r.ReferenceDisplay) ? "" : $" (норма {r.ReferenceDisplay})";
-            var flag = r.Flag is "NONE" or "NORMAL" ? "" : $" [{r.Flag}]";
+            var flag = r.Flag is null or "" or "NONE" or "NORMAL" ? "" : $" [{WorklistDisplay.FlagText(r.Flag)}]";
             if (ConfidentialPolicy.IsConfidential(t, t.Order)) { value = "конфіденційно"; norm = ""; flag = ""; }
             var at = db.RegBackfill ? r.VerifiedAt ?? t.Order.OrderDatetime : DateTime.UtcNow;
             var (seq, period, number) = await NextAsync(db, j, at, ct);
@@ -102,7 +105,7 @@ public static class RegistrationJournalEngine
             {
                 JournalId = j.Id, SequenceValue = seq, PeriodKey = period, RegNumber = number, RegisteredAt = at, SourceKind = RegEntrySources.Result, SourceRef = t.Id,
                 OrderId = t.OrderId, OrderNumber = t.Order.OrderNumber, PatientName = Cut(PatientName(t.Order), 256), Origin = Cut(t.Order.Department?.Name, 512),
-                Barcodes = t.Sample?.Barcode, TestsText = Cut($"{t.TestCode} {t.TestName}", 2000),
+                Barcodes = t.Sample?.Barcode, TestsText = Cut(TestTitle(t.TestName, t.TestCode), 2000),
                 ResultsText = Cut($"{value}{norm}{flag}", 2000),
                 ExecutorName = db.Registrar.Name, RegisteredById = db.Registrar.Id ?? r.VerifiedById
             });
@@ -116,7 +119,8 @@ public static class RegistrationJournalEngine
         var r = await db.QcResults.Include(x => x.Material).FirstOrDefaultAsync(x => x.Id == qcResultId, ct);
         if (r == null) return;
         var analyzer = await db.Analyzers.AsNoTracking().Where(a => a.Id == r.AnalyzerId).Select(a => a.Name).FirstOrDefaultAsync(ct);
-        var testSection = await db.Tests.AsNoTracking().Where(t => t.Code == r.TestCode).Select(t => t.LabSectionId).FirstOrDefaultAsync(ct);
+        var testDef = await db.Tests.AsNoTracking().Where(t => t.Code == r.TestCode).Select(t => new { t.LabSectionId, t.Name }).FirstOrDefaultAsync(ct);
+        var testSection = testDef?.LabSectionId;
         var inv = CultureInfo.InvariantCulture;
         foreach (var j in targets.Where(j => j.LabSectionId == null || j.LabSectionId == testSection))
         {
@@ -128,7 +132,7 @@ public static class RegistrationJournalEngine
             db.RegEntries.Add(new LabRegEntry
             {
                 JournalId = j.Id, SequenceValue = seq, PeriodKey = period, RegNumber = number, RegisteredAt = at, SourceKind = RegEntrySources.Qc, SourceRef = r.Id,
-                Origin = Cut(analyzer, 512), Barcodes = Cut($"{r.Material?.Name}, лот {r.Material?.LotNumber}", 512), TestsText = r.TestCode,
+                Origin = Cut(analyzer, 512), Barcodes = Cut($"{r.Material?.Name}, лот {r.Material?.LotNumber}", 512), TestsText = TestTitle(testDef?.Name, r.TestCode),
                 ResultsText = Cut($"виміряно {r.MeasuredValue.ToString("0.###", inv)}; ціль {r.TargetMean.ToString("0.###", inv)} ± {r.TargetSd.ToString("0.###", inv)}; z = {r.ZScore.ToString("+0.00;-0.00;0.00", inv)}; {verdict}{rules}", 2000),
                 ExecutorName = db.Registrar.Name, RegisteredById = db.Registrar.Id ?? r.OperatorId
             });

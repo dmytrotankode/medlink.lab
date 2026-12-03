@@ -61,7 +61,7 @@
           <template v-slot:append><flag-marker :flag="liveFlag" /></template>
         </q-input>
 
-        <q-select v-model="methodCode" :options="methodOptions" emit-value map-options clearable outlined dense class="q-mt-sm" :label="$tr('Методика')" :hint="autoMethod ? ($tr('Автовизначена:') + ' ') + autoMethod : 'Автовизначення за показником і приладом'" data-guide-id="result-method" data-testid="resultMethod" />
+        <q-select v-model="methodCode" :options="methodOptions" emit-value map-options clearable outlined dense class="q-mt-sm" :label="$tr('Методика')" :hint="autoMethodName ? ($tr('Автовизначена:') + ' ') + autoMethodName : $tr('Автовизначення за показником і приладом')" data-guide-id="result-method" data-testid="resultMethod" />
         <q-input v-if="methodChanged" v-model="methodReason" outlined dense :label="$tr('Причина зміни методики *')" class="q-mt-sm" data-testid="resultMethodReason" />
         <q-input v-model="comment" outlined dense autogrow :label="$tr('Коментар оператора')" class="q-mt-sm" data-testid="resultComment" />
         <div v-if="error" class="text-negative q-mt-sm">{{ error }}</div>
@@ -77,6 +77,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import { parseDecimal, referenceDisplay, formatNumber, formatUnit } from '../../utils/format';
+import { methodOptionsOf } from '../../utils/displayNames';
 
 export default {
   name: 'ResultEditorDialog',
@@ -88,7 +89,8 @@ export default {
     return { methodCode: null, methodReason: '', autoMethod: null, numericInput: '', stringValue: null, comment: '', saving: false, error: '', report: { macroDescription: '', microDescription: '', conclusion: '', icd10Code: '', recommendation: '' } };
   },
   computed: {
-    methodOptions () { return this.$store.getters['dictionaries/items']('method-types').map(m => ({ value: m.code, label: `${m.code} — ${m.name}` })); },
+    methodOptions () { return methodOptionsOf(this.$store.getters['dictionaries/items']('method-types'), this.row); },
+    autoMethodName () { return this.autoMethod ? (this.row.methodName || (this.methodOptions.find(o => o.value === this.autoMethod) || {}).label || '') : ''; },
     methodChanged () { return !!this.methodCode && this.methodCode !== (this.autoMethod || null); },
     isReport () {
       if (this.resultType === 'REPORT') return true;

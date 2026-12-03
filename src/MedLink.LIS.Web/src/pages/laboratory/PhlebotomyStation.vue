@@ -53,7 +53,7 @@
               <div class="col-12">
                 <div class="text-caption text-grey-7">{{ $tr('Показники в цій пробі') }}</div>
                 <div class="row q-gutter-xs">
-                  <q-chip v-for="t in sampleTests" :key="t.id" dense size="sm" color="blue-1" text-color="primary">{{ t.testCode }}</q-chip>
+                  <q-chip v-for="t in sampleTests" :key="t.id" dense size="sm" color="blue-1" text-color="primary">{{ t.testName || t.testCode }}</q-chip>
                   <span v-if="!sampleTests.length" class="text-grey-6 text-caption">—</span>
                 </div>
               </div>
@@ -222,13 +222,14 @@ export default {
           const tube = this.$store.getters['dictionaries/byId']('tube-types', s.tubeTypeId) || {};
           return {
             key: s.id, index: i + 1, color: s.tubeColor || tube.colorCode, tubeName: s.tubeTypeName || tube.name, biomaterialName: s.biomaterialName,
-            tests: (s.testCodes || []).map(code => ({ code })), usedVolumeMl: s.plannedVolumeMl, capacityMl: s.capacityMl,
+            tests: (s.testCodes || []).map(code => ({ code, name: this.orderTestNames[code] })), usedVolumeMl: s.plannedVolumeMl, capacityMl: s.capacityMl,
             reasonTexts: (s.planReasons || []).map(r => TUBE_PLAN_REASONS[r] || r), isSeparate: (s.planReasons || []).includes('SEPARATE_REQUIRED'),
             inversionsCount: tube.inversionsCount, barcode: s.barcode, status: s.status
           };
         });
     },
-    sampleTests () { return this.order && this.sample ? (this.order.tests || []).filter(t => t.sampleId === this.sample.id) : []; }
+    sampleTests () { return this.order && this.sample ? (this.order.tests || []).filter(t => t.sampleId === this.sample.id) : []; },
+    orderTestNames () { const m = {}; ((this.order && this.order.tests) || []).forEach(t => { if (t.testCode && t.testName) m[t.testCode] = t.testName; }); return m; }
   },
   created () {
     this.$store.dispatch('dictionaries/loadMany', ['tube-types', 'biomaterials']);
