@@ -11,6 +11,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
 using MedLink.LIS.Api.Services;
+using MedLink.LIS.Api.Services.Bi;
 using MedLink.LIS.Core.Clinical;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +20,7 @@ namespace MedLink.LIS.Api.Data.Seed.Hokl;
 public sealed class HoklDemoSeeder
 {
     public const string DefaultTenantId = "0c0f1a00-0000-4000-8000-0000000000c1";
-    public const string OrgMarker = "hokl.org", HistoryMarker = "hokl.history";
+    public const string OrgMarker = "hokl.org", HistoryMarker = "hokl.history", KpiMarker = "hokl.kpi";
     public const string ConnectorName = "Коннектор ургентної лабораторії";
     public const string DistrictPriceList = "OKL-DISTRICT";
 
@@ -41,6 +42,7 @@ public sealed class HoklDemoSeeder
     public static string EmployeeId(string key) => DeterministicGuid.For("hokl:employee:" + key);
     private int Days => Math.Clamp(_cfg.GetValue<int?>("Lab:Hokl:Days") ?? 90, 1, 400);
     private int OrdersPerDay => Math.Clamp(_cfg.GetValue<int?>("Lab:Hokl:OrdersPerDay") ?? 450, 1, 5000);
+    private int KpiYears => Math.Clamp(_cfg.GetValue<int?>("Lab:Hokl:KpiYears") ?? 3, 0, 5);
     private int RandomSeed => _cfg.GetValue<int?>("Lab:Hokl:Seed") ?? 20261201;
 
     public bool IsHoklTenant => _db.CurrentTenantId == TenantIdOf(_cfg);
@@ -107,6 +109,13 @@ public sealed class HoklDemoSeeder
             await MarkAsync(HistoryMarker, $"Історія ХОКЛ: {n} замовлень");
             _log.LogInformation("ХОКЛ: історію ({Orders} замовлень) створено за {Ms} мс", n, sw.ElapsedMilliseconds);
         }
+        if (KpiYears > 0 && !await MarkedAsync(KpiMarker))
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var n = await SeedKpiHistoryAsync();
+            await MarkAsync(KpiMarker, $"Добові агрегати показників: {n} рядків за {KpiYears} р.");
+            _log.LogInformation("ХОКЛ: добові агрегати показників ({Rows} рядків, {Years} р.) створено за {Ms} мс", n, KpiYears, sw.ElapsedMilliseconds);
+        }
         if (!await MarkedAsync(HoklPathologySeeder.Marker))
         {
             var cases = await _services.GetRequiredService<HoklPathologySeeder>().SeedAsync();
@@ -135,6 +144,18 @@ public sealed class HoklDemoSeeder
         await Step("", "Лікарі й чергування", () => _services.GetRequiredService<HoklDutySeeder>().SeedAsync());
         await Step(HoklQualitySeeder.Marker, "Контроль якості", () => _services.GetRequiredService<HoklQualitySeeder>().SeedAsync());
         await Step(HoklDocumentsSeeder.Marker, "Документи", () => _services.GetRequiredService<HoklDocumentsSeeder>().SeedAsync());
+    }
+
+    /// <summary>Агрегати сирої історії — з оперативних даних; старші періоди до KpiYears років — модель із сезонністю (HoklKpiHistory).</summary>
+    private async Task<int> SeedKpiHistoryAsync()
+    {
+        var zone = LabClock.Zone(null);
+        var firstRaw = await _db.Orders.AsNoTracking().Where(o => o.LabDepartment == null).Select(o => (DateTime?)o.OrderDatetime).MinAsync();
+        var today = DateTime.UtcNow.ToLab(zone).Date;
+        var rows = 0;
+        if (firstRaw.HasValue) rows += await new KpiDailyService(_db).RebuildAsync(firstRaw.Value.ToLab(zone).Date, today);
+        rows += await new HoklKpiHistory(_db, KpiYears, OrdersPerDay, RandomSeed, DateTime.UtcNow).RunAsync();
+        return rows;
     }
 
     private async Task EnsureStaffAsync()

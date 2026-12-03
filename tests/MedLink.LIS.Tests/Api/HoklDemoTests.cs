@@ -12,13 +12,14 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MedLink.LIS.Tests.Api;
 
 /// <summary>Сервер з демо-організацією ХОКЛ (коротка історія) і ввімкненим пультом показу.</summary>
-public sealed class HoklApiFactory : LisApiFactory
+public class HoklApiFactory : LisApiFactory
 {
     protected override IEnumerable<KeyValuePair<string, string?>> ExtraSettings => new Dictionary<string, string?>
     {
         ["Lab:Hokl:Enabled"] = "true",
         ["Lab:Hokl:Days"] = "4",
         ["Lab:Hokl:OrdersPerDay"] = "60",
+        ["Lab:Hokl:KpiYears"] = "0",
         ["Lab:StandConsole:Enabled"] = "true"
     };
 

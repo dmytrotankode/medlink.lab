@@ -58,3 +58,23 @@ public static class EpiPhenotypes
         "MRSA" => "MRSA", "ESBL" => "ESBL", "CRE" => "CRE (карбапенемази)", "VRE" => "VRE", "CR_NF" => "CRAB / CRPA", _ => s
     };
 }
+
+/// <summary>
+/// [ЛІС] lab_kpi_daily — денні агрегати для порівняння показників за роками (розширення lab_stat_daily, T-461).
+/// Один рядок — день × показник (Metric) × два виміри (Dim, Dim2). Для даних поточного періоду будується з оперативних таблиць
+/// (KpiDailyService.RebuildAsync), для старших періодів демо — генератором із сезонністю. Рядок: Cnt — кількість, SumValue — сума.
+/// Metric: ORD (Dim — відділення, Dim2 — 1 якщо CITO; Cnt — замовлень, SumValue — тестів), TAT (Dim2 — CITO; Cnt — замовлень із часом, SumValue — сума хв),
+/// TATN (Dim2 — CITO; Cnt — замовлень у нормі), HIST (Dim — номер кошика, Dim2 — CITO), STAGE (Dim — етап; Cnt, SumValue — сума хв),
+/// FUNNEL (Dim — етап воронки), SAMPLES, REJECT (Dim — причина), RESULTS, RERUN (Dim — показник), AST (Dim — мікроорганізм, Dim2 — антибіотик; Cnt — досліджено, SumValue — чутливих),
+/// ECON (Dim — група досліджень; Cnt — тестів, SumValue — виручка, грн).
+/// </summary>
+[Table("lab_kpi_daily")]
+public class LabKpiDaily : TenantEntity
+{
+    public DateTime Day { get; set; }
+    [MaxLength(16)] public string Metric { get; set; } = "";
+    [MaxLength(128)] public string Dim { get; set; } = "";
+    [MaxLength(64)] public string Dim2 { get; set; } = "";
+    public int Cnt { get; set; }
+    public double SumValue { get; set; }
+}

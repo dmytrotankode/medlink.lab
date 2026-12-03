@@ -6,7 +6,7 @@
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="load" />
 
-    <div class="medlink-card q-pa-sm q-mb-md row q-col-gutter-sm items-center">
+    <div v-if="tab !== 'dynamics'" class="medlink-card q-pa-sm q-mb-md row q-col-gutter-sm items-center">
       <div class="col-6 col-md-2"><q-input v-model="filters.from" dense outlined type="date" stack-label :label="$tr('З')" @input="load" /></div>
       <div class="col-6 col-md-2"><q-input v-model="filters.to" dense outlined type="date" stack-label :label="$tr('По')" @input="load" /></div>
       <div class="col-12 col-md-3"><q-select v-model="filters.department" dense outlined clearable :label="$tr('Відділення')" :options="departments" @input="load" /></div>
@@ -14,10 +14,13 @@
       <div class="col-12 col-md-2"><q-toggle v-model="filters.citoOnly" :label="$tr('Тільки CITO')" color="deep-orange-6" keep-color @input="load" /></div>
     </div>
 
-    <q-tabs v-if="canKpi && canEconomics" v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="q-mb-sm" no-caps>
-      <q-tab name="kpi" :label="$tr('Показники')" />
-      <q-tab name="economics" :label="$tr('Економіка тесту')" />
+    <q-tabs v-if="canKpi" v-model="tab" dense align="left" active-color="primary" indicator-color="primary" class="q-mb-sm" no-caps>
+      <q-tab name="kpi" :label="$tr('Показники')" data-testid="kpiTabKpi" />
+      <q-tab name="dynamics" :label="$tr('Динаміка за роками')" data-testid="kpiTabDynamics" data-guide-id="kpi-tab-dynamics" />
+      <q-tab v-if="canEconomics" name="economics" :label="$tr('Економіка тесту')" />
     </q-tabs>
+
+    <lab-kpi-dynamics v-if="tab === 'dynamics'" />
 
     <template v-if="tab === 'kpi' && kpi">
       <div class="row q-col-gutter-sm q-mb-md">
@@ -160,13 +163,14 @@ import { allows } from '../../../utils/resultRules';
 import BiBars from '../../../components/bi/BiBars.vue';
 import BiTrend from '../../../components/bi/BiTrend.vue';
 import BiHeat from '../../../components/bi/BiHeat.vue';
+import LabKpiDynamics from './LabKpiDynamics.vue';
 
 const num = v => (v == null ? '—' : String(v).replace('.', ','));
 const money = v => (v == null ? '—' : Number(v).toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 export default {
   name: 'LabKpiPage',
-  components: { BiBars, BiTrend, BiHeat },
+  components: { BiBars, BiTrend, BiHeat, LabKpiDynamics },
   mixins: [apiMixin],
   data () {
     return {
@@ -244,7 +248,7 @@ export default {
     if (!this.canKpi && this.canEconomics) this.tab = 'economics';
     this.load();
   },
-  watch: { tab () { this.load(); } },
+  watch: { tab () { if (this.tab !== 'dynamics') this.load(); } },
   methods: {
     money,
     fmtPct (v) { return v == null ? '—' : num(v) + ' %'; },
