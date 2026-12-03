@@ -271,6 +271,8 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
             await _buffer.RemoveAsync(bufferId, CancellationToken.None);
             _status.BufferedCount = _buffer.Count;
             _status.Update(cfg.AnalyzerId, s => s.ResultsSent += batch.Results.Count);
+            // доставлено без попереджень розбору — попередня помилка (буфер, попередження) неактуальна
+            if (parsed.Warnings.Count == 0) _status.ClearError(cfg.AnalyzerId);
             if (accepted != null && accepted.Unmatched.Count > 0)
                 _logger.LogWarning("[{Code}] сервер прийняв {Accepted}, не зіставлено {Unmatched}: {List}", cfg.Code, accepted.Accepted, accepted.Unmatched.Count, string.Join("; ", accepted.Unmatched.Select(u => $"{u.Barcode}/{u.AnalyzerCode}: {u.Reason}")));
             else

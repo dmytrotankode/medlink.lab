@@ -58,7 +58,7 @@ public sealed partial class HoklScreensSeeder
     public static Task ClearMarkersAsync(LisDbContext db)
     {
         // код маркера — детермінований GUID (на PostgreSQL це uuid, StartsWith неможливий): статичні блоки — за кодом, добові (черга, журнал) — за приміткою
-        var codes = new[] { "documents", "competency", "routemaps", "integrations", "mail", "cost", "racks", "logistics", "performers", "cyto", "finance", "plate", "sendout", "mis" }
+        var codes = new[] { "documents", "competency", "routemaps", "integrations", "mail", "cost", "racks", "logistics", "performers", "cyto", "finance", "plate", "sendout", "mis", "schedules" }
             .Select(n => SeedService.MarkerCode(MarkerPrefix + n)).ToList();
         return db.SeedMarkers.Where(m => codes.Contains(m.Code) || (m.Note != null && (m.Note.StartsWith("Електронна черга") || m.Note.StartsWith("Журнал відділення")))).ExecuteDeleteAsync();
     }
@@ -103,7 +103,7 @@ public sealed partial class HoklScreensSeeder
         await StepAsync("plate", "Планшетні серії ПЛР/ІФА", SeedPlateAsync);
         await StepAsync("sendout", "Зовнішні лабораторії (реєстри)", SeedSendOutsAsync);
         await StepAsync("mis", "Вхідні направлення МІС", SeedMisReferralsAsync);
-        await PrepareDayAsync();
+        await PrepareStandAsync();
     }
 
     /// <summary>Блоки, що залежать від поточної дати: електронна черга й журнал відділення за сьогодні. Маркер — на добу.</summary>

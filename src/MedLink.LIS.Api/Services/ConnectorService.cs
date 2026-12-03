@@ -65,7 +65,25 @@ public sealed class ConnectorService
            && (nowUtc - lastHeartbeatAt.Value).TotalSeconds < Math.Max(10, heartbeatIntervalSec) * 3;
 
     /// <summary>
-    /// Бейдж шапки «Шлюз аналізаторів: Онлайн (N/M)»: M — активні прилади (увімкнені, в експлуатації, не «ручна постановка», з призначеним коннектором),
+    /// S1: чи задано параметри з'єднання приладу, за якими коннектор може до нього під'єднатися: TCP — порт і адреса (або режим сервера),
+    /// COM — порт, FILE — тека обміну; інші режими (опитування БД драйвером) — за наявністю конфігурації драйвера.
+    /// Прилад, призначений коннектору без параметрів з'єднання, коннектор не відкриває, тож у шлюзі він був би «не на зв'язку» назавжди.
+    /// </summary>
+    public static bool IsConnectionConfigured(string? mode, string? tcpHost, int? tcpPort, bool isTcpServer, string? comPort, string? filePath, string? driverConfigJson)
+        => (string.IsNullOrWhiteSpace(mode) ? "TCP" : mode.Trim().ToUpperInvariant()) switch
+        {
+            "TCP" => tcpPort is > 0 && (isTcpServer || !string.IsNullOrWhiteSpace(tcpHost)),
+            "COM" => !string.IsNullOrWhiteSpace(comPort),
+            "FILE" => !string.IsNullOrWhiteSpace(filePath),
+            _ => !string.IsNullOrWhiteSpace(driverConfigJson)
+        };
+
+    public static bool IsConnectionConfigured(LabAnalyzer a)
+        => IsConnectionConfigured(a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.FilePath, a.DriverConfigJson);
+
+    /// <summary>
+    /// Бейдж шапки «Шлюз аналізаторів: Онлайн (N/M)»: M — активні прилади (увімкнені, в експлуатації, не «ручна постановка», з призначеним коннектором
+    /// і заданими параметрами з'єднання),
     /// N — з них ті, що на зв'язку (прилад підключений за останнім heartbeat і його коннектор на зв'язку).
     /// </summary>
     public async Task<GatewayStatus> GatewayStatusAsync()
@@ -74,14 +92,16 @@ public sealed class ConnectorService
         var connectors = await _db.Connectors.AsNoTracking().Where(c => c.RecordState != RecordStates.Deleted)
             .Select(c => new { c.Id, c.Name, c.Status, c.LastHeartbeatAt, c.HeartbeatIntervalSec, c.BufferedCount }).ToListAsync();
         var analyzers = await _db.Analyzers.AsNoTracking().Where(a => a.RecordState != RecordStates.Deleted)
-            .Select(a => new { a.Id, a.Code, a.Name, a.ConnectorId, a.IsActive, a.IsOnline, a.Kind, a.ServiceStatus, a.OfflineSince, a.LastMessageAt, a.LastError }).ToListAsync();
+            .Select(a => new { a.Id, a.Code, a.Name, a.ConnectorId, a.IsActive, a.IsOnline, a.Kind, a.ServiceStatus, a.OfflineSince, a.LastMessageAt, a.LastError,
+                a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.FilePath, a.DriverConfigJson }).ToListAsync();
         var conn = connectors.Select(c => new GatewayConnector(c.Id, c.Name, c.Status, IsConnectorOnline(c.Status, c.LastHeartbeatAt, c.HeartbeatIntervalSec, now),
             c.LastHeartbeatAt, c.LastHeartbeatAt.HasValue ? (long)(now - c.LastHeartbeatAt.Value).TotalSeconds : null, c.BufferedCount, c.HeartbeatIntervalSec)).ToList();
         var online = conn.Where(c => c.IsOnline).Select(c => c.Id).ToHashSet();
         var list = analyzers.Select(a =>
         {
-            // прилад без коннектора (підключення не налаштовано) до шлюзу не належить і не рахується активним
-            var active = a.IsActive && a.Kind != AnalyzerKinds.Manual && a.ServiceStatus == AnalyzerServiceStatuses.Active && a.ConnectorId != null;
+            // прилад без коннектора або без параметрів з'єднання (підключення не налаштовано) до шлюзу не належить і не рахується активним
+            var active = a.IsActive && a.Kind != AnalyzerKinds.Manual && a.ServiceStatus == AnalyzerServiceStatuses.Active && a.ConnectorId != null
+                         && IsConnectionConfigured(a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.FilePath, a.DriverConfigJson);
             return new GatewayAnalyzer(a.Id, a.Code, a.Name, a.ConnectorId, active, active && a.IsOnline && a.ConnectorId != null && online.Contains(a.ConnectorId), a.OfflineSince, a.LastMessageAt, a.LastError);
         }).ToList();
         var activeCount = list.Count(a => a.IsActive);

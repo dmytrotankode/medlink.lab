@@ -11,6 +11,7 @@
 // =============================================================================
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Services;
 using MedLink.LIS.Api.Services.Bi;
 using MedLink.LIS.Core.Clinical;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,7 @@ public sealed class HoklLiveRepair
     public const string Marker = "hokl.f3.history", TatMarker = "hokl.g1.tat";
     public const double CitoInNormShare = 0.89, RoutineInNormShare = 0.93;
     public const int FreshCitoMin = 6, FreshCitoTarget = 9;
-    private const int UncalledCriticalKept = 5;
+    public const int UncalledCriticalKept = 5;
 
     private static readonly string[] OpenStatuses =
     {
@@ -86,6 +87,7 @@ public sealed class HoklLiveRepair
             recent = await _db.Orders.AsNoTracking().CountAsync(o => o.PathologyKind == null && o.LabDepartment == null && o.OrderDatetime >= now.AddHours(-3));
             openCito = await OpenFreshCitoAsync(now);
         }
+        calls += await CapUncalledCriticalAsync(DateTime.UtcNow);
         _log.LogInformation("ХОКЛ F3: живий зріз — закрито {Closed}, додано {Gen} направлень, відкритих CITO {Cito}", closed, generated, openCito);
         return new HoklLiveReport(closed, retimed, calls, generated, await OpenCitoAsync(now), await OpenOrdersAsync());
     }
@@ -247,6 +249,70 @@ public sealed class HoklLiveRepair
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
         return added;
+    }
+
+    /// <summary>
+    /// S1 (сухий прогін 03.12, «Паніка 41»): межа критичних без дзвінка на всю організацію, а не на один прохід. AddPanicCallsAsync лишає без дзвінка
+    /// кілька найсвіжіших критичних лише з тих замовлень, які закрив поточний прохід, тож кожна підготовка додавала ще п'ять, а критичні пульта
+    /// у відкритих замовленнях не потрапляли під неї взагалі; за 72 год вікна лічильника їх ставало десятки. Тут: з усіх критичних результатів
+    /// вікна лічильника (WorklistService.PanicWindowHours) без дзвінка лишаються UncalledCriticalKept найсвіжіших, для решти записується дзвінок
+    /// черговому лікарю відділення, а їхні відкриті сповіщення й ескалації (lab_critical_alert) підтверджуються цим дзвінком — нові вікна
+    /// ескалацій за старими значеннями більше не з'являються. Повторний запуск нічого не змінює.
+    /// </summary>
+    public async Task<int> CapUncalledCriticalAsync(DateTime now)
+    {
+        var since = now.AddHours(-WorklistService.PanicWindowHours);
+        var rows = await _db.Results.AsNoTracking()
+            .Where(r => (r.Flag == ResultFlags.CritHigh || r.Flag == ResultFlags.CritLow) && r.OrderTest!.Status != OrderTestStatuses.Rejected && r.EnteredAt >= since
+                        && !_db.PanicCalls.Any(p => p.ResultId == r.Id))
+            .OrderByDescending(r => r.EnteredAt)
+            .Select(r => new
+            {
+                r.Id, r.EnteredAt, r.VerifiedAt, r.NumericValue, r.StringValue, r.Unit, r.OrderTest!.TestCode, r.OrderTest.OrderId, r.OrderTest.Order!.IsUrgentCito,
+                Department = r.OrderTest.Order.RequestingDepartmentName ?? (r.OrderTest.Order.Department != null ? r.OrderTest.Order.Department.Name : null),
+                Patient = r.OrderTest.Order.Patient != null ? r.OrderTest.Order.Patient.Caption : null
+            })
+            .ToListAsync();
+        var stale = rows.Skip(UncalledCriticalKept).ToList();
+        var calls = new Dictionary<string, LabPanicCall>();
+        var doctor = HoklDemoSeeder.EmployeeId("doctor1");
+        foreach (var x in stale)
+        {
+            var at = x.VerifiedAt ?? x.EnteredAt;
+            var rnd = new Random((int)Stable("call" + x.Id));
+            var notified = at.AddMinutes(U(rnd, 2, x.IsUrgentCito ? 8 : 15));
+            if (notified > now) notified = now;
+            var call = new LabPanicCall
+            {
+                ResultId = x.Id, OrderId = x.OrderId, PatientName = x.Patient ?? "", TestCode = x.TestCode,
+                Value = ((x.NumericValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? x.StringValue ?? "") + (string.IsNullOrEmpty(x.Unit) ? "" : " " + x.Unit)).Trim(),
+                DoctorNotifiedName = x.Department != null ? "Черговий лікар: " + x.Department : "Черговий лікар відділення", Phone = "внутр. " + rnd.Next(200, 699), Department = x.Department,
+                ReadbackConfirmed = true, NotifiedById = doctor, NotifiedAt = notified, CreatedOn = notified, Comments = "Повідомлено телефоном, значення продиктовано і повторено"
+            };
+            _db.PanicCalls.Add(call);
+            calls[x.Id] = call;
+        }
+        if (calls.Count > 0) await _db.SaveChangesAsync();
+
+        // відкриті сповіщення за результатами, для яких уже є дзвінок (щойно записаний або раніший), підтверджуються, як це зробив би прохід CriticalAlertEngine
+        var open = await _db.CriticalAlerts.Where(a => (a.Status == CriticalAlertStatuses.Open || a.Status == CriticalAlertStatuses.Escalated)
+                                                       && _db.PanicCalls.Any(p => p.ResultId == a.ResultId && p.RecordState != RecordStates.Deleted)).ToListAsync();
+        if (open.Count > 0)
+        {
+            var ids = open.Select(a => a.ResultId).Distinct().ToList();
+            var first = (await _db.PanicCalls.AsNoTracking().Where(p => ids.Contains(p.ResultId) && p.RecordState != RecordStates.Deleted).Select(p => new { p.Id, p.ResultId, p.NotifiedAt }).ToListAsync())
+                .GroupBy(p => p.ResultId).ToDictionary(g => g.Key, g => g.OrderBy(p => p.NotifiedAt).First());
+            foreach (var a in open)
+            {
+                var c = first[a.ResultId];
+                a.Status = CriticalAlertStatuses.Acknowledged; a.AcknowledgedAt = c.NotifiedAt; a.PanicCallId = c.Id; a.AckSource = CriticalAckSources.Call; a.ModifiedOn = now;
+                a.Note = string.IsNullOrEmpty(a.Note) ? "Дзвінок лікарю зафіксовано" : a.Note;
+            }
+            await _db.SaveChangesAsync();
+        }
+        _db.ChangeTracker.Clear();
+        if (calls.Count + open.Count > 0) _log.LogInformation("ХОКЛ S1: дзвінків за давніми критичними {Calls}, підтверджено сповіщень {Alerts}", calls.Count, open.Count);
+        return calls.Count;
     }
 
     // ------------------------------------------------------------------ підгонка часу виконання до норми

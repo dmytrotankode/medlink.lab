@@ -451,7 +451,7 @@ public sealed class HoklDemoSeeder
         var queueDay = ElectronicQueueService.Day(DateTime.UtcNow, LabClock.Zone(null));
         var live = await _services.GetRequiredService<HoklLiveRepair>().PrepareLiveAsync();
         await ActAsAdminAsync();
-        await _services.GetRequiredService<HoklScreensSeeder>().PrepareDayAsync();
+        var stand = await _services.GetRequiredService<HoklScreensSeeder>().PrepareStandAsync(); // черга й журнал за сьогодні, каталог МІС, конфіденційне, кабінет, маржа, Гід (S1)
         await ActAsAdminAsync();
         var doctors = await _services.GetRequiredService<HoklDutySeeder>().SeedAsync(); // лікарі відділень, ознака лікаря, e-mail і графік чергувань на поточні дні
         var hooks = MedLink.LIS.Api.Services.Fhir.IntegrationHttp.SandboxBase(_cfg) is { } sandbox ? await MedLink.LIS.Api.Services.Fhir.DemoIntegrationsSeeder.PointToSandboxAsync(_db, sandbox) : 0; // вебхуки демо-даних — у пісочницю МІС
@@ -459,7 +459,7 @@ public sealed class HoklDemoSeeder
         {
             doctorsAndShifts = doctors, integrationsToSandbox = hooks,
             massCardsRemoved = temp.Count, ordersRemoved = removed.GetValueOrDefault("lab_order"), live.Closed, live.GeneratedOrders, live.OpenCito, live.OpenOrders,
-            queueTicketsToday = await _db.QueueTickets.CountAsync(t => t.QueueDay == queueDay)
+            queueTicketsToday = await _db.QueueTickets.CountAsync(t => t.QueueDay == queueDay), stand
         };
     }
     /// <summary>Повертає дані ХОКЛ до вихідного стану: видаляє замовлення, пацієнтів і залежні записи тенанта, будує історію заново.</summary>

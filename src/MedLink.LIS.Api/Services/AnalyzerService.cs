@@ -108,6 +108,7 @@ public sealed class AnalyzerService
         a.ConnectionMode, a.TcpHost, a.TcpPort, a.IsTcpServer, a.ComPort, a.BaudRate, a.Parity, a.DataBits, a.StopBits, a.FlowControl, a.FilePath, a.FilePollSec,
         dbPoll = MaskedDbPoll(a.DriverConfigJson), scanner = AnalyzerDriverConfig.Parse(a.DriverConfigJson).Scanner,
         a.AutoQueryOrders, a.IsActive, isOnline = IsEffectivelyOnline(a, DateTime.UtcNow), lastMessageAt, a.LastError, a.CreatedOn,
+        connectionConfigured = ConnectorService.IsConnectionConfigured(a),
         ordersSupported = a.AnalyzerType != null && !string.Equals(a.AnalyzerType.OrderTemplate, "NONE", StringComparison.OrdinalIgnoreCase),
         isLockedOut = lockouts.Count > 0, activeLockouts = lockouts.Select(l => new { l.Id, l.TestCode, l.Reason, l.StartedAt }),
         parameterMap = a.ParameterMap.OrderBy(m => m.AnalyzerCode).Select(m => new { m.Id, m.AnalyzerCode, m.TestCode, m.Factor, m.Offset, m.UnitOverride, m.LinearityLow, m.LinearityHigh, m.AutoDilutionFactor, m.MethodCode })

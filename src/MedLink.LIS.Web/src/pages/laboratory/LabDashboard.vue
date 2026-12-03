@@ -235,8 +235,9 @@ export default {
   },
   computed: {
     ...mapState('laboratory', ['summary', 'connectors', 'analyzers', 'activeLockouts']),
-    // у блоці коннекторів — лише прилади, підключені до шлюзу (без «офлайн» для приладів із неналаштованим підключенням)
-    gatewayAnalyzers () { return this.analyzers.filter(a => a.connectorId); },
+    // у блоці коннекторів — лише прилади, підключені до шлюзу (без «офлайн» для приладів із неналаштованим підключенням:
+    // без коннектора або без параметрів з'єднання — те саме правило, що й у бейджі шлюзу)
+    gatewayAnalyzers () { return this.analyzers.filter(a => a.connectorId && a.connectionConfigured !== false); },
     lockouts () { return this.activeLockouts; },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     /** analytics/tat вимагає ReportsRead — без права віджет TAT не показується і запит не виконується */
