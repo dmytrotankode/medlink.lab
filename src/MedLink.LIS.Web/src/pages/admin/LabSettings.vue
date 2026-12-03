@@ -124,7 +124,7 @@
         <div class="medlink-card q-pa-md q-mb-md" data-testid="printerSettings">
           <div class="section-title row items-center justify-between">
             <span><q-icon name="print" class="q-mr-xs" />{{ $tr('Принтер етикеток') }}</span>
-            <q-badge :color="agentOnline === null ? 'grey-5' : (agentOnline ? 'positive' : 'negative')" :label="agentOnline === null ? $tr('агент: перевірка…') : (agentOnline ? $tr('агент онлайн') : $tr('агент не запущено'))" />
+            <q-badge v-if="agentOnline === true" color="positive" :label="$tr('агент онлайн')" />
           </div>
           <div class="row q-col-gutter-sm">
             <div class="col-6"><q-input data-guide-id="settings-host" v-model="form.labelPrinterHost" outlined dense :label="$tr('Хост / IP принтера (ZPL raw)')" placeholder="192.168.1.50" /></div>
@@ -174,7 +174,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
-import { printTest, printerFromSettings, agentStatus, AGENT_UNREACHABLE_MESSAGE } from '../../services/printAgentService';
+import { printTest, printerFromSettings, AGENT_UNREACHABLE_MESSAGE } from '../../services/printAgentService';
 
 
 export default {
@@ -225,7 +225,7 @@ export default {
     profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
     logoSrc () { const b = this.form.logoBase64 || ''; return b.startsWith('data:') ? b : `data:image/png;base64,${b}`; }
   },
-  created () { this.load(); this.loadProfiles(); agentStatus().then(s => { this.agentOnline = s.online; }); },
+  created () { this.load(); this.loadProfiles(); },
   methods: {
     async load () {
       const res = await this.callApi(() => this.$api.labSettings());

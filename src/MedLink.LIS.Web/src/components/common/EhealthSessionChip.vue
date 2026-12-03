@@ -1,21 +1,21 @@
 <template>
-  <div class="row items-center no-wrap">
+  <div v-if="visible" class="row items-center no-wrap">
     <div class="header-chip cursor-pointer" :class="chipClass" data-testid="ehealthChip" @click="start">
       <span class="ehealth-dot" :class="state === 'active' ? 'ehealth-dot--ok' : 'ehealth-dot--bad'" data-testid="ehealthDot" />
-      <span class="gt-sm" data-testid="ehealthChipLabel">АВТОРИЗАЦІЯ E-HEALTH</span>
+      <span class="gt-sm" data-testid="ehealthChipLabel">ВХІД В ЄСОЗ</span>
       <q-tooltip>{{ state === 'active' ? 'ЄСОЗ: авторизовано' : 'ЄСОЗ: немає токена — натисніть, щоб увійти' }}</q-tooltip>
     </div>
 
     <q-dialog v-model="dlg">
       <q-card style="width: 460px" data-testid="ehealthLoginDialog">
-        <q-card-section class="text-subtitle1 text-weight-bold">Авторизація E-Health</q-card-section>
+        <q-card-section class="text-subtitle1 text-weight-bold">Вхід в ЄСОЗ</q-card-section>
 
         <q-card-section v-if="state === 'active'" class="q-pt-none">
           <div class="row items-center no-wrap q-gutter-sm">
             <span class="ehealth-dot ehealth-dot--ok" />
             <span>ЄСОЗ: авторизовано</span>
           </div>
-          <div class="text-caption text-grey-7 q-mt-xs">Вхід підтверджено eHealth-проксі. Для відправки звіту підпишіть його КЕП.</div>
+          <div class="text-caption text-grey-7 q-mt-xs">Вхід підтверджено. Для відправки звіту підпишіть його КЕП.</div>
         </q-card-section>
 
         <q-card-section v-else class="q-pt-none">
@@ -58,6 +58,8 @@ export default {
     return { status: {}, dlg: false, busy: false, waiting: false, timer: null, poll: null, polls: 0 };
   },
   computed: {
+    // Чип потрібен лише для справжнього ЄСОЗ; на стенді з імітацією сесії він не показується.
+    visible () { return this.status.simulated === false; },
     state () { return this.status.state || 'none'; },
     chipClass () { return this.state === 'active' ? 'header-chip--ok' : 'header-chip--bad'; },
     rights () { return this.$store.state.context.rights; },

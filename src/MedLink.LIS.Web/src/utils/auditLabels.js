@@ -19,6 +19,8 @@ export const ACTION_LABELS = {
   REPLACE: _tr('Заміна'), REPORT_ACCESS: _tr('Перегляд бланка'), REROUTE: _tr('Зміна маршруту'), RERUN: _tr('Повторне виконання'), RESULT_DELETED: _tr('Видалено результат'),
   RETURN: _tr('Повернення'), ROTATE_KEY: _tr('Перевипуск ключа'), ROUTE_TEST: _tr('Маршрут показника'), SAVE_FAVORITES: _tr('Збереження обраного'), SEAL: _tr('Опломбування'), SPLIT: _tr('Розділення проби'),
   STAGE: _tr('Етап обробки'), STAIN_PRICE: _tr('Зміна ціни фарбування'), START_ANALYSIS: _tr('Початок аналізу'), CALIBRATION_WARNING: _tr('Попередження про калібрування'), SUSCEPTIBILITY: _tr('Антибіотикограма'), TEST_RELEASED: _tr('Показник видано'),
+  CITO_SLA_BREACH: _tr('Порушення терміну CITO'), DUPLICATE_WARNING: _tr('Попередження про дублікат'), CONSENT_GRANTED: _tr('Згоду надано'), CONSENT_REVOKED: _tr('Згоду відкликано'), PORTAL_LOGIN: _tr('Вхід у кабінет пацієнта'),
+  AUTO_VERIFIED: _tr('Автоматична верифікація'), CONSENT_GRANT: _tr('Згоду надано'), CONSENT_REVOKE: _tr('Згоду відкликано'), CALL: _tr('Дзвінок'), SIGN: _tr('Підпис'), EXPORT: _tr('Експорт'), ARCHIVE: _tr('Архівування'), RESTORE: _tr('Відновлення'),
   UNCOLLECT: _tr('Скасовано забір'), UNPACK: _tr('Розпакування'), VERIFY: _tr('Верифікація')
 };
 
@@ -42,5 +44,5 @@ export const ENTITY_LABELS = {
   mis_patient_card: _tr('Картка пацієнта'), ord_patient: _tr('Картка пацієнта'), mis_patient_insurance: _tr('Поліс пацієнта'), org_department: _tr('Відділення'), org_employee: _tr('Співробітник')
 };
 
-export function actionLabel (a) { return ACTION_LABELS[String(a || '').toUpperCase()] || a || '—'; }
+export function actionLabel (a) { const k = String(a || '').toUpperCase(); return ACTION_LABELS[k] || (/^[A-Z0-9_]+$/.test(k) ? _tr('Службова подія') : a) || '—'; }
 export function entityLabel (e) { return ENTITY_LABELS[e] || e || '—'; }

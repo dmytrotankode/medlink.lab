@@ -142,8 +142,7 @@ public sealed class WorklistService
         var pending = await active.CountAsync(t => t.Status == OrderTestStatuses.Pending || t.Status == OrderTestStatuses.InAnalysis || t.Status == OrderTestStatuses.Rerun);
         var resulted = await active.CountAsync(t => t.Status == OrderTestStatuses.Resulted);
         var needsReview = await active.CountAsync(t => t.Status == OrderTestStatuses.NeedsReview);
-        var panic = await _db.Results.AsNoTracking().CountAsync(r => (r.Flag == ResultFlags.CritHigh || r.Flag == ResultFlags.CritLow)
-            && r.OrderTest!.Status != OrderTestStatuses.Rejected && !_db.PanicCalls.Any(p => p.ResultId == r.Id));
+        var panic = await PanicWithoutCallQuery().CountAsync();
         var cito = await _db.Orders.AsNoTracking().CountAsync(o => o.IsUrgentCito && (o.Status != OrderStatuses.Released && o.Status != OrderStatuses.Cancelled && o.Status != OrderStatuses.Rejected));
         var autoVerifiedToday = await _db.Results.AsNoTracking().CountAsync(r => r.IsAutoVerified && r.VerifiedAt >= today);
         var verifiedToday = await _db.Results.AsNoTracking().CountAsync(r => r.VerifiedAt >= today);
@@ -225,11 +224,20 @@ public sealed class WorklistService
         await _db.SaveChangesAsync();
     }
 
+    /// <summary>Вікно (годин), за яке критичний результат без дзвінка вважається актуальним.</summary>
+    public const int PanicWindowHours = 72;
+
+    /// <summary>Єдине джерело для лічильника, плитки, вкладки «Паніка без дзвінка» та меню.</summary>
+    private IQueryable<LabTestResult> PanicWithoutCallQuery()
+    {
+        var since = DateTime.UtcNow.AddHours(-PanicWindowHours);
+        return _db.Results.AsNoTracking().Where(r => (r.Flag == ResultFlags.CritHigh || r.Flag == ResultFlags.CritLow)
+            && r.OrderTest!.Status != OrderTestStatuses.Rejected && r.EnteredAt >= since && !_db.PanicCalls.Any(p => p.ResultId == r.Id));
+    }
+
     public async Task<List<WorklistRowDto>> PanicPendingAsync()
     {
-        var ids = await _db.Results.AsNoTracking()
-            .Where(r => (r.Flag == ResultFlags.CritHigh || r.Flag == ResultFlags.CritLow) && r.OrderTest!.Status != OrderTestStatuses.Rejected && !_db.PanicCalls.Any(p => p.ResultId == r.Id))
-            .Select(r => r.OrderTestId).ToListAsync();
+        var ids = await PanicWithoutCallQuery().Select(r => r.OrderTestId).ToListAsync();
         var rows = await _pipeline.RowQuery().Where(t => ids.Contains(t.Id)).OrderByDescending(t => t.Result!.EnteredAt).ToListAsync();
         return rows.Select(t => DtoMapper.ToWorklistRow(t, false, _policy)).ToList();
     }

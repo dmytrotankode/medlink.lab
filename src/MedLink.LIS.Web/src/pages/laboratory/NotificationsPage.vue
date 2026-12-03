@@ -64,7 +64,7 @@
         {{ $tr('Доставку в МІС не налаштовано') }}
       </q-banner>
       <q-banner v-else-if="mis && mis.configured" dense rounded class="bg-green-1 text-green-10 q-mb-sm" data-testid="misReady">
-        {{ $tr('Доставка працює{0}{1}.', [mis.host ? ` · ${mis.host}` : '', mis.signed ? (' ' + $tr('· з підписом')) : '']) }}
+        {{ $tr('Доставка працює{0}.', [mis.signed ? (' ' + $tr('· з підписом')) : '']) }}
       </q-banner>
       <div class="medlink-card q-pa-sm q-mb-sm row q-col-gutter-sm items-center">
         <div class="col-12 col-md-3"><q-select v-model="misFilters.status" dense outlined clearable emit-value map-options :options="misStatusOptions" :label="$tr('Статус')" data-testid="misStatusFilter" /></div>

@@ -103,7 +103,7 @@
               <q-item v-for="a in p.items" :key="a.alertId" clickable :to="{ name: 'lab-validation' }" :data-testid="'dispatchCritical-' + a.orderNumber">
                 <q-item-section avatar><q-icon :name="sevIcon(a.severity)" :color="sevColor(a.severity)" /></q-item-section>
                 <q-item-section>
-                  <q-item-label><b>{{ a.orderNumber }}</b> · {{ a.testCode }} <q-badge color="red" :label="a.flag" /></q-item-label>
+                  <q-item-label><b>{{ a.orderNumber }}</b> · {{ a.testName || a.testCode }} <q-badge color="red" :label="flagLabel(a.flag)" /></q-item-label>
                   <q-item-label caption>{{ a.statusLabel }}<span v-if="a.doctorName"> · {{ a.doctorName }}</span></q-item-label>
                 </q-item-section>
                 <q-item-section side><span :class="'text-' + sevColor(a.severity)">{{ duration(a.ageMinutes) }}</span></q-item-section>
@@ -166,6 +166,7 @@ import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import { allows } from '../../utils/resultRules';
 import { formatDateTime } from '../../utils/format';
+import { flagMeta } from '../../utils/statuses';
 import { API_BASE, getAccessToken } from '../../services/http';
 
 const SAMPLE_LABELS = { PENDING: _tr('Очікують забору'), COLLECTED: _tr('Забрано'), IN_TRANSIT: _tr('В дорозі'), RECEIVED: _tr('Прийнято'), PROCESSING: _tr('В обробці'), STORED: _tr('Зберігання'), REJECTED: _tr('Відбраковано') };
@@ -199,6 +200,7 @@ export default {
   created () { this.load(); this.connectHub(); },
   beforeDestroy () { this.stopTimer(); this.disconnectHub(); },
   methods: {
+    flagLabel (flag) { return _tr(flagMeta(flag).label); },
     async load () {
       const res = await this.callApi(() => this.$api.dispatchBoard(), { silent: true });
       if (res) {

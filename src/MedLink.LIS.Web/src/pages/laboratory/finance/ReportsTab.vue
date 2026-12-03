@@ -30,9 +30,6 @@
 
     <div class="medlink-card">
       <div class="section-title q-pa-sm">{{ $tr('Маржа з урахуванням собівартості зовнішніх досліджень') }}</div>
-      <q-banner data-guide-id="finance-rep-margin-note" v-if="margin.totals" dense class="bg-blue-grey-1 text-blue-grey-10 q-mx-sm" rounded>
-        {{ $tr('Собівартість — за прайсом лабораторій-виконавців') }}
-      </q-banner>
       <div data-guide-id="finance-rep-margin-totals" v-if="margin.totals" class="row q-col-gutter-md q-pa-sm" data-testid="marginTotals">
         <div class="col-6 col-md-3"><div class="text-caption text-grey-7">{{ $tr('Виручка') }}</div><div class="text-h6">{{ money(margin.totals.revenue) }}</div></div>
         <div class="col-6 col-md-3"><div class="text-caption text-grey-7">{{ $tr('Собівартість send-out') }}</div><div class="text-h6">{{ money(margin.totals.sendOutCost) }}</div></div>

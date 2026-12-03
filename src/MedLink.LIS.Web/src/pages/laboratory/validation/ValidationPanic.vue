@@ -33,7 +33,7 @@
               <q-tr data-guide-id="validation-row" :props="props" :class="{ 'bg-red-1': isCritical(props.row.flag), 'row-status--cito': props.row.isCito }" class="cursor-pointer" @click="active = props.row" @dblclick="openVerify(props.row)">
                 <q-td auto-width><q-checkbox data-guide-id="validation-row-check" v-model="props.selected" dense /></q-td>
                 <q-td key="patient" :props="props"><div>{{ props.row.patientName }}</div><div class="text-caption text-grey-7">{{ props.row.patientAgeGender }} · {{ props.row.orderNumber }}</div></q-td>
-                <q-td key="test" :props="props"><b>{{ props.row.testCode }}</b> <span class="text-grey-7">{{ props.row.testName }}</span></q-td>
+                <q-td key="test" :props="props"><b>{{ props.row.testName || props.row.testCode }}</b><q-tooltip v-if="props.row.testName">{{ props.row.testCode }}</q-tooltip></q-td>
                 <q-td key="value" :props="props" class="text-right"><span :class="flagCss(props.row.flag)" class="text-weight-bold">{{ display(props.row.value) }}</span> <span class="text-caption text-grey-7">{{ props.row.unit | unit }}</span></q-td>
                 <q-td key="reference" :props="props">{{ referenceDisplay(props.row) || '—' }}</q-td>
                 <q-td key="flag" :props="props" class="text-center"><flag-marker :flag="props.row.flag || 'NONE'" /></q-td>

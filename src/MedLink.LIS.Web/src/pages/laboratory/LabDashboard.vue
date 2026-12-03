@@ -127,7 +127,7 @@
             <q-item v-for="a in analyzers" :key="'a' + a.id">
               <q-item-section avatar><q-icon name="memory" :color="a.isOnline ? 'positive' : 'grey-5'" /></q-item-section>
               <q-item-section>
-                <q-item-label>{{ a.name }} <span class="text-grey-6">({{ a.code }})</span></q-item-label>
+                <q-item-label>{{ a.name }}<q-tooltip>{{ a.code }}</q-tooltip></q-item-label>
                 <q-item-label caption>{{ $tr('Останнє повідомлення: {0}', [_f('datetime')(a.lastMessageAt)]) }} <span v-if="a.lastError" class="text-negative">· {{ a.lastError }}</span></q-item-label>
               </q-item-section>
               <q-item-section side>

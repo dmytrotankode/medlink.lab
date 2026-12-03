@@ -22,8 +22,8 @@
               <q-tr data-guide-id="anmessages-row" :props="props" :class="{ 'row-selected': active && active.id === props.row.id, 'bg-red-1': props.row.parsedOk === false }" class="cursor-pointer" @click="active = props.row">
                 <q-td key="receivedAt" :props="props">{{ props.row.receivedAt | datetime }}</q-td>
                 <q-td key="analyzer" :props="props">{{ analyzerName(props.row.analyzerId) }}</q-td>
-                <q-td key="direction" :props="props"><q-badge :color="props.row.direction === 'IN' ? 'teal-6' : 'indigo-5'" :label="props.row.direction === 'IN' ? '← IN' : 'OUT →'" /></q-td>
-                <q-td key="protocol" :props="props">{{ props.row.protocol }}</q-td>
+                <q-td key="direction" :props="props"><q-badge :color="props.row.direction === 'IN' ? 'teal-6' : 'indigo-5'" :label="props.row.direction === 'IN' ? $tr('← Вхідне') : $tr('Вихідне →')" /></q-td>
+                <q-td key="protocol" :props="props">{{ protocolLabel(props.row.protocol) }}</q-td>
                 <q-td key="parsedOk" :props="props" class="text-center"><q-icon :name="props.row.parsedOk ? 'check_circle' : 'error'" :color="props.row.parsedOk ? 'positive' : 'negative'" /></q-td>
                 <q-td key="resultsCount" :props="props" class="text-center">{{ props.row.resultsCount }}</q-td>
                 <q-td key="preview" :props="props" class="mono text-caption ellipsis" style="max-width: 260px">{{ (props.row.rawText || '').slice(0, 80) }}</q-td>
@@ -34,7 +34,7 @@
       </div>
       <div class="col-12 col-lg-5">
         <div class="medlink-card" data-testid="rawViewer">
-          <div class="medlink-card__title"><span>{{ $tr('Сирий текст') }}</span><span v-if="active" class="text-caption text-grey-6">{{ active.receivedAt | datetime }} · {{ active.protocol }}</span></div>
+          <div class="medlink-card__title"><span>{{ $tr('Сирий текст') }}</span><span v-if="active" class="text-caption text-grey-6">{{ active.receivedAt | datetime }} · {{ protocolLabel(active.protocol) }}</span></div>
           <div v-if="active" class="q-pa-sm">
             <q-banner v-if="active.error" dense rounded class="bg-red-1 text-negative q-mb-sm">{{ active.error }}</q-banner>
             <div class="row q-gutter-xs q-mb-sm">
@@ -99,6 +99,7 @@ export default {
   },
   beforeDestroy () { if (this.timer) clearInterval(this.timer); },
   methods: {
+    protocolLabel (p) { return p === 'ASTM_ASK' ? _tr('ASTM (запит завдань)') : p; },
     analyzerName (id) { const a = this.analyzers.find(x => x.id === id); return a ? a.name : (id ? String(id).slice(0, 8) : '—'); },
     copy (t) { copyToClipboard(t || '').then(() => this.notifyOk(_tr('Скопійовано'))); },
     applyFilter () { this.pagination.page = 1; this.load(); },
