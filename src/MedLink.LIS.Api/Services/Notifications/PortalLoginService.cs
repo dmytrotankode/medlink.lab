@@ -143,8 +143,8 @@ public sealed class PortalLoginService
         HtmlMailContent? html = null;
         if (c.Channel == NotifyChannels.Email)
         {
-            var lab = await _db.RunAsTenantAsync(matches[0].TenantId, () => _db.LabSettingsAsync(), ct);
-            html = NotifyEmailHtml.PortalCode(EmailBrand.From(lab), template.Body, template.Subject ?? "", body, code);
+            var brand = await _db.RunAsTenantAsync(matches[0].TenantId, () => EmailBrand.LoadAsync(_db, ct), ct);
+            html = NotifyEmailHtml.PortalCode(brand, template.Body, template.Subject ?? "", body, code);
         }
         var result = await _providers[c.Channel].SendAsync(new NotifyMessage(ids[0].Id, c.Channel, c.Normalized, template.Subject ?? "", body, null, html), ct);
         if (!result.Ok)

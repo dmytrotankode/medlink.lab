@@ -58,6 +58,35 @@ public class HtmlMailApiTests : IClassFixture<NotifyApiFactory>
     }
 
     [Fact]
+    public void Header_shows_the_svg_logo_as_png_and_falls_back_to_the_lab_name_without_a_logo()
+    {
+        const string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 120\"><rect width=\"240\" height=\"120\" rx=\"24\" fill=\"#2f6f9f\"/></svg>";
+        var (png, error) = EmailComposer.RasterizeSvg(svg);
+        Assert.Null(error);
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, png.Take(4).ToArray());
+        var width = (png[16] << 24) | (png[17] << 16) | (png[18] << 8) | png[19];
+        var height = (png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23];
+        Assert.Equal(120, height); // 40 pt при 216 dpi
+        Assert.Equal(240, width);  // пропорції viewBox
+
+        var withLogo = new EmailComposer(new EmailBrand("Обласна клінічна лікарня", null, null, "data:image/svg+xml;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(svg))))
+            .Title("Заголовок").Build();
+        var logo = Assert.Single(withLogo.Images, i => i.ContentId == EmailComposer.LogoCid);
+        Assert.Equal("image/png", logo.ContentType);
+        Assert.Contains($"src=\"cid:{EmailComposer.LogoCid}\"", withLogo.Html);
+        Assert.Contains("Обласна клінічна лікарня", withLogo.Html);
+
+        // без логотипу або з непридатним — шапка з назвою лабораторії, без зображення
+        foreach (var none in new[] { null, "", "data:image/svg+xml;base64,@@@", "data:text/plain;base64,QUJD" })
+        {
+            var plain = new EmailComposer(new EmailBrand("Обласна клінічна лікарня", null, null, none)).Title("Заголовок").Build();
+            Assert.DoesNotContain(plain.Images, i => i.ContentId == EmailComposer.LogoCid);
+            Assert.DoesNotContain("cid:" + EmailComposer.LogoCid, plain.Html);
+            Assert.Contains("Обласна клінічна лікарня", plain.Html);
+        }
+    }
+
+    [Fact]
     public async Task Results_ready_mail_has_a_button_and_qr_with_the_portal_link_and_keeps_the_plain_text_part()
     {
         await _f.Db(async db =>
@@ -68,7 +97,8 @@ public class HtmlMailApiTests : IClassFixture<NotifyApiFactory>
             p.SubscribedToNotifications = true; p.Email = "html.patient@example.org"; p.Phone = null;
             // логотип у реквізитах — SVG (як на стенді): у листі він має бути PNG
             var req = await db.Requisites.FirstOrDefaultAsync(r => r.TenantId == db.CurrentTenantId);
-            if (req == null) db.Requisites.Add(req = new MedLink.LIS.Api.Data.Entities.TnRequisites { TenantId = db.CurrentTenantId, LegalName = "Клінічна лабораторія" });
+            if (req == null) db.Requisites.Add(req = new MedLink.LIS.Api.Data.Entities.TnRequisites { TenantId = db.CurrentTenantId });
+            req.LegalName = "Обласна клінічна лікарня";
             req.LogoUrl = "data:image/svg+xml;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
                 "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\"><rect width=\"120\" height=\"120\" rx=\"24\" fill=\"#2f6f9f\"/></svg>"));
             return await db.SaveChangesAsync();
@@ -97,6 +127,7 @@ public class HtmlMailApiTests : IClassFixture<NotifyApiFactory>
         var logo = Assert.Single(h.Images, i => i.ContentId == EmailComposer.LogoCid);
         Assert.Equal(("image/png", (byte)0x89), (logo.MediaType, logo.Content[0]));
         Assert.Contains($"src=\"cid:{EmailComposer.LogoCid}\"", h.Html);
+        Assert.Contains("Обласна клінічна лікарня", h.Html); // назва — з реквізитів, навіть без рядка налаштувань лабораторії
         foreach (var hidden in new[] { "RESULT_READY", "демо", "тест", "MedLink.LIS" }) Assert.DoesNotContain(hidden, h.Html, StringComparison.OrdinalIgnoreCase);
     }
 
