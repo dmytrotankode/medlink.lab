@@ -139,7 +139,14 @@ public sealed class PortalLoginService
             }, ct);
 
         var template = await _db.RunAsTenantAsync(matches[0].TenantId, () => NotifyTemplateService.ResolveAsync(_db, NotifyTemplates.PortalCode, c.Channel, ct), ct);
-        var result = await _providers[c.Channel].SendAsync(new NotifyMessage(ids[0].Id, c.Channel, c.Normalized, template.Subject ?? "", NotifyTemplates.Fill(template.Body, code: code)), ct);
+        var body = NotifyTemplates.Fill(template.Body, code: code);
+        HtmlMailContent? html = null;
+        if (c.Channel == NotifyChannels.Email)
+        {
+            var lab = await _db.RunAsTenantAsync(matches[0].TenantId, () => _db.LabSettingsAsync(), ct);
+            html = NotifyEmailHtml.PortalCode(EmailBrand.From(lab), template.Body, template.Subject ?? "", body, code);
+        }
+        var result = await _providers[c.Channel].SendAsync(new NotifyMessage(ids[0].Id, c.Channel, c.Normalized, template.Subject ?? "", body, null, html), ct);
         if (!result.Ok)
         {
             _log.LogWarning("Portal login code was not sent ({Channel}): {Error}", c.Channel, result.Error);
