@@ -253,7 +253,7 @@ public sealed class NotificationDispatcher
             if (tpl.AttachReport && row.Channel == NotifyChannels.Email && row.OrderId != null)
                 attachments = await ReportAttachmentAsync(services, db, row.OrderId, ct);
             if (row.Channel == NotifyChannels.Email)
-                html = NotifyEmailHtml.Patient(EmailBrand.From(await db.LabSettingsAsync()), row.TemplateCode, tpl.Body, subject, body, link, attachments is { Count: > 0 });
+                html = NotifyEmailHtml.Patient(await EmailBrand.LoadAsync(db, ct), row.TemplateCode, tpl.Body, subject, body, link, attachments is { Count: > 0 });
         }
         var result = await provider.SendAsync(new NotifyMessage(row.Id, row.Channel, recipient, subject, body, attachments, html), ct);
         row.Attempts++;
@@ -308,7 +308,7 @@ public sealed class NotificationDispatcher
         HtmlMailContent? html = null;
         if (row.Channel == NotifyChannels.Email)
         {
-            var brand = EmailBrand.From(await db.LabSettingsAsync());
+            var brand = await EmailBrand.LoadAsync(db, ct);
             var card = row.TemplateCode == NotifyTemplates.CriticalEscalation && row.RecipientType != NotifyRecipients.Clinic ? await EscalationCardAsync(db, row, ct) : null;
             html = card != null
                 ? NotifyEmailHtml.Escalation(brand, subject, card.Value.Card, PublicUrl(CitoSlaEngine.ScreenLink(card.Value.OrderId)), link)

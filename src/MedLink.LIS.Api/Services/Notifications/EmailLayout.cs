@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Core.Barcodes;
+using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 
 namespace MedLink.LIS.Api.Services.Notifications;
@@ -22,6 +23,15 @@ public sealed record HtmlMailContent(string Html, IReadOnlyList<MailInlineImage>
 /// <summary>Реквізити лабораторії для шапки й підвалу листа.</summary>
 public sealed record EmailBrand(string Name, string? Phone, string? Address, string? LogoDataUri)
 {
+    /// <summary>Реквізити організації (tn_requisites) напряму — не залежать від наявності рядка налаштувань лабораторії.</summary>
+    public static async Task<EmailBrand> LoadAsync(MedLink.LIS.Api.Data.LisDbContext db, CancellationToken ct = default)
+    {
+        var r = await db.Requisites.AsNoTracking().FirstOrDefaultAsync(ct);
+        var name = new LabSettings().Name;
+        return r == null ? new EmailBrand(name, null, null, null)
+            : new EmailBrand(string.IsNullOrWhiteSpace(r.LegalName) ? name : r.LegalName.Trim(), r.Phone, r.Address, r.LogoUrl);
+    }
+
     public static EmailBrand From(LabSettings? s) => s == null
         ? new EmailBrand(new LabSettings().Name, null, null, null)
         : new EmailBrand(string.IsNullOrWhiteSpace(s.Name) ? new LabSettings().Name : s.Name.Trim(), s.Phone, s.Address, s.LogoBase64);
@@ -157,7 +167,7 @@ public sealed class EmailComposer
         return $"<tr><td style=\"height:4px;line-height:4px;font-size:0;background:{Primary}\">&nbsp;</td></tr><tr><td style=\"padding:20px 28px;border-bottom:1px solid {Line}\">{cell}</td></tr>";
     }
 
-    private static readonly Regex DataUri = new(@"^data:(image/(?:png|jpeg|jpg|gif));base64,(.+)$", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+    private static readonly Regex DataUri = new(@"^data:(image/(?:png|jpeg|jpg|gif|svg\+xml));base64,(.+)$", RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
     /// <summary>Адреса логотипу для img: вбудоване зображення (з data URI реквізитів) або публічна https-адреса.</summary>
     private string? Logo()
@@ -175,8 +185,13 @@ public sealed class EmailComposer
             if (type == "image/svg+xml")
             {
                 // більшість поштових клієнтів не показує SVG — логотип раструється в PNG (один раз на вміст)
-                bytes = SvgLogos.GetOrAdd(raw, _ => SvgToPng(Encoding.UTF8.GetString(bytes)));
-                if (bytes.Length == 0) return null;
+                if (!SvgLogos.TryGetValue(raw, out var png))
+                {
+                    var (r, _) = RasterizeSvg(Encoding.UTF8.GetString(bytes));
+                    if (r.Length == 0) return null; // логотип не вдалося раструвати — шапка з назвою лабораторії
+                    SvgLogos[raw] = png = r;
+                }
+                bytes = png;
                 type = "image/png";
             }
             _images.RemoveAll(i => i.ContentId == LogoCid);
@@ -189,11 +204,12 @@ public sealed class EmailComposer
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> SvgLogos = new();
     private static readonly Regex ViewBox = new(@"viewBox\s*=\s*""\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*""", RegexOptions.IgnoreCase);
 
-    /// <summary>SVG → PNG висотою 120 px (утричі більше за показ у шапці — чітко на екранах високої щільності). Помилка — порожній масив (шапка з назвою без логотипу).</summary>
-    private static byte[] SvgToPng(string svg)
+    /// <summary>SVG → PNG висотою 120 px (утричі більше за показ у шапці — чітко на екранах високої щільності). Помилка — порожній масив і текст причини.</summary>
+    internal static (byte[] Png, string? Error) RasterizeSvg(string svg)
     {
         try
         {
+            QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
             var vb = ViewBox.Match(svg);
             var aspect = vb.Success && double.TryParse(vb.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w)
                 && double.TryParse(vb.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) && w > 0 && h > 0 ? w / h : 1.0;
@@ -206,9 +222,10 @@ public sealed class EmailComposer
                 p.PageColor(QuestPDF.Helpers.Colors.White);
                 p.Content().Svg(svg);
             }));
-            return doc.GenerateImages(new QuestPDF.Infrastructure.ImageGenerationSettings { ImageFormat = QuestPDF.Infrastructure.ImageFormat.Png, RasterDpi = 216 }).FirstOrDefault() ?? Array.Empty<byte>();
+            var png = doc.GenerateImages(new QuestPDF.Infrastructure.ImageGenerationSettings { ImageFormat = QuestPDF.Infrastructure.ImageFormat.Png, RasterDpi = 216 }).FirstOrDefault();
+            return png is { Length: > 0 } ? (png, null) : (Array.Empty<byte>(), "порожнє зображення");
         }
-        catch (Exception) { return Array.Empty<byte>(); }
+        catch (Exception ex) { return (Array.Empty<byte>(), ex.GetType().Name + ": " + ex.Message); }
     }
 
     private string Footer()
