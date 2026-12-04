@@ -171,6 +171,8 @@ builder.Services.AddSingleton<MedLink.LIS.Api.Services.Bi.KpiResultCache>(); // 
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.LabKpiService>(); // дашборд «Показники лабораторії»
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.AntibiogramService>(); // антибіотикограма закладу
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.KpiDailyService>(); // денні агрегати й порівняння за роками
+builder.Services.AddSingleton<MedLink.LIS.Api.Services.Bi.KpiDailyRefreshWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MedLink.LIS.Api.Services.Bi.KpiDailyRefreshWorker>()); // фонова актуалізація lab_kpi_daily (FR-PERF-028)
 builder.Services.AddScoped<MedLink.LIS.Api.Services.Bi.EpiSignalService>(); // епідмоніторинг кластерів резистентності
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.DemoAnalyticsSeeder>(); // демо-історія для BI (Lab:DemoExtended)
 builder.Services.AddScoped<GeneticsVirologyService>(); // генетика й вірусологія (FR-TL-033)
