@@ -29,10 +29,7 @@ export default {
     message: { type: String, default: '' },
     retryable: { type: Boolean, default: true },
     offlineOnly: { type: Boolean, default: false },
-    /**
-     * Сторінка працює з офлайн-чергою (простій ЛІС, кур'єр): без зв'язку дії записуються в чергу пристрою, тож замість
-     * помилки «API недоступне … дії не виконуються» показується стан офлайн-режиму.
-     */
+    /** Page works with an offline queue (LIS downtime, courier scan): show offline-mode state instead of the API error. */
     offlineQueue: { type: Boolean, default: false }
   },
   computed: {
