@@ -112,6 +112,7 @@ export const ROUTE_OPERATIONS = {
   // свідомо без гейта: читання довідників (DictionariesRead) мають усі 16 ролей, а підтримка і особисті налаштування потрібні кожному співробітнику.
   'lab-order-matrix': 'OrderCreate',
   'lab-phlebotomy': ['OrderCollect', 'SampleCollect'],
+  'lab-reception': ['SampleReceive', 'OrderReceive'], // прийом проб у лабораторії — лаборант (медсестра забору прийому не бачить)
   'lab-section-journal': ['JournalEntryStatusChange', 'SectionJournalExport'],
   'lab-registration-journals': ['JournalEntryStatusChange', 'SectionJournalExport', 'SectionUpdate'],
   'lab-logistics': ['TransportContainersRead', 'ManifestCreate'],

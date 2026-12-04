@@ -136,7 +136,12 @@ public sealed class SampleDto
     public string Status { get; set; } = "";
     public DateTime? CollectedAt { get; set; }
     public string? CollectedById { get; set; }
+    /// <summary>ПІБ медсестри, що зафіксувала забір (сторінки «Пункт забору» і «Прийом проб»).</summary>
+    public string? CollectedByName { get; set; }
     public DateTime? ReceivedAt { get; set; }
+    public string? ReceivedById { get; set; }
+    /// <summary>ПІБ лаборанта, що прийняв пробу в лабораторії.</summary>
+    public string? ReceivedByName { get; set; }
     public double? VolumeMl { get; set; }
     public bool IsHemolyzed { get; set; }
     public bool IsLipemic { get; set; }

@@ -16,6 +16,7 @@
   "menu.dispatch": "Dispatch post",
   "menu.matrix": "Assignment matrix",
   "menu.phlebotomy": "Collection point",
+  "menu.reception": "Sample reception",
   "menu.queue": "Electronic queue",
   "menu.journal": "Section journal",
   "menu.logistics": "Logistics",
@@ -6059,5 +6060,13 @@
   "b.633f94b702": "Isolated",
   "b.c44c076786": "{0} · {1} · {2} ind.",
   "b.07075b4ef9": "LIS service: {0}",
-  "b.681d60da99": "Intervention «{0}» will be mapped to service «{1}»."
+  "b.681d60da99": "Intervention «{0}» will be mapped to service «{1}».",
+  "b.423b16c33d": "Sample reception",
+  "b.a925c0f382": "Send to analyzer",
+  "b.d06de9eb28": "Awaiting reception ({0})",
+  "b.deee6d1e4c": "Received today ({0})",
+  "b.dd9f52bc6c": "Routed at sample reception",
+  "b.11d659990d": "Sample {0} routed: {1}",
+  "b.847c232a94": "Collection time",
+  "b.e86100881d": "Collection time cannot be later than now"
 }

@@ -50,6 +50,7 @@ export default [
       lab('orders/:id', 'lab-order-card', 'Картка замовлення', () => import('pages/laboratory/orders/OrderCard.vue'), { props: true }),
       lab('order-matrix', 'lab-order-matrix', 'Матриця призначень', () => import('pages/laboratory/orders/OrderMatrixPage.vue')),
       lab('phlebotomy', 'lab-phlebotomy', 'Пункт забору біоматеріалу', () => import('pages/laboratory/PhlebotomyStation.vue')),
+      lab('reception', 'lab-reception', 'Прийом проб', () => import('pages/laboratory/SampleReception.vue')),
       lab('samples/:barcode', 'lab-sample-processing', 'Обробка зразка', () => import('pages/laboratory/samples/SampleProcessing.vue'), { props: true }),
       lab('sections', 'lab-sections', 'Підрозділи лабораторії', () => import('pages/laboratory/sections/LabSectionsPage.vue')),
       lab('registration-journals', 'lab-registration-journals', 'Реєстраційні журнали', () => import('pages/laboratory/sections/RegistrationJournalsPage.vue')),

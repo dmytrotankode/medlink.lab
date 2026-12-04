@@ -29,7 +29,7 @@
         <div v-if="order && sample" class="medlink-card q-mb-md" data-testid="sampleCard">
           <div class="medlink-card__title">
             <span><q-icon name="science" class="q-mr-xs" />{{ $tr('Проба') }} <span class="mono">{{ sample.barcode }}</span></span>
-            <status-chip :value="sample.status" type="sample" icon />
+            <status-chip :value="sample.status" type="sample" icon data-testid="sampleStatus" />
           </div>
           <div class="q-pa-md">
             <div class="row q-col-gutter-sm">
@@ -58,6 +58,7 @@
                 </div>
               </div>
             </div>
+            <sample-steps :sample="sample" :registered-at="order.orderDatetime" class="q-mt-md" />
             <div v-if="orderTubePlan.length > 1" class="q-mt-md" data-testid="orderTubePlan">
               <div class="text-caption text-grey-7">{{ $tr('Усі пробірки замовлення в порядку забору') }}</div>
               <tube-plan-list :items="orderTubePlan" :active-key="sample.id" />
@@ -70,7 +71,6 @@
               <q-btn data-guide-id="phlebotomy-proc-btn" outline color="teal-7" icon="biotech" :label="$tr('Обробка зразка')" :to="{ name: 'lab-sample-processing', params: { barcode: sample.barcode } }" />
               <q-btn :disable="!can('SampleReject')" data-guide-id="phlebotomy-reject-btn" flat color="negative" icon="block" :label="$tr('Відхилити')" @click="rejectOpen = true" />
             </div>
-            <div v-if="sample.status !== 'PENDING'" class="text-caption text-grey-7 q-mt-sm"><q-icon name="info" /> {{ $tr('Проба вже у статусі «{0}» — забір недоступний.', [sample.status]) }}</div>
           </div>
         </div>
         <div v-else-if="scanned && !scanning" class="medlink-card q-pa-md q-mb-md">
@@ -159,6 +159,7 @@ import RejectSampleDialog from '../../components/samples/RejectSampleDialog.vue'
 import SampleEditDialog from '../../components/samples/SampleEditDialog.vue';
 import CreateOrderDialog from './orders/CreateOrderDialog.vue';
 import TubePlanList from '../../components/samples/TubePlanList.vue';
+import SampleSteps from '../../components/samples/SampleSteps.vue';
 import { TUBE_PLAN_REASONS } from '../../utils/statuses';
 import labelPrintMixin from '../../mixins/labelPrintMixin';
 import { patientDisplay, genderLabel, ageFromBirthDate, formatDateTime, todayIso, toIsoDate } from '../../utils/format';
@@ -166,7 +167,7 @@ import { patientDisplay, genderLabel, ageFromBirthDate, formatDateTime, todayIso
 export default {
   name: 'PhlebotomyStation',
   mixins: [apiMixin, labelPrintMixin, canMixin],
-  components: { TubePlanList, LabelSticker, LabelsDialog, CollectSampleDialog, RejectSampleDialog, SampleEditDialog, CreateOrderDialog },
+  components: { TubePlanList, SampleSteps, LabelSticker, LabelsDialog, CollectSampleDialog, RejectSampleDialog, SampleEditDialog, CreateOrderDialog },
   data () {
     return {
       barcode: '',
@@ -190,6 +191,7 @@ export default {
         { name: 'tube', label: _tr('Пробірка'), field: r => r.tubeName || (r.tube && r.tube.name) || this.tubeNameById(r.tubeTypeId), align: 'left' },
         { name: 'status', label: _tr('Статус'), field: 'status', align: 'left' },
         { name: 'collectedAt', label: _tr('Забрано'), field: r => formatDateTime(r.collectedAt), align: 'left' },
+        { name: 'collectedBy', label: _tr('Виконавець'), field: r => r.collectedByName || '', align: 'left' },
         { name: 'actions', label: '', align: 'right' }
       ]
     };
@@ -255,13 +257,15 @@ export default {
       if (!code) return;
       this.scanning = true;
       this.scanned = code;
-      this.order = null; this.sample = null; this.label = null;
+      // повторне читання тієї самої проби (після забору) не прибирає картку з екрана — змінюються лише статус і кроки
+      if (!(this.sample && this.sample.barcode === code)) { this.order = null; this.sample = null; this.label = null; }
       try {
         const order = await this.$api.orderByBarcode(code);
         this.order = order;
         this.sample = (order.samples || []).find(s => s.barcode === code) || null;
         if (this.sample) this.showLabel(code, true);
       } catch (e) {
+        this.order = null; this.sample = null; this.label = null;
         if (e.apiStatus !== 404) this.notifyError(e);
       } finally {
         this.scanning = false;
@@ -311,7 +315,8 @@ export default {
     async onCollected () {
       await this.loadLists();
       const code = (this.sample && this.sample.barcode) || (this.quickSample && this.quickSample.barcode);
-      if (code) { this.barcode = code; await this.scan(); this.labelsOpen = !!this.label; }
+      // картка проби лишається на екрані: видно новий статус і крок «Забрано» з часом і виконавцем (етикетка — кнопкою «Друк етикетки»)
+      if (code) { this.barcode = code; await this.scan(); }
       this.tab = 'collected';
     },
     editSample (s) { this.editing = s; this.sampleEditOpen = true; },

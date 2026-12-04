@@ -216,10 +216,10 @@ public sealed class SamplesController : LisControllerBase
     public SamplesController(SampleService samples, SampleProcessingService processing) { _samples = samples; _processing = processing; }
 
     [HttpGet("samples")]
-    public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? barcode, [FromQuery] string? orderId, [FromQuery] PagingQuery paging) => Ok(await _samples.ListAsync(status, barcode, orderId, paging));
+    public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? barcode, [FromQuery] string? orderId, [FromQuery] PagingQuery paging, [FromQuery] DateTime? receivedFrom) => Ok(await _samples.ListAsync(status, barcode, orderId, paging, receivedFrom));
 
     [HttpGet("samples/{barcode}")]
-    public async Task<IActionResult> Get(string barcode) => Ok(_samples.ToDto(await _samples.LoadAsync(barcode)));
+    public async Task<IActionResult> Get(string barcode) => Ok(await _samples.ToDtoWithNamesAsync(await _samples.LoadAsync(barcode)));
 
     /// <summary>Забір біоматеріалу з чек-листом (PHLEBOTOMIST).</summary>
     [HttpPost("samples/{barcode}/collect")]
