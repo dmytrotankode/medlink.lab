@@ -168,7 +168,8 @@ public class HoklScreensTests
 
         // тимчасові картки масового надходження видаляються разом із замовленнями, решта даних лишається
         var admin = await _f.HoklAsync("admin");
-        var regular = await _f.InHoklAsync((_, db) => db.Patients.AsNoTracking().CountAsync());
+        // схожа картка S2 створюється одноразово першою підготовкою стенду — її не рахуємо
+        var regular = await _f.InHoklAsync((_, db) => db.Patients.AsNoTracking().CountAsync(p => p.Id != HoklScreensSeeder.DuplicateTwinId));
         var mass = await Json(await admin.PostAsJsonAsync($"{Base}/stand-console/events/mass-casualty", new { count = 4 }));
         Assert.NotNull(mass);
         var withCards = await _f.InHoklAsync((_, db) => db.Patients.AsNoTracking().CountAsync());
@@ -177,7 +178,7 @@ public class HoklScreensTests
         Assert.True(report["massCardsRemoved"]!.GetValue<int>() >= 4);
         var after = await _f.InHoklAsync(async (_, db) => new
         {
-            patients = await db.Patients.AsNoTracking().CountAsync(),
+            patients = await db.Patients.AsNoTracking().CountAsync(p => p.Id != HoklScreensSeeder.DuplicateTwinId),
             temp = await db.PatientIdentifiers.AsNoTracking().CountAsync(i => i.System == MassCasualtyService.TemporarySystem),
             unknown = await db.Patients.AsNoTracking().CountAsync(p => p.Caption != null && p.Caption.StartsWith("Невідом"))
         });
