@@ -140,14 +140,14 @@
         </div>
       </div>
 
-      <!-- TAT сьогодні (право «Звіти») -->
+      <!-- TAT за останні 24 год (право «Звіти»): ковзне вікно, а не календарна доба — одразу після півночі віджет не порожній -->
       <div v-if="canReadReports" class="col-12 col-lg-4">
         <div data-testid="dashTatCard" class="medlink-card">
           <div class="medlink-card__title">
-            <span><q-icon name="timer" color="indigo-5" class="q-mr-xs" />{{ $tr('TAT сьогодні') }}</span>
+            <span><q-icon name="timer" color="indigo-5" class="q-mr-xs" />{{ $tr('TAT за 24 год') }}</span>
             <q-btn data-guide-id="dashboard-tat-btn" flat dense size="sm" color="primary" :label="$tr('Аналітика')" :to="{ name: 'lab-analytics-tat' }" />
           </div>
-          <div v-if="tat" class="q-pa-md">
+          <div v-if="tat && tat.completed" class="q-pa-md">
             <div class="row q-col-gutter-sm q-mb-sm">
               <div class="col-6">
                 <div data-testid="dashTatMedian" data-guide-id="dashboard-tiles" class="kpi-tile kpi-tile--accent">
@@ -183,7 +183,6 @@ import { tr as _tr } from '@/i18n';
 import { mapState } from 'vuex';
 import apiMixin from '../../mixins/apiMixin';
 import testNamesMixin from '../../mixins/testNamesMixin';
-import { todayIso } from '../../utils/format';
 import { getOperationAccessLevel } from '../../services/securityService';
 import FirstRunWizard from '../../components/admin/FirstRunWizard.vue';
 
@@ -193,6 +192,10 @@ function plural (n, forms) {
   if (b > 1 && b < 5) return forms[1];
   return b === 1 ? forms[0] : forms[2];
 }
+
+/** Вікно віджета TAT, год: від «зараз − 24 год» до «зараз» (дата й час в UTC). */
+const TAT_WINDOW_HOURS = 24;
+const tatWindow = (now = Date.now()) => ({ from: new Date(now - TAT_WINDOW_HOURS * 3600000).toISOString(), to: new Date(now).toISOString() });
 
 const STAGE_LABELS = {
   order: _tr('Замовлення'),
@@ -272,7 +275,7 @@ export default {
       const results = await Promise.allSettled([
         this.$api.getOrders({ cito: true, pageSize: 8, status: 'NEW,COLLECTED,IN_TRANSIT,RECEIVED,IN_PROGRESS' }),
         this.canReadResults ? this.$api.panicPending() : Promise.resolve([]),
-        this.canReadReports ? this.$api.tat({ from: todayIso(), to: todayIso() }) : Promise.resolve(null)
+        this.canReadReports ? this.$api.tat(tatWindow()) : Promise.resolve(null)
       ]);
       if (results[0].status === 'fulfilled') this.citoOrders = this.asList(results[0].value);
       if (results[1].status === 'fulfilled') this.panicPending = this.asList(results[1].value);

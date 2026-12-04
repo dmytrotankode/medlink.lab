@@ -56,6 +56,8 @@
   "Errors.ApiUnavailable.Title": "The laboratory API is unavailable",
   "Errors.HttpStatus": "HTTP {status}",
   "Errors.Offline.Body": "The laboratory server does not respond. The page is shown without data: no actions are performed and no results are simulated. Check the connection and press Retry.",
+  "Errors.OfflineMode.Body": "Actions are queued and will be sent once the connection is restored.",
+  "Errors.OfflineMode.Title": "Offline mode",
   "Errors.RequestFailed": "Request failed",
   "GlobalAdmin.Breadcrumb.Administration": "Administration",
   "GlobalAdmin.Breadcrumb.Organizations": "Organizations",

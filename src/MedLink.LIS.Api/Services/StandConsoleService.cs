@@ -243,8 +243,21 @@ public sealed class StandConsoleService
         await _db.OrderTests.Where(t => t.OrderId == order.Id && codes.Contains(t.TestCode)).ExecuteUpdateAsync(s => s.SetProperty(t => t.AssignedAnalyzerId, analyzer.Id));
         _db.ChangeTracker.Clear();
 
-        var barcodes = await _db.OrderTests.AsNoTracking().Where(t => t.OrderId == order.Id && t.Sample != null).Select(t => new { t.TestCode, t.Sample!.Barcode }).ToListAsync();
+        // U3: результат приходить зараз, а замовлення, забір і прийом відбулися раніше — хвилини етапів, як у справжньому CITO
+        // (інакше всі етапи в одну секунду, і медіани TAT на дашборді — 0 хв)
         var now = DateTime.UtcNow;
+        var analysisMin = 4 + _r.NextDouble() * 6;
+        var receivedAt = now.AddMinutes(-analysisMin);
+        var collectedAt = receivedAt.AddMinutes(-(3 + _r.NextDouble() * 6));
+        var orderedAt = collectedAt.AddMinutes(-(2 + _r.NextDouble() * 5));
+        var stamped = await _db.Orders.Include(o => o.Samples).FirstAsync(o => o.Id == order.Id);
+        if (stamped.SlaDueAt.HasValue) stamped.SlaDueAt += orderedAt - stamped.OrderDatetime;
+        stamped.OrderDatetime = orderedAt;
+        foreach (var s in stamped.Samples) { s.CollectedAt = collectedAt; s.ReceivedAt = receivedAt; }
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var barcodes = await _db.OrderTests.AsNoTracking().Where(t => t.OrderId == order.Id && t.Sample != null).Select(t => new { t.TestCode, t.Sample!.Barcode }).ToListAsync();
         var batch = new AnalyzerResultsBatchDto { AnalyzerId = analyzer.Id, ReceivedAt = now, RawMessageId = "STAND-" + now.ToString("yyyyMMddHHmmss"), ValuesConverted = false };
         foreach (var b in barcodes)
         {
@@ -252,7 +265,8 @@ public sealed class StandConsoleService
             var value = critical ? v.Critical : v.Normal * (1 + (_r.NextDouble() - 0.5) * 0.04);
             batch.Results.Add(new AnalyzerResultItemDto
             {
-                Barcode = b.Barcode, AnalyzerCode = ch, Value = Math.Round(value, b.TestCode == "PH" ? 2 : 1).ToString(System.Globalization.CultureInfo.InvariantCulture), MeasuredAt = now
+                Barcode = b.Barcode, AnalyzerCode = ch, Value = Math.Round(value, b.TestCode == "PH" ? 2 : 1).ToString(System.Globalization.CultureInfo.InvariantCulture), MeasuredAt = now,
+                StartedAt = now.AddMinutes(-analysisMin * 0.6)
             });
         }
         var accepted = await _connector.AcceptResultsAsync(connector, batch);

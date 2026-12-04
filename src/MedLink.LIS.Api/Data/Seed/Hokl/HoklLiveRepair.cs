@@ -72,6 +72,10 @@ public sealed class HoklLiveRepair
         var (closed, closedIds, calls, from, to) = await CloseOldAsync(now);
         var retimed = 0;
         if (closedIds.Count > 0) { var rr = await RetimeAsync(closedIds, now.AddHours(-3), from, to); retimed = rr.Count; from = rr.From; to = rr.To; }
+        // U3: видані замовлення подій пульта й сцен роликів (забір, прийом і результат за секунди) — до реалістичних хвилин етапів
+        var spread = await SpreadCompressedTimelinesAsync(now);
+        if (spread.From.HasValue && (from == null || spread.From < from)) from = spread.From;
+        if (spread.To.HasValue && (to == null || spread.To > to)) to = spread.To;
         if (from.HasValue) await RebuildKpiAsync(from, to);
 
         var generated = 0;
@@ -89,6 +93,119 @@ public sealed class HoklLiveRepair
         }
         _log.LogInformation("ХОКЛ F3: живий зріз — закрито {Closed}, додано {Gen} направлень, відкритих CITO {Cito}", closed, generated, openCito);
         return new HoklLiveReport(closed, retimed, calls, generated, await OpenCitoAsync(now), await OpenOrdersAsync());
+    }
+
+    // ------------------------------------------------------------------ «стиснуті» хронології (U3)
+
+    /// <summary>За скільки днів видані замовлення перевіряються на «стиснуту» хронологію (ковзний віджет TAT за 24 год, аналітика за тиждень).</summary>
+    public const int CompressedLookbackDays = 7;
+
+    /// <summary>Етап, коротший за хвилину (замовлення → забір → прийом → перший результат), — подія пульта або сцена ролика, виконана за секунди.</summary>
+    public static readonly TimeSpan MinRealisticStage = TimeSpan.FromMinutes(1);
+
+    private static bool Compressed(DateTime from, DateTime to) => to >= from && to - from < MinRealisticStage;
+
+    /// <summary>
+    /// Видані замовлення останніх днів, у яких забір, прийом і перший результат поставлено в ту саму мить (подія пульта «Результат з аналізатора»,
+    /// сцени роликів), отримують реалістичні хвилини етапів, як в історії (CITO: забір 2–9 хв, доставка 3–12, аналіз 6–15; планові — 10–45, 15–55, 20–60).
+    /// Час замовлення і видачі не змінюється (загальний TAT і ціль G1 ті самі, замовлення лишається в своїй добі): етапи розподіляються між ними
+    /// пропорційно — «стиснуті» отримують реалістичну тривалість, верифікація й видача зберігають свою частку. Усі мітки замовлення (пробірки,
+    /// результати, сповіщення про критичні, дзвінки) переносяться монотонним кусково-лінійним відображенням, тож їхній порядок не порушується.
+    /// Замовлення, де в загальний час етапи по хвилині не вміщуються, і внесені заднім числом (забір раніше за замовлення) не змінюються.
+    /// Повторний запуск нічого не змінює (кожен етап до результату ≥ 1 хв); кількість записів не змінюється.
+    /// </summary>
+    public async Task<(int Count, DateTime? From, DateTime? To)> SpreadCompressedTimelinesAsync(DateTime now)
+    {
+        var since = now.AddDays(-CompressedLookbackDays);
+        var rows = await _db.Orders.AsNoTracking()
+            .Where(o => o.PathologyKind == null && o.LabDepartment == null && o.ReleasedAt != null && o.OrderDatetime >= since && o.Status != OrderStatuses.Cancelled)
+            .Select(o => new
+            {
+                o.Id, o.IsUrgentCito, o.OrderDatetime, o.ReleasedAt,
+                Collected = o.Samples.Min(s => s.CollectedAt), Received = o.Samples.Min(s => s.ReceivedAt),
+                Resulted = o.Tests.Where(t => t.Result != null).Min(t => (DateTime?)t.Result!.EnteredAt),
+                Verified = o.Tests.Where(t => t.Result != null).Max(t => t.Result!.VerifiedAt)
+            }).ToListAsync();
+
+        // опорні мітки: замовлення, забір, прийом, перший результат, верифікація, видача
+        var anchors = new Dictionary<string, (DateTime[] Old, DateTime[] New, double StartShare)>();
+        foreach (var r in rows)
+        {
+            if (r.Collected is not { } col || r.Received is not { } rec || r.Resulted is not { } res || r.Verified is not { } ver || r.ReleasedAt is not { } rel) continue;
+            var t0 = r.OrderDatetime;
+            var old = new[] { t0, col, rec, res, ver, rel };
+            if (old.Zip(old.Skip(1)).Any(p => p.Second < p.First)) continue; // заднім числом або неповна хронологія
+            if (!Compressed(t0, col) && !Compressed(col, rec) && !Compressed(rec, res)) continue;
+            var rnd = new Random((int)Stable(r.Id + ":u3"));
+            var cito = r.IsUrgentCito;
+            var realistic = cito ? new[] { U(rnd, 2, 9), U(rnd, 3, 12), U(rnd, 6, 15) } : new[] { U(rnd, 10, 45), U(rnd, 15, 55), U(rnd, 20, 60) };
+            var w = new double[5];
+            for (var i = 0; i < 5; i++) w[i] = (old[i + 1] - old[i]).TotalMinutes;
+            for (var i = 0; i < 3; i++) if (Compressed(old[i], old[i + 1])) w[i] = realistic[i];
+            var total = (rel - t0).TotalMinutes;
+            var sum = w.Sum();
+            if (sum <= total) w[4] += total - sum; else for (var i = 0; i < 5; i++) w[i] *= total / sum;
+            if (w.Take(3).Any(m => m < MinRealisticStage.TotalMinutes)) continue; // за кілька хвилин від замовлення до видачі етапи не розвести
+            var nw = new DateTime[6];
+            nw[0] = t0;
+            for (var i = 0; i < 4; i++) nw[i + 1] = nw[i].AddMinutes(w[i]);
+            nw[5] = rel;
+            anchors[r.Id] = (old, nw, U(rnd, 0.4, 0.7));
+        }
+        if (anchors.Count == 0) return (0, null, null);
+
+        DateTime? from = null, to = null;
+        foreach (var chunk in anchors.Keys.Chunk(150))
+        {
+            var orders = await _db.Orders.Include(o => o.Samples).Include(o => o.Tests).ThenInclude(t => t.Result).Where(o => chunk.Contains(o.Id)).ToListAsync();
+            var alerts = await _db.CriticalAlerts.Where(a => chunk.Contains(a.OrderId)).ToListAsync();
+            var calls = await _db.PanicCalls.Where(p => chunk.Contains(p.OrderId)).ToListAsync();
+            foreach (var o in orders)
+            {
+                var (old, nw, share) = anchors[o.Id];
+                DateTime M(DateTime x) => MapTimeline(x, old, nw);
+                DateTime? Mn(DateTime? x) => x.HasValue ? M(x.Value) : null;
+                foreach (var s in o.Samples) { s.CollectedAt = Mn(s.CollectedAt); s.ReceivedAt = Mn(s.ReceivedAt); }
+                foreach (var t in o.Tests)
+                {
+                    if (t.Result is { } res) { res.EnteredAt = M(res.EnteredAt); res.MeasuredAt = Mn(res.MeasuredAt); res.VerifiedAt = Mn(res.VerifiedAt); }
+                    if (t.AnalysisStartedAt is not { } started) continue;
+                    started = M(started);
+                    // початок аналізу — між прийомом і результатом (етап «аналітика» не нульовий)
+                    if (started < nw[2] || nw[3] - started < MinRealisticStage) started = nw[3] - (nw[3] - nw[2]) * share;
+                    t.AnalysisStartedAt = started;
+                }
+                o.CompletedAt = Mn(o.CompletedAt);
+                foreach (var a in alerts.Where(x => x.OrderId == o.Id))
+                {
+                    a.DetectedAt = M(a.DetectedAt); a.EscalateAt = M(a.EscalateAt); a.EscalatedAt = Mn(a.EscalatedAt);
+                    a.AcknowledgedAt = Mn(a.AcknowledgedAt); a.DoctorNotifiedAt = Mn(a.DoctorNotifiedAt); a.ResultAt = Mn(a.ResultAt);
+                }
+                foreach (var c in calls.Where(x => x.OrderId == o.Id)) { c.NotifiedAt = M(c.NotifiedAt); c.CallStartedAt = Mn(c.CallStartedAt); }
+                var d = o.OrderDatetime.Date;
+                if (from == null || d < from) from = d;
+                if (to == null || d > to) to = d;
+            }
+            await _db.SaveChangesAsync();
+            _db.ChangeTracker.Clear();
+        }
+        _log.LogInformation("ХОКЛ U3: етапи розведено в {Count} виданих замовленнях", anchors.Count);
+        return (anchors.Count, from, to);
+    }
+
+    /// <summary>
+    /// Монотонне кусково-лінійне відображення часу між опорними мітками (old → nw, обидва неспадні). Раніше за першу мітку й від останньої — без змін.
+    /// Мітка, що збігається з кількома опорними (етап нульової тривалості), відображається на найпізнішу з них — так забір, прийом і результат,
+    /// поставлені в одну мить, отримують кожен свою нову мітку.
+    /// </summary>
+    public static DateTime MapTimeline(DateTime x, IReadOnlyList<DateTime> old, IReadOnlyList<DateTime> nw)
+    {
+        if (x < old[0] || x >= old[^1]) return x;
+        var i = old.Count - 1;
+        while (i > 0 && old[i] > x) i--;
+        var span = (old[i + 1] - old[i]).Ticks;
+        if (span <= 0) return nw[i];
+        return nw[i] + TimeSpan.FromTicks((long)((nw[i + 1] - nw[i]).Ticks * ((x - old[i]).Ticks / (double)span)));
     }
 
     /// <summary>Невиконане CITO-направлення з МІС лишається відкритим (воно потрібне екрану направлень), тож його строк не повинен минати на стенді: ті, що чекають понад 30 хв, перепризначаються як щойно отримані.</summary>

@@ -88,8 +88,9 @@ public sealed class AnalyticsService
     public async Task<object> TatAsync(DateTime? from, DateTime? to, string? profileId, bool? cito)
     {
         var f = from ?? DateTime.UtcNow.AddDays(-30); var t = to ?? DateTime.UtcNow;
-        // S1: дата без часу в «to» — кінець дня включно (віджет «TAT сьогодні» передає from=to=сьогодні; інакше період порожній і показувалось «—»)
-        if (to.HasValue && t.TimeOfDay == TimeSpan.Zero) t = t.Date.AddDays(1).AddTicks(-1);
+        // S1: дата без часу в «to» — кінець дня включно (інакше період from=to=дата порожній і показувалось «—»).
+        // U3: дата й час в UTC («…Z», напр. ковзне вікно віджета «TAT за 24 год») — точна межа, навіть якщо це рівно північ.
+        if (to.HasValue && to.Value.Kind != DateTimeKind.Utc && t.TimeOfDay == TimeSpan.Zero) t = t.Date.AddDays(1).AddTicks(-1);
         var data = await CollectAsync(f, t, profileId, cito);
         var analyticsVals = data.Where(d => d.Tat.AnalyticsMinutes.HasValue).Select(d => d.Tat.AnalyticsMinutes!.Value).ToList();
         var totals = data.Where(d => d.Tat.TotalMinutes.HasValue).Select(d => d.Tat.TotalMinutes!.Value).ToList();

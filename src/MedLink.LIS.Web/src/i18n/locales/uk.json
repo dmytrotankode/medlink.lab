@@ -56,6 +56,8 @@
   "Errors.ApiUnavailable.Title": "API лабораторії недоступне",
   "Errors.HttpStatus": "HTTP {status}",
   "Errors.Offline.Body": "Сервер лабораторії не відповідає. Сторінка показана без даних — дії не виконуються, результати не імітуються. Перевірте з’єднання і натисніть «Повторити».",
+  "Errors.OfflineMode.Body": "Дії записуються в чергу й будуть передані після відновлення зв’язку.",
+  "Errors.OfflineMode.Title": "Офлайн-режим",
   "Errors.RequestFailed": "Помилка запиту",
   "GlobalAdmin.Breadcrumb.Administration": "Адміністрування",
   "GlobalAdmin.Breadcrumb.Organizations": "Організації",

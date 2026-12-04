@@ -137,7 +137,7 @@
 
     <q-page-container>
       <q-page class="q-pa-md" style="min-height: calc(100vh - 56px)">
-        <api-error-banner v-if="apiOffline" offline-only @retry="refreshStatus" />
+        <api-error-banner v-if="apiOffline" offline-only :offline-queue="offlineQueueRoute" @retry="refreshStatus" />
         <template v-if="showPageContent">
           <access-denied v-if="!routeIsAllowed" />
           <router-view v-else :key="$route.fullPath" />
@@ -194,6 +194,8 @@ export default {
     standRoleSwitch () { return canSwitchRole(); },
     canReadResults () { return getOperationAccessLevel(this.$store.state.context.rights, 'ResultsRead') > 0; },
     canSeeEhealthSession () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
+    /** Сторінка з офлайн-чергою (meta.offlineQueue): без зв'язку банер показує офлайн-режим, а не помилку «API недоступне». */
+    offlineQueueRoute () { return !!(this.$route && this.$route.matched.some(r => r.meta && r.meta.offlineQueue)); },
     routeIsAllowed () { return routeAllowed(this.$route && this.$route.name, this.$store.state.context.rights, this.$store.getters['context/modules'], this.user); },
     profileLabel () {
       const role = this.currentRoleLabel;
