@@ -402,14 +402,16 @@ MedLink.LabConnector setup --server {serverUrl} --install-key {c.InstallKey} --n
         return BuildOrderDto(sample, sample.Order, map);
     }
 
-    public async Task<List<AnalyzerOrderDto>> PendingOrdersAsync(LabConnectorInstallation c, string? analyzerId)
+    /// <param name="receivedOnly">лише пробірки, вже прийняті в лабораторії (без зібраних і тих, що в дорозі) — для приладів, які беруть
+    /// пробірку в роботу одразу після отримання завдання</param>
+    public async Task<List<AnalyzerOrderDto>> PendingOrdersAsync(LabConnectorInstallation c, string? analyzerId, bool receivedOnly = false)
     {
         var map = analyzerId == null ? new List<LabAnalyzerParameterMap>() : await _db.AnalyzerParameters.AsNoTracking().Where(m => m.AnalyzerId == analyzerId).ToListAsync();
         var codes = map.Select(m => m.TestCode).Distinct().ToList();
         var samples = await _db.Samples.AsNoTracking().Include(s => s.BiomaterialType)
             .Include(s => s.Order).ThenInclude(o => o!.Patient)
             .Include(s => s.Order).ThenInclude(o => o!.Tests)
-            .Where(s => (s.Status == SampleStatuses.Collected || s.Status == SampleStatuses.InTransit || s.Status == SampleStatuses.Received || s.Status == SampleStatuses.Processing)
+            .Where(s => (((s.Status == SampleStatuses.Collected || s.Status == SampleStatuses.InTransit) && !receivedOnly) || s.Status == SampleStatuses.Received || s.Status == SampleStatuses.Processing)
                         && s.Order!.Status != OrderStatuses.Cancelled && s.Order.Status != OrderStatuses.Rejected
                         && s.Order.Tests.Any(t => t.SampleId == s.Id && (t.Status == OrderTestStatuses.Pending || t.Status == OrderTestStatuses.InAnalysis || t.Status == OrderTestStatuses.Rerun)
                                                   && (analyzerId == null || t.AssignedAnalyzerId == analyzerId || t.AssignedAnalyzerId == null) && (codes.Count == 0 || codes.Contains(t.TestCode))))

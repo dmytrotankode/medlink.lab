@@ -49,7 +49,8 @@ public static class DeviceEmulatorCommand
             var (baseUrl, apiKey) = ReadConnectorSettings(dataDir);
             if (baseUrl == null || apiKey == null) { Console.Error.WriteLine($"Коннектор у {dataDir} не зареєстровано (виконайте setup)"); return 2; }
             http = LisApiClient.CreateClient(baseUrl, apiKey);
-            feed = ct => PendingBarcodesAsync(http, analyzerId, ct);
+            var receivedOnly = cli.Has("received-only");
+            feed = ct => PendingBarcodesAsync(http, analyzerId, receivedOnly, ct);
         }
         else if (cli.Get("barcodes-file") is { } file)
             feed = async ct => File.Exists(file) ? (await File.ReadAllLinesAsync(file, ct)).Where(l => l.Trim().Length > 0).ToList() : Array.Empty<string>();
@@ -91,9 +92,10 @@ public static class DeviceEmulatorCommand
     }
 
     /// <summary>Штрихкоди пробірок, що чекають на цьому приладі (лише штрихкоди: склад замовлення прилад отримує протоколом).</summary>
-    private static async Task<IReadOnlyList<string>> PendingBarcodesAsync(HttpClient http, string analyzerId, CancellationToken ct)
+    /// <remarks>--received-only: прилад бере лише пробірки, вже прийняті в лабораторії (фізично доставлені), а не одразу після забору.</remarks>
+    private static async Task<IReadOnlyList<string>> PendingBarcodesAsync(HttpClient http, string analyzerId, bool receivedOnly, CancellationToken ct)
     {
-        var orders = await http.GetFromJsonAsync<List<AnalyzerOrderDto>>($"connector/orders/pending?analyzerId={Uri.EscapeDataString(analyzerId)}", LisApiClient.Json, ct);
+        var orders = await http.GetFromJsonAsync<List<AnalyzerOrderDto>>($"connector/orders/pending?analyzerId={Uri.EscapeDataString(analyzerId)}{(receivedOnly ? "&receivedOnly=true" : "")}", LisApiClient.Json, ct);
         return orders?.Select(o => o.Barcode).Where(b => !string.IsNullOrWhiteSpace(b)).Distinct().ToList() ?? new List<string>();
     }
 }

@@ -430,7 +430,7 @@ Payload `RESULT_FINAL` / `ADDENDUM.payload`: `caseNo, version, kind, addendumTyp
 | GET | `/connector/config` | — | `ConnectorConfigDto` (нижче) |
 | POST | `/connector/heartbeat` | `{version, uptimeSec, bufferedCount, analyzers:[{analyzerId, isConnected, lastMessageAt?, lastError?}]}` | `{serverTimeUtc, configVersion, commands:[{type:"RELOAD_CONFIG"|"RESTART"|"SEND_TEST_MESSAGE", payload?}]}` |
 | GET | `/connector/orders/by-barcode/{barcode}?analyzerId=` | — | `AnalyzerOrderDto` або 404 |
-| GET | `/connector/orders/pending?analyzerId=` | — | `[AnalyzerOrderDto]` для приладів без режиму запиту (batch download) |
+| GET | `/connector/orders/pending?analyzerId=&receivedOnly=` | — | `[AnalyzerOrderDto]` для приладів без режиму запиту (batch download); типово — пробірки від забору (COLLECTED, IN_TRANSIT) до роботи; `receivedOnly=true` — лише прийняті в лабораторії (RECEIVED, PROCESSING) |
 | POST | `/connector/results` | `AnalyzerResultsBatchDto` | `{accepted, matched, duplicates, unmatched:[{barcode, analyzerCode, reason}], created:[orderTestId]}` (`duplicates` — пропущено як повторну доставку того самого `rawMessageId`) |
 | POST | `/connector/messages` | `{analyzerId, direction, protocol, rawText, receivedAt, parsedOk, error?}` | 202 |
 | POST | `/connector/logs` | `{entries:[{at, level, message, analyzerId?}]}` | 202 |

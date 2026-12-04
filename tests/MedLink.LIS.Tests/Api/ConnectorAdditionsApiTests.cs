@@ -27,6 +27,32 @@ public class ConnectorAdditionsApiTests
         connector.PostAsJsonAsync($"{Base}/connector/heartbeat", new { version, uptimeSec = 10, bufferedCount = 0, analyzers = Array.Empty<object>() });
 
     [Fact]
+    public async Task Pending_orders_received_only_skip_collected_tubes()
+    {
+        var code = await LabFlow.NewCustomTest(_f);
+        var (connectorId, apiKey, _) = await LabFlow.NewConnector(_f);
+        var analyzerId = await LabFlow.NewAnalyzer(_f, connectorId, ("X" + code, code, 1, 0));
+        var admin = _f.As(DemoDataSeeder.Admin);
+        var o = await LabFlow.Json(await admin.PostAsJsonAsync($"{Base}/orders", new
+        {
+            patientId = await LabFlow.NewPatient(_f), doctorId = DemoDataSeeder.Doctor, departmentId = _f.DivisionId(DemoDataSeeder.DeptCode),
+            profileIds = Array.Empty<string>(), testIds = new[] { code }
+        }));
+        var barcode = o["samples"]!.AsArray()[0]!["barcode"]!.GetValue<string>();
+        await LabFlow.Json(await admin.PostAsJsonAsync($"{Base}/samples/{barcode}/collect", new { volumeMl = 4.0 }));
+        var con = LabFlow.ConnectorClient(_f, apiKey);
+        async Task<List<string>> Pending(bool receivedOnly) =>
+            (await LabFlow.Json(await con.GetAsync($"{Base}/connector/orders/pending?analyzerId={analyzerId}{(receivedOnly ? "&receivedOnly=true" : "")}")))
+                .AsArray().Select(x => x!["barcode"]!.GetValue<string>()).ToList();
+
+        Assert.Contains(barcode, await Pending(false));          // завдання приладу — вже після забору
+        Assert.DoesNotContain(barcode, await Pending(true));     // пробірку ще не доставлено в лабораторію
+
+        await LabFlow.Json(await admin.PostAsJsonAsync($"{Base}/samples/{barcode}/receive", new { }));
+        Assert.Contains(barcode, await Pending(true));
+    }
+
+    [Fact]
     public async Task Heartbeat_and_connector_card_warn_about_an_outdated_version_in_their_own_tenant()
     {
         var a = await ConnectorTestLab.CreateAsync(_f, "3.9.0");

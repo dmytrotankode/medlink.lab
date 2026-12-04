@@ -44,7 +44,7 @@ public static class Commands
                                                Звірка парку приладів замовника з каталогом профілів: є профіль / немає профілю /
                                                потрібен USB-віртуальний COM (--template друкує зразок CSV; --strict: код 2, якщо є проблеми)
           simulate-device --profile mindray-bs|sysmex-xn|coag-ca600|cobas-e411 (--listen PORT | --connect HOST:PORT)
-                          [--mode query|download] [--barcodes A,B | --barcodes-file FILE | --lis-feed DATA_DIR --analyzer-id ID]
+                          [--mode query|download] [--barcodes A,B | --barcodes-file FILE | --lis-feed DATA_DIR --analyzer-id ID [--received-only]]
                           [--run-sec 20] [--qc-min 30] [--status-min 10] [--qc-lots LOT1,LOT2] [--seed N]
                                                Емулятор приладу: справжній обмін ASTM E1381/E1394 або HL7/MLLP з коннектором
                                                (запит/прийом замовлень, результати, контроль якості, стан приладу)

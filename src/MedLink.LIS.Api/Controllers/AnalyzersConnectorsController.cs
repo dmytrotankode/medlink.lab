@@ -157,7 +157,8 @@ public sealed class ConnectorApiController : LisControllerBase
         => Ok(await _connectors.OrderByBarcodeAsync(HttpContext.CurrentConnector(), barcode, analyzerId) ?? throw NotFoundException.For("Замовлення для штрихкоду", barcode));
 
     [HttpGet("connector/orders/pending")]
-    public async Task<IActionResult> Pending([FromQuery] string? analyzerId) => Ok(await _connectors.PendingOrdersAsync(HttpContext.CurrentConnector(), analyzerId));
+    public async Task<IActionResult> Pending([FromQuery] string? analyzerId, [FromQuery] bool receivedOnly = false)
+        => Ok(await _connectors.PendingOrdersAsync(HttpContext.CurrentConnector(), analyzerId, receivedOnly));
 
     /// <summary>FR-TND-034: завдання передано приладу (початок аналітичного процесу).</summary>
     [HttpPost("connector/orders/dispatched")]
