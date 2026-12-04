@@ -126,4 +126,37 @@ public class KpiDailyRefreshApiTests
         // повний прохід по всіх організаціях під RLS проходить без помилок
         Assert.True(await worker.RunAsync(CancellationToken.None, isolateFailures: false) > 0);
     }
+
+    [Fact, Trait("TZ", "FR-PERF-028")]
+    public async Task Concurrent_rebuilds_of_the_same_day_write_single_counts()
+    {
+        await ReceivedOrder(_f, new[] { "GLU" });
+        await ReceivedOrder(_f, new[] { "CREAT" }, cito: true);
+        var zone = await InTenantAsync(async (_, db) => LabClock.Zone(await db.Tenants.AsNoTracking().Where(t => t.Id == _f.TenantId).Select(t => t.TimeZone).FirstOrDefaultAsync()));
+        var day = DateTime.UtcNow.ToLab(zone).Date;
+
+        // кілька перебудов тієї самої доби одночасно, кожна у власному з'єднанні й транзакції (як фоновий процес і підготовка стенду)
+        for (var round = 0; round < 3; round++)
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+            {
+                using var scope = _f.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
+                using var tenant = db.Tenant.RunAs(_f.TenantId);
+                using var division = db.Division.RunAs(null);
+                await scope.ServiceProvider.GetRequiredService<KpiDailyService>().RebuildAsync(day, day);
+            })));
+
+        var (orders, live, duplicates) = await InTenantAsync(async (_, db) =>
+        {
+            DateTime Utc(DateTime local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone);
+            var (start, end) = (Utc(day), Utc(day.AddDays(1)));
+            var agg = await db.KpiDaily.AsNoTracking().Where(k => k.Day == day && k.Metric == KpiMetrics.Orders).SumAsync(k => k.Cnt);
+            var liveOrders = await db.Orders.AsNoTracking().CountAsync(o => o.LabDepartment == null && o.Status != OrderStatuses.Cancelled && o.OrderDatetime >= start && o.OrderDatetime < end);
+            var dup = await db.KpiDaily.AsNoTracking().Where(k => k.Day == day).GroupBy(k => new { k.Metric, k.Dim, k.Dim2 }).Where(g => g.Count() > 1).CountAsync();
+            return (agg, liveOrders, dup);
+        });
+        Assert.True(live >= 2);
+        Assert.Equal(0, duplicates);
+        Assert.Equal(live, orders);
+    }
 }

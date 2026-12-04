@@ -1,6 +1,7 @@
 // Денні агрегати показників лабораторії (lab_kpi_daily, розширення T-461) і порівняння за роками:
 // будує агрегати з оперативних даних доби (SQL-групування за списками Id замовлень доби, без сутностей у пам'яті),
 // віддає динаміку: з попереднім періодом / з минулим роком / за 3 роки. Читання — лише суми по добових рядках.
+using System.Collections.Concurrent;
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
@@ -52,18 +53,57 @@ public sealed class KpiDailyService
         var written = 0;
         for (var day = from.Date; day <= to.Date; day = day.AddDays(1))
         {
-            var rows = await BuildDayAsync(day, zone, sections);
-            if (rows == null) continue;
             // у контексті з наявною транзакцією (сідер, перебудова в межах тенанта) власну не відкриваємо
-            var tx = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync() : null;
-            await _db.KpiDaily.Where(k => k.Day == day).ExecuteDeleteAsync();
-            _db.KpiDaily.AddRange(rows);
-            await _db.SaveChangesAsync();
-            if (tx != null) { await tx.CommitAsync(); await tx.DisposeAsync(); }
-            _db.ChangeTracker.Clear();
-            written += rows.Count;
+            var own = _db.Database.CurrentTransaction == null;
+            using var gate = own ? await DayGateAsync(day) : null;
+            var tx = own ? await _db.Database.BeginTransactionAsync() : null;
+            try
+            {
+                // одночасні перебудови тієї самої доби (фоновий процес, підготовка стенду, ручна перебудова) — по черзі:
+                // наступна чекає фіксації попередньої, видаляє вже її рядки і пише свої — без подвоєння (FR-PERF-028)
+                await LockDayAsync(day);
+                var rows = await BuildDayAsync(day, zone, sections);
+                if (rows != null)
+                {
+                    await _db.KpiDaily.Where(k => k.Day == day).ExecuteDeleteAsync();
+                    _db.KpiDaily.AddRange(rows);
+                    await _db.SaveChangesAsync();
+                    written += rows.Count;
+                }
+                if (tx != null) await tx.CommitAsync();
+            }
+            finally
+            {
+                if (tx != null) await tx.DisposeAsync();
+                _db.ChangeTracker.Clear();
+            }
         }
         return written;
+    }
+
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> DayGates = new();
+
+    private string DayKey(DateTime day) => $"lab_kpi_daily|{_db.CurrentTenantId}|{day:yyyy-MM-dd}";
+
+    /// <summary>PostgreSQL: транзакційне advisory-блокування доби організації; знімається з фіксацією або відкотом транзакції.</summary>
+    private async Task LockDayAsync(DateTime day)
+    {
+        if (_db.Database.IsNpgsql())
+            await _db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))", DayKey(day));
+    }
+
+    /// <summary>SQLite (розробка й тести): advisory-блокувань немає — черга в межах процесу для перебудов із власною транзакцією.</summary>
+    private async Task<IDisposable?> DayGateAsync(DateTime day)
+    {
+        if (_db.Database.IsNpgsql()) return null;
+        var gate = DayGates.GetOrAdd(DayKey(day), _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        return new GateRelease(gate);
+    }
+
+    private sealed class GateRelease(SemaphoreSlim gate) : IDisposable
+    {
+        public void Dispose() => gate.Release();
     }
 
     private static DateTime LocalToUtc(DateTime local, TimeZoneInfo zone)
