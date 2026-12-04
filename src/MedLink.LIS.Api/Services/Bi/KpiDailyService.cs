@@ -36,7 +36,8 @@ public sealed class KpiDailyService
 {
     public const string ModePrev = "prev", ModeYear = "year", ModeYears3 = "years3";
     public const string NoGroup = "Інші";
-    private static readonly ConcurrentDictionary<string, DateTime> Refreshed = new();
+    /// <summary>Глибина первинного заповнення порожньої таблиці (діб, включно з поточною).</summary>
+    public const int BackfillDays = 90;
     private readonly LisDbContext _db;
     public KpiDailyService(LisDbContext db) => _db = db;
 
@@ -45,23 +46,64 @@ public sealed class KpiDailyService
     /// <summary>Перебудовує агрегати діб [from; to] (локальні дати лабораторії) із замовлень; доби без замовлень не чіпає (там можуть бути агрегати демо-історії).</summary>
     public async Task<int> RebuildAsync(DateTime from, DateTime to)
     {
+        // агрегати спільні для всієї організації: рахуємо по всіх відділеннях, незалежно від обмеження користувача, що запустив перебудову
+        using var allDepartments = _db.Division.RunAs(null);
         var zone = LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync());
         var sections = await _db.Sections.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Name);
         var written = 0;
         for (var day = from.Date; day <= to.Date; day = day.AddDays(1))
         {
-            var rows = await BuildDayAsync(day, zone, sections);
-            if (rows == null) continue;
             // у контексті з наявною транзакцією (сідер, перебудова в межах тенанта) власну не відкриваємо
-            var tx = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync() : null;
-            await _db.KpiDaily.Where(k => k.Day == day).ExecuteDeleteAsync();
-            _db.KpiDaily.AddRange(rows);
-            await _db.SaveChangesAsync();
-            if (tx != null) { await tx.CommitAsync(); await tx.DisposeAsync(); }
-            _db.ChangeTracker.Clear();
-            written += rows.Count;
+            var own = _db.Database.CurrentTransaction == null;
+            using var gate = own ? await DayGateAsync(day) : null;
+            var tx = own ? await _db.Database.BeginTransactionAsync() : null;
+            try
+            {
+                // одночасні перебудови тієї самої доби (фоновий процес, підготовка стенду, ручна перебудова) — по черзі:
+                // наступна чекає фіксації попередньої, видаляє вже її рядки і пише свої — без подвоєння (FR-PERF-028)
+                await LockDayAsync(day);
+                var rows = await BuildDayAsync(day, zone, sections);
+                if (rows != null)
+                {
+                    await _db.KpiDaily.Where(k => k.Day == day).ExecuteDeleteAsync();
+                    _db.KpiDaily.AddRange(rows);
+                    await _db.SaveChangesAsync();
+                    written += rows.Count;
+                }
+                if (tx != null) await tx.CommitAsync();
+            }
+            finally
+            {
+                if (tx != null) await tx.DisposeAsync();
+                _db.ChangeTracker.Clear();
+            }
         }
         return written;
+    }
+
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> DayGates = new();
+
+    private string DayKey(DateTime day) => $"lab_kpi_daily|{_db.CurrentTenantId}|{day:yyyy-MM-dd}";
+
+    /// <summary>PostgreSQL: транзакційне advisory-блокування доби організації; знімається з фіксацією або відкотом транзакції.</summary>
+    private async Task LockDayAsync(DateTime day)
+    {
+        if (_db.Database.IsNpgsql())
+            await _db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))", DayKey(day));
+    }
+
+    /// <summary>SQLite (розробка й тести): advisory-блокувань немає — черга в межах процесу для перебудов із власною транзакцією.</summary>
+    private async Task<IDisposable?> DayGateAsync(DateTime day)
+    {
+        if (_db.Database.IsNpgsql()) return null;
+        var gate = DayGates.GetOrAdd(DayKey(day), _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        return new GateRelease(gate);
+    }
+
+    private sealed class GateRelease(SemaphoreSlim gate) : IDisposable
+    {
+        public void Dispose() => gate.Release();
     }
 
     private static DateTime LocalToUtc(DateTime local, TimeZoneInfo zone)
@@ -167,21 +209,19 @@ public sealed class KpiDailyService
             .Select(kv => new LabKpiDaily { Day = _day, Metric = kv.Key.Item1, Dim = kv.Key.Item2, Dim2 = kv.Key.Item3, Cnt = kv.Value.Cnt, SumValue = Math.Round(kv.Value.Sum, 2) }).ToList();
     }
 
-    /// <summary>Лінива актуалізація: порожні агрегати — перші 90 діб; далі раз на годину поточна й попередня доба (FR-RPT-011).</summary>
-    public async Task EnsureFreshAsync()
+    /// <summary>
+    /// Вікно фонової актуалізації (KpiDailyRefreshWorker, FR-PERF-028): порожня таблиця — останні 90 діб, якщо за них є замовлення;
+    /// інакше попередня й поточна доба лабораторії. null — актуалізувати нічого.
+    /// </summary>
+    public async Task<(DateTime From, DateTime To)?> RefreshWindowAsync(DateTime? nowUtc = null)
     {
-        var tenant = _db.CurrentTenantId;
-        var zone = LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == tenant).Select(t => t.TimeZone).FirstOrDefaultAsync());
-        var today = DateTime.UtcNow.ToLab(zone).Date;
-        if (!await _db.KpiDaily.AsNoTracking().AnyAsync())
-        {
-            Refreshed[tenant] = DateTime.UtcNow;
-            await RebuildAsync(today.AddDays(-89), today);
-            return;
-        }
-        if (Refreshed.TryGetValue(tenant, out var last) && DateTime.UtcNow - last < TimeSpan.FromHours(1)) return;
-        Refreshed[tenant] = DateTime.UtcNow;
-        await RebuildAsync(today.AddDays(-1), today);
+        var zone = LabClock.Zone(await _db.Tenants.AsNoTracking().Where(t => t.Id == _db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync());
+        var today = (nowUtc ?? DateTime.UtcNow).ToLab(zone).Date;
+        if (await _db.KpiDaily.AsNoTracking().AnyAsync()) return (today.AddDays(-1), today);
+        var from = today.AddDays(-(BackfillDays - 1));
+        var start = LocalToUtc(from, zone);
+        using var allDepartments = _db.Division.RunAs(null);
+        return await _db.Orders.AsNoTracking().AnyAsync(o => o.OrderDatetime >= start) ? (from, today) : null;
     }
 
     // ------------------------------------------------------------------ динаміка
@@ -192,9 +232,9 @@ public sealed class KpiDailyService
 
     private static Win Shift(Win w, int years, string label) => new(label, w.From.AddYears(-years), w.To.AddYears(-years));
 
+    /// <summary>Лише читання lab_kpi_daily: перебудову робить фоновий KpiDailyRefreshWorker, запит її не чекає (FR-PERF-028).</summary>
     public async Task<object> TrendsAsync(KpiTrendsQuery q)
     {
-        await EnsureFreshAsync();
         var mode = q.Mode is ModeYear or ModeYears3 ? q.Mode : ModePrev;
         var to = (q.To ?? DateTime.UtcNow).Date;
         var from = (q.From ?? to.AddDays(-89)).Date;
