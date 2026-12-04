@@ -1,13 +1,14 @@
 <template>
-  <q-banner v-if="offline || message" dense rounded class="api-error-banner q-mb-md" :class="offline ? 'api-error-banner--offline' : 'api-error-banner--error'">
+  <q-banner v-if="offline || message" dense rounded class="api-error-banner q-mb-md" :class="bannerClass" :data-testid="offlineMode ? 'offlineModeBanner' : null">
     <template v-slot:avatar>
-      <q-icon :name="offline ? 'cloud_off' : 'error_outline'" :color="offline ? 'warning' : 'negative'" size="26px" />
+      <q-icon :name="offline ? 'cloud_off' : 'error_outline'" :color="offlineMode ? 'primary' : offline ? 'warning' : 'negative'" size="26px" />
     </template>
     <div class="text-weight-bold">
-      {{ offline ? $t('Errors.ApiUnavailable.Title') : $t('Errors.ActionFailed.Title') }}
+      {{ offlineMode ? $t('Errors.OfflineMode.Title') : offline ? $t('Errors.ApiUnavailable.Title') : $t('Errors.ActionFailed.Title') }}
     </div>
     <div class="text-caption">
-      <template v-if="offline">
+      <template v-if="offlineMode">{{ $t('Errors.OfflineMode.Body') }}</template>
+      <template v-else-if="offline">
         {{ $t('Errors.Offline.Body') }}
       </template>
       <template v-else>{{ message }}</template>
@@ -27,10 +28,17 @@ export default {
   props: {
     message: { type: String, default: '' },
     retryable: { type: Boolean, default: true },
-    offlineOnly: { type: Boolean, default: false }
+    offlineOnly: { type: Boolean, default: false },
+    /**
+     * Сторінка працює з офлайн-чергою (простій ЛІС, кур'єр): без зв'язку дії записуються в чергу пристрою, тож замість
+     * помилки «API недоступне … дії не виконуються» показується стан офлайн-режиму.
+     */
+    offlineQueue: { type: Boolean, default: false }
   },
   computed: {
     offline () { return this.$store.state.laboratory.apiOffline; },
+    offlineMode () { return this.offline && this.offlineQueue; },
+    bannerClass () { return this.offlineMode ? 'api-error-banner--offline-mode' : this.offline ? 'api-error-banner--offline' : 'api-error-banner--error'; },
     apiBase () { return API_BASE; }
   }
 };
@@ -43,6 +51,9 @@ export default {
 .api-error-banner--offline
   border-color rgba(242, 192, 55, 0.8)
   background #fffbe6
+.api-error-banner--offline-mode
+  border-color rgba(25, 118, 210, 0.35)
+  background #f3f8fd
 .api-error-banner--error
   border-color rgba(208, 79, 69, 0.6)
   background #fdf2f2
