@@ -20,7 +20,9 @@ public class HoklApiFactory : LisApiFactory
         ["Lab:Hokl:Days"] = "4",
         ["Lab:Hokl:OrdersPerDay"] = "60",
         ["Lab:Hokl:KpiYears"] = "0",
-        ["Lab:StandConsole:Enabled"] = "true"
+        ["Lab:StandConsole:Enabled"] = "true",
+        // фонова копія з перевіркою відновлення під час «Підготовки стенду» (S2) у тестах не запускається — тест викликає її напряму
+        ["Lab:Hokl:BackupCheck"] = "false"
     };
 
     private readonly Dictionary<string, HttpClient> _clients = new();
