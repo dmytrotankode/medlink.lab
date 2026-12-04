@@ -7,7 +7,8 @@ using System.Text.Json;
 
 namespace MedLink.LIS.Api.Services.Notifications;
 
-public sealed record NotifyMessage(string Id, string Channel, string Recipient, string Subject, string Body, IReadOnlyList<MailAttachment>? Attachments = null);
+/// <summary>Повідомлення каналу. Html — оформлена HTML-частина листа (лише e-mail): лист іде як multipart/alternative, Body — текстова частина.</summary>
+public sealed record NotifyMessage(string Id, string Channel, string Recipient, string Subject, string Body, IReadOnlyList<MailAttachment>? Attachments = null, HtmlMailContent? Html = null);
 
 public sealed record NotifySendResult(bool Ok, bool Transient = false, string? Error = null, string? ProviderMessageId = null)
 {
@@ -70,6 +71,18 @@ public sealed class SmtpEmailProvider : INotifyChannelProvider
             };
             mail.To.Add(new MailAddress(m.Recipient));
             mail.Headers.Add("X-MedLink-Message-Id", m.Id);
+            if (m.Html != null)
+            {
+                // текстова частина — Body (перша в multipart/alternative), HTML — альтернативна з вбудованими зображеннями (multipart/related)
+                var view = AlternateView.CreateAlternateViewFromString(m.Html.Html, Encoding.UTF8, "text/html");
+                view.TransferEncoding = System.Net.Mime.TransferEncoding.QuotedPrintable;
+                foreach (var img in m.Html.Images)
+                {
+                    var ims = new MemoryStream(img.Content); streams.Add(ims);
+                    view.LinkedResources.Add(new LinkedResource(ims, img.ContentType) { ContentId = img.ContentId, TransferEncoding = System.Net.Mime.TransferEncoding.Base64 });
+                }
+                mail.AlternateViews.Add(view);
+            }
             foreach (var a in m.Attachments ?? Array.Empty<MailAttachment>())
             {
                 var ms = new MemoryStream(a.Content); streams.Add(ms);

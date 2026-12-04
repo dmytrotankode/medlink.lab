@@ -18,12 +18,31 @@ namespace MedLink.LIS.Tests.Api;
 public sealed class FakeSmtp : ISmtpTransport
 {
     public List<MailMessage> Sent { get; } = new();
+    /// <summary>HTML-частина й вбудовані зображення, зчитані в момент відправки (після неї лист звільняється разом із потоками).</summary>
+    public Dictionary<MailMessage, CapturedHtml> Html { get; } = new(ReferenceEqualityComparer.Instance);
+
     public Task SendAsync(NotifyEmailOptions options, MailMessage message, CancellationToken ct)
     {
         Sent.Add(message);
+        var view = message.AlternateViews.FirstOrDefault(v => v.ContentType.MediaType == "text/html");
+        if (view != null)
+        {
+            view.ContentStream.Position = 0;
+            var html = new StreamReader(view.ContentStream, System.Text.Encoding.UTF8).ReadToEnd();
+            var images = view.LinkedResources.Select(r =>
+            {
+                r.ContentStream.Position = 0;
+                using var ms = new MemoryStream(); r.ContentStream.CopyTo(ms);
+                return new CapturedImage(r.ContentId, r.ContentType.MediaType, ms.ToArray());
+            }).ToList();
+            Html[message] = new CapturedHtml(html, images);
+        }
         return Task.CompletedTask;
     }
 }
+
+public sealed record CapturedImage(string ContentId, string MediaType, byte[] Content);
+public sealed record CapturedHtml(string Html, List<CapturedImage> Images);
 
 public sealed record FakeCall(string Client, string Url, string Body, Dictionary<string, string> Headers);
 

@@ -1,5 +1,6 @@
 using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
+using MedLink.LIS.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLink.LIS.Api.Services.Notifications;
@@ -243,6 +244,7 @@ public sealed class NotificationDispatcher
         var link = path.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? path : (_config["Lab:PublicBaseUrl"] ?? "").TrimEnd('/') + path;
         string subject, body;
         IReadOnlyList<MailAttachment>? attachments = null;
+        HtmlMailContent? html = null;
         if (row.TemplateCode == null) { subject = "Повідомлення лабораторії"; body = row.Payload; }
         else
         {
@@ -250,8 +252,10 @@ public sealed class NotificationDispatcher
             subject = tpl.Subject ?? ""; body = NotifyTemplates.Fill(tpl.Body, link);
             if (tpl.AttachReport && row.Channel == NotifyChannels.Email && row.OrderId != null)
                 attachments = await ReportAttachmentAsync(services, db, row.OrderId, ct);
+            if (row.Channel == NotifyChannels.Email)
+                html = NotifyEmailHtml.Patient(EmailBrand.From(await db.LabSettingsAsync()), row.TemplateCode, tpl.Body, subject, body, link, attachments is { Count: > 0 });
         }
-        var result = await provider.SendAsync(new NotifyMessage(row.Id, row.Channel, recipient, subject, body, attachments), ct);
+        var result = await provider.SendAsync(new NotifyMessage(row.Id, row.Channel, recipient, subject, body, attachments, html), ct);
         row.Attempts++;
         if (result.Ok)
         {
@@ -301,7 +305,16 @@ public sealed class NotificationDispatcher
         var subject = tpl.Subject ?? "";
         // клініці-направнику посилання не надсилається (немає доступу до ЛІС) — лише текст
         var body = row.RecipientType == NotifyRecipients.Clinic ? text : NotifyTemplates.Fill(tpl.Body, link, text);
-        var result = await provider.SendAsync(new NotifyMessage(row.Id, row.Channel, recipient, subject, body), ct);
+        HtmlMailContent? html = null;
+        if (row.Channel == NotifyChannels.Email)
+        {
+            var brand = EmailBrand.From(await db.LabSettingsAsync());
+            var card = row.TemplateCode == NotifyTemplates.CriticalEscalation && row.RecipientType != NotifyRecipients.Clinic ? await EscalationCardAsync(db, row, ct) : null;
+            html = card != null
+                ? NotifyEmailHtml.Escalation(brand, subject, card.Value.Card, PublicUrl(CitoSlaEngine.ScreenLink(card.Value.OrderId)), link)
+                : NotifyEmailHtml.Staff(brand, row.TemplateCode, subject, text, row.RecipientType == NotifyRecipients.Clinic || string.IsNullOrWhiteSpace(row.Payload) ? null : link);
+        }
+        var result = await provider.SendAsync(new NotifyMessage(row.Id, row.Channel, recipient, subject, body, null, html), ct);
         row.Attempts++;
         if (result.Ok)
         {
@@ -309,6 +322,72 @@ public sealed class NotificationDispatcher
             return;
         }
         Fail(row, result.Transient, result.Error ?? "Помилка відправки", now);
+    }
+
+    private string PublicUrl(string path) => path.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? path : (_config["Lab:PublicBaseUrl"] ?? "").TrimEnd('/') + path;
+
+    /// <summary>
+    /// Картка листа ескалації: критичне сповіщення за ключем «crit:{resultId}:head|esc{N}:…». Анонімний пацієнт — кодом, інакше прізвище та ініціали;
+    /// значення конфіденційного показника (або будь-якого показника анонімного замовлення) — «конфіденційно», без інтервалу.
+    /// </summary>
+    private static async Task<(EscalationMailCard Card, string OrderId)?> EscalationCardAsync(LisDbContext db, LabPatientNotification row, CancellationToken ct)
+    {
+        var parts = (row.IdempotencyKey ?? "").Split(':');
+        if (parts.Length < 3 || parts[0] != "crit") return null;
+        var resultId = parts[1];
+        var alert = await db.CriticalAlerts.AsNoTracking().FirstOrDefaultAsync(a => a.ResultId == resultId, ct);
+        if (alert == null) return null;
+        var test = await db.OrderTests.AsNoTracking().Include(t => t.Test).Include(t => t.Profile).Include(t => t.Order).ThenInclude(o => o!.Patient)
+            .FirstOrDefaultAsync(t => t.Id == alert.OrderTestId, ct);
+        var result = await db.Results.AsNoTracking().FirstOrDefaultAsync(r => r.Id == resultId, ct);
+        if (test?.Order == null || result == null) return null;
+        var order = test.Order;
+
+        string patient;
+        if (order.IsAnonymous) patient = ConfidentialPolicy.AnonymousCaption(order);
+        else
+        {
+            var p = order.Patient;
+            static string Initial(string? s) => string.IsNullOrWhiteSpace(s) ? "" : char.ToUpperInvariant(s.Trim()[0]) + ".";
+            patient = p == null ? "" : !string.IsNullOrWhiteSpace(p.LastName)
+                ? $"{p.LastName!.Trim()} {Initial(p.Name)}{Initial(p.MiddleName)}".Trim()
+                : p.Caption ?? "";
+        }
+
+        string value; string? reference = null;
+        if (ConfidentialPolicy.IsConfidential(test, order)) value = ConfidentialPolicy.Masked;
+        else
+        {
+            var v = DtoMapper.FormatValue(result.NumericValue, result.StringValue, test.Test?.DecimalPlaces ?? 2);
+            if (result.NumericValue.HasValue) v = v.Replace('.', ',');
+            var unit = string.IsNullOrWhiteSpace(result.Unit) ? test.Test?.Unit : result.Unit;
+            var direction = result.Flag == MedLink.LIS.Core.Clinical.ResultFlags.CritHigh ? "критично високе" : result.Flag == MedLink.LIS.Core.Clinical.ResultFlags.CritLow ? "критично низьке" : null;
+            value = string.Join(" ", new[] { v, unit }.Where(x => !string.IsNullOrWhiteSpace(x))) + (direction != null ? $" ({direction})" : "");
+            reference = !string.IsNullOrWhiteSpace(result.ReferenceDisplay) ? result.ReferenceDisplay
+                : result.NormLow.HasValue || result.NormHigh.HasValue
+                    ? $"{result.NormLow?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') ?? "…"} – {result.NormHigh?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') ?? "…"}"
+                    : null;
+            if (reference != null && !string.IsNullOrWhiteSpace(unit) && !reference.Contains(unit!, StringComparison.Ordinal)) reference += " " + unit;
+        }
+
+        var zoneId = await db.Tenants.AsNoTracking().Where(t => t.Id == db.CurrentTenantId).Select(t => t.TimeZone).FirstOrDefaultAsync(ct);
+        var detected = alert.DetectedAt.ToLab(zoneId).ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        string step;
+        if (parts[2].StartsWith("esc", StringComparison.Ordinal) && int.TryParse(parts[2][3..], out var stepNo))
+        {
+            var steps = await db.CriticalEscalationSteps.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.StepNo).Select(s => new { s.StepNo, s.Title, s.AfterMinutes }).ToListAsync(ct);
+            var s = steps.FirstOrDefault(x => x.StepNo == stepNo);
+            step = s == null ? NotifyRecipients.Label(row.RecipientType)
+                : $"{s.Title}, ланка {steps.IndexOf(s) + 1} з {steps.Count}: без дзвінка лікарю понад {s.AfterMinutes} хв";
+        }
+        else
+        {
+            var minutes = (await db.LabSettingsAsync())?.CriticalEscalationMinutes ?? 30;
+            step = $"{NotifyRecipients.Label(NotifyRecipients.Head)}: без дзвінка лікарю понад {minutes} хв";
+        }
+        var indicator = string.IsNullOrWhiteSpace(test.TestName) ? test.Test?.Name ?? "" : test.TestName;
+        return (new EscalationMailCard(order.OrderNumber, patient, indicator, value, reference, detected, step), order.Id);
     }
 
     private void Fail(LabPatientNotification row, bool transient, string error, DateTime now)
