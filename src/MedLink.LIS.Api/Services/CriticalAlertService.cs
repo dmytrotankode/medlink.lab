@@ -21,6 +21,14 @@ public sealed record CriticalAlertRunResult(bool Enabled, int Detected, int Doct
 
 public sealed class CriticalAlertEngine
 {
+    /// <summary>Назва показника для тексту сповіщення (код показника співробітникам не показується).</summary>
+    private static async Task<string> TestTitleAsync(LisDbContext db, string? orderTestId, string? code, CancellationToken ct)
+    {
+        var name = string.IsNullOrEmpty(orderTestId) ? null
+            : await db.OrderTests.AsNoTracking().Where(t => t.Id == orderTestId).Select(t => t.TestName).FirstOrDefaultAsync(ct);
+        return RegistrationJournalEngine.TestTitle(name, code);
+    }
+
     public static readonly TimeSpan Lookback = TimeSpan.FromHours(24);
     public static string ScreenLink(string resultId) => $"/laboratory/validation?tab=panic&resultId={Uri.EscapeDataString(resultId)}";
 
@@ -126,7 +134,7 @@ public sealed class CriticalAlertEngine
             var labStaff = await LabOnDutyAsync(db, r.OrderTestId, now, ct);
             if (labStaff.Count == 0) labStaff = (await HeadsAsync(db, settings, ct)).Select(h => h.Id).ToList();
             pushes.Add(new StaffAlertMessage(StaffAlertKinds.Critical, alert.Id, r.OrderId, r.OrderNumber, r.Id, r.TestCode,
-                $"Критичне значення: {r.TestCode}, замовлення №{r.OrderNumber}. Зв'яжіться з лікарем відділення.",
+                $"Критичне значення: {await TestTitleAsync(db, r.OrderTestId, r.TestCode, ct)}, замовлення №{r.OrderNumber}. Зв'яжіться з лікарем відділення.",
                 new[] { r.DoctorId, onDuty }.Concat(labStaff).Where(x => !string.IsNullOrEmpty(x)).Cast<string>().Distinct().ToList()));
             // FR-REF-004: клініка-направник (платник CLINIC) отримує сповіщення про критичне значення в чергу SMS/e-mail за контактами з картки платника
             await QueueClinicAsync(db, r.PayerId, r.OrderId, r.PatientId, r.OrderNumber, r.Id, settings.PanicPhone, now, alert, ct);
@@ -194,7 +202,7 @@ public sealed class CriticalAlertEngine
                     if (channels.Count > 0) to.Add(h.Id);
                 }
                 pushes.Add(new StaffAlertMessage(StaffAlertKinds.Escalation, a.Id, a.OrderId, order?.OrderNumber, a.ResultId, a.TestCode,
-                    $"Ескалація: критичне значення {a.TestCode}, замовлення №{order?.OrderNumber}, дзвінок лікарю не зафіксовано понад {minutes} хв.", heads.Select(h => h.Id).ToList()));
+                    $"Ескалація: критичне значення {await TestTitleAsync(db, a.OrderTestId, a.TestCode, ct)}, замовлення №{order?.OrderNumber}, дзвінок лікарю не зафіксовано понад {minutes} хв.", heads.Select(h => h.Id).ToList()));
                 a.Status = CriticalAlertStatuses.Escalated; a.EscalatedAt = now; a.ModifiedOn = now;
                 a.EscalatedToIds = to.Count == 0 ? null : string.Join(",", to);
                 if (to.Count == 0) a.Note = "Немає завідувача КДЛ із контактами — ескалацію зафіксовано лише в журналі";
@@ -228,7 +236,7 @@ public sealed class CriticalAlertEngine
             if (channels.Count > 0) to.Add(h.Id);
         }
         pushes.Add(new StaffAlertMessage(StaffAlertKinds.Escalation, a.Id, a.OrderId, order?.OrderNumber, a.ResultId, a.TestCode,
-            $"Ескалація ({step.Title}): критичне значення {a.TestCode}, замовлення №{order?.OrderNumber}, дзвінок лікарю не зафіксовано понад {step.AfterMinutes} хв.", people.Select(p => p.Id).ToList()));
+            $"Ескалація ({step.Title}): критичне значення {await TestTitleAsync(db, a.OrderTestId, a.TestCode, ct)}, замовлення №{order?.OrderNumber}, дзвінок лікарю не зафіксовано понад {step.AfterMinutes} хв.", people.Select(p => p.Id).ToList()));
         a.EscalationLevel++;
         a.Status = CriticalAlertStatuses.Escalated; a.EscalatedAt = now; a.ModifiedOn = now;
         if (!isLast) a.EscalateAt = a.DetectedAt.AddMinutes(steps[a.EscalationLevel].AfterMinutes);

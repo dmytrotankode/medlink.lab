@@ -143,7 +143,8 @@ public class DutyCallsApiTests
             Assert.Equal(StaffAlertKinds.Critical, critical.Message.Kind);
             Assert.Equal(orderId, critical.Message.OrderId);
             Assert.Contains(S(onDuty["id"]), critical.Message.Recipients);
-            Assert.Contains("CRP", critical.Message.Text);
+            Assert.StartsWith("Критичне значення: ", critical.Message.Text);
+            Assert.DoesNotContain(": CRP,", critical.Message.Text); // назва показника, не код
 
             fake.Sent.Clear();
             _f.Clock.Advance(TimeSpan.FromMinutes(31));
