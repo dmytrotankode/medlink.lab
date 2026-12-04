@@ -86,6 +86,7 @@ public sealed class OrderService
     {
         var order = await LoadAsync(id);
         var dto = DtoMapper.ToDto(order, _policy);
+        await SampleExecutors.FillAsync(_db, dto.Samples);
         // FR-GAP-004: перегляд значень конфіденційних тестів і ПІБ анонімного пацієнта — у журнал доступу
         await ConfidentialPolicy.LogReadAsync(_db, _audit, _policy, order.Tests, "order", order);
         return dto;

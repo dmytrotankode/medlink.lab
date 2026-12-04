@@ -76,7 +76,7 @@ public static class DtoMapper
         Id = s.Id, OrderId = s.OrderId, Barcode = s.Barcode, ExternalBarcode = s.ExternalBarcode, TubeTypeId = s.TubeTypeId, TubeTypeName = s.TubeType?.Name, TubeColor = s.TubeType?.ColorCode,
         BiomaterialTypeId = s.BiomaterialTypeId, BiomaterialName = s.BiomaterialType?.Name, GroupNumb = s.GroupNumb, Status = s.Status,
         ParentSampleId = s.ParentSampleId, DerivationType = s.DerivationType, DerivationIndex = s.DerivationIndex, ContainerType = s.ContainerType, LabSectionId = s.LabSectionId, CurrentStage = s.CurrentStage,
-        CollectedAt = s.CollectedAt, CollectedById = s.CollectedById, ReceivedAt = s.ReceivedAt, VolumeMl = s.VolumeMl,
+        CollectedAt = s.CollectedAt, CollectedById = s.CollectedById, ReceivedAt = s.ReceivedAt, ReceivedById = s.ReceivedById, VolumeMl = s.VolumeMl,
         IsHemolyzed = s.IsHemolyzed, IsLipemic = s.IsLipemic, IsIcteric = s.IsIcteric, IsClotted = s.IsClotted, IsInsufficientVolume = s.IsInsufficientVolume,
         IsColdChainViolated = s.IsColdChainViolated, ReceiptTemperatureC = s.ReceiptTemperatureC, ColdChainNote = s.ColdChainNote, SampleWarnings = SampleColdChain.Warnings(s),
         RejectReason = s.RejectReason, PatientIdMethod = s.PatientIdMethod, CollectionPointId = s.CollectionPointId, IsReserveBarcode = s.IsReserveBarcode, TestCodes = tests.Where(t => t.SampleId == s.Id).Select(t => t.TestCode).ToList(),

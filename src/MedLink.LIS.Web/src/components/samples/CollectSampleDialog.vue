@@ -52,7 +52,10 @@
                 <q-item-section><q-item-label>{{ $tr('Перемішано') }}</q-item-label><q-item-label caption>{{ inversions ? $tr('{0} інверсій', [inversions]) : $tr('інверсії за інструкцією') }}</q-item-label></q-item-section>
               </q-item>
             </q-list>
-            <q-input v-model="volumeMl" type="number" step="0.1" outlined dense :label="$tr('Об’єм, мл (необов’язково)')" class="q-mt-sm" />
+            <div class="row q-col-gutter-sm q-mt-xs">
+              <div class="col-6"><q-input v-model="volumeMl" type="number" step="0.1" outlined dense :label="$tr('Об’єм, мл')" data-testid="collectVolume" /></div>
+              <div class="col-6"><q-input v-model="collectTime" type="time" outlined dense :label="$tr('Час забору')" :error="timeInFuture" :error-message="$tr('Час забору не може бути пізніше поточного')" hide-bottom-space data-testid="collectTime" /></div>
+            </div>
             <q-input data-guide-id="collect-roll-barcode-input" v-if="rollMode" v-model="externalBarcode" outlined dense clearable class="q-mt-sm" :label="rollRequired ? $tr('Рулонний штрихкод пробірки (обов’язково)') : $tr('Рулонний штрихкод пробірки')" :hint="$tr('Відскануйте готову наклейку з рулону')" data-testid="collectRollBarcode" />
           </div>
         </div>
@@ -69,7 +72,7 @@
 
 <script>
 import { tr as _tr } from '@/i18n';
-import { parseDecimal } from '../../utils/format';
+import { parseDecimal, formatTime } from '../../utils/format';
 
 export default {
   name: 'CollectSampleDialog',
@@ -84,6 +87,7 @@ export default {
       idMethod: null, idBirthDate: '', idDocType: '', idDocNumber: '',
       idMethods: [{ label: _tr('Не вказано'), value: null }, { label: _tr('ПІБ + дата народження'), value: 'NAME_DOB' }, { label: _tr('ПІБ + документ'), value: 'NAME_DOCUMENT' }],
       volumeMl: null,
+      collectTime: '',
       externalBarcode: '',
       saving: false,
       error: ''
@@ -112,9 +116,19 @@ export default {
     rollRequired () { return this.rollMode && !!(this.$store.state.context.labSettings || {}).preprintedBarcodes && !(this.sample && this.sample.externalBarcode); },
     allChecked () { return Object.values(this.checklist).every(Boolean); },
     idRequired () { return !!(this.$store.state.context.labSettings || {}).requireTwoPatientIdentifiers; },
-    canConfirm () { return this.allChecked && (!this.rollRequired || !!(this.externalBarcode || '').trim()); },
+    /** Момент забору: сьогоднішня дата і час з поля (медсестра може підтвердити забір трохи пізніше, ніж узяла кров). */
+    collectedAt () {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(this.collectTime || '');
+      if (!m) return null;
+      const d = new Date(); d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      if (d.getTime() - Date.now() > 12 * 3600000) d.setDate(d.getDate() - 1); // забір до півночі, підтверджений після
+      return d;
+    },
+    timeInFuture () { return !!this.collectedAt && this.collectedAt.getTime() - Date.now() > 60000; },
+    canConfirm () { return this.allChecked && !this.timeInFuture && (!this.rollRequired || !!(this.externalBarcode || '').trim()); },
     confirmHint () {
       if (!this.allChecked) return _tr('Позначте всі пункти чек-листа');
+      if (this.timeInFuture) return '';
       return _tr('Відскануйте рулонний штрихкод');
     }
   },
@@ -124,6 +138,7 @@ export default {
         this.checklist = { idVerified: false, fasting: false, orderOfDraw: false, mixing: false };
         this.idMethod = this.idRequired ? 'NAME_DOB' : null; this.idBirthDate = ''; this.idDocType = ''; this.idDocNumber = '';
         this.volumeMl = null;
+        this.collectTime = formatTime(new Date());
         this.externalBarcode = '';
         this.error = '';
         this.$store.dispatch('dictionaries/loadMany', ['tube-types', 'biomaterials']);
@@ -142,7 +157,7 @@ export default {
       this.saving = true;
       this.error = '';
       try {
-        const res = await this.$api.collectSample(this.sample.barcode, { checklist: { ...this.checklist, ...this.identification() }, volumeMl: parseDecimal(this.volumeMl), externalBarcode: this.rollMode ? ((this.externalBarcode || '').trim() || undefined) : undefined });
+        const res = await this.$api.collectSample(this.sample.barcode, { checklist: { ...this.checklist, ...this.identification() }, volumeMl: parseDecimal(this.volumeMl), collectedAt: this.collectedAt ? this.collectedAt.toISOString() : undefined, externalBarcode: this.rollMode ? ((this.externalBarcode || '').trim() || undefined) : undefined });
         this.$q.notify({ type: 'positive', message: _tr('Пробу {0} забрано', [this.sample.barcode]) });
         this.$emit('collected', res || this.sample);
         this.$emit('input', false);

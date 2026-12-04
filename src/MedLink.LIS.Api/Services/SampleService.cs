@@ -70,7 +70,16 @@ public sealed class SampleService
 
     public SampleDto ToDto(LabOrderSample s) => DtoMapper.ToDto(s, s.Order?.Tests ?? new List<LabOrderTest>(), _policy);
 
-    public async Task<PagedResult<SampleDto>> ListAsync(string? status, string? barcode, string? orderId, PagingQuery paging)
+    /// <summary>Проба з ПІБ виконавців забору і прийому (картка проби на пункті забору і в прийомі).</summary>
+    public async Task<SampleDto> ToDtoWithNamesAsync(LabOrderSample s)
+    {
+        var dto = ToDto(s);
+        await SampleExecutors.FillAsync(_db, new[] { dto });
+        return dto;
+    }
+
+    /// <param name="receivedFrom">Прийняті в лабораторії від цього моменту (будь-який подальший статус), найсвіжіші першими — список «Прийнято» на сторінці прийому.</param>
+    public async Task<PagedResult<SampleDto>> ListAsync(string? status, string? barcode, string? orderId, PagingQuery paging, DateTime? receivedFrom = null)
     {
         var q = Query().AsNoTracking().Where(s => s.RecordState != RecordStates.Deleted);
         if (!string.IsNullOrWhiteSpace(status))
@@ -80,10 +89,17 @@ public sealed class SampleService
         }
         if (!string.IsNullOrWhiteSpace(barcode)) q = q.Where(s => s.Barcode.Contains(barcode));
         if (!string.IsNullOrWhiteSpace(orderId)) q = q.Where(s => s.OrderId == orderId);
-        q = q.OrderByDescending(s => s.Order!.IsUrgentCito).ThenByDescending(s => s.CreatedOn);
+        if (receivedFrom.HasValue)
+        {
+            var from = DateTime.SpecifyKind(receivedFrom.Value.ToUniversalTime(), DateTimeKind.Utc);
+            q = q.Where(s => s.ReceivedAt != null && s.ReceivedAt >= from).OrderByDescending(s => s.ReceivedAt);
+        }
+        else q = q.OrderByDescending(s => s.Order!.IsUrgentCito).ThenByDescending(s => s.CreatedOn);
         var total = await q.CountAsync();
         var items = await q.Skip((paging.SafePage - 1) * paging.SafePageSize).Take(paging.SafePageSize).ToListAsync();
-        return new PagedResult<SampleDto> { Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize, Items = items.Select(ToDto).ToList() };
+        var dtos = items.Select(ToDto).ToList();
+        await SampleExecutors.FillAsync(_db, dtos);
+        return new PagedResult<SampleDto> { Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize, Items = dtos };
     }
 
     public async Task<SampleDto> CollectAsync(string barcode, CollectSampleRequest req)
@@ -124,7 +140,7 @@ public sealed class SampleService
         _state.RecomputeFromSamples(sample.Order!);
         _audit.Log("COLLECT", "lab_order_sample", sample.Id, new { status = before }, new { sample.Status, sample.CollectedAt, req.Checklist });
         await _db.SaveChangesAsync();
-        return ToDto(sample);
+        return await ToDtoWithNamesAsync(sample);
     }
 
     public async Task<SampleDto> UncollectAsync(string barcode)
@@ -155,7 +171,7 @@ public sealed class SampleService
         await _journal.RegisterSampleAsync(sample, sample.Order!);
         _audit.Log("RECEIVE", "lab_order_sample", sample.Id, new { status = before }, new { sample.Status, sample.ReceivedAt, req });
         await _db.SaveChangesAsync();
-        return ToDto(sample);
+        return await ToDtoWithNamesAsync(sample);
     }
 
     /// <summary>Технічний прийом (результат з аналізатора прийшов раніше за сканування прийому).</summary>
@@ -339,5 +355,22 @@ public sealed class SampleService
     {
         var labels = await LabelsForOrderAsync(orderId);
         return _labelPdf.GenerateLabelsPdf(labels, size);
+    }
+}
+
+/// <summary>ПІБ виконавців забору і прийому для проб (один запит до довідника співробітників).</summary>
+public static class SampleExecutors
+{
+    public static async Task FillAsync(LisDbContext db, IEnumerable<SampleDto> samples)
+    {
+        var list = samples.ToList();
+        var ids = list.SelectMany(s => new[] { s.CollectedById, s.ReceivedById }).Where(id => !string.IsNullOrEmpty(id)).Select(id => id!).Distinct().ToList();
+        if (ids.Count == 0) return;
+        var names = await db.Employees.AsNoTracking().Where(e => ids.Contains(e.Id)).Select(e => new { e.Id, e.Caption }).ToDictionaryAsync(e => e.Id, e => e.Caption ?? "");
+        foreach (var s in list)
+        {
+            if (s.CollectedById != null && names.TryGetValue(s.CollectedById, out var c) && c.Length > 0) s.CollectedByName = c;
+            if (s.ReceivedById != null && names.TryGetValue(s.ReceivedById, out var r) && r.Length > 0) s.ReceivedByName = r;
+        }
     }
 }

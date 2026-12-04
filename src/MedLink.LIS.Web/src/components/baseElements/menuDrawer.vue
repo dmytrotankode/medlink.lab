@@ -101,6 +101,7 @@ export default {
             { name: 'mass-casualty', label: _tr('Масове надходження'), icon: 'fas fa-ambulance', to: { name: 'lab-mass-casualty' } },
             { name: 'matrix', label: _tr('Матриця призначень'), icon: 'fas fa-th', to: { name: 'lab-order-matrix' } },
             { name: 'phlebotomy', label: _tr('Пункт забору'), icon: 'fas fa-syringe', to: { name: 'lab-phlebotomy' } },
+            { name: 'reception', label: _tr('Прийом проб'), icon: 'fas fa-inbox', to: { name: 'lab-reception' } },
             { name: 'queue', label: _tr('Електронна черга'), icon: 'fas fa-people-arrows', to: { name: 'lab-queue' } },
             { name: 'journal', label: _tr('Журнал відділення'), icon: 'fas fa-book', to: { name: 'lab-section-journal' } },
             { name: 'registration-journals', label: _tr('Реєстраційні журнали'), icon: 'fas fa-book-open', to: { name: 'lab-registration-journals' } },
