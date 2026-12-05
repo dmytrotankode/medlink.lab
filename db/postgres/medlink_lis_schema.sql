@@ -3120,7 +3120,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_notify_template_tenant_id_code_kind ON 
 -- [ЛІС] lab_numerator (LabNumerator)
 CREATE TABLE IF NOT EXISTS lab_numerator (
     tenant_id uuid NOT NULL,
-    code uuid NOT NULL,
+    code varchar(64) NOT NULL,
     mask varchar(64) NOT NULL,
     modified_on timestamp without time zone,
     name varchar(128) NOT NULL,
@@ -5899,7 +5899,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_section_journal_entry_tenant_id_order_i
 -- [ЛІС] lab_seed_marker (LabSeedMarker)
 CREATE TABLE IF NOT EXISTS lab_seed_marker (
     tenant_id uuid NOT NULL,
-    code uuid NOT NULL,
+    code varchar(64) NOT NULL,
     applied_on timestamp without time zone NOT NULL,
     note varchar(256),
     CONSTRAINT pk_lab_seed_marker PRIMARY KEY (tenant_id, code)
@@ -6205,7 +6205,7 @@ CREATE INDEX IF NOT EXISTS ix_lab_stand_run_tenant_id_started_at ON lab_stand_ru
 
 -- [ЛІС] lab_stand_state (LabStandState)
 CREATE TABLE IF NOT EXISTS lab_stand_state (
-    code uuid NOT NULL,
+    code varchar(64) NOT NULL,
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
     freeze_until timestamp without time zone,
