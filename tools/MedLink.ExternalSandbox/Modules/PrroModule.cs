@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -213,5 +213,5 @@ public static class PrroModule
 
     private static IResult Unauthorized() => Error(HttpStatusCode.Unauthorized, "Not authenticated");
 
-    private static IResult Error(HttpStatusCode code, string message) => Results.Json(new { message, detail = message }, statusCode: (int)code);
+    public static IResult Error(HttpStatusCode code, string message) => Results.Json(new { message, detail = message }, statusCode: (int)code);
 }

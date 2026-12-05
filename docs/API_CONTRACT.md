@@ -1992,12 +1992,63 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 | `/pay/api/v1` | Еквайр: `POST payments` (`amount` у копійках, `terminalId`, `webHookUrl`; `X-Token`), `GET payments/{id}`, `POST payments/{id}/cancel` (скасування або повернення), `GET terminals`; callback із підписом. Сума з копійками `.13` — відмова банку (код 59) |
 | `/prro/api/v1` | Checkbox: `cashier/signinPinCode`, `cashier/shift`, `shifts`, `shifts/{id}`, `shifts/close` (Z-звіт), `receipts/sell` (ідемпотентно за `id`), `receipts/{id}`, `reports` |
 | `/ehealth` | Проксі MedLink до ЄСОЗ preprod: заголовки `ClientId`/`UserId`, конверт `{data, meta}`, помилки `HasException/EhealthResponse`, job `/Jobs/{id}`; е-направлення, пакет DiagnosticReport (CAdES), зразки, персони |
-| `/mis` | `POST events` (перевірка `X-MedLink-Signature`), `POST referrals/send?template=N` (направлення в ЛІС `POST api/v1/lab/mis/referrals`; необов'язкове тіло `{patientId, referralNumber, context, source, department, ward, bed, doctorName, priority, clinicalNotes, items[{interventionCode, indicators[]}]}` замінює поля шаблону; `Authorization` запиту передається в ЛІС замість `Sandbox:Mis:LisAccessToken`). Відповідь — запис відправки `{misReferralId, number, status (код ЛІС), orderId, orderNumber, patientId, error, failure}`: 200 — прийнято; 409 — не прийнято (`failure`: `CONFIG` — не налаштовано/немає пацієнта, `LIS_REJECTED` — ЛІС відхилила доступ 401/403 або дані, причина в `error`); 502 — ЛІС не відповідає (`LIS_UNAVAILABLE`) |
-| `/insurance/v1` | `policies/check`, `guarantees` (+`/{id}/decision` для оператора), `registries`, `registries/{id}/act`; заголовок `Client-Token` |
+| `/mis` | МІС лікарні — розд. 20.6 |
+| `/insurance/v1` | `policies/check`, `guarantees` (+`/{id}/decision` `{decision: APPROVED|PARTIAL|REJECTED}` для оператора), `registries`, `registries/{id}/act`; заголовок `Client-Token` |
 | `/accounting/api/v1` | `POST packages` (XML/CSV, `X-Api-Key`), `GET packages/{id}` (`RECEIVED → POSTED`, проведення 361/703, 301/333/311–361) |
-| `/sandbox` | Службова сторінка: журнал обміну, кнопки «Надіслати направлення», «Прогнати чергу ЄСОЗ», рішення за гарантійним запитом, скидання |
+| `/pbx/api/v1` | АТС: `POST calls` `{from, to, reference}`, `GET calls/{id}` (`ringing → answered|busy|no_answer|failed`); `X-Api-Key` |
+| `/sandbox` | Пульт оператора — розд. 20.5 |
 
-Шлюз черги ЄСОЗ (`Sandbox:Gateway:ConnectionString`) обробляє `ehe_outbox` за розд. 19: захоплення, `WAITING_JOB` з `job_id`, `DONE`/`FAILED` (`VALIDATION`, `CONFLICT`, `AUTH`, `CONFIG`, `JOB_FAILED`) і `DEAD` після вичерпання спроб. Розгортання: `tools/deploy/external-sandbox/` (systemd-одиниця, `install-external-sandbox.sh`, приклади env).
+Шлюз черги ЄСОЗ (`Sandbox:Gateway:ConnectionString`) обробляє `ehe_outbox` за розд. 19: захоплення, `WAITING_JOB` з `job_id`, `DONE`/`FAILED` (`VALIDATION`, `CONFLICT`, `AUTH`, `CONFIG`, `JOB_FAILED`) і `DEAD` після вичерпання спроб. Розгортання: `tools/deploy/external-sandbox/` (systemd-одиниця, `install-external-sandbox.sh`, приклади env, `external-sandbox.nginx.conf`).
+
+### 20.5. Платформа стендів: сценарії, журнал, пульт (WP-3, 05.12.2026)
+
+Кожна система — модуль (`ISandboxModule`: код = перший сегмент шляху, операції, магічні значення, маршрути API, дії оператора, фоновий прохід). Модулі: `pay`, `prro`, `ehealth`, `mis`, `insurance`, `accounting`, `pbx`.
+
+**Сценарії відповіді.** Для кожного вхідного запиту до API модуля визначаються модуль і операція (напр. `pay/payments.create`, `ehealth/jobs.poll`, `mis/events`), потім рішення: заголовок запиту `X-Sandbox-Scenario` → разові правила → режим модуля.
+
+| Результат | Поведінка |
+|---|---|
+| `ok` | Щасливий шлях |
+| `slow` | Відповідь із затримкою `delayMs` (не більше `Sandbox:MaxDelaySeconds`) |
+| `reject` | Бізнес-відмова: у форматі протоколу системи (банк — `payment_rejected`, МІС — 422 без підтвердження) або загальна 422 |
+| `partial` | Часткова відповідь (страхова — погоджено частину послуг; callback банку — дублікат; МІС — 202 без номера підтвердження) |
+| `error` | Помилка сервісу (`http`, типово 500) у форматі протоколу системи |
+| `down` | 503 «сервіс недоступний» |
+| `timeout` | Запит утримується `Sandbox:TimeoutHoldSeconds` (типово 120 с), потім 504 — клієнт ЛІС відпадає за власним тайм-аутом |
+
+Режими модуля: `auto` (щасливий шлях), `manual` (асинхронні рішення чекають на оператора), `down`, `slow` (`delayMs`), `timeout`, `flaky` (`flakyPercent` відповідей — 503). Разове правило `{op ("*" — будь-яка), outcome, count (0 або порожньо — постійне), delayMs, http, message}` застосовується до наступних `count` запитів операції. Асинхронні операції (термінал і callback банку, job ЄСОЗ, рішення страхової, обробка реєстру, проведення в бухгалтерії, дзвінок АТС) отримують сценарій під час створення об'єкта: `reject` → відмова (банк — код 59, ЄСОЗ — job `failed` 422 зі скасуванням побічних ефектів, страхова — `REJECTED`/`EXPERT_REJECTED`, бухгалтерія — `REJECTED` з причиною), `error` → збій обробки, `manual`/`timeout` → об'єкт чекає дії оператора в пульті. Стан сценаріїв зберігається разом зі станом стендів.
+
+**Журнал обміну.** Кожен вхідний (IN) і вихідний (OUT — callback, події, направлення, вхід сервісного акаунта) обмін: час, напрям, модуль, операція, метод, шлях, організація (`X-MedLink-Tenant-Id`), кореляція (`X-MedLink-Exchange-Id` → `X-Request-Id` → `X-Correlation-Id` → `X-MedLink-Event-Id` → `Idempotency-Key`; вихідним запитам пісочниця додає `X-Request-Id`), код, тривалість, тіла (секрети, `signed_data`, паролі й токени маскуються; тіло до `Sandbox:JournalBodyLimit` символів), сценарій, джерело. Зберігається в окремій базі PostgreSQL `Sandbox:Database:ConnectionString` (типово `medlink_sandbox`; база й таблиці `sbx_exchange`, `sbx_state` створюються під час запуску; термін — `RetentionDays`, типово 30 діб). Без бази — кільцевий буфер у пам'яті (`JournalSize`) і стан у файлі `StateFile`; недоступна база не зупиняє стенди (`/health`: `databaseError`).
+
+**Пульт** `/sandbox/` (за nginx — `/lab-v2/sandbox/`, `Sandbox:PathBase=/lab-v2`; усі посилання будуються від префікса, API модулів лишаються доступними і без префікса). Вхід — ключ `Sandbox:OperatorKey` (сторінка входу → cookie `sbx_operator`; для автоматики — заголовок `X-Sandbox-Operator-Key`); без ключа пульт відкритий. Сторінки: огляд систем зі станом режимів, сторінка системи (стан, дії «зовнішньої сторони», режим, разові правила, підказки асинхронних операцій і магічних значень, журнал системи), журнал обміну з фільтрами (система, напрям, текст, кореляція, лише помилки) і перегляд обміну з тілами.
+
+| Метод і шлях (від `/sandbox`) | Опис |
+|---|---|
+| `GET api/journal?module=&direction=&q=&corr=&errors=&take=&before=` | Журнал (новіші першими) |
+| `GET api/journal/{id}` | Один обмін з тілами |
+| `GET api/scenarios` | Режими, правила й операції всіх модулів |
+| `POST api/{module}/mode` `{mode, delayMs, flakyPercent}` | Режим модуля |
+| `POST api/{module}/next` `{op, outcome, count, delayMs, http, message}` | Разове/постійне правило |
+| `POST api/{module}/reset`, `DELETE api/rules/{id}` | Скидання сценаріїв модуля, видалення правила |
+| `POST actions/reset`, `POST actions/journal-clear` | Скидання стану стендів, очищення журналу |
+
+### 20.6. МІС лікарні (`/mis`, WP-4, 05.12.2026)
+
+МІС працює з ЛІС як окрема система через вхідний API ЛІС (розд. 21) — без токена користувача.
+
+**Доступ до ЛІС** (`Sandbox:Mis:LisAuth`, для кількох організацій — `Sandbox:Mis:Organizations[{Code, Name, TenantId, LisBaseUrl, PatientId, LisAuth}]`): `Mode=StandLogin` — службовий співробітник `EmployeeId` входить через `POST api/stand/login` (ЛІС: `Stand:LoginEnabled=true`) і відкриває сесію `POST api/account/try-authenticate/`; токен (12 год) оновлюється за `RefreshBeforeMinutes` до закінчення і повторно після 401 від ЛІС. `Mode=ClientCredentials` — `TokenUrl`, `ClientId`, `ClientSecret`, `Scope` сервера ідентифікації. `Mode=Token` (`Token` або застарілий `LisAccessToken`) — статичний токен. Роль службового співробітника — `LAB_DOCTOR` (права `MisReferralCreate`, `MisReferralCancel`, `MisServiceCatalogRead`). Заголовок `Authorization` запиту від пульту показу ЛІС має перевагу (і нікуди не записується).
+
+| Метод і шлях | Опис |
+|---|---|
+| `POST /mis/events` | Приймач подій ЛІС (MisDelivery): перевірка `X-MedLink-Signature = sha256=HMAC(secret, "{X-MedLink-Timestamp}.{body}")`, вікно `TimestampToleranceSeconds`. 200 `{received, duplicate, ackId}` (повтор того самого `X-MedLink-Event-Id` — той самий `ackId`); 401 — підпис. Подія зв'язується з направленням МІС (`misReferralId`, `orderId`, виконання розкладу): остання подія, час результатів. Збої приймача — сценарії операції `events` (503/500 → ЛІС повторює з паузою; 422 → доставка `FAILED`; 202 без підтвердження; 504 після утримання) |
+| `GET /mis/events?take=` | Отримані події з тілами |
+| `POST /mis/referrals/send?template=N` | Направлення в ЛІС `POST api/v1/lab/mis/referrals`. Тіло (необов'язкове): `{org, patientId, referralNumber, context, source, department, ward, bed, doctorName, priority, clinicalNotes, items[{interventionCode, indicators[]}], serviceCodes[], serviceCount, schedule{firstAt, intervalHours, count}}`. `items` або `template` — як задано; `serviceCodes` — послуги каталогу організації з типовими показниками (FIXED — усі; інакше обов'язкові й типові, не менше `minSelected`, разом зі складовими `dependsOn`); без послуг — випадкові послуги каталогу (`ServicesPerReferral`), контур стаціонар/поліклініка (`InpatientPercent`), відділення й лікар з переліків, CITO (`CitoPercent`). Відповідь — запис відправки `{misReferralId, number, kind, org, status (код ЛІС), orderId, orderNumber, scheduleId, patientId, services[], error, failure}`: 200 — прийнято; 409 — не прийнято (`CONFIG`, `LIS_REJECTED` — причина в `error`); 502 — ЛІС не відповідає (`LIS_UNAVAILABLE`) |
+| `POST /mis/referrals/{misReferralId}/cancel` `{reason}` | Лікар скасував: направлення — `POST api/v1/lab/mis/referrals/{id}/cancel`, рядок листа призначень — `POST api/v1/lab/mis/schedules/{id}/cancel {reason, cancelOrders: true}`. 200 — скасовано; 409 — ЛІС відмовила (дослідження в роботі, `cancelError`); 502 — ЛІС недоступна |
+| `POST /mis/prescriptions/send` `{org, department, date, hour, days, patients, patientIds[], serviceCodes[]}` | Лист призначень стаціонару: для кожного пацієнта — призначення з розкладом (`context=INPATIENT`, перше виконання `date` о `hour` за Києвом, кожні 24 год, `days` разів; типово завтра, `Prescriptions:Hour=6`, `Days=3`, `Patients=3`). Відповідь `{id, number, department, firstAt, days, misReferralIds[], accepted, failed}` |
+| `POST /mis/referrals/produce?count=&org=` | Потік випадкових направлень з каталогу (для «денного режисера»); `AutoSendMinutes` — те саме у фоні, у години `AutoSendHours` (`07-19`), організації по черзі |
+| `GET /mis/sent`, `GET /mis/sheets`, `GET /mis/catalog?org=&refresh=` | Надіслані направлення, листи призначень, каталог організації (кешується `CatalogCacheMinutes`, перевіряється `If-None-Match`) |
+
+Пульт `/sandbox/mis`: доступ до ЛІС за організаціями («Перевірити доступ» — вхід і завантаження каталогу), форма «Лікар призначив» (організація, контур, відділення, лікар, пацієнт, CITO, послуги каталогу) — «Надіслати направлення» і «Випадкові направлення», форма «Лист призначень», таблиця надісланих з відповіддю й подіями ЛІС і кнопкою «Скасувати», листи призначень, отримані події з тілом і відповіддю МІС.
 
 ## 21. HL7 FHIR R4 і екран «Інтеграції» (потік FX-fhir, 01.12.2026; міграція `0045_fhir_integrations`)
 

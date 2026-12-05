@@ -1,11 +1,12 @@
-// Емулятор зовнішніх сервісів ЛІС MedLink (один процес, модулі за префіксами):
-//   /pay        еквайринг і POS-термінал;          /prro       ПРРО за протоколом Checkbox;
+// Стенди зовнішніх систем ЛІС MedLink (один процес, модулі за префіксами):
+//   /pay        банк-еквайр і POS-термінал;          /prro       ПРРО за протоколом Checkbox;
 //   /ehealth    ЄСОЗ preprod у контракті проксі MedLink (+ шлюз черги ehe_outbox);
-//   /mis        приймач подій ЛІС і відправник направлень у ЛІС; /mis/hooks/{name} — приймач демо-вебхуків екрана «Інтеграції»;
+//   /mis        МІС лікарні: приймач подій ЛІС, направлення/скасування/лист призначень у ЛІС; /mis/hooks/{name} — демо-вебхуки;
 //   /insurance  страхова (поліс, гарантійний лист, реєстр і акт);  /accounting  бухгалтерія (пакет XML/CSV, проведення);
 //   /pbx        АТС (початок дзвінка черговому лікарю);
-//   /sandbox    службова сторінка з журналом обміну.
-// ЛІС працює з ним справжніми HTTP-клієнтами: перехід на реальний сервіс — лише зміна адреси й ключів у конфігурації ЛІС.
+//   /sandbox    пульт оператора: сценарії відповідей кожної системи, журнал обміну, дії «зовнішньої сторони».
+// ЛІС працює зі стендами справжніми HTTP-клієнтами: перехід на реальний сервіс — лише зміна адреси й ключів у конфігурації ЛІС.
+// За nginx під /lab-v2/sandbox/ задайте Sandbox:PathBase=/lab-v2 — посилання пульту будуються від нього.
 using MedLink.ExternalSandbox.Modules;
 
 namespace MedLink.ExternalSandbox;
@@ -17,30 +18,42 @@ public sealed class SandboxProgram
     public static WebApplication Build(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
-        builder.Services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection("Sandbox").Get<SandboxOptions>() ?? new SandboxOptions());
-        builder.Services.AddSingleton<SandboxJournal>();
-        builder.Services.AddSingleton<SandboxStore>();
-        builder.Services.AddSingleton<EhealthRegistry>();
-        builder.Services.AddSingleton<EheOutboxGateway>();
-        builder.Services.AddSingleton<MisReferralSender>();
-        builder.Services.AddTransient<JournalOutboundHandler>();
-        builder.Services.AddHttpClient(Outbound.ClientName, c => c.Timeout = TimeSpan.FromSeconds(15)).AddHttpMessageHandler<JournalOutboundHandler>();
-        builder.Services.AddHostedService<SandboxWorker>();
+        var s = builder.Services;
+        s.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection("Sandbox").Get<SandboxOptions>() ?? new SandboxOptions());
+        s.AddSingleton(sp =>
+        {
+            var db = new SandboxDatabase(sp.GetRequiredService<SandboxOptions>(), sp.GetRequiredService<ILogger<SandboxDatabase>>());
+            db.Initialize();
+            return db;
+        });
+        s.AddSingleton(sp => new SandboxStore(sp.GetRequiredService<SandboxOptions>(), sp.GetService<IHostEnvironment>(), sp.GetRequiredService<ILogger<SandboxStore>>(), sp.GetRequiredService<SandboxDatabase>()));
+        s.AddSingleton(sp => new SandboxJournal(sp.GetRequiredService<SandboxOptions>(), sp.GetRequiredService<SandboxDatabase>(), sp.GetRequiredService<ILogger<SandboxJournal>>()));
+        s.AddSingleton(sp => new ScenarioEngine(sp.GetRequiredService<SandboxStore>()));
+        s.AddSingleton(sp => new EhealthRegistry(sp.GetRequiredService<SandboxStore>(), sp.GetRequiredService<SandboxOptions>(), sp.GetRequiredService<ScenarioEngine>()));
+        s.AddSingleton(sp => new EheOutboxGateway(sp.GetRequiredService<SandboxOptions>(), sp.GetRequiredService<EhealthRegistry>(), sp.GetRequiredService<SandboxStore>(),
+            sp.GetRequiredService<SandboxJournal>(), sp.GetRequiredService<ILogger<EheOutboxGateway>>(), sp.GetRequiredService<ScenarioEngine>()));
+        s.AddSingleton(sp => new MisLisClient(sp.GetRequiredService<SandboxOptions>(), sp.GetRequiredService<IHttpClientFactory>()));
+        s.AddSingleton(sp => new MisReferralSender(sp.GetRequiredService<SandboxOptions>(), sp.GetRequiredService<SandboxStore>(), sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<MisLisClient>()));
+
+        ISandboxModule[] modules = { new PaySystem(), new PrroSystem(), new EhealthSystem(), new MisSystem(), new InsuranceSystem(), new AccountingSystem(), new PbxSystem() };
+        s.AddSingleton(new ModuleRegistry(modules));
+        s.AddTransient<JournalOutboundHandler>();
+        s.AddHttpClient(Outbound.ClientName, c => c.Timeout = TimeSpan.FromSeconds(15)).AddHttpMessageHandler<JournalOutboundHandler>();
+        s.AddHostedService<SandboxWorker>();
 
         var app = builder.Build();
         var options = app.Services.GetRequiredService<SandboxOptions>();
-        app.UseMiddleware<JournalMiddleware>();
-        PayModule.Map(app);
-        PrroModule.Map(app);
-        EhealthModule.Map(app);
-        MisModule.Map(app);
-        InsuranceModule.Map(app);
-        AccountingModule.Map(app);
-        PbxModule.Map(app);
-        HooksModule.Map(app);
-        SandboxPage.Map(app);
-        app.Logger.LogInformation("Емулятор зовнішніх сервісів: шлюз ehe_outbox {Gateway}, відправник направлень у ЛІС {Mis}",
-            string.IsNullOrWhiteSpace(options.Gateway.ConnectionString) ? "вимкнено" : "увімкнено", string.IsNullOrWhiteSpace(options.Mis.LisBaseUrl) ? "вимкнено" : options.Mis.LisBaseUrl);
+        var registry = app.Services.GetRequiredService<ModuleRegistry>();
+        var db = app.Services.GetRequiredService<SandboxDatabase>();
+        if (!string.IsNullOrWhiteSpace(options.PathBase)) app.UsePathBase("/" + options.PathBase.Trim('/'));
+        app.Use((ctx, next) => SandboxConsole.OperatorGuard(ctx, () => next(ctx)));
+        app.UseMiddleware<ExchangeMiddleware>();
+        foreach (var m in registry.All) m.Map(app);
+        SandboxConsole.Map(app, registry);
+        app.Logger.LogInformation("Стенди зовнішніх систем: база {Db}, шлюз ehe_outbox {Gateway}, МІС → ЛІС {Mis}, префікс {PathBase}",
+            db.Enabled ? db.DatabaseName : db.Configured ? "недоступна: " + db.LastError : "не налаштовано (пам'ять/файл)",
+            string.IsNullOrWhiteSpace(options.Gateway.ConnectionString) ? "вимкнено" : "увімкнено",
+            string.IsNullOrWhiteSpace(options.Mis.LisBaseUrl) && options.Mis.Organizations.Count == 0 ? "вимкнено" : "увімкнено", options.PathBase ?? "—");
         return app;
     }
 }

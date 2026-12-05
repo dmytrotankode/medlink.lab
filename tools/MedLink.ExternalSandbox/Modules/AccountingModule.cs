@@ -15,7 +15,7 @@ public static class AccountingModule
     {
         var g = app.MapGroup("/accounting/api/v1");
 
-        g.MapPost("/packages", async (HttpRequest r, SandboxOptions o, SandboxStore store) =>
+        g.MapPost("/packages", async (HttpRequest r, SandboxOptions o, SandboxStore store, ScenarioEngine engine) =>
         {
             if (Denied(r, o) is { } d) return d;
             using var reader = new StreamReader(r.Body, Encoding.UTF8);
@@ -29,7 +29,12 @@ public static class AccountingModule
                 var now = DateTime.UtcNow;
                 pkg.Id = Guid.NewGuid().ToString(); pkg.CreatedAt = now;
                 if (pkg.Errors.Count > 0) pkg.Status = "REJECTED";
-                else pkg.PostAt = now.AddSeconds(Math.Max(0, o.Accounting.PostSeconds));
+                else
+                {
+                    var sd = engine.Resolve("accounting", "post");
+                    pkg.Scenario = PendingScenario.Of(sd);
+                    pkg.PostAt = pkg.Scenario?.Hold == true ? null : now.AddSeconds(Math.Max(0, o.Accounting.PostSeconds)).AddMilliseconds(sd.DelayMs);
+                }
                 store.State.Packages[pkg.Id] = pkg;
                 store.Touch();
                 return Results.Json(Dto(pkg), statusCode: pkg.Status == "REJECTED" ? 422 : 202);
@@ -49,10 +54,27 @@ public static class AccountingModule
         lock (store.Gate)
             foreach (var p in store.State.Packages.Values.Where(x => x.Status == "RECEIVED" && x.PostAt <= now))
             {
-                store.State.Counter++;
-                p.Status = "POSTED"; p.PostedAt = now; p.JournalNumber = $"ЖО-{now:yyMM}-{store.State.Counter:000000}";
+                switch (p.Scenario?.Outcome)
+                {
+                    case ScenarioOutcomes.Reject: Refuse(p, p.Scenario.Message ?? "Контрагента не знайдено в довіднику бухгалтерії"); break;
+                    case ScenarioOutcomes.Partial: Refuse(p, p.Scenario.Message ?? "Повернуто на доопрацювання: суми оплат не збігаються з реалізацією"); break;
+                    case ScenarioOutcomes.Error or ScenarioOutcomes.Down: Refuse(p, p.Scenario.Message ?? "Помилка проведення в обліковій системі"); break;
+                    default: Post(store.State, p); break;
+                }
                 store.Touch();
             }
+    }
+
+    public static void Post(SandboxState s, AccountingPackage p)
+    {
+        var now = DateTime.UtcNow;
+        s.Counter++;
+        p.Status = "POSTED"; p.PostedAt = now; p.PostAt = null; p.JournalNumber = $"ЖО-{now:yyMM}-{s.Counter:000000}";
+    }
+
+    public static void Refuse(AccountingPackage p, string reason)
+    {
+        p.Status = "REJECTED"; p.PostAt = null; p.Errors.Add(reason);
     }
 
     public static object Dto(AccountingPackage p) => new

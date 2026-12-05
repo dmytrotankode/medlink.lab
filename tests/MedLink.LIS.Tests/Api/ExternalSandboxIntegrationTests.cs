@@ -90,7 +90,14 @@ public sealed class ExternalSandboxLisFactory : LisApiFactory
         ["Lab:Cash:Fiscal:CashierPinCode"] = SandboxFactory.PinCode,
         ["Lab:Cash:Fiscal:PollDelayMs"] = "100",
         ["Lab:StandConsole:Enabled"] = "true",
-        ["Lab:StandConsole:SandboxUrl"] = "http://sandbox.test"
+        ["Lab:StandConsole:SandboxUrl"] = "http://sandbox.test",
+        // події ЛІС → МІС ідуть у приймач МІС стенду (воркер у Testing вимкнено — тести запускають прохід доставки самі)
+        ["MisDelivery:Mode"] = "Webhook",
+        ["MisDelivery:Url"] = "http://sandbox.test/mis/events",
+        ["MisDelivery:Secret"] = SandboxFactory.MisSecret,
+        ["MisDelivery:AllowHttp"] = "true",
+        ["MisDelivery:AllowInternal"] = "true",
+        ["MisDelivery:BackoffBaseSeconds"] = "1"
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -586,5 +593,113 @@ public class ExternalSandboxIntegrationTests : IClassFixture<ExternalSandboxFixt
         var last = _x.Sandbox.Services.GetRequiredService<SandboxStore>().State.MisSent.Last();
         Assert.Equal(MisSendFailures.LisRejected, last.Failure);
         Assert.Equal(409, MisModule.StatusFor(last));
+    }
+
+    [Fact]
+    public async Task Ehealth_job_rejected_by_the_operator_scenario_fails_the_gateway_row_and_the_report_is_not_registered()
+    {
+        var engine = _x.Sandbox.Services.GetRequiredService<ScenarioEngine>();
+        engine.AddRule("ehealth", "job", ScenarioOutcomes.Reject, 1, message: "Підпис пакета не відповідає реєстру лікарів");
+        var c = Ehealth(_x.Sandbox.Server.CreateHandler());
+        var sr = Assert.Single(await c.SearchServiceRequestsAsync("4H7M-2P9K-X1E3-8T5A"));
+        var reportId = Guid.NewGuid().ToString();
+        var submit = await OutboxAsync("SUBMIT_DR", new JsonObject { ["patientId"] = sr.PatientId, ["legalEntityId"] = "le-0001", ["userId"] = DemoDataSeeder.Pathologist, ["reportId"] = reportId, ["serviceRequestId"] = sr.Id, ["signedData"] = SignedPackage(reportId, sr.Id) });
+        var row = await Eventually(() => OutboxRowAsync(submit), r => r.Status is "DONE" or "FAILED" or "DEAD", "SUBMIT_DR не оброблено");
+        Assert.Equal(("FAILED", "JOB_FAILED"), (row.Status, row.ErrorCode));
+        Assert.Contains("Підпис пакета не відповідає реєстру лікарів", row.Error);
+        Assert.False(_x.Sandbox.Services.GetRequiredService<SandboxStore>().State.EhReports.ContainsKey(reportId));
+        Assert.Empty(engine.Rules("ehealth"));
+    }
+
+    private async Task<LabMisEventLog?> MisEventAsync(string orderId, string ev) =>
+        await Lis.InTenantAsync(db => db.MisEvents.AsNoTracking().Where(e => e.OrderId == orderId && e.Event == ev).OrderByDescending(e => e.At).FirstOrDefaultAsync());
+
+    [Fact]
+    public async Task Mis_doctor_orders_from_the_catalog_the_lis_events_survive_a_receiver_outage_and_the_doctor_cancels()
+    {
+        var sender = _x.Sandbox.Services.GetRequiredService<MisReferralSender>();
+        var engine = _x.Sandbox.Services.GetRequiredService<ScenarioEngine>();
+        var catalog = await Json(await _x.Sandbox.CreateClient().GetAsync("/mis/catalog?refresh=true"));
+        var codes = catalog["services"]!.AsArray().Select(s => S(s!["code"])).ToList();
+        Assert.NotEmpty(codes);
+        var code = codes.Contains("A34011") ? "A34011" : codes[0];
+
+        // CITO: замовлення розподіляється одразу, ЛІС ставить у чергу подію RECEIVED незалежно від налаштування підтвердження розподілу
+        var rec = await sender.SendAsync(null, CancellationToken.None, new MisSendRequest { ServiceCodes = new() { code }, Priority = "CITO", Initiator = "operator" });
+        Assert.True(rec.Error == null, rec.Error);
+        Assert.NotNull(rec.OrderId);
+        var referral = await Json(await Lis.As(DemoDataSeeder.Admin).GetAsync($"{Base}/mis/referrals/{Uri.EscapeDataString(rec.Number)}"));
+        Assert.Equal(rec.OrderId, S(referral["orderId"]));
+
+        // потік «денного режисера»: випадкові послуги каталогу з типовими показниками ЛІС приймає
+        var flow = await sender.ProduceAsync(4, "auto", CancellationToken.None);
+        Assert.True(flow.All(f => f.Error == null), string.Join("; ", flow.Where(f => f.Error != null).Select(f => $"{string.Join(",", f.Services)}: {f.Error}")));
+
+        // приймач МІС недоступний: ЛІС лишає подію в черзі на повтор; після відновлення — доставлено з підтвердженням МІС
+        var delivery = Lis.Services.GetRequiredService<MisDeliveryEngine>();
+        engine.SetMode("mis", ScenarioModes.Down);
+        try { await delivery.RunDueAsync(null, CancellationToken.None, Lis.TenantId); }
+        finally { engine.Reset("mis"); }
+        var queued = await MisEventAsync(rec.OrderId!, "RECEIVED");
+        Assert.NotNull(queued);
+        Assert.Equal((MisDeliveryStatuses.Queued, (int?)503), (queued!.Status, queued.HttpStatus));
+        await delivery.RunDueAsync(DateTime.UtcNow.AddSeconds(5), CancellationToken.None, Lis.TenantId);
+        Assert.Equal(MisDeliveryStatuses.Delivered, (await MisEventAsync(rec.OrderId!, "RECEIVED"))!.Status);
+        var store = _x.Sandbox.Services.GetRequiredService<SandboxStore>();
+        Assert.Contains(store.State.MisEvents, e => e.OrderId == rec.OrderId && e.AckId != null && e.HttpStatus == 200);
+        var attempts = await _x.Sandbox.Services.GetRequiredService<SandboxJournal>().QueryAsync(new JournalQuery { Module = "mis", Text = queued.Id, Take = 10 });
+        Assert.Contains(attempts, a => a.Status == 503 && a.Operation == "events" && a.Scenario!.Contains("недоступний")); // спроба під час збою видна в журналі
+        Assert.Contains(attempts, a => a.Status == 200);
+        Assert.Equal("RECEIVED", rec.LastEvent);
+
+        // лікар скасував призначення в МІС
+        var cancelled = await sender.CancelAsync(rec.MisReferralId, "Лікар відмінив призначення", CancellationToken.None);
+        Assert.True(cancelled!.CancelledAt != null, cancelled.CancelError);
+        Assert.Equal(OrderStatuses.Cancelled, await Lis.InTenantAsync(db => db.Orders.AsNoTracking().Where(o => o.Id == rec.OrderId).Select(o => o.Status).SingleAsync()));
+        Assert.NotNull(await MisEventAsync(rec.OrderId!, "CANCELLED"));
+    }
+
+    [Fact]
+    public async Task Mis_prescription_sheet_creates_a_schedule_per_inpatient_and_a_row_can_be_cancelled()
+    {
+        var sender = _x.Sandbox.Services.GetRequiredService<MisReferralSender>();
+        var catalog = await Json(await _x.Sandbox.CreateClient().GetAsync("/mis/catalog"));
+        var codes = catalog["services"]!.AsArray().Select(s => S(s!["code"])).ToList();
+        var code = codes.Contains("A34011") ? "A34011" : codes[0];
+
+        var sheet = await sender.SendSheetAsync(new MisSheetRequest { Patients = 2, Days = 2, Hour = 7, Department = "Кардіологічне відділення", ServiceCodes = new() { code } }, CancellationToken.None);
+        var rows = _x.Sandbox.Services.GetRequiredService<SandboxStore>().State.MisSent.Where(m => m.SheetId == sheet.Id).ToList();
+        Assert.True(sheet.Accepted == 2, string.Join("; ", rows.Select(r => r.Error)));
+        Assert.All(rows, r => Assert.Equal(("SHEET", "INPATIENT"), (r.Kind, r.Context)));
+        Assert.Equal(2, rows.Select(r => r.PatientId).Distinct().Count());
+
+        var schedule = await Json(await Lis.As(DemoDataSeeder.Admin).GetAsync($"{Base}/mis/schedules/{rows[0].MisReferralId}"));
+        Assert.Equal(2, schedule["count"]!.GetValue<int>());
+        Assert.Equal(24, schedule["intervalHours"]!.GetValue<int>());
+        var firstAt = DateTime.Parse(S(schedule["firstAt"]), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal);
+        Assert.Equal(7, SandboxClock.ToKyiv(firstAt).Hour);
+        Assert.Equal(rows[0].ScheduleId, S(schedule["scheduleId"]));
+
+        var cancelled = await sender.CancelAsync(rows[0].MisReferralId, null, CancellationToken.None);
+        Assert.True(cancelled!.CancelledAt != null, cancelled.CancelError);
+        Assert.Equal(MisScheduleStatuses.Cancelled, S((await Json(await Lis.As(DemoDataSeeder.Admin).GetAsync($"{Base}/mis/schedules/{rows[0].MisReferralId}")))["status"]));
+    }
+
+    [Fact]
+    public async Task Mis_receiver_rejection_scenario_makes_the_lis_mark_the_delivery_failed_without_retries()
+    {
+        var sender = _x.Sandbox.Services.GetRequiredService<MisReferralSender>();
+        var engine = _x.Sandbox.Services.GetRequiredService<ScenarioEngine>();
+        var catalog = await Json(await _x.Sandbox.CreateClient().GetAsync("/mis/catalog"));
+        var code = S(catalog["services"]!.AsArray()[0]!["code"]);
+        var rec = await sender.SendAsync(null, CancellationToken.None, new MisSendRequest { ServiceCodes = new() { code }, Priority = "CITO" });
+        Assert.True(rec.Error == null, rec.Error);
+        var delivery = Lis.Services.GetRequiredService<MisDeliveryEngine>();
+        engine.AddRule("mis", "events", ScenarioOutcomes.Reject, null, http: 422, message: "Пацієнта не знайдено в МІС");
+        try { await delivery.RunDueAsync(null, CancellationToken.None, Lis.TenantId); }
+        finally { engine.Reset("mis"); }
+        var ev = await MisEventAsync(rec.OrderId!, "RECEIVED");
+        Assert.Equal((MisDeliveryStatuses.Failed, (int?)422), (ev!.Status, ev.HttpStatus));
+        Assert.Contains(_x.Sandbox.Services.GetRequiredService<SandboxStore>().State.MisEvents, e => e.OrderId == rec.OrderId && e.HttpStatus == 422 && e.AckId == null);
     }
 }
