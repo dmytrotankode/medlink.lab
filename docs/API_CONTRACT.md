@@ -125,7 +125,7 @@
 ### 2.5. Замовлення `/orders`
 | Метод | Шлях | Опис |
 |---|---|---|
-| GET | `/orders?status=&from=&to=&cito=&departmentId=&search=&page=` | черга (пагінація) |
+| GET | `/orders?status=&from=&to=&cito=&departmentId=&profileId=&analyzerId=&search=&page=` | черга (пагінація); `profileId` — послуга (профіль) у замовленні, `analyzerId` — аналізатор показників (призначений або з результату). Рядок: `departmentId`, `departmentName`, `servicesText` (назви послуг через кому), `analyzersText` (аналізатори після розподілу), `regNumber` (номери з журналів підрозділів), `tests[{testCode, testName, serviceName, analyzerName}]` |
 | GET | `/orders/{id}` | повна картка (samples, tests, results) |
 | POST | `/orders` | `{patientId | newPatient:{...}, doctorId?, departmentId?, isUrgentCito, isAnonymous?, ehealthReferralId?, clinicalNotes?, profileIds[], testIds[], consents?:[{recipientKind, recipientName?, granted, method?, documentRef?}]}` (`consents` необов'язкове: `null`/відсутнє — без згод) (`isAnonymous` — анонімне/кодоване замовлення, розд. 12) → створює замовлення, автопідбір пробірок за біоматеріалом (одна пробірка на тип біоматеріалу/пробірки, `group_numb`), генерує штрихкоди, `LabOrderTest` для кожного тесту |
 | POST | `/orders/batch` | масове створення `[{...}]` |
@@ -168,9 +168,9 @@
 ### 2.7. Робочий лист і результати
 | Метод | Шлях | Опис |
 |---|---|---|
-| GET | `/worklist?status=&analyzerId=&flag=&cito=&search=&orderId=&testCode=&labSectionId=&page=` | рядки: `{orderTestId, resultId?, orderNumber, barcode, patientName, patientAgeGender, testCode, testName, value, unit, normLow, normHigh, referenceDisplay, flag, deltaPercent, deltaAlert, status, analyzerName, isCito, isAutoVerified, isLockedOut, enteredAt, verifiedAt}`. Фільтри: `orderId` — лише тести одного замовлення (показує й ще не прийняті в лабораторії, див. розд. 9, «Візуальний прохід №4»); `testCode` — лише показник із цим кодом; `labSectionId` — лише тести підрозділу лабораторії (саме `labSectionId`, не `sectionId`). Робочий стіл передає `orderId`/`testCode` з адреси `/laboratory/workstation?orderId=&orderNumber=&testCode=` (ТЗ FR-WS-017, ред. 20.11.2026; `orderNumber` — лише підпис чипа, на сервер не передається) |
+| GET | `/worklist?status=&analyzerId=&flag=&cito=&search=&orderId=&testCode=&labSectionId=&page=` | рядки: `{orderTestId, resultId?, orderNumber, barcode, patientName, patientAgeGender, testCode, testName, value, unit, normLow, normHigh, referenceDisplay, flag, deltaPercent, deltaAlert, status, analyzerName, isCito, isAutoVerified, isLockedOut, enteredAt, verifiedAt}`. Фільтри: `orderId` — лише тести одного замовлення (показує й ще не прийняті в лабораторії, див. розд. 9, «Візуальний прохід №4»); `testCode` — лише показник із цим кодом; `labSectionId` — лише тести підрозділу лабораторії (саме `labSectionId`, не `sectionId`); `profileId` — лише показники, замовлені в складі цієї послуги (у рядку `profileId`, `profileName`); `status` і `flag` приймають кілька значень через кому, а `flag=ANY_DEVIATION` — будь-яке відхилення (LOW, HIGH, CRIT_LOW, CRIT_HIGH, ABNORMAL); у рядку `previousValue`/`previousAt` — останній верифікований результат цього показника в пацієнта (раніше за поточний) і дата його верифікації. Робочий стіл передає `orderId`/`testCode` з адреси `/laboratory/workstation?orderId=&orderNumber=&testCode=` (ТЗ FR-WS-017, ред. 20.11.2026; `orderNumber` — лише підпис чипа, на сервер не передається) |
 | GET | `/worklist/summary` | лічильники: pending, needsReview, panic, cito, autoVerifiedToday; `panic` — критичні результати без зареєстрованого дзвінка за останні 72 год (`WorklistService.PanicWindowHours`; відхилені тести не враховуються), той самий набір, що повертає `/panic/pending` (єдине джерело для плитки, вкладки «Паніка без дзвінка» й бейджа меню) |
-| PUT | `/results/{orderTestId}` | `{numericValue? , stringValue?, comment?}` — ручне введення: резолв норми за каскадом, прапорець, delta-check, reflex, автоверифікація → повертає рядок worklist |
+| PUT | `/results/{orderTestId}` | `{numericValue? , stringValue?, reportText?, comment?}` (`reportText` — протокол цитології/патогістології: рядок або JSON-об'єкт `{macroDescription, microDescription, conclusion, icd10Code, recommendation}`, об'єкт зберігається рядком JSON) — ручне введення: резолв норми за каскадом, прапорець, delta-check, reflex, автоверифікація → повертає рядок worklist |
 | POST | `/results/{orderTestId}/verify` | `{comment?, override?:bool}` (LAB_DOCTOR) → `VERIFIED`; при CRIT_* коментар обов'язковий. Атомарно: паралельна друга верифікація/відхилення того ж тесту → 409 `ALREADY_VERIFIED` |
 | POST | `/results/verify-batch` | `{orderTestIds[]}` → `{verified, skipped:[{id, reason}]}` |
 | POST | `/results/{orderTestId}/reject` | `{reason}` (обов'язкова, 400) → `REJECTED`, історія `REJECTED`, аудит `REJECT`; атомарно щодо verify (409). Якщо причина з довідника стосується проби (категорії COLLECTION, SAMPLE_QUALITY, IDENTIFICATION, TRANSPORT) — у відповіді `suggestSampleReject: <штрихкод>` і `warnings[]` з підказкою `POST /samples/{barcode}/reject` (FR-VAL-006); пробірка автоматично не бракується |
@@ -190,7 +190,7 @@
 | POST | `/qc/results` | `{qcMaterialId, testCode, measuredValue, runAt?}` → оцінка Вестгарда, lockout |
 | GET | `/qc/lockouts?active=true` | |
 | POST | `/qc/lockouts/{id}/resolve` | `{cause, action, comment}` → протокол розблокування |
-| GET | `/qc/report?analyzerId=&from=&to=` | зведений звіт ВКЯ |
+| GET | `/qc/report?analyzerId=&from=&to=` | зведений звіт ВКЯ: `{from, to, totalRuns, totalWarnings, totalRejections, series[{analyzerName, materialName, level, lotNumber, testCode, targetMean, targetSd, n, mean, sd, cvPct, biasPct, warnings, rejections, rules}], lockouts[{analyzerName, testCode, reason, startedAt, resolvedAt, cause, action, durationMin}]}`; сторінка показує підсумок і дві таблиці |
 
 ### 2.9. Аналізатори та коннектори (адміністрування)
 | Метод | Шлях | Опис |
@@ -933,7 +933,7 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 
 | Метод і шлях | Призначення |
 |---|---|
-| `GET /counting-templates?appliesTo=&includeInactive=` | Шаблони підрахунку (власні + вбудовані `LEUKO_FORMULA`, `LEUKEMIA_FORMULA`, `MYELOGRAM`, `RETIC_1000`) |
+| `GET /counting-templates?appliesTo=&includeInactive=` | Шаблони підрахунку (власні + вбудовані `LEUKO_FORMULA`, `LEUKEMIA_FORMULA`, `MYELOGRAM`, `RETIC_1000`); відсотки до показників записуються з точністю кроку підрахунку (100 клітин — цілі, 200 і 500 — десяті, 400 — соті, 1000 — десяті: 15 з 1000 = 1,5 %) |
 | `POST/PUT/DELETE /counting-templates[/{id}]` | Керування власними шаблонами (клітини: `code,name,key,percentTestCode,absoluteTestCode,excludedFromTotal`; ціль 10–2000) |
 | `POST /counting-templates/{code}/replay` `{keys,target,layout}` | Повтор натискань: `cells[].count/percent`, `events` (`TICK,FIFTY,DONE,LOCKED,UNDO,UNKNOWN_KEY,FINISH`), `locked`, `total` |
 | `POST /differential-counts` `{orderId,orderTestId?,templateCode,target?,keys\|counts,morphology,comment}` | Зберегти завершений підрахунок: `{written,failed,notInOrder,warnings,repeat}`; 400 якщо сума ≠ ціль |
