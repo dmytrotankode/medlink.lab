@@ -201,6 +201,33 @@ public sealed class AnalyzerOrderTestDto
     public string? Dilution { get; set; }
 }
 
+/// <summary>
+/// Активний контрольний матеріал ВКЯ приладу (GET connector/qc/materials): лот, рівень і цілі в одиницях приладу
+/// (код каналу з карти параметрів; середнє й SD перераховані назад через Factor/Offset карти). Лоти, які знає ЛІС, —
+/// ті самі, що лабораторія завантажує в прилад; емулятор стенду бере їх звідси (--qc-lots lis).
+/// </summary>
+public sealed class AnalyzerQcMaterialDto
+{
+    public string Lot { get; set; } = "";
+    /// <summary>LEVEL_1_LOW | LEVEL_2_NORMAL | LEVEL_3_HIGH</summary>
+    public string Level { get; set; } = "";
+    public string Name { get; set; } = "";
+    public DateTime? ExpiryDate { get; set; }
+    public List<AnalyzerQcTargetDto> Targets { get; set; } = new();
+}
+
+public sealed class AnalyzerQcTargetDto
+{
+    /// <summary>Код каналу приладу (AnalyzerCode карти параметрів).</summary>
+    public string AnalyzerCode { get; set; } = "";
+    public string TestCode { get; set; } = "";
+    /// <summary>Цільове середнє в одиницях приладу.</summary>
+    public double Mean { get; set; }
+    /// <summary>Цільове SD в одиницях приладу.</summary>
+    public double Sd { get; set; }
+    public string? Unit { get; set; }
+}
+
 public sealed class AnalyzerResultsBatchDto
 {
     public string AnalyzerId { get; set; } = "";

@@ -45,9 +45,13 @@ public static class Commands
                                                потрібен USB-віртуальний COM (--template друкує зразок CSV; --strict: код 2, якщо є проблеми)
           simulate-device --profile mindray-bs|sysmex-xn|coag-ca600|cobas-e411 (--listen PORT | --connect HOST:PORT)
                           [--mode query|download] [--barcodes A,B | --barcodes-file FILE | --lis-feed DATA_DIR --analyzer-id ID [--received-only]]
-                          [--run-sec 20] [--qc-min 30] [--status-min 10] [--qc-lots LOT1,LOT2] [--seed N]
+                          [--lis-data DATA_DIR --analyzer-id ID] [--run-sec 20] [--status-min 10] [--seed N] [--send-derived]
+                          [--qc-min 30 | --qc-at 07:40,13:40 [--qc-tz Europe/Kyiv] [--qc-fail-rota I/K] [--qc-fail-slot 0]]
+                          [--qc-lots LOT1,LOT2 | --qc-lots lis] [--control-file FILE]
                                                Емулятор приладу: справжній обмін ASTM E1381/E1394 або HL7/MLLP з коннектором
-                                               (запит/прийом замовлень, результати, контроль якості, стан приладу)
+                                               (запит/прийом замовлень, результати, контроль якості, стан приладу).
+                                               --qc-lots lis — лоти ВКЯ й цілі з ЛІС; --qc-fail-rota — провал Вестгарда раз на добу;
+                                               файл команд: qc-now | qc-fail | offline [ХВ] | online | sample-error [N] | status-error
           gen-update-key --out DIR             Нова пара ключів RSA для підпису пакетів оновлення (update-private.pem / update-public.pem)
           sign-package --zip FILE --version X.Y.Z --key private.pem [--out DIR]
                                                Підписати пакет оновлення й створити manifest.json для каналу оновлень сервера

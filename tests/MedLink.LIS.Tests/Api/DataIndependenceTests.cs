@@ -102,11 +102,11 @@ public class DataIndependenceTests
         Assert.Equal(105, rights["REGISTRAR"].Count);
         Assert.Equal(18, rights["PATHOLOGY_REGISTRAR"].Count);
         Assert.Equal(34, rights["FINANCIER"].Count);
-        Assert.Equal(261, rights["LAB_HEAD"].Count);
+        Assert.Equal(271, rights["LAB_HEAD"].Count);
         Assert.Equal(57, rights["QUALITY_MANAGER"].Count);
         Assert.Equal(39, rights["BACTERIOLOGIST"].Count);
         Assert.Equal(53, rights["AUDITOR"].Count);
-        Assert.Equal(1723, rights.Values.Sum(r => r.Count));
+        Assert.Equal(1733, rights.Values.Sum(r => r.Count));
         Assert.Equal(security.OperationRoles[nameof(ApplicationOperations.ResultsRead)].OrderBy(r => r), security.OperationRoles[nameof(ApplicationOperations.OrderPrintReport)].OrderBy(r => r));
     }
 

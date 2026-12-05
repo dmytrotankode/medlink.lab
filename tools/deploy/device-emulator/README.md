@@ -13,11 +13,14 @@
 Що робить емулятор:
 - приймає замовлення (запит за штрихкодом або пакет від ЛІС) і повертає правдоподібні результати за каналами приладу
   (здебільшого в межах норми, зрідка з прапорцями L/H);
-- періодично надсилає контроль якості за лотами контрольних матеріалів стенду (результати потрапляють у ВКЯ);
+- проводить контроль якості лотами, зареєстрованими в ЛІС для цього приладу (`--qc-lots lis`, `GET /connector/qc/materials`),
+  у години лабораторії (`--qc-at 07:40,13:40`, Europe/Kyiv); один прилад організації на добу (ротація `--qc-fail-rota I/K`)
+  навмисно провалює ранковий контроль (1_3s, ±3,6 SD) — прилад блокується до розбору;
+- розрахункові індекси гематології (MCV, MCH, MCHC) не надсилає — їх рахує ЛІС (`--send-derived` — як справжній XN);
 - періодично надсилає стан приладу з рівнями реагентів (HL7 ESU^U01 з EQU/ISD/INV, ASTM — записи `M|n|DEVSTAT` / `M|n|REAGENT`),
   стан оновлює технічний стан у паспорті обладнання.
 
-Навантаження мале: одна проба на 30 с, контроль раз на 2 год, стан раз на 15 хв; служба обмежена `CPUQuota=10%`, `MemoryMax=128M`.
+Навантаження мале: одна проба на 30 с, контроль двічі на добу, стан раз на 15 хв; служба обмежена `CPUQuota=10%`, `MemoryMax=128M`.
 
 ## Встановлення (координатор, на сервері стенду)
 
@@ -28,6 +31,7 @@ cd <repo>/tools/deploy/device-emulator
 REPO=<repo> bash stand-setup.sh publish                         # коннектор linux-x64 → /srv/medlink-lab-v2/connector
 LIS_AUTH_HEADER='Authorization: Bearer …' bash stand-setup.sh register    # POST /connectors → installKey → setup
 LIS_AUTH_HEADER='Authorization: Bearer …' bash stand-setup.sh analyzers   # прилади → коннектор, 127.0.0.1:47101–47104
+bash stand-setup.sh emuenv                                       # аргументи емуляторів: id приладу з бази, лоти ВКЯ з ЛІС, розклад, файл команд
 bash stand-setup.sh services                                     # systemd: medlink-lab-connector-v2, medlink-device-emulator@<профіль>
 bash stand-setup.sh status
 ```
@@ -43,6 +47,7 @@ OKL-COAG ← `coag-ca600` (47113), OKL-COBAS-E402 ← `cobas-e411` (47114); ст
 ```bash
 LIS_AUTH_HEADER='…адміністратор ХОКЛ…' bash stand-setup-hokl.sh register    # ключ інсталяції з бази → setup, дані в connector-data-hokl
 LIS_AUTH_HEADER='…адміністратор ХОКЛ…' bash stand-setup-hokl.sh analyzers
+bash stand-setup-hokl.sh emuenv        # як у КДЛ, прилади ХОКЛ за tenant_id; файли команд hokl-<профіль>.cmd
 bash stand-setup-hokl.sh services      # medlink-lab-connector-v2-hokl, medlink-device-emulator-hokl@<профіль>
 bash stand-setup-hokl.sh status
 ```
@@ -56,7 +61,28 @@ bash stand-setup-hokl.sh status
    `tcpHost=127.0.0.1`, `tcpPort=4710x`, `isTcpServer=false` (емулятор слухає, коннектор підключається), `autoQueryOrders`
    = `true` для профілів із запитом і `false` для пакетного завантаження (тоді коннектор сам вичитує чергу `connector/orders/pending`).
    Пише `/etc/medlink/device-emulator-<профіль>.env`.
-3. **services** — встановлює й запускає служби.
+3. **emuenv** — переписує `EMU_ARGS` у env-файлах: `--lis-feed`/`--lis-data` з даними коннектора, `--analyzer-id` (з бази
+   через `docker exec $PG_CONTAINER psql`), `--qc-lots lis`, `--qc-at $QC_AT --qc-tz Europe/Kyiv`, `--qc-fail-rota i/n`,
+   `--control-file $CONTROL_DIR/<організація>-<профіль>.cmd`. Після кроку — перезапуск служб емуляторів.
+4. **services** — встановлює й запускає служби.
+
+### Файл команд емулятора
+
+Каталог `/var/lib/medlink-device-emulator` (створює `emuenv`). Рядок у файлі `<організація>-<профіль>.cmd` виконується після
+збереження файлу (емулятор перевіряє час зміни раз на 2 с; вміст на момент запуску служби ігнорується):
+
+| Команда | Дія |
+|---|---|
+| `qc-now` | контроль усіх рівнів зараз |
+| `qc-fail` | наступний контроль — провал 1_3s |
+| `offline [хв]` | прилад без зв'язку (типово 10 хв) |
+| `online` | повернути на зв'язок |
+| `sample-error [N]` | N наступних проб — помилка (згусток), без результатів |
+| `status-error [текст]` | стан приладу — помилка |
+
+```bash
+echo "offline 15" | sudo tee /var/lib/medlink-device-emulator/hokl-sysmex-xn.cmd
+```
 
 Профілі із запитом за штрихкодом беруть «завантажені пробірки» з черги ЛІС (`--lis-feed <data-dir коннектора> --analyzer-id <id>`,
 лише штрихкоди; склад замовлення прилад отримує протоколом від коннектора).
@@ -73,5 +99,6 @@ MedLink.LabConnector simulate-device --profile mindray-bs --connect 127.0.0.1:56
 - «Аналізатори»: прилади з коннектором — «На зв'язку», решта — «Не на зв'язку»; журнал обміну приладу заповнюється.
 - Картка коннектора → «Журнал»: записи сесій приладів і відправки результатів.
 - Робочий лист: результати від приладу (фільтр `resultSource=ANALYZER`), автоверифікація в журналі аудиту з `source=ANALYZER`.
-- ВКЯ: нові точки Леві-Дженнінгса за лотами `XN1-24091`, `CCM1-5581`, `CN-P-0521`, `PCU1-21-04`.
+- ВКЯ: нові точки Леві-Дженнінгса за лотами організації (КДЛ — `XN1-24091`, `CCM1-5581`, `CN-P-0521`, `PCU1-21-04`;
+  ХОКЛ — `HM1-26111`, `CG1-26111`, `IM1-26111` тощо), без відхилень «Лот ВКЯ не знайдено»; у добу провалу — блокування приладу.
 - Обладнання → паспорт приладу: технічний стан і рівні реагентів; попередження «Reagent low» у журналі подій.
