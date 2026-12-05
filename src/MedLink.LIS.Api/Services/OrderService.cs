@@ -93,7 +93,7 @@ public sealed class OrderService
     }
 
     public async Task<PagedResult<OrderListItemDto>> ListAsync(string? status, DateTime? from, DateTime? to, bool? cito, string? departmentId,
-        string? patientId, string? search, PagingQuery paging)
+        string? patientId, string? search, PagingQuery paging, string? profileId = null, string? analyzerId = null)
     {
         var q = _db.Orders.AsNoTracking().Include(o => o.Patient).Include(o => o.Department).Include(o => o.Doctor).Where(o => o.RecordState != RecordStates.Deleted);
         if (!string.IsNullOrWhiteSpace(status))
@@ -106,6 +106,9 @@ public sealed class OrderService
         if (cito.HasValue) q = q.Where(o => o.IsUrgentCito == cito.Value);
         if (!string.IsNullOrWhiteSpace(departmentId)) q = q.Where(o => o.DepartmentId == departmentId);
         if (!string.IsNullOrWhiteSpace(patientId)) q = q.Where(o => o.PatientId == patientId);
+        // послуга (профіль) і аналізатор: замовлення, де є хоча б один показник із цією послугою / цим приладом
+        if (!string.IsNullOrWhiteSpace(profileId)) q = q.Where(o => o.Tests.Any(t => t.ProfileId == profileId));
+        if (!string.IsNullOrWhiteSpace(analyzerId)) q = q.Where(o => o.Tests.Any(t => t.AssignedAnalyzerId == analyzerId || (t.Result != null && t.Result.AnalyzerId == analyzerId)));
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();
@@ -129,7 +132,8 @@ public sealed class OrderService
             .Select(o => new
             {
                 o.Id, o.OrderNumber, o.PatientId, PatientName = o.Patient!.Caption ?? "",
-                o.Patient.Birthday, o.Patient.Sex, o.OrderDatetime, o.Status, o.IsUrgentCito, DepartmentName = o.Department!.Name, DoctorName = o.Doctor!.Caption,
+                o.Patient.Birthday, o.Patient.Sex, o.OrderDatetime, o.Status, o.IsUrgentCito, o.DepartmentId, DepartmentName = o.Department!.Name, DoctorName = o.Doctor!.Caption,
+                Tests = o.Tests.OrderBy(t => t.DisplayOrder).Select(t => new { t.TestCode, t.TestName, t.ProfileId, ProfileName = t.Profile!.Name, t.AssignedAnalyzerId, AssignedAnalyzerName = t.AssignedAnalyzer!.Name, ResultAnalyzerName = t.Result!.Analyzer!.Name }).ToList(),
                 TestsTotal = o.Tests.Count, TestsVerified = o.Tests.Count(t => t.Status == OrderTestStatuses.Verified || t.Status == OrderTestStatuses.AutoVerified),
                 SamplesCount = o.Samples.Count, HasCritical = o.Tests.Any(t => t.Result != null && (t.Result.Flag == "CRIT_HIGH" || t.Result.Flag == "CRIT_LOW")),
                 o.TotalPrice, o.IsAnonymous, o.AnonymousCode,
@@ -138,6 +142,10 @@ public sealed class OrderService
 
         var canReadResults = DtoMapper.CanReadResults(_policy);
         var canConfidential = ConfidentialPolicy.CanRead(_policy);
+        // «Реєстр. №» — номери з журналів підрозділів
+        var listedIds = items.Select(o => o.Id).ToList();
+        var regNumbers = (await _db.JournalEntries.AsNoTracking().Where(j => listedIds.Contains(j.OrderId)).OrderBy(j => j.RegisteredAt).Select(j => new { j.OrderId, j.JournalNumber }).ToListAsync())
+            .GroupBy(j => j.OrderId).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(j => j.JournalNumber).Distinct()));
         return new PagedResult<OrderListItemDto>
         {
             Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize,
@@ -147,7 +155,11 @@ public sealed class OrderService
                 // FR-GAP-004: анонімний пацієнт для ролей без права — лише код
                 PatientName = o.IsAnonymous && !canConfidential ? (string.IsNullOrEmpty(o.AnonymousCode) ? "Анонімно" : $"Анонімно {o.AnonymousCode}") : o.PatientName.Trim(),
                 PatientAgeGender = o.IsAnonymous && !canConfidential ? null : DtoMapper.AgeGender(o.Birthday, o.Sex switch { "male" => "M", "female" => "F", _ => "U" }, o.OrderDatetime),
-                OrderDatetime = o.OrderDatetime, Status = o.Status, IsUrgentCito = o.IsUrgentCito, DepartmentName = o.DepartmentName, DoctorName = o.DoctorName,
+                OrderDatetime = o.OrderDatetime, Status = o.Status, IsUrgentCito = o.IsUrgentCito, DepartmentId = o.DepartmentId, DepartmentName = o.DepartmentName, DoctorName = o.DoctorName,
+                Tests = o.Tests.Select(t => new OrderListTestDto { TestCode = t.TestCode, TestName = t.TestName, ServiceName = t.ProfileName ?? t.TestName, AnalyzerName = t.ResultAnalyzerName ?? t.AssignedAnalyzerName }).ToList(),
+                ServicesText = string.Join(", ", o.Tests.Select(t => t.ProfileName ?? t.TestName).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct()),
+                AnalyzersText = string.Join(", ", o.Tests.Select(t => t.ResultAnalyzerName ?? t.AssignedAnalyzerName).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct()),
+                RegNumber = regNumbers.GetValueOrDefault(o.Id),
                 TestsTotal = o.TestsTotal, TestsVerified = o.TestsVerified, SamplesCount = o.SamplesCount, HasCritical = canReadResults && o.HasCritical, TotalPrice = o.TotalPrice,
                 AllowedActions = _policy.AllowedActions(LisEntities.Order, o.Status)
             }).ToList()
