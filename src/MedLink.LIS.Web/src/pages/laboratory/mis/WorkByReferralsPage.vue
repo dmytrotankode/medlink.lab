@@ -32,7 +32,7 @@
               <div class="row q-gutter-xs q-mt-xs">
                 <q-badge color="grey-7" :label="$tr('У черзі: {0}', [a.queue])" />
                 <q-badge v-if="a.inAnalysis" color="primary" :label="$tr('В аналізі: {0}', [a.inAnalysis])" />
-                <q-badge v-if="a.results" color="teal-6" :label="$tr('Є результат: {0}', [a.results])" />
+                <q-badge v-if="a.results" color="teal-6" :label="$tr('Очікує верифікації: {0}', [a.results])" />
                 <q-badge v-if="a.cito" color="deep-orange-6" :label="$tr('Термінових: {0}', [a.cito])" />
               </div>
               <div v-if="a.longOffline" class="text-caption text-negative q-mt-xs"><q-icon name="wifi_off" /> {{ $tr('Немає зв’язку') }}</div>
@@ -202,7 +202,15 @@ export default {
     params: { deep: true, handler () { this.load(); } },
     tab () { this.load(); }
   },
-  created () { this.$store.dispatch('dictionaries/load', 'tests'); this.load(); },
+  created () {
+    this.$store.dispatch('dictionaries/load', 'tests');
+    // глибоке посилання з дашборда: ?tab=analyzers&analyzer={id}
+    const q = this.$route.query;
+    if (['analyzers', 'patients', 'services'].includes(q.tab)) this.tab = q.tab;
+    if (q.analyzer) { this.tab = 'analyzers'; this.analyzerId = String(q.analyzer); }
+    if (q.status === 'all') this.f.status = 'all';
+    this.load();
+  },
   methods: {
     viewColor (v) { return { queue: 'grey-7', run: 'primary', res: 'teal-6', ver: 'positive', none: 'negative', rej: 'grey-5' }[v] || 'grey'; },
     lockoutText (a) {

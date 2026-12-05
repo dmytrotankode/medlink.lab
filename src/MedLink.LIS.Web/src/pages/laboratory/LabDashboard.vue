@@ -1,3 +1,18 @@
+            <q-item v-for="a in gatewayAnalyzers" :key="'a' + a.id" :clickable="canReadReports" :to="canReadReports ? analyzerQueueLink(a.id) : undefined" :data-testid="`dashAnalyzer-${a.code || a.id}`">
+              <q-item-section avatar><q-icon name="memory" :color="a.isOnline ? 'positive' : 'grey-5'" /></q-item-section>
+              <q-item-section>
+                <q-item-label>{{ a.name }}<q-tooltip>{{ a.code }}</q-tooltip></q-item-label>
+                <q-item-label caption>{{ $tr('Останнє повідомлення: {0}', [_f('datetime')(a.lastMessageAt)]) }} <span v-if="a.lastError" class="text-negative">· {{ a.lastError }}</span></q-item-label>
+                <q-item-label v-if="analyzerWork[a.id]" caption class="row q-gutter-xs q-mt-xs">
+                  <q-badge color="grey-7" :label="$tr('У черзі: {0}', [analyzerWork[a.id].queue])" />
+                  <q-badge v-if="analyzerWork[a.id].inAnalysis" color="primary" :label="$tr('В аналізі: {0}', [analyzerWork[a.id].inAnalysis])" />
+                  <q-badge v-if="analyzerWork[a.id].results" color="teal-6" :label="$tr('Очікує верифікації: {0}', [analyzerWork[a.id].results])" data-testid="dashAwaitingVerification" />
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <q-badge :color="a.isOnline ? 'positive' : 'grey-6'" :label="a.isOnline ? $tr('онлайн') : $tr('офлайн')" />
+              </q-item-section>
+            </q-item>
 <template>
   <div data-testid="dashboardPage" class="lab-dashboard">
     <page-header :title="$tr('Дашборд лабораторії')" icon="fas fa-tachometer-alt" :subtitle="subtitle">
@@ -218,6 +233,7 @@ export default {
   data () {
     return {
       citoOrders: [],
+      analyzerWork: {},
       panicPending: [],
       tat: null,
       loaded: false,
@@ -275,16 +291,20 @@ export default {
       const results = await Promise.allSettled([
         this.$api.getOrders({ cito: true, pageSize: 8, status: 'NEW,COLLECTED,IN_TRANSIT,RECEIVED,IN_PROGRESS' }),
         this.canReadResults ? this.$api.panicPending() : Promise.resolve([]),
-        this.canReadReports ? this.$api.tat(tatWindow()) : Promise.resolve(null)
+        this.canReadReports ? this.$api.tat(tatWindow()) : Promise.resolve(null),
+        this.canReadReports ? this.$api.workSummary({ status: 'active' }) : Promise.resolve(null)
       ]);
       if (results[0].status === 'fulfilled') this.citoOrders = this.asList(results[0].value);
       if (results[1].status === 'fulfilled') this.panicPending = this.asList(results[1].value);
       if (results[2].status === 'fulfilled') this.tat = results[2].value;
+      if (results[3].status === 'fulfilled' && results[3].value) this.analyzerWork = Object.fromEntries(((results[3].value.analyzers) || []).map(a => [a.id, a]));
       const failed = results.find(r => r.status === 'rejected');
       if (failed && !this.apiOffline) this.apiError = failed.reason.userMessage || _tr('Частину даних не вдалося завантажити');
       this.loading = false;
       this.loaded = true;
     },
+    /** Черга конкретного аналізатора: «Робота за направленнями», вкладка «Аналізатори», вибрана плитка приладу */
+    analyzerQueueLink (id) { return { name: 'lab-work', query: { tab: 'analyzers', analyzer: id } }; },
     analyzerName (id) {
       const a = this.analyzers.find(x => x.id === id);
       return a ? a.name : (id || _tr('Аналізатор'));
