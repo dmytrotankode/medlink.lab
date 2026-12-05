@@ -347,6 +347,8 @@ public sealed class WorklistRowDto
     /// <summary>Послуга (профіль), у складі якої замовлено показник.</summary>
     public string? ProfileId { get; set; }
     public string? ProfileName { get; set; }
+    /// <summary>Протокол цитології/патогістології (рядок JSON) — для повторного відкриття діалогу.</summary>
+    public string? ReportText { get; set; }
     public string? JournalNumber { get; set; }
     public DateTime? ReleasedAt { get; set; }
     public bool IsCito { get; set; }

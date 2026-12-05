@@ -41,6 +41,10 @@ public class Wave0WorkstationFixesApiTests
         // рядкове значення (старі клієнти, JSON.stringify) працює як і раніше
         var again = await Json(await Tech.PutAsJsonAsync($"{Base}/results/{o.Test(code)}", new { reportText = "{\"conclusion\":\"HSIL\"}", stringValue = "Висновок: HSIL" }));
         Assert.Equal("HSIL", S(JsonNode.Parse(S(again["reportText"]))!["conclusion"]));
+
+        // рядок черги віддає протокол — діалог відкривається повторно з уже введеним текстом
+        var rows = (await Json(await Tech.GetAsync($"{Base}/worklist?orderId={o.OrderId}")))["items"]!.AsArray();
+        Assert.Equal("HSIL", S(JsonNode.Parse(S(Assert.Single(rows)!["reportText"]))!["conclusion"]));
     }
 
     [Fact, Trait("TZ", "WAVE0-C3")]
