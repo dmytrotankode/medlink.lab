@@ -52,27 +52,41 @@ public sealed class StandConsoleService
     private readonly IHttpClientFactory _http;
     private readonly IAuditService _audit;
     private readonly IHttpContextAccessor _httpContext;
+    private readonly Stand.StandFreezeService _freeze;
     private readonly Random _r = new();
 
     public StandConsoleService(LisDbContext db, IConfiguration cfg, HoklDemoSeeder hokl, MisReferralService mis, MisCatalogService catalog, OrderService orders, SampleService samples,
-        ConnectorService connector, MassCasualtyService mass, IHttpClientFactory http, IAuditService audit, IHttpContextAccessor httpContext)
+        ConnectorService connector, MassCasualtyService mass, IHttpClientFactory http, IAuditService audit, IHttpContextAccessor httpContext, Stand.StandFreezeService freeze)
     {
         _db = db; _cfg = cfg; _hokl = hokl; _mis = mis; _catalog = catalog; _orders = orders; _samples = samples; _connector = connector; _mass = mass; _http = http; _audit = audit; _httpContext = httpContext;
+        _freeze = freeze;
     }
 
     public static bool Enabled(IConfiguration cfg) => cfg.GetValue<bool>("Lab:StandConsole:Enabled");
     private string? SandboxUrl => _cfg["Lab:StandConsole:SandboxUrl"] is { Length: > 0 } u ? u.TrimEnd('/') : null;
 
-    public async Task<object> StatusAsync() => new
+    public async Task<object> StatusAsync()
     {
-        enabled = true,
-        demoOrganization = _hokl.IsHoklTenant,
-        misSandbox = SandboxUrl != null,
-        counts = await _hokl.CountsAsync()
-    };
+        var options = Stand.StandOptions.From(_cfg);
+        var standTenant = options.TenantOf(_db.CurrentTenantId)?.Profile ?? (_hokl.IsHoklTenant ? Stand.StandProfiles.Hokl : null);
+        var lastRun = await _db.StandRuns.AsNoTracking().OrderByDescending(r => r.StartedAt)
+            .Select(r => new { r.RunId, r.Trigger, r.Status, r.StartedAt, r.FinishedAt, r.OrdersAdded, r.DaysFilled, r.Repaired, r.RedInvariants }).FirstOrDefaultAsync();
+        return new
+        {
+            enabled = true,
+            demoOrganization = _hokl.IsHoklTenant,
+            misSandbox = SandboxUrl != null,
+            standProfile = standTenant,
+            freeze = await _freeze.GetAsync(),
+            lastRun,
+            counts = await _hokl.CountsAsync()
+        };
+    }
 
     public async Task<object> ResetAsync()
     {
+        // не перетинається з нічною прокруткою і підготовкою (те саме блокування стенду)
+        await using var gate = await Stand.StandRunLock.AcquireOrThrowAsync(_db);
         var counts = await _hokl.ResetAsync();
         _audit.Log("STAND_RESET", "lab_order", _db.CurrentTenantId, null, counts, "Пульт показу: дані демо-організації повернуто до вихідного стану");
         await _db.SaveChangesAsync();
@@ -81,6 +95,7 @@ public sealed class StandConsoleService
 
     public async Task<object> PrepareAsync()
     {
+        await using var gate = await Stand.StandRunLock.AcquireOrThrowAsync(_db);
         var report = await _hokl.PrepareAsync();
         _audit.Log("STAND_PREPARE", "lab_order", _db.CurrentTenantId, null, report, "Пульт показу: підготовка стенду до запису");
         await _db.SaveChangesAsync();

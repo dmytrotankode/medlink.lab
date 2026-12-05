@@ -41,6 +41,28 @@
         </div>
       </div>
 
+      <q-card flat bordered class="q-mt-md" v-if="fresh && fresh.tenant" data-testid="standFreshness">
+        <q-card-section class="row items-center q-pb-none">
+          <div class="text-subtitle1 col">{{ $tr('Свіжість даних') }}</div>
+          <q-btn flat color="primary" icon="ac_unit" v-if="!frozen" :label="$tr('Заморозити на добу')" :disable="!!busy" :loading="busy === 'freeze'" @click="freeze" />
+          <q-btn flat color="primary" icon="play_arrow" v-else :label="$tr('Зняти заморозку')" :disable="!!busy" :loading="busy === 'freeze'" @click="unfreeze" />
+          <q-btn unelevated color="primary" icon="update" class="q-ml-sm" :label="$tr('Актуалізувати зараз')" :disable="!!busy || frozen" :loading="busy === 'roll'" @click="roll" />
+        </q-card-section>
+        <q-card-section class="q-pt-sm">
+          <q-banner v-if="frozen" dense rounded class="bg-blue-1 q-mb-sm">{{ $tr('Дані заморожено до {0}', [dateTime(fresh.freeze.until)]) }}<span v-if="fresh.freeze.reason"> · {{ fresh.freeze.reason }}</span></q-banner>
+          <div class="text-grey-7" v-if="fresh.lastRun">{{ $tr('Остання актуалізація: {0}, додано замовлень: {1}', [dateTime(fresh.lastRun.finishedAt || fresh.lastRun.startedAt), num(fresh.lastRun.ordersAdded)]) }}</div>
+        </q-card-section>
+        <q-markup-table dense flat>
+          <tbody>
+            <tr v-for="i in fresh.tenant.invariants" :key="i.code">
+              <td style="width: 32px"><q-icon :name="i.ok ? 'check_circle' : 'error'" :color="i.ok ? 'positive' : (i.repairable ? 'negative' : 'warning')" /></td>
+              <td>{{ i.title }}</td>
+              <td class="text-grey-8">{{ i.actual }}</td>
+            </tr>
+          </tbody>
+        </q-markup-table>
+      </q-card>
+
       <q-card flat bordered class="q-mt-md" v-if="log.length">
         <q-card-section class="text-subtitle1">{{ $tr('Журнал подій') }}</q-card-section>
         <q-list dense separator>
@@ -63,7 +85,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
-import { formatNumber, formatTime } from '../../utils/format';
+import { formatNumber, formatTime, formatDateTime } from '../../utils/format';
 
 export default {
   name: 'StandConsolePage',
@@ -71,6 +93,7 @@ export default {
   data () {
     return {
       status: null,
+      fresh: null,
       busy: '',
       massCount: 5,
       log: [],
@@ -95,12 +118,43 @@ export default {
       ]
     };
   },
+  computed: {
+    frozen () { return !!(this.fresh && this.fresh.freeze && this.fresh.freeze.active); }
+  },
   created () { this.load(); },
   methods: {
     num (v) { return formatNumber(v); },
+    dateTime (v) { return formatDateTime(v); },
     async load () {
       const s = await this.callApi(() => this.$api.standConsoleStatus(), { silent: true });
       if (s) this.status = s;
+      if (s && s.enabled !== false && s.standProfile) {
+        const f = await this.callApi(() => this.$api.standConsoleFreshness(), { silent: true });
+        if (f) this.fresh = f;
+      }
+    },
+    async roll () {
+      this.busy = 'roll';
+      try {
+        const r = await this.callApi(() => this.$api.standConsoleRollForward());
+        const t = r && r.tenants && r.tenants[0];
+        if (t) {
+          this.push(_tr('Актуалізація даних'), _tr('Додано замовлень: {0}, відновлено: {1}', [formatNumber(t.ordersAdded), formatNumber(t.repaired)]));
+          this.load();
+        }
+      } finally { this.busy = ''; }
+    },
+    async freeze () {
+      this.busy = 'freeze';
+      try {
+        if (await this.callApi(() => this.$api.standConsoleFreeze({ hours: 24 }))) this.load();
+      } finally { this.busy = ''; }
+    },
+    async unfreeze () {
+      this.busy = 'freeze';
+      try {
+        if (await this.callApi(() => this.$api.standConsoleUnfreeze())) this.load();
+      } finally { this.busy = ''; }
     },
     push (title, text, orderId) {
       this.log.unshift({ at: formatTime(new Date()), title, text, orderId });

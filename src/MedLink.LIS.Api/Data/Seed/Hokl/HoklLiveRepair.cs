@@ -95,6 +95,25 @@ public sealed class HoklLiveRepair
         return new HoklLiveReport(closed, retimed, calls, generated, await OpenCitoAsync(now), await OpenOrdersAsync());
     }
 
+    /// <summary>
+    /// Прокрутка стенду вперед («закрити вчора»): ті самі кроки, що й на початку PrepareLiveAsync, але без «живої зміни» — застарілі направлення
+    /// доводяться до видачі з реалістичним часом, «стиснуті» хронології розводяться, добові агрегати перебудовуються. Повертає кількість закритих.
+    /// </summary>
+    public async Task<int> CloseStaleAsync(DateTime now)
+    {
+        await FreshenMisCitoAsync(now);
+        var (closed, closedIds, _, from, to) = await CloseOldAsync(now);
+        if (closedIds.Count > 0) { var rr = await RetimeAsync(closedIds, now.AddHours(-3), from, to); from = rr.From; to = rr.To; }
+        var spread = await SpreadCompressedTimelinesAsync(now);
+        if (spread.From.HasValue && (from == null || spread.From < from)) from = spread.From;
+        if (spread.To.HasValue && (to == null || spread.To > to)) to = spread.To;
+        if (from.HasValue) await RebuildKpiAsync(from, to);
+        return closed;
+    }
+
+    /// <summary>Відкриті CITO не старші за 45 хв (свіжі для екранів) — для перевірки інваріанта стенду.</summary>
+    public Task<int> FreshOpenCitoAsync(DateTime now) => OpenFreshCitoAsync(now);
+
     // ------------------------------------------------------------------ «стиснуті» хронології (U3)
 
     /// <summary>За скільки днів видані замовлення перевіряються на «стиснуту» хронологію (ковзний віджет TAT за 24 год, аналітика за тиждень).</summary>
