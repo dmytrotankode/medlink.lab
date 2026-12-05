@@ -21,11 +21,12 @@
           </q-input>
         </div>
         <div class="col-6 col-md-2"><q-select v-model="filters.sectionId" dense outlined clearable :label="$tr('Підрозділ')" :options="sectionOptions" emit-value map-options data-testid="wsSection" @input="load" /></div>
-        <div class="col-6 col-md-1"><q-select data-guide-id="workstation-status" v-model="filters.status" dense outlined clearable :label="$tr('Статус')" :options="statusOptions" emit-value map-options @input="load" /></div>
+        <div class="col-6 col-md-2"><q-select data-guide-id="workstation-service" v-model="filters.profileId" dense outlined clearable use-input input-debounce="0" :label="$tr('Послуга')" :options="serviceOptionsShown" emit-value map-options data-testid="wsService" @filter="filterServices" @input="load" /></div>
+        <div class="col-6 col-md-2"><q-select data-guide-id="workstation-status" v-model="filters.status" dense outlined clearable multiple :label="$tr('Статус')" :options="statusOptions" emit-value map-options data-testid="wsStatus" @input="load"><template v-slot:selected><span v-if="filters.status && filters.status.length" class="ellipsis">{{ statusSummary }}</span></template></q-select></div>
         <div class="col-6 col-md-2"><q-select data-guide-id="workstation-analyzer" v-model="filters.analyzerId" dense outlined clearable :label="$tr('Аналізатор')" :options="analyzerOptions" emit-value map-options @input="load" /></div>
-        <div class="col-6 col-md-1"><q-select data-guide-id="workstation-flag" v-model="filters.flag" dense outlined clearable :label="$tr('Прапорець')" :options="flagOptions" emit-value map-options @input="load" /></div>
+        <div class="col-6 col-md-2"><q-select data-guide-id="workstation-flag" v-model="filters.flag" dense outlined clearable :label="$tr('Прапорець')" :options="flagOptions" emit-value map-options data-testid="wsFlag" @input="load" /></div>
         <div class="col-6 col-md-1"><q-toggle data-guide-id="workstation-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
-        <div class="col-12 col-md-2 row justify-end q-gutter-xs">
+        <div class="col-12 col-md-auto row justify-end q-gutter-xs">
           <q-chip dense outline color="primary" icon="assignment">{{ $tr('{0} ряд.', [rows.length]) }}</q-chip>
           <q-chip dense outline color="negative" icon="warning">{{ $tr('Паніка {0}', [summary.panic || 0]) }}</q-chip>
           <q-chip dense outline color="warning" text-color="dark" icon="rate_review">{{ $tr('Лікар {0}', [summary.needsReview || 0]) }}</q-chip>
@@ -64,6 +65,7 @@
         @reject="askReject"
         @delete="askDelete"
         @open-order="openOrder"
+        @edit-report="openEditor"
       />
       <div data-guide-id="workstation-hintbar" class="row items-center q-px-sm q-py-xs text-caption text-grey-7 bg-grey-1">
         <span>Подвійний клік або Enter — введення; Enter — зберегти; Tab — наступний; Esc — скасувати. Віртуальний скрол: {{ rows.length }} рядків{{ total > rows.length ? (' ' + $tr('з {0}', [total])) : '' }}.</span>
@@ -133,7 +135,7 @@ import { TEST_STATUS, FLAG, toOptions } from '../../../utils/statuses';
 import { askReason } from '../../../utils/orderActions';
 import { formatNumber, formatDateTime } from '../../../utils/format';
 import { enterBlockReason, verifyBlockReason, allows, resultRulesContext, AUTOVERIFY_OPERATION, RIGHT_HINT } from '../../../utils/resultRules';
-import { serializeView, parseView } from '../../../utils/worklistView';
+import { serializeView, parseView, mergeSavedRow } from '../../../utils/worklistView';
 
 // Режим черги («Показники» | «По направленнях») запам'ятовується в браузері співробітника
 const VIEW_KEY = 'lis.workstation.view';
@@ -161,12 +163,13 @@ export default {
       activeRow: {},
       viewReady: false,
       persistTimer: null,
-      filters: { search: '', status: null, analyzerId: null, flag: null, cito: false, sectionId: null, orderId: null, testCode: null },
+      filters: { search: '', status: null, analyzerId: null, flag: null, cito: false, sectionId: null, profileId: null, orderId: null, testCode: null },
       orderFilterLabel: '',
       view: loadView(),
       sections: [],
       statusOptions: toOptions(TEST_STATUS),
-      flagOptions: toOptions(FLAG),
+      flagOptions: [{ value: 'ANY_DEVIATION', label: _tr('Будь-яке відхилення') }].concat(toOptions(FLAG)),
+      serviceFilterText: '',
       editorOpen: false, verifyOpen: false, rerunOpen: false, batchOpen: false, createOpen: false, rejectOpen: false, deleteOpen: false, historyOpen: false,
       history: [],
       historyColumns: [
@@ -187,19 +190,31 @@ export default {
     rightHint () { return RIGHT_HINT; },
     verifyReason () { return verifyBlockReason(this.rules.rights, this.rules.roles, this.rules.clinic); },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
-    sectionOptions () { return this.sections.map(s => ({ value: s.id, label: s.name })); }
+    sectionOptions () { return this.sections.map(s => ({ value: s.id, label: s.name })); },
+    serviceOptions () { return this.$store.getters['dictionaries/options']('profiles'); },
+    serviceOptionsShown () {
+      const t = (this.serviceFilterText || '').toLowerCase();
+      return t ? this.serviceOptions.filter(o => String(o.label || '').toLowerCase().includes(t)) : this.serviceOptions;
+    },
+    statusSummary () {
+      const st = this.filters.status || [];
+      return st.map(v => (this.statusOptions.find(o => o.value === v) || {}).label || v).join(', ');
+    }
   },
   created () {
     const q = this.$route.query;
     if (q.search) this.filters.search = q.search;
-    if (q.status) this.filters.status = q.status;
+    if (q.status) this.filters.status = String(q.status).split(',').filter(Boolean);
     if (q.flag) this.filters.flag = q.flag;
+    if (q.analyzerId) this.filters.analyzerId = q.analyzerId;
+    if (q.profileId) this.filters.profileId = q.profileId;
     if (q.sectionId) this.filters.sectionId = q.sectionId;
     // ?orderId= — перехід з картки направлення («Відкрити на робочому столі») і з розрізів «Роботи за направленнями»
     if (q.orderId) { this.filters.orderId = q.orderId; this.orderFilterLabel = q.orderNumber || ''; }
     if (q.testCode) this.filters.testCode = q.testCode;
     if (q.view === 'orders' || q.view === 'tests') this.view = q.view;
     this.$store.dispatch('dictionaries/load', 'tests');
+    this.$store.dispatch('dictionaries/load', 'profiles');
     this.$api.sections().then(r => { this.sections = this.asList(r); }).catch(() => {});
     this.restoreView().then(() => { this.viewReady = true; this.load(); });
   },
@@ -211,7 +226,8 @@ export default {
   methods: {
     async load () {
       const res = await this.callApi(() => this.$api.getWorklist({
-        status: this.filters.status,
+        status: this.filters.status && this.filters.status.length ? this.filters.status.join(',') : null,
+        profileId: this.filters.profileId,
         analyzerId: this.filters.analyzerId,
         flag: this.filters.flag,
         cito: this.filters.cito ? true : null,
@@ -248,7 +264,7 @@ export default {
       const result = payload && payload.result ? payload.result : payload;
       if (result && result.orderTestId) {
         const idx = this.rows.findIndex(r => r.orderTestId === result.orderTestId);
-        if (idx >= 0) this.$set(this.rows, idx, { ...this.rows[idx], ...result });
+        if (idx >= 0) this.$set(this.rows, idx, mergeSavedRow(this.rows[idx], result)); // «№ журналу» не затирається відповіддю збереження
         if (this.selectedRow && this.selectedRow.orderTestId === result.orderTestId) this.selectedRow = this.rows[idx];
         if (result.flag === 'CRIT_LOW' || result.flag === 'CRIT_HIGH') {
           this.$q.notify({ type: 'negative', icon: 'warning', message: _tr('ПАНІКА: {0} = {1} {2} — потрібен дзвінок лікарю', [result.testName || result.testCode, formatNumber(result.value), result.unit || '']), timeout: 8000, actions: [{ label: _tr('Паніка'), color: 'white', handler: () => this.$router.push({ name: 'lab-validation', query: { tab: 'panic' } }) }] });
@@ -329,7 +345,7 @@ export default {
     /** Відновлює збережений режим і фільтри, якщо екран відкрито без явних параметрів переходу */
     async restoreView () {
       const q = this.$route.query;
-      if (q.search || q.status || q.flag || q.sectionId || q.orderId || q.testCode || q.view) return;
+      if (q.search || q.status || q.flag || q.analyzerId || q.profileId || q.sectionId || q.orderId || q.testCode || q.view) return;
       try {
         const pref = await this.$api.myPreference('work.view');
         if (!pref || !pref.value) return;
@@ -343,6 +359,7 @@ export default {
       clearTimeout(this.persistTimer);
       this.persistTimer = setTimeout(() => { this.$api.setMyPreference('work.view', serializeView(this.view, this.filters)).catch(() => {}); }, 600);
     },
+    filterServices (val, update) { update(() => { this.serviceFilterText = val || ''; }); },
     saveView (v) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* сховище недоступне — режим не запам'ятовується */ } },
     clearOrderFilter () {
       this.filters.orderId = null; this.filters.testCode = null; this.orderFilterLabel = '';

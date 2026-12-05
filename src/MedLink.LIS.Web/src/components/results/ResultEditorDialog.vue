@@ -18,12 +18,26 @@
 
         <!-- Структурований протокол (патогістологія / цитологія) -->
         <div v-if="isReport" data-testid="reportEditor">
-          <q-input v-model="report.macroDescription" outlined dense autogrow :label="$tr('Макроскопічний опис')" class="q-mb-sm" autofocus />
-          <q-input v-model="report.microDescription" outlined dense autogrow :label="$tr('Мікроскопічний опис')" class="q-mb-sm" />
-          <q-input v-model="report.conclusion" outlined dense autogrow :label="$tr('Висновок *')" class="q-mb-sm" :rules="[v => !!(v && v.trim()) || $tr('Висновок обов’язковий')]" />
+          <div v-if="templates.length" class="row justify-end q-mb-xs">
+            <q-btn flat dense no-caps color="primary" icon="library_books" :label="$tr('Шаблони висновку')" data-testid="reportTemplates">
+              <q-menu auto-close style="min-width: 280px; max-width: 420px">
+                <q-list dense separator style="max-height: 320px; overflow: auto">
+                  <q-item v-for="t in templates" :key="t.id" clickable @click="applyTemplate(t)">
+                    <q-item-section>
+                      <q-item-label>{{ t.name }}</q-item-label>
+                      <q-item-label caption lines="2">{{ t.text }}</q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </q-btn>
+          </div>
+          <q-input v-model="report.macroDescription" type="textarea" outlined dense autogrow :label="$tr('Макроскопічний опис')" class="q-mb-sm" autofocus />
+          <q-input v-model="report.microDescription" type="textarea" outlined dense autogrow :label="$tr('Мікроскопічний опис')" class="q-mb-sm" data-testid="reportMicro" />
+          <q-input v-model="report.conclusion" type="textarea" outlined dense autogrow input-style="min-height: 72px" :label="$tr('Висновок *')" class="q-mb-sm" data-testid="reportConclusion" :rules="[v => !!(v && v.trim()) || $tr('Висновок обов’язковий')]" />
           <div class="row q-col-gutter-sm">
             <div class="col-6"><q-input v-model="report.icd10Code" outlined dense :label="$tr('Код МКХ-10 / МКХ-О')" /></div>
-            <div class="col-6"><q-input v-model="report.recommendation" outlined dense :label="$tr('Рекомендації')" /></div>
+            <div class="col-6"><q-input v-model="report.recommendation" type="textarea" autogrow outlined dense :label="$tr('Рекомендації')" /></div>
           </div>
         </div>
         <q-select
@@ -86,7 +100,7 @@ export default {
     row: { type: Object, default: () => ({}) }
   },
   data () {
-    return { methodCode: null, methodReason: '', autoMethod: null, numericInput: '', stringValue: null, comment: '', saving: false, error: '', report: { macroDescription: '', microDescription: '', conclusion: '', icd10Code: '', recommendation: '' } };
+    return { methodCode: null, methodReason: '', autoMethod: null, numericInput: '', stringValue: null, comment: '', saving: false, error: '', templates: [], report: { macroDescription: '', microDescription: '', conclusion: '', icd10Code: '', recommendation: '' } };
   },
   computed: {
     methodOptions () { return methodOptionsOf(this.$store.getters['dictionaries/items']('method-types'), this.row); },
@@ -149,12 +163,27 @@ export default {
         this.report = { macroDescription: '', microDescription: '', conclusion: '', icd10Code: '', recommendation: '', ...parsed };
         this.$store.dispatch('dictionaries/load', 'tests');
         this.$store.dispatch('dictionaries/load', 'method-types');
+        this.loadTemplates();
         this.autoMethod = this.row.methodCode || null; this.methodCode = this.row.methodCode || null; this.methodReason = '';
       }
     }
   },
   methods: {
     unitText (u) { return formatUnit(u); },
+    /** Шаблони фраз із розділу «Шаблони висновку» для послуги рядка (і загальні); без права або без шаблонів кнопки немає */
+    async loadTemplates () {
+      this.templates = [];
+      if (!this.isReport) return;
+      try {
+        const res = await this.$api.conclusionTemplates({ profileId: this.row.profileId || undefined });
+        this.templates = Array.isArray(res) ? res : (res && res.items) || [];
+      } catch (e) { this.templates = []; }
+    },
+    /** Додає текст шаблону до висновку з нового рядка */
+    applyTemplate (t) {
+      const cur = (this.report.conclusion || '').trimEnd();
+      this.report.conclusion = cur ? cur + String.fromCharCode(10) + t.text : t.text;
+    },
     async save () {
       if (!this.canSave) return;
       this.saving = true;
@@ -162,7 +191,7 @@ export default {
       const body = { comment: this.comment || null };
       if (this.isReport) {
         const r = this.report;
-        body.reportText = { ...r };
+        body.reportText = JSON.stringify(r); // сервер зберігає протокол рядком JSON
         body.stringValue = [r.macroDescription && _tr('Макроскопічно: {0}', [r.macroDescription]), r.microDescription && _tr('Мікроскопічно: {0}', [r.microDescription]), _tr('Висновок: {0}', [r.conclusion]), r.icd10Code && _tr('МКХ: {0}', [r.icd10Code]), r.recommendation && _tr('Рекомендації: {0}', [r.recommendation])].filter(Boolean).join('\n');
       } else if (this.isDropdown || this.isText) body.stringValue = this.stringValue;
       else body.numericValue = this.numericValue;
