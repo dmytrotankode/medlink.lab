@@ -127,7 +127,8 @@ public class StandRollForwardTests
         }
 
         // журнал прогонів
-        var runs = await _f.InTenantAsync(_f.TenantId, db => db.StandRuns.AsNoTracking().Where(r => r.RunId == (string)first["runId"]!).ToListAsync());
+        var runId = (string)first["runId"]!;
+        var runs = await _f.InTenantAsync(_f.TenantId, db => db.StandRuns.AsNoTracking().Where(r => r.RunId == runId).ToListAsync());
         var run = Assert.Single(runs);
         Assert.Equal(StandRunTriggers.Automation, run.Trigger);
         Assert.NotNull(run.FinishedAt);
@@ -256,7 +257,8 @@ public class StandRollForwardTests
         var report = await Json(await admin.PostAsync($"{Base}/stand-console/roll-forward?dryRun=true", null));
         var t = Assert.Single(report["tenants"]!.AsArray());
         Assert.Equal(HoklDemoSeeder.DefaultTenantId, (string?)t!["tenantId"]);
-        var run = await _f.InHoklAsync(async (_, db) => await db.StandRuns.AsNoTracking().FirstOrDefaultAsync(r => r.RunId == (string)report["runId"]!));
+        var runId = (string)report["runId"]!;
+        var run = await _f.InHoklAsync(async (_, db) => await db.StandRuns.AsNoTracking().FirstOrDefaultAsync(r => r.RunId == runId));
         Assert.NotNull(run);
         Assert.Equal(StandRunTriggers.Console, run!.Trigger);
         Assert.Equal(StandRunStatuses.DryRun, run.Status);
