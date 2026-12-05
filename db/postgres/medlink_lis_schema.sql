@@ -5899,7 +5899,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_section_journal_entry_tenant_id_order_i
 -- [ЛІС] lab_seed_marker (LabSeedMarker)
 CREATE TABLE IF NOT EXISTS lab_seed_marker (
     tenant_id uuid NOT NULL,
-    code varchar(64) NOT NULL,
+    code uuid NOT NULL,
     applied_on timestamp without time zone NOT NULL,
     note varchar(256),
     CONSTRAINT pk_lab_seed_marker PRIMARY KEY (tenant_id, code)

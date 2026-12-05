@@ -2262,7 +2262,7 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 **Пульт** (право `StandConsoleManage`; поточна організація має бути в переліку стенду, інакше 409 `STAND_TENANT_NOT_CONFIGURED`):
 - `GET /stand-console/freshness` → `{freeze:{active, until, reason, setBy}, lastRun, tenant:{tenantId, tenantName, profile, status, red:[code], invariants:[{code, title, ok, actual, expected, repairable, repaired, changes, note, error, ms}]}}`.
 - `POST /stand-console/roll-forward?dryRun=false` → `{runId, dryRun, freeze, tenants:[{tenantId, tenantName, profile, runId, status, dryRun, startedAt, finishedAt, ordersAdded, daysFilled, repaired, red, invariants, error}]}`.
-- `POST /stand-console/freeze` (`{hours?, until?, reason?}`; за замовчуванням 24 год, не більше `Lab:StandConsole:FreezeMaxHours`=72) і `DELETE /stand-console/freeze` → `{active, until, reason, setBy}`.
+- `POST /stand-console/freeze` (`{hours?, until?, reason?}`; за замовчуванням 24 год; довша заморозка обрізається до `Lab:StandConsole:FreezeMaxHours`=72) і `DELETE /stand-console/freeze` → `{active, until, reason, setBy}`.
 - `GET /stand-console/status` додатково повертає `standProfile` (`HOKL|COMMERCIAL_LAB|null`), `freeze`, `lastRun`.
 
 **Автоматика** (без входу користувача; заголовок `X-MedLink-Stand-Key` = `Lab:StandConsole:AutomationKey`; ключ не задано → 404, ключ відсутній чи хибний → 401 `STAND_KEY_INVALID`):

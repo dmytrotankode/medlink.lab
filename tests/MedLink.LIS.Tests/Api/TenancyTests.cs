@@ -350,6 +350,7 @@ public class TenancyTests
         Assert.Empty(await ReadStringsAsync(connection, """
             SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public' AND c.relkind = 'r' AND left(c.relname, 4) = 'lab_'
+              AND c.relname <> 'lab_stand_state' -- глобальний стан стенду (заморозка) без організації
               AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
             """));
     }

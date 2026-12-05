@@ -27,8 +27,9 @@ public sealed class StandRunLock : IAsyncDisposable
     /// <summary>Спроба взяти блокування без очікування; null — зайнято.</summary>
     public static async Task<StandRunLock?> TryAcquireAsync(LisDbContext db, CancellationToken ct = default)
     {
-        if (!await Local.WaitAsync(0, ct)) return null;
-        if (!db.Database.IsNpgsql()) return new StandRunLock(null);
+        // PostgreSQL: лише advisory lock (діє в межах бази й між процесами); семафор процесу — тільки для SQLite,
+        // інакше прогони різних баз в одному процесі (паралельні тестові колекції) блокували б одне одного
+        if (!db.Database.IsNpgsql()) return await Local.WaitAsync(0, ct) ? new StandRunLock(null) : null;
         NpgsqlConnection? connection = null;
         try
         {
@@ -38,13 +39,11 @@ public sealed class StandRunLock : IAsyncDisposable
             cmd.Parameters.AddWithValue("name", LockName);
             if (await cmd.ExecuteScalarAsync(ct) is true) return new StandRunLock(connection);
             await connection.DisposeAsync();
-            Local.Release();
             return null;
         }
         catch
         {
             if (connection != null) await connection.DisposeAsync();
-            Local.Release();
             throw;
         }
     }
@@ -69,6 +68,6 @@ public sealed class StandRunLock : IAsyncDisposable
                 await _connection.DisposeAsync();
             }
         }
-        finally { Local.Release(); }
+        finally { if (_connection == null) Local.Release(); }
     }
 }

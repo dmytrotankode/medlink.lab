@@ -47,8 +47,7 @@ public sealed class StandFreezeService
         var now = Now;
         var until = req.Until?.ToUniversalTime() ?? now.AddHours(req.Hours ?? _options.FreezeDefaultHours);
         if (until <= now) throw ValidationException.Field("until", "Час завершення заморозки має бути в майбутньому");
-        if (until > now.AddHours(_options.FreezeMaxHours))
-            throw ValidationException.Field("until", $"Заморозка — не довше {_options.FreezeMaxHours} год");
+        if (until > now.AddHours(_options.FreezeMaxHours)) until = now.AddHours(_options.FreezeMaxHours); // забута або завелика заморозка обрізається до максимуму
         var s = await _db.StandStates.FirstOrDefaultAsync(x => x.Code == LabStandState.FreezeCode, ct);
         if (s == null) _db.StandStates.Add(s = new LabStandState { Code = LabStandState.FreezeCode });
         s.FreezeUntil = until;
