@@ -2,7 +2,6 @@
   <div class="worklist-detail medlink-card" data-testid="worklistDetail">
     <div class="medlink-card__title">
       <span><q-icon name="assignment_ind" class="q-mr-xs" />{{ $tr('Деталі дослідження') }}</span>
-      <span v-if="row" class="text-caption text-grey-6">orderTestId: <span class="mono">{{ shortId(row.orderTestId) }}</span></span>
     </div>
     <empty-state v-if="!row" :title="$tr('Оберіть рядок у черзі')" icon="touch_app" :hint="$tr('Подвійний клік або Enter — введення результату; Esc — скасувати')" />
     <div v-else class="row q-col-gutter-md q-pa-md">
