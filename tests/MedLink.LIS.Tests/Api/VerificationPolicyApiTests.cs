@@ -159,6 +159,16 @@ public class VerificationPolicyApiTests
         Assert.Equal(30, c["notifyMinutes"]!.GetValue<int>());
         Assert.True(c["notifyEnabled"]!.GetValue<bool>());
         Assert.Contains("IN_PERSON", c["methods"]!.AsArray().Select(m => S(m)));
+        var lab = await Json(await Admin.GetAsync($"{Base}/settings/lab"));
+        Assert.Equal("WARN", S(lab["qcEnforcementMode"]));
+        Assert.False(lab["qcRerouteOnFail"]!.GetValue<bool>());
+        Assert.True(lab["receiveAllowsUncollected"]!.GetValue<bool>());
+        Assert.Equal(30, lab["criticalEscalationMinutes"]!.GetValue<int>());
+        await Json(await Admin.PutAsJsonAsync($"{Base}/settings/lab", new
+        {
+            qcEnforcementMode = S(before["qcEnforcementMode"]), qcRerouteOnFail = before["qcRerouteOnFail"]!.GetValue<bool>(),
+            receiveAllowsUncollected = before["receiveAllowsUncollected"]!.GetValue<bool>()
+        }));
         // повертаємо попередній профіль і перемикачі, щоб не впливати на інші тести колекції
         var profile = Sn(before["clinicProfile"]);
         if (profile != null) await Json(await Admin.PostAsync($"{Base}/settings/lab/profiles/{profile}/apply", null));

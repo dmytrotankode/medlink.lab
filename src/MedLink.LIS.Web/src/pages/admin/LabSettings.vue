@@ -77,6 +77,7 @@
               </q-select>
             </div>
             <div v-if="can.applyProfile" class="col-12 col-md-4"><q-btn data-guide-id="settings-clinic-profile-apply" outline color="primary" icon="playlist_add_check" :label="$tr('Застосувати профіль')" class="full-width" :disable="!clinicProfileCode" :loading="applying" data-testid="settingsProfileApply" @click="applyProfile" /></div>
+            <div v-if="can.applyProfile && hasHoklProfile" class="col-12"><q-btn outline color="primary" icon="local_hospital" :label="$tr('Застосувати профіль ХОКЛ (перехідний період)')" :loading="applying" data-testid="settingsProfileApplyHokl" @click="applyProfile('HOKL_TRANSITION')" /></div>
             <div v-if="form.clinicProfile" class="col-12 text-caption text-grey-7">{{ $tr('Останній застосований профіль:') }} <b>{{ clinicProfileCaption(form.clinicProfile) }}</b>{{ $tr('. Окремі правила нижче можна змінити й зберегти.') }}</div>
             <div class="col-12"><q-toggle data-guide-id="settings-simplified-process" v-model="form.simplifiedProcess" color="primary" :label="$tr('Спрощений процес: без забору, тари та приймання')" data-testid="settingsSimplifiedProcess" /></div>
             <div class="col-12"><q-select data-guide-id="settings-result-publish-select" v-model="form.resultPublishOn" outlined dense emit-value map-options :options="publishOptions" :label="$tr('Коли відкривати результат пацієнту (кабінет і сповіщення)')" data-testid="settingsResultPublishOn" /></div>
@@ -254,6 +255,7 @@ export default {
       return { edit: allows(rights, 'LabSettingsUpdate'), numerators: allows(rights, 'NumeratorUpdate'), applyProfile: allows(rights, 'ClinicProfileApply') };
     },
     me () { return this.$store.getters['context/currentEmployee']; },
+    hasHoklProfile () { return this.clinicProfiles.some(p => p.code === 'HOKL_TRANSITION'); },
     employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
     roleLabel () { return this.$store.getters['context/currentRoleLabel'] || '—'; },
     profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
@@ -324,8 +326,9 @@ export default {
     async saveNumerators () { try { await this.$api.saveNumerators(this.numeratorRows); this.notifyOk(_tr('Нумератори збережено')); } catch (e) { this.notifyError(e); } },
     async loadProfiles () { try { this.clinicProfiles = (await this.$api.clinicProfiles()) || []; } catch (e) { this.clinicProfiles = []; } },
     clinicProfileCaption (code) { const p = this.clinicProfiles.find(x => x.code === code); return p ? p.caption : code; },
-    applyProfile () {
-      const p = this.clinicProfiles.find(x => x.code === this.clinicProfileCode);
+    applyProfile (code) {
+      const target = typeof code === 'string' ? code : this.clinicProfileCode;
+      const p = this.clinicProfiles.find(x => x.code === target);
       if (!p) return;
       this.$q.dialog({ title: _tr('Застосувати профіль «{0}»?', [p.caption]), message: p.description + (' ' + _tr('Реквізити лабораторії не змінюються.')), cancel: { label: _tr('Скасувати'), flat: true }, ok: { label: _tr('Застосувати'), color: 'primary' }, persistent: true })
         .onOk(async () => {

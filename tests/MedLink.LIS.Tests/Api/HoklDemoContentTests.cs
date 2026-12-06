@@ -226,6 +226,37 @@ public class HoklDemoContentTests
         Assert.True(range.Min(r => r.StartsAt) < now.AddDays(-5) && range.Max(r => r.StartsAt) > now.AddDays(10));
     }
 
+    // ------------------------------------------------------------------ профіль налаштувань HOKL_TRANSITION
+
+    [Fact]
+    public async Task Hokl_settings_follow_transition_profile_once_and_keep_later_admin_changes()
+    {
+        var s = await _f.InHoklAsync(async (_, db) =>
+        {
+            var marked = await db.SeedMarkers.AsNoTracking().AnyAsync(m => m.Code == MedLink.LIS.Api.Data.Seed.SeedService.MarkerCode(HoklDemoSeeder.SettingsProfileMarker));
+            return (marked, settings: await db.Settings.AsNoTracking().FirstAsync());
+        });
+        Assert.True(s.marked);
+        Assert.Equal("HOKL_TRANSITION", s.settings.ClinicProfile);
+        Assert.Equal(30, s.settings.CriticalEscalationMinutes);
+        Assert.Equal("WARN", s.settings.QcEnforcementMode);
+        Assert.False(s.settings.QcRerouteOnFail);
+        Assert.True(s.settings.ReceiveAllowsUncollected);
+        Assert.Equal("AFTER_WITHIN_N", s.settings.CriticalNotifyMode);
+        Assert.Equal("PRECHECK", s.settings.AutoverifyMode);
+
+        // адміністратор змінив строк — повторний прохід сідера (рестарт, повторне засівання) його не перезаписує
+        var head = await _f.HoklAsync("head");
+        try
+        {
+            await Json(await head.PutAsJsonAsync($"{Base}/settings/lab", new { criticalEscalationMinutes = 45 }));
+            var applied = await _f.InHoklAsync((sp, _) => sp.GetRequiredService<HoklDemoSeeder>().EnsureTransitionProfileAsync());
+            Assert.Equal(0, applied);
+            Assert.Equal(45, (await Json(await head.GetAsync($"{Base}/settings/lab")))["criticalEscalationMinutes"]!.GetValue<int>());
+        }
+        finally { await head.PutAsJsonAsync($"{Base}/settings/lab", new { criticalEscalationMinutes = 30 }); }
+    }
+
     // ------------------------------------------------------------------ ідемпотентність
 
     [Fact]

@@ -21,6 +21,8 @@ public sealed class HoklDemoSeeder
 {
     public const string DefaultTenantId = "0c0f1a00-0000-4000-8000-0000000000c1";
     public const string OrgMarker = "hokl.org", HistoryMarker = "hokl.history", KpiMarker = "hokl.kpi";
+    /// <summary>Одноразовий маркер профілю налаштувань HOKL_TRANSITION (рішення наради 04.12.2026). Нова версія профілю — новий суфікс маркера.</summary>
+    public const string SettingsProfileMarker = "hokl.settings.hokl_transition.v1";
     public const string ConnectorName = "Коннектор ургентної лабораторії";
     public const string DistrictPriceList = "OKL-DISTRICT";
 
@@ -168,6 +170,8 @@ public sealed class HoklDemoSeeder
                 _db.ChangeTracker.Clear();
             }
         });
+        // профіль ХОКЛ застосовується один раз (маркер): пізніші зміни адміністратора в «Налаштуваннях лабораторії» не перезаписуються
+        await Step("", "Профіль налаштувань ХОКЛ (перехідний період)", EnsureTransitionProfileAsync);
         await Step(HoklClientsSeeder.Marker, "Клініки-замовники", () => _services.GetRequiredService<HoklClientsSeeder>().RepairHistoryAsync());
         await Step("", "Лікарі й чергування", () => _services.GetRequiredService<HoklDutySeeder>().SeedAsync());
         await Step(HoklQualitySeeder.Marker, "Контроль якості", () => _services.GetRequiredService<HoklQualitySeeder>().SeedAsync());
@@ -183,6 +187,20 @@ public sealed class HoklDemoSeeder
         await Step("", "Екрани роликів", async () => { await _services.GetRequiredService<HoklScreensSeeder>().RunAsync(); return 0; });
         // A5: останнім кроком і щоразу — жоден попередній крок не лишає автоверифікованих відхилень
         await Step("", "Відхилення без автоверифікації", () => _services.GetRequiredService<HoklLiveRepair>().FixAutoVerifiedDeviationsAsync());
+    }
+
+    /// <summary>
+    /// Один раз застосовує профіль HOKL_TRANSITION до налаштувань лабораторії тенанта (з аудитом APPLY_PROFILE) і ставить маркер
+    /// SettingsProfileMarker. Повторний виклик (рестарт, повторне засівання, скидання даних) нічого не змінює — значення, які адміністратор
+    /// змінив пізніше, зберігаються. Повертає 1, якщо профіль застосовано, інакше 0.
+    /// </summary>
+    public async Task<int> EnsureTransitionProfileAsync()
+    {
+        if (await MarkedAsync(SettingsProfileMarker)) return 0;
+        await _services.GetRequiredService<SettingsService>().ApplyProfileAsync(ClinicProfiles.HoklTransition);
+        await MarkAsync(SettingsProfileMarker, "Профіль налаштувань ХОКЛ — перехідний період (нарада 04.12.2026)");
+        _log.LogInformation("ХОКЛ: застосовано профіль налаштувань {Profile}", ClinicProfiles.HoklTransition);
+        return 1;
     }
 
     /// <summary>Агрегати сирої історії — з оперативних даних; старші періоди до KpiYears років — модель із сезонністю (HoklKpiHistory).</summary>
