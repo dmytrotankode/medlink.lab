@@ -10,6 +10,7 @@ using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Data.Seed;
 using MedLink.LIS.Api.Data.Seed.Hokl;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Services;
 using MedLink.LIS.Api.Services.Stand;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -291,6 +292,159 @@ public class StandRollForwardTests
             }
         }
     }
+
+    // ------------------------------------------------------------------ QC-LOTS: без дублів лотів і цілей (стенд ХОКЛ, 06.12)
+
+    [Fact]
+    public void Emulator_served_analyzer_is_connector_tcp_on_loopback()
+    {
+        Assert.True(QcLotsInvariant.ServedByEmulator(new LabAnalyzer { ConnectorId = "c", ConnectionMode = "TCP", TcpHost = "127.0.0.1" }));
+        Assert.True(QcLotsInvariant.ServedByEmulator(new LabAnalyzer { ConnectorId = "c", ConnectionMode = "TCP", TcpHost = "localhost" }));
+        Assert.False(QcLotsInvariant.ServedByEmulator(new LabAnalyzer { ConnectorId = null, ConnectionMode = "TCP", TcpHost = "127.0.0.1" }));
+        Assert.False(QcLotsInvariant.ServedByEmulator(new LabAnalyzer { ConnectorId = "c", ConnectionMode = "TCP", TcpHost = "192.168.1.102" }));
+        Assert.False(QcLotsInvariant.ServedByEmulator(new LabAnalyzer { ConnectorId = "c", ConnectionMode = "TCP", TcpHost = "0.0.0.0" }));
+        Assert.False(QcLotsInvariant.ServedByEmulator(new LabAnalyzer { ConnectorId = "c", ConnectionMode = "COM", TcpHost = "127.0.0.1" }));
+    }
+
+    [Fact]
+    public async Task Qc_lots_go_only_to_emulator_analyzer_without_own_lot_and_rerun_adds_no_duplicates()
+    {
+        var robot = StandRobot.EmployeeId(HoklDemoSeeder.DefaultTenantId);
+        var sfx = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        // EMU — емулятор, своїх лотів немає; OWN — емулятор, власний чинний лот з історією і порожній лот робота; OTHER — не емулятор, порожній лот робота
+        var (emu, own, other, ownLot, robotOnOwn, robotOnOther) = await _f.InHoklAsync(async (_, db) =>
+        {
+            var type = await db.AnalyzerTypes.AsNoTracking().FirstAsync(t => t.Code == "SYSMEXXN");
+            var connector = await db.Connectors.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Id).FirstAsync();
+            var hema = await db.Analyzers.AsNoTracking().Include(a => a.ParameterMap).FirstAsync(a => a.Code == "OKL-HEMA");
+            LabAnalyzer New(string code, bool served)
+            {
+                var a = new LabAnalyzer
+                {
+                    Code = $"{code}-{sfx}", Name = "Sysmex XN (тест QC-LOTS)", AnalyzerTypeId = type.Id, ConnectionMode = "TCP", IsActive = true,
+                    ConnectorId = served ? connector : null, TcpHost = served ? "127.0.0.1" : "10.0.0.15", TcpPort = 47111
+                };
+                foreach (var m in hema.ParameterMap)
+                    a.ParameterMap.Add(new LabAnalyzerParameterMap { AnalyzerId = a.Id, AnalyzerCode = m.AnalyzerCode, TestCode = m.TestCode, Factor = 1, IsEnabled = true });
+                db.Analyzers.Add(a);
+                return a;
+            }
+            var e = New("T-XN-EMU", true); var o = New("T-XN-OWN", true); var x = New("T-XN-OTHER", false);
+            var lab = new LabQcMaterial { AnalyzerId = o.Id, Name = "Контроль лабораторії", Level = "LEVEL_2_NORMAL", LotNumber = "LAB-" + sfx, ExpiryDate = DateTime.UtcNow.Date.AddMonths(6), IsActive = true };
+            lab.Targets.Add(new LabQcTarget { QcMaterialId = lab.Id, TestCode = "WBC", TargetMean = 7, TargetSd = 0.3 });
+            db.QcMaterials.Add(lab);
+            db.QcResults.Add(new LabQcResult { QcMaterialId = lab.Id, AnalyzerId = o.Id, TestCode = "WBC", MeasuredValue = 7.1, TargetMean = 7, TargetSd = 0.3, ZScore = 0.33, RunAt = DateTime.UtcNow.AddHours(-2) });
+            LabQcMaterial RobotLot(LabAnalyzer a, string lot)
+            {
+                var m = new LabQcMaterial { AnalyzerId = a.Id, Name = "Контроль (робот)", Level = "LEVEL_1_LOW", LotNumber = lot, ExpiryDate = DateTime.UtcNow.Date.AddMonths(12), IsActive = true, CreatedBy = robot };
+                m.Targets.Add(new LabQcTarget { QcMaterialId = m.Id, TestCode = "WBC", TargetMean = 2.9, TargetSd = 0.12 });
+                db.QcMaterials.Add(m);
+                return m;
+            }
+            var r1 = RobotLot(o, "XN1-24091");
+            var r2 = RobotLot(x, "XN2-24092");
+            await db.SaveChangesAsync();
+            return (e.Id, o.Id, x.Id, lab.Id, r1.Id, r2.Id);
+        });
+
+        var first = await QcLotsAsync();
+        Assert.False(first.Before.Ok);
+        Assert.True(first.After.Ok, first.After.Actual);
+        Assert.True(first.Changes >= 4, first.Before.Actual); // 2 лоти на EMU + 2 деактивації
+
+        var builtIn = StandQcLots.All.Where(l => l.TypeCode == "SYSMEXXN").Select(l => l.Lot).ToList();
+        async Task<List<LabQcMaterial>> MaterialsAsync(string analyzerId) =>
+            await _f.InHoklAsync(async (_, db) => await db.QcMaterials.AsNoTracking().Include(m => m.Targets).Where(m => m.AnalyzerId == analyzerId).ToListAsync());
+
+        // EMU: по одному лоту кожного рівня, по одній цілі на тест
+        var emuLots = await MaterialsAsync(emu);
+        foreach (var lot in builtIn)
+        {
+            var m = Assert.Single(emuLots, x => x.LotNumber == lot);
+            Assert.True(m.IsActive);
+            Assert.NotEmpty(m.Targets);
+            Assert.Equal(m.Targets.Count, m.Targets.Select(t => t.TestCode.ToUpperInvariant()).Distinct().Count());
+        }
+        // OWN: вбудовані лоти не створено, порожній лот робота деактивовано (не видалено), власний лот не зачеплено
+        var ownLots = await MaterialsAsync(own);
+        Assert.DoesNotContain(ownLots, m => builtIn.Contains(m.LotNumber) && m.IsActive);
+        var deactivated = Assert.Single(ownLots, m => m.Id == robotOnOwn);
+        Assert.False(deactivated.IsActive);
+        Assert.NotEqual(RecordStates.Deleted, deactivated.RecordState);
+        Assert.True(Assert.Single(ownLots, m => m.Id == ownLot).IsActive);
+        // OTHER (не емулятор): нічого нового, лот робота деактивовано
+        var otherLots = await MaterialsAsync(other);
+        Assert.False(Assert.Single(otherLots).IsActive);
+        // жоден прилад типу без емулятора не отримав активних лотів робота
+        var strayRobotLots = await _f.InHoklAsync(async (_, db) => await db.QcMaterials.AsNoTracking()
+            .CountAsync(m => m.IsActive && m.CreatedBy == robot && builtIn.Contains(m.LotNumber) && m.AnalyzerId != emu && m.RecordState != RecordStates.Deleted));
+        Assert.Equal(0, strayRobotLots);
+        // деактивації в аудиті
+        var audited = await _f.InHoklAsync(async (_, db) => await db.AuditLog.AsNoTracking()
+            .CountAsync(l => l.Action == "DEACTIVATE" && l.Entity == "lab_qc_material" && (l.EntityId == robotOnOwn || l.EntityId == robotOnOther)));
+        Assert.Equal(2, audited);
+
+        // повторний прогін: нічого не змінює
+        var second = await QcLotsAsync();
+        Assert.True(second.Before.Ok, second.Before.Actual);
+        Assert.Equal(0, second.Changes);
+        var emuAgain = await MaterialsAsync(emu);
+        Assert.Equal(emuLots.Count, emuAgain.Count);
+        Assert.Equal(emuLots.Sum(m => m.Targets.Count), emuAgain.Sum(m => m.Targets.Count));
+
+        // прострочений лот поновлюється тим самим записом без дублів цілей; повторна копія лоту робота деактивується
+        var xn1 = emuAgain.Single(m => m.LotNumber == builtIn[0]);
+        var copy = await _f.InHoklAsync(async (_, db) =>
+        {
+            var m = await db.QcMaterials.FirstAsync(x => x.Id == xn1.Id);
+            m.ExpiryDate = DateTime.UtcNow.Date.AddDays(-1);
+            var dup = new LabQcMaterial { AnalyzerId = emu, Name = "Повтор (робот)", Level = m.Level, LotNumber = m.LotNumber, ExpiryDate = DateTime.UtcNow.Date.AddMonths(12), IsActive = true, CreatedBy = robot };
+            dup.Targets.Add(new LabQcTarget { QcMaterialId = dup.Id, TestCode = "WBC", TargetMean = 2.9, TargetSd = 0.12 });
+            db.QcMaterials.Add(dup);
+            await db.SaveChangesAsync();
+            return dup.Id;
+        });
+        var third = await QcLotsAsync();
+        Assert.False(third.Before.Ok);
+        Assert.True(third.After.Ok, third.After.Actual);
+        var emuFinal = await MaterialsAsync(emu);
+        var renewed = emuFinal.Single(m => m.Id == xn1.Id);
+        Assert.True(renewed.IsActive);
+        Assert.True(renewed.ExpiryDate > DateTime.UtcNow.Date.AddDays(14));
+        Assert.Equal(xn1.Targets.Count, renewed.Targets.Count);
+        Assert.False(emuFinal.Single(m => m.Id == copy).IsActive);
+        Assert.Single(emuFinal, m => m.LotNumber == builtIn[0] && m.IsActive);
+
+        // цілі ідемпотентні за кодом тесту: повтор коду (в іншому регістрі) в запиті оновлює наявну ціль
+        var code = renewed.Targets[0].TestCode;
+        var count = await _f.InHoklAsync(async (sp, db) =>
+        {
+            await StandRobot.ActAsync(db, sp.GetRequiredService<ICurrentEmployee>());
+            var updated = await sp.GetRequiredService<QcService>().UpdateMaterialAsync(renewed.Id, new QcMaterialRequest
+            {
+                Level = renewed.Level, ExpiryDate = renewed.ExpiryDate, OpenStabilityDays = renewed.OpenStabilityDays, IsActive = true,
+                Targets = { new QcTargetRequest { TestCode = code.ToLowerInvariant(), TargetMean = 3.0, TargetSd = 0.1 }, new QcTargetRequest { TestCode = code, TargetMean = 3.1, TargetSd = 0.1 } }
+            });
+            return updated.Targets.Count(t => t.TestCode.Equals(code, StringComparison.OrdinalIgnoreCase));
+        });
+        Assert.Equal(1, count);
+    }
+
+    /// <summary>Перевірка й ремонт QC-LOTS в організації ХОКЛ від імені «Робота стенду», як у прокрутці.</summary>
+    private Task<(StandCheck Before, int Changes, StandCheck After)> QcLotsAsync() => _f.InHoklAsync(async (sp, db) =>
+    {
+        var robot = await StandRobot.ActAsync(db, sp.GetRequiredService<ICurrentEmployee>());
+        var ctx = new StandRunContext
+        {
+            Db = db, Services = sp, Tenant = new StandTenant(HoklDemoSeeder.DefaultTenantId, StandProfiles.Hokl, 60), Options = StandOptions.From(_f.Config),
+            Now = DateTime.UtcNow, RobotId = robot
+        };
+        var inv = new QcLotsInvariant();
+        var before = await inv.CheckAsync(ctx);
+        var changes = before.Ok ? 0 : await ctx.InTxAsync(() => inv.RepairAsync(ctx));
+        db.ChangeTracker.Clear();
+        return (before, changes, await inv.CheckAsync(ctx));
+    });
 
     [Fact]
     public void Expected_volume_follows_profile_and_weekends()

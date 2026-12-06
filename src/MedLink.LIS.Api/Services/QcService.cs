@@ -95,7 +95,8 @@ public sealed class QcService
         if (string.IsNullOrWhiteSpace(req.LotNumber)) throw ValidationException.Field("lotNumber", "Вкажіть номер лоту");
         var m = new LabQcMaterial { AnalyzerId = req.AnalyzerId, Name = req.Name, Level = req.Level, LotNumber = req.LotNumber, Manufacturer = req.Manufacturer, ExpiryDate = req.ExpiryDate, OpenedAt = req.OpenedAt, OpenStabilityDays = req.OpenStabilityDays, IsActive = req.IsActive };
         if (req.ActiveRules != null) m.ActiveRules = NormalizeRules(req.ActiveRules);
-        foreach (var t in req.Targets) m.Targets.Add(ToTarget(t, m.Id));
+        // одна ціль на код тесту: повтор коду в запиті оновлює ту саму ціль (останнє значення)
+        foreach (var t in UniqueTargets(req.Targets)) m.Targets.Add(ToTarget(t, m.Id));
         _db.QcMaterials.Add(m);
         _audit.Log("CREATE", "lab_qc_material", m.Id, null, req);
         await _db.SaveChangesAsync();
@@ -118,10 +119,10 @@ public sealed class QcService
         m.IsActive = req.IsActive;
         if (req.Targets.Count > 0)
         {
-            // upsert цілей за testCode
-            foreach (var t in req.Targets)
+            // upsert цілей за testCode (без урахування регістру; повтор коду в запиті — одна ціль)
+            foreach (var t in UniqueTargets(req.Targets))
             {
-                var existing = m.Targets.FirstOrDefault(x => x.TestCode == t.TestCode);
+                var existing = m.Targets.FirstOrDefault(x => string.Equals(x.TestCode, t.TestCode, StringComparison.OrdinalIgnoreCase));
                 if (existing == null) m.Targets.Add(ToTarget(t, m.Id));
                 else
                 {
@@ -150,6 +151,10 @@ public sealed class QcService
         _audit.Log("DELETE", "lab_qc_target", targetId, new { t.TestCode }, null);
         await _db.SaveChangesAsync();
     }
+
+    /// <summary>Цілі запиту без повторів коду тесту (без урахування регістру); з повторів береться останній.</summary>
+    private static IEnumerable<QcTargetRequest> UniqueTargets(IEnumerable<QcTargetRequest> targets) =>
+        targets.GroupBy(t => t.TestCode ?? "", StringComparer.OrdinalIgnoreCase).Select(g => g.Last());
 
     private static LabQcTarget ToTarget(QcTargetRequest t, string materialId)
     {

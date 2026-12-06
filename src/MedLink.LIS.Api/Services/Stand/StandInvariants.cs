@@ -479,26 +479,87 @@ public sealed class CashInvariant : IStandInvariant
 
 // ------------------------------------------------------------------ якість і склад
 
-/// <summary>Лоти ВКЯ емуляторів приладів є в довіднику організації (інакше ЛІС відкидає ранкову ВКЯ: «Лот ВКЯ … не знайдено»).</summary>
+/// <summary>
+/// Лоти ВКЯ емуляторів приладів є в довіднику організації (інакше ЛІС відкидає ранкову ВКЯ: «Лот ВКЯ … не знайдено»).
+/// Вбудовані лоти емулятора (StandQcLots) реєструються лише на приладі, який обслуговує емулятор (приєднаний до коннектора за адресою
+/// 127.0.0.1 — так його налаштовують tools/deploy/device-emulator/stand-setup*.sh), і лише якщо на ньому немає власного чинного лоту
+/// з цілями: емулятор із --qc-lots lis надсилає ті лоти, які є в ЛІС. Якщо емулятор не обслуговує жоден прилад типу — лоти отримує
+/// один прилад типу, і лише коли жоден прилад цього типу не має чинного лоту. Порожні (без точок) лоти, створені цим інваріантом
+/// (автор — «Робот стенду») на приладі, де вони зайві, деактивуються (не видаляються) із записом в аудит.
+/// </summary>
 public sealed class QcLotsInvariant : IStandInvariant
 {
     public string Code => "QC-LOTS";
     public string Title => "Лоти ВКЯ емуляторів приладів";
 
     private sealed record Need(LabAnalyzer Analyzer, StandQcLot Lot, LabQcMaterial? Existing, List<QcTargetRequest> Targets);
+    private sealed record Plan(List<Need> Needs, List<(LabQcMaterial Material, string AnalyzerCode)> Redundant);
 
-    private static async Task<List<Need>> NeedsAsync(StandRunContext c)
+    private static readonly string[] LoopbackHosts = { "127.0.0.1", "localhost", "::1", "[::1]" };
+
+    /// <summary>Прилад обслуговує емулятор стенду: приєднаний до коннектора, TCP на петльовій адресі (stand-setup*.sh, analyzer_req.py).</summary>
+    public static bool ServedByEmulator(LabAnalyzer a) =>
+        a.ConnectorId != null && string.Equals(a.ConnectionMode, "TCP", StringComparison.OrdinalIgnoreCase) && a.TcpHost != null
+        && LoopbackHosts.Contains(a.TcpHost.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsBuiltIn(LabQcMaterial m, string typeCode) => StandQcLots.All.Any(l => l.TypeCode == typeCode && l.Lot == m.LotNumber);
+
+    /// <summary>Чинний лот: активний, не прострочений, з цілями.</summary>
+    private static bool Usable(LabQcMaterial m, DateTime today) => m.IsActive && m.ExpiryDate >= today && m.Targets.Count > 0;
+
+    private static async Task<Plan> PlanAsync(StandRunContext c)
     {
         var types = StandQcLots.TypeCodes.ToList();
         var analyzers = await c.Db.Analyzers.AsNoTracking().Include(a => a.AnalyzerType).Include(a => a.ParameterMap)
             .Where(a => a.IsActive && a.RecordState != RecordStates.Deleted && a.AnalyzerType != null && types.Contains(a.AnalyzerType.Code)).ToListAsync();
+        var ids = analyzers.Select(a => a.Id).ToList();
+        var materials = (await c.Db.QcMaterials.AsNoTracking().Include(m => m.Targets)
+                .Where(m => ids.Contains(m.AnalyzerId) && m.RecordState != RecordStates.Deleted).ToListAsync())
+            .OrderBy(m => m.CreatedOn).ThenBy(m => m.Id).ToLookup(m => m.AnalyzerId);
+        var materialIds = materials.SelectMany(g => g).Select(m => m.Id).ToList();
+        var withHistory = (await c.Db.QcResults.AsNoTracking().Where(r => materialIds.Contains(r.QcMaterialId)).Select(r => r.QcMaterialId).Distinct().ToListAsync()).ToHashSet();
         var tests = await c.Db.Tests.AsNoTracking().Where(t => t.IsActive).Select(t => t.Code).ToListAsync();
         var testSet = tests.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var layers = await c.Db.ReferenceLayers.AsNoTracking().Where(l => l.IsActive && l.AnalyzerCode != null).Select(l => new { l.AnalyzerCode, l.TestCode }).ToListAsync();
-        var horizon = c.Now.Date.AddDays(14);
+        var today = c.Now.Date;
+        var horizon = today.AddDays(14);
+
+        // прилади, на яких ведуться вбудовані лоти емулятора
+        var hosts = new HashSet<string>();
+        foreach (var type in analyzers.GroupBy(a => a.AnalyzerType!.Code))
+        {
+            var served = type.Where(ServedByEmulator).ToList();
+            if (served.Count > 0) { hosts.UnionWith(served.Select(a => a.Id)); continue; }
+            // емулятор тип не обслуговує: вбудовані лоти веде один прилад — той, де вони вже чинні, або (коли жоден прилад типу
+            // не має чинного лоту) перший, переважно з уже наявними вбудованими лотами
+            var ordered = type.OrderBy(a => a.Code, StringComparer.Ordinal).ToList();
+            var current = ordered.FirstOrDefault(a => materials[a.Id].Any(m => IsBuiltIn(m, type.Key) && Usable(m, today)));
+            if (current != null) { hosts.Add(current.Id); continue; }
+            if (ordered.Any(a => materials[a.Id].Any(m => Usable(m, today)))) continue;
+            hosts.Add((ordered.FirstOrDefault(a => materials[a.Id].Any(m => IsBuiltIn(m, type.Key))) ?? ordered[0]).Id);
+        }
+
         var needs = new List<Need>();
-        foreach (var a in analyzers)
-            foreach (var lot in StandQcLots.All.Where(l => l.TypeCode == a.AnalyzerType!.Code))
+        var redundant = new List<(LabQcMaterial, string)>();
+        foreach (var a in analyzers.OrderBy(a => a.Code, StringComparer.Ordinal))
+        {
+            var typeCode = a.AnalyzerType!.Code;
+            var mats = materials[a.Id].ToList();
+            // власний чинний лот лабораторії (не вбудований) — емулятор надсилає його, вбудовані не потрібні
+            var ownUsable = mats.Where(m => !IsBuiltIn(m, typeCode) && Usable(m, today)).ToList();
+
+            var hostsBuiltIns = hosts.Contains(a.Id) && ownUsable.Count == 0;
+            // основний екземпляр кожного вбудованого лоту на приладі: з історією, далі активний, далі найстаріший
+            var chosen = mats.Where(m => IsBuiltIn(m, typeCode)).GroupBy(m => m.LotNumber)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(m => withHistory.Contains(m.Id)).ThenByDescending(m => m.IsActive).First());
+
+            // зайві порожні лоти робота: прилад не веде вбудовані лоти (є власний чинний лот або прилад не обслуговує емулятор)
+            // чи це повтор того самого лоту на приладі
+            foreach (var m in mats.Where(m => m.IsActive && m.CreatedBy == c.RobotId && IsBuiltIn(m, typeCode) && !withHistory.Contains(m.Id)))
+                if (!hostsBuiltIns || chosen[m.LotNumber].Id != m.Id) redundant.Add((m, a.Code));
+
+            if (!hostsBuiltIns) continue;
+            foreach (var lot in StandQcLots.All.Where(l => l.TypeCode == typeCode))
             {
                 var targets = new List<QcTargetRequest>();
                 foreach (var (channel, t) in lot.Targets)
@@ -507,14 +568,18 @@ public sealed class QcLotsInvariant : IStandInvariant
                                ?? layers.FirstOrDefault(l => string.Equals(l.AnalyzerCode, channel, StringComparison.OrdinalIgnoreCase))?.TestCode
                                ?? (testSet.Contains(channel) ? tests.First(x => x.Equals(channel, StringComparison.OrdinalIgnoreCase)) : null)
                                ?? (StandQcLots.Aliases.TryGetValue(channel, out var alias) && testSet.Contains(alias) ? alias : null);
-                    if (code != null) targets.Add(new QcTargetRequest { TestCode = code, TargetMean = t.Mean, TargetSd = t.Sd });
+                    // одна ціль на код тесту (два канали можуть вести до одного тесту)
+                    if (code != null && !targets.Any(x => x.TestCode.Equals(code, StringComparison.OrdinalIgnoreCase)))
+                        targets.Add(new QcTargetRequest { TestCode = code, TargetMean = t.Mean, TargetSd = t.Sd });
                 }
                 if (targets.Count == 0) continue;
-                var existing = await c.Db.QcMaterials.AsNoTracking().Include(m => m.Targets).FirstOrDefaultAsync(m => m.AnalyzerId == a.Id && m.LotNumber == lot.Lot && m.RecordState != RecordStates.Deleted);
-                var ok = existing != null && existing.IsActive && existing.ExpiryDate >= horizon && targets.All(t => existing.Targets.Any(x => x.TestCode == t.TestCode));
+                var existing = chosen.GetValueOrDefault(lot.Lot);
+                var ok = existing != null && existing.IsActive && existing.ExpiryDate >= horizon
+                         && targets.All(t => existing.Targets.Any(x => x.TestCode.Equals(t.TestCode, StringComparison.OrdinalIgnoreCase)));
                 if (!ok) needs.Add(new Need(a, lot, existing, targets));
             }
-        return needs;
+        }
+        return new Plan(needs, redundant);
     }
 
     public async Task<bool> AppliesAsync(StandRunContext c)
@@ -525,16 +590,20 @@ public sealed class QcLotsInvariant : IStandInvariant
 
     public async Task<StandCheck> CheckAsync(StandRunContext c)
     {
-        var needs = await NeedsAsync(c);
-        return new StandCheck(needs.Count == 0, needs.Count == 0 ? "0" : $"{needs.Count}: " + string.Join(", ", needs.Select(n => $"{n.Lot.Lot} ({n.Analyzer.Code})")),
-            "0 відсутніх або прострочених лотів");
+        var p = await PlanAsync(c);
+        var parts = new List<string>();
+        if (p.Needs.Count > 0) parts.Add($"відсутні {p.Needs.Count}: " + string.Join(", ", p.Needs.Select(n => $"{n.Lot.Lot} ({n.Analyzer.Code})")));
+        if (p.Redundant.Count > 0) parts.Add($"зайві {p.Redundant.Count}: " + string.Join(", ", p.Redundant.Select(r => $"{r.Material.LotNumber} ({r.AnalyzerCode})")));
+        var ok = parts.Count == 0;
+        return new StandCheck(ok, ok ? "0" : string.Join("; ", parts), "0 відсутніх, прострочених або зайвих лотів");
     }
 
     public async Task<int> RepairAsync(StandRunContext c)
     {
         var qc = c.Get<QcService>();
+        var plan = await PlanAsync(c);
         var n = 0;
-        foreach (var need in await NeedsAsync(c))
+        foreach (var need in plan.Needs)
         {
             var req = new QcMaterialRequest
             {
@@ -544,6 +613,19 @@ public sealed class QcLotsInvariant : IStandInvariant
             };
             if (need.Existing == null) await qc.CreateMaterialAsync(req); else await qc.UpdateMaterialAsync(need.Existing.Id, req);
             n++;
+        }
+        if (plan.Redundant.Count > 0)
+        {
+            var audit = c.Get<IAuditService>();
+            var ids = plan.Redundant.Select(r => r.Material.Id).ToList();
+            foreach (var m in await c.Db.QcMaterials.Where(m => ids.Contains(m.Id) && m.IsActive).ToListAsync())
+            {
+                m.IsActive = false;
+                audit.Log("DEACTIVATE", "lab_qc_material", m.Id, new { m.LotNumber, m.AnalyzerId, isActive = true }, new { isActive = false },
+                    "Робот стенду: зайвий порожній лот емулятора (на приладі є інший чинний лот з історією або прилад не обслуговує емулятор)");
+                n++;
+            }
+            await c.Db.SaveChangesAsync();
         }
         return n;
     }
