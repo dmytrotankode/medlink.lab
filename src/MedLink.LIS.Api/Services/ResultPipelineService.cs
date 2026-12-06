@@ -9,6 +9,7 @@ using MedLink.LIS.Api.Data;
 using MedLink.LIS.Api.Data.Entities;
 using MedLink.LIS.Api.Domain;
 using MedLink.LIS.Api.Infrastructure;
+using MedLink.LIS.Api.Localization;
 using MedLink.LIS.Api.Models;
 using MedLink.LIS.Core.Clinical;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,11 @@ public sealed class ResultEntry
     public bool ValueIsFinal { get; set; }
     public bool AboveRange { get; set; }
     public string? AcceptAttemptId { get; set; }
+    /// <summary>Причина виправлення наявного значення (код зі <see cref="ResultCorrectionReasons"/> + текст); обов'язкова, коли працівник змінює значення, що вже є.</summary>
+    public string? ReasonCode { get; set; }
+    public string? ReasonText { get; set; }
+    /// <summary>Службова причина для внутрішніх потоків (повторний підрахунок, повторний імпорт): замінює вибір причини користувачем; в API не передається.</summary>
+    public string? SystemReasonCode { get; set; }
 }
 
 public sealed partial class ResultPipelineService
@@ -147,7 +153,13 @@ public sealed partial class ResultPipelineService
         if (dictItem != null) text = dictItem.Value;
         if (def.ResultType == "DROPDOWN" && text != null && def.DropdownOptions.Count > 0 && !def.DropdownOptions.Contains(text, StringComparer.OrdinalIgnoreCase))
             throw ValidationException.Field("stringValue", $"Значення має бути одним із: {string.Join(", ", def.DropdownOptions)}");
-        var analyzerId = entry.AnalyzerId ?? test.AssignedAnalyzerId;
+        // B1: працівник змінює наявне значення → нова версія з автором-працівником; значення приладу незмінне, прилад/повідомлення/час/прапорці успадковуються
+        var existing = test.Result;
+        var isCorrection = existing != null && !entry.IsSystem && !entry.IsCalculated && entry.AcceptAttemptId == null && prevStatus != OrderTestStatuses.Rerun;
+        // B2: повтор повідомлення приладу не змінює результат, який працівник уже виправив
+        if (existing != null && entry.IsSystem && !entry.IsCalculated && existing.IsCorrected && prevStatus != OrderTestStatuses.Rerun)
+            throw new ConflictException($"Тест {test.TestCode}: значення приладу виправлено вручну — повторна передача не перезаписує виправлення; для нового вимірювання призначте повтор") { Code = "CORRECTED_BY_USER" };
+        var analyzerId = isCorrection ? (existing!.AnalyzerId ?? entry.AnalyzerId ?? test.AssignedAnalyzerId) : (entry.AnalyzerId ?? test.AssignedAnalyzerId);
 
         double? dilution = entry.DilutionFactor ?? (prevStatus == OrderTestStatuses.Rerun ? test.DilutionFactor : null);
         if (dilution is <= 1) dilution = null;
@@ -182,9 +194,12 @@ public sealed partial class ResultPipelineService
             }
         }
         if (numeric.HasValue) numeric = Math.Round(numeric.Value, Math.Clamp(def.DecimalPlaces, 0, 6));
-
         var now = DateTime.UtcNow;
         var methodCode = await ResolveMethodAsync(entry, test, def, analyzerId);
+        // B3: нове значення замість наявного — лише з причиною (сервер перевіряє незалежно від інтерфейсу)
+        var valueChanged = isCorrection && ValueDiffers(existing!, numeric, numeric.HasValue ? null : text, entry.ReportText);
+        (string? Code, string? Text) reason = default;
+        if (valueChanged) reason = entry.SystemReasonCode != null ? (entry.SystemReasonCode, entry.ReasonText ?? entry.Comment) : ResultCorrectionReasons.Require(entry.ReasonCode, entry.ReasonText, "виправлення результату");
         var ctx = BuildPatientContext(order, order.Patient, def, methodCode);
 
         // Каскад норм
@@ -257,7 +272,8 @@ public sealed partial class ResultPipelineService
             {
                 OrderTestId = test.Id, AttemptNo = 1, Kind = "INITIAL", NumericValue = result.NumericValue, StringValue = result.StringValue, Unit = result.Unit, Flag = result.Flag, MethodCode = result.MethodCode,
                 DilutionFactor = result.DilutionFactor, RawValue = result.RawValue, OutOfLinearity = result.OutOfLinearity, AnalyzerId = result.AnalyzerId, ReagentLotId = result.ReagentLotId,
-                EnteredById = result.EnteredById, EnteredAt = result.EnteredAt, IsAccepted = true
+                EnteredById = result.EnteredById, EnteredAt = result.EnteredAt, IsAccepted = true,
+                RawMessageId = result.RawMessageId, MeasuredAt = result.MeasuredAt, AnalyzerFlags = result.AnalyzerFlags, ReportText = result.ReportText
             };
             attempts.Add(legacy); _db.ResultAttempts.Add(legacy);
         }
@@ -269,11 +285,9 @@ public sealed partial class ResultPipelineService
         }
         else
         {
-            _db.ResultHistory.Add(new LabResultHistory
-            {
-                OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "SUPERSEDED", NumericValue = result.NumericValue,
-                StringValue = result.StringValue, Flag = result.Flag, ActorId = result.EnteredById, At = result.EnteredAt, SnapshotJson = Snapshot(result), MethodCode = result.MethodCode
-            });
+            // B4: рядок SUPERSEDED дублював попередню подію (v1 двічі) — попередній стан лишається в рядку ENTERED/CORRECTED
+            if (valueChanged && !result.IsCorrected && result.InstrumentValue == null && result.RawMessageId != null && result.EnteredById == null)
+                result.InstrumentValue = InstrumentValueText(result);
             result.Version++;
         }
 
@@ -292,13 +306,18 @@ public sealed partial class ResultPipelineService
         result.PreviousValue = delta.HasPrevious ? delta.PreviousValue : null;
         result.PreviousAt = delta.HasPrevious ? delta.PreviousAt : null;
         result.AnalyzerId = analyzerId;
-        result.AnalyzerFlags = entry.AnalyzerFlags;
-        result.RawMessageId = entry.RawMessageId;
+        // Виправлення успадковує зв'язок із приладом; зв'язування незіставленого результату приносить власне повідомлення приладу
+        if (!isCorrection || entry.RawMessageId != null)
+        {
+            result.AnalyzerFlags = entry.AnalyzerFlags;
+            result.RawMessageId = entry.RawMessageId;
+            result.MeasuredAt = entry.MeasuredAt;
+        }
         result.OperatorComment = entry.Comment;
         result.ReportText = entry.ReportText;
-        result.EnteredById = entry.IsSystem ? null : _current.EmployeeId;
-        result.EnteredAt = now;
-        result.MeasuredAt = entry.MeasuredAt;
+        var actorId = entry.IsSystem ? null : _current.EmployeeId;
+        // Збереження без зміни значення (лише коментар, методика) не робить працівника автором значення приладу
+        if (!(isCorrection && !valueChanged)) { result.EnteredById = actorId; result.EnteredAt = now; }
         result.PerformerId = entry.PerformerId ?? test.PerformerId;
         result.ExternalReference = entry.ExternalReference;
         result.IsAutoVerified = decision.Approved;
@@ -313,6 +332,8 @@ public sealed partial class ResultPipelineService
         result.DilutionFactor = dilution;
         result.RawValue = rawValue;
         result.OutOfLinearity = outOfLinearity;
+        if (valueChanged) result.IsCorrected = true;
+        else if (isNewMeasurement) { result.IsCorrected = false; result.InstrumentValue = null; }
 
         if (autoFactor.HasValue)
         {
@@ -345,6 +366,8 @@ public sealed partial class ResultPipelineService
                 var chosen = attempts.FirstOrDefault(a => a.Id == entry.AcceptAttemptId) ?? throw NotFoundException.For("Спроба вимірювання", entry.AcceptAttemptId);
                 foreach (var a in attempts) a.IsAccepted = a.Id == chosen.Id;
                 chosen.Flag = flag; chosen.AcceptedById = _current.EmployeeId; chosen.AcceptedAt = now; chosen.Comment = entry.Comment ?? chosen.Comment;
+                result.IsCorrected = chosen.Kind == "CORRECTION";
+                result.RawMessageId = chosen.RawMessageId; result.MeasuredAt = chosen.MeasuredAt; result.AnalyzerFlags = chosen.AnalyzerFlags; result.ReportText = chosen.ReportText ?? result.ReportText;
             }
             else if (isNewMeasurement)
             {
@@ -355,12 +378,39 @@ public sealed partial class ResultPipelineService
                     OrderTestId = test.Id, AttemptNo = attempts.Count + 1, NumericValue = numeric, StringValue = result.StringValue, Unit = result.Unit, Flag = flag,
                     Kind = isNew ? "INITIAL" : dilution.HasValue ? (prev?.OutOfLinearity == true ? "AUTO_DILUTION" : "DILUTION") : "RERUN",
                     DilutionFactor = dilution, RawValue = rawValue, OutOfLinearity = outOfLinearity, AnalyzerId = analyzerId, EnteredById = result.EnteredById ?? (entry.IsSystem ? "SYSTEM:" + analyzerId : null),
-                    EnteredAt = now, IsAccepted = true, Comment = entry.Comment ?? linearityMsg, MethodCode = methodCode
+                    EnteredAt = now, IsAccepted = true, Comment = entry.Comment ?? linearityMsg, MethodCode = methodCode,
+                    RawMessageId = entry.RawMessageId, MeasuredAt = entry.MeasuredAt, AnalyzerFlags = entry.AnalyzerFlags, ReportText = entry.ReportText
+                };
+                attempts.Add(att); _db.ResultAttempts.Add(att);
+            }
+            else if (valueChanged)
+            {
+                // Спроба приладу не змінюється: виправлення — нова спроба CORRECTION від працівника (зв'язок із повідомленням, час і прапорці приладу успадковано)
+                foreach (var a in attempts) a.IsAccepted = false;
+                var att = new LabResultAttempt
+                {
+                    OrderTestId = test.Id, AttemptNo = attempts.Count == 0 ? 1 : attempts.Max(a => a.AttemptNo) + 1, Kind = "CORRECTION", NumericValue = numeric, StringValue = result.StringValue, Unit = result.Unit, Flag = flag,
+                    DilutionFactor = dilution, RawValue = rawValue, OutOfLinearity = outOfLinearity, AnalyzerId = analyzerId, EnteredById = _current.EmployeeId, EnteredAt = now, IsAccepted = true,
+                    Comment = entry.Comment, MethodCode = methodCode, RawMessageId = result.RawMessageId, MeasuredAt = result.MeasuredAt, AnalyzerFlags = result.AnalyzerFlags, ReportText = entry.ReportText,
+                    ReasonCode = reason.Code, ReasonText = reason.Text
+                };
+                attempts.Add(att); _db.ResultAttempts.Add(att);
+            }
+            else if (entry.IsSystem)
+            {
+                // B1: повторна передача приладу (інше повідомлення) не редагує попередню спробу — додається нова спроба RETRANSMIT
+                foreach (var a in attempts) a.IsAccepted = false;
+                var att = new LabResultAttempt
+                {
+                    OrderTestId = test.Id, AttemptNo = attempts.Count == 0 ? 1 : attempts.Max(a => a.AttemptNo) + 1, Kind = "RETRANSMIT", NumericValue = numeric, StringValue = result.StringValue, Unit = result.Unit, Flag = flag,
+                    DilutionFactor = dilution, RawValue = rawValue, OutOfLinearity = outOfLinearity, AnalyzerId = analyzerId, EnteredById = "SYSTEM:" + analyzerId, EnteredAt = now, IsAccepted = true,
+                    Comment = entry.Comment, MethodCode = methodCode, RawMessageId = entry.RawMessageId, MeasuredAt = entry.MeasuredAt, AnalyzerFlags = entry.AnalyzerFlags, ReportText = entry.ReportText
                 };
                 attempts.Add(att); _db.ResultAttempts.Add(att);
             }
             else
             {
+                // збереження працівником без зміни значення (коментар, методика): значення спроби не змінюється
                 var cur = attempts.FirstOrDefault(a => a.IsAccepted) ?? attempts.OrderBy(a => a.AttemptNo).Last();
                 cur.MethodCode = methodCode; cur.NumericValue = numeric; cur.StringValue = result.StringValue; cur.Unit = result.Unit; cur.Flag = flag; cur.DilutionFactor = dilution; cur.RawValue = rawValue; cur.OutOfLinearity = outOfLinearity;
             }
@@ -372,8 +422,10 @@ public sealed partial class ResultPipelineService
         _db.ResultHistory.Add(new LabResultHistory
         {
             OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = isNew ? "ENTERED" : "CORRECTED", NumericValue = numeric,
-            StringValue = result.StringValue, Flag = flag, ActorId = result.EnteredById ?? (entry.IsSystem ? "SYSTEM:" + analyzerId : null), At = now,
-            Comment = entry.Comment, SnapshotJson = Snapshot(result)
+            StringValue = result.StringValue, Flag = flag, ActorId = actorId ?? (entry.IsCalculated ? CalcActor : entry.IsSystem ? "SYSTEM:" + analyzerId : null), At = now,
+            Comment = entry.Comment, SnapshotJson = Snapshot(result), ReasonCode = reason.Code, ReasonText = reason.Text, MethodCode = result.MethodCode,
+            Source = HistorySource(result),
+            RawMessageId = result.RawMessageId, MeasuredAt = result.MeasuredAt, ReportText = result.ReportText
         });
         if (autoFactor.HasValue)
             _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "RERUN", NumericValue = numeric, Flag = flag, ActorId = "SYSTEM:AUTO_DILUTION", At = now, Comment = linearityMsg });
@@ -409,7 +461,8 @@ public sealed partial class ResultPipelineService
         _audit.Log(isNew ? "RESULT_ENTERED" : "RESULT_CORRECTED", "lab_test_result", result.Id, null,
             new { test.TestCode, numeric, text, flag, delta.DeltaPercent, delta.IsAlert, autoVerified = decision.Approved && autoFactor == null, block = result.AutoVerifyBlockReason, layer = result.AppliedLayerName,
                   dilution, rawValue, outOfLinearity, autoDilution = autoFactor, reagentLot = result.ReagentLotNumber, acceptedAttempt = entry.AcceptAttemptId,
-                  calculated = entry.IsCalculated, formula = result.CalcFormula, inputs = result.CalcInputsJson });
+                  calculated = entry.IsCalculated, formula = result.CalcFormula, inputs = result.CalcInputsJson,
+                  correction = valueChanged ? new { reason.Code, reason.Text, instrumentValue = result.InstrumentValue, rawMessageId = result.RawMessageId } : null });
         await _db.SaveChangesAsync();
         if (ResultFlags.IsCritical(result.Flag)) CriticalAlertSignal.Raise();
         if (!entry.IsCalculated) await RecalculateOrderAsync(order.Id, warnings);
@@ -441,9 +494,21 @@ public sealed partial class ResultPipelineService
 
     private static string? FallbackNormText(LabTestDefinition def) => def.ResultType is "TEXT" or "DROPDOWN" && def.DropdownOptions.Count > 0 ? def.DropdownOptions[0] : null;
 
+    private static bool ValueDiffers(LabTestResult existing, double? numeric, string? text, string? reportText)
+        => existing.NumericValue != numeric
+           || !string.Equals(existing.StringValue ?? "", text ?? "", StringComparison.Ordinal)
+           || !string.Equals(existing.ReportText ?? "", reportText ?? "", StringComparison.Ordinal);
+
+    /// <summary>Значення приладу для позначки «виправлено · прилад: …» (інваріантний формат; інтерфейс підставляє кому).</summary>
+    private static string? InstrumentValueText(LabTestResult r)
+    {
+        var v = r.NumericValue.HasValue ? r.NumericValue.Value.ToString("0.######", CultureInfo.InvariantCulture) : r.StringValue;
+        return v == null ? null : v.Length > 64 ? v.Substring(0, 61) + "..." : v;
+    }
+
     private static string Snapshot(LabTestResult r) => JsonSerializer.Serialize(new
     {
-        r.NumericValue, r.StringValue, r.Unit, r.Flag, r.NormLow, r.NormHigh, r.CritLow, r.CritHigh, r.DeltaPercent, r.DeltaAlert, r.AnalyzerId, r.AnalyzerFlags,
+        r.ReportText, r.RawMessageId, r.MeasuredAt, r.IsCorrected, r.InstrumentValue, r.NumericValue, r.StringValue, r.Unit, r.Flag, r.NormLow, r.NormHigh, r.CritLow, r.CritHigh, r.DeltaPercent, r.DeltaAlert, r.AnalyzerId, r.AnalyzerFlags,
         r.IsAutoVerified, r.VerifiedById, r.VerifiedAt, r.VerificationComment, r.OperatorComment, r.EnteredById, r.EnteredAt, r.Version
     });
 
@@ -515,16 +580,69 @@ public sealed partial class ResultPipelineService
         return await RowAsync(test.Id);
     }
 
+    /// <summary>
+    /// A2: безпечна групова верифікація. Сервер сам розбирає вибране на категорії (не покладаючись на інтерфейс):
+    /// чисті — групою; відхилення L/H — лише з явним переліком <see cref="VerifyBatchRequest.ConfirmedAbnormalIds"/> (інакше 409 ABNORMAL_CONFIRM_REQUIRED, нічого не верифікується);
+    /// критичні, виправлені, з блокуванням ВКЯ, з дефектом проби, delta-alert, поза лінійністю, цитологія/висновки та показники з ручною верифікацією — лише поштучно (пропускаються з причиною).
+    /// Усе виконується однією транзакцією.
+    /// </summary>
     public async Task<object> VerifyBatchAsync(VerifyBatchRequest req)
     {
-        var verified = new List<string>();
+        var ids = (req.OrderTestIds ?? new List<string>()).Where(i => !string.IsNullOrWhiteSpace(i)).Distinct().ToList();
+        if (ids.Count == 0) throw ValidationException.Field("orderTestIds", "Оберіть результати для верифікації");
+        var tests = await RowQuery().Where(t => ids.Contains(t.Id)).ToListAsync();
+        var confirmed = (req.ConfirmedAbnormalIds ?? new List<string>()).ToHashSet();
         var skipped = new List<object>();
-        foreach (var id in req.OrderTestIds.Distinct())
+        var eligible = new List<string>();
+        var unconfirmed = new List<LabOrderTest>();
+        foreach (var id in ids)
+        {
+            var t = tests.FirstOrDefault(x => x.Id == id);
+            if (t == null) { skipped.Add(new { id, code = "NOT_FOUND", reason = "Тест не знайдено" }); continue; }
+            var (kind, reason) = await ClassifyForGroupAsync(t);
+            if (kind == GroupKind.SingleOnly) skipped.Add(new { id, code = "SINGLE_ONLY", testCode = t.TestCode, reason });
+            else if (kind == GroupKind.Abnormal && !confirmed.Contains(id)) unconfirmed.Add(t);
+            else eligible.Add(id);
+        }
+        if (unconfirmed.Count > 0)
+        {
+            var lines = unconfirmed.Select(t => $"{t.TestCode} {DtoMapper.FormatValue(t.Result!.NumericValue, t.Result.StringValue, t.Test?.DecimalPlaces ?? 2)} {t.Result.Unit} ({t.Result.Flag})".Replace("  ", " ").Trim()).ToArray();
+            throw new LisException(409, ApiText.Errors.ConflictTitle,
+                $"Серед вибраних {unconfirmed.Count} з відхиленням від норми: {string.Join(", ", lines)}. Перегляньте їх і підтвердіть явно — групова верифікація без підтвердження неможлива",
+                new Dictionary<string, string[]> { ["abnormalIds"] = unconfirmed.Select(t => t.Id).ToArray() }) { Code = "ABNORMAL_CONFIRM_REQUIRED" };
+        }
+
+        var verified = new List<string>();
+        await using var tx = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync() : null;
+        foreach (var id in eligible)
         {
             try { await VerifyAsync(id, new VerifyRequest { Comment = req.Comment }); verified.Add(id); }
-            catch (LisException ex) { skipped.Add(new { id, reason = ex.Message }); }
+            catch (LisException ex) { skipped.Add(new { id, code = ex.Code ?? "REJECTED", reason = ex.Message }); }
         }
+        _audit.Log("VERIFY_BATCH", "lab_order_test", null, null, new { requested = ids.Count, verified = verified.Count, skipped = skipped.Count, confirmedAbnormal = eligible.Count(i => confirmed.Contains(i)) });
+        await _db.SaveChangesAsync();
+        if (tx != null) await tx.CommitAsync();
         return new { verified = verified.Count, verifiedIds = verified, skipped };
+    }
+
+    private enum GroupKind { Clean, Abnormal, SingleOnly }
+
+    /// <summary>Категорія результату для групової верифікації (A2).</summary>
+    private async Task<(GroupKind Kind, string? Reason)> ClassifyForGroupAsync(LabOrderTest t)
+    {
+        var r = t.Result;
+        if (r == null) return (GroupKind.Clean, null); // VerifyAsync сам відхилить «немає результату»
+        if (ResultFlags.IsCritical(r.Flag)) return (GroupKind.SingleOnly, $"Критичне значення {t.TestCode} верифікується лише поштучно");
+        if (r.IsCorrected) return (GroupKind.SingleOnly, $"Значення {t.TestCode} виправлено вручну — верифікація лише поштучно");
+        if (t.Test?.ResultType == "REPORT" || !string.IsNullOrWhiteSpace(r.ReportText)) return (GroupKind.SingleOnly, $"Висновок {t.TestCode} (цитологія, патологія) верифікується лише поштучно");
+        if (t.Test?.RequiresManualVerification == true) return (GroupKind.SingleOnly, $"Показник {t.TestCode} вимагає ручної верифікації лікарем");
+        var defect = SampleQualityDefects(t.Sample);
+        if (defect != null) return (GroupKind.SingleOnly, $"Дефект проби ({defect}) — верифікація {t.TestCode} лише поштучно");
+        if (await IsLockedOutAsync(r.AnalyzerId ?? t.AssignedAnalyzerId, t.TestCode)) return (GroupKind.SingleOnly, $"Аналізатор заблоковано за ВКЯ для {t.TestCode} — верифікація лише поштучно");
+        if (r.DeltaAlert) return (GroupKind.SingleOnly, $"Різка зміна відносно попереднього ({t.TestCode}) — верифікація лише поштучно");
+        if (r.OutOfLinearity) return (GroupKind.SingleOnly, $"Значення {t.TestCode} поза лінійністю приладу — верифікація лише поштучно");
+        if (r.Flag is ResultFlags.Low or ResultFlags.High or ResultFlags.Abnormal) return (GroupKind.Abnormal, null);
+        return (GroupKind.Clean, null);
     }
 
     public async Task<WorklistRowDto> RejectAsync(string orderTestId, string reason)
@@ -623,17 +741,25 @@ public sealed partial class ResultPipelineService
         return await RowAsync(test.Id);
     }
 
-    public async Task<WorklistRowDto> DeleteResultAsync(string orderTestId, string? reason)
+    public async Task<WorklistRowDto> DeleteResultAsync(string orderTestId, string? reasonCode, string? reasonText)
     {
         var test = await LoadAsync(orderTestId);
         var rule = _policy.Ensure(LisEntities.OrderTest, TestActions.DeleteResult, test.Status, $"Тест {test.TestCode}");
         var result = test.Result ?? throw new ConflictException("Результат відсутній");
-        _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "DELETED", NumericValue = result.NumericValue, StringValue = result.StringValue, Flag = result.Flag, ActorId = _current.EmployeeId, Comment = reason, SnapshotJson = Snapshot(result) });
+        // B3: видалення — лише з причиною (код + текст)
+        var reason = ResultCorrectionReasons.Require(reasonCode, reasonText, "видалення результату");
+        _db.ResultHistory.Add(new LabResultHistory
+        {
+            OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "DELETED", NumericValue = result.NumericValue, StringValue = result.StringValue, Flag = result.Flag,
+            ActorId = _current.EmployeeId, Comment = reason.Text, SnapshotJson = Snapshot(result), ReasonCode = reason.Code, ReasonText = reason.Text,
+            Source = HistorySource(result),
+            RawMessageId = result.RawMessageId, MeasuredAt = result.MeasuredAt, ReportText = result.ReportText
+        });
         _db.Results.Remove(result);
         test.Result = null;
         test.Status = rule.ToStatus!;
         _state.RecomputeReopen(test.Order!);
-        _audit.Log("RESULT_DELETED", "lab_test_result", result.Id, new { result.NumericValue, result.StringValue, result.Flag }, null, reason);
+        _audit.Log("RESULT_DELETED", "lab_test_result", result.Id, new { result.NumericValue, result.StringValue, result.Flag, result.InstrumentValue, result.RawMessageId }, new { reason.Code }, reason.Text ?? ResultCorrectionReasons.NameOf(reason.Code));
         await _db.SaveChangesAsync();
         await RecalculateOrderAsync(test.OrderId, new List<string>());
         return await RowAsync(test.Id);
@@ -660,7 +786,7 @@ public sealed partial class ResultPipelineService
             TestActions.Reject => await RejectAsync(orderTestId, comment ?? ""),
             TestActions.Rerun => await RerunAsync(orderTestId, comment),
             TestActions.Reopen => await ReopenAsync(orderTestId, comment),
-            TestActions.DeleteResult => await DeleteResultAsync(orderTestId, comment),
+            TestActions.DeleteResult => await DeleteResultAsync(orderTestId, null, comment),
             TestActions.StartAnalysis => await StartAnalysisAsync(orderTestId),
             _ => throw new ValidationException($"Невідома дія '{action}' для тесту")
         };
@@ -679,11 +805,89 @@ public sealed partial class ResultPipelineService
         return await RowAsync(test.Id);
     }
 
-    public async Task<List<LabResultHistory>> HistoryAsync(string orderTestId)
+    /// <summary>Автор розрахованого значення в історії (не прилад і не працівник).</summary>
+    private const string CalcActor = "SYSTEM:CALC";
+
+    /// <summary>Джерело значення для події історії: INSTRUMENT | MANUAL | CORRECTION | CALCULATED.</summary>
+    private static string HistorySource(LabTestResult r)
+        => r.IsCalculated ? "CALCULATED" : r.IsCorrected ? "CORRECTION" : r.RawMessageId != null && r.AnalyzerId != null ? "INSTRUMENT" : "MANUAL";
+
+    /// <summary>
+    /// B4: історія показника — «Хто / Дія / Причина / Джерело»; без службових дублів (SUPERSEDED). Хронологічно від нового до старого.
+    /// Для виправлення — значення, яке передав прилад (остання подія приладу перед виправленням).
+    /// </summary>
+    public async Task<List<ResultHistoryDto>> HistoryAsync(string orderTestId)
     {
         if (!await _db.OrderTests.AnyAsync(t => t.Id == orderTestId)) throw NotFoundException.For("Тест замовлення", orderTestId);
-        return await _db.ResultHistory.AsNoTracking().Where(h => h.OrderTestId == orderTestId).OrderByDescending(h => h.At).ToListAsync();
+        var rows = await _db.ResultHistory.AsNoTracking().Where(h => h.OrderTestId == orderTestId && h.Action != "SUPERSEDED").ToListAsync();
+        rows = rows.OrderByDescending(h => h.At).ThenByDescending(h => h.Version).ToList();
+        var employeeIds = rows.Select(h => h.ActorId).Where(a => a != null && !a.StartsWith("SYSTEM:")).Distinct().ToList();
+        var names = employeeIds.Count == 0 ? new Dictionary<string, string?>() : await _db.Employees.AsNoTracking().Where(e => employeeIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.Caption);
+        var analyzerIds = rows.Select(h => h.ActorId).Where(a => a != null && a.StartsWith("SYSTEM:")).Select(a => a!.Substring(7)).Where(a => a.Length > 0).Distinct().ToList();
+        var analyzers = analyzerIds.Count == 0 ? new Dictionary<string, string>() : await _db.Analyzers.AsNoTracking().Where(a => analyzerIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.Name);
+        var current = await _db.Results.AsNoTracking().Where(r => r.OrderTestId == orderTestId).Select(r => r.InstrumentValue).FirstOrDefaultAsync();
+
+        // значення приладу на момент кожного виправлення
+        var instrumentAt = new Dictionary<string, string?>();
+        string? lastInstrument = null;
+        foreach (var h in Enumerable.Reverse(rows))
+        {
+            if (h.Action is "ENTERED" or "CORRECTED" && h.Source == "INSTRUMENT") lastInstrument = HistoryValueText(h);
+            else if (h.Action == "DELETED") lastInstrument = null;
+            if (h.Action == "CORRECTED" && h.Source == "CORRECTION" && h.ReasonCode != null) instrumentAt[h.Id] = lastInstrument ?? current;
+        }
+
+        return rows.Select(h =>
+        {
+            var kind = ActorKindOf(h);
+            var actor = kind switch
+            {
+                "EMPLOYEE" => names.GetValueOrDefault(h.ActorId!) ?? "—",
+                "INSTRUMENT" => h.ActorId == null ? "Прилад" : "Прилад: " + (analyzers.GetValueOrDefault(h.ActorId.Substring(7)) ?? h.ActorId.Substring(7)),
+                _ => h.ActorId == CalcActor ? "Розрахунок" : "Система"
+            };
+            return new ResultHistoryDto
+            {
+                Id = h.Id, Version = h.Version, Action = h.Action, ActionLabel = ActionLabel(h.Action, h.Source, kind, h.ReasonCode != null), NumericValue = h.NumericValue, StringValue = h.StringValue,
+                ReportText = h.ReportText, Flag = h.Flag, ActorId = h.ActorId, ActorName = actor, ActorKind = kind, At = h.At, MeasuredAt = h.MeasuredAt, Comment = h.Comment,
+                MethodCode = h.MethodCode, ReasonCode = h.ReasonCode, ReasonName = ResultCorrectionReasons.NameOf(h.ReasonCode), ReasonText = h.ReasonText, Source = h.Source, SourceLabel = SourceLabel(h.Source), RawMessageId = h.RawMessageId,
+                InstrumentValue = instrumentAt.GetValueOrDefault(h.Id)
+            };
+        }).ToList();
     }
+
+    /// <summary>EMPLOYEE — працівник; INSTRUMENT — прилад (SYSTEM:&lt;analyzerId&gt;); SYSTEM — розрахунок, автоматичне розведення, службові дії.</summary>
+    private static string ActorKindOf(LabResultHistory h)
+    {
+        if (h.ActorId == null) return h.Source == "INSTRUMENT" && h.Action is "ENTERED" or "CORRECTED" ? "INSTRUMENT" : "SYSTEM";
+        if (!h.ActorId.StartsWith("SYSTEM:")) return "EMPLOYEE";
+        return h.ActorId is CalcActor or "SYSTEM:AUTO_DILUTION" or "SYSTEM:" ? "SYSTEM" : "INSTRUMENT";
+    }
+
+    private static string? HistoryValueText(LabResultHistory h)
+        => h.NumericValue.HasValue ? h.NumericValue.Value.ToString("0.######", CultureInfo.InvariantCulture) : h.StringValue;
+
+    private static string ActionLabel(string action, string? source, string actorKind, bool hasReason) => action switch
+    {
+        "ENTERED" => source == "CALCULATED" ? "Розраховано" : actorKind == "INSTRUMENT" ? "Введено приладом" : "Введено вручну",
+        "CORRECTED" => source == "CALCULATED" ? "Перераховано"
+            : actorKind == "INSTRUMENT" ? "Повторна передача приладу"
+            : hasReason ? "Виправлено вручну"
+            : actorKind == "EMPLOYEE" ? "Змінено вручну (без зміни значення)" : "Змінено",
+        "VERIFIED" => "Верифіковано",
+        "AUTO_VERIFIED" => "Автоверифіковано",
+        "REJECTED" => "Відхилено",
+        "REOPENED" => "Повернуто в роботу",
+        "RERUN" => "Повтор",
+        "DELETED" => "Видалено",
+        "ANNULLED" => "Анульовано",
+        "FLAG_OVERRIDDEN" => "Змінено прапорець",
+        _ => action
+    };
+
+    private static string? SourceLabel(string? source) => source switch { "INSTRUMENT" => "Прилад", "MANUAL" => "Вручну", "CORRECTION" => "Виправлено", "CALCULATED" => "Розрахунок", _ => null };
+
+    public static IReadOnlyList<ResultCorrectionReason> CorrectionReasons() => ResultCorrectionReasons.All;
 
     /// <summary>Повторна спроба автоверифікації для вказаних (або всіх RESULTED) тестів.</summary>
     public async Task<object> AutoVerifyAsync(List<string>? ids)

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -22,8 +22,11 @@ public sealed class EhealthRegistry
 {
     private readonly SandboxStore _store;
     private readonly SandboxOptions _o;
+    private readonly ScenarioEngine? _engine;
 
-    public EhealthRegistry(SandboxStore store, SandboxOptions o) { _store = store; _o = o; }
+    public EhealthRegistry(SandboxStore store, SandboxOptions o) : this(store, o, null) { }
+
+    public EhealthRegistry(SandboxStore store, SandboxOptions o, ScenarioEngine? engine) { _store = store; _o = o; _engine = engine; }
 
     private static readonly byte[] OidSignedData = { 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x02 };
     private static readonly byte[] OidData = { 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x01 };
@@ -97,12 +100,54 @@ public sealed class EhealthRegistry
         return errors;
     }
 
+    /// <summary>
+    /// Асинхронна job ЄСОЗ. Результат визначає сценарій операції «job»: відмова — failed 422 (validation_failed), помилка — failed 500,
+    /// «без відповіді» чи «рішення оператора» — job лишається pending, доки оператор не натисне «Обробити» або «Провалити».
+    /// </summary>
     private EhJob NewJob(string kind, string? target, string? linkEntity, string? linkHref, string? extra = null)
     {
         var job = new EhJob { Id = Guid.NewGuid().ToString(), Kind = kind, TargetId = target, Extra = extra, PollsLeft = Math.Max(0, _o.Ehealth.JobPendingPolls), LinkEntity = linkEntity, LinkHref = linkHref, CreatedAt = DateTime.UtcNow };
+        var d = _engine?.Resolve("ehealth", "job") ?? ScenarioDecision.Default;
+        job.Scenario = d.Label == "" ? null : d.Label;
+        switch (d.Outcome)
+        {
+            case ScenarioOutcomes.Reject: Fail(job, d.Http ?? 422, d.Message ?? DefaultFailure(kind)); break;
+            case ScenarioOutcomes.Error or ScenarioOutcomes.Down: Fail(job, d.Http ?? 500, d.Message ?? "Internal server error while processing the job"); break;
+            case ScenarioOutcomes.Timeout: job.Hold = true; job.PollsLeft = int.MaxValue; break;
+            default:
+                if (d.Manual) { job.Hold = true; job.PollsLeft = int.MaxValue; }
+                else if (d.DelayMs > 0) job.PollsLeft += Math.Max(1, d.DelayMs / 1000);
+                break;
+        }
         _store.State.EhJobs[job.Id] = job;
         _store.Touch();
         return job;
+    }
+
+    private static string DefaultFailure(string kind) => kind switch
+    {
+        "submit" => "Diagnostic report: equipment reference is required for this service (НСЗУ)",
+        "cancel" => "Diagnostic report cannot be cancelled: it is used in a completed service request",
+        "complete" => "Service request cannot be completed: diagnostic report is not found",
+        "specimen" or "specimen_process" => "Specimen type does not match the service request",
+        _ => "Validation failed"
+    };
+
+    private static void Fail(EhJob job, int status, string message) { job.FailStatus = status; job.FailMessage = message; job.PollsLeft = Math.Min(job.PollsLeft, 0); }
+
+    /// <summary>Рішення оператора щодо job, що чекає (кнопки пульту).</summary>
+    public bool Operator(string jobId, bool process, string? message = null)
+    {
+        lock (_store.Gate)
+        {
+            if (!_store.State.EhJobs.TryGetValue(jobId, out var job) || job.Applied) return false;
+            job.Hold = false; job.PollsLeft = 0;
+            if (process) { job.FailStatus = null; job.FailMessage = null; }
+            else Fail(job, 422, string.IsNullOrWhiteSpace(message) ? DefaultFailure(job.Kind) : message!);
+            job.Scenario = process ? "оператор: обробити" : "оператор: провалити";
+            _store.Touch();
+            return true;
+        }
     }
 
     public EhOutcome SubmitPackage(string patientId, string? signedData, bool cancel)
@@ -235,7 +280,20 @@ public sealed class EhealthRegistry
         lock (_store.Gate)
         {
             if (!_store.State.EhJobs.TryGetValue(id, out var job)) return ("not_found", null);
-            if (job.PollsLeft > 0) { job.PollsLeft--; _store.Touch(); return ("pending", job); }
+            if (job.Hold || job.PollsLeft > 0) { if (!job.Hold) job.PollsLeft--; _store.Touch(); return ("pending", job); }
+            if (!job.Applied && job.FailStatus != null)
+            {
+                // job не пройшла: ресурс не створено — повторна подача з тим самим id можлива
+                job.Applied = true;
+                var s = _store.State;
+                switch (job.Kind)
+                {
+                    case "submit": if (job.TargetId != null && s.EhReports.TryGetValue(job.TargetId, out var r) && !r.Registered) s.EhReports.Remove(job.TargetId); break;
+                    case "specimen": if (job.TargetId != null && s.EhSpecimens.TryGetValue(job.TargetId, out var sp) && !sp.Registered) s.EhSpecimens.Remove(job.TargetId); break;
+                    case "use": if (job.TargetId != null && s.EhServiceRequests.TryGetValue(job.TargetId, out var u)) { u.UsedByLegalEntity = null; u.UsedByEmployee = null; } break;
+                }
+                _store.Touch();
+            }
             if (!job.Applied)
             {
                 job.Applied = true;
@@ -469,5 +527,5 @@ public static class EhealthModule
         ["EhealthResponse"] = new JsonObject { ["error"] = error, ["meta"] = Meta(code) }
     });
 
-    private static IResult Error(int code, string type, string message) => Envelope(code, new JsonObject { ["type"] = type, ["message"] = message });
+    public static IResult Error(int code, string type, string message) => Envelope(code, new JsonObject { ["type"] = type, ["message"] = message });
 }

@@ -70,7 +70,7 @@ public static class LabFlow
     }
 
     public static async Task<JsonNode> Enter(LisApiFactory f, string employee, FlowOrder o, string code, double value, string? analyzerId = null)
-        => await Json(await f.As(employee).PutAsJsonAsync($"/api/v1/lab/results/{o.Test(code)}", new { numericValue = value, analyzerId }));
+        => await Json(await f.As(employee).PutAsJsonAsync($"/api/v1/lab/results/{o.Test(code)}", new { numericValue = value, analyzerId, reasonCode = "TYPO" }));   // причина діє лише при зміні наявного значення
 
     /// <summary>Нова інсталяція коннектора, зареєстрована за install key → (id, apiKey).</summary>
     public static async Task<(string Id, string ApiKey, string InstallKey)> NewConnector(LisApiFactory f, string? name = null)

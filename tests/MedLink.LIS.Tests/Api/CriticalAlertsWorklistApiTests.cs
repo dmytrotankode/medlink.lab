@@ -139,7 +139,7 @@ public class CriticalAlertsWorklistApiTests
             Assert.Equal(0, (await Run(adminA))["escalated"]!.GetValue<int>());
 
             await Json(await adminA.PostAsJsonAsync($"{Base}/panic-calls", new { resultId = r1, doctorName = "Іванчук М.П.", phone = "+380501234567", readbackConfirmed = true }));
-            await Json(await adminA.PutAsJsonAsync($"{Base}/results/{noDoctor.TestId}", new { numericValue = 2.0 }));
+            await Json(await adminA.PutAsJsonAsync($"{Base}/results/{noDoctor.TestId}", new { numericValue = 2.0, reasonCode = "RERUN_CONFIRMED" }));
             var settled = await Run(adminA);
             Assert.Equal(1, settled["acknowledged"]!.GetValue<int>());
             Assert.Equal(1, settled["closed"]!.GetValue<int>());

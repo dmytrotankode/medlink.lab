@@ -224,9 +224,22 @@ public sealed class AnalyzerService
         return await q.OrderByDescending(m => m.ReceivedAt).ToPagedAsync(paging);
     }
 
+    /// <summary>Повідомлення пов'язане з результатом, якщо його ключ збігається з raw_message_id результату, спроби чи події історії.</summary>
+    public static async Task<bool> IsLinkedToResultsAsync(LisDbContext db, LabAnalyzerMessage m)
+    {
+        if (string.IsNullOrEmpty(m.MessageKey)) return false;
+        var key = m.MessageKey;
+        return await db.Results.AsNoTracking().AnyAsync(r => r.RawMessageId == key)
+               || await db.ResultAttempts.AsNoTracking().AnyAsync(a => a.RawMessageId == key)
+               || await db.ResultHistory.AsNoTracking().AnyAsync(h => h.RawMessageId == key);
+    }
+
     public async Task DeleteMessageAsync(string analyzerId, string messageId)
     {
         var m = await _db.AnalyzerMessages.FirstOrDefaultAsync(x => x.Id == messageId && x.AnalyzerId == analyzerId) ?? throw NotFoundException.For("Повідомлення", messageId);
+        // B5: сире повідомлення, з якого отримано результати, — первинний доказ значення: видаляти заборонено
+        if (await IsLinkedToResultsAsync(_db, m)) throw new ConflictException("Повідомлення приладу пов'язане з результатами — його не можна видалити: це первинні дані вимірювання") { Code = "MESSAGE_LINKED" };
+        _audit.Log("ANALYZER_MESSAGE_DELETED", "lab_analyzer_message", m.Id, new { m.AnalyzerId, m.Direction, m.ReceivedAt, m.MessageKey }, null);
         _db.AnalyzerMessages.Remove(m);
         await _db.SaveChangesAsync();
     }

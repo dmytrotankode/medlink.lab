@@ -45,6 +45,10 @@ internal static class TestDatabase
         return connectionString;
     }
 
+    /// <summary>Рядок власника для окремої (не ЛІС) бази на тому ж сервері PostgreSQL — напр. база стендів зовнішніх систем.</summary>
+    public static string Owner(string database) =>
+        new NpgsqlConnectionStringBuilder(AppConnectionString) { Database = database, Username = OwnerUsername, Password = OwnerPassword }.ConnectionString;
+
     public static string App(string ownerConnectionString)
     {
         var app = new NpgsqlConnectionStringBuilder(AppConnectionString);

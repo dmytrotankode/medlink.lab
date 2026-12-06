@@ -93,7 +93,7 @@ public sealed class DemoAnalyticsSeeder
 
     public async Task SeedAsync()
     {
-        if (await _db.SeedMarkers.AnyAsync(m => m.Code == SeedService.MarkerCode(Marker))) return;
+        if (await _db.SeedMarkers.AnyAsync(m => m.Code == SeedService.MarkerCode(Marker))) { await RepairAutoVerifiedDeviationsAsync(); return; }
         var admin = await _db.Employees.FirstOrDefaultAsync(e => e.Id == DemoDataSeeder.Admin);
         if (admin == null) return;
         _current.Set(admin, admin.Id, "seed");
@@ -111,6 +111,7 @@ public sealed class DemoAnalyticsSeeder
             _db.ChangeTracker.AutoDetectChangesEnabled = detect;
             await new EpiSignalService(_db, _current).ScanAsync();
             _db.SeedMarkers.Add(new LabSeedMarker { Code = SeedService.MarkerCode(Marker), Note = "Демо-історія BI-аналітики за 90 діб", AppliedOn = DateTime.UtcNow });
+            _db.SeedMarkers.Add(new LabSeedMarker { Code = SeedService.MarkerCode(DemoAutoVerifyRepair.AnalyticsMarker), Note = "Без автоверифікованих відхилень", AppliedOn = DateTime.UtcNow });
             await _db.SaveChangesAsync();
             await tx.CommitAsync();
             _log.LogInformation("Демо-історію BI створено за {Ms} мс", sw.ElapsedMilliseconds);
@@ -122,6 +123,16 @@ public sealed class DemoAnalyticsSeeder
             _log.LogError(ex, "Демо-історію BI не створено");
         }
         finally { _db.ChangeTracker.AutoDetectChangesEnabled = detect; }
+    }
+
+    /// <summary>A5: стенд, засіяний до 05.12.2026, мав автоверифіковані відхилення — один раз переводимо їх у верифіковані лікарем.</summary>
+    private async Task RepairAutoVerifiedDeviationsAsync()
+    {
+        var code = SeedService.MarkerCode(DemoAutoVerifyRepair.AnalyticsMarker);
+        if (await _db.SeedMarkers.AnyAsync(m => m.Code == code)) return;
+        await DemoAutoVerifyRepair.RunAsync(_db, DemoDataSeeder.Doctor, _log);
+        _db.SeedMarkers.Add(new LabSeedMarker { Code = code, Note = "Без автоверифікованих відхилень", AppliedOn = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
     }
 
     private async Task<List<string>> SeedPatientsAsync(int count)
@@ -246,7 +257,8 @@ public sealed class DemoAnalyticsSeeder
                     if (critical) value = critHi != null ? critHi.Value * (1.02 + _rnd.NextDouble() * 0.2) : critLo!.Value * (0.7 + _rnd.NextDouble() * 0.25);
                     var flag = critHi != null && value >= critHi ? ResultFlags.CritHigh : critLo != null && value <= critLo ? ResultFlags.CritLow : value > hi ? ResultFlags.High : value < lo ? ResultFlags.Low : ResultFlags.Normal;
                     var entered = resulted.AddMinutes(_rnd.Next(4) + (rerun ? 25 : 0));
-                    var auto = flag == ResultFlags.Normal ? _rnd.NextDouble() < 0.86 : flag is ResultFlags.High or ResultFlags.Low ? _rnd.NextDouble() < 0.35 : false;
+                    // Відхилення (L/H) ніколи не автоверифікуються — їх верифікує лікар; виклик генератора лишено, щоб не зсувати послідовність демо-даних
+                    var auto = flag == ResultFlags.Normal ? _rnd.NextDouble() < 0.86 : flag is ResultFlags.High or ResultFlags.Low && _rnd.NextDouble() < 0.0;
                     var verifiedAt = auto ? entered.AddSeconds(20 + _rnd.Next(60)) : entered.AddMinutes(cito ? 2 + _rnd.Next(10) : 6 + LogNormal(15, 0.7));
                     lastVerified = lastVerified == null || verifiedAt > lastVerified ? verifiedAt : lastVerified;
                     test.Status = auto ? OrderTestStatuses.AutoVerified : OrderTestStatuses.Verified;
