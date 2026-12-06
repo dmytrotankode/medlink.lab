@@ -1,7 +1,7 @@
 {
-  "total": 19258,
+  "total": 19261,
   "files": 658,
-  "sha256": "c8e3bea89fad5780f5e48b1c1cf435311f829c79e224a57dfe7a07feeb4b0465",
+  "sha256": "c0b0f33c1341d2f93579c905a40aa99194ade661edbe2a1dd14c573f0c879c21",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
@@ -135,7 +135,7 @@
     "src/MedLink.LIS.Api/Services/DocumentStoreService.cs": 22,
     "src/MedLink.LIS.Api/Services/DowntimeService.cs": 44,
     "src/MedLink.LIS.Api/Services/DtoMapper.cs": 5,
-    "src/MedLink.LIS.Api/Services/DutyService.cs": 10,
+    "src/MedLink.LIS.Api/Services/DutyService.cs": 13,
     "src/MedLink.LIS.Api/Services/Ehealth/DigitalSignatureProxy.cs": 2,
     "src/MedLink.LIS.Api/Services/Ehealth/EhealthClient.cs": 24,
     "src/MedLink.LIS.Api/Services/Ehealth/EhealthJobReader.cs": 1,
