@@ -179,7 +179,7 @@ export default {
     return {
       journals: [], sections: [], rows: [], total: 0, sectionId: null, journalId: null, from: today, to: today, search: '', timer: null,
       changeOpen: false, historyOpen: false, editOpen: false, editJournal: null, annulOpen: false, annulReason: '', annulError: '',
-      manualOpen: false, manualOrder: '', manualOrderInfo: null, manualJournal: null, manualInput: null, manualError: '', manualKey: 0,
+      manualOpen: false, manualOrder: '', manualOrderInfo: null, manualJournal: null, manualInput: null, manualError: '', manualKey: 0, manualLookedUp: '',
       pagination: { page: 1, rowsPerPage: 50, rowsNumber: 0 },
       correctOpen: false, active: null, correction: {}, correctionError: '', saving: false,
       sheetOpen: false, sheetDate: today, sheetShift: 'day',
@@ -237,9 +237,13 @@ export default {
       this.saving = true; this.annulError = '';
       try { await regNumberApi.annul(this.active.id, this.annulReason); this.annulOpen = false; this.load(); } catch (e) { this.annulError = e.userMessage || _tr('Помилка'); } finally { this.saving = false; }
     },
-    openManual () { this.manualOrder = ''; this.manualOrderInfo = null; this.manualInput = null; this.manualError = ''; this.manualJournal = null; this.manualOpen = true; },
+    openManual () { this.manualOrder = ''; this.manualOrderInfo = null; this.manualInput = null; this.manualError = ''; this.manualJournal = null; this.manualLookedUp = ''; this.manualOpen = true; },
     async findManualOrder () {
       if (!this.manualOrder) return;
+      // Enter і подальший blur не повинні шукати вдруге: повторний пошук перестворював поле номера і скидав «Ввести вручну».
+      const q = this.manualOrder.trim();
+      if (q === this.manualLookedUp) return;
+      this.manualLookedUp = q;
       try {
         const res = await this.$api.getOrders({ search: this.manualOrder.trim(), pageSize: 1 });
         const o = (res.items || res || [])[0];
@@ -249,7 +253,7 @@ export default {
           const j = this.orderLevelJournal; const next = await regNumberApi.nextNumber(j.id);
           this.manualJournal = { journalId: j.id, journalName: j.name, allowManual: j.allowManual, nextNumber: next.nextNumber }; this.manualKey++;
         }
-      } catch (e) { this.manualError = e.userMessage || _tr('Помилка'); }
+      } catch (e) { this.manualLookedUp = ''; this.manualError = e.userMessage || _tr('Помилка'); }
     },
     async saveManual () {
       this.saving = true; this.manualError = '';

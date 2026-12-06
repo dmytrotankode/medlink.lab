@@ -146,7 +146,9 @@ export default ({ store, Vue }) => {
     error.apiStatus = info.status;
     error.fieldErrors = info.fields;
     error.isOffline = info.offline;
-    notifyHttpError(error);
+    // 422 REASON_REQUIRED обробляє withReason (діалог причини) — окреме сповіщення не показуємо.
+    const reasonRequired = error.response && error.response.status === 422 && error.response.data && error.response.data.code === 'REASON_REQUIRED';
+    if (!reasonRequired) notifyHttpError(error);
     if (info.offline) {
       store.commit('laboratory/SET_API_OFFLINE', true);
     }
