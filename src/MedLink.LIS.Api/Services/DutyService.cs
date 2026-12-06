@@ -150,9 +150,9 @@ public sealed class DutyService
             {
                 try
                 {
-                    var r = await ExternalHttp.SendAsync(_http, "АТС", HttpMethod.Post, ExternalHttp.Url(pbx.BaseUrl!, "calls"), h => h.TryAddWithoutValidation("X-Api-Key", pbx.ApiKey),
+                    var r = await ExternalHttp.SendAsync(_http, PbxSystem, HttpMethod.Post, ExternalHttp.Url(pbx.BaseUrl!, "calls"), h => h.TryAddWithoutValidation("X-Api-Key", pbx.ApiKey),
                         new { from = pbx.Extension ?? "100", to = phone, reference = orderId }, 10, ct);
-                    if (r.Status is < 200 or >= 300) throw ExternalHttp.Fail("АТС", r);
+                    if (r.Status is < 200 or >= 300) throw ExternalHttp.Fail(PbxSystem, r);
                     attempt.PbxCallId = ExternalHttp.Str(r.Json?["id"]); attempt.PbxStatus = ExternalHttp.Str(r.Json?["status"]);
                 }
                 catch (ExternalServiceException ex) { attempt.Error = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message; attempt.PbxStatus = "failed"; }
@@ -163,6 +163,8 @@ public sealed class DutyService
         await _db.SaveChangesAsync();
         return Dto(attempt);
     }
+
+    private const string PbxSystem = "АТС";
 
     /// <summary>Кінцеві стани дзвінка АТС (далі опитувати не треба).</summary>
     public static bool PbxFinal(string? status) => status is "answered" or "busy" or "no_answer" or "failed" or "completed";
@@ -180,9 +182,9 @@ public sealed class DutyService
         {
             try
             {
-                var r = await ExternalHttp.SendAsync(_http, "АТС", HttpMethod.Get, ExternalHttp.Url(pbx.BaseUrl!, "calls/" + Uri.EscapeDataString(a.PbxCallId)),
+                var r = await ExternalHttp.SendAsync(_http, PbxSystem, HttpMethod.Get, ExternalHttp.Url(pbx.BaseUrl!, "calls/" + Uri.EscapeDataString(a.PbxCallId)),
                     h => h.TryAddWithoutValidation("X-Api-Key", pbx.ApiKey), null, 10, ct);
-                if (r.Status is < 200 or >= 300) throw ExternalHttp.Fail("АТС", r);
+                if (r.Status is < 200 or >= 300) throw ExternalHttp.Fail(PbxSystem, r);
                 var status = ExternalHttp.Str(r.Json?["status"]);
                 if (!string.IsNullOrWhiteSpace(status) && status != a.PbxStatus)
                 {

@@ -1,7 +1,7 @@
 {
   "total": 18903,
   "files": 636,
-  "sha256": "ffda2db28a198440cccef9a1d15ed51f14726871def07b75047b920c08908e27",
+  "sha256": "d547fded6c7d73c25830a83d9404002b261deef6f6900f9d1601933090a1646b",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
