@@ -1,7 +1,7 @@
 {
-  "total": 19054,
+  "total": 19052,
   "files": 645,
-  "sha256": "17ee6935f3641e736091f215f2e9f645c6dd576f64136cf3aa2f3446c30c2780",
+  "sha256": "462e47ef41be535fb55613fa3e5b24b62cf02ccbb2b86f44ce8009a7a2df554e",
   "counts": {
     "src/MedLink.Guide.Web/src/api.js": 2,
     "src/MedLink.Guide.Web/src/builder.js": 148,
@@ -433,7 +433,7 @@
     "src/MedLink.LIS.Web/src/pages/laboratory/EhealthReturn.vue": 5,
     "src/MedLink.LIS.Web/src/pages/laboratory/ImportResults.vue": 32,
     "src/MedLink.LIS.Web/src/pages/laboratory/LabAnalyticsTat.vue": 70,
-    "src/MedLink.LIS.Web/src/pages/laboratory/LabDashboard.vue": 71,
+    "src/MedLink.LIS.Web/src/pages/laboratory/LabDashboard.vue": 69,
     "src/MedLink.LIS.Web/src/pages/laboratory/MassCasualtyPage.vue": 58,
     "src/MedLink.LIS.Web/src/pages/laboratory/NotificationsPage.vue": 59,
     "src/MedLink.LIS.Web/src/pages/laboratory/PhlebotomyStation.vue": 48,
