@@ -545,8 +545,9 @@ MedLink.LabConnector setup --server {serverUrl} --install-key {c.InstallKey} --n
             var test = await _db.OrderTests.Where(t => t.OrderId == sample.OrderId && t.TestCode == testCode && t.Status != OrderTestStatuses.Rejected)
                 .OrderBy(t => t.SampleId == sample.Id ? 0 : 1).ThenBy(t => OrderTestStatuses.VerifiedAny.Contains(t.Status) ? 1 : 0).FirstOrDefaultAsync();
             if (test == null) { await StoreUnmatched(analyzer, batch, item, response, $"У замовленні немає тесту {testCode}"); continue; }
-            if (!string.IsNullOrEmpty(batch.RawMessageId)
-                && await _db.Results.AsNoTracking().AnyAsync(r => r.OrderTestId == test.Id && r.AnalyzerId == analyzer.Id && r.RawMessageId == batch.RawMessageId))
+            // B2: дублікат — за всією історією тесту (поточний результат, усі спроби, історія подій), а не лише за поточним raw_message_id,
+            // який виправлення працівника зберігає, але повторний розбір міг би обійти
+            if (!string.IsNullOrEmpty(batch.RawMessageId) && await IsKnownMessageAsync(test.Id, batch.RawMessageId))
             { response.Duplicates++; continue; }
             if (OrderTestStatuses.VerifiedAny.Contains(test.Status)) { await StoreUnmatched(analyzer, batch, item, response, $"Тест {testCode} уже верифіковано — повтор потребує RERUN"); continue; }
 
@@ -571,6 +572,11 @@ MedLink.LabConnector setup --server {serverUrl} --install-key {c.InstallKey} --n
         await _db.SaveChangesAsync();
         return response;
     }
+
+    private async Task<bool> IsKnownMessageAsync(string orderTestId, string messageKey)
+        => await _db.Results.AsNoTracking().AnyAsync(r => r.OrderTestId == orderTestId && r.RawMessageId == messageKey)
+           || await _db.ResultAttempts.AsNoTracking().AnyAsync(x => x.OrderTestId == orderTestId && x.RawMessageId == messageKey)
+           || await _db.ResultHistory.AsNoTracking().AnyAsync(h => h.OrderTestId == orderTestId && h.RawMessageId == messageKey);
 
     private static LabAnalyzerParameterMap? FindMapRow(LabAnalyzer analyzer, string code)
         => analyzer.ParameterMap.FirstOrDefault(m => m.AnalyzerCode.Equals(code, StringComparison.OrdinalIgnoreCase));
@@ -639,11 +645,27 @@ MedLink.LabConnector setup --server {serverUrl} --install-key {c.InstallKey} --n
     public async Task<LabAnalyzerMessage> StoreMessageAsync(LabConnectorInstallation c, AnalyzerMessageLogDto dto)
     {
         var analyzer = await _db.Analyzers.FirstOrDefaultAsync(a => a.Id == dto.AnalyzerId) ?? throw new ValidationException($"Аналізатор {dto.AnalyzerId} не знайдено");
-        var msg = new LabAnalyzerMessage { AnalyzerId = analyzer.Id, Direction = dto.Direction, Protocol = dto.Protocol, RawText = dto.RawText, ParsedOk = dto.ParsedOk, ReceivedAt = dto.ReceivedAt == default ? DateTime.UtcNow : dto.ReceivedAt, ResultsCount = dto.ResultsCount, Error = dto.Error };
+        // B2: повідомлення зі сталим ключем зберігається один раз (відтворення журналу коннектора не створює дублів)
+        var key = string.IsNullOrWhiteSpace(dto.MessageKey) ? null : dto.MessageKey.Trim().ToLowerInvariant();
+        if (key != null && key.Length > 64) throw ValidationException.Field("messageKey", "Ключ повідомлення задовгий (до 64 символів)");
+        if (key != null)
+        {
+            var known = await _db.AnalyzerMessages.FirstOrDefaultAsync(m => m.AnalyzerId == analyzer.Id && m.MessageKey == key);
+            if (known != null) return known;
+        }
+        var msg = new LabAnalyzerMessage { MessageKey = key, AnalyzerId = analyzer.Id, Direction = dto.Direction, Protocol = dto.Protocol, RawText = dto.RawText, ParsedOk = dto.ParsedOk, ReceivedAt = dto.ReceivedAt == default ? DateTime.UtcNow : dto.ReceivedAt, ResultsCount = dto.ResultsCount, Error = dto.Error };
         analyzer.LastMessageAt = msg.ReceivedAt;
         if (!string.IsNullOrEmpty(dto.Error)) analyzer.LastError = dto.Error;
         _db.AnalyzerMessages.Add(msg);
-        await _db.SaveChangesAsync();
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateException) when (key != null && _db.Database.CurrentTransaction == null)
+        {
+            // одночасна доставка того самого повідомлення (буфер коннектора + відтворення журналу): перемагає перший запис
+            _db.Entry(msg).State = EntityState.Detached;
+            var known = await _db.AnalyzerMessages.AsNoTracking().FirstOrDefaultAsync(m => m.AnalyzerId == analyzer.Id && m.MessageKey == key);
+            if (known == null) throw;
+            return known;
+        }
         return msg;
     }
 

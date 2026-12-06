@@ -561,6 +561,12 @@ public sealed class HoklLiveRepair
         }
     }
 
+    /// <summary>
+    /// A5: демо-дані не містять автоверифікованих відхилень — раніше засіяні результати поза нормою позначаються верифікованими лікарем
+    /// (за правилом лабораторії відхилення верифікує людина). Нормальні результати не змінюються.
+    /// </summary>
+    public Task<int> FixAutoVerifiedDeviationsAsync() => DemoAutoVerifyRepair.RunAsync(_db, HoklDemoSeeder.EmployeeId("doctor1"), _log);
+
     /// <summary>G1 (маркер hokl.g1.tat): норма профілів не менша за 4 год, час усіх виданих замовлень — до реалістичних значень, добові агрегати перебудовуються. Замовлення не видаляються.</summary>
     public async Task<int> RetimeTatAsync()
     {
