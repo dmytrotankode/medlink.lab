@@ -138,7 +138,7 @@ public class ResultPipelineSafetyApiTests
         var id = t["GLU"];
 
         var entered = await Json(await Enter(tech, id, 5.2));
-        Assert.Equal("AUTO_VERIFIED", S(entered["status"]));
+        Assert.Equal("RESULTED", S(entered["status"]));
         await Problem(await courier.PostAsJsonAsync($"{Base}/results/{id}/rerun", new { reason = "x" }), HttpStatusCode.Forbidden);
         await Problem(await tech.PostAsJsonAsync($"{Base}/results/{id}/rerun", new { reason = "x", dilutionFactor = 0.5 }), HttpStatusCode.BadRequest);
 
@@ -172,7 +172,7 @@ public class ResultPipelineSafetyApiTests
         var (_, t, _) = await OrderAsync(reg, nurse, tech, patient, "HGB", "RBC");
 
         var hgb = await Json(await Enter(tech, t["HGB"], 140));
-        Assert.Equal("AUTO_VERIFIED", S(hgb["status"]));
+        Assert.Equal("RESULTED", S(hgb["status"]));
         var rbc = await Json(await Enter(tech, t["RBC"], 2.2));
         Assert.Equal("NEEDS_REVIEW", S(rbc["status"]));
         Assert.Contains("співвідношення HGB/RBC", S(rbc["autoVerifyBlockReason"]));

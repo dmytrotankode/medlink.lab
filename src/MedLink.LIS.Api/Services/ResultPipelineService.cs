@@ -313,8 +313,6 @@ public sealed partial class ResultPipelineService
         if (!(isCorrection && !valueChanged)) { result.EnteredById = actorId; result.EnteredAt = now; }
         result.PerformerId = entry.PerformerId ?? test.PerformerId;
         result.ExternalReference = entry.ExternalReference;
-        result.IsAutoVerified = decision.Approved;
-        result.AutoVerifyBlockReason = decision.Approved ? null : (decision.Summary.Length > 500 ? decision.Summary.Substring(0, 497) + "..." : decision.Summary);
         result.CalibrationWarning = calibWarning;
         result.CalibrationId = calib.Status is CalibrationStatuses.None ? null : calib.Calibration?.Id;
         if (calibWarning != null) _audit.Log("CALIBRATION_WARNING", "lab_order_test", test.Id, null, new { test.TestCode, analyzerId, calib.Status, calibrationId = calib.Calibration?.Id });
@@ -327,13 +325,16 @@ public sealed partial class ResultPipelineService
         result.OutOfLinearity = outOfLinearity;
         if (valueChanged) result.IsCorrected = true;
         else if (isNewMeasurement) { result.IsCorrected = false; result.InstrumentValue = null; }
+        // Політика верифікації: PRECHECK лише позначає; AUTO_VERIFIED — лише в ефективному FULL без фіксованих правил Ф1–Ф13
+        result.VerificationMode = null;
+        var autoVerify = await ApplyPolicyAsync(test, result, decision, now);
 
         if (autoFactor.HasValue)
         {
             test.Status = OrderTestStatuses.Rerun; test.ReleasedAt = null; test.DilutionFactor = autoFactor; test.RerunCount++;
             result.IsAutoVerified = false; result.AutoVerifyBlockReason = linearityMsg;
         }
-        else if (decision.Approved)
+        else if (autoVerify)
         {
             test.Status = OrderTestStatuses.AutoVerified;
             result.VerifiedAt = now;
@@ -524,12 +525,7 @@ public sealed partial class ResultPipelineService
         var test = await LoadAsync(orderTestId);
         var result = test.Result ?? throw new ConflictException($"Тест {test.TestCode} не має результату");
         _policy.Ensure(LisEntities.OrderTest, TestActions.Verify, test.Status, $"Тест {test.TestCode}");
-        if (ResultFlags.IsCritical(result.Flag) && string.IsNullOrWhiteSpace(req.Comment))
-            throw ValidationException.Field("comment", $"Критичне значення {test.TestCode} ({result.Flag}): коментар лікаря обов'язковий");
-        if (ResultFlags.IsCritical(result.Flag) && !await ProgressiveReleaseService.HasConfirmedPanicCallAsync(_db, result.Id))
-            throw new ConflictException($"Верифікація неможлива: для критичного результату ({test.TestCode}) не зареєстровано телефонний дзвінок лікарю. " +
-                                        "Відкрийте екран «Валідація та критичні значення», натисніть «Дзвінок» біля критичного результату, вкажіть лікаря, телефон і підтвердіть повторення значення — після цього повторіть верифікацію.")
-            { Code = "PANIC_CALL_REQUIRED" };
+        await EnsureVerifyPolicyAsync(test, result, req);
         if (result.IsCalculated)
         {
             var notVerified = UnverifiedInputCodes(test.Order!, test, result.CalcInputsJson);
@@ -555,8 +551,9 @@ public sealed partial class ResultPipelineService
             result.VerifiedAt = DateTime.UtcNow;
             result.VerificationComment = req.Comment;
             result.IsAutoVerified = false;
+            result.VerificationMode = _pendingVerifyMode ?? VerificationModes.Single;
             await _release.ReleaseVerifiedTestAsync(test, test.Order!);
-            _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "VERIFIED", NumericValue = result.NumericValue, StringValue = result.StringValue, Flag = result.Flag, ActorId = _current.EmployeeId, Comment = req.Comment, SnapshotJson = Snapshot(result) });
+            _db.ResultHistory.Add(new LabResultHistory { OrderTestId = test.Id, ResultId = result.Id, Version = result.Version, Action = "VERIFIED", NumericValue = result.NumericValue, StringValue = result.StringValue, Flag = result.Flag, ActorId = _current.EmployeeId, Comment = req.Comment, SnapshotJson = Snapshot(result), VerificationMode = result.VerificationMode });
             _state.RecomputeCompletion(test.Order!);
             _db.EnqueueRegistration(RegistrationJournalEngine.ResultSource, test.Id, _current);
             _audit.Log("VERIFY", "lab_test_result", result.Id, new { status = before }, new { test.Status, req.Comment, req.Override, lockoutOverride = locked });
@@ -609,8 +606,9 @@ public sealed partial class ResultPipelineService
         await using var tx = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync() : null;
         foreach (var id in eligible)
         {
-            try { await VerifyAsync(id, new VerifyRequest { Comment = req.Comment }); verified.Add(id); }
+            try { _pendingVerifyMode = VerificationModes.Batch; await VerifyAsync(id, new VerifyRequest { Comment = req.Comment }); verified.Add(id); }
             catch (LisException ex) { skipped.Add(new { id, code = ex.Code ?? "REJECTED", reason = ex.Message }); }
+            finally { _pendingVerifyMode = null; }
         }
         _audit.Log("VERIFY_BATCH", "lab_order_test", null, null, new { requested = ids.Count, verified = verified.Count, skipped = skipped.Count, confirmedAbnormal = eligible.Count(i => confirmed.Contains(i)) });
         await _db.SaveChangesAsync();
@@ -885,8 +883,11 @@ public sealed partial class ResultPipelineService
     /// <summary>Повторна спроба автоверифікації для вказаних (або всіх RESULTED) тестів.</summary>
     public async Task<object> AutoVerifyAsync(List<string>? ids)
     {
-        var q = RowQuery().Where(t => t.Result != null && (t.Status == OrderTestStatuses.Resulted || t.Status == OrderTestStatuses.NeedsReview));
-        if (ids != null && ids.Count > 0) q = q.Where(t => ids.Contains(t.Id));
+        ids = (ids ?? new List<string>()).Where(i => !string.IsNullOrWhiteSpace(i)).Distinct().ToList();
+        if (ids.Count == 0) throw new ValidationException("Оберіть результати для перевірки", new Dictionary<string, string[]> { ["orderTestIds"] = new[] { "Оберіть результати для перевірки" } }) { Code = "SELECTION_REQUIRED" };
+        var q = RowQuery().Where(t => t.Result != null && (t.Status == OrderTestStatuses.Resulted || t.Status == OrderTestStatuses.NeedsReview) && ids.Contains(t.Id));
+        var now = DateTime.UtcNow;
+        int ok = 0, attention = 0;
         var tests = await q.ToListAsync();
         var verified = new List<string>();
         var blocked = new List<object>();
@@ -914,20 +915,22 @@ public sealed partial class ResultPipelineService
                 ImplausibleReason = implausible ?? (calib.IsProblem ? calib.Message : null),
                 SampleQualityDefect = SampleQualityDefects(t.Sample)
             });
-            if (decision.Approved)
+            var auto = await ApplyPolicyAsync(t, r, decision, now);
+            if (r.PrecheckStatus == Core.Clinical.PrecheckStatuses.Ok) ok++; else if (r.PrecheckStatus != null) attention++;
+            if (auto)
             {
                 t.Status = OrderTestStatuses.AutoVerified; r.IsAutoVerified = true; r.VerifiedAt = DateTime.UtcNow; r.AutoVerifyBlockReason = null;
                 await _release.ReleaseVerifiedTestAsync(t, t.Order!);
-                _db.ResultHistory.Add(new LabResultHistory { OrderTestId = t.Id, ResultId = r.Id, Version = r.Version, Action = "AUTO_VERIFIED", NumericValue = r.NumericValue, Flag = r.Flag, ActorId = _current.EmployeeId });
+                _db.ResultHistory.Add(new LabResultHistory { OrderTestId = t.Id, ResultId = r.Id, Version = r.Version, Action = "AUTO_VERIFIED", NumericValue = r.NumericValue, Flag = r.Flag, ActorId = _current.EmployeeId, VerificationMode = VerificationModes.AutoRules });
                 _state.RecomputeCompletion(t.Order!);
                 verified.Add(t.Id);
                 _db.EnqueueRegistration(RegistrationJournalEngine.ResultSource, t.Id, _current);
             }
-            else { r.AutoVerifyBlockReason = decision.Summary; blocked.Add(new { id = t.Id, t.TestCode, reason = decision.Summary }); }
+            else if (r.AutoVerifyBlockReason != null) blocked.Add(new { id = t.Id, t.TestCode, reason = r.AutoVerifyBlockReason });
         }
         _audit.Log("AUTOVERIFY_BATCH", "lab_order_test", null, null, new { verified = verified.Count, blocked = blocked.Count });
         await _db.SaveChangesAsync();
         if (verified.Count > 0) CriticalAlertSignal.Raise();
-        return new { verified = verified.Count, verifiedIds = verified, blocked };
+        return new { evaluated = tests.Count, ok, attention, autoVerified = verified.Count, verified = verified.Count, verifiedIds = verified, blocked };
     }
 }

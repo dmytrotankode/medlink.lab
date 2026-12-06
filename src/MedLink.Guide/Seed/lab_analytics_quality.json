@@ -2302,7 +2302,7 @@
         {
           "stepType": "click",
           "title": "Перейдіть до критичних",
-          "body": "На сторінці валідації відкрийте вкладку «Паніка без дзвінка».",
+          "body": "На сторінці валідації відкрийте вкладку «Критичні без сповіщення».",
           "route": "/laboratory/validation",
           "highlight": "element",
           "parentLevels": 0,
@@ -2311,10 +2311,10 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Перейдіть на сторінку валідації і відкрийте вкладку «Паніка без дзвінка».",
+          "transcript": "Перейдіть на сторінку валідації і відкрийте вкладку «Критичні без сповіщення».",
           "anchor": {
             "code": "aq.val.tab-panic",
-            "caption": "Вкладка «Паніка без дзвінка»",
+            "caption": "Вкладка «Критичні без сповіщення»",
             "routePattern": "*",
             "strategies": [
               {
@@ -4559,7 +4559,7 @@
         {
           "stepType": "click",
           "title": "Відкрийте критичні",
-          "body": "Перейдіть на вкладку «Паніка без дзвінка».",
+          "body": "Перейдіть на вкладку «Критичні без сповіщення».",
           "route": "/laboratory/validation",
           "highlight": "element",
           "parentLevels": 0,
@@ -4568,7 +4568,7 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Відкрийте вкладку «Паніка без дзвінка».",
+          "transcript": "Відкрийте вкладку «Критичні без сповіщення».",
           "anchor": {
             "code": "aq.val.tab-panic"
           },

@@ -1,6 +1,6 @@
 <template>
   <div class="validation-page" data-testid="validationPage">
-    <page-header :title="$tr('Валідація та паніка')" icon="fas fa-user-check" :subtitle="$tr('Робоче місце лікаря-лаборанта: верифікація результатів, порівняння з попередніми, панічні значення та CITO-дзвінки')" :breadcrumbs="[{ label: $tr('Валідація') }]">
+    <page-header :title="$tr('Валідація та критичні значення')" icon="fas fa-user-check" :subtitle="$tr('Робоче місце лікаря-лаборанта: верифікація результатів, порівняння з попередніми, критичні значення та сповіщення лікаря')" :breadcrumbs="[{ label: $tr('Валідація') }]">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load" />
       <sop-button screen="validation" :test-code="active ? active.testCode : null" />
       <span class="inline-block">
@@ -13,7 +13,7 @@
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
       <q-tab name="review" icon="rate_review" :label="$tr('На верифікацію ({0})', [rows.length])" data-testid="tab-review" />
-      <q-tab name="pending" icon="priority_high" :label="$tr('Паніка без дзвінка ({0})', [pending.length])" data-testid="tab-panic" />
+      <q-tab name="pending" icon="priority_high" :label="$tr('Критичні без сповіщення ({0})', [pending.length])" data-testid="tab-panic" />
       <q-tab name="calls" icon="call" :label="$tr('Журнал дзвінків ({0})', [calls.length])" data-testid="tab-calls" />
     </q-tabs>
 
@@ -98,7 +98,7 @@
         </div>
       </q-tab-panel>
 
-      <!-- Паніка без дзвінка -->
+      <!-- Критичні без сповіщення -->
       <q-tab-panel name="pending" class="q-pa-none">
         <div data-guide-id="validation-alert-info" class="medlink-card q-pa-sm q-mb-sm text-caption row items-center q-gutter-sm" data-testid="criticalAlertInfo">
           <q-icon :name="alertsEnabled ? 'notifications_active' : 'notifications_off'" :color="alertsEnabled ? 'negative' : 'grey-6'" size="18px" />

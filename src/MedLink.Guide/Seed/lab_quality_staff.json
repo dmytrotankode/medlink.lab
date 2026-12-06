@@ -174,7 +174,7 @@
           "optional": false,
           "anchor": {
             "code": "lab.x.validation.tab-panic",
-            "caption": "Вкладка «Паніка без дзвінка»",
+            "caption": "Вкладка «Критичні без сповіщення»",
             "routePattern": "/laboratory/validation",
             "strategies": [
               {

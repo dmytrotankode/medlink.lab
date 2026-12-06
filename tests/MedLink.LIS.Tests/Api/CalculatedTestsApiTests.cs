@@ -191,7 +191,8 @@ public class CalculatedTestsApiTests
         await Json(await Enter(tech, t["RBC"], 4.0));
         var hgb = await Json(await Enter(tech, t["HGB"], 110));
         Assert.Equal("LOW", S(hgb["flag"]));
-        Assert.Equal("AUTO_VERIFIED", S((await Row(tech, t["RBC"]))["status"]));
+        Assert.Equal("RESULTED", S((await Row(tech, t["RBC"]))["status"]));
+        await Json(await doctor.PostAsJsonAsync($"{Base}/results/{t["RBC"]}/verify", new { }));
 
         var calc = await Row(tech, t[mch]);
         Assert.Equal(27.5, D(calc["numericValue"]), 6);
@@ -206,7 +207,9 @@ public class CalculatedTestsApiTests
 
         await Json(await doctor.PostAsJsonAsync($"{Base}/results/{t["HGB"]}/verify", new { comment = "анемія легкого ступеня" }));
         var after = await Row(tech, t[mch]);
-        Assert.Equal("AUTO_VERIFIED", S(after["status"]));
+        // «Лише попередня перевірка»: розрахунок із верифікованих вхідних позначено чистим, верифікує лікар
+        Assert.Equal("RESULTED", S(after["status"]));
+        Assert.Equal("OK", S(after["precheckStatus"]));
 
         await Json(await doctor.PostAsJsonAsync($"{Base}/results/{t["HGB"]}/reopen", new { reason = "виправлення" }));
         await Json(await Enter(tech, t["HGB"], 100));

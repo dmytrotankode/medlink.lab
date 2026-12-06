@@ -359,6 +359,10 @@ public sealed class WorklistRowDto
     public bool IsLockedOut { get; set; }
     public bool IsReflex { get; set; }
     public string? AutoVerifyBlockReason { get; set; }
+    /// <summary>Попередня перевірка: OK | ATTENTION | null (режим OFF).</summary>
+    public string? PrecheckStatus { get; set; }
+    /// <summary>Як верифіковано: SINGLE | ORDER | ORDER_CLEAN | BATCH | AUTO_RULES.</summary>
+    public string? VerificationMode { get; set; }
     public string? CalibrationWarning { get; set; }
     public DateTime? EnteredAt { get; set; }
     public DateTime? VerifiedAt { get; set; }
