@@ -34,7 +34,7 @@
                 <q-td auto-width><q-checkbox data-guide-id="validation-row-check" v-model="props.selected" dense /></q-td>
                 <q-td key="patient" :props="props"><div>{{ props.row.patientName }}</div><div class="text-caption text-grey-7">{{ props.row.patientAgeGender }} · {{ props.row.orderNumber }}</div></q-td>
                 <q-td key="test" :props="props"><b>{{ props.row.testName || props.row.testCode }}</b><q-tooltip v-if="props.row.testName">{{ props.row.testCode }}</q-tooltip></q-td>
-                <q-td key="value" :props="props" class="text-right"><span :class="flagCss(props.row.flag)" class="text-weight-bold">{{ display(props.row.value) }}</span> <span class="text-caption text-grey-7">{{ props.row.unit | unit }}</span></q-td>
+                <q-td key="value" :props="props" class="text-right"><span :class="flagCss(props.row.flag)" class="text-weight-bold">{{ display(props.row.value) }}</span> <span class="text-caption text-grey-7">{{ props.row.unit | unit }}</span><corrected-badge v-if="props.row.resultSource === 'CORRECTED'" :instrument-value="props.row.instrumentValue" /></q-td>
                 <q-td key="reference" :props="props">{{ referenceDisplay(props.row) || '—' }}</q-td>
                 <q-td key="flag" :props="props" class="text-center"><flag-marker :flag="props.row.flag || 'NONE'" /></q-td>
                 <q-td key="previous" :props="props" class="text-right">
@@ -169,13 +169,15 @@ import DutyCallButton from '../../../components/results/DutyCallButton.vue';
 import TrendMini from '../../../components/charts/TrendMini.vue';
 import SopButton from '../../../components/quality/SopButton.vue';
 import { FLAG, toOptions, isCritical, flagMeta } from '../../../utils/statuses';
+import { verifyGroup } from '../../../services/resultReason';
+import CorrectedBadge from '../../../components/results/CorrectedBadge.vue';
 import { referenceDisplay, formatNumber, formatDateTime, formatUnit } from '../../../utils/format';
 import { canVerify as verifyAllowed, allows, enterBlockReason, resultRulesContext, CALL_OPERATION, CALL_EDIT_OPERATION, CALL_DELETE_OPERATION, RERUN_OPERATION, REJECT_OPERATION, VERIFY_HINT, RIGHT_HINT } from '../../../utils/resultRules';
 
 export default {
   name: 'ValidationPanic',
   mixins: [apiMixin, reasonsMixin],
-  components: { VerifyResultDialog, ResultEditorDialog, PanicCallDialog, DutyCallButton, TrendMini, SopButton },
+  components: { VerifyResultDialog, ResultEditorDialog, PanicCallDialog, DutyCallButton, TrendMini, SopButton, CorrectedBadge },
   data () {
     return {
       tab: 'review',
@@ -315,12 +317,11 @@ export default {
       if (!this.canVerify) { this.$q.notify({ type: 'warning', message: this.verifyHint }); return; }
       const crit = this.selected.filter(r => isCritical(r.flag));
       if (crit.length) { this.$q.notify({ type: 'warning', message: _tr('Критичні результати ({0}) верифікуються лише індивідуально з коментарем', [crit.length]) }); }
-      const ids = this.selected.filter(r => !isCritical(r.flag)).map(r => r.orderTestId);
-      if (!ids.length) return;
+      const items = this.selected.filter(r => !isCritical(r.flag)).map(r => ({ id: r.orderTestId, label: r.testName || r.testCode, value: r.displayValue || r.value, flag: r.flag }));
+      if (!items.length) return;
       try {
-        const res = await this.$api.verifyBatch(ids);
-        const skipped = (res && res.skipped) || [];
-        this.$q.notify({ type: skipped.length ? 'warning' : 'positive', message: _tr('Верифіковано: {0}; пропущено: {1}{2}', [(res && res.verified) || 0, skipped.length, skipped.length ? ' — ' + skipped.slice(0, 3).map(s => s.reason).join('; ') : '']), timeout: 6000 });
+        const res = await verifyGroup(this.$api, items);
+        if (!res) return;
         this.selected = [];
         this.load();
       } catch (e) { this.notifyError(e); }

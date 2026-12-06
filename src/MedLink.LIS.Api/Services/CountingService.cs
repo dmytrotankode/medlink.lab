@@ -430,7 +430,7 @@ public sealed class CountingService
         {
             try
             {
-                var row = await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = test.Id, NumericValue = value, Comment = resultComment });
+                var row = await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = test.Id, NumericValue = value, Comment = resultComment, SystemReasonCode = "RECOUNT" });
                 written.Add(new { orderTestId = test.Id, testCode = test.TestCode, kind, value = row.NumericValue, row.Flag, row.Status });
                 warnings.AddRange(row.Warnings);
             }

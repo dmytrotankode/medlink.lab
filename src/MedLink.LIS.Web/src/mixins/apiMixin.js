@@ -33,6 +33,7 @@ export default {
         return result;
       } catch (e) {
         if (e && e.isSessionLost) return undefined; // сеанс завершено: перехід на вхід уже виконується, без сповіщень
+        if (e && e.cancelled) return undefined; // користувач закрив діалог причини (services/resultReason.js) — дію скасовано без помилки
         const info = describeApiError(e);
         this.apiErrorStatus = info.status;
         const actionError = !info.offline && info.status >= 400 && info.status < 500 && info.status !== 404 && info.status !== 408;
@@ -47,6 +48,7 @@ export default {
       }
     },
     notifyError (e) {
+      if (e && e.cancelled) return;
       this.notifyProblem(describeApiError(e));
     },
     notifyProblem (info) {

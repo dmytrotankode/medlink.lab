@@ -253,6 +253,19 @@ public sealed class AnalyzerMessageLogDto
     public bool ParsedOk { get; set; }
     public int ResultsCount { get; set; }
     public string? Error { get; set; }
+    /// <summary>Сталий ключ повідомлення (<see cref="MessageKeys.Compute"/>); той самий іде в RawMessageId пакета результатів.</summary>
+    public string? MessageKey { get; set; }
+}
+
+/// <summary>Сталий ключ сирого повідомлення приладу: перші 16 байт sha256(analyzerId + LF + rawText) як UUID без дефісів (32 hex-символи).</summary>
+public static class MessageKeys
+{
+    public static string Compute(string analyzerId, string rawText)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes((analyzerId ?? "") + "\n" + (rawText ?? ""));
+        // перші 16 байт SHA-256 у форматі UUID (32 hex): сумісно з колонками uuid схеми MedLink, як і випадковий GUID попередніх версій коннектора
+        return new System.Guid(System.Security.Cryptography.SHA256.HashData(bytes)[..16]).ToString("N");
+    }
 }
 
 public sealed class ConnectorLogBatchDto

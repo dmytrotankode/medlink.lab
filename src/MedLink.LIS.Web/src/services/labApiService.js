@@ -4,6 +4,7 @@
  */
 import { http, API_BASE } from './http';
 import { portalRequestConfig, portalAccessQuery } from './portalAccess';
+import { withReason, requireReason } from './resultReason';
 
 const data = p => p.then(r => r.data);
 const clean = params => {
@@ -182,9 +183,11 @@ const labApi = {
   // ---------- 2.7 Робочий лист і результати ----------
   getWorklist: params => data(http.get('/worklist', { params: clean(params) })),
   worklistSummary: () => data(http.get('/worklist/summary')),
-  saveResult: (orderTestId, body) => data(http.put(`/results/${orderTestId}`, body)),
+  // Виправлення наявного значення — з причиною: сервер відповідає 422 REASON_REQUIRED, тоді питаємо причину й повторюємо
+  saveResult: (orderTestId, body) => withReason(reason => data(http.put(`/results/${orderTestId}`, reason ? { ...body, ...reason } : body)), 'correct'),
+  correctionReasons: () => data(http.get('/results/correction-reasons')),
   verifyResult: (orderTestId, body) => data(http.post(`/results/${orderTestId}/verify`, body || {})),
-  verifyBatch: orderTestIds => data(http.post('/results/verify-batch', { orderTestIds })),
+  verifyBatch: (orderTestIds, confirmedAbnormalIds, comment) => data(http.post('/results/verify-batch', { orderTestIds, confirmedAbnormalIds: confirmedAbnormalIds && confirmedAbnormalIds.length ? confirmedAbnormalIds : undefined, comment })),
   rejectResult: (orderTestId, reason) => data(http.post(`/results/${orderTestId}/reject`, { reason })),
   rerunResult: (orderTestId, body) => data(http.post(`/results/${orderTestId}/rerun`, body || {})),
   resultAttempts: orderTestId => data(http.get(`/results/${orderTestId}/attempts`)),
@@ -194,7 +197,7 @@ const labApi = {
   resultCalculation: orderTestId => data(http.get(`/results/${orderTestId}/calculation`)),
   validateTestFormula: (code, formula) => data(http.post('/dictionaries/tests/validate-formula', { code, formula })),
   getResult: orderTestId => data(http.get(`/results/${orderTestId}`)),
-  deleteResult: orderTestId => data(http.delete(`/results/${orderTestId}`)),
+  deleteResult: async orderTestId => { const reason = await requireReason('delete'); return data(http.delete(`/results/${orderTestId}`, { data: reason })); },
   autoverify: orderTestIds => data(http.post('/worklist/autoverify', orderTestIds ? { orderTestIds } : {})),
   getBatches: () => data(http.get('/worklist/batches')),
   createBatch: body => data(http.post('/worklist/batches', body)),

@@ -71,7 +71,7 @@ public class ReagentWriteOffCompetencyApiTests
     private static async Task<JsonNode> LotNow(HttpClient c, string id) => await Json(await c.GetAsync($"{Base}/reagents/lots/{id}"));
 
     private static Task<HttpResponseMessage> Enter(HttpClient c, string id, double value, string analyzerId) =>
-        c.PutAsJsonAsync($"{Base}/results/{id}", new { numericValue = value, analyzerId });
+        c.PutAsJsonAsync($"{Base}/results/{id}", new { numericValue = value, analyzerId, reasonCode = "TYPO" });   // причина діє лише при зміні наявного значення
 
     [Fact]
     public async Task Lot_runs_out_switches_to_the_next_lot_and_a_shortfall_only_warns_in_the_tenant_that_has_write_off_on()
@@ -151,7 +151,7 @@ public class ReagentWriteOffCompetencyApiTests
         var t1 = await OrderTestAsync(adminA, a.PatientId);
         await Json(await adminA.PutAsJsonAsync($"{Base}/results/{t1}", new { numericValue = 2.0, comment = "ручне" }));
         await Problem(await adminA.PostAsJsonAsync($"{Base}/results/{t1}/verify", new { }), HttpStatusCode.Conflict, "COMPETENCY_REQUIRED");
-        var batch = await Json(await adminA.PostAsJsonAsync($"{Base}/results/verify-batch", new { orderTestIds = new[] { t1 } }));
+        var batch = await Json(await adminA.PostAsJsonAsync($"{Base}/results/verify-batch", new { orderTestIds = new[] { t1 }, confirmedAbnormalIds = new[] { t1 } }));
         Assert.Equal(0, batch["verified"]!.GetValue<int>());
 
         var tb = await OrderTestAsync(adminB, b.PatientId);

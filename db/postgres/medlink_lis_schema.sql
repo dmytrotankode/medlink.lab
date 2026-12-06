@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-12-03. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-12-06. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -678,6 +678,7 @@ CREATE TABLE IF NOT EXISTS lab_analyzer_message (
     created_on timestamp without time zone NOT NULL,
     direction varchar(4) NOT NULL,
     error varchar(1024),
+    message_key varchar(64),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     parsed_ok boolean NOT NULL,
@@ -690,7 +691,7 @@ CREATE TABLE IF NOT EXISTS lab_analyzer_message (
     CONSTRAINT pk_lab_analyzer_message PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_analyzer_message_analyzer_id ON lab_analyzer_message (analyzer_id);
-CREATE INDEX IF NOT EXISTS ix_lab_analyzer_message_tenant_id ON lab_analyzer_message (tenant_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_analyzer_message_tenant_id_analyzer_id_message_key ON lab_analyzer_message (tenant_id, analyzer_id, message_key);
 
 -- [ЛІС] lab_analyzer_parameter_map (LabAnalyzerParameterMap)
 CREATE TABLE IF NOT EXISTS lab_analyzer_parameter_map (
@@ -5528,6 +5529,7 @@ CREATE TABLE IF NOT EXISTS lab_result_attempt (
     id uuid NOT NULL,
     accepted_at timestamp without time zone,
     accepted_by_id uuid,
+    analyzer_flags varchar(64),
     analyzer_id uuid,
     attempt_no integer NOT NULL,
     comment varchar(1024),
@@ -5539,15 +5541,20 @@ CREATE TABLE IF NOT EXISTS lab_result_attempt (
     flag varchar(16) NOT NULL,
     is_accepted boolean NOT NULL,
     kind varchar(16) NOT NULL,
+    measured_at timestamp without time zone,
     method_code varchar(64),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     numeric_value double precision,
     order_test_id uuid NOT NULL,
     out_of_linearity boolean NOT NULL,
+    raw_message_id uuid,
     raw_value double precision,
     reagent_lot_id uuid,
+    reason_code varchar(32),
+    reason_text varchar(1024),
     record_state integer NOT NULL DEFAULT 2,
+    report_text text,
     string_value varchar(512),
     superseded_by_rerun boolean NOT NULL,
     tenant_id uuid NOT NULL,
@@ -5555,7 +5562,7 @@ CREATE TABLE IF NOT EXISTS lab_result_attempt (
     CONSTRAINT pk_lab_result_attempt PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS ix_lab_result_attempt_order_test_id ON lab_result_attempt (order_test_id);
-CREATE INDEX IF NOT EXISTS ix_lab_result_attempt_tenant_id ON lab_result_attempt (tenant_id);
+CREATE INDEX IF NOT EXISTS ix_lab_result_attempt_tenant_id_raw_message_id ON lab_result_attempt (tenant_id, raw_message_id);
 
 -- [ЛІС] lab_result_dictionary_item (LabResultDictionaryItem)
 CREATE TABLE IF NOT EXISTS lab_result_dictionary_item (
@@ -5586,20 +5593,26 @@ CREATE TABLE IF NOT EXISTS lab_result_history (
     created_by uuid NOT NULL,
     created_on timestamp without time zone NOT NULL,
     flag varchar(16),
+    measured_at timestamp without time zone,
     method_code varchar(64),
     modified_by uuid NOT NULL,
     modified_on timestamp without time zone,
     numeric_value double precision,
     order_test_id uuid NOT NULL,
+    raw_message_id uuid,
+    reason_code varchar(32),
+    reason_text varchar(1024),
     record_state integer NOT NULL DEFAULT 2,
+    report_text text,
     result_id uuid NOT NULL,
     snapshot_json text,
+    source varchar(16),
     string_value varchar(512),
     tenant_id uuid NOT NULL,
     version integer NOT NULL,
     CONSTRAINT pk_lab_result_history PRIMARY KEY (id)
 );
-CREATE INDEX IF NOT EXISTS ix_lab_result_history_tenant_id ON lab_result_history (tenant_id);
+CREATE INDEX IF NOT EXISTS ix_lab_result_history_tenant_id_raw_message_id ON lab_result_history (tenant_id, raw_message_id);
 
 -- [ЛІС] lab_result_interpretation (LabResultInterpretation)
 CREATE TABLE IF NOT EXISTS lab_result_interpretation (
@@ -6564,8 +6577,10 @@ CREATE TABLE IF NOT EXISTS lab_test_result (
     entered_by_id uuid,
     external_reference varchar(128),
     flag varchar(16) NOT NULL,
+    instrument_value varchar(64),
     is_auto_verified boolean NOT NULL,
     is_calculated boolean NOT NULL,
+    is_corrected boolean NOT NULL,
     measured_at timestamp without time zone,
     method_code varchar(64),
     modified_by uuid NOT NULL,
@@ -6599,6 +6614,7 @@ CREATE INDEX IF NOT EXISTS ix_lab_test_result_analyzer_id ON lab_test_result (an
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_test_result_order_test_id ON lab_test_result (order_test_id);
 CREATE INDEX IF NOT EXISTS ix_lab_test_result_tenant_id_entered_at ON lab_test_result (tenant_id, entered_at);
 CREATE INDEX IF NOT EXISTS ix_lab_test_result_tenant_id_flag ON lab_test_result (tenant_id, flag);
+CREATE INDEX IF NOT EXISTS ix_lab_test_result_tenant_id_raw_message_id ON lab_test_result (tenant_id, raw_message_id);
 CREATE INDEX IF NOT EXISTS ix_lab_test_result_tenant_id_verified_at ON lab_test_result (tenant_id, verified_at);
 
 -- [ЛІС] lab_test_synonym (LabTestSynonym)

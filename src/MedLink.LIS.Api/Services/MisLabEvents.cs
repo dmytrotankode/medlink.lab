@@ -89,8 +89,8 @@ public static class MisLabEvents
             var groupIds = group.Select(t => t.Id).ToList();
             string? reason = null;
             if (correction)
-                reason = await db.ResultHistory.AsNoTracking().Where(h => groupIds.Contains(h.OrderTestId) && (h.Action == "REOPENED" || h.Action == "FLAG_OVERRIDDEN" || h.Action == "CORRECTED") && h.Comment != null)
-                    .OrderByDescending(h => h.At).Select(h => h.Comment).FirstOrDefaultAsync();
+                reason = await db.ResultHistory.AsNoTracking().Where(h => groupIds.Contains(h.OrderTestId) && (h.Action == "REOPENED" || h.Action == "FLAG_OVERRIDDEN" || h.Action == "CORRECTED") && (h.Comment != null || h.ReasonText != null))
+                    .OrderByDescending(h => h.At).Select(h => h.ReasonText ?? h.Comment).FirstOrDefaultAsync();
             var correctionNo = correction ? prior.Count(p => p.Contains("\"kind\":\"CORRECTION\"")) + 1 : (int?)null;
             var results = group.Select(t =>
             {

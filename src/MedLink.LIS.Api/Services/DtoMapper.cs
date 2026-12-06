@@ -38,7 +38,8 @@ public static class DtoMapper
         IsAutoVerified = r.IsAutoVerified, AutoVerifyBlockReason = r.AutoVerifyBlockReason, VerifiedById = r.VerifiedById, VerifiedByName = verifiedByName,
         VerifiedAt = r.VerifiedAt, VerificationComment = r.VerificationComment, OperatorComment = r.OperatorComment, ReportText = r.ReportText, EnteredById = r.EnteredById,
         EnteredAt = r.EnteredAt, Version = r.Version, IsCalculated = r.IsCalculated, CalcFormula = r.CalcFormula,
-        DilutionFactor = r.DilutionFactor, RawValue = r.RawValue, OutOfLinearity = r.OutOfLinearity, ReagentLotNumber = r.ReagentLotNumber
+        DilutionFactor = r.DilutionFactor, RawValue = r.RawValue, OutOfLinearity = r.OutOfLinearity, ReagentLotNumber = r.ReagentLotNumber,
+        IsCorrected = r.IsCorrected, InstrumentValue = r.InstrumentValue
     };
 
     public static bool CanReadResults(IRolePolicy policy) => policy.Can(nameof(ApplicationOperations.ResultsRead));
@@ -137,9 +138,9 @@ public static class DtoMapper
         return list;
     }
 
-    /// <summary>ANALYZER — результат має первинне повідомлення приладу (прийнятий коннектором), MANUAL — введений вручну.</summary>
+    /// <summary>ANALYZER — результат має первинне повідомлення приладу (прийнятий коннектором), MANUAL — введений вручну, CORRECTED — значення приладу виправлено працівником.</summary>
     public static string? ResultSourceOf(LabTestResult? r)
-        => r == null ? null : r.RawMessageId != null && r.AnalyzerId != null ? "ANALYZER" : "MANUAL";
+        => r == null ? null : r.IsCorrected ? "CORRECTED" : r.RawMessageId != null && r.AnalyzerId != null ? "ANALYZER" : "MANUAL";
 
     public static WorklistRowDto ToWorklistRow(LabOrderTest t, bool isLockedOut, IRolePolicy policy, string? journalNumber = null)
     {
@@ -172,7 +173,7 @@ public static class DtoMapper
             LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name, JournalNumber = journalNumber, ReleasedAt = t.ReleasedAt,
             IsCito = t.Order?.IsUrgentCito ?? false, IsAutoVerified = t.Result?.IsAutoVerified ?? false, IsLockedOut = isLockedOut, IsReflex = t.IsReflex,
             AutoVerifyBlockReason = r?.AutoVerifyBlockReason, CalibrationWarning = r?.CalibrationWarning, EnteredAt = t.Result?.EnteredAt, VerifiedAt = t.Result?.VerifiedAt, AnalysisStartedAt = t.AnalysisStartedAt, AnalysisStartSource = t.AnalysisStartSource, OrderDatetime = t.Order?.OrderDatetime ?? DateTime.UtcNow,
-            RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy, Source = t.Order == null ? null : ReferralSources.Of(t.Order), ResultSource = ResultSourceOf(r), RequestingDepartment = t.Order?.RequestingDepartmentName,
+            RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy, Source = t.Order == null ? null : ReferralSources.Of(t.Order), ResultSource = ResultSourceOf(r), InstrumentValue = r?.InstrumentValue, RequestingDepartment = t.Order?.RequestingDepartmentName,
             Bed = t.Order == null ? null : RoutingService.Bed(t.Order), PackageCode = t.Order?.PackageCode,
             IsCalculated = t.Test?.ResultType == "CALCULATED", Formula = t.Test?.ResultType == "CALCULATED" ? t.Test.Formula : null, RerunCount = t.RerunCount,
             DilutionFactor = r?.DilutionFactor, PlannedDilution = t.DilutionFactor, OutOfLinearity = r?.OutOfLinearity ?? false, ReagentLotNumber = r?.ReagentLotNumber,

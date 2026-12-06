@@ -107,6 +107,7 @@
           <div v-else @dblclick.stop="startEdit(props.row)">
             <span :class="valueClass(props.row)">{{ displayValue(props.row) }}</span>
             <span class="text-caption text-grey-7 q-ml-xs">{{ props.row.unit | unit }}</span>
+            <corrected-badge v-if="props.row.resultSource === 'CORRECTED'" :instrument-value="props.row.instrumentValue" />
             <q-badge v-if="props.row.isCalculated" outline color="indigo-6" class="q-ml-xs" :label="$tr('розрах.')" data-testid="badge-calc"><q-tooltip>{{ $tr('Обчислено за формулою: {0}', [props.row.formula]) }}</q-tooltip></q-badge>
             <q-badge v-if="props.row.dilutionFactor > 1" outline color="deep-purple-6" class="q-ml-xs" :label="'1:' + props.row.dilutionFactor" data-testid="badge-dilution"><q-tooltip>{{ $tr('Зразок розведено 1:{0}; результат перераховано на вихідний зразок', [props.row.dilutionFactor]) }}</q-tooltip></q-badge>
             <q-badge v-if="props.row.groupCode && props.row.groupName" outline color="blue-grey-6" class="q-ml-xs" :label="props.row.groupName" data-testid="badge-group"><q-tooltip>{{ $tr('Підпоказник групи {0}', [props.row.groupName]) }}</q-tooltip></q-badge>
@@ -140,6 +141,7 @@ import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber, parseDecimal } from '../../../utils/format';
 import { groupRowsByOrder, firstEditableRow, nextEmptyRow } from '../../../utils/worklistView';
 import CitoCountdown from '../../../components/cito/CitoCountdown.vue';
+import CorrectedBadge from '../../../components/results/CorrectedBadge.vue';
 import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesContext, RERUN_OPERATION, REJECT_OPERATION, DELETE_OPERATION } from '../../../utils/resultRules';
 
 const CLOSED = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED'];
@@ -147,7 +149,7 @@ const CLOSED_REASON = _tr('Результат верифіковано або в
 
 export default {
   name: 'WorklistTable',
-  components: { CitoCountdown },
+  components: { CitoCountdown, CorrectedBadge },
   props: {
     rows: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },

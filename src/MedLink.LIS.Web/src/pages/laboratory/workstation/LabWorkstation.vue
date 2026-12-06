@@ -102,13 +102,12 @@
     <bulk-entry-dialog v-model="bulkOpen" :mode="bulkMode" :items="selected" @done="load" />
     <create-order-dialog v-model="createOpen" @created="onOrderCreated" />
     <confirm-dialog v-model="rejectOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} ({1}) буде відхилено.', [activeRow.testName || activeRow.testCode, activeRow.barcode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
-    <confirm-dialog v-model="deleteOpen" :title="$tr('Видалити результат')" :message="$tr('Запис результату {0} буде видалено; тест повернеться до PENDING.', [activeRow.testName || activeRow.testCode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDelete" />
     <q-dialog v-model="historyOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
         <q-card-section class="row items-center bg-grey-8 text-white q-py-sm"><div class="text-subtitle1">{{ $tr('Історія результату {0}', [activeRow.testName || activeRow.testCode]) }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
         <q-card-section>
           <div v-if="activeRow.analysisStartedAt" class="text-body2 q-mb-sm" data-guide-id="analysis-start-line">{{ $tr('Початок аналітичного процесу:') }} <b>{{ activeRow.analysisStartedAt | datetime }}</b> <span class="text-grey-7">({{ activeRow.analysisStartSource === 'INSTRUMENT' ? $tr('за повідомленням приладу') : $tr('момент передачі завдання приладу') }})</span></div>
-          <q-table :data="history" :columns="historyColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="version" :no-data-label="$tr('Історії немає')" />
+          <result-history-table :items="history" />
         </q-card-section>
       </q-card>
     </q-dialog>
@@ -131,7 +130,9 @@ import VerifyResultDialog from '../../../components/results/VerifyResultDialog.v
 import CreateOrderDialog from '../orders/CreateOrderDialog.vue';
 import { TEST_STATUS, FLAG, toOptions } from '../../../utils/statuses';
 import { askReason } from '../../../utils/orderActions';
-import { formatNumber, formatDateTime } from '../../../utils/format';
+import { formatNumber } from '../../../utils/format';
+import { verifyGroup } from '../../../services/resultReason';
+import ResultHistoryTable from '../../../components/results/ResultHistoryTable.vue';
 import { enterBlockReason, verifyBlockReason, allows, resultRulesContext, AUTOVERIFY_OPERATION, RIGHT_HINT } from '../../../utils/resultRules';
 import { serializeView, parseView } from '../../../utils/worklistView';
 
@@ -144,7 +145,7 @@ function loadView () {
 export default {
   name: 'LabWorkstation',
   mixins: [apiMixin, reasonsMixin],
-  components: { FlagOverrideDialog, InterpretationDialog, BulkEntryDialog, WorklistTable, WorklistDetail, BatchDialog, ResultEditorDialog, VerifyResultDialog, CreateOrderDialog },
+  components: { ResultHistoryTable, FlagOverrideDialog, InterpretationDialog, BulkEntryDialog, WorklistTable, WorklistDetail, BatchDialog, ResultEditorDialog, VerifyResultDialog, CreateOrderDialog },
   data () {
     return {
       rows: [],
@@ -167,16 +168,8 @@ export default {
       sections: [],
       statusOptions: toOptions(TEST_STATUS),
       flagOptions: toOptions(FLAG),
-      editorOpen: false, verifyOpen: false, rerunOpen: false, batchOpen: false, createOpen: false, rejectOpen: false, deleteOpen: false, historyOpen: false,
-      history: [],
-      historyColumns: [
-        { name: 'version', label: _tr('Версія'), field: 'version', align: 'left' },
-        { name: 'value', label: _tr('Значення'), field: r => r.numericValue !== null && r.numericValue !== undefined ? formatNumber(r.numericValue) : (r.stringValue || r.value || '—'), align: 'right' },
-        { name: 'flag', label: _tr('Прапорець'), field: 'flag', align: 'left' },
-        { name: 'at', label: _tr('Коли'), field: r => formatDateTime(r.enteredAt || r.at), align: 'left' },
-        { name: 'by', label: _tr('Хто'), field: r => r.enteredByName || r.enteredById || r.userId || '—', align: 'left' },
-        { name: 'comment', label: _tr('Коментар'), field: r => r.operatorComment || r.verificationComment || r.comment || '', align: 'left' }
-      ]
+      editorOpen: false, verifyOpen: false, rerunOpen: false, batchOpen: false, createOpen: false, rejectOpen: false, historyOpen: false,
+      history: []
     };
   },
   computed: {
@@ -276,9 +269,9 @@ export default {
     async doReject (reason) {
       try { await this.$api.rejectResult(this.activeRow.orderTestId, reason); this.notifyOk(_tr('Результат відхилено')); this.load(); } catch (e) { this.notifyError(e); }
     },
-    askDelete (row) { this.activeRow = row; this.deleteOpen = true; },
+    askDelete (row) { this.activeRow = row; this.doDelete(); },
     async doDelete () {
-      try { await this.$api.deleteResult(this.activeRow.orderTestId); this.notifyOk(_tr('Результат видалено')); this.load(); } catch (e) { this.notifyError(e); }
+      try { await this.$api.deleteResult(this.activeRow.orderTestId); this.notifyOk(_tr('Результат видалено')); this.load(); } catch (e) { if (e.cancelled) return; this.notifyError(e); }
     },
     async autoverify () {
       try {
@@ -314,9 +307,9 @@ export default {
     },
     async verifySelected () {
       try {
-        const res = await this.$api.verifyBatch(this.selected.map(r => r.orderTestId));
-        const skipped = (res && res.skipped) || [];
-        this.$q.notify({ type: skipped.length ? 'warning' : 'positive', message: _tr('Верифіковано: {0}; пропущено: {1}{2}', [(res && res.verified) || 0, skipped.length, skipped.length ? ' — ' + skipped.slice(0, 3).map(s => s.reason).join('; ') : '']), timeout: 6000 });
+        const items = this.selected.map(r => ({ id: r.orderTestId, label: r.testName || r.testCode, value: r.displayValue || r.value, flag: r.flag }));
+        const res = await verifyGroup(this.$api, items);
+        if (!res) return;
         this.selected = [];
         this.load();
       } catch (e) { this.notifyError(e); }
