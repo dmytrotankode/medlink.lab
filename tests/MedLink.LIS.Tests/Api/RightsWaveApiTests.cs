@@ -526,8 +526,10 @@ public class RightsWaveApiTests
         await ResetDispatchAsync();
         var (aId, aTest) = await SectionWithTestAsync("DP");
         var (bId, bTest) = await SectionWithTestAsync("DP");
-        var late = await LabFlow.ReceivedOrder(_f, new[] { aTest, bTest }, orderedAt: DateTime.UtcNow.AddHours(-30));
-        var lateA = await LabFlow.ReceivedOrder(_f, new[] { aTest }, orderedAt: DateTime.UtcNow.AddHours(-31)); // лише підрозділ A
+        // строк — планова готовність за робочим календарем (вихідні не рахуються): «−30 год» у неділю чи понеділок ще не прострочене,
+        // тож направлення шестиденної давнини — прострочені в будь-який день тижня
+        var late = await LabFlow.ReceivedOrder(_f, new[] { aTest, bTest }, orderedAt: DateTime.UtcNow.AddDays(-6));
+        var lateA = await LabFlow.ReceivedOrder(_f, new[] { aTest }, orderedAt: DateTime.UtcNow.AddDays(-6).AddHours(-1)); // лише підрозділ A
 
         var sections = Panel(await BoardAsync(), "SECTIONS")!["items"]!.AsArray();
         var a = sections.Single(s => S(s!["sectionId"]) == aId)!;
