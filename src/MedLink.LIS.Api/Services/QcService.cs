@@ -194,23 +194,26 @@ public sealed class QcService
             IsWarning = eval.IsWarning, IsRejection = eval.IsRejection, RunAt = runAt, OperatorId = req.OperatorId ?? (isSystem ? null : _current.EmployeeId)
         };
 
+        var qcPolicy = await _db.Settings.AsNoTracking().Select(s => new { s.QcEnforcementMode, s.QcRerouteOnFail }).FirstOrDefaultAsync();
+        var qcMode = qcPolicy?.QcEnforcementMode == QcEnforcementModes.Warn ? QcEnforcementModes.Warn : QcEnforcementModes.Block;
         if (eval.IsRejection)
         {
             var lockout = await _db.Lockouts.FirstOrDefaultAsync(l => l.AnalyzerId == material.AnalyzerId && l.TestCode == req.TestCode && l.ResolvedAt == null);
             if (lockout == null)
             {
+                // E2: у режимі «лише попередження» пара не блокується — результати йдуть на ручну верифікацію без зняття блокування
                 lockout = new LabAnalyzerLockout
                 {
-                    AnalyzerId = material.AnalyzerId, TestCode = req.TestCode, QcResultId = result.Id, StartedAt = runAt,
+                    AnalyzerId = material.AnalyzerId, TestCode = req.TestCode, QcResultId = result.Id, StartedAt = runAt, Mode = qcMode,
                     Reason = $"ВКЯ {material.Name} (лот {material.LotNumber}): порушено {string.Join(", ", eval.ViolatedRules.Where(WestgardRules.IsRejection))}; z={eval.ZScore:+0.00;-0.00}"
                 };
                 _db.Lockouts.Add(lockout);
-                _audit.Log("LOCKOUT", "lab_analyzer_lockout", lockout.Id, null, new { lockout.AnalyzerId, lockout.TestCode, lockout.Reason });
+                _audit.Log(qcMode == QcEnforcementModes.Warn ? "QC_WARNING" : "LOCKOUT", "lab_analyzer_lockout", lockout.Id, null, new { lockout.AnalyzerId, lockout.TestCode, lockout.Reason, lockout.Mode });
                 await _nonconformities.RegisterQcLockoutAsync(lockout); // FR-GAP-034: невідповідність зберігається разом із блокуванням
             }
             else
             {
-                _audit.Log("LOCKOUT_VIOLATION", "lab_analyzer_lockout", lockout.Id, null, new { qcResultId = result.Id, eval.ViolatedRules, eval.ZScore }, "Повторне порушення під час активного lockout");
+                _audit.Log("LOCKOUT_VIOLATION", "lab_analyzer_lockout", lockout.Id, null, new { qcResultId = result.Id, eval.ViolatedRules, eval.ZScore }, "Повторне порушення під час активного блокування ВКЯ");
             }
             // FR-QC-004: один активний lockout на пару; кожне порушення дописується у violations[]
             var violations = lockout.Violations;
@@ -223,7 +226,8 @@ public sealed class QcService
         _db.EnqueueRegistration(RegistrationJournalEngine.QcSource, result.Id, _current);
         _audit.Log("CREATE", "lab_qc_result", result.Id, null, new { result.TestCode, result.MeasuredValue, result.ZScore, result.ViolatedRules, result.LockoutEnforced });
         await _db.SaveChangesAsync();
-        if (result.LockoutEnforced)
+        // E2: автоперенесення черги на інший прилад — лише якщо ввімкнено в налаштуваннях (за замовчуванням вимкнено) і пару заблоковано
+        if (result.LockoutEnforced && qcPolicy?.QcRerouteOnFail == true && qcMode == QcEnforcementModes.Block)
         {
             await _routing.RerouteFromAsync(material.AnalyzerId, req.TestCode, "Блокування ВКЯ на приладі");
             await _db.SaveChangesAsync();
@@ -246,7 +250,7 @@ public sealed class QcService
     public async Task DeleteResultAsync(string id)
     {
         var r = await _db.QcResults.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Результат ВКЯ", id);
-        if (r.LockoutEnforced && await _db.Lockouts.AnyAsync(l => l.Id == r.LockoutId && l.ResolvedAt == null)) throw new ConflictException("Результат спричинив активний lockout — спочатку розблокуйте аналізатор");
+        if (r.LockoutEnforced && await _db.Lockouts.AnyAsync(l => l.Id == r.LockoutId && l.ResolvedAt == null)) throw new ConflictException("Результат спричинив активне блокування ВКЯ — спочатку зніміть блокування");
         _db.QcResults.Remove(r);
         _audit.Log("DELETE", "lab_qc_result", id, new { r.TestCode, r.MeasuredValue }, null);
         await _db.SaveChangesAsync();
@@ -302,7 +306,7 @@ public sealed class QcService
     {
         if (!await _db.Analyzers.AnyAsync(a => a.Id == analyzerId)) throw NotFoundException.For("Аналізатор", analyzerId);
         if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину блокування");
-        if (await _db.Lockouts.AnyAsync(l => l.AnalyzerId == analyzerId && l.TestCode == testCode && l.ResolvedAt == null)) throw new ConflictException("Активний lockout для цього аналізатора/тесту вже існує");
+        if (await _db.Lockouts.AnyAsync(l => l.AnalyzerId == analyzerId && l.TestCode == testCode && l.ResolvedAt == null)) throw new ConflictException("Активне блокування ВКЯ для цього аналізатора й тесту вже існує");
         var l = new LabAnalyzerLockout { AnalyzerId = analyzerId, TestCode = testCode, Reason = reason };
         _db.Lockouts.Add(l);
         _audit.Log("LOCKOUT_MANUAL", "lab_analyzer_lockout", l.Id, null, new { analyzerId, testCode, reason });
@@ -316,8 +320,8 @@ public sealed class QcService
     public async Task<LabAnalyzerLockout> ResolveLockoutAsync(string id, LockoutResolveRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Cause) || string.IsNullOrWhiteSpace(req.Action)) throw new ValidationException("Вкажіть причину (cause) та коригувальну дію (action)");
-        var l = await _db.Lockouts.Include(x => x.Analyzer).FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Lockout", id);
-        if (l.ResolvedAt != null) throw new ConflictException("Lockout уже розблоковано");
+        var l = await _db.Lockouts.Include(x => x.Analyzer).FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Блокування ВКЯ", id);
+        if (l.ResolvedAt != null) throw new ConflictException("Блокування ВКЯ вже знято");
         var now = DateTime.UtcNow;
         l.ResolvedAt = now; l.ResolvedById = _current.EmployeeId; l.Cause = req.Cause; l.Action = req.Action; l.Comment = req.Comment;
         var qc = await _db.QcResults.Where(r => r.LockoutId == l.Id).ToListAsync();
@@ -341,7 +345,7 @@ public sealed class QcService
     /// <summary>Друкований протокол розблокування аналізатора з єдиною шапкою лабораторії (FR-PRN-005).</summary>
     public async Task<string> LockoutProtocolHtmlAsync(string id)
     {
-        var l = await _db.Lockouts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Lockout", id);
+        var l = await _db.Lockouts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Блокування ВКЯ", id);
         if (l.ResolvedAt == null) throw new ConflictException("Протокол формується після розблокування");
         var lab = await _db.LabSettingsAsync();
         var body = "<pre style=\"font-family:Arial,sans-serif;white-space:pre-wrap\">" + System.Net.WebUtility.HtmlEncode(l.ProtocolText ?? "") + "</pre>"
@@ -351,8 +355,8 @@ public sealed class QcService
 
     public async Task DeleteLockoutAsync(string id)
     {
-        var l = await _db.Lockouts.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Lockout", id);
-        if (l.ResolvedAt == null) throw new ConflictException("Активний lockout не видаляється — спочатку розблокуйте з протоколом");
+        var l = await _db.Lockouts.FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFoundException.For("Блокування ВКЯ", id);
+        if (l.ResolvedAt == null) throw new ConflictException("Активне блокування ВКЯ не видаляється — спочатку зніміть його з протоколом");
         _db.Lockouts.Remove(l);
         _audit.Log("DELETE", "lab_analyzer_lockout", id, new { l.Reason }, null);
         await _db.SaveChangesAsync();

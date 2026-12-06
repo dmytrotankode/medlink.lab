@@ -20,6 +20,13 @@ public sealed class RegJournalRequest
     public string ResetPeriod { get; set; } = JournalResetPeriods.Year;
     public string? FormBasis { get; set; }
     public bool IsActive { get; set; } = true;
+    // RN1: налаштування нумерації (null — без змін / типове значення)
+    public string? AssignOn { get; set; }
+    public bool? AllowManual { get; set; }
+    public string? ManualPattern { get; set; }
+    public int? BackdateMaxHours { get; set; }
+    public string? ReuseFreed { get; set; }
+    public List<string>? PrintColumns { get; set; }
 }
 
 public sealed class RegCorrectionRequest
@@ -43,7 +50,8 @@ public sealed class RegJournalService
     private static object ToDto(LabRegJournal j, int entries) => new
     {
         j.Id, j.Code, j.Name, j.Kind, j.LabSectionId, sectionName = j.Section?.Name, j.NumberMask, j.ResetPeriod, j.FormBasis, j.IsActive, entriesCount = entries,
-        sampleNumber = SectionJournalService.FormatMask(j.NumberMask, DateTime.UtcNow, 1, 0)
+        sampleNumber = RegistrationJournalEngine.Format(j, DateTime.UtcNow, 1, 1),
+        j.AssignOn, j.AllowManual, j.ManualPattern, j.BackdateMaxHours, j.ReuseFreed, printColumns = RegJournalPrintLayout.ColumnsOf(j).Select(c => c.Key), availableColumns = RegJournalPrintLayout.Available(j.Kind).Select(c => new { key = c.Key, title = c.Title })
     };
 
     public async Task<List<object>> ListAsync(string? kind, string? sectionId, bool? isActive)
@@ -65,8 +73,17 @@ public sealed class RegJournalService
         if (string.IsNullOrWhiteSpace(r.Code)) throw ValidationException.Field("code", "Вкажіть код журналу");
         if (string.IsNullOrWhiteSpace(r.Name)) throw ValidationException.Field("name", "Вкажіть назву журналу");
         if (!RegJournalKinds.All.Contains(r.Kind)) throw ValidationException.Field("kind", "Невідомий вид журналу");
-        if (r.ResetPeriod != JournalResetPeriods.Year && r.ResetPeriod != JournalResetPeriods.Never) throw ValidationException.Field("resetPeriod", "Обнулення: щороку (YEAR) або ніколи (NEVER)");
+        if (!JournalResetPeriods.All.Contains(r.ResetPeriod)) throw ValidationException.Field("resetPeriod", "Обнулення: щороку (YEAR), щомісяця (MONTH), щодня (DAY) або ніколи (NEVER)");
         if (!r.NumberMask.Contains("{seq")) throw ValidationException.Field("numberMask", "Формат номера має містити {seq} або {seqN}");
+        if (r.AssignOn != null && !RegAssignOn.All.Contains(r.AssignOn)) throw ValidationException.Field("assignOn", "Момент присвоєння: ORDER_CREATED | DISTRIBUTED | SAMPLE_RECEIVED | WORK_STARTED");
+        if (r.ReuseFreed != null && !RegReuseFreed.All.Contains(r.ReuseFreed)) throw ValidationException.Field("reuseFreed", "Звільнені номери: NEVER | MANUAL_CONFIRM");
+        if (r.BackdateMaxHours is < 1 or > 2160) throw ValidationException.Field("backdateMaxHours", "Фактичний час: від 1 до 2160 год");
+        if (!string.IsNullOrWhiteSpace(r.ManualPattern))
+            try { _ = new System.Text.RegularExpressions.Regex(r.ManualPattern); } catch (ArgumentException) { throw ValidationException.Field("manualPattern", "Некоректний формат ручного номера (регулярний вираз)"); }
+        if (r.PrintColumns != null && r.PrintColumns.Any(c => RegJournalPrintLayout.Available(r.Kind).All(a => a.Key != c))) throw ValidationException.Field("printColumns", "Невідома графа друку");
+        if (r.Kind == RegJournalKinds.Section && string.IsNullOrWhiteSpace(r.LabSectionId)) throw ValidationException.Field("labSectionId", "Для журналу відділення вкажіть підрозділ");
+        if (r.Kind == RegJournalKinds.Section && await _db.RegJournals.AnyAsync(j => j.Kind == RegJournalKinds.Section && j.LabSectionId == r.LabSectionId && j.Id != selfId && j.RecordState != RecordStates.Deleted))
+            throw new ConflictException("Журнал цього відділення вже існує");
         var code = r.Code.Trim().ToUpperInvariant();
         if (await _db.RegJournals.AnyAsync(j => j.Code == code && j.Id != selfId && j.RecordState != RecordStates.Deleted)) throw new ConflictException($"Журнал з кодом {code} уже існує");
         if (!string.IsNullOrWhiteSpace(r.LabSectionId) && !await _db.Sections.AnyAsync(s => s.Id == r.LabSectionId)) throw ValidationException.Field("labSectionId", "Підрозділ не знайдено");
@@ -76,7 +93,15 @@ public sealed class RegJournalService
     {
         j.Code = r.Code.Trim().ToUpperInvariant(); j.Name = r.Name.Trim(); j.Kind = r.Kind; j.LabSectionId = string.IsNullOrWhiteSpace(r.LabSectionId) ? null : r.LabSectionId;
         j.NumberMask = r.NumberMask.Trim(); j.ResetPeriod = r.ResetPeriod; j.FormBasis = string.IsNullOrWhiteSpace(r.FormBasis) ? null : r.FormBasis.Trim(); j.IsActive = r.IsActive;
+        if (r.AssignOn != null) j.AssignOn = r.AssignOn;
+        if (r.AllowManual != null) j.AllowManual = r.AllowManual.Value;
+        if (r.ManualPattern != null) j.ManualPattern = string.IsNullOrWhiteSpace(r.ManualPattern) ? null : r.ManualPattern.Trim();
+        if (r.BackdateMaxHours != null) j.BackdateMaxHours = r.BackdateMaxHours.Value;
+        if (r.ReuseFreed != null) j.ReuseFreed = r.ReuseFreed;
+        if (r.PrintColumns != null) j.PrintColumnsJson = r.PrintColumns.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(r.PrintColumns);
     }
+
+    private static object Snapshot(LabRegJournal j) => new { j.Name, j.NumberMask, j.ResetPeriod, j.LabSectionId, j.IsActive, j.AssignOn, j.AllowManual, j.ManualPattern, j.BackdateMaxHours, j.ReuseFreed, j.PrintColumnsJson };
 
     public async Task<object> CreateAsync(RegJournalRequest r)
     {
@@ -95,20 +120,21 @@ public sealed class RegJournalService
         await ValidateAsync(r, j.Id);
         var hasEntries = await _db.RegEntries.AnyAsync(e => e.JournalId == j.Id);
         if (hasEntries && r.Kind != j.Kind) throw new ConflictException("Вид журналу з записами змінити не можна");
-        var before = new { j.Name, j.NumberMask, j.ResetPeriod, j.LabSectionId, j.IsActive };
+        var before = Snapshot(j);
         Apply(j, r);
-        _audit.Log("UPDATE", "lab_reg_journal", j.Id, before, new { j.Name, j.NumberMask, j.ResetPeriod, j.LabSectionId, j.IsActive });
+        _audit.Log("REG_JOURNAL_UPDATED", "lab_reg_journal", j.Id, before, Snapshot(j));
         await _db.SaveChangesAsync();
         return ToDto(await LoadAsync(j.Id), await _db.RegEntries.CountAsync(e => e.JournalId == j.Id));
     }
 
     // ------------------------------------------------------------------ записи
-    private IQueryable<LabRegEntry> Filter(string? journalId, string? kind, string? sectionId, DateTime? from, DateTime? to, string? search)
+    private IQueryable<LabRegEntry> Filter(string? journalId, string? kind, string? sectionId, DateTime? from, DateTime? to, string? search, string? status = null)
     {
         var q = _db.RegEntries.AsNoTracking().Include(e => e.Journal).ThenInclude(j => j!.Section).Where(e => e.RecordState != RecordStates.Deleted);
         if (!string.IsNullOrWhiteSpace(journalId)) q = q.Where(e => e.JournalId == journalId);
         if (!string.IsNullOrWhiteSpace(kind)) q = q.Where(e => e.Journal!.Kind == kind);
         if (!string.IsNullOrWhiteSpace(sectionId)) q = q.Where(e => e.Journal!.LabSectionId == sectionId);
+        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(e => e.Status == status);
         if (from != null) q = q.Where(e => e.RegisteredAt >= from.Value.Date.ToUniversalTime());
         if (to != null) q = q.Where(e => e.RegisteredAt < to.Value.Date.AddDays(1).ToUniversalTime());
         if (!string.IsNullOrWhiteSpace(search))
@@ -123,7 +149,8 @@ public sealed class RegJournalService
     {
         e.Id, e.JournalId, journalName = e.Journal?.Name, journalKind = e.Journal?.Kind, sectionName = e.Journal?.Section?.Name, e.SequenceValue, e.RegNumber, e.RegisteredAt, e.SourceKind, e.OrderId, e.OrderNumber,
         e.PatientName, e.Origin, e.Barcodes, e.TestsText, e.ResultsText, e.ExecutorName, e.Note, e.CorrectsEntryId, correctsNumber = e.CorrectsEntryId != null ? numbers.GetValueOrDefault(e.CorrectsEntryId) : null,
-        e.CorrectionReason, isCorrected = corrected.Contains(e.Id)
+        e.CorrectionReason, isCorrected = corrected.Contains(e.Id),
+        e.Status, e.NumberSource, e.IsBackdated, e.BackdateReason, e.RecordedAt, e.NumberChanged, e.AnnulReason, e.AnnulledAt, e.Biomaterial
     };
 
     private async Task<(HashSet<string> Corrected, Dictionary<string, string> Numbers)> CorrectionInfoAsync(List<LabRegEntry> items)
@@ -135,9 +162,9 @@ public sealed class RegJournalService
         return (corrected, numbers);
     }
 
-    public async Task<PagedResult<object>> EntriesAsync(string? journalId, string? kind, string? sectionId, DateTime? from, DateTime? to, string? search, PagingQuery paging)
+    public async Task<PagedResult<object>> EntriesAsync(string? journalId, string? kind, string? sectionId, DateTime? from, DateTime? to, string? search, PagingQuery paging, string? status = null)
     {
-        var q = Filter(journalId, kind, sectionId, from, to, search);
+        var q = Filter(journalId, kind, sectionId, from, to, search, status);
         var total = await q.CountAsync();
         var items = await q.OrderByDescending(e => e.RegisteredAt).ThenByDescending(e => e.SequenceValue).Skip((paging.SafePage - 1) * paging.SafePageSize).Take(paging.SafePageSize).ToListAsync();
         var (corrected, numbers) = await CorrectionInfoAsync(items);
@@ -148,7 +175,7 @@ public sealed class RegJournalService
     {
         var items = await _db.RegEntries.AsNoTracking().Include(e => e.Journal).Where(e => e.OrderId == orderId && e.SourceKind == RegEntrySources.Order && e.RecordState != RecordStates.Deleted)
             .OrderBy(e => e.RegisteredAt).ToListAsync();
-        return items.Select(e => (object)new { e.Id, e.JournalId, journalName = e.Journal?.Name, e.RegNumber, e.RegisteredAt }).ToList();
+        return items.Select(e => (object)new { e.Id, e.JournalId, journalName = e.Journal?.Name, journalCode = e.Journal?.Code, journalKind = e.Journal?.Kind, e.RegNumber, e.RegisteredAt, e.Status, source = e.NumberSource, e.IsBackdated, e.NumberChanged, e.AnnulReason }).ToList();
     }
 
     // ------------------------------------------------------------------ виправлення
@@ -163,7 +190,7 @@ public sealed class RegJournalService
         var (seq, period, number) = await RegistrationJournalEngine.NextAsync(_db, src.Journal, at, CancellationToken.None);
         var e = new LabRegEntry
         {
-            JournalId = src.JournalId, SequenceValue = seq, PeriodKey = period, RegNumber = number, RegisteredAt = at, SourceKind = RegEntrySources.Correction,
+            JournalId = src.JournalId, SequenceValue = seq, PeriodKey = period, RegNumber = number, ActiveNumber = number, RecordedAt = at, RegisteredAt = at, SourceKind = RegEntrySources.Correction,
             OrderId = src.OrderId, OrderNumber = src.OrderNumber, PatientName = r.PatientName ?? src.PatientName, Origin = src.Origin, Barcodes = src.Barcodes,
             TestsText = r.TestsText ?? src.TestsText, ResultsText = r.ResultsText ?? src.ResultsText, ExecutorName = _current.IsResolved ? _current.FullName : null,
             RegisteredById = _current.IsResolved ? _current.EmployeeId : null, Note = r.Note ?? src.Note, CorrectsEntryId = src.Id, CorrectionReason = r.Reason.Trim()
@@ -177,32 +204,37 @@ public sealed class RegJournalService
     }
 
     // ------------------------------------------------------------------ друк
-    private static string[] Columns(string kind) => kind switch
+    private async Task<Dictionary<string, List<LabRegNumberChange>>> ChangesOfAsync(List<LabRegEntry> items)
     {
-        RegJournalKinds.SectionResults => new[] { "Реєстр. №", "Дата, час", "№ замовлення", "Штрихкод", "ПІБ пацієнта", "Дослідження", "Результат", "Виконавець", "Примітка" },
-        RegJournalKinds.Qc => new[] { "Реєстр. №", "Дата, час", "Прилад", "Контрольний матеріал, лот", "Показник", "Результат контролю", "Виконавець", "Примітка" },
-        _ => new[] { "Реєстр. №", "Дата, час надходження", "№ замовлення", "Штрихкод проби", "ПІБ пацієнта", "Звідки направлено", "Дослідження", "Реєстратор", "Примітка" }
-    };
-
-    private static string[] Row(LabRegEntry e, HashSet<string> corrected, Dictionary<string, string> numbers)
-    {
-        var dt = e.RegisteredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
-        var note = new List<string>();
-        if (e.CorrectsEntryId != null) note.Add($"Виправлення запису № {numbers.GetValueOrDefault(e.CorrectsEntryId)}: {e.CorrectionReason}");
-        if (corrected.Contains(e.Id)) note.Add("виправлено наступним записом");
-        if (!string.IsNullOrWhiteSpace(e.Note)) note.Add(e.Note!);
-        var n = string.Join("; ", note);
-        return e.Journal?.Kind switch
-        {
-            RegJournalKinds.SectionResults => new[] { e.RegNumber, dt, e.OrderNumber ?? "", e.Barcodes ?? "", e.PatientName ?? "", e.TestsText ?? "", e.ResultsText ?? "", e.ExecutorName ?? "", n },
-            RegJournalKinds.Qc => new[] { e.RegNumber, dt, e.Origin ?? "", e.Barcodes ?? "", e.TestsText ?? "", e.ResultsText ?? "", e.ExecutorName ?? "", n },
-            _ => new[] { e.RegNumber, dt, e.OrderNumber ?? "", e.Barcodes ?? "", e.PatientName ?? "", e.Origin ?? "", e.TestsText ?? "", e.ExecutorName ?? "", n }
-        };
+        var ids = items.Where(i => i.NumberChanged).Select(i => i.Id).ToList();
+        if (ids.Count == 0) return new();
+        return (await _db.RegNumberChanges.AsNoTracking().Where(c => ids.Contains(c.EntryId)).OrderBy(c => c.ChangedAt).ToListAsync()).GroupBy(c => c.EntryId).ToDictionary(g => g.Key, g => g.ToList());
     }
 
     /// <summary>PDF журналу в стандартній формі: шапка, графи, нумерація сторінок, місця підписів.
     /// Для вклеювання аркуша: date + shiftFrom/shiftTo (години доби) — записи за день або зміну.</summary>
     public async Task<(byte[] Pdf, string FileName)> PdfAsync(string journalId, DateTime? from, DateTime? to, DateTime? date, int? shiftFromHour, int? shiftToHour)
+    {
+        var (j, cols, rows, period, shift) = await PrintRowsAsync(journalId, from, to, date, shiftFromHour, shiftToHour, "pdf");
+        var pdf = Render(j, cols.Select(c => c.Title).ToArray(), rows, period, shift, date != null);
+        return (pdf, $"journal-{j.Code}-{(date ?? DateTime.UtcNow):yyyyMMdd}.pdf");
+    }
+
+    /// <summary>Excel паралельного журналу — ті самі графи й позначки, що й у PDF (RN3).</summary>
+    public async Task<(byte[] Xlsx, string FileName)> XlsxAsync(string journalId, DateTime? from, DateTime? to, DateTime? date, int? shiftFromHour, int? shiftToHour)
+    {
+        var (j, cols, rows, period, shift) = await PrintRowsAsync(journalId, from, to, date, shiftFromHour, shiftToHour, "xlsx");
+        var table = new ReportTable
+        {
+            Type = "reg-journal", Title = $"{j.Name} {period}{(shift != null ? ", " + shift : "")}",
+            Columns = cols.Select(c => new ReportColumn(c.Key, c.Title)).ToList(),
+            Rows = rows.Select(r => cols.Select((c, i) => (c.Key, (object?)r[i])).ToDictionary(x => x.Key, x => x.Item2)).ToList()
+        };
+        return (WorkReportsService.Xlsx(table), $"journal-{j.Code}-{(date ?? DateTime.UtcNow):yyyyMMdd}.xlsx");
+    }
+
+    /// <summary>Рядки друку за період або за день/зміну (date + shiftFrom/shiftTo — години доби); друк пишеться в аудит.</summary>
+    private async Task<(LabRegJournal J, List<RegJournalPrintLayout.Column> Cols, List<string[]> Rows, string Period, string? Shift)> PrintRowsAsync(string journalId, DateTime? from, DateTime? to, DateTime? date, int? shiftFromHour, int? shiftToHour, string format)
     {
         var j = await LoadAsync(journalId);
         var q = _db.RegEntries.AsNoTracking().Include(e => e.Journal).Where(e => e.JournalId == j.Id && e.RecordState != RecordStates.Deleted);
@@ -222,21 +254,21 @@ public sealed class RegJournalService
             if (to != null) q = q.Where(e => e.RegisteredAt < to.Value.Date.AddDays(1).ToUniversalTime());
             period = from == null && to == null ? "за весь час" : $"за період {(from?.ToString("dd.MM.yyyy") ?? "…")} — {(to?.ToString("dd.MM.yyyy") ?? "…")}";
         }
-        var items = await q.OrderBy(e => e.SequenceValue).ThenBy(e => e.RegisteredAt).ToListAsync();
+        var items = await q.OrderBy(e => e.PeriodKey).ThenBy(e => e.SequenceValue).ThenBy(e => e.RegisteredAt).ToListAsync();
         var (corrected, numbers) = await CorrectionInfoAsync(items);
-        var cols = Columns(j.Kind);
-        var rows = items.Select(e => Row(e, corrected, numbers)).ToList();
-        _audit.Log("JOURNAL_PRINT", "lab_reg_journal", j.Id, null, new { j.Code, period, shift, rows = rows.Count });
-        var pdf = Render(j, cols, rows, period, shift, date != null);
+        var changes = await ChangesOfAsync(items);
+        var layout = RegJournalPrintLayout.ColumnsOf(j);
+        var rows = items.Select(e => RegJournalPrintLayout.Row(layout, e, RegJournalPrintLayout.Note(e, corrected, numbers, changes.GetValueOrDefault(e.Id)))).ToList();
+        _audit.Log("REG_JOURNAL_PRINTED", "lab_reg_journal", j.Id, null, new { j.Code, period, shift, rows = rows.Count, format });
         await _db.SaveChangesAsync();
-        return (pdf, $"journal-{j.Code}-{(date ?? DateTime.UtcNow):yyyyMMdd}.pdf");
+        return (j, layout, rows, period, shift);
     }
 
     private static byte[] Render(LabRegJournal j, string[] cols, List<string[]> rows, string period, string? shift, bool sheet)
     {
         QuestPDF.Settings.License = LicenseType.Community;
         QuestPDF.Settings.CheckIfAllTextGlyphsAreAvailable = false;
-        var widths = cols.Length == 9 ? new float[] { 1.1f, 1.5f, 1.3f, 1.4f, 2.4f, 2f, 3.2f, 1.7f, 2.4f } : new float[] { 1.1f, 1.5f, 1.8f, 2.2f, 1.2f, 3.6f, 1.7f, 2.4f };
+        var widths = RegJournalPrintLayout.Widths(j);
         return Document.Create(c => c.Page(page =>
         {
             page.Size(PageSizes.A4.Landscape());

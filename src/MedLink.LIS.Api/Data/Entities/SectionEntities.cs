@@ -60,6 +60,10 @@ public class LabSectionJournalEntry : TenantEntity
     [MaxLength(64)] public string? RegisteredById { get; set; }
     /// <summary>REGISTERED | IN_PROGRESS | COMPLETED | CANCELLED</summary>
     [MaxLength(16)] public string Status { get; set; } = "REGISTERED";
+    /// <summary>Номер журналу відділення (lab_reg_entry); journal_number — його проєкція.</summary>
+    [MaxLength(64)] public string? RegEntryId { get; set; }
+    /// <summary>Причина зміни статусу (зокрема CANCELLED).</summary>
+    [MaxLength(512)] public string? StatusReason { get; set; }
 
     [ForeignKey(nameof(LabSectionId))] public LabSection? Section { get; set; }
     [ForeignKey(nameof(OrderId))] public LabOrder? Order { get; set; }

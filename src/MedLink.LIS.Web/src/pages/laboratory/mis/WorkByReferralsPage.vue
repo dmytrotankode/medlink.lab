@@ -56,8 +56,10 @@
           <span class="text-caption text-grey-7 q-ml-sm">{{ $tr('{0} · позицій {1}', [analyzerView.location, analyzerView.total]) }}</span>
           <q-space />
           <q-btn v-if="currentTile && currentTile.longOffline && analyzerView.total > 0" outline dense color="negative" icon="alt_route" :label="$tr('Переназначити чергу')" data-testid="wkReroute" @click="reroute" />
+          <q-btn v-if="analyzerId && analyzerId !== 'none' && analyzerView.total > 0" outline dense color="primary" icon="swap_horiz" class="q-ml-sm" :label="$tr('Перенести чергу…')" data-testid="wkMoveQueue" @click="openMove" />
         </div>
-        <q-table data-guide-id="work-an-table" :data="analyzerView.items" :columns="rowColumns" row-key="orderTestId" dense flat :pagination="{ rowsPerPage: 50 }" :no-data-label="$tr('У черзі нічого немає')">
+        <q-table data-guide-id="work-an-table" :data="analyzerView.items" :columns="rowColumns" row-key="orderTestId" dense flat :pagination="{ rowsPerPage: 50 }" :no-data-label="$tr('У черзі нічого немає')"
+          :selection="analyzerId && analyzerId !== 'none' ? 'multiple' : 'none'" :selected.sync="selectedRows">
           <template v-slot:body-cell-order="props">
             <q-td :props="props"><router-link :to="{ name: 'lab-order-card', params: { id: props.row.orderId } }" class="text-primary">{{ props.row.orderNumber }}</router-link> <q-badge v-if="props.row.isCito" color="deep-orange-6" :label="$tr('Терміново')" /></q-td>
           </template>
@@ -67,6 +69,19 @@
         </q-table>
       </div>
     </div>
+
+    <q-dialog v-model="moveOpen" no-backdrop-dismiss>
+      <q-card style="min-width: 460px; max-width: 96vw" data-testid="wkMoveDialog">
+        <q-card-section class="row items-center bg-primary text-white q-py-sm"><q-icon name="swap_horiz" class="q-mr-sm" /><div class="text-subtitle1 text-weight-bold">{{ $tr('Перенести чергу') }} · {{ analyzerView && analyzerView.analyzer }}</div><q-space /><q-btn flat round dense icon="close" v-close-popup /></q-card-section>
+        <q-card-section class="q-gutter-y-sm">
+          <q-select v-model="move.targetAnalyzerId" outlined dense emit-value map-options :options="moveTargets" :label="$tr('На прилад')" data-testid="wkMoveTarget" />
+          <q-select v-model="move.reason" outlined dense use-input fill-input hide-selected new-value-mode="add-unique" :options="moveReasons" :label="$tr('Причина') + ' *'" data-testid="wkMoveReason" @input-value="v => (move.reason = v)" />
+          <q-toggle v-if="selectedRows.length" v-model="move.onlySelected" dense :label="$tr('Лише позначені ({0})', [selectedRows.length])" />
+          <q-toggle v-if="move.targetAnalyzerId" v-model="move.allowAny" dense :label="$tr('Зокрема показники, не налаштовані на приладі')" />
+        </q-card-section>
+        <q-card-actions align="right" class="bg-grey-1"><q-btn flat :label="$tr('Скасувати')" v-close-popup /><q-btn color="primary" :label="$tr('Перенести')" :disable="!move.reason" data-testid="wkMoveSave" @click="saveMove" /></q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <div v-show="tab === 'patients'" class="row q-col-gutter-md">
       <div class="col-12 col-md-4">
@@ -161,6 +176,7 @@
 <script>
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
+import regNumberApi from '../../../services/regNumberApi';
 import testNamesMixin from '../../../mixins/testNamesMixin';
 import { testTitle } from '../../../utils/format';
 import { routeModuleEnabled, routeRightGranted } from '../../../utils/menuAccess';
@@ -172,7 +188,7 @@ export default {
     return {
       tab: 'analyzers', citoOnly: false,
       f: { source: null, department: '', q: '', packagesOnly: false, status: 'active' },
-      summary: {}, analyzerId: null, analyzerView: null, patients: [], patientView: null, services: [], serviceView: null,
+      summary: {}, analyzerId: null, analyzerView: null, selectedRows: [], moveOpen: false, move: { targetAnalyzerId: null, reason: '', onlySelected: false, allowAny: false }, patients: [], patientView: null, services: [], serviceView: null,
       sourceOptions: [{ label: _tr('Стаціонар'), value: 'INPATIENT' }, { label: _tr('Поліклініка'), value: 'POLYCLINIC' }, { label: _tr('Е-направлення ЄСОЗ'), value: 'EHEALTH' }, { label: _tr('Партнер'), value: 'PARTNER' }, { label: _tr('Інше'), value: 'OTHER' }],
       rowColumns: [
         { name: 'pos', label: '№', field: 'position', align: 'right' },
@@ -191,6 +207,10 @@ export default {
   computed: {
     params () { return { ...this.f, cito: this.citoOnly ? true : null }; },
     currentTile () { return (this.summary.analyzers || []).find(a => a.id === this.analyzerId); },
+    moveTargets () {
+      return [{ label: _tr('Найкращий доступний прилад'), value: null }].concat((this.summary.analyzers || []).filter(a => a.id !== this.analyzerId).map(a => ({ label: a.name, value: a.id })));
+    },
+    moveReasons () { return [_tr('Несправність приладу'), _tr('ВКЯ не пройдено'), _tr('Завантаження приладу'), _tr('Технічне обслуговування')]; },
     /** FR-WRK-010: перехід на робочий стіл — лише якщо профіль має доступ до екрана (та сама таблиця, що й меню) */
     canOpenWorkstation () { return routeRightGranted('lab-workstation', this.$store.state.context.rights) && routeModuleEnabled('lab-workstation', this.$store.getters['context/modules']); },
     exportUrl () {
@@ -247,6 +267,16 @@ export default {
       this.$router.push({ name: 'lab-workstation', query: { orderId, orderNumber, testCode } }).catch(() => {});
     },
     async openService (code) { this.serviceView = await this.callApi(() => this.$api.workByService(code, this.params)); },
+    openMove () { this.move = { targetAnalyzerId: null, reason: '', onlySelected: this.selectedRows.length > 0, allowAny: false }; this.moveOpen = true; },
+    async saveMove () {
+      const body = { targetAnalyzerId: this.move.targetAnalyzerId, reason: this.move.reason, allowAny: this.move.allowAny, orderTestIds: this.move.onlySelected ? this.selectedRows.map(r => r.orderTestId) : null };
+      const r = await this.callApi(() => regNumberApi.moveQueue(this.analyzerId, body));
+      if (r) {
+        this.moveOpen = false; this.selectedRows = [];
+        this.$q.notify({ type: r.skipped.length ? 'warning' : 'positive', message: _tr('Перенесено: {0}; не перенесено: {1}', [r.moved.length, r.skipped.length]) });
+        this.load();
+      }
+    },
     reroute () {
       this.$q.dialog({ title: _tr('Переназначити чергу приладу?'), message: _tr('Тести в черзі буде перенесено на доступні прилади на зв’язку'), prompt: { model: _tr('Прилад без зв’язку'), type: 'text', label: _tr('Причина') }, cancel: true })
         .onOk(async reason => { await this.callApi(() => this.$api.rerouteAnalyzer(this.analyzerId, reason), { success: _tr('Черга переназначена') }); this.load(); });

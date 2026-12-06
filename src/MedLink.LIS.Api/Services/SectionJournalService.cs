@@ -200,10 +200,32 @@ public sealed class SectionJournalService
             }
             var section = await _db.Sections.FirstOrDefaultAsync(s => s.Id == sectionId);
             if (section == null) continue;
-            var (number, seq, daySeq, secondary, periodKey) = await NextJournalNumberAsync(section, now);
+            // RN1: номер журналу відділення — з єдиної моделі номерів (lab_reg_journal виду SECTION, одна позиція на направлення);
+            // тут лише проєкція номера в позицію руху направлення. Денний і додатковий номери — як раніше.
+            var journal = await RegistrationJournalEngine.EnsureSectionJournalAsync(_db, section, CancellationToken.None);
+            string number; long seq; string periodKey; string? regEntryId = null;
+            var daySeq = (int)await NextAsync($"journal_day:{section.Code}", PeriodKey(JournalResetPeriods.Day, now), $"Денний номер {section.Name}");
+            if (journal.IsActive)
+            {
+                var reg = await RegistrationJournalEngine.ActiveOrderEntryAsync(_db, journal.Id, order.Id, CancellationToken.None);
+                if (reg == null && RegAssignOn.Rank(journal.AssignOn) <= RegAssignOn.Rank(RegAssignOn.SampleReceived))
+                {
+                    var full = await RegistrationJournalEngine.LoadOrderAsync(_db, order.Id, CancellationToken.None) ?? order;
+                    if (_current.IsResolved && _db.Registrar.Id == null) _db.Registrar = (_current.EmployeeId, _current.FullName);
+                    reg = await RegistrationJournalEngine.AssignAsync(_db, journal, full, await RegistrationJournalEngine.SectionsOfAsync(_db, full.Tests.Select(t => t.TestId), CancellationToken.None), RegNumberSources.Auto, CancellationToken.None);
+                }
+                number = reg?.RegNumber ?? ""; seq = reg?.SequenceValue ?? 0; periodKey = reg?.PeriodKey ?? RegistrationJournalEngine.PeriodKeyOf(journal, now); regEntryId = reg?.Id;
+            }
+            else
+            {
+                periodKey = PeriodKey(section.JournalResetPeriod, now);
+                seq = await NextAsync($"journal:{section.Code}", periodKey, $"Журнал {section.Name}");
+                number = FormatMask(section.JournalMask, now, seq, daySeq);
+            }
+            var secondary = string.IsNullOrWhiteSpace(section.SecondaryMask) ? null : FormatMask(section.SecondaryMask, now, seq, daySeq);
             var entry = new LabSectionJournalEntry
             {
-                LabSectionId = section.Id, OrderId = order.Id, SampleId = sample.Id, OrderTestIds = grp.Select(t => t.Id).ToList(), JournalNumber = number, SequenceValue = seq,
+                LabSectionId = section.Id, OrderId = order.Id, SampleId = sample.Id, OrderTestIds = grp.Select(t => t.Id).ToList(), JournalNumber = number, SequenceValue = seq, RegEntryId = regEntryId,
                 DayNumber = daySeq, SecondaryNumber = secondary, PeriodKey = periodKey, RegisteredAt = now, RegisteredById = _current.IsResolved ? _current.EmployeeId : null, Status = "REGISTERED"
             };
             _db.JournalEntries.Add(entry);

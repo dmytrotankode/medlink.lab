@@ -1004,6 +1004,7 @@ public partial class LisDbContext : CoreDbContext, ISecurityDbContext
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        CollectRegNumberTriggers();
         if (PendingRegistrations.Count > 0 && !_registering) return await SaveWithRegistrationAsync(cancellationToken);
         Services.MisDictionaryEvents.Collect(this);
         StampOrganization();

@@ -1,6 +1,6 @@
 <template>
   <div class="qc-page" data-testid="qcPage">
-    <page-header :title="$tr('Внутрішній контроль якості (ВКЯ)')" icon="fas fa-chart-line" :subtitle="$tr('Карти Леві-Дженнінгса, правила Вестгарда (1₂s, 1₃s, 2₂s, R₄s, 4₁s, 10ₓ), автоматичний Lockout аналізатора')" :breadcrumbs="[{ label: $tr('Контроль якості') }]">
+    <page-header :title="$tr('Внутрішній контроль якості (ВКЯ)')" icon="fas fa-chart-line" :subtitle="$tr('Карти Леві-Дженнінгса, правила Вестгарда (1₂s, 1₃s, 2₂s, R₄s, 4₁s, 10ₓ), блокування або попередження ВКЯ')" :breadcrumbs="[{ label: $tr('Контроль якості') }]">
       <q-btn flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="loadAll" />
       <q-btn :disable="!can('QcMaterialCreate')" outline dense color="primary" icon="inventory_2" :label="$tr('Матеріал')" data-testid="qcNewMaterial" @click="openMaterial(null)" />
       <q-btn unelevated dense color="primary" icon="add_chart" :label="$tr('Внести точку контролю')" :disable="!can('QcResultAdd') || !materialId" data-testid="qcAddPoint" @click="pointOpen = true" />
@@ -8,17 +8,19 @@
 
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadAll" />
 
-    <q-banner data-guide-id="qc-banner" v-for="l in lockouts" :key="l.id" dense rounded class="bg-red-1 text-negative q-mb-sm" style="border-left: 5px solid #d04f45">
-      <template v-slot:avatar><q-icon name="lock" color="negative" size="28px" /></template>
-      <div class="text-weight-bold">{{ $tr('УВАГА: {0} заблоковано{1} — {2}', [analyzerName(l.analyzerId), l.testCode ? (' ' + $tr('(тест {0})', [l.testCode])) : '', l.reason]) }}</div>
-      <div class="text-caption text-grey-8">{{ $tr('з {0}. Видача результатів цього аналізатора/тесту заморожена до усунення причини.', [_f('datetime')(l.startedAt)]) }}</div>
-      <template v-slot:action><q-btn :disable="!can('LockoutResolve')" dense color="negative" icon="lock_open" :label="$tr('Розблокувати')" @click="openResolve(l)" /></template>
+    <q-banner data-guide-id="qc-banner" v-for="l in lockouts" :key="l.id" dense rounded :class="l.mode === 'WARN' ? 'bg-amber-1 text-amber-10 q-mb-sm' : 'bg-red-1 text-negative q-mb-sm'" :style="l.mode === 'WARN' ? 'border-left: 5px solid #f2c037' : 'border-left: 5px solid #d04f45'" data-testid="qcLockoutBanner">
+      <template v-slot:avatar><q-icon :name="l.mode === 'WARN' ? 'warning' : 'lock'" :color="l.mode === 'WARN' ? 'amber-9' : 'negative'" size="28px" /></template>
+      <div v-if="l.mode === 'WARN'" class="text-weight-bold">{{ $tr('Попередження ВКЯ: {0}{1} — {2}', [analyzerName(l.analyzerId), l.testCode ? (' · ' + testTitle(l.testCode)) : '', l.reason]) }}</div>
+      <div v-else class="text-weight-bold">{{ $tr('УВАГА: {0} заблоковано{1} — {2}', [analyzerName(l.analyzerId), l.testCode ? (' ' + $tr('(тест {0})', [l.testCode])) : '', l.reason]) }}</div>
+      <div v-if="l.mode === 'WARN'" class="text-caption text-grey-8">{{ $tr('з {0}. Результати цього аналізатора й тесту — лише на ручну верифікацію.', [_f('datetime')(l.startedAt)]) }}</div>
+      <div v-else class="text-caption text-grey-8">{{ $tr('з {0}. Видача результатів цього аналізатора/тесту заморожена до усунення причини.', [_f('datetime')(l.startedAt)]) }}</div>
+      <template v-slot:action><q-btn :disable="!can('LockoutResolve')" dense :color="l.mode === 'WARN' ? 'amber-9' : 'negative'" :icon="l.mode === 'WARN' ? 'check' : 'lock_open'" :label="l.mode === 'WARN' ? $tr('Закрити попередження') : $tr('Розблокувати')" @click="openResolve(l)" /></template>
     </q-banner>
 
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
       <q-tab data-guide-id="qc-tab-chart" name="chart" icon="show_chart" :label="$tr('Карта Леві-Дженнінгса')" />
       <q-tab data-guide-id="qc-tab-materials" name="materials" icon="inventory_2" :label="$tr('Матеріали ({0})', [materials.length])" />
-      <q-tab name="lockouts" icon="lock" :label="`Lockout (${lockouts.length})`" data-testid="tab-lockouts" />
+      <q-tab name="lockouts" icon="lock" :label="$tr('Блокування ({0})', [lockouts.length])" data-testid="tab-lockouts" />
       <q-tab data-guide-id="qc-tab-report" name="report" icon="summarize" :label="$tr('Звіт ВКЯ')" />
     </q-tabs>
 
@@ -77,7 +79,7 @@
               <q-list dense separator>
                 <q-item v-for="r in rules" :key="r.code">
                   <q-item-section avatar><q-badge :color="r.kind === 'warning' ? 'warning' : 'negative'" :text-color="r.kind === 'warning' ? 'dark' : 'white'" :label="r.label" /></q-item-section>
-                  <q-item-section><q-item-label>{{ r.description }}</q-item-label><q-item-label caption>{{ r.kind === 'warning' ? $tr('попередження') : $tr('rejection → Lockout аналізатора/тесту') }}</q-item-label></q-item-section>
+                  <q-item-section><q-item-label>{{ r.description }}</q-item-label><q-item-label caption>{{ r.kind === 'warning' ? $tr('попередження') : $tr('бракування → блокування або попередження ВКЯ') }}</q-item-label></q-item-section>
                 </q-item>
               </q-list>
             </div>
@@ -187,7 +189,7 @@
 
     <confirm-dialog v-model="deleteMaterialOpen" :title="$tr('Видалити матеріал')" :message="$tr('Контрольний матеріал буде деактивовано/видалено разом із цільовими значеннями.')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteMaterial" />
     <confirm-dialog v-model="deletePointOpen" :title="$tr('Видалити точку контролю')" :message="$tr('Точку буде видалено; правила Вестгарда переоцінюються сервером.')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeletePoint" />
-    <confirm-dialog v-model="deleteLockoutOpen" :title="$tr('Видалити запис Lockout')" :message="$tr('Запис блокування буде видалено з журналу.')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteLockout" />
+    <confirm-dialog v-model="deleteLockoutOpen" :title="$tr('Видалити запис блокування')" :message="$tr('Запис блокування буде видалено з журналу.')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteLockout" />
   </div>
 </template>
 
@@ -242,6 +244,7 @@ export default {
       lockoutColumns: [
         { name: 'analyzer', label: _tr('Аналізатор'), align: 'left' },
         { name: 'testCode', label: _tr('Тест'), field: r => r.testCode || _tr('усі'), align: 'left' },
+        { name: 'mode', label: _tr('Вид'), field: r => r.mode === 'WARN' ? _tr('Попередження ВКЯ') : _tr('Блокування'), align: 'left' },
         { name: 'reason', label: _tr('Причина'), field: 'reason', align: 'left' },
         { name: 'startedAt', label: _tr('Початок'), field: 'startedAt', align: 'left', sortable: true },
         { name: 'resolvedAt', label: _tr('Знято'), field: 'resolvedAt', align: 'left' },

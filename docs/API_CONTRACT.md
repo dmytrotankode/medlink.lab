@@ -2282,3 +2282,44 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 **Налаштування:** `Lab:StandConsole:AutomationKey`, `FreezeDefaultHours` (24), `FreezeMaxHours` (72); `Lab:StandConsole:RollForward:Tenants:{i}:{Id,Profile,OrdersPerDay}`, `LookbackDays` (7), `MaxGapDaysPerRun` (3), `MinDayShare` (0.6), `NightMinHokl` (15), `NightMinCommercial` (5).
 
 Нічна задача (таймер — WP-9): `curl -fsS -X POST -H "X-MedLink-Stand-Key: $LIS_STAND_KEY" https://<стенд>/api/v1/lab/stand-console/automation/roll-forward` о 05:10 і 07:45 за Києвом.
+## 35. Реєстраційні номери, зміна приладу, ВКЯ «лише попередження», прийом одним скануванням (потік N2, 06.12.2026; міграція `0064_n2_reg_numbers`)
+
+### 35.1. Рушій номерів (RN1)
+- Вид журналу `SECTION` (журнал підрозділу): один номер на направлення в журналі відділення. Журнал підрозділу створюється автоматично при першій реєстрації проби у відділенні (код = код підрозділу, маска й обнулення — з підрозділу, наявні записи журналу відділення переносяться в `lab_reg_entry`); один журнал `SECTION` на підрозділ.
+- `lab_reg_journal` додатково: `assign_on` (`ORDER_CREATED | DISTRIBUTED | SAMPLE_RECEIVED | WORK_STARTED`, типово `ORDER_CREATED`; для автоматично створених журналів підрозділу — `SAMPLE_RECEIVED`), `allow_manual` (типово `true`), `manual_pattern`, `backdate_max_hours` (типово 720), `reuse_freed` (`NEVER | MANUAL_CONFIRM`), `print_columns_json`. Обнулення: `YEAR | MONTH | DAY | NEVER`. Маска: `{seq:N}`, `{yyyy}`, `{yy}`, `{MM}`, `{dd}`, `{dayseq}`, `{code}`.
+- `lab_reg_entry` додатково: `status` (`ACTIVE | ANNULLED`), `number_source` (`AUTO | MANUAL | AUTO_ON_RESULT`), `active_number` (номер активного запису; унікальний індекс `(tenant_id, journal_id, period_key, active_number)`), `recorded_at` (коли внесено в систему; `registered_at` — фактичний час події), `is_backdated`, `backdate_reason`, `annul_reason`, `annulled_at`, `annulled_by_id`, `number_changed`, `biomaterial`.
+- Нова таблиця `lab_reg_number_change` (RLS `tenant_isolation`): `entry_id`, `journal_id`, `old_number`, `new_number`, `old_period_key`, `new_period_key`, `reason_code`, `reason_text`, `changed_by_id`, `changed_by_name`, `changed_at`.
+- `lab_section_journal_entry` додатково: `reg_entry_id` (номер у журналі підрозділу), `status_reason`.
+- Генератор пропускає номери, зайняті вручну, і звільнені номери (анульовані або змінені); звільнений номер повторно — лише вручну з підтвердженням (`confirmFreed=true`, аудит `REG_NUMBER_FREED_REUSED`). Страхувальна сітка: якщо номер ще не присвоєно, він присвоюється при першому результаті (`number_source=AUTO_ON_RESULT`). Скасування направлення анулює його номери (причина «Направлення скасовано»).
+
+| Метод | Шлях | Права | Тіло / відповідь |
+|---|---|---|---|
+| POST | `/reg-entries` | `JournalEntryStatusChange` | `{journalId, orderId, number?, registeredAt?, backdateReason?, confirmFreed?}` → 201, запис. Порожній `number` — наступний автоматичний; `registeredAt` раніше ніж за 15 хв — запис після простою (причина обов'язкова). Помилки: 409 `NUMBER_TAKEN`, `NUMBER_FREED`, `ALREADY_NUMBERED`; 422 `NUMBER_FORMAT`, `MANUAL_NOT_ALLOWED`, `REASON_REQUIRED`, `BACKDATE_FUTURE`, `BACKDATE_TOO_OLD` |
+| PUT | `/reg-entries/{id}/number` | `JournalEntryStatusChange` | `{newNumber, expectedNumber?, reasonCode, reasonText?, confirmFreed?}`; `reasonCode`: `PAPER_SYNC`, `DUPLICATE`, `TYPO`, `DOWNTIME`, `OTHER` (для `OTHER` — текст обов'язковий); 409 `NUMBER_CONFLICT`, якщо номер уже змінив інший користувач; аудит `REG_NUMBER_CHANGED` |
+| GET | `/reg-entries/{id}/number-history` | — | `[{oldNumber, newNumber, reasonCode, reasonName, reasonText, changedByName, changedAt}]` |
+| POST | `/reg-entries/{id}/annul` | `JournalEntryStatusChange` | `{reason}`; номер звільняється, рядки журналу відділення скасовуються; аудит `REG_ENTRY_ANNULLED` |
+| GET | `/reg-number-reasons` | — | `[{code, name}]` |
+| GET | `/registration-journals/{id}/check-number?number&at&entryId` | — | `{state: FREE | TAKEN | FREED | FORMAT, ...}` — перевірка під час набору |
+| GET | `/registration-journals/{id}/next-number?at` | — | наступний автоматичний номер (без резервування) |
+| POST | `/registration-journals/{id}/start-value` | `SectionUpdate` | `{startValue, periodKey?}` — «почати з номера»; 409 `START_BELOW_USED`; аудит `REG_START_VALUE_SET` |
+| GET | `/registration-journals/last-numbers` | — | останній номер кожного активного журналу (звірка з паперовим журналом) |
+| GET | `/registration-journals/{id}/freed-numbers?periodKey` | — | звільнені номери періоду |
+
+`POST/PUT /registration-journals` приймають також `assignOn`, `allowManual`, `manualPattern`, `backdateMaxHours`, `reuseFreed`, `printColumns` (масив ключів граф); відповідь містить ці поля й `availableColumns`. `GET /registration-journal-entries` приймає `status`, записи містять `status`, `numberSource`, `recordedAt`, `isBackdated`, `numberChanged`, `annulReason`, `biomaterial`. `GET /orders/{id}/registrations` додатково повертає `journalCode`, `journalKind`, `status`, `source`, `isBackdated`, `numberChanged`, `annulReason`.
+
+Розподіл направлень: `GET /distribution/{orderId}` додатково повертає `regNumbers` (журнали, у яких направленню буде присвоєно номер: наступний номер, чи дозволено ручне введення) і `analyzers` (усі активні прилади); `POST /distribution/{orderId}/confirm` приймає `regNumbers: [{journalId, number?, registeredAt?, backdateReason?, confirmFreed?}]`.
+
+### 35.2. Друк паралельного журналу (RN3)
+`GET /registration-journals/{id}/print?from&to|date&shiftFromHour&shiftToHour&format=pdf|xlsx` — графи журналу за налаштуванням `printColumns` (типово всі, крім «Внесено»); у журналах направлень і підрозділу — графа «Біоматеріал». Примітка рядка: анульовано (причина), номер змінено з X (дата, хто, причина), номер внесено вручну, присвоєно при результаті, внесено <дата> (запис після простою). `format=xlsx` — та сама таблиця в Excel. Аудит `REG_JOURNAL_PRINTED`.
+
+### 35.3. Зміна приладу (E1)
+- `PUT /order-tests/{id}/analyzer` — `{analyzerId, reason?, allowAny?}`: дозволено й для тесту в роботі без результату (`IN_ANALYSIS` → `PENDING` на новому приладі, причина обов'язкова, аудит `ANALYZER_CHANGED_IN_WORK`); `allowAny=true` — будь-який активний прилад, не лише кандидат маршрутизації (правило журналу маршрутизації `MANUAL_ANY`).
+- `POST /analyzers/{id}/move-queue` (`AnalyzerQueueReroute`) — `{targetAnalyzerId?, reason, orderTestIds?, allowAny?}` → `{analyzerId, analyzer, targetAnalyzerId, moved, skipped}`: перенесення черги приладу (усієї або вибраних тестів) на вказаний прилад або, без `targetAnalyzerId`, на кандидатів маршрутизації.
+- `GET /order-tests/{id}/analyzer-candidates` додатково: `movable`, `inWork`, `others` (інші активні прилади).
+- `PUT /distribution/{orderId}` — кожна зміна приймає `allowAny`.
+
+### 35.4. ВКЯ «лише попередження» (E2)
+`lab_settings`: `qc_enforcement_mode` (`WARN | BLOCK`, типово `BLOCK`), `qc_reroute_on_fail` (типово `false`). `lab_analyzer_lockout.mode` (`WARN | BLOCK`). У режимі `WARN` порушення правил ВКЯ створює попередження (аудит `QC_WARNING`), прилад не блокується, верифікація не зупиняється; автоматичне перенесення черги — лише у режимі `BLOCK` і з `qcRerouteOnFail=true`. `GET/PUT /settings/lab` містять `qcEnforcementMode`, `qcRerouteOnFail`.
+
+### 35.5. Прийом одним скануванням (F1)
+`lab_settings`: `receive_allows_uncollected` (типово `false`), `skip_reception_sources` (через кому: `INPATIENT, POLYCLINIC, EHEALTH, PARTNER, OTHER`). Якщо увімкнено (або джерело направлення в списку), `POST /samples/{barcode}/receive` приймає пробу зі статусу `PENDING`: забір фіксується тим самим скануванням (аудит `COLLECT_ON_RECEIVE`). `GET/PUT /settings/lab` містять `receiveAllowsUncollected`, `skipReceptionSources`. `SampleDto.biomaterialName` показується в графі «Біоматеріал» журналу прийому.

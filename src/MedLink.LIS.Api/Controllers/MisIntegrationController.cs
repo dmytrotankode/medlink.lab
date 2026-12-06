@@ -249,6 +249,17 @@ public sealed class ReassignRequest
 {
     public string AnalyzerId { get; set; } = "";
     public string? Reason { get; set; }
+    /// <summary>E1: дозволити прилад поза відповідністю «послуга ↔ прилад».</summary>
+    public bool AllowAny { get; set; }
+}
+
+/// <summary>E1: «Перенести чергу…» — цільовий прилад (порожньо — найкращий кандидат), причина, позначені рядки.</summary>
+public sealed class MoveQueueRequest
+{
+    public string? TargetAnalyzerId { get; set; }
+    public string? Reason { get; set; }
+    public List<string>? OrderTestIds { get; set; }
+    public bool AllowAny { get; set; }
 }
 
 public sealed class RoutingController : LisControllerBase
@@ -286,7 +297,7 @@ public sealed class RoutingController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.OrderTestReroute))]
     public async Task<IActionResult> Reassign(string id, [FromBody] ReassignRequest req)
     {
-        var t = await _routing.ReassignAsync(id, req.AnalyzerId, req.Reason);
+        var t = await _routing.ReassignAsync(id, req.AnalyzerId, req.Reason, allowAny: req.AllowAny);
         await _db.SaveChangesAsync();
         return Ok(new { orderTestId = t.Id, t.TestCode, analyzerId = t.AssignedAnalyzerId, t.RoutedBy, t.RoutingStatus });
     }
@@ -304,6 +315,15 @@ public sealed class RoutingController : LisControllerBase
         var (moved, analyzers, _) = await _routing.AutoRerouteOfflineAsync(force: true);
         await _db.SaveChangesAsync();
         return Ok(new { moved, analyzers });
+    }
+
+    [HttpPost("analyzers/{id}/move-queue")]
+    [OperationRight(nameof(ApplicationOperations.AnalyzerQueueReroute))]
+    public async Task<IActionResult> MoveQueue(string id, [FromBody] MoveQueueRequest req)
+    {
+        var res = await _routing.MoveQueueAsync(id, req.TargetAnalyzerId, req.Reason, req.OrderTestIds, req.AllowAny);
+        await _db.SaveChangesAsync();
+        return Ok(res);
     }
 
     [HttpPost("analyzers/{id}/reroute")]

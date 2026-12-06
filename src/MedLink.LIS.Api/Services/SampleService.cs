@@ -158,6 +158,8 @@ public sealed class SampleService
     public async Task<SampleDto> ReceiveAsync(string barcode, ReceiveSampleRequest req)
     {
         var sample = await LoadByBarcodeAsync(barcode);
+        // F1: прийом одним скануванням із PENDING (забір + прийом) — якщо ввімкнено в налаштуваннях або для джерела направлення пропускається прийом
+        if (sample.Status == SampleStatuses.Pending && await AllowsUncollectedAsync(sample.Order!)) CollectOnReceive(sample, "прийом одним скануванням");
         var rule = _policy.Ensure(LisEntities.Sample, SampleActions.Receive, sample.Status, $"Пробірка {barcode}");
         var before = sample.Status;
         sample.Status = rule.ToStatus!;
@@ -174,9 +176,30 @@ public sealed class SampleService
         return await ToDtoWithNamesAsync(sample);
     }
 
-    /// <summary>Технічний прийом (результат з аналізатора прийшов раніше за сканування прийому).</summary>
+    /// <summary>F1: забір відмічається разом із прийомом (час — поточний, виконавець — відділення).</summary>
+    private void CollectOnReceive(LabOrderSample sample, string how)
+    {
+        sample.Status = SampleStatuses.Collected;
+        sample.CollectedAt ??= DateTime.UtcNow;
+        _audit.Log("COLLECT_ON_RECEIVE", "lab_order_sample", sample.Id, new { status = SampleStatuses.Pending }, new { sample.Status, sample.CollectedAt }, how);
+    }
+
+    /// <summary>Джерела направлень, для яких етап прийому пропускається (F1).</summary>
+    public static bool SkipsReception(LabSettings? s, LabOrder o) =>
+        !string.IsNullOrWhiteSpace(s?.SkipReceptionSources) && s!.SkipReceptionSources!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(ReferralSources.Of(o));
+
+    private async Task<bool> AllowsUncollectedAsync(LabOrder o)
+    {
+        var s = await _db.Settings.AsNoTracking().FirstOrDefaultAsync();
+        return s is { ReceiveAllowsUncollected: true } || SkipsReception(s, o);
+    }
+
+    /// <summary>Технічний прийом (результат з аналізатора прийшов раніше за сканування прийому).
+    /// F1: для джерела з пропуском етапу прийому — і з PENDING (забір + прийом у момент результату, з реальним часом).</summary>
     public void SystemReceive(LabOrderSample sample)
     {
+        if (sample.Status == SampleStatuses.Pending && sample.Order != null && SkipsReception(_db.Settings.AsNoTracking().FirstOrDefault(), sample.Order))
+            CollectOnReceive(sample, "етап прийому пропускається для джерела направлення");
         if (sample.Status is SampleStatuses.Collected or SampleStatuses.InTransit)
         {
             sample.Status = SampleStatuses.Received;

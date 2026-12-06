@@ -49,7 +49,7 @@ public sealed class RoutingService
         var ids = analyzers.Select(a => a.Id).ToList();
         var parms = await _db.AnalyzerParameters.AsNoTracking().Where(p => ids.Contains(p.AnalyzerId) && p.IsEnabled).ToListAsync();
         var services = await _db.AnalyzerServices.AsNoTracking().Where(s => ids.Contains(s.AnalyzerId)).ToListAsync();
-        var locks = await _db.Lockouts.AsNoTracking().Where(l => l.ResolvedAt == null).Select(l => new { l.AnalyzerId, l.TestCode }).ToListAsync();
+        var locks = await _db.Lockouts.AsNoTracking().Where(l => l.ResolvedAt == null && l.Mode != QcEnforcementModes.Warn).Select(l => new { l.AnalyzerId, l.TestCode }).ToListAsync();
         var queue = await _db.OrderTests.AsNoTracking().Where(t => t.AssignedAnalyzerId != null && QueueStatuses.Contains(t.Status))
             .GroupBy(t => t.AssignedAnalyzerId!).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         var sendOut = await _db.PerformerTests.AsNoTracking()
@@ -176,27 +176,72 @@ public sealed class RoutingService
         }
     }
 
-    public async Task<LabOrderTest> ReassignAsync(string orderTestId, string analyzerId, string? reason, bool distribution = false)
+    /// <summary>
+    /// Зміна приладу для показника (E1): у черзі (PENDING/RERUN) і в роботі (IN_ANALYSIS без результату — прилад зламався посеред серії;
+    /// показник повертається в чергу нового приладу). allowAny — дозволити активний прилад поза відповідністю «послуга ↔ прилад».
+    /// </summary>
+    public async Task<LabOrderTest> ReassignAsync(string orderTestId, string analyzerId, string? reason, bool distribution = false, bool allowAny = false)
     {
-        var t = await _db.OrderTests.Include(x => x.Order).Include(x => x.Test).FirstOrDefaultAsync(x => x.Id == orderTestId) ?? throw NotFoundException.For("Тест замовлення", orderTestId);
-        if (!distribution && string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину перенаправлення");
-        if (!MovableStatuses.Contains(t.Status)) throw new ConflictException($"Тест {t.TestCode} у статусі {t.Status} — перенаправлення неможливе (лише в черзі, до початку аналізу)");
+        var t = await _db.OrderTests.Include(x => x.Order).Include(x => x.Test).Include(x => x.Result).FirstOrDefaultAsync(x => x.Id == orderTestId) ?? throw NotFoundException.For("Тест замовлення", orderTestId);
+        var inWork = t.Status == OrderTestStatuses.InAnalysis;
+        if ((!distribution || inWork) && string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину зміни приладу");
+        if (!MovableStatuses.Contains(t.Status) && !inWork) throw new ConflictException($"Показник {DisplayName(t)} уже має результат або завершений — змінити прилад неможливо");
+        if (t.Result != null && (t.Result.NumericValue != null || !string.IsNullOrEmpty(t.Result.StringValue))) throw new ConflictException($"Показник {DisplayName(t)} уже має результат — змінити прилад неможливо");
         var s = await SnapshotAsync();
-        var cand = Candidates(s, t.TestCode, t.ProfileId).FirstOrDefault(c => c.AnalyzerId == analyzerId)
-                   ?? throw new ValidationException($"Прилад не виконує показник {t.TestCode} — оберіть прилад із переліку кандидатів");
-        if (!cand.Available) throw new ConflictException($"Прилад {cand.Name} недоступний: {cand.Reason}");
+        var cand = Candidates(s, t.TestCode, t.ProfileId).FirstOrDefault(c => c.AnalyzerId == analyzerId);
+        var outOfMap = false;
+        if (cand == null)
+        {
+            if (!allowAny) throw new ValidationException($"Прилад не виконує показник {DisplayName(t)} — оберіть прилад із переліку кандидатів або «Інші активні прилади»");
+            _ = await _db.Analyzers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == analyzerId && x.IsActive) ?? throw NotFoundException.For("Прилад", analyzerId);
+            outOfMap = true;
+        }
+        else if (!cand.Available) throw new ConflictException($"Прилад {cand.Name} недоступний: {cand.Reason}");
         var from = t.AssignedAnalyzerId;
         if (from == analyzerId) return t;
+        if (inWork) { t.Status = OrderTestStatuses.Pending; }
+        if (t.RoutingStatus is RoutingStatuses.NoEquipment or RoutingStatuses.Manual && !distribution) t.RoutingStatus = RoutingStatuses.Routed;
         t.AssignedAnalyzerId = analyzerId;
         t.RoutedBy = "MANUAL";
         if (t.RoutingStatus != RoutingStatuses.Proposed) { t.RoutingStatus = RoutingStatuses.Routed; t.EnqueuedOn = DateTime.UtcNow; }
         _db.RoutingLog.Add(new LabRoutingLog
         {
             OrderTestId = t.Id, OrderId = t.OrderId, TestCode = t.TestCode, Event = distribution ? RoutingEvents.Change : RoutingEvents.Reroute,
-            FromAnalyzerId = from, AnalyzerId = analyzerId, RoutedBy = "MANUAL", Reason = reason, ActorId = _current.EmployeeId, Rule = "MANUAL"
+            FromAnalyzerId = from, AnalyzerId = analyzerId, RoutedBy = "MANUAL", Reason = reason, ActorId = _current.EmployeeId, Rule = outOfMap ? "MANUAL_ANY" : inWork ? "MANUAL_IN_WORK" : "MANUAL"
         });
-        _audit.Log("REROUTE", "lab_order_test", t.Id, new { analyzerId = from }, new { analyzerId }, reason);
+        _audit.Log(inWork ? "ANALYZER_CHANGED_IN_WORK" : "REROUTE", "lab_order_test", t.Id, new { analyzerId = from, status = inWork ? OrderTestStatuses.InAnalysis : t.Status }, new { analyzerId, t.Status, outOfMap }, reason);
         return t;
+    }
+
+    private static string DisplayName(LabOrderTest t) => string.IsNullOrWhiteSpace(t.TestName) ? t.TestCode : t.TestName!;
+
+    /// <summary>
+    /// «Перенести чергу…» (E1): показники черги приладу (у черзі й у роботі без результату) — на вибраний прилад або, без вибору, на найкращого кандидата.
+    /// orderTestIds — лише позначені рядки.
+    /// </summary>
+    public async Task<object> MoveQueueAsync(string fromAnalyzerId, string? targetAnalyzerId, string? reason, IReadOnlyCollection<string>? orderTestIds, bool allowAny)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.Field("reason", "Вкажіть причину перенесення черги");
+        var source = await _db.Analyzers.AsNoTracking().FirstOrDefaultAsync(a => a.Id == fromAnalyzerId) ?? throw NotFoundException.For("Прилад", fromAnalyzerId);
+        if (targetAnalyzerId == fromAnalyzerId) throw ValidationException.Field("targetAnalyzerId", "Оберіть інший прилад");
+        var statuses = new[] { OrderTestStatuses.Pending, OrderTestStatuses.Rerun, OrderTestStatuses.InAnalysis };
+        var ids = await _db.OrderTests.AsNoTracking().Where(t => t.AssignedAnalyzerId == fromAnalyzerId && statuses.Contains(t.Status) && t.Result == null && t.PerformerId == null)
+            .Select(t => t.Id).ToListAsync();
+        if (orderTestIds is { Count: > 0 }) ids = ids.Where(x => orderTestIds.Contains(x)).ToList();
+        if (ids.Count == 0) throw new ConflictException($"У черзі приладу {source.Name} немає показників для перенесення");
+        var s = await SnapshotAsync();
+        var moved = new List<object>(); var skipped = new List<object>();
+        foreach (var id in ids)
+        {
+            var t = await _db.OrderTests.Include(x => x.Order).FirstAsync(x => x.Id == id);
+            var target = targetAnalyzerId ?? Candidates(s, t.TestCode, t.ProfileId).Where(c => c.AnalyzerId != fromAnalyzerId && c.Available)
+                .OrderBy(c => Key(c, s.Settings.RoutingStrategy, t.Order?.IsUrgentCito ?? false)).Select(c => c.AnalyzerId).FirstOrDefault();
+            if (target == null) { skipped.Add(new { orderTestId = t.Id, t.TestCode, testName = t.TestName, reason = "Немає іншого приладу, що виконує показник" }); continue; }
+            try { await ReassignAsync(t.Id, target, reason, allowAny: allowAny); moved.Add(new { orderTestId = t.Id, t.TestCode, testName = t.TestName, analyzerId = target, analyzer = s.Analyzers.GetValueOrDefault(target)?.Name }); }
+            catch (LisException ex) { skipped.Add(new { orderTestId = t.Id, t.TestCode, testName = t.TestName, reason = ex.Message }); }
+        }
+        _audit.Log("ANALYZER_QUEUE_MOVED", "lab_analyzer", fromAnalyzerId, null, new { targetAnalyzerId, moved = moved.Count, skipped = skipped.Count }, reason);
+        return new { analyzerId = fromAnalyzerId, analyzer = source.Name, targetAnalyzerId, moved, skipped };
     }
 
     public async Task<object> PreviewAsync(string? profileId, List<string> testCodes, bool cito)
@@ -221,10 +266,15 @@ public sealed class RoutingService
     {
         var t = await _db.OrderTests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == orderTestId) ?? throw NotFoundException.For("Тест замовлення", orderTestId);
         var s = await SnapshotAsync();
+        var cands = Candidates(s, t.TestCode, t.ProfileId);
+        var hasResult = await _db.Results.AsNoTracking().AnyAsync(r => r.OrderTestId == t.Id && (r.NumericValue != null || r.StringValue != null));
         return new
         {
-            orderTestId = t.Id, t.TestCode, t.Status, currentAnalyzerId = t.AssignedAnalyzerId, movable = MovableStatuses.Contains(t.Status),
-            candidates = Candidates(s, t.TestCode, t.ProfileId).Select(c => new { c.AnalyzerId, c.Name, c.Priority, c.Queue, c.Available, c.Reason, c.Online, current = c.AnalyzerId == t.AssignedAnalyzerId })
+            orderTestId = t.Id, t.TestCode, t.Status, currentAnalyzerId = t.AssignedAnalyzerId,
+            movable = (MovableStatuses.Contains(t.Status) || t.Status == OrderTestStatuses.InAnalysis) && !hasResult, inWork = t.Status == OrderTestStatuses.InAnalysis,
+            candidates = cands.Select(c => new { c.AnalyzerId, c.Name, c.Priority, c.Queue, c.Available, c.Reason, c.Online, current = c.AnalyzerId == t.AssignedAnalyzerId }),
+            // E1: інші активні прилади — показник на них не налаштований, вибір лише свідомо (allowAny)
+            others = s.Analyzers.Values.Where(a => cands.All(c => c.AnalyzerId != a.Id)).OrderBy(a => a.Name).Select(a => new { analyzerId = a.Id, name = a.Name, current = a.Id == t.AssignedAnalyzerId })
         };
     }
 

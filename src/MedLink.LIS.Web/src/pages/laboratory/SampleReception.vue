@@ -158,11 +158,13 @@ export default {
       candidatesLoading: false,
       analyzerId: null,
       routing: false,
+      receiveFromPending: false,
       pagination: { rowsPerPage: 15 },
       awaitingColumns: [
         { name: 'barcode', label: _tr('Штрихкод'), field: 'barcode', align: 'left' },
         { name: 'patient', label: _tr('Пацієнт'), field: r => r.patientName || '—', align: 'left' },
         { name: 'order', label: _tr('№ замовлення'), field: r => r.orderNumber || '—', align: 'left' },
+        { name: 'biomaterial', label: _tr('Біоматеріал'), field: r => r.biomaterialName || '—', align: 'left' },
         { name: 'tube', label: _tr('Пробірка'), field: r => r.tubeTypeName || '—', align: 'left' },
         { name: 'collectedAt', label: _tr('Забрано'), field: r => formatDateTime(r.collectedAt), align: 'left' },
         { name: 'status', label: _tr('Статус'), field: 'status', align: 'left' }
@@ -171,6 +173,7 @@ export default {
         { name: 'barcode', label: _tr('Штрихкод'), field: 'barcode', align: 'left' },
         { name: 'patient', label: _tr('Пацієнт'), field: r => r.patientName || '—', align: 'left' },
         { name: 'order', label: _tr('№ замовлення'), field: r => r.orderNumber || '—', align: 'left' },
+        { name: 'biomaterial', label: _tr('Біоматеріал'), field: r => r.biomaterialName || '—', align: 'left' },
         { name: 'receivedAt', label: _tr('Прийнято'), field: r => formatTime(r.receivedAt), align: 'left' },
         { name: 'receivedBy', label: _tr('Виконавець'), field: r => r.receivedByName || '—', align: 'left' },
         { name: 'status', label: _tr('Статус'), field: 'status', align: 'left' }
@@ -178,7 +181,7 @@ export default {
     };
   },
   computed: {
-    awaiting () { return !!this.sample && ['COLLECTED', 'IN_TRANSIT'].includes(this.sample.status); },
+    awaiting () { return !!this.sample && (['COLLECTED', 'IN_TRANSIT'].includes(this.sample.status) || (this.receiveFromPending && this.sample.status === 'PENDING')); },
     received () { return !!this.sample && !!this.sample.receivedAt && !['PENDING', 'COLLECTED', 'IN_TRANSIT', 'REJECTED'].includes(this.sample.status); },
     patientName () {
       if (!this.order) return '';
@@ -202,6 +205,7 @@ export default {
   },
   created () {
     this.loadLists();
+    this.$api.labSettings().then(s => { this.receiveFromPending = !!(s && (s.receiveAllowsUncollected || s.skipReceptionSources)); }).catch(() => {});
     if (this.$route.query.barcode) { this.barcode = this.$route.query.barcode; this.scan(); }
   },
   methods: {

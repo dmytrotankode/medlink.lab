@@ -94,6 +94,16 @@ public class LabQcResult : TenantEntity
     }
 }
 
+/// <summary>E2: режим реакції на порушення правила-бракування ВКЯ.</summary>
+public static class QcEnforcementModes
+{
+    /// <summary>Лише попередження: результати пари не автоверифікуються, ручна верифікація — без зняття.</summary>
+    public const string Warn = "WARN";
+    /// <summary>Блокування пари «аналізатор + тест» до зняття за протоколом.</summary>
+    public const string Block = "BLOCK";
+    public static readonly string[] All = { Warn, Block };
+}
+
 [Table("lab_analyzer_lockout")]
 public class LabAnalyzerLockout : TenantEntity
 {
@@ -101,6 +111,8 @@ public class LabAnalyzerLockout : TenantEntity
     [MaxLength(64)] public string? TestCode { get; set; }
     [MaxLength(512)] public string Reason { get; set; } = "";
     [MaxLength(64)] public string? QcResultId { get; set; }
+    /// <summary>E2: BLOCK — блокування (верифікація лише зі зняттям); WARN — попередження ВКЯ (без автоверифікації, ручна верифікація без зняття).</summary>
+    [MaxLength(16)] public string Mode { get; set; } = QcEnforcementModes.Block;
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ResolvedAt { get; set; }
     [MaxLength(64)] public string? ResolvedById { get; set; }
