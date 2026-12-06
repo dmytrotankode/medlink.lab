@@ -4672,7 +4672,7 @@
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicCallDialog\"]",
+                "value": "[data-testid=\"criticalNoticeDialog\"]",
                 "weight": 100
               }
             ],
@@ -4703,7 +4703,7 @@
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicDoctor\"]",
+                "value": "[data-testid=\"criticalNoticeRecipient\"]",
                 "weight": 100
               }
             ],
@@ -4734,7 +4734,7 @@
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicPhone\"]",
+                "value": "[data-testid=\"criticalNoticePhone\"]",
                 "weight": 100
               }
             ],
@@ -4744,39 +4744,6 @@
             "parentLevels": 3
           },
           "sortOrder": 60
-        },
-        {
-          "stepType": "info",
-          "title": "Відділення",
-          "body": "Оберіть відділення зі списку або впишіть власне.",
-          "route": "/laboratory/validation",
-          "highlight": "element",
-          "parentLevels": 3,
-          "placement": "auto",
-          "expect": "next",
-          "inputValue": "",
-          "inputMode": "show",
-          "optional": true,
-          "transcript": "Оберіть відділення зі списку або впишіть власне.",
-          "anchor": {
-            "code": "aq.val.call-dept",
-            "caption": "Відділення",
-            "routePattern": "*",
-            "strategies": [
-              {
-                "type": "guide",
-                "value": "[data-guide-id=\"validation-call-dept\"]",
-                "weight": 100
-              },
-              {
-                "type": "text",
-                "value": "div|Відділення",
-                "weight": 60
-              }
-            ],
-            "parentLevels": 3
-          },
-          "sortOrder": 70
         },
         {
           "stepType": "click",
@@ -4798,7 +4765,7 @@
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicReadback\"]",
+                "value": "[data-testid=\"criticalNoticeReadback\"]",
                 "weight": 100
               }
             ],
@@ -4812,7 +4779,7 @@
         {
           "stepType": "click",
           "title": "Зареєструйте дзвінок",
-          "body": "Натисніть «Зареєструвати дзвінок». Запис потрапить у журнал дзвінків.",
+          "body": "Натисніть «Зберегти сповіщення». Запис потрапить у журнал дзвінків.",
           "route": "/laboratory/validation",
           "highlight": "element",
           "parentLevels": 0,
@@ -4821,21 +4788,21 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Натисніть «Зареєструвати дзвінок». Запис потрапить у журнал.",
+          "transcript": "Натисніть «Зберегти сповіщення». Запис потрапить у журнал.",
           "anchor": {
             "code": "aq.val.call-save",
-            "caption": "Зареєструвати дзвінок",
+            "caption": "Зберегти сповіщення",
             "routePattern": "*",
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicSave\"]",
+                "value": "[data-testid=\"criticalNoticeSave\"]",
                 "weight": 100
               }
             ],
             "fingerprint": {
               "tag": "button",
-              "text": "Зареєструвати дзвінок"
+              "text": "Зберегти сповіщення"
             },
             "parentLevels": 0
           },

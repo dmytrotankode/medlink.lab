@@ -421,8 +421,10 @@ public class PatientAppCorrectionNotificationApiTests : IClassFixture<NotifyApiF
     {
         var keep = await NewCustomTest(_f);
         var o = await ReceivedOrder(_f, new[] { annulCode, keep }, patient);
-        await Enter(_f, DemoDataSeeder.Technician, o, keep, 7);
+        var k = await Enter(_f, DemoDataSeeder.Technician, o, keep, 7);
         var r = await Enter(_f, DemoDataSeeder.Technician, o, annulCode, value);
+        // політика верифікації N1 (типово PRECHECK) не автоверифікує без попередньої перевірки — обидва показники верифікує лікар
+        if (k["releasedAt"] == null) await Doctor.PostAsJsonAsync($"{Lab}/results/{o.Test(keep)}/verify", new { comment = "Перевірено" });
         if (r["releasedAt"] == null) await Doctor.PostAsJsonAsync($"{Lab}/results/{o.Test(annulCode)}/verify", new { comment = "Перевірено" });
         if (S((await Json(await Admin.GetAsync($"{Lab}/orders/{o.OrderId}")))["status"]) != "RELEASED") await Doctor.PostAsJsonAsync($"{Lab}/orders/{o.OrderId}/release", new { });
         return o;

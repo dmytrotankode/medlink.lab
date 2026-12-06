@@ -124,12 +124,12 @@ test('5. Лікар верифікує з коментарем для крити
     const call = row.locator('button').filter({ has: page.locator('i:text-is("call")') });
     if (await call.count()) {
       await call.click();
-      const callDlg = page.getByTestId('panicCallDialog');
+      const callDlg = page.getByTestId('criticalNoticeDialog');
       await expect(callDlg).toBeVisible();
-      await callDlg.getByTestId('panicDoctor').fill('Д-р Романенко');
-      await callDlg.getByTestId('panicPhone').fill('+380501112233');
-      await callDlg.getByTestId('panicReadback').click();
-      await callDlg.getByTestId('panicSave').click();
+      await callDlg.getByTestId('criticalNoticeRecipient').fill('Д-р Романенко');
+      await callDlg.getByTestId('criticalNoticePhone').fill('+380501112233');
+      await callDlg.getByTestId('criticalNoticeReadback').click();
+      await callDlg.getByTestId('criticalNoticeSave').click();
       await expectNotify(page, /зафіксовано/i);
       await waitIdle(page);
     }
@@ -141,12 +141,12 @@ test('5. Лікар верифікує з коментарем для крити
     await expectNotify(page, /верифіковано/i);
     await waitIdle(page);
     // якщо з’явився діалог паніки — реєструємо дзвінок із read-back
-    const panic = page.getByTestId('panicCallDialog');
+    const panic = page.getByTestId('criticalNoticeDialog');
     if (await panic.isVisible().catch(() => false)) {
-      await panic.getByTestId('panicDoctor').fill('Д-р Романенко');
-      await panic.getByTestId('panicPhone').fill('+380501112233');
-      await panic.getByTestId('panicReadback').click();
-      await panic.getByTestId('panicSave').click();
+      await panic.getByTestId('criticalNoticeRecipient').fill('Д-р Романенко');
+      await panic.getByTestId('criticalNoticePhone').fill('+380501112233');
+      await panic.getByTestId('criticalNoticeReadback').click();
+      await panic.getByTestId('criticalNoticeSave').click();
       await expectNotify(page, /зафіксовано/i);
     }
   }
