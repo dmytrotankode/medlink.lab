@@ -322,6 +322,7 @@ public sealed class QueueDaySeeder
         }
         var weightSum = hours.Sum(h => h.Weight);
         var i = 0;
+        bool child = false, benefit = false, cito = false;
         foreach (var (from, minutes, weight) in hours)
         {
             var count = (int)Math.Round(profile.TicketsPerDay * weight / weightSum);
@@ -335,10 +336,11 @@ public sealed class QueueDaySeeder
                 if (spec.Priority == null && spec.Kind == QueueServiceKinds.Blood)
                 {
                     var p = rnd.NextDouble();
-                    // закладені пріоритети: дитина (5-й талон), пільга (12-й), CITO з реєстратури (20-й), далі зрідка
-                    if (i == 5 || p < 0.04) priority = QueuePriorities.Child;
-                    else if (i == 12 || p < 0.08) priority = QueuePriorities.Benefit;
-                    else if (i == 20 || p < 0.095) { priority = QueuePriorities.Cito; source = "DESK"; }
+                    // закладені пріоритети: дитина (перший талон на кров від 5-го), пільга (від 12-го), CITO з реєстратури (від 20-го), далі зрідка;
+                    // «перший від» — бо 5-й / 12-й / 20-й талон може випасти на іншу послугу (план залежить від організації і дати)
+                    if ((!child && i >= 5) || p < 0.04) { priority = QueuePriorities.Child; child = true; }
+                    else if ((!benefit && i >= 12) || p < 0.08) { priority = QueuePriorities.Benefit; benefit = true; }
+                    else if ((!cito && i >= 20) || p < 0.095) { priority = QueuePriorities.Cito; source = "DESK"; cito = true; }
                 }
                 var issued = utc(from.AddMinutes(rnd.NextDouble() * minutes));
                 var wait = peak ? 6 + rnd.NextDouble() * 10 : 2 + rnd.NextDouble() * 6;

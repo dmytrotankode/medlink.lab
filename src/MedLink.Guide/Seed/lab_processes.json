@@ -1044,7 +1044,7 @@
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicDoctor\"]",
+                "value": "[data-testid=\"criticalNoticeRecipient\"]",
                 "weight": 100
               }
             ]
@@ -1069,7 +1069,7 @@
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicPhone\"]",
+                "value": "[data-testid=\"criticalNoticePhone\"]",
                 "weight": 100
               }
             ]
@@ -1094,7 +1094,7 @@
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicReadback\"]",
+                "value": "[data-testid=\"criticalNoticeReadback\"]",
                 "weight": 100
               }
             ]
@@ -1103,7 +1103,7 @@
         {
           "stepType": "click",
           "title": "Збережіть",
-          "body": "Натисніть «Зареєструвати дзвінок». Запис потрапить у журнал дзвінків з часом і виконавцем.",
+          "body": "Натисніть «Зберегти сповіщення». Запис потрапить у журнал дзвінків з часом і виконавцем.",
           "route": "/laboratory/validation?tab=panic",
           "highlight": "element",
           "parentLevels": 0,
@@ -1114,12 +1114,12 @@
           "optional": true,
           "anchor": {
             "code": "lab.panic.save",
-            "caption": "Зареєструвати дзвінок",
+            "caption": "Зберегти сповіщення",
             "routePattern": "*",
             "strategies": [
               {
                 "type": "testid",
-                "value": "[data-testid=\"panicSave\"]",
+                "value": "[data-testid=\"criticalNoticeSave\"]",
                 "weight": 100
               }
             ]

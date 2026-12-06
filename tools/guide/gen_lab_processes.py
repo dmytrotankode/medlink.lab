@@ -105,10 +105,10 @@ SC.append(scenario("lab.validation.panic", "validation", "Реєстрація �
     "Критичне значення: обов'язкове повідомлення лікаря та підтвердження read-back.", PV, 3, 20, [
         step("Критичні без повідомлення", "Критичні значення, про які лікаря ще не повідомлено. Поки повідомлення не зареєстровано, бланк не випускається.", PV, tid("lab.validation.tab-panic", "Вкладка «Критичні без повідомлення»", "tab-panic")),
         step("Зареєструйте дзвінок", "Телефонуйте лікарю та натисніть «Дзвінок» у відповідному рядку.", PV, tid("lab.validation.call-btn", "Кнопка «Дзвінок»", "call-", prefix=True), type="click", expect="click", optional=True),
-        step("ПІБ лікаря", "Вкажіть, кому саме повідомлено критичний результат.", PV, tid("lab.panic.doctor", "ПІБ лікаря", "panicDoctor"), type="input", value="{{doctor}}", optional=True, placement="left"),
-        step("Телефон", "Телефон, за яким зв'язалися.", PV, tid("lab.panic.phone", "Телефон", "panicPhone"), type="input", value="{{phone}}", optional=True, placement="left"),
-        step("Read-back", "Позначте, що лікар повторив значення голосом (read-back) — це вимога безпеки.", PV, tid("lab.panic.readback", "Read-back", "panicReadback"), type="click", expect="click", optional=True, placement="left"),
-        step("Збережіть", "Натисніть «Зареєструвати дзвінок». Запис потрапить у журнал дзвінків з часом і виконавцем.", PV, tid("lab.panic.save", "Зареєструвати дзвінок", "panicSave"), type="click", expect="click", optional=True, placement="left"),
+        step("ПІБ лікаря", "Вкажіть, кому саме повідомлено критичний результат.", PV, tid("lab.panic.doctor", "ПІБ лікаря", "criticalNoticeRecipient"), type="input", value="{{doctor}}", optional=True, placement="left"),
+        step("Телефон", "Телефон, за яким зв'язалися.", PV, tid("lab.panic.phone", "Телефон", "criticalNoticePhone"), type="input", value="{{phone}}", optional=True, placement="left"),
+        step("Read-back", "Позначте, що лікар повторив значення голосом (read-back) — це вимога безпеки.", PV, tid("lab.panic.readback", "Read-back", "criticalNoticeReadback"), type="click", expect="click", optional=True, placement="left"),
+        step("Збережіть", "Натисніть «Зберегти сповіщення». Запис потрапить у журнал дзвінків з часом і виконавцем.", PV, tid("lab.panic.save", "Зберегти сповіщення", "criticalNoticeSave"), type="click", expect="click", optional=True, placement="left"),
     ], variables=[var("doctor", "Лікар", "Іваненко Петро Олексійович"), var("phone", "Телефон", "+380501234567")], tags=["критичні значення", "критичні"]))
 
 RF = "/laboratory/refs"
