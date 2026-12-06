@@ -334,7 +334,7 @@ public sealed class ExchangeMiddleware
             if (note == null && !ctx.RequestAborted.IsCancellationRequested) await buffer.CopyToAsync(original);
             journal.Add(new JournalEntry
             {
-                Direction = "IN", Module = module.Code, Operation = op, Method = ctx.Request.Method, Path = ctx.Request.Path + ctx.Request.QueryString,
+                Direction = "IN", Module = module.Code, Operation = op, Method = ctx.Request.Method, Path = module.JournalPath(ctx.Request),
                 TenantId = ctx.Request.Headers["X-MedLink-Tenant-Id"].FirstOrDefault(), CorrelationId = JournalCorrelation(ctx),
                 Status = note == null ? ctx.Response.StatusCode : null, Ms = (int)sw.ElapsedMilliseconds, Request = reqBody, Response = respBody, Note = note,
                 Scenario = decision.Label, Source = ctx.Request.Headers["X-Sandbox-Source"].FirstOrDefault() ?? "lis"

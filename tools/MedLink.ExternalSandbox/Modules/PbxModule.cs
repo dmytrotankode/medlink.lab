@@ -26,7 +26,11 @@ public static class PbxModule
             {
                 ScenarioOutcomes.Reject => "busy", ScenarioOutcomes.Timeout => "no_answer", ScenarioOutcomes.Error or ScenarioOutcomes.Down => "failed", _ => "answered"
             };
-            var call = new PbxCall { Id = Guid.NewGuid().ToString("N")[..12], From = from, To = to, Reference = body?["reference"]?.ToString(), StartedAt = DateTime.UtcNow.AddMilliseconds(d.DelayMs), Result = result };
+            var call = new PbxCall
+            {
+                Id = Guid.NewGuid().ToString("N")[..12], From = from, To = to, Reference = body?["reference"]?.ToString(), StartedAt = DateTime.UtcNow.AddMilliseconds(d.DelayMs), Result = result,
+                Hold = d.Manual, Scenario = d.Label
+            };
             lock (store.Gate) store.State.PbxCalls[call.Id] = call;
             store.Touch();
             return Results.Json(Dto(o, call), statusCode: 201);
@@ -41,8 +45,25 @@ public static class PbxModule
         });
     }
 
-    public static string StatusOf(SandboxOptions o, PbxCall c) =>
-        (DateTime.UtcNow - c.StartedAt).TotalSeconds < o.Pbx.RingSeconds * (c.Result == "no_answer" ? 10 : 1) ? "ringing" : string.IsNullOrEmpty(c.Result) ? "answered" : c.Result;
+    /// <summary>
+    /// Стан дзвінка: спершу «ringing» (RingSeconds; «no_answer» — удесятеро довше), далі результат. Дзвінок, що чекає оператора (Hold),
+    /// дзвонить до його рішення, але не довше за RingSeconds × 10 — потім «no_answer».
+    /// </summary>
+    public static string StatusOf(SandboxOptions o, PbxCall c)
+    {
+        if (c.DecidedAt != null) return c.Result;
+        var ring = (DateTime.UtcNow - c.StartedAt).TotalSeconds;
+        if (c.Hold) return ring < Math.Max(1, o.Pbx.RingSeconds) * 10 ? "ringing" : "no_answer";
+        return ring < o.Pbx.RingSeconds * (c.Result == "no_answer" ? 10 : 1) ? "ringing" : string.IsNullOrEmpty(c.Result) ? "answered" : c.Result;
+    }
+
+    /// <summary>Рішення оператора пульту за абонента: answered | busy | no_answer | failed (лише поки дзвінок дзвонить).</summary>
+    public static bool Decide(SandboxOptions o, PbxCall c, string result)
+    {
+        if (result is not ("answered" or "busy" or "no_answer" or "failed") || StatusOf(o, c) != "ringing") return false;
+        c.Result = result; c.DecidedAt = DateTime.UtcNow; c.Hold = false;
+        return true;
+    }
 
     private static object Dto(SandboxOptions o, PbxCall c) => new
     {

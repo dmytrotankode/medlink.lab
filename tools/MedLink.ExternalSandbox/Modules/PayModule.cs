@@ -16,8 +16,12 @@ public static class PayModule
     {
         var g = app.MapGroup("/pay/api/v1");
 
-        g.MapGet("/terminals", (SandboxOptions o, HttpRequest r) =>
-            Authorized(o, r) ?? Results.Json(new { terminals = o.Pay.Terminals.Select(t => new { terminalId = t, status = "online", model = "Ingenico Move/5000" }) }));
+        g.MapGet("/terminals", (SandboxOptions o, SandboxStore store, HttpRequest r) =>
+        {
+            if (Authorized(o, r) is { } denied) return denied;
+            lock (store.Gate)
+                return Results.Json(new { terminals = o.Pay.Terminals.Select(t => new { terminalId = t, status = TerminalState(store.State, t), model = "Ingenico Move/5000" }).ToList() });
+        });
 
         g.MapPost("/payments", async (SandboxOptions o, SandboxStore store, ScenarioEngine engine, HttpRequest r) =>
         {
@@ -28,6 +32,13 @@ public static class PayModule
             var terminal = body?["terminalId"]?.GetValue<string>();
             if (!string.IsNullOrEmpty(terminal) && !o.Pay.Terminals.Contains(terminal)) return Error(HttpStatusCode.NotFound, "terminal_not_found", $"Термінал {terminal} не підключено до мерчанта");
             if (!string.IsNullOrEmpty(terminal) && amount % 100 == 99) return Error(HttpStatusCode.Conflict, "terminal_busy", $"Термінал {terminal} зайнятий іншою операцією");
+            if (!string.IsNullOrEmpty(terminal))
+            {
+                string state;
+                lock (store.Gate) state = TerminalState(store.State, terminal);
+                if (state == "offline") return Error(HttpStatusCode.ServiceUnavailable, "terminal_offline", $"Термінал {terminal} не на зв'язку з банком");
+                if (state == "busy") return Error(HttpStatusCode.Conflict, "terminal_busy", $"Термінал {terminal} зайнятий іншою операцією");
+            }
             if (r.HttpContext.Items[ScenarioEngine.ItemKey] is ScenarioDecision { Outcome: ScenarioOutcomes.Reject } rej)
                 return Error((HttpStatusCode)(rej.Http ?? 422), "payment_rejected", rej.Message ?? "Банк відхилив створення платежу");
             var now = DateTime.UtcNow;
@@ -80,6 +91,9 @@ public static class PayModule
                     if (p.Status != "success") return Error(HttpStatusCode.Conflict, "invalid_state", $"Повернення неможливе: платіж у стані {p.Status}");
                     var amount = body?["amount"]?.GetValue<long>() ?? p.AmountKop - p.RefundedKop;
                     if (amount <= 0 || amount > p.AmountKop - p.RefundedKop) return Error(HttpStatusCode.BadRequest, "invalid_amount", "Сума повернення перевищує залишок платежу");
+                    if (r.HttpContext.Items[ScenarioEngine.ItemKey] is ScenarioDecision { Outcome: ScenarioOutcomes.Reject } rej)
+                        return Error((HttpStatusCode)(rej.Http ?? 422), "refund_rejected", rej.Message ?? "Банк відхилив повернення коштів");
+                    if (p.AmountKop % 100 == 77) return Error((HttpStatusCode)422, "refund_rejected", "Банк-емітент відхилив повернення: картку закрито (код 57)");
                     p.RefundedKop += amount; p.ModifiedAt = DateTime.UtcNow;
                     if (p.RefundedKop == p.AmountKop) p.Status = "reversed";
                 }
@@ -136,6 +150,12 @@ public static class PayModule
         List<PaymentRec> notify;
         lock (store.Gate)
         {
+            if (o.Pay.TerminalTimeoutSeconds > 0)
+                foreach (var p in store.State.Payments.Values.Where(p => p.Status == "processing" && p.TerminalId != null && p.ApproveAt == null && p.CreatedAt.AddSeconds(o.Pay.TerminalTimeoutSeconds) <= now))
+                {
+                    Decide(p, false, "TO", "Час очікування картки на терміналі вичерпано");
+                    store.Touch();
+                }
             foreach (var p in store.State.Payments.Values.Where(p => p.Status == "processing" && p.ApproveAt <= now))
             {
                 switch (p.Scenario?.Outcome)
@@ -149,34 +169,51 @@ public static class PayModule
                 }
                 store.Touch();
             }
-            notify = store.State.Payments.Values.Where(p => p.WebhookUrl != null && p.NotifiedStatus != p.Status && p.Status != "created" && p.Status != "processing").ToList();
+            notify = store.State.Payments.Values.Where(p => p.WebhookUrl != null && p.Status != "created" && p.Status != "processing" && (p.NotifiedStatus != p.Status || p.CallbackRequests > 0)).ToList();
         }
         foreach (var p in notify)
         {
-            var d = engine.Resolve("pay", "callback");
-            if (d.Outcome is ScenarioOutcomes.Reject or ScenarioOutcomes.Error or ScenarioOutcomes.Down or ScenarioOutcomes.Timeout)
+            int copies;
+            lock (store.Gate) { copies = p.CallbackRequests; p.CallbackRequests = 0; }
+            var byOperator = copies > 0;
+            var d = byOperator ? ScenarioDecision.Default : engine.Resolve("pay", "callback");
+            if (!byOperator && d.Outcome is ScenarioOutcomes.Reject or ScenarioOutcomes.Error or ScenarioOutcomes.Down or ScenarioOutcomes.Timeout)
             {
-                lock (store.Gate) { p.NotifiedStatus = p.Status; store.Touch(); }
+                lock (store.Gate) { p.NotifiedStatus = p.Status; p.CallbackNote = "не доставлено за сценарієм"; store.Touch(); }
                 journal.Add(new JournalEntry { Direction = "NOTE", Module = "pay", Operation = "callback", Note = $"Callback {p.Id} ({p.Status}) не доставлено за сценарієм", Scenario = d.Label, CorrelationId = p.Reference, Source = "worker" });
                 continue;
             }
             if (d.DelayMs > 0) await Task.Delay(Math.Min(d.DelayMs, 30_000), ct);
-            for (var copy = 0; copy < (d.Outcome == ScenarioOutcomes.Partial ? 2 : 1); copy++)
+            if (!byOperator) copies = d.Outcome == ScenarioOutcomes.Partial ? 2 : 1;
+            for (var copy = 0; copy < copies; copy++)
             {
                 var body = JsonSerializer.Serialize(Dto(p));
                 var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
-                using var req = new HttpRequestMessage(HttpMethod.Post, p.WebhookUrl) { Content = new StringContent(body, Encoding.UTF8, "application/json") }.Tag("pay", copy == 0 ? "callback" : "callback.duplicate", "worker");
+                using var req = new HttpRequestMessage(HttpMethod.Post, p.WebhookUrl) { Content = new StringContent(body, Encoding.UTF8, "application/json") }
+                    .Tag("pay", copy == 0 ? "callback" : "callback.duplicate", byOperator ? "operator" : "worker");
                 req.Headers.TryAddWithoutValidation("X-Timestamp", ts);
                 if (!string.IsNullOrEmpty(o.Pay.CallbackSecret)) req.Headers.TryAddWithoutValidation("X-Signature", Sign(o.Pay.CallbackSecret, ts, body));
                 try
                 {
                     using var resp = await http.CreateClient(Outbound.ClientName).SendAsync(req, ct);
-                    if (resp.IsSuccessStatusCode) lock (store.Gate) { p.NotifiedStatus = p.Status; store.Touch(); }
+                    lock (store.Gate)
+                    {
+                        p.CallbackCount++; p.LastCallbackAt = DateTime.UtcNow; p.CallbackNote = $"HTTP {(int)resp.StatusCode}";
+                        if (resp.IsSuccessStatusCode) p.NotifiedStatus = p.Status;
+                        store.Touch();
+                    }
                 }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { lock (store.Gate) { p.NotifiedStatus = p.Status; } journal.Note("pay", $"Callback {p.Id} не доставлено: {ex.Message}"); }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    lock (store.Gate) { p.NotifiedStatus = p.Status; p.CallbackNote = "не доставлено: " + ex.Message; }
+                    journal.Note("pay", $"Callback {p.Id} не доставлено: {ex.Message}");
+                }
             }
         }
     }
+
+    /// <summary>Стан термінала, який задає оператор пульту: online | busy | offline.</summary>
+    public static string TerminalState(SandboxState s, string terminal) => s.TerminalStates.TryGetValue(terminal, out var st) ? st : "online";
 
     public static string Sign(string secret, string timestamp, string body)
     {

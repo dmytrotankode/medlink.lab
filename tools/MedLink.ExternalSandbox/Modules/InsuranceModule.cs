@@ -177,6 +177,30 @@ public static class InsuranceModule
         gr.UpdatedAt = DateTime.UtcNow;
     }
 
+    /// <summary>Рішення оператора по кожній послузі: погоджено лише позначені (решта — з причиною). Нічого не позначено — відмова.</summary>
+    public static void DecideServices(SandboxState s, GuaranteeRec gr, ISet<int> approved, string? reason)
+    {
+        if (approved.Count == 0) { Reject(gr, "SERVICE_NOT_COVERED", string.IsNullOrWhiteSpace(reason) ? "Послуги не погоджено лікарем-експертом страхової" : reason.Trim()); return; }
+        for (var i = 0; i < gr.Services.Count; i++) gr.Services[i].Approved = approved.Contains(i);
+        s.Counter++;
+        gr.Status = "APPROVED"; gr.DecideAt = null;
+        gr.AuthorizationNumber = $"ГЛ-{DateTime.UtcNow:yy}-{s.Counter:000000}";
+        gr.FranchiseAmount = s.Policies.TryGetValue(gr.PolicyNumber, out var pol) ? pol.FranchiseAmount : 0m;
+        gr.ApprovedAmount = gr.Services.Where(x => x.Approved == true).Sum(x => x.Amount);
+        gr.ValidTo = DateTime.UtcNow.Date.AddDays(30);
+        if (gr.Services.Any(x => x.Approved != true)) { gr.ReasonCode = "PARTIALLY_APPROVED"; gr.ReasonText = string.IsNullOrWhiteSpace(reason) ? "Частину послуг не погоджено лікарем-експертом" : reason.Trim(); }
+        gr.UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Оператор страхової оскаржує рядок реєстру до обробки (рядок не ввійде в акт); повторне натискання знімає спір.</summary>
+    public static bool Dispute(RegistryRec reg, string lineId, string? reason)
+    {
+        if (reg.Status != "RECEIVED" || reg.Lines.FirstOrDefault(l => l.LineId == lineId) is not { } l) return false;
+        if (l.DisputeCode != null) { l.DisputeCode = null; l.DisputeText = null; return true; }
+        l.DisputeCode = "SERVICE_DISPUTED"; l.DisputeText = string.IsNullOrWhiteSpace(reason) ? "Послугу оскаржено експертом страхової" : reason.Trim();
+        return true;
+    }
+
     public static void Tick(SandboxStore store, SandboxOptions o)
     {
         var now = DateTime.UtcNow;
@@ -200,6 +224,7 @@ public static class InsuranceModule
                 {
                     var l = reg.Lines[i];
                     if (reg.Scenario?.Outcome is ScenarioOutcomes.Reject or ScenarioOutcomes.Error) { l.DisputeCode = "REGISTRY_REJECTED"; l.DisputeText = reg.Scenario.Message ?? "Реєстр не прийнято: розбіжність із даними страхової"; }
+                    else if (l.DisputeCode != null) { } // оскаржено оператором пульту
                     else if (reg.Scenario?.Outcome == ScenarioOutcomes.Partial && i == 0) { l.DisputeCode = "SERVICE_DISPUTED"; l.DisputeText = reg.Scenario.Message ?? "Послугу оскаржено експертом страхової"; }
                     else if (l.Amount <= 0) { l.DisputeCode = "AMOUNT_INVALID"; l.DisputeText = "Сума послуги має бути більшою за 0"; }
                     else if (!string.IsNullOrEmpty(l.AuthorizationNumber) && !approved.Contains(l.AuthorizationNumber)) { l.DisputeCode = "GUARANTEE_NOT_FOUND"; l.DisputeText = "Гарантійний лист не знайдено"; }

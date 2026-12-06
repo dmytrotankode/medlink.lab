@@ -70,10 +70,9 @@ public static class PrroModule
             {
                 var s = Current(store, lic);
                 if (s == null || Status(s) != "OPENED") return Error(HttpStatusCode.BadRequest, "Немає відкритої зміни");
-                var z = BuildReport(store, s, "Z");
-                store.State.PrroReports[z.Id] = z;
-                s.ZReportId = z.Id; s.ClosedAt = DateTime.UtcNow.AddMilliseconds(DpsDelayMs);
-                store.Touch();
+                if (store.State.PrroDpsOffline)
+                    return Error(HttpStatusCode.ServiceUnavailable, "ДПС недоступна: Z-звіт можна сформувати після відновлення зв'язку й передачі офлайн-чеків");
+                Close(store, s);
                 return Results.Json(ShiftDto(store, s), statusCode: 202);
             }
         });
@@ -121,12 +120,17 @@ public static class PrroModule
                 if (id != null && store.State.PrroReceipts.TryGetValue(id, out var existing)) return Results.Json(ReceiptDto(o, existing));
                 var s = Current(store, lic);
                 if (s == null || Status(s) != "OPENED") return Error(HttpStatusCode.BadRequest, "Зміну не відкрито");
+                if (Overdue(o, s)) return Error(HttpStatusCode.BadRequest, $"Зміна №{s.Serial} триває понад {o.Prro.MaxShiftHours} год — закрийте її (Z-звіт) і відкрийте нову");
                 store.State.PrroSerial++;
                 var now = DateTime.UtcNow;
+                // ДПС недоступна (перемикач оператора) — чек офлайн до відновлення зв'язку; сценарій «частково» — офлайн-чек, що фіскалізується за OfflineDelaySeconds.
+                var partial = r.HttpContext.Items[ScenarioEngine.ItemKey] is ScenarioDecision { Outcome: ScenarioOutcomes.Partial };
+                var offline = store.State.PrroDpsOffline || partial;
                 var rc = new PrroReceipt
                 {
                     Id = id ?? Guid.NewGuid().ToString(), ShiftId = s.Id, Type = returns > 0 ? "RETURN" : "SELL", Serial = store.State.PrroSerial, CreatedAt = now,
-                    FiscalDate = now.AddMilliseconds(DpsDelayMs), TotalSum = total, Goods = goods.ToJsonString(), PaymentsJson = body["payments"]?.ToJsonString(),
+                    FiscalDate = store.State.PrroDpsOffline ? null : now.AddMilliseconds(partial ? Math.Max(1, o.Prro.OfflineDelaySeconds) * 1000 : DpsDelayMs),
+                    TotalSum = total, Goods = goods.ToJsonString(), PaymentsJson = body["payments"]?.ToJsonString(), Offline = offline,
                     FiscalCode = $"{now:yyMMdd}{RandomNumberGenerator.GetInt32(1000000, 9999999)}"
                 };
                 store.State.PrroReceipts[rc.Id] = rc;
@@ -188,12 +192,40 @@ public static class PrroModule
         payments = new[] { new { type = "CASH", sell_sum = Math.Max(0, x.CashSum) }, new { type = "CASHLESS", sell_sum = Math.Max(0, x.CashlessSum) } }
     };
 
+    public static bool Fiscalized(PrroReceipt rc) => rc.FiscalDate != null && rc.FiscalDate <= DateTime.UtcNow;
+
+    /// <summary>Зміна триває довше, ніж дозволено (Sandbox:Prro:MaxShiftHours; 0 — без обмеження).</summary>
+    public static bool Overdue(SandboxOptions o, PrroShift s) =>
+        o.Prro.MaxShiftHours > 0 && s.ClosedAt == null && s.OpenedAt is { } at && DateTime.UtcNow - at > TimeSpan.FromHours(o.Prro.MaxShiftHours);
+
+    /// <summary>Закриття зміни з Z-звітом (касир через API або примусово оператором пульту).</summary>
+    public static PrroReport Close(SandboxStore store, PrroShift s)
+    {
+        var z = BuildReport(store, s, "Z");
+        store.State.PrroReports[z.Id] = z;
+        s.ZReportId = z.Id; s.ClosedAt = DateTime.UtcNow.AddMilliseconds(DpsDelayMs);
+        store.Touch();
+        return z;
+    }
+
+    /// <summary>Зв'язок з ДПС відновлено: офлайн-чеки фіскалізуються (тим самим фіскальним номером, позначка is_offline).</summary>
+    public static int DeliverOffline(SandboxStore store)
+    {
+        var now = DateTime.UtcNow;
+        var pending = store.State.PrroReceipts.Values.Where(x => x.FiscalDate == null).ToList();
+        foreach (var rc in pending) rc.FiscalDate = now.AddMilliseconds(DpsDelayMs);
+        store.Touch();
+        return pending.Count;
+    }
+
+    public static string StatusOf(PrroShift s) => Status(s);
+
     public static object ReceiptDto(SandboxOptions o, PrroReceipt rc)
     {
-        var done = rc.FiscalDate <= DateTime.UtcNow;
+        var done = Fiscalized(rc);
         return new
         {
-            id = rc.Id, type = rc.Type, status = done ? "DONE" : "CREATED", serial = rc.Serial, total_sum = rc.TotalSum, shift_id = rc.ShiftId,
+            id = rc.Id, type = rc.Type, status = done ? "DONE" : "CREATED", is_offline = rc.Offline, serial = rc.Serial, total_sum = rc.TotalSum, shift_id = rc.ShiftId,
             fiscal_code = done ? rc.FiscalCode : null, fiscal_date = done ? rc.FiscalDate?.ToString("o") : null,
             tax_url = done ? TaxUrl(o, rc) : null, goods = JsonNode.Parse(rc.Goods ?? "[]"), payments = JsonNode.Parse(rc.PaymentsJson ?? "[]")
         };

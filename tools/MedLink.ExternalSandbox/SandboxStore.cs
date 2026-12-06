@@ -26,6 +26,20 @@ public sealed class SandboxState
     public List<GatewayRec> Gateway { get; set; } = new();
     public Dictionary<string, PbxCall> PbxCalls { get; set; } = new();
     public List<MisSheetRec> MisSheets { get; set; } = new();
+    /// <summary>Стан терміналів, заданий оператором (online | busy | offline); немає запису — online.</summary>
+    public Dictionary<string, string> TerminalStates { get; set; } = new();
+    /// <summary>ПРРО: «ДПС недоступна» — чеки офлайн, фіскалізація після відновлення зв'язку.</summary>
+    public bool PrroDpsOffline { get; set; }
+    /// <summary>Повідомлення SMS, Viber і Telegram («телефон пацієнта»): вихідні від ЛІС і відповіді пацієнтів.</summary>
+    public List<PhoneMessage> PhoneMessages { get; set; } = new();
+    /// <summary>Чати ботів Viber і Telegram (ключ — «КАНАЛ:id»): хто підписався на бота.</summary>
+    public Dictionary<string, BotChat> BotChats { get; set; } = new();
+    /// <summary>Вебхуки, які ЛІС зареєструвала через setWebhook / set_webhook (адреса, секрет Telegram).</summary>
+    public string? TelegramWebhookUrl { get; set; }
+    public string? ViberWebhookUrl { get; set; }
+    /// <summary>Поштова скринька лабораторії (IMAP пісочниці).</summary>
+    public List<MailRec> Mailbox { get; set; } = new();
+    public long MailUidNext { get; set; } = 1;
     public ScenarioState Scenario { get; set; } = new();
     public long Counter { get; set; }
 }
@@ -66,6 +80,11 @@ public sealed class PaymentRec
     /// <summary>Статус, про який уже надіслано callback.</summary>
     public string? NotifiedStatus { get; set; }
     public PendingScenario? Scenario { get; set; }
+    /// <summary>Оператор попросив надіслати callback ще раз: скільки копій (2 — дублікат).</summary>
+    public int CallbackRequests { get; set; }
+    public int CallbackCount { get; set; }
+    public DateTime? LastCallbackAt { get; set; }
+    public string? CallbackNote { get; set; }
 }
 
 public sealed class PrroShift
@@ -94,6 +113,8 @@ public sealed class PrroReceipt
     public string? Goods { get; set; }
     public string? PaymentsJson { get; set; }
     public string? Error { get; set; }
+    /// <summary>Чек видано офлайн (ДПС недоступна); FiscalDate = null, доки зв'язок не відновлено.</summary>
+    public bool Offline { get; set; }
 }
 
 public sealed class PrroReport
@@ -343,6 +364,8 @@ public sealed class AccountingPackage
     public DateTime? PostAt { get; set; }
     public DateTime? PostedAt { get; set; }
     public PendingScenario? Scenario { get; set; }
+    /// <summary>Номер проведення, сторнованого під час повернення пакета на доопрацювання.</summary>
+    public string? ReversedJournalNumber { get; set; }
 }
 
 public sealed class GatewayRec
@@ -442,4 +465,65 @@ public sealed class PbxCall
     public DateTime StartedAt { get; set; }
     /// <summary>Чим закінчиться дзвінок після «дзвонить»: answered | busy | no_answer | failed.</summary>
     public string Result { get; set; } = "answered";
+    /// <summary>Режим «Рішення оператора»: дзвонить, доки оператор пульту не відповість за абонента.</summary>
+    public bool Hold { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? Scenario { get; set; }
+}
+
+/// <summary>Повідомлення в «телефоні пацієнта»: OUT — від ЛІС (SMS, Viber, Telegram), IN — від пацієнта боту.</summary>
+public sealed class PhoneMessage
+{
+    public string Id { get; set; } = "";
+    /// <summary>SMS | VIBER | TELEGRAM.</summary>
+    public string Channel { get; set; } = "SMS";
+    /// <summary>turbosms | viber-bot | telegram-bot.</summary>
+    public string Provider { get; set; } = "turbosms";
+    public string Direction { get; set; } = "OUT";
+    /// <summary>Номер телефону (SMS, Viber через TurboSMS) або id чату бота.</summary>
+    public string To { get; set; } = "";
+    public string? Sender { get; set; }
+    public string Text { get; set; } = "";
+    /// <summary>ACCEPTED → DELIVERED | UNDELIVERED; REJECTED — не прийнято; RECEIVED — вхідне від пацієнта.</summary>
+    public string Status { get; set; } = "ACCEPTED";
+    public string? Error { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? DeliverAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    /// <summary>Чим закінчиться доставка: DELIVERED | UNDELIVERED.</summary>
+    public string Outcome { get; set; } = "DELIVERED";
+    public bool Hold { get; set; }
+    public string? Scenario { get; set; }
+}
+
+/// <summary>Чат бота: пацієнт підписався на бота Telegram чи Viber і надіслав код прив'язки з кабінету.</summary>
+public sealed class BotChat
+{
+    /// <summary>chat_id Telegram або user id Viber.</summary>
+    public string Id { get; set; } = "";
+    public string Channel { get; set; } = "TELEGRAM";
+    public string Name { get; set; } = "";
+    public string? Phone { get; set; }
+    public bool Subscribed { get; set; } = true;
+    public DateTime CreatedAt { get; set; }
+    /// <summary>Результат останнього вебхука в ЛІС (HTTP-статус або помилка).</summary>
+    public string? LastWebhook { get; set; }
+
+    public static string Key(string channel, string id) => channel + ":" + id;
+}
+
+/// <summary>Лист у скриньці лабораторії (IMAP пісочниці).</summary>
+public sealed class MailRec
+{
+    public long Uid { get; set; }
+    public string MessageId { get; set; } = "";
+    public string From { get; set; } = "";
+    public string? FromName { get; set; }
+    public string Subject { get; set; } = "";
+    public string Text { get; set; } = "";
+    public string? AttachmentName { get; set; }
+    public string? AttachmentType { get; set; }
+    public string? AttachmentBase64 { get; set; }
+    public DateTime Date { get; set; }
+    public bool Seen { get; set; }
 }

@@ -2050,6 +2050,43 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 
 Пульт `/sandbox/mis`: доступ до ЛІС за організаціями («Перевірити доступ» — вхід і завантаження каталогу), форма «Лікар призначив» (організація, контур, відділення, лікар, пацієнт, CITO, послуги каталогу) — «Надіслати направлення» і «Випадкові направлення», форма «Лист призначень», таблиця надісланих з відповіддю й подіями ЛІС і кнопкою «Скасувати», листи призначень, отримані події з тілом і відповіддю МІС.
 
+### 20.7. Сценарії відмов фінансових модулів і АТС (WP-6, 05.12.2026)
+
+| Система | Що відтворюється | Як |
+|---|---|---|
+| Банк і POS (`/pay`) | Термінал «зайнятий» (409 `terminal_busy`) або «немає зв'язку» (503 `terminal_offline`) | Перемикач стану термінала в пульті (`GET /pay/api/v1/terminals` повертає `status`); копійки `.99` — 409 |
+| | Картку не прикладають | Сценарій `terminal` «без відповіді» / «рішення оператора»; через `Pay:TerminalTimeoutSeconds` (180) — `failure`, `errCode=TO`. ЛІС сама скасовує платіж після `Lab:Cash:Pos:MaxWaitSeconds` |
+| | Відмова повернення | Сценарій `payments.cancel` «відмова» або сума з копійками `.77` — 422 `refund_rejected` (код 57) |
+| | Повтор і дублікат callback, недоставлений callback | Кнопки «Повторити callback» / «Дублікат callback» біля платежу; сценарій `callback` (відмова/помилка — не доставляється, частково — дублікат). ЛІС журналює кожен callback (`PAYMENT_CALLBACK`), стан оплати не змінюється |
+| ПРРО (`/prro`) | ДПС недоступна | Перемикач «ДПС недоступна»: чек приймається зі `status=CREATED`, `is_offline=true` (у ЛІС — `PENDING`), Z-звіт — 503; «Відновити зв'язок» фіскалізує офлайн-чеки (той самий `id`, повторний `receipts/sell` повертає `DONE`). Сценарій `receipts.sell` «частково» — один офлайн-чек, фіскалізується через `Prro:OfflineDelaySeconds` |
+| | Зміна понад 24 год | `Prro:MaxShiftHours` (24): чек у такій зміні — 400 «Зміна №N триває понад 24 год — закрийте її (Z-звіт)». Кнопки «Закрити примусово» (Z-звіт) і «Зсунути на добу» (для перевірки) |
+| Страхова (`/insurance`) | Погодження частини послуг | Форма біля гарантійного листа: позначені послуги `approved=true`, решта `false`, `reasonCode=PARTIALLY_APPROVED`, причина; `approvedAmount` — сума погоджених. Нічого не позначено — `REJECTED SERVICE_NOT_COVERED` |
+| | Спір по рядку реєстру | Кнопка «Оскаржити» біля рядка реєстру `RECEIVED` (повторно — «Зняти спір»): рядок не входить в акт, реєстр `PARTIALLY_ACCEPTED`, `disputedLines[{lineId, reasonCode=SERVICE_DISPUTED, reasonText}]` |
+| Бухгалтерія (`/accounting`) | Контрагента не знайдено | Код контрагента з префіксом `UNKNOWN` або з `Accounting:UnknownCounterparties`, сценарій `post` «відмова», кнопка «Контрагента не знайдено» — `REJECTED`, `errors[]` з кодом контрагента |
+| | Повернуто після проведення | Кнопка «Повернути після проведення» біля `POSTED`: `status=REJECTED`, `journalNumber=null`, `errors[]` «Повернуто на доопрацювання після проведення (ЖО-… сторновано): причина». ЛІС опитує пакет лише до першого кінцевого стану — повернення після `POSTED` ЛІС не бачить (див. відкриті питання) |
+| АТС (`/pbx`) | Зайнято, не відповідає, збій лінії | Сценарій `call` (відмова — `busy`, без відповіді — `no_answer`, помилка — `failed`); у режимі «рішення оператора» дзвінок `ringing`, доки оператор не натисне «Відповісти» / «Зайнято» / «Не бере слухавку» / «Збій лінії» (не довше `RingSeconds × 10`, далі `no_answer`) |
+
+**ЛІС: стан дзвінка АТС.** `GET api/v1/lab/calls/{id}/status` (право `PanicCallCreate`) — для дзвінка `PBX` з `pbxCallId`, поки стан не кінцевий, ЛІС читає `GET {Lab:Integrations:Pbx:BaseUrl}/calls/{pbxCallId}` (`X-Api-Key`) і зберігає `pbxStatus`. Відповідь `{call, final, pbxError}`: `final=true` для `answered | busy | no_answer | failed | completed` і для дзвінків `TEL`; збій АТС не змінює запис — лише `pbxError`.
+
+### 20.8. Повідомлення пацієнтам і пошта (`/notify`, WP-7, 05.12.2026)
+
+API сумісні з клієнтами ЛІС (`TurboSmsProvider`, `ViberBotProvider`, `TelegramBotProvider`, `ImapMailInbox`); у ЛІС змінюються лише адреси й ключі.
+
+| Метод і шлях | Опис |
+|---|---|
+| `POST /notify/turbosms/message/send.json` | TurboSMS v2, `Authorization: Bearer {Notify:TurboSmsToken}`. Тіло `{recipients[], sms|viber{sender, text}}`. Відповідь `{response_code: 800, response_status, response_result[{phone, response_code: 0, message_id, response_status}]}`. Номер не `380XXXXXXXXX` або на `1111` (стоп-лист) — `406`; номер на `0000` — прийнято, потім `UNDELIVERED`. Без токена — HTTP 401, `response_code=103` |
+| `POST /notify/turbosms/message/status.json` `{messages[]}` | Статус: `Sent`, `Delivered`, `Undelivered` |
+| `GET|POST /notify/turbosms/user/balance.json` | Баланс |
+| `POST /notify/viber/pa/send_message` | Viber REST Bot, `X-Viber-Auth-Token`. `{status: 0, message_token}`; невідомий одержувач — `status=5 receiverNotRegistered`; відписався — `6 receiverNotSubscribed`; невірний токен — `2` |
+| `POST /notify/viber/pa/set_webhook`, `get_account_info` | Адреса вебхука ЛІС (інакше `{LisBaseUrl}/api/v1/lab/notify/viber/webhook`), кількість підписників |
+| `POST /notify/telegram/bot{token}/sendMessage` | Telegram Bot API (JSON, форма або query). `{ok: true, result{message_id, chat, from, date, text}}`; невідомий чат — 400 «Bad Request: chat not found»; бота заблоковано (/stop) — 403 «Forbidden: bot was blocked by the user»; невірний токен — 401. Також `getMe`, `setWebhook{url, secret_token}`, `deleteWebhook`, `getWebhookInfo`. Токен у шляху в журнал не пишеться (`/bot***/`) |
+
+Доставка: вихідне повідомлення `ACCEPTED` → `DELIVERED` / `UNDELIVERED` через `Notify:DeliverySeconds`; сценарій `delivery` (відмова/помилка — `UNDELIVERED`; рішення оператора — кнопки «Доставлено» / «Не доставлено»). Сценарії `turbosms.send`, `viber.send`, `telegram.send` — відмова у форматі провайдера, недоступність — 503 (ЛІС класифікує як тимчасову помилку).
+
+Дії пацієнта (пульт `/sandbox/notify`): «Підключити бота» (посилання з кабінету `t.me/…?start=КОД`, `viber://pa?…&context=КОД` або код) → Telegram-оновлення `/start КОД` з `X-Telegram-Bot-Api-Secret-Token` (`Notify:TelegramWebhookSecret` або `secret_token` з `setWebhook`) у `POST api/v1/lab/notify/telegram/webhook`; Viber `conversation_started` з `context` і підписом `X-Viber-Content-Signature = hex(HMAC-SHA256(body, ViberToken))` у `POST api/v1/lab/notify/viber/webhook` (привітання з відповіді ЛІС потрапляє в стрічку). «Надіслати боту» — `message`; «/stop» / «Відписатися» — `/stop` / `unsubscribed`. Стрічка «Телефон пацієнта» — усі вихідні й вхідні повідомлення зі статусами.
+
+**IMAP** (`Notify:Imap`, `Enabled`, `Host=127.0.0.1`, `Port=1143`, `User`, `Password`, без TLS): мінімальний IMAP4rev1 — `CAPABILITY`, `LOGIN`, `LIST`, `SELECT/EXAMINE`, `STATUS`, `[UID] SEARCH (ALL|UNSEEN|SEEN)`, `[UID] FETCH (UID FLAGS RFC822.SIZE INTERNALDATE BODY[] BODY.PEEK[])`, `[UID] STORE ±FLAGS[.SILENT]`, `NOOP`, `CLOSE`, `LOGOUT`. Лист кладеться формою «Надіслати лист у скриньку» (відправник, тема, текст, вкладення до 5 МБ; MIME UTF-8, ім'я файлу за RFC 2231). У ЛІС: `Lab__Mail__Imap__Host/Port/User/Password`, `Lab__Mail__Imap__UseSsl=false`. Альтернатива — контейнер GreenMail (IMAP 3143) з тими самими змінними ЛІС.
+
 ## 21. HL7 FHIR R4 і екран «Інтеграції» (потік FX-fhir, 01.12.2026; міграція `0045_fhir_integrations`)
 
 ЛІС — самостійна система, що інтегрується з будь-якою МІС через REST та/або HL7 FHIR R4. Бібліотека — Firely SDK `Hl7.Fhir.R4` 6.8.0 (BSD-3, .NET 8). Код — `Controllers/Fhir`, `Services/Fhir`.

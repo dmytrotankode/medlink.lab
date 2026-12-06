@@ -29,6 +29,39 @@ public sealed class SandboxOptions
     public AccountingSandboxOptions Accounting { get; set; } = new();
     public GatewayOptions Gateway { get; set; } = new();
     public PbxOptions Pbx { get; set; } = new();
+    public NotifySandboxOptions Notify { get; set; } = new();
+}
+
+/// <summary>Повідомлення пацієнтам: API, сумісні з TurboSMS, Viber REST Bot і Telegram Bot, та скринька IMAP лабораторії.</summary>
+public sealed class NotifySandboxOptions
+{
+    /// <summary>Токен TurboSMS (Bearer), той самий, що Notify:Sms:ApiKey у ЛІС. Порожньо — будь-який непорожній.</summary>
+    public string? TurboSmsToken { get; set; }
+    /// <summary>Токен Viber-бота (X-Viber-Auth-Token), той самий, що Notify:Viber:ApiKey у ЛІС; ним же підписуються вебхуки в ЛІС. Порожньо — будь-який, вебхуки без підпису не надсилаються.</summary>
+    public string? ViberToken { get; set; }
+    /// <summary>Токен Telegram-бота (шлях /bot{токен}/…), той самий, що Notify:Telegram:ApiKey у ЛІС. Порожньо — будь-який непорожній.</summary>
+    public string? TelegramToken { get; set; }
+    /// <summary>Секрет вебхука Telegram (X-Telegram-Bot-Api-Secret-Token), той самий, що Notify:Telegram:WebhookSecret у ЛІС (якщо ЛІС не викликав setWebhook).</summary>
+    public string? TelegramWebhookSecret { get; set; }
+    /// <summary>Адреса ЛІС для вебхуків ботів (напр. http://127.0.0.1:5068). Порожньо — Sandbox:Mis:LisBaseUrl.</summary>
+    public string? LisBaseUrl { get; set; }
+    /// <summary>Через скільки секунд SMS чи повідомлення доставляється абоненту.</summary>
+    public int DeliverySeconds { get; set; } = 3;
+    public string TelegramBotName { get; set; } = "medlink_lab_sandbox_bot";
+    public string ViberBotName { get; set; } = "MedLink Лабораторія";
+    public NotifyImapOptions Imap { get; set; } = new();
+}
+
+/// <summary>Мінімальний IMAP4rev1-сервер скриньки лабораторії (лише те, що потрібно клієнту ЛІС: LOGIN, SELECT, UID SEARCH/FETCH/STORE).</summary>
+public sealed class NotifyImapOptions
+{
+    public bool Enabled { get; set; }
+    public string Host { get; set; } = "127.0.0.1";
+    /// <summary>Порт IMAP без TLS (у ЛІС Lab:Mail:Imap:UseSsl=false). 0 — вільний порт (для тестів).</summary>
+    public int Port { get; set; } = 1143;
+    public string User { get; set; } = "lab@medlink.test";
+    public string Password { get; set; } = "sandbox";
+    public string Address { get; set; } = "lab@medlink.test";
 }
 
 public sealed class PbxOptions
@@ -47,6 +80,8 @@ public sealed class PayOptions
     public string? CallbackSecret { get; set; }
     /// <summary>За скільки секунд картка «прикладається» до термінала.</summary>
     public int TerminalApproveSeconds { get; set; } = 3;
+    /// <summary>Скільки секунд термінал чекає картку, якщо її «не прикладають» (сценарій або рішення оператора); далі — відмова з кодом TO. 0 — без обмеження.</summary>
+    public int TerminalTimeoutSeconds { get; set; } = 180;
     public List<string> Terminals { get; set; } = new() { "T-0001", "T-0002", "T-0003" };
 }
 
@@ -60,6 +95,10 @@ public sealed class PrroOptions
     public string FiscalNumber { get; set; } = "4000123456";
     /// <summary>Адреса сторінки перевірки чека (база QR-посилання).</summary>
     public string CheckBaseUrl { get; set; } = "https://cabinet.tax.gov.ua/cashregs/check";
+    /// <summary>Найдовша тривалість зміни, год: чеки в довшій зміні не приймаються, доки її не закрито Z-звітом (0 — без обмеження).</summary>
+    public int MaxShiftHours { get; set; } = 24;
+    /// <summary>Сценарій «Частково» для чека: офлайн-чек фіскалізується через стільки секунд.</summary>
+    public int OfflineDelaySeconds { get; set; } = 20;
 }
 
 public sealed class EhealthSandboxOptions
@@ -189,6 +228,8 @@ public sealed class AccountingSandboxOptions
     public string? ApiKey { get; set; }
     /// <summary>Через скільки секунд пакет проводиться.</summary>
     public int PostSeconds { get; set; } = 3;
+    /// <summary>Коди контрагентів, яких «немає» в довіднику бухгалтерії: пакет з ними відхиляється під час проведення (як і коди з префіксом UNKNOWN).</summary>
+    public List<string> UnknownCounterparties { get; set; } = new();
 }
 
 public sealed class GatewayOptions

@@ -48,7 +48,7 @@ public static class AccountingModule
         });
     }
 
-    public static void Tick(SandboxStore store)
+    public static void Tick(SandboxStore store, SandboxOptions o)
     {
         var now = DateTime.UtcNow;
         lock (store.Gate)
@@ -59,17 +59,32 @@ public static class AccountingModule
                     case ScenarioOutcomes.Reject: Refuse(p, p.Scenario.Message ?? "Контрагента не знайдено в довіднику бухгалтерії"); break;
                     case ScenarioOutcomes.Partial: Refuse(p, p.Scenario.Message ?? "Повернуто на доопрацювання: суми оплат не збігаються з реалізацією"); break;
                     case ScenarioOutcomes.Error or ScenarioOutcomes.Down: Refuse(p, p.Scenario.Message ?? "Помилка проведення в обліковій системі"); break;
-                    default: Post(store.State, p); break;
+                    default:
+                        if (UnknownCounterparty(o, p) is { } unknown) Refuse(p, $"Контрагента «{unknown}» не знайдено в довіднику бухгалтерії");
+                        else Post(store.State, p);
+                        break;
                 }
                 store.Touch();
             }
     }
+
+    /// <summary>Перший контрагент пакета, якого «немає» в довіднику бухгалтерії (Sandbox:Accounting:UnknownCounterparties або код із префіксом UNKNOWN).</summary>
+    public static string? UnknownCounterparty(SandboxOptions o, AccountingPackage p) =>
+        p.Documents.Select(d => d.Counterparty).FirstOrDefault(c => !string.IsNullOrEmpty(c)
+            && (c.StartsWith("UNKNOWN", StringComparison.OrdinalIgnoreCase) || o.Accounting.UnknownCounterparties.Contains(c, StringComparer.OrdinalIgnoreCase)));
 
     public static void Post(SandboxState s, AccountingPackage p)
     {
         var now = DateTime.UtcNow;
         s.Counter++;
         p.Status = "POSTED"; p.PostedAt = now; p.PostAt = null; p.JournalNumber = $"ЖО-{now:yyMM}-{s.Counter:000000}";
+    }
+
+    /// <summary>Бухгалтер повертає вже проведений пакет на доопрацювання: проведення сторнується, пакет REJECTED з причиною.</summary>
+    public static void ReturnPosted(AccountingPackage p, string reason)
+    {
+        p.Status = "REJECTED"; p.ReversedJournalNumber = p.JournalNumber; p.JournalNumber = null; p.PostAt = null;
+        p.Errors.Add($"Повернуто на доопрацювання після проведення ({p.ReversedJournalNumber} сторновано): {reason}");
     }
 
     public static void Refuse(AccountingPackage p, string reason)

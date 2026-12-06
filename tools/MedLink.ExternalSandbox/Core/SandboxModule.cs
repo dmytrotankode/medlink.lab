@@ -32,6 +32,8 @@ public interface ISandboxModule
     void RenderPanel(ConsolePage page);
     /// <summary>Короткий підсумок для огляду пульту.</summary>
     string Summary(SandboxState s);
+    /// <summary>Шлях запиту для журналу (модуль може приховати секрет у шляху, напр. токен бота Telegram).</summary>
+    string JournalPath(HttpRequest r);
 }
 
 public abstract class SandboxModule : ISandboxModule
@@ -49,6 +51,7 @@ public abstract class SandboxModule : ISandboxModule
     public virtual IResult Error(int status, string code, string message) => Results.Json(new { code, message }, statusCode: status);
     public abstract void RenderPanel(ConsolePage page);
     public virtual string Summary(SandboxState s) => "";
+    public virtual string JournalPath(HttpRequest r) => r.Path + r.QueryString;
 
     /// <summary>Шлях запиту без префікса модуля і версії API, напр. «payments/123/cancel».</summary>
     protected static string Rest(HttpRequest r, string prefix)

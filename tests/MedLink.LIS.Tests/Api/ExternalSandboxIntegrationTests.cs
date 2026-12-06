@@ -38,6 +38,12 @@ public sealed class SandboxFactory : WebApplicationFactory<SandboxProgram>
     public const string ClinicToken = "test-clinic-token";
     public const string AccountingKey = "test-accounting-key";
     public const string MisSecret = "test-mis-secret";
+    public const string PbxKey = "test-pbx-key";
+    public const string TurboSmsToken = "test-turbosms-token";
+    public const string ViberToken = "test-viber-token";
+    public const string TelegramToken = "123456789:TEST-telegram-token";
+    public const string TelegramSecret = "test-telegram-webhook-secret";
+    public const string ImapPassword = "test-imap-password";
 
     public Func<HttpMessageHandler>? Lis { get; set; }
     public string? GatewayConnectionString { get; set; }
@@ -56,6 +62,10 @@ public sealed class SandboxFactory : WebApplicationFactory<SandboxProgram>
             ["Sandbox:Mis:WebhookSecret"] = MisSecret, ["Sandbox:Mis:LisBaseUrl"] = "http://lis.test", ["Sandbox:Mis:LisHeaders:" + TestAuthHandler.Header] = LisApiFactory.AdminIdentityUserId,
             ["Sandbox:Mis:PatientId"] = "0b000000-0000-0000-0000-000000000004",
             ["Sandbox:Gateway:ConnectionString"] = GatewayConnectionString ?? "", ["Sandbox:Gateway:PollSeconds"] = "3600",
+            ["Sandbox:Pbx:ApiKey"] = PbxKey, ["Sandbox:Pbx:RingSeconds"] = "1",
+            ["Sandbox:Notify:TurboSmsToken"] = TurboSmsToken, ["Sandbox:Notify:ViberToken"] = ViberToken, ["Sandbox:Notify:TelegramToken"] = TelegramToken,
+            ["Sandbox:Notify:TelegramWebhookSecret"] = TelegramSecret, ["Sandbox:Notify:LisBaseUrl"] = "http://lis.test", ["Sandbox:Notify:DeliverySeconds"] = "0",
+            ["Sandbox:Notify:Imap:Enabled"] = "true", ["Sandbox:Notify:Imap:Port"] = "0", ["Sandbox:Notify:Imap:Password"] = ImapPassword,
             ["Logging:LogLevel:Default"] = "Warning"
         };
         foreach (var (k, v) in settings) builder.UseSetting(k, v);
@@ -97,7 +107,18 @@ public sealed class ExternalSandboxLisFactory : LisApiFactory
         ["MisDelivery:Secret"] = SandboxFactory.MisSecret,
         ["MisDelivery:AllowHttp"] = "true",
         ["MisDelivery:AllowInternal"] = "true",
-        ["MisDelivery:BackoffBaseSeconds"] = "1"
+        ["MisDelivery:BackoffBaseSeconds"] = "1",
+        // АТС і повідомлення пацієнтам — модулі /pbx і /notify пісочниці (справжні клієнти ЛІС: DutyService, TurboSMS, Viber, Telegram)
+        ["Lab:Integrations:Pbx:BaseUrl"] = "http://sandbox.test/pbx/api/v1",
+        ["Lab:Integrations:Pbx:ApiKey"] = SandboxFactory.PbxKey,
+        ["Lab:Integrations:Pbx:Extension"] = "101",
+        ["Notify:Sms:Provider"] = "TurboSms", ["Notify:Sms:Url"] = "http://sandbox.test/notify/turbosms",
+        ["Notify:Sms:ApiKey"] = SandboxFactory.TurboSmsToken, ["Notify:Sms:Sender"] = "MedLink",
+        ["Notify:Viber:Provider"] = "ViberBot", ["Notify:Viber:Url"] = "http://sandbox.test/notify/viber/pa",
+        ["Notify:Viber:ApiKey"] = SandboxFactory.ViberToken, ["Notify:Viber:Sender"] = "MedLink Lab",
+        ["Notify:Telegram:Provider"] = "TelegramBot", ["Notify:Telegram:Url"] = "http://sandbox.test/notify/telegram",
+        ["Notify:Telegram:ApiKey"] = SandboxFactory.TelegramToken, ["Notify:Telegram:WebhookSecret"] = SandboxFactory.TelegramSecret,
+        ["Notify:Telegram:BotUsername"] = "medlink_lab_sandbox_bot"
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -107,6 +128,7 @@ public sealed class ExternalSandboxLisFactory : LisApiFactory
         {
             s.AddHttpClient(ExternalHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new ForwardingHandler(() => Sandbox!()));
             s.AddHttpClient(MisDeliveryEngine.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new ForwardingHandler(() => Sandbox!()));
+            s.AddHttpClient(HttpChannelProviderBase.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new ForwardingHandler(() => Sandbox!()));
         });
     }
 }
