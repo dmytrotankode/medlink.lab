@@ -979,7 +979,7 @@
           "optional": false,
           "anchor": {
             "code": "lab.validation.tab-panic",
-            "caption": "Вкладка «Паніка без дзвінка»",
+            "caption": "Вкладка «Критичні без сповіщення»",
             "routePattern": "*",
             "strategies": [
               {

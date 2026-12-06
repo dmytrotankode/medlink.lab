@@ -241,6 +241,8 @@ builder.Services.AddScoped<LabelPdfService>();
 builder.Services.AddScoped<ImportService>();
 builder.Services.AddScoped<PatientService>();
 builder.Services.AddScoped<SettingsService>();
+builder.Services.AddScoped<VerificationPolicyService>();
+builder.Services.AddScoped<CriticalNotificationService>();
 builder.Services.AddScoped<DictionaryService>();
 builder.Services.AddScoped<SectionJournalService>();
 builder.Services.AddScoped<RegJournalService>();

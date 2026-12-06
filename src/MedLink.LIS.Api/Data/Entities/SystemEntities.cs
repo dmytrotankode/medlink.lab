@@ -130,6 +130,31 @@ public class LabSettings : TenantEntity
     public int PathologyFixationMaxHours { get; set; } = 72;
     public bool PathologyMirrorToSimplexCabinet { get; set; }
 
+    // ---- Політика верифікації (рішення 1 наради з ХОКЛ 04.12.2026) ----
+    /// <summary>OFF — усе верифікує людина без позначок; PRECHECK — система позначає чисті, верифікує людина (типово); FULL — дозволене автоверифікується.</summary>
+    [MaxLength(16)] public string AutoverifyMode { get; set; } = "PRECHECK";
+    public bool AutoverifySuspended { get; set; }
+    public DateTime? AutoverifySuspendedAt { get; set; }
+    [MaxLength(64)] public string? AutoverifySuspendedBy { get; set; }
+    [MaxLength(512)] public string? AutoverifySuspendReason { get; set; }
+    /// <summary>Відхилення L/H у груповій дії: CONFIRM — з явним переліком; SINGLE — лише поштучно.</summary>
+    [MaxLength(16)] public string VerifyAbnormalInGroup { get; set; } = "CONFIRM";
+    /// <summary>Ручні значення в груповій дії: CONFIRM | SINGLE.</summary>
+    [MaxLength(16)] public string VerifyManualInGroup { get; set; } = "CONFIRM";
+    public bool VerifyCleanOrdersBulk { get; set; } = true;
+    /// <summary>Самоверифікація: ALLOW_MARKED — дозволено з позначкою; FORBID — заборонено.</summary>
+    [MaxLength(16)] public string VerifySelfPolicy { get; set; } = "ALLOW_MARKED";
+    [MaxLength(16)] public string VerifyOwnCorrection { get; set; } = "ALLOW_MARKED";
+
+    // ---- Критичні значення (рішення 2) ----
+    /// <summary>BEFORE_VERIFY — верифікація лише після запису сповіщення; AFTER_WITHIN_N — видати одразу, записати протягом N хв (типово); OPTIONAL — запис необов'язковий.</summary>
+    [MaxLength(16)] public string CriticalNotifyMode { get; set; } = "AFTER_WITHIN_N";
+    /// <summary>Дозволені способи сповіщення через кому: PHONE, IN_PERSON, MIS, LIS, SMS, MESSENGER, OTHER.</summary>
+    [MaxLength(128)] public string CriticalMethods { get; set; } = "PHONE,IN_PERSON,MIS,LIS,OTHER";
+    public bool CriticalReadbackRequired { get; set; } = true;
+    public bool CriticalPhoneRequired { get; set; }
+    public bool CriticalRequireDoctorComment { get; set; } = true;
+
     [NotMapped]
     public Dictionary<string, bool> ReportTemplates
     {

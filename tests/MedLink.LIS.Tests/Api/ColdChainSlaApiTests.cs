@@ -86,9 +86,9 @@ public class ColdChainSlaApiTests
         Assert.True(B(row["isColdChainViolated"]));
         Assert.Contains(row["sampleWarnings"]!.AsArray(), w => S(w).StartsWith(SampleColdChain.Warning));
 
-        // рішення лінії feedback: порушення лише попереджає, нормальний результат автоверифікується
+        // рішення лінії feedback: порушення лише попереджає — результат не блокується (верифікує лікар)
         var glu = await Json(await tech.PutAsJsonAsync($"{Base}/results/{testId}", new { numericValue = 5.2 }));
-        Assert.Equal("AUTO_VERIFIED", S(glu["status"]));
+        Assert.Equal("RESULTED", S(glu["status"]));
 
         // маніфест у коридорі: температура прийому записана в пробірку, позначки немає
         var (orderOk, barcodeOk) = await CollectedOrderAsync(reg, nurse, patient, false, "GLU");

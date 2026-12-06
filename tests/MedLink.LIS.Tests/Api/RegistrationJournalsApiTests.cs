@@ -135,7 +135,9 @@ public class RegistrationJournalsApiTests : IClassFixture<LisApiFactory>
         var detail = await Json(await admin.GetAsync($"{Lab}/orders/{orderId}"));
         var testId = detail["tests"]![0]!["id"]!.GetValue<string>();
         var row = await Json(await tech.PutAsJsonAsync($"{Lab}/results/{testId}", new { numericValue = 5.2 }));
-        Assert.Equal("AUTO_VERIFIED", row["status"]!.GetValue<string>());
+        Assert.Equal("RESULTED", row["status"]!.GetValue<string>());
+        row = await Json(await _f.As(DemoDataSeeder.Doctor).PostAsJsonAsync($"{Lab}/results/{testId}/verify", new { }));
+        Assert.Equal("VERIFIED", row["status"]!.GetValue<string>());
 
         var resEntries = (await Json(await admin.GetAsync($"{Lab}/registration-journal-entries?journalId={resJournal}")))["items"]!.AsArray();
         Assert.Single(resEntries);

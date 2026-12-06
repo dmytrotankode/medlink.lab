@@ -33,6 +33,7 @@ export const ROUTE_OPERATIONS = {
   'lab-workstation': 'ResultsRead',
   'lab-validation': 'ResultsRead',
   'lab-verification': 'ResultsRead',
+  'lab-critical-journal': 'ResultsRead', // журнал критичних значень (рішення 2 наради з ХОКЛ)
   'lab-calibration': 'CalibrationsRead',
   'lab-quality': ['CompetenciesRead', 'SopsRead'],
   'lab-nonconformities': 'NonconformityRead', // журнал невідповідностей і CAPA (FR-GAP-034)

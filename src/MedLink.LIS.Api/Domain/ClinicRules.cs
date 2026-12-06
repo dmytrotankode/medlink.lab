@@ -84,7 +84,7 @@ public sealed record ClinicProfile(string Code, string Caption, string Descripti
 
 public static class ClinicProfiles
 {
-    public const string Hoco = "HOCO", Standard = "STANDARD";
+    public const string Hoco = "HOCO", Standard = "STANDARD", HoklTransition = "HOKL_TRANSITION";
 
     public static readonly ClinicProfile HocoProfile = new(Hoco, "ХОЦО",
         "Спрощений процес без забору й приймання; вікно прийому результатів приладу 30 діб; заборона запису в закриті замовлення; без окремого підтвердження лікарем; ВКЯ, реагенти, біобанк, мікробіологія, фінанси (каса/РРО, погодження страхової, взаєморозрахунки), розширена преаналітика й розширення патоморфології вимкнені; списання реагентів вимкнене; результат відкривається пацієнту при «Виконано»; чек-лист забору необов'язковий; поступова видача тестів пацієнту вимкнена; ручний висновок звіту (текст, шаблон, показники) ввімкнений; автоматичні сповіщення лікарю про критичне й ескалація вимкнені.",
@@ -121,7 +121,32 @@ public static class ClinicProfiles
             s.CriticalNotifyEnabled = true;
         });
 
-    public static readonly ClinicProfile[] All = { HocoProfile, StandardProfile };
+    /// <summary>
+    /// Державна лікарня, перехідний період (нарада з ХОКЛ 04.12.2026): паперові журнали паралельно; автоверифікація — лише попередня перевірка
+    /// (назовні нічого без людської верифікації); критичне значення видається одразу, сповіщення фіксується протягом 30 хв, без запису — ескалація завідувачу.
+    /// </summary>
+    public static readonly ClinicProfile HoklTransitionProfile = new(HoklTransition, "ХОКЛ — перехідний період",
+        "Державна лікарня, перехідний період: паперові журнали паралельно. Автоверифікація — лише попередня перевірка: система позначає чисті результати, верифікує лікар, назовні (МІС, кабінет пацієнта, ЄСОЗ) нічого не йде без людської верифікації. Відхилення й ручні значення верифікуються групою з явним підтвердженням; чисті направлення — однією дією. Критичне значення видається лікарю одразу, сповіщення (телефон, особисто, МІС, у ЛІС; телефон необов'язковий) фіксується протягом 30 хв, без запису — ескалація завідувачу; пацієнт бачить критичне значення лише після запису сповіщення.",
+        s =>
+        {
+            s.RequireDoctorVerification = true;
+            s.AutoverifyMode = Core.Clinical.AutoverifyModes.Precheck;
+            s.VerifyAbnormalInGroup = Core.Clinical.GroupPolicies.Confirm;
+            s.VerifyManualInGroup = Core.Clinical.GroupPolicies.Confirm;
+            s.VerifyCleanOrdersBulk = true;
+            s.VerifySelfPolicy = "ALLOW_MARKED";
+            s.VerifyOwnCorrection = "ALLOW_MARKED";
+            s.CriticalNotifyMode = Core.Clinical.CriticalNotifyModes.AfterWithinN;
+            s.CriticalEscalationMinutes = 30;
+            s.CriticalMethods = "PHONE,IN_PERSON,MIS,LIS";
+            s.CriticalReadbackRequired = true;
+            s.CriticalPhoneRequired = false;
+            s.CriticalRequireDoctorComment = true;
+            s.CriticalNotifyEnabled = true;
+            s.ProgressiveRelease = true;
+        });
+
+    public static readonly ClinicProfile[] All = { HocoProfile, StandardProfile, HoklTransitionProfile };
 
     public static ClinicProfile? Find(string? code) => All.FirstOrDefault(p => string.Equals(p.Code, code, StringComparison.OrdinalIgnoreCase));
 }

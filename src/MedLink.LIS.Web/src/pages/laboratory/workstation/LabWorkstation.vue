@@ -28,7 +28,7 @@
         <div class="col-6 col-md-1"><q-toggle data-guide-id="workstation-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="load" /></div>
         <div class="col-12 col-md-auto row justify-end q-gutter-xs">
           <q-chip dense outline color="primary" icon="assignment">{{ $tr('{0} ряд.', [rows.length]) }}</q-chip>
-          <q-chip dense outline color="negative" icon="warning">{{ $tr('Паніка {0}', [summary.panic || 0]) }}</q-chip>
+          <q-chip dense outline color="negative" icon="warning">{{ $tr('Критичні {0}', [summary.panic || 0]) }}</q-chip>
           <q-chip dense outline color="warning" text-color="dark" icon="rate_review">{{ $tr('Лікар {0}', [summary.needsReview || 0]) }}</q-chip>
         </div>
         <div class="col-12 col-md-auto">
@@ -298,7 +298,7 @@ export default {
         if (idx >= 0) this.$set(this.rows, idx, mergeSavedRow(this.rows[idx], result)); // «№ журналу» не затирається відповіддю збереження
         if (this.selectedRow && this.selectedRow.orderTestId === result.orderTestId) this.selectedRow = this.rows[idx];
         if (result.flag === 'CRIT_LOW' || result.flag === 'CRIT_HIGH') {
-          this.$q.notify({ type: 'negative', icon: 'warning', message: _tr('ПАНІКА: {0} = {1} {2} — потрібен дзвінок лікарю', [result.testName || result.testCode, formatNumber(result.value), result.unit || '']), timeout: 8000, actions: [{ label: _tr('Паніка'), color: 'white', handler: () => this.$router.push({ name: 'lab-validation', query: { tab: 'panic' } }) }] });
+          this.$q.notify({ type: 'negative', icon: 'warning', message: _tr('Критичне значення: {0} = {1} {2} — сповістіть лікаря', [result.testName || result.testCode, formatNumber(result.value), result.unit || '']), timeout: 8000, actions: [{ label: _tr('Відкрити'), color: 'white', handler: () => this.$router.push({ name: 'lab-validation', query: { tab: 'panic' } }) }] });
         }
       } else {
         this.load();

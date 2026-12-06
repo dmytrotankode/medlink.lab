@@ -192,7 +192,7 @@ public sealed class CriticalAlertEngine
                 a.EscalationLevel = 1;
                 var heads = await HeadsAsync(db, settings, ct);
                 var order = await db.Orders.AsNoTracking().Where(o => o.Id == a.OrderId).Select(o => new { o.OrderNumber }).FirstOrDefaultAsync(ct);
-                var text = $"Ескалація: критичний результат у направленні №{order?.OrderNumber} без зафіксованого дзвінка лікарю понад {minutes} хв. Перевірте повідомлення лікаря.";
+                var text = $"Ескалація: критичний результат у направленні №{order?.OrderNumber} без запису сповіщення лікаря понад {minutes} хв. Перевірте повідомлення лікаря.";
                 var to = new List<string>();
                 foreach (var h in heads)
                 {
@@ -225,7 +225,7 @@ public sealed class CriticalAlertEngine
             ? await db.Employees.AsNoTracking().Include(e => e.Person).Where(e => e.Id == step.EmployeeId && e.RecordState != RecordStates.Deleted).ToListAsync(ct)
             : await HeadsAsync(db, new LabSettings(), ct);
         var order = await db.Orders.AsNoTracking().Where(o => o.Id == a.OrderId).Select(o => new { o.OrderNumber }).FirstOrDefaultAsync(ct);
-        var text = $"Ескалація ({step.Title}): критичний результат у направленні №{order?.OrderNumber} без зафіксованого дзвінка лікарю понад {step.AfterMinutes} хв. Перевірте повідомлення лікаря.";
+        var text = $"Ескалація ({step.Title}): критичний результат у направленні №{order?.OrderNumber} без запису сповіщення лікаря понад {step.AfterMinutes} хв. Перевірте повідомлення лікаря.";
         var to = new List<string>();
         foreach (var h in people)
         {

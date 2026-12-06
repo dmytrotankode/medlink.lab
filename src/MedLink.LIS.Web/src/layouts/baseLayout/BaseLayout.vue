@@ -44,11 +44,11 @@
           <q-tooltip>{{ $tr("Шлюз аналізаторів: приладів на зв'язку {0} з {1} активних; коннекторів онлайн {2} з {3}", [gatewayOnline, gatewayTotal, gatewayConnectorsOnline, gatewayConnectorsTotal]) }}</q-tooltip>
         </router-link>
 
-        <!-- Паніка -->
+        <!-- Критичні значення -->
         <router-link v-if="canReadResults" data-testid="headerPanic" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" class="header-chip gt-xs q-mr-sm" :class="panicCount > 0 ? 'header-chip--bad' : 'header-chip--muted'" style="text-decoration: none">
           <q-icon name="priority_high" size="15px" />
           <span>{{ $t('header.critical') }} {{ panicCount }}</span>
-          <q-tooltip>{{ $tr('Критичні результати без зареєстрованого дзвінка') }}</q-tooltip>
+          <q-tooltip>{{ $tr('Критичні значення без запису сповіщення') }}</q-tooltip>
         </router-link>
 
         <!-- Lockout ВКЯ -->

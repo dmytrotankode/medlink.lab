@@ -345,11 +345,12 @@ public class ApiIntegrationTests
         var tests = detail["tests"]!.AsArray();
         string TestId(string code) => tests.First(t => t!["testCode"]!.GetValue<string>() == code)!["id"]!.GetValue<string>();
 
-        // Лаборант вводить результат вручну (нормальний → автоверифікація, released прогресивно)
+        // Лаборант вводить результат вручну: режим «Лише попередня перевірка» — ручне значення чекає лікаря, назовні не йде
         var row = await Json(await tech.PutAsJsonAsync($"/api/v1/lab/results/{TestId("GLU")}", new { numericValue = 5.2 }));
-        Assert.Equal("AUTO_VERIFIED", row["status"]!.GetValue<string>());
+        Assert.Equal("RESULTED", row["status"]!.GetValue<string>());
+        Assert.Equal("ATTENTION", row["precheckStatus"]!.GetValue<string>());
         Assert.Equal("NORMAL", row["flag"]!.GetValue<string>());
-        Assert.NotNull(row["releasedAt"]);
+        Assert.Null(row["releasedAt"]);
         // Кур'єр не може вводити результати → 403
         await AssertProblem(await courier.PutAsJsonAsync($"/api/v1/lab/results/{TestId("UREA")}", new { numericValue = 5.0 }), HttpStatusCode.Forbidden);
 
@@ -393,7 +394,6 @@ public class ApiIntegrationTests
         // Видача до верифікації → 409
         await AssertProblem(await doctor.PostAsJsonAsync($"/api/v1/lab/orders/{orderId}/release", new { }), HttpStatusCode.Conflict);
 
-        await AssertProblem(await doctor.PostAsJsonAsync($"/api/v1/lab/results/{TestId("K")}/verify", new { comment = "Гіперкаліємія, лікаря повідомлено" }), HttpStatusCode.Conflict);
         await Json(await doctor.PostAsJsonAsync("/api/v1/lab/panic-calls", new { resultId = kRow["resultId"]!.GetValue<string>(), doctorName = "Іванчук М.П.", phone = "+380501234567", readbackConfirmed = true }));
         var verified = await Json(await doctor.PostAsJsonAsync($"/api/v1/lab/results/{TestId("K")}/verify", new { comment = "Гіперкаліємія, лікаря повідомлено" }));
         Assert.Equal("VERIFIED", verified["status"]!.GetValue<string>());

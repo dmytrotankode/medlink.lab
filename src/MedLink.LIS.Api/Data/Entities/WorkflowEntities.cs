@@ -352,6 +352,11 @@ public class LabTestResult : TenantEntity
     /// <summary>Значення приладу виправлено вручну: поточне значення — від працівника, значення приладу лишається в спробі й тут (для позначки «виправлено · прилад: …»).</summary>
     public bool IsCorrected { get; set; }
     [MaxLength(64)] public string? InstrumentValue { get; set; }
+    /// <summary>Попередня перевірка (рішення 1 наради з ХОКЛ): OK — чисте; ATTENTION — спрацювало фіксоване правило (причини в AutoVerifyBlockReason); null — режим OFF.</summary>
+    [MaxLength(16)] public string? PrecheckStatus { get; set; }
+    public DateTime? PrecheckAt { get; set; }
+    /// <summary>Як верифіковано: SINGLE | ORDER | ORDER_CLEAN | BATCH | AUTO_RULES (автоверифікація в ефективному FULL).</summary>
+    [MaxLength(24)] public string? VerificationMode { get; set; }
 
     [ForeignKey(nameof(OrderTestId))] public LabOrderTest? OrderTest { get; set; }
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
@@ -417,6 +422,8 @@ public class LabResultHistory : TenantEntity
     public DateTime? MeasuredAt { get; set; }
     /// <summary>Повний текст висновку (не обрізаний, на відміну від StringValue).</summary>
     public string? ReportText { get; set; }
+    /// <summary>Спосіб верифікації (для дії VERIFIED / AUTO_VERIFIED).</summary>
+    [MaxLength(24)] public string? VerificationMode { get; set; }
 }
 
 [Table("lab_panic_call")]
@@ -438,6 +445,16 @@ public class LabPanicCall : TenantEntity
     public DateTime? CallStartedAt { get; set; }
     /// <summary>TEL | PBX; null — дзвінок зареєстровано без набору з ЛІС.</summary>
     [MaxLength(8)] public string? CallMethod { get; set; }
+    /// <summary>Спосіб сповіщення про критичне значення: PHONE | IN_PERSON | MIS | LIS | SMS | MESSENGER | OTHER (рішення 2 наради з ХОКЛ).</summary>
+    [MaxLength(16)] public string Method { get; set; } = "PHONE";
+    [MaxLength(64)] public string? RecipientEmployeeId { get; set; }
+    /// <summary>ORDERING_DOCTOR | DUTY_DOCTOR | DEPT_HEAD | NURSE | OTHER.</summary>
+    [MaxLength(24)] public string? RecipientRole { get; set; }
+    /// <summary>Серверний час внесення запису (NotifiedAt — фактичний час сповіщення).</summary>
+    public DateTime? RecordedAt { get; set; }
+    [MaxLength(64)] public string? AlertId { get; set; }
+    /// <summary>Записано після строку (виявлення + N хв).</summary>
+    public bool IsLate { get; set; }
 }
 
 [Table("lab_worklist_batch")]
