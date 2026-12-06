@@ -38,8 +38,9 @@ public sealed class BenchQueueService
 
     private readonly WorklistService _worklist;
     private readonly LisDbContext _db;
+    private readonly AccessControlService _access;
 
-    public BenchQueueService(WorklistService worklist, LisDbContext db) { _worklist = worklist; _db = db; }
+    public BenchQueueService(WorklistService worklist, LisDbContext db, AccessControlService access) { _worklist = worklist; _db = db; _access = access; }
 
     private static bool HasValue(WorklistRowDto r) => r.NumericValue != null || !string.IsNullOrEmpty(r.StringValue) || !string.IsNullOrEmpty(r.Value) || r.ValueMasked;
 
@@ -55,30 +56,50 @@ public sealed class BenchQueueService
         return (all, true);
     }
 
+    /// <summary>Лічильники направлення по всіх його показниках (у межах підрозділів користувача), без значень.</summary>
+    private sealed record OrderStats(int Total, int WithResult, int Verified, int AwaitingDoctor, int Critical, int Attention);
+
+    private async Task<Dictionary<string, OrderStats>> StatsAsync(List<string> orderIds)
+    {
+        if (orderIds.Count == 0) return new();
+        var q = _db.OrderTests.AsNoTracking().Where(t => t.RecordState != RecordStates.Deleted && orderIds.Contains(t.OrderId));
+        q = await _access.ScopeSectionsAsync(q);
+        var flat = await q.Select(t => new
+        {
+            t.OrderId, t.Status,
+            HasResult = t.Result != null && (t.Result.NumericValue != null || t.Result.StringValue != null || t.Result.ReportText != null),
+            Flag = t.Result != null ? t.Result.Flag : null
+        }).ToListAsync();
+        return flat.GroupBy(x => x.OrderId).ToDictionary(g => g.Key, g => new OrderStats(
+            g.Count(),
+            g.Count(x => x.HasResult),
+            g.Count(x => Closed.Contains(x.Status)),
+            g.Count(x => x.HasResult && AwaitingDoctorStatuses.Contains(x.Status)),
+            g.Count(x => x.Flag != null && CriticalFlags.Contains(x.Flag) && !Closed.Contains(x.Status)),
+            g.Count(x => x.Flag != null && AttentionFlags.Contains(x.Flag))));
+    }
+
+    /// <summary>Які показники визначають, що направлення потрапляє в чергу (якщо користувач не вибрав статус сам).</summary>
+    private static string? DefaultStatus(bool verify, string state) => verify
+        ? state == "done" ? string.Join(',', OrderTestStatuses.VerifiedAny) : string.Join(',', AwaitingDoctorStatuses)
+        : state == "all" ? null : string.Join(',', OrderTestStatuses.AllowsResultEntry);
+
     public async Task<BenchQueueDto> QueueAsync(BenchQueueFilter q)
     {
         var verify = string.Equals(q.Scope, "verify", StringComparison.OrdinalIgnoreCase);
         var state = (q.State ?? "todo").Trim().ToLowerInvariant();
         var f = new WorklistFilter
         {
-            Status = q.Status, AnalyzerId = q.AnalyzerId, ProfileId = q.ProfileId, LabSectionId = q.LabSectionId,
+            Status = string.IsNullOrWhiteSpace(q.Status) ? DefaultStatus(verify, state) : q.Status,
+            AnalyzerId = q.AnalyzerId, ProfileId = q.ProfileId, LabSectionId = q.LabSectionId,
             Flag = q.Flag, Cito = q.Cito, Search = q.Search
         };
+        // рядки робочого листа вибирають направлення й дають поля для показу; лічильники — по всіх показниках направлення
         var (rows, truncated) = await RowsAsync(f);
-        // фільтри статусу/прапорця/приладу звужують, які направлення потрапляють у чергу;
-        // лічильники рахуються по всіх показниках направлення в межах прав користувача
-        var orderIds = rows.Select(r => r.OrderId).Distinct().ToList();
-        var narrowed = !string.IsNullOrWhiteSpace(q.Status) || !string.IsNullOrWhiteSpace(q.Flag) || !string.IsNullOrWhiteSpace(q.AnalyzerId)
-                       || !string.IsNullOrWhiteSpace(q.ProfileId) || !string.IsNullOrWhiteSpace(q.LabSectionId) || !string.IsNullOrWhiteSpace(q.Search);
-        if (narrowed && orderIds.Count > 0 && orderIds.Count <= 300)
-        {
-            var full = new List<WorklistRowDto>();
-            foreach (var id in orderIds)
-                full.AddRange((await _worklist.QueryAsync(new WorklistFilter { OrderId = id }, new PagingQuery { Page = 1, PageSize = Page })).Items);
-            rows = full;
-        }
+        var groups = rows.GroupBy(r => r.OrderId).ToList();
+        var stats = await StatsAsync(groups.Select(g => g.Key).ToList());
 
-        var items = rows.GroupBy(r => r.OrderId).Select(g => Aggregate(g.ToList())).ToList();
+        var items = groups.Select(g => Aggregate(g.ToList(), stats.TryGetValue(g.Key, out var st) ? st : null)).ToList();
         items = items.Where(i => verify
             ? state switch
             {
@@ -102,7 +123,7 @@ public sealed class BenchQueueService
         return new BenchQueueDto { Items = items, Total = items.Count, Truncated = truncated };
     }
 
-    private static BenchQueueRowDto Aggregate(List<WorklistRowDto> g)
+    private static BenchQueueRowDto Aggregate(List<WorklistRowDto> g, OrderStats? st = null)
     {
         var first = g[0];
         var services = g.Select(r => r.ProfileName ?? r.LabSectionName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
@@ -130,9 +151,13 @@ public sealed class BenchQueueService
             AwaitingDoctor = g.Count(r => AwaitingDoctorStatuses.Contains(r.Status) && HasValue(r)),
             Verified = g.Count(r => Closed.Contains(r.Status))
         };
+        if (st != null)
+        {
+            item.Total = st.Total; item.WithResult = st.WithResult; item.Verified = st.Verified;
+            item.AwaitingDoctor = st.AwaitingDoctor; item.Critical = st.Critical; item.Attention = st.Attention;
+        }
         item.ReviewState = item.Verified == item.Total ? "VERIFIED"
-            : g.Where(r => !Closed.Contains(r.Status)).All(HasValue) ? "READY" : "TODO";
-        if (item.ReviewState == "READY" && item.AwaitingDoctor > 0) item.ReviewState = "AT_DOCTOR";
+            : item.WithResult == item.Total ? (item.AwaitingDoctor > 0 ? "AT_DOCTOR" : "READY") : "TODO";
         return item;
     }
 

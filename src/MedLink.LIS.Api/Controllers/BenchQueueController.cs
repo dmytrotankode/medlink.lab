@@ -10,7 +10,7 @@ namespace MedLink.LIS.Api.Controllers;
 public sealed class BenchQueueController : LisControllerBase
 {
     private readonly BenchQueueService _svc;
-    public BenchQueueController(WorklistService worklist, LisDbContext db) { _svc = new BenchQueueService(worklist, db); }
+    public BenchQueueController(WorklistService worklist, LisDbContext db, AccessControlService access) { _svc = new BenchQueueService(worklist, db, access); }
 
     /// <summary>Ліва черга: направлення з лічильниками; сортування — критичні → CITO за строком → «Увага» → час прийому.</summary>
     [HttpGet("worklist/orders")]
