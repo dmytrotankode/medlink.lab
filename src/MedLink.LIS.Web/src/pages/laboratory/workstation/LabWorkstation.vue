@@ -112,6 +112,7 @@
       @annul="annulRow"
       @open-order="openOrder"
       @order-action="onOrderAction"
+      @refresh="load"
     />
 
     <result-editor-dialog v-model="editorOpen" :row="activeRow" @saved="onSaved" />

@@ -86,6 +86,8 @@
     </div>
     <keymap-overlay v-model="keymapOpen" />
     <verify-result-dialog v-if="role === 'doctor'" v-model="verifyRowOpen" :row="verifyRow" @verified="afterVerify" />
+    <critical-notice-dialog v-model="noticeOpen" :result="actionRow" @saved="afterRowAction" />
+    <change-analyzer-dialog v-model="analyzerOpen" :row="actionRow" @done="afterRowAction" />
   </div>
 </template>
 
@@ -95,6 +97,8 @@ import OrderQueueList from './OrderQueueList.vue';
 import OrderDetailPane from './OrderDetailPane.vue';
 import KeymapOverlay from './KeymapOverlay.vue';
 import VerifyResultDialog from '../results/VerifyResultDialog.vue';
+import CriticalNoticeDialog from '../critical/CriticalNoticeDialog.vue';
+import ChangeAnalyzerDialog from '../analyzers/ChangeAnalyzerDialog.vue';
 import { benchApi } from '../../services/benchApi';
 import { columnsForWidth } from '../../utils/benchColumns';
 import { createScanner, loadScannerSettings } from '../../utils/barcodeScanner';
@@ -110,7 +114,7 @@ const DEV = ['LOW', 'HIGH', 'ABNORMAL'];
  */
 export default {
   name: 'BenchWorkspace',
-  components: { OrderQueueList, OrderDetailPane, KeymapOverlay, VerifyResultDialog },
+  components: { OrderQueueList, OrderDetailPane, KeymapOverlay, VerifyResultDialog, CriticalNoticeDialog, ChangeAnalyzerDialog },
   props: {
     role: { type: String, default: 'tech' },
     /** Параметри черги: search, status, analyzerId, profileId, labSectionId, flag, cito, state */
@@ -125,7 +129,7 @@ export default {
     return {
       items: [], loading: false, selectedId: null, detail: null, detailLoading: false,
       width: 0, zone: 'queue', reviewed: {}, selectedTests: [], verifying: false,
-      keymapOpen: false, verifyRowOpen: false, verifyRow: {}, timer: null, scanner: null, lastPlace: null
+      keymapOpen: false, verifyRowOpen: false, verifyRow: {}, noticeOpen: false, analyzerOpen: false, actionRow: null, timer: null, scanner: null, lastPlace: null
     };
   },
   computed: {
@@ -151,6 +155,8 @@ export default {
         delete: r => this.$emit('delete', this.withPatient(r)),
         'edit-report': r => this.$emit('edit-report', this.withPatient(r)),
         'open-order': r => this.$emit('open-order', r),
+        'critical-notice': r => { this.actionRow = this.withPatient(r); this.noticeOpen = true; },
+        'change-analyzer': r => { this.actionRow = this.withPatient(r); this.analyzerOpen = true; },
         'to-queue': () => this.toQueue(),
         'order-filled': () => this.onOrderFilled(),
         zone: z => { this.zone = z; }
@@ -174,6 +180,8 @@ export default {
   },
   methods: {
     onResize (s) { this.width = s.width; },
+    /** Після запису сповіщення чи зміни приладу — оновити показники направлення і чергу */
+    afterRowAction () { this.loadDetail(); this.loadQueue(true); },
     onSplitter (v) { this.$emit('update-prefs', { splitter: v }); },
     withPatient (r) {
       const h = this.detail ? this.detail.header : {};

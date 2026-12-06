@@ -231,6 +231,7 @@
                     <q-btn flat dense round size="sm" icon="tune" color="primary" data-testid="editResultDialog" @click="editResult(props.row)"><q-tooltip>{{ $tr('Розширене введення (коментар, розведення, одиниці)') }}</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="how_to_reg" color="green-8" :disable="!['RESULTED', 'NEEDS_REVIEW'].includes(props.row.status)" @click="verifyResult(props.row)"><q-tooltip>{{ $tr('Верифікувати') }}</q-tooltip></q-btn>
                     <q-btn v-if="canReroute && ['PENDING', 'RERUN'].includes(props.row.status)" flat dense round size="sm" icon="alt_route" color="purple-6" data-testid="rerouteTest" @click="openAnalyzerReroute(props.row)"><q-tooltip>{{ $tr('Перенаправити на інший прилад') }}</q-tooltip></q-btn>
+                    <q-btn v-if="canChangeAnalyzerInWork(props.row)" flat dense round size="sm" icon="swap_horiz" color="purple-6" data-testid="changeAnalyzerTest" @click="openChangeAnalyzer(props.row)"><q-tooltip>{{ $tr('Змінити прилад (показник у роботі, без результату)') }}</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="replay" color="purple-6" @click="rerun(props.row)"><q-tooltip>{{ $tr('Повтор (rerun)') }}</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="block" color="negative" @click="rejectResult(props.row)"><q-tooltip>{{ $tr('Відхилити результат') }}</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="history" color="grey-8" @click="showHistory(props.row)"><q-tooltip>{{ $tr('Історія версій') }}</q-tooltip></q-btn>
@@ -326,6 +327,8 @@
       </q-card>
     </q-dialog>
 
+    <change-analyzer-dialog v-model="caOpen" :row="caRow" @done="load" />
+
     <q-dialog v-model="historyOpen">
       <q-card style="min-width: 640px; max-width: 96vw">
         <q-card-section class="row items-center bg-grey-8 text-white q-py-sm">
@@ -374,6 +377,7 @@ import { isCritical, flagMeta } from '../../../utils/statuses';
 import { verifyGroup } from '../../../services/resultReason';
 import ResultHistoryTable from '../../../components/results/ResultHistoryTable.vue';
 import CorrectedBadge from '../../../components/results/CorrectedBadge.vue';
+import ChangeAnalyzerDialog from '../../../components/analyzers/ChangeAnalyzerDialog.vue';
 import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirthDate, referenceDisplay } from '../../../utils/format';
 
 const ORDER_TABS = ['samples', 'tests', 'journal', 'process'];
@@ -382,7 +386,7 @@ const CLOSED_TEST = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED', 'CANCELLED'];
 export default {
   name: 'OrderCard',
   mixins: [apiMixin, labelPrintMixin, reasonsMixin],
-  components: { ResultHistoryTable, CorrectedBadge, DutyCallButton, LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel, CitoCountdown },
+  components: { ResultHistoryTable, CorrectedBadge, ChangeAnalyzerDialog, DutyCallButton, LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel, CitoCountdown },
   props: { id: { type: String, required: true } },
   data () {
     return {
@@ -424,6 +428,7 @@ export default {
       ],
       tab: ORDER_TABS.includes(this.$route.query.tab) ? this.$route.query.tab : 'tests',
       acting: false,
+      caOpen: false, caRow: null,
       arOpen: false, arTest: null, arAnalyzerId: null, arReason: '', arOptions: [], arLoading: false,
       labelsOpen: false, labels: [], labelsLoading: false,
       reportOpen: false, reportHtml: '', reportLoading: false, reportError: '',
@@ -481,6 +486,7 @@ export default {
     canReadAudit () { return allows(this.$store.state.context.rights, 'ReportsRead'); },
     canIssuePortalLink () { return getOperationAccessLevel(this.$store.state.context.rights, 'PortalLinkIssue') > 0; },
     canSeeEhealth () { return getOperationAccessLevel(this.$store.state.context.rights, 'EhealthRead') > 0; },
+    canChangeAnalyzer () { return getOperationAccessLevel(this.$store.state.context.rights, 'OrderTestReroute') > 0; },
     canReroute () { return getOperationAccessLevel(this.$store.state.context.rights, 'OrderReroute') > 0; },
     canEnterResults () { return allows(this.$store.state.context.rights, ENTER_OPERATION) || allows(this.$store.state.context.rights, EDIT_OPERATION); },
     /** Перший показник без результату, який можна ввести в рядку (кнопка «Ввести результати») */
@@ -625,6 +631,16 @@ export default {
         default:
           await this.runAction(() => this.$api.orderTransition(this.order.id, code), _tr('Дію {0} виконано', [code]));
       }
+    },
+    /** E1: показник уже передано на прилад (IN_ANALYSIS), результату ще немає — прилад можна змінити з причиною. */
+    canChangeAnalyzerInWork (t) {
+      if (!this.canChangeAnalyzer || t.status !== 'IN_ANALYSIS') return false;
+      const r = this.resultOf(t);
+      return (r.numericValue === null || r.numericValue === undefined) && !r.stringValue && (r.value === null || r.value === undefined || r.value === '');
+    },
+    openChangeAnalyzer (t) {
+      this.caRow = { orderTestId: t.id, testName: t.testName, testCode: t.testCode, analyzerName: t.analyzerName || t.assignedAnalyzerName || null };
+      this.caOpen = true;
     },
     async openAnalyzerReroute (t) {
       this.arTest = t; this.arAnalyzerId = null; this.arReason = ''; this.arOptions = []; this.arOpen = true; this.arLoading = true;

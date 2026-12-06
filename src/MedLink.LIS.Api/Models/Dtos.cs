@@ -357,6 +357,8 @@ public sealed class WorklistRowDto
     public bool IsCito { get; set; }
     public bool IsAutoVerified { get; set; }
     public bool IsLockedOut { get; set; }
+    /// <summary>Критичне значення, для якого сповіщення лікарю ще не записано (lab_panic_call немає) — рядок показує дію «Сповіщення».</summary>
+    public bool CriticalNoticePending { get; set; }
     public bool IsReflex { get; set; }
     public string? AutoVerifyBlockReason { get; set; }
     /// <summary>Попередня перевірка: OK | ATTENTION | null (режим OFF).</summary>

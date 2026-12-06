@@ -63,6 +63,8 @@
             <q-btn outline color="teal-7" icon="verified" :label="$tr('Автоверифікація')" no-caps data-testid="detailAutoverify" :disable="!!autoReason" @click="$emit('autoverify', row)" />
             <q-tooltip v-if="autoReason">{{ autoReason }}</q-tooltip>
           </span>
+          <q-btn v-if="noticeAllowed" flat color="negative" icon="campaign" :label="$tr('Сповіщення')" no-caps data-guide-id="workstation-detail-critical-notice" data-testid="detailCriticalNotice" @click="noticeOpen = true"><q-tooltip>{{ $tr('Записати сповіщення про критичне значення') }}</q-tooltip></q-btn>
+          <q-btn v-if="changeAnalyzerAllowed" flat color="purple-6" icon="swap_horiz" :label="$tr('Змінити прилад')" no-caps data-guide-id="workstation-detail-change-analyzer" data-testid="detailChangeAnalyzer" @click="analyzerOpen = true" />
           <q-btn data-guide-id="workstation-detail-history" flat color="grey-8" icon="history" :label="$tr('Історія')" no-caps @click="$emit('history', row)" />
           <q-btn v-if="canInterpret && row.status !== 'REJECTED' && row.value !== null && row.value !== undefined" flat color="deep-purple-6" icon="flag" :label="$tr('Прапорець')" no-caps data-guide-id="workstation-detail-flag" data-testid="detailFlag" @click="$emit('flag', row)" />
           <q-btn v-if="canInterpret" flat color="deep-purple-6" icon="rate_review" :label="$tr('Інтерпретація')" no-caps data-guide-id="workstation-detail-interpretation" data-testid="detailInterpretation" @click="$emit('interpret', row)" />
@@ -70,12 +72,17 @@
         </div>
       </div>
     </div>
+    <critical-notice-dialog v-model="noticeOpen" :result="row" @saved="$emit('refresh')" />
+    <change-analyzer-dialog v-model="analyzerOpen" :row="row" @done="$emit('refresh')" />
   </div>
 </template>
 
 <script>
 import { tr as _tr } from '@/i18n';
 import OrderActionsBar from '../../../components/orders/OrderActionsBar.vue';
+import CriticalNoticeDialog from '../../../components/critical/CriticalNoticeDialog.vue';
+import ChangeAnalyzerDialog from '../../../components/analyzers/ChangeAnalyzerDialog.vue';
+import { canRecordCriticalNotice, canChangeAnalyzerInWork } from '../../../utils/criticalNotice';
 import { flagMeta } from '../../../utils/statuses';
 import { referenceDisplay, formatNumber } from '../../../utils/format';
 import { resolveActions, allowedActionsOf } from '../../../utils/orderActions';
@@ -83,7 +90,8 @@ import { enterBlockReason, verifyBlockReason, rightBlockReason, resultRulesConte
 
 export default {
   name: 'WorklistDetail',
-  components: { OrderActionsBar },
+  components: { OrderActionsBar, CriticalNoticeDialog, ChangeAnalyzerDialog },
+  data () { return { noticeOpen: false, analyzerOpen: false }; },
   props: {
     row: { type: Object, default: null },
     order: { type: Object, default: null }
@@ -92,6 +100,8 @@ export default {
     rules () { return resultRulesContext(this.$store); },
     enterReason () { return this.row ? enterBlockReason(this.row, this.rules.rights) : ''; },
     canInterpret () { return allows(this.rules.rights, 'ResultInterpretationWrite'); },
+    noticeAllowed () { return canRecordCriticalNotice(this.row, this.rules.rights); },
+    changeAnalyzerAllowed () { return canChangeAnalyzerInWork(this.row, this.rules.rights); },
     canAnnul () { return allows(this.rules.rights, 'ResultAnnul'); },
     verifyReason () {
       if (!this.row) return '';

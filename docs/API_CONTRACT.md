@@ -2466,3 +2466,9 @@ API сумісні з клієнтами ЛІС (`TurboSmsProvider`, `ViberBotPr
 - Сідер демо-організації ХОКЛ (`HoklDemoSeeder.EnsureTransitionProfileAsync`, виконується під час кожного старту) застосовує профіль **один раз** через `SettingsService.ApplyProfileAsync` (аудит `APPLY_PROFILE`) і ставить маркер `lab_seed_marker.code = hokl.settings.hokl_transition.v1`. Повторний старт, повторне засівання й скидання даних ХОКЛ (`ResetAsync`) маркер не знімають — значення, які адміністратор змінив пізніше, не перезаписуються. Нова версія профілю для стенду — новий суфікс маркера (`.v2`).
 - UI: «Налаштування лабораторії» → «Модулі» — кнопка «Застосувати профіль ХОКЛ (перехідний період)» (`data-testid=settingsProfileApplyHokl`, право `ClinicProfileApply`) викликає `POST /settings/lab/profiles/HOKL_TRANSITION/apply` з підтвердженням.
 
+### 36.2. Позначка «критичне без сповіщення» в рядках черги
+`WorklistRowDto` (відповіді `GET /worklist`, `GET /worklist/orders/{orderId}` → `tests[]`, `GET /panic/pending`) містить `criticalNoticePending: bool` — `true` для рядка з прапорцем `CRIT_LOW`/`CRIT_HIGH`, наявним результатом, не відхиленого, для якого немає запису `lab_panic_call`. За цією ознакою робочий стіл і екран «Верифікація» показують дію «Сповіщення» (вікно `CriticalNoticeDialog`, `POST /critical-notifications`, право `PanicCallCreate`). Після запису ознака стає `false`.
+
+### 36.3. Зміна приладу показника в роботі з UI
+Картка направлення (кнопка `changeAnalyzerTest` у рядку показника `IN_ANALYSIS` без результату), деталі робочого столу (`detailChangeAnalyzer`) і меню рядка таблиці «За направленнями» (`benchAction-changeAnalyzer`) відкривають вікно «Змінити прилад»: `GET /order-tests/{id}/analyzer-candidates` (кандидати маршрутизації + «поза картою маршрутизації» з `others`), причина обов'язкова, `PUT /order-tests/{id}/analyzer` з `allowAny=true` для приладу поза картою (§35.3, право `OrderTestReroute`). Нових методів API немає.
+

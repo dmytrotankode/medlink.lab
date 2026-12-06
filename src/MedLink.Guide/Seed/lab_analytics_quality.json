@@ -4612,8 +4612,8 @@
         },
         {
           "stepType": "click",
-          "title": "Натисніть «Дзвінок»",
-          "body": "Натисніть червону кнопку «Дзвінок» біля результату.",
+          "title": "Натисніть «Сповіщення»",
+          "body": "Натисніть червону кнопку «Сповіщення» біля результату.",
           "route": "/laboratory/validation",
           "highlight": "element",
           "parentLevels": 0,
@@ -4622,10 +4622,10 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": true,
-          "transcript": "Натисніть червону кнопку «Дзвінок» біля результату.",
+          "transcript": "Натисніть червону кнопку «Сповіщення» біля результату.",
           "anchor": {
             "code": "aq.val.call-btn",
-            "caption": "Дзвінок по критичному",
+            "caption": "Сповіщення про критичне значення",
             "routePattern": "*",
             "strategies": [
               {
@@ -4646,7 +4646,7 @@
             ],
             "fingerprint": {
               "tag": "button",
-              "text": "Дзвінок"
+              "text": "Сповіщення"
             },
             "parentLevels": 0
           },
@@ -5116,7 +5116,7 @@
     {
       "code": "lab.val.calls-journal",
       "folderCode": "vl-critical",
-      "caption": "Журнал дзвінків про критичні значення",
+      "caption": "Журнал сповіщень про критичні значення",
       "description": "Перегляньте, кому й коли повідомлено про критичні результати та чи підтверджено зворотне прочитання.",
       "icon": "phone_in_talk",
       "startRoute": "/laboratory/validation",
@@ -5140,7 +5140,7 @@
         {
           "stepType": "click",
           "title": "Відкрийте журнал",
-          "body": "Перейдіть на вкладку «Журнал дзвінків».",
+          "body": "Перейдіть на вкладку «Журнал сповіщень».",
           "route": "/laboratory/validation",
           "highlight": "element",
           "parentLevels": 0,
@@ -5149,10 +5149,10 @@
           "inputValue": "",
           "inputMode": "show",
           "optional": false,
-          "transcript": "Відкрийте вкладку «Журнал дзвінків».",
+          "transcript": "Відкрийте вкладку «Журнал сповіщень».",
           "anchor": {
             "code": "aq.val.tab-calls",
-            "caption": "Вкладка «Журнал дзвінків»",
+            "caption": "Вкладка «Журнал сповіщень»",
             "routePattern": "*",
             "strategies": [
               {
@@ -5183,7 +5183,7 @@
           "transcript": "У журналі час, пацієнт, показник, лікар, телефон, відділення і позначка про підтвердження повторення.",
           "anchor": {
             "code": "aq.val.calls-table",
-            "caption": "Журнал дзвінків",
+            "caption": "Журнал сповіщень",
             "routePattern": "*",
             "strategies": [
               {

@@ -14,7 +14,7 @@
     <q-tabs v-model="tab" dense align="left" class="text-grey-8 medlink-card bg-white" active-color="primary" indicator-color="primary">
       <q-tab name="review" icon="rate_review" :label="$tr('На верифікацію ({0})', [rows.length])" data-testid="tab-review" />
       <q-tab name="pending" icon="priority_high" :label="$tr('Критичні без сповіщення ({0})', [pending.length])" data-testid="tab-panic" />
-      <q-tab name="calls" icon="call" :label="$tr('Журнал дзвінків ({0})', [calls.length])" data-testid="tab-calls" />
+      <q-tab name="calls" icon="call" :label="$tr('Журнал сповіщень ({0})', [calls.length])" data-testid="tab-calls" />
     </q-tabs>
 
     <q-tab-panels v-model="tab" animated class="bg-transparent q-mt-sm">
@@ -50,7 +50,7 @@
                   </span>
                   <span v-if="isCritical(props.row.flag)" class="inline-block">
                     <q-btn flat dense round size="sm" icon="call" color="negative" :disable="!canCall" @click="openCall(props.row)" />
-                    <q-tooltip>{{ canCall ? $tr('Зареєструвати дзвінок') : rightHint }}</q-tooltip>
+                    <q-tooltip>{{ canCall ? $tr('Записати сповіщення') : rightHint }}</q-tooltip>
                   </span>
                   <span class="inline-block">
                     <q-btn data-guide-id="validation-ico-edit" flat dense round size="sm" icon="edit_note" color="primary" :disable="!!editReason(props.row)" :data-testid="`edit-${props.row.testCode}`" @click="openEditor(props.row)" />
@@ -102,8 +102,8 @@
       <q-tab-panel name="pending" class="q-pa-none">
         <div data-guide-id="validation-alert-info" class="medlink-card q-pa-sm q-mb-sm text-caption row items-center q-gutter-sm" data-testid="criticalAlertInfo">
           <q-icon :name="alertsEnabled ? 'notifications_active' : 'notifications_off'" :color="alertsEnabled ? 'negative' : 'grey-6'" size="18px" />
-          <span v-if="alertsEnabled">{{ $tr('Лікарю-направнику автоматично надсилається сповіщення; якщо дзвінок не зафіксовано за {0} хв — ескалація завідувачу КДЛ.', [escalationMinutes]) }}</span>
-          <span v-else class="text-grey-7">{{ $tr('Автоматичні сповіщення лікарю про критичне вимкнено в налаштуваннях клініки — лише дзвінок і запис у журналі.') }}</span>
+          <span v-if="alertsEnabled">{{ $tr('Лікарю-направнику автоматично надсилається сповіщення; якщо сповіщення не записано за {0} хв — ескалація завідувачу КДЛ.', [escalationMinutes]) }}</span>
+          <span v-else class="text-grey-7">{{ $tr('Автоматичні сповіщення лікарю про критичне вимкнено в налаштуваннях клініки — лише повідомлення лікарю і запис у журналі.') }}</span>
         </div>
         <div class="medlink-card">
           <q-table :data="pending" :columns="pendingColumns" row-key="resultId" dense flat :loading="loading" :pagination="{ rowsPerPage: 25 }" :no-data-label="$tr('Усі критичні результати опрацьовано')" data-testid="panicTable">
@@ -124,7 +124,7 @@
             <template v-slot:body-cell-actions="props">
               <q-td :props="props" class="text-right no-wrap">
                 <duty-call-button :result-id="props.row.resultId" :order-id="props.row.orderId" :disable="!canCall" testid="quickCall" />
-                <q-btn data-guide-id="validation-call-btn" dense color="negative" icon="call" :label="$tr('Дзвінок')" size="sm" :disable="!canCall" :data-testid="`call-${props.row.testCode}`" @click="openCall(props.row)"><q-tooltip v-if="!canCall">{{ rightHint }}</q-tooltip></q-btn>
+                <q-btn data-guide-id="validation-call-btn" dense color="negative" icon="call" :label="$tr('Сповіщення')" size="sm" :disable="!canCall" :data-testid="`call-${props.row.testCode}`" @click="openCall(props.row)"><q-tooltip v-if="!canCall">{{ rightHint }}</q-tooltip></q-btn>
                 <q-btn flat dense round size="sm" icon="open_in_new" color="grey-8" :disable="!props.row.orderId" @click="$router.push({ name: 'lab-order-card', params: { id: props.row.orderId } })" />
               </q-td>
             </template>
@@ -132,10 +132,10 @@
         </div>
       </q-tab-panel>
 
-      <!-- Журнал дзвінків -->
+      <!-- Журнал сповіщень -->
       <q-tab-panel name="calls" class="q-pa-none">
         <div class="medlink-card">
-          <q-table :data="calls" :columns="callColumns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25, sortBy: 'notifiedAt', descending: true }" :no-data-label="$tr('Дзвінків ще не зареєстровано')" data-testid="callsTable">
+          <q-table :data="calls" :columns="callColumns" row-key="id" dense flat :loading="loading" :pagination="{ rowsPerPage: 25, sortBy: 'notifiedAt', descending: true }" :no-data-label="$tr('Сповіщень ще не записано')" data-testid="callsTable">
             <template v-slot:body-cell-notifiedAt="props"><q-td :props="props">{{ props.row.notifiedAt | datetime }}</q-td></template>
             <template v-slot:body-cell-readback="props"><q-td :props="props"><q-icon :name="props.row.readbackConfirmed ? 'check_circle' : 'cancel'" :color="props.row.readbackConfirmed ? 'positive' : 'negative'" /></q-td></template>
             <template v-slot:body-cell-actions="props">
@@ -154,7 +154,7 @@
     <result-editor-dialog v-model="editorOpen" :row="activeRow" @saved="load" />
     <panic-call-dialog v-model="callOpen" :result="activeRow" :call="activeCall" @saved="load" />
     <confirm-dialog v-model="rejectOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} буде відхилено.', [activeRow.testCode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doReject" />
-    <confirm-dialog v-model="deleteCallOpen" :title="$tr('Видалити запис дзвінка')" :message="$tr('Запис буде видалено з журналу (з аудитом).')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteCall" />
+    <confirm-dialog v-model="deleteCallOpen" :title="$tr('Видалити запис сповіщення')" :message="$tr('Запис буде видалено з журналу (з аудитом).')" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteCall" />
   </div>
 </template>
 
@@ -289,7 +289,7 @@ export default {
       const parts = [];
       parts.push(a.doctorNotifiedAt ? _tr('Лікарю {0} надіслано ({1}) {2}', [a.doctorName || '', a.doctorChannels, formatDateTime(a.doctorNotifiedAt)]) : (a.note || _tr('Сповіщення лікарю не надіслано')));
       if (a.escalatedAt) parts.push(_tr('Ескалація {0}{1}', [formatDateTime(a.escalatedAt), a.escalatedTo && a.escalatedTo.length ? ': ' + a.escalatedTo.join(', ') : '']));
-      parts.push(_tr('Зареєструйте дзвінок лікарю — очікування закриється.'));
+      parts.push(_tr('Запишіть сповіщення лікарю — очікування закриється.'));
       return parts.join('. ');
     },
     async loadTrend (row) {
@@ -310,7 +310,7 @@ export default {
       await this.load();
       if (isCritical(this.activeRow.flag)) {
         const stillPending = this.pending.find(p => p.resultId === this.activeRow.resultId || p.orderTestId === this.activeRow.orderTestId);
-        if (stillPending) { this.$q.notify({ type: 'warning', message: _tr('Критичне значення верифіковано — зареєструйте CITO-дзвінок лікарю'), timeout: 6000 }); this.openCall(stillPending); }
+        if (stillPending) { this.$q.notify({ type: 'warning', message: _tr('Критичне значення верифіковано — запишіть сповіщення лікарю'), timeout: 6000 }); this.openCall(stillPending); }
       }
     },
     async verifySelected () {

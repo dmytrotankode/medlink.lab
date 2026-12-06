@@ -166,6 +166,7 @@ public sealed class WorklistService
         var items = rows.Select(t => DtoMapper.ToWorklistRow(t, Locked(t.Result?.AnalyzerId ?? t.AssignedAnalyzerId, t.TestCode), _policy, JournalNo(t))).ToList();
         await DisplayNames.FillWorklistAsync(_db, items);
         await FillPreviousVerifiedAsync(rows, items);
+        await FillCriticalNoticePendingAsync(items);
         return new PagedResult<WorklistRowDto> { Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize, Items = items };
     }
 
@@ -277,12 +278,23 @@ public sealed class WorklistService
             && r.OrderTest!.Status != OrderTestStatuses.Rejected && r.EnteredAt >= since && !_db.PanicCalls.Any(p => p.ResultId == r.Id));
     }
 
+    /// <summary>Позначає критичні рядки без запису сповіщення: на робочому столі й екрані «Верифікація» з'являється дія «Сповіщення».</summary>
+    private async Task FillCriticalNoticePendingAsync(List<WorklistRowDto> items)
+    {
+        var critical = items.Where(i => i.ResultId != null && (i.Flag == ResultFlags.CritHigh || i.Flag == ResultFlags.CritLow) && i.Status != OrderTestStatuses.Rejected).ToList();
+        if (critical.Count == 0) return;
+        var ids = critical.Select(i => i.ResultId!).Distinct().ToList();
+        var noticed = (await _db.PanicCalls.AsNoTracking().Where(p => ids.Contains(p.ResultId)).Select(p => p.ResultId).ToListAsync()).ToHashSet();
+        foreach (var i in critical) i.CriticalNoticePending = !noticed.Contains(i.ResultId!);
+    }
+
     public async Task<List<WorklistRowDto>> PanicPendingAsync()
     {
         var ids = await PanicWithoutCallQuery().Select(r => r.OrderTestId).ToListAsync();
         var rows = await _pipeline.RowQuery().Where(t => ids.Contains(t.Id)).OrderByDescending(t => t.Result!.EnteredAt).ToListAsync();
         var items = rows.Select(t => DtoMapper.ToWorklistRow(t, false, _policy)).ToList();
         await DisplayNames.FillWorklistAsync(_db, items);
+        await FillCriticalNoticePendingAsync(items);
         return items;
     }
 

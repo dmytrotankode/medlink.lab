@@ -59,7 +59,7 @@
         <div class="medlink-card">
           <div class="medlink-card__title">
             <span data-guide-id="dashboard-panic-title"><q-icon name="priority_high" color="negative" class="q-mr-xs" />{{ $tr('Критичні значення без сповіщення') }}</span>
-            <q-btn data-guide-id="dashboard-panic-log" flat dense size="sm" color="negative" :label="$tr('Журнал дзвінків')" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" />
+            <q-btn data-guide-id="dashboard-panic-log" flat dense size="sm" color="negative" :label="$tr('Журнал сповіщень')" :to="{ name: 'lab-validation', query: { tab: 'panic' } }" />
           </div>
           <q-table
             :data="panicPending"
@@ -80,7 +80,7 @@
             </template>
             <template v-slot:body-cell-actions="props">
               <q-td :props="props">
-                <q-btn size="sm" dense color="negative" icon="call" :label="$tr('Дзвінок')" :to="{ name: 'lab-validation', query: { tab: 'panic', resultId: props.row.resultId } }" />
+                <q-btn size="sm" dense color="negative" icon="call" :label="$tr('Сповіщення')" :to="{ name: 'lab-validation', query: { tab: 'panic', resultId: props.row.resultId } }" />
               </q-td>
             </template>
           </q-table>

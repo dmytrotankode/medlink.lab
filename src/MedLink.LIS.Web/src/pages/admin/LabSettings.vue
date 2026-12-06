@@ -93,7 +93,7 @@
             <div class="col-12 text-caption text-grey-8 q-mt-xs">{{ $tr('Критичні результати й допуски персоналу:') }}</div>
             <div class="col-12"><q-toggle data-guide-id="settings-critical-notify-toggle" v-model="form.criticalNotifyEnabled" color="negative" :label="$tr('Сповіщати лікаря-направника про критичний результат (e-mail / SMS) і ескалювати завідувачу')" data-testid="settingsCriticalNotify" /></div>
             <div class="col-12 col-md-4"><q-input data-guide-id="settings-critical-minutes-input" v-model.number="form.criticalEscalationMinutes" outlined dense type="number" min="1" max="1440" :disable="!form.criticalNotifyEnabled" :label="$tr('Ескалація через, хв')" :hint="$tr('Без зафіксованого дзвінка лікарю')" data-testid="settingsCriticalMinutes" /></div>
-            <div class="col-12 col-md-8"><q-select data-guide-id="settings-critical-head-select" v-model="form.criticalEscalationEmployeeId" :options="employeeOptions" option-value="id" option-label="label" emit-value map-options clearable outlined dense :disable="!form.criticalNotifyEnabled" :label="$tr('Завідувач КДЛ (кому ескалація)')" :hint="$tr('Не обрано — усім адміністраторам лабораторії')" data-testid="settingsCriticalHead" /></div>
+            <div class="col-12 col-md-8"><q-select data-guide-id="settings-critical-head-select" v-model="form.criticalEscalationEmployeeId" :options="headOptions" option-value="id" option-label="label" emit-value map-options clearable use-input input-debounce="0" outlined dense @filter="filterHeads" @popup-hide="headFilter = ''" :disable="!form.criticalNotifyEnabled" :label="$tr('Завідувач КДЛ (кому ескалація)')" :hint="$tr('Не обрано — усім адміністраторам лабораторії')" data-testid="settingsCriticalHead" /></div>
             <div class="col-12"><q-select data-guide-id="settings-competency-mode-select" v-model="form.competencyCheckMode" :options="competencyModes" emit-value map-options outlined dense :label="$tr('Перевірка допусків при верифікації')" :hint="$tr('Допуски ведуться на екрані «Якість і персонал» → «Допуски персоналу»')" data-testid="settingsCompetencyMode" /></div>
             <div class="col-12"><q-toggle data-guide-id="settings-collect-checklist-toggle" v-model="form.requireCollectChecklist" color="primary" :label="$tr('Чек-лист забору — обов\'язковий')" data-testid="settingsCollectChecklist" /></div>
             <div class="col-12"><q-toggle data-guide-id="settings-two-identifiers-toggle" v-model="form.requireTwoPatientIdentifiers" color="primary" :label="$tr('Два ідентифікатори пацієнта при заборі')" data-testid="settingsTwoIdentifiers" /></div>
@@ -226,7 +226,7 @@ export default {
         { value: 'EXPIRED', label: _tr('Блокувати при простроченому або скасованому допуску') },
         { value: 'STRICT', label: _tr('Верифікація лише з чинним допуском до показника (розділу) і приладу') }
       ],
-      numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null, clinicProfiles: [], clinicProfileCode: null, applying: false, testFilter: ''
+      numerators: null, numeratorRows: {}, logoFile: null, saving: false, testing: false, agentOnline: null, clinicProfiles: [], clinicProfileCode: null, applying: false, testFilter: '', headFilter: '', employeesLoaded: false
     };
   },
   computed: {
@@ -256,13 +256,26 @@ export default {
     },
     me () { return this.$store.getters['context/currentEmployee']; },
     hasHoklProfile () { return this.clinicProfiles.some(p => p.code === 'HOKL_TRANSITION'); },
-    employeeOptions () { return (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: e.fullName || e.name || e.caption })); },
+    employeeOptions () {
+      const list = (this.$store.state.context.employees || []).map(e => ({ id: e.id, label: [e.fullName || e.name || e.caption, e.position].filter(Boolean).join(' · ') }));
+      const id = this.form.criticalEscalationEmployeeId;
+      if (id && !list.some(e => e.id === id)) list.unshift({ id, label: this.employeesLoaded ? _tr('Співробітника не знайдено або звільнено') : _tr('Завантаження…') });
+      return list;
+    },
+    headOptions () {
+      const q = (this.headFilter || '').toLowerCase();
+      return q ? this.employeeOptions.filter(e => e.label.toLowerCase().includes(q)) : this.employeeOptions;
+    },
     roleLabel () { return this.$store.getters['context/currentRoleLabel'] || '—'; },
     profileCaption () { const u = this.$store.state.context.user; return u ? u.profileCaption : ''; },
     logoSrc () { const b = this.form.logoBase64 || ''; return b.startsWith('data:') ? b : `data:image/png;base64,${b}`; }
   },
-  created () { this.$store.dispatch('dictionaries/loadMany', ['tests']); this.load(); this.loadProfiles(); },
+  created () { this.$store.dispatch('dictionaries/loadMany', ['tests']); this.load(); this.loadProfiles(); this.loadEmployees(); },
   methods: {
+    async loadEmployees () {
+      try { if (!(this.$store.state.context.employees || []).length) await this.$store.dispatch('context/loadEmployees'); } catch (e) { } finally { this.employeesLoaded = true; }
+    },
+    filterHeads (val, update) { update(() => { this.headFilter = val; }); },
     filterTests (val, update) { update(() => { this.testFilter = val; }); },
     async load () {
       const res = await this.callApi(() => this.$api.labSettings());

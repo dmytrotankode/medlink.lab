@@ -179,6 +179,18 @@ public class VerificationPolicyApiTests
 
     // ------------------------------------------------------------------ критичні значення
     [Fact]
+    public async Task Bench_rows_mark_critical_value_without_notice_until_the_notice_is_recorded()
+    {
+        var (orderId, t) = await OrderAsync("K");
+        var k = await Json(await Enter(t["K"], 7.5));
+        var resultId = S(k["resultId"]);
+        async Task<JsonNode> BenchRow() => (await Json(await Tech.GetAsync($"{Base}/worklist/orders/{orderId}")))["tests"]!.AsArray().First(r => S(r!["orderTestId"]) == t["K"])!;
+        Assert.True((await BenchRow())["criticalNoticePending"]!.GetValue<bool>());
+        await Json(await Tech.PostAsJsonAsync($"{Base}/critical-notifications", new { resultIds = new[] { resultId }, method = "PHONE", recipientName = "Ткаченко В. П.", recipientRole = "ORDERING_DOCTOR", readback = true }));
+        Assert.False((await BenchRow())["criticalNoticePending"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task After_mode_verifies_critical_without_notice_portal_waits_for_notice_in_person_without_phone()
     {
         var (_, t) = await OrderAsync("K");

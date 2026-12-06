@@ -66,6 +66,7 @@
                 </div>
                 <template v-else>
                   <span v-if="isCrit(r)" class="bg-crit-mark">✕</span>
+                  <q-btn v-if="noticeAllowed(r)" flat dense round size="xs" icon="campaign" color="negative" class="q-mr-xs" data-testid="benchCriticalNotice" @click.stop="$emit('critical-notice', r)"><q-tooltip>{{ $tr('Записати сповіщення про критичне значення') }}</q-tooltip></q-btn>
                   <span :class="valueClass(r)" data-testid="benchValue">{{ display(r) }}</span>
                   <span v-if="arrow(r)" :class="valueClass(r)" class="q-ml-xs">{{ arrow(r) }}</span>
                   <q-icon v-if="r.resultSource === 'CORRECTED'" name="edit" size="13px" color="amber-9" class="q-ml-xs" data-testid="benchCorrectedMark"><q-tooltip>{{ $tr('Виправлено вручну · прилад: {0}', [dec(r.instrumentValue)]) }}</q-tooltip></q-icon>
@@ -114,6 +115,7 @@ import { referenceDisplay, formatNumber, parseDecimal, formatTime, formatDate } 
 import { enterBlockReason, resultRulesContext } from '../../utils/resultRules';
 import { hasRowValue } from '../../utils/worklistView';
 import { benchKeyAction } from '../../utils/benchKeys';
+import { canRecordCriticalNotice, canChangeAnalyzerInWork } from '../../utils/criticalNotice';
 
 const CLOSED = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED'];
 const CRIT = ['CRIT_LOW', 'CRIT_HIGH'];
@@ -188,6 +190,7 @@ export default {
     hasValue: hasRowValue,
     isClosed (r) { return CLOSED.includes(r.status); },
     isCrit (r) { return CRIT.includes(r.flag); },
+    noticeAllowed (r) { return canRecordCriticalNotice(r, this.rules.rights); },
     dec (v) { return v === null || v === undefined || v === '' ? '—' : (isNaN(Number(v)) ? String(v) : formatNumber(v)); },
     display (r) { return r.valueMasked ? '•••' : (hasRowValue(r) ? this.dec(r.value) : ''); },
     arrow (r) { return r.flag === 'LOW' || r.flag === 'CRIT_LOW' ? '↓' : r.flag === 'HIGH' || r.flag === 'CRIT_HIGH' ? '↑' : ''; },
@@ -234,6 +237,8 @@ export default {
       if (tech) list.push({ key: 'rerun', label: _tr('Повтор'), kbd: 'Alt+R', disabled: CLOSED.includes(r.status), run: () => this.$emit('rerun', r) });
       if (!tech) list.push({ key: 'verify', label: _tr('Верифікувати показник'), kbd: 'F9', disabled: !hasRowValue(r) || CLOSED.includes(r.status), run: () => this.$emit('verify-row', r) });
       if (tech) list.push({ key: 'delete', label: _tr('Видалити результат'), kbd: 'Delete', disabled: !hasRowValue(r) || CLOSED.includes(r.status), run: () => this.$emit('delete', r) });
+      if (this.noticeAllowed(r)) list.push({ key: 'criticalNotice', label: _tr('Записати сповіщення про критичне значення'), kbd: '', run: () => this.$emit('critical-notice', r) });
+      if (canChangeAnalyzerInWork(r, this.rules.rights)) list.push({ key: 'changeAnalyzer', label: _tr('Змінити прилад'), kbd: '', run: () => this.$emit('change-analyzer', r) });
       list.push({ key: 'order', label: _tr('Картка направлення'), kbd: 'Ctrl+O', run: () => this.$emit('open-order', r) });
       return list;
     },

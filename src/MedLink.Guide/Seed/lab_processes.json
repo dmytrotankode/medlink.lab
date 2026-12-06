@@ -993,7 +993,7 @@
         {
           "stepType": "click",
           "title": "Зареєструйте дзвінок",
-          "body": "Телефонуйте лікарю та натисніть «Дзвінок» у відповідному рядку.",
+          "body": "Телефонуйте лікарю та натисніть «Сповіщення» у відповідному рядку.",
           "route": "/laboratory/validation?tab=panic",
           "highlight": "element",
           "parentLevels": 0,
@@ -1004,7 +1004,7 @@
           "optional": true,
           "anchor": {
             "code": "lab.validation.call-btn",
-            "caption": "Кнопка «Дзвінок»",
+            "caption": "Кнопка «Сповіщення»",
             "routePattern": "*",
             "strategies": [
               {
