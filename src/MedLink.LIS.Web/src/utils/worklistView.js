@@ -61,3 +61,10 @@ export function mergeSavedRow (row, result) {
   });
   return merged;
 }
+
+/** Верифікація (рішення 4.6, Alt+N): наступний після поточного показник з результатом, не переглянутий лікарем (reviewed[id]) */
+export function nextUnreviewedRow (rows, currentId, reviewed) {
+  const idx = rows.findIndex(r => r.orderTestId === currentId);
+  const seen = reviewed || {};
+  return rows.slice(idx + 1).find(r => !CLOSED.includes(r.status) && hasRowValue(r) && !seen[r.orderTestId]) || null;
+}
