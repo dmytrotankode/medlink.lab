@@ -17,6 +17,8 @@ public sealed class WorklistFilter
     public bool? Cito { get; set; }
     public string? Search { get; set; }
     public string? TestCode { get; set; }
+    /// <summary>Послуга (профіль): рядки, замовлені в складі цієї послуги.</summary>
+    public string? ProfileId { get; set; }
     public string? OrderId { get; set; }
     public string? LabSectionId { get; set; }
     public DateTime? From { get; set; }
@@ -60,6 +62,36 @@ public sealed class WorklistService
         _db = db; _policy = policy; _audit = audit; _current = current; _numerators = numerators; _pipeline = pipeline; _access = access;
     }
 
+    /// <summary>
+    /// «Попередній» — останнє верифіковане значення показника в пацієнта з датою верифікації; не залежить від вікна delta-check.
+    /// Конфіденційні значення без права читання не показуються.
+    /// </summary>
+    private async Task FillPreviousVerifiedAsync(List<LabOrderTest> rows, List<WorklistRowDto> items)
+    {
+        var wanted = rows.Where(t => t.Result?.NumericValue != null && t.Order != null).ToList();
+        if (wanted.Count == 0) return;
+        var patientIds = wanted.Select(t => t.Order!.PatientId).Distinct().ToList();
+        var codes = wanted.Select(t => t.TestCode).Distinct().ToList();
+        var candidates = await _db.OrderTests.AsNoTracking()
+            .Where(x => x.RecordState != RecordStates.Deleted && patientIds.Contains(x.Order!.PatientId) && codes.Contains(x.TestCode)
+                        && (x.Status == OrderTestStatuses.Verified || x.Status == OrderTestStatuses.AutoVerified)
+                        && x.Result != null && x.Result.NumericValue != null && x.Result.VerifiedAt != null)
+            .Select(x => new { x.Id, x.Order!.PatientId, x.TestCode, Value = x.Result!.NumericValue, At = x.Result.VerifiedAt })
+            .ToListAsync();
+        var byKey = candidates.GroupBy(c => (c.PatientId, c.TestCode)).ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.At).ToList());
+        var byId = items.ToDictionary(i => i.OrderTestId);
+        foreach (var t in wanted)
+        {
+            if (!byId.TryGetValue(t.Id, out var dto) || dto.ValueMasked) continue;
+            if (!byKey.TryGetValue((t.Order!.PatientId, t.TestCode), out var list)) continue;
+            var cutoff = t.Result!.EnteredAt;
+            var prev = list.FirstOrDefault(c => c.Id != t.Id && c.At < cutoff);
+            if (prev == null) continue;
+            dto.PreviousValue = prev.Value;
+            dto.PreviousAt = prev.At;
+        }
+    }
+
     public async Task<PagedResult<WorklistRowDto>> QueryAsync(WorklistFilter f, PagingQuery paging)
     {
         var q = _db.OrderTests.AsNoTracking()
@@ -96,10 +128,13 @@ public sealed class WorklistService
         {
             var flags = f.Flag.ToUpperInvariant().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (flags.Contains("CRITICAL")) flags = flags.Concat(new[] { ResultFlags.CritHigh, ResultFlags.CritLow }).ToArray();
+            // ANY_DEVIATION — будь-яке відхилення: нижче/вище норми, критичне, патологія
+            if (flags.Contains("ANY_DEVIATION")) flags = flags.Concat(new[] { ResultFlags.Low, ResultFlags.High, ResultFlags.CritHigh, ResultFlags.CritLow, ResultFlags.Abnormal }).ToArray();
             q = q.Where(t => t.Result != null && flags.Contains(t.Result.Flag));
         }
         if (f.Cito.HasValue) q = q.Where(t => t.Order!.IsUrgentCito == f.Cito.Value);
         if (!string.IsNullOrWhiteSpace(f.TestCode)) q = q.Where(t => t.TestCode == f.TestCode);
+        if (!string.IsNullOrWhiteSpace(f.ProfileId)) q = q.Where(t => t.ProfileId == f.ProfileId);
         if (!string.IsNullOrWhiteSpace(f.OrderId)) q = q.Where(t => t.OrderId == f.OrderId);
         if (!string.IsNullOrWhiteSpace(f.LabSectionId)) q = q.Where(t => t.Test!.LabSectionId == f.LabSectionId);
         if (f.From.HasValue) q = q.Where(t => t.Order!.OrderDatetime >= f.From.Value);
@@ -130,6 +165,7 @@ public sealed class WorklistService
 
         var items = rows.Select(t => DtoMapper.ToWorklistRow(t, Locked(t.Result?.AnalyzerId ?? t.AssignedAnalyzerId, t.TestCode), _policy, JournalNo(t))).ToList();
         await DisplayNames.FillWorklistAsync(_db, items);
+        await FillPreviousVerifiedAsync(rows, items);
         return new PagedResult<WorklistRowDto> { Total = total, Page = paging.SafePage, PageSize = paging.SafePageSize, Items = items };
     }
 

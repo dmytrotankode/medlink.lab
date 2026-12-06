@@ -135,9 +135,14 @@
         </div>
         <div class="medlink-card q-pa-md">
           <empty-state v-if="!report" :title="$tr('Зведений звіт ВКЯ')" :hint="$tr('Оберіть період та натисніть «Сформувати»')" icon="summarize" />
-          <div v-else>
-            <q-table v-if="Array.isArray(reportRows)" :data="reportRows" :columns="reportColumns" dense flat row-key="key" :pagination="{ rowsPerPage: 50 }" />
-            <pre v-else class="mono" style="font-size: 12px; white-space: pre-wrap">{{ JSON.stringify(report, null, 2) }}</pre>
+          <div v-else data-testid="qcReport">
+            <div class="row q-col-gutter-sm q-mb-md">
+              <div v-for="k in reportSummary" :key="k.label" class="col-6 col-md-3"><div class="kpi-tile" :class="k.cls"><div class="kpi-tile__label">{{ k.label }}</div><div class="kpi-tile__value">{{ k.value }}</div></div></div>
+            </div>
+            <div class="text-subtitle2 text-weight-bold q-mb-xs">{{ $tr('Серії контролю') }}</div>
+            <q-table :data="reportSeries" :columns="reportSeriesColumns" dense flat row-key="key" :pagination="{ rowsPerPage: 50 }" :no-data-label="$tr('За період вимірювань контролю немає')" data-testid="qcReportSeries" />
+            <div class="text-subtitle2 text-weight-bold q-mt-md q-mb-xs">{{ $tr('Блокування аналізаторів') }}</div>
+            <q-table :data="reportLockouts" :columns="reportLockoutColumns" dense flat row-key="id" :pagination="{ rowsPerPage: 50 }" :no-data-label="$tr('За період блокувань немає')" data-testid="qcReportLockouts" />
           </div>
         </div>
       </q-tab-panel>
@@ -194,7 +199,7 @@ import canMixin from '../../../mixins/canMixin';
 import LeveyJenningsChart from '../../../components/charts/LeveyJenningsChart.vue';
 import QcMaterialDialog from './QcMaterialDialog.vue';
 import { WESTGARD_RULES, QC_LEVELS } from '../../../utils/statuses';
-import { formatNumber, parseDecimal, daysAgoIso, todayIso, formatDateTime } from '../../../utils/format';
+import { formatNumber, formatDate, parseDecimal, daysAgoIso, todayIso, formatDateTime } from '../../../utils/format';
 
 export default {
   name: 'QualityControl',
@@ -269,8 +274,47 @@ export default {
         { label: _tr('Поточний z'), value: z === null ? '—' : formatNumber(z, 2), hint: last ? formatDateTime(last.at) : '', cls: z !== null && Math.abs(z) > 2 ? 'kpi-tile--negative' : 'kpi-tile--positive', valueCls: z !== null && Math.abs(z) > 3 ? 'text-negative' : '' }
       ];
     },
-    reportRows () { if (!this.report) return null; if (Array.isArray(this.report)) return this.report.map((r, i) => ({ key: i, ...r })); if (Array.isArray(this.report.items)) return this.report.items.map((r, i) => ({ key: i, ...r })); if (Array.isArray(this.report.rows)) return this.report.rows.map((r, i) => ({ key: i, ...r })); return null; },
-    reportColumns () { const first = this.reportRows && this.reportRows[0]; if (!first) return []; return Object.keys(first).filter(k => k !== 'key').map(k => ({ name: k, label: k, field: k, align: 'left', sortable: true })); }
+    reportSummary () {
+      const r = this.report || {};
+      return [
+        { label: _tr('Період'), value: `${formatDate(r.from)} – ${formatDate(r.to)}` },
+        { label: _tr('Вимірювань контролю'), value: r.totalRuns || 0 },
+        { label: _tr('Попереджень'), value: r.totalWarnings || 0, cls: r.totalWarnings ? 'kpi-tile--warning' : '' },
+        { label: _tr('Відхилень (брак)'), value: r.totalRejections || 0, cls: r.totalRejections ? 'kpi-tile--negative' : 'kpi-tile--positive' }
+      ];
+    },
+    reportSeries () { return ((this.report && this.report.series) || []).map((r, i) => ({ key: i, ...r })); },
+    reportLockouts () { return (this.report && this.report.lockouts) || []; },
+    reportSeriesColumns () {
+      const num = (k, d = 2) => r => (r[k] === null || r[k] === undefined ? '—' : formatNumber(r[k], d));
+      return [
+        { name: 'analyzer', label: _tr('Аналізатор'), field: r => r.analyzerName || '—', align: 'left', sortable: true },
+        { name: 'material', label: _tr('Матеріал'), field: r => [r.materialName, r.level].filter(Boolean).join(', ') || '—', align: 'left' },
+        { name: 'lot', label: _tr('Лот'), field: r => r.lotNumber || '—', align: 'left' },
+        { name: 'test', label: _tr('Показник'), field: r => this.testTitle(r.testCode), align: 'left', sortable: true },
+        { name: 'target', label: _tr('Ціль ± SD'), field: r => `${formatNumber(r.targetMean, 2)} ± ${formatNumber(r.targetSd, 2)}`, align: 'right' },
+        { name: 'n', label: 'N', field: 'n', align: 'right' },
+        { name: 'mean', label: _tr('Середнє'), field: num('mean'), align: 'right' },
+        { name: 'sd', label: 'SD', field: num('sd'), align: 'right' },
+        { name: 'cv', label: 'CV %', field: num('cvPct'), align: 'right' },
+        { name: 'bias', label: 'Bias %', field: num('biasPct'), align: 'right' },
+        { name: 'warnings', label: _tr('Попереджень'), field: 'warnings', align: 'right' },
+        { name: 'rejections', label: _tr('Браку'), field: 'rejections', align: 'right' },
+        { name: 'rules', label: _tr('Правила Вестгарда'), field: r => Object.keys(r.rules || {}).map(k => `${k} (${r.rules[k]})`).join(', ') || '—', align: 'left' }
+      ];
+    },
+    reportLockoutColumns () {
+      return [
+        { name: 'analyzer', label: _tr('Аналізатор'), field: r => r.analyzerName || this.analyzerName(r.analyzerId), align: 'left' },
+        { name: 'test', label: _tr('Показник'), field: r => r.testCode ? this.testTitle(r.testCode) : _tr('усі показники'), align: 'left' },
+        { name: 'reason', label: _tr('Причина'), field: r => r.reason || '—', align: 'left' },
+        { name: 'startedAt', label: _tr('Початок'), field: r => formatDateTime(r.startedAt), align: 'left' },
+        { name: 'resolvedAt', label: _tr('Знято'), field: r => r.resolvedAt ? formatDateTime(r.resolvedAt) : _tr('діє'), align: 'left' },
+        { name: 'duration', label: _tr('Тривалість, хв'), field: r => r.durationMin === null || r.durationMin === undefined ? '—' : formatNumber(r.durationMin, 0), align: 'right' },
+        { name: 'cause', label: _tr('Причина усунення'), field: r => r.cause || '—', align: 'left' },
+        { name: 'action', label: _tr('Дія'), field: r => r.action || '—', align: 'left' }
+      ];
+    }
   },
   watch: {
     tab (t) { this.$router.replace({ query: { ...this.$route.query, tab: t } }).catch(() => {}); }

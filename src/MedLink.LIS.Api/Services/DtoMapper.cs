@@ -169,7 +169,7 @@ public static class DtoMapper
             Unit = r?.Unit ?? t.Test?.Unit, NormLow = r?.NormLow, NormHigh = r?.NormHigh, ReferenceDisplay = r?.ReferenceDisplay, Flag = r?.Flag ?? "NONE",
             DeltaPercent = r?.DeltaPercent, DeltaAlert = r?.DeltaAlert ?? false, Status = t.Status, OrderStatus = t.Order?.Status ?? "",
             AnalyzerId = r?.AnalyzerId ?? t.AssignedAnalyzerId, AnalyzerName = r?.Analyzer?.Name ?? t.AssignedAnalyzer?.Name,
-            LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name, JournalNumber = journalNumber, ReleasedAt = t.ReleasedAt,
+            LabSectionId = t.Test?.LabSectionId, LabSectionName = t.Test?.LabSection?.Name, ProfileId = t.ProfileId, ProfileName = t.Profile?.Name, ReportText = r?.ReportText, JournalNumber = journalNumber, ReleasedAt = t.ReleasedAt,
             IsCito = t.Order?.IsUrgentCito ?? false, IsAutoVerified = t.Result?.IsAutoVerified ?? false, IsLockedOut = isLockedOut, IsReflex = t.IsReflex,
             AutoVerifyBlockReason = r?.AutoVerifyBlockReason, CalibrationWarning = r?.CalibrationWarning, EnteredAt = t.Result?.EnteredAt, VerifiedAt = t.Result?.VerifiedAt, AnalysisStartedAt = t.AnalysisStartedAt, AnalysisStartSource = t.AnalysisStartSource, OrderDatetime = t.Order?.OrderDatetime ?? DateTime.UtcNow,
             RoutingStatus = t.RoutingStatus, RoutedBy = t.RoutedBy, Source = t.Order == null ? null : ReferralSources.Of(t.Order), ResultSource = ResultSourceOf(r), RequestingDepartment = t.Order?.RequestingDepartmentName,

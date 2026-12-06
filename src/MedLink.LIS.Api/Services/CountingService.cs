@@ -207,6 +207,24 @@ public sealed class CountingService
         CellsJson = JsonSerializer.Serialize(cells, JsonDefaults.Options), MorphologyJson = JsonSerializer.Serialize(morph, JsonDefaults.Options), WbcTestCode = "WBC"
     };
 
+    /// <summary>
+    /// Кількість знаків відсотка за ціллю підрахунку: одна клітина = 100/ціль %, тож результат не округлюється грубіше за цей крок
+    /// (100 клітин — цілі, 200 — десяті, 400 — соті; 1000 клітин, ретикулоцити, — десяті: 15 з 1000 = 1,5 %, а не 2 %).
+    /// </summary>
+    public static int PercentDecimals(int target)
+    {
+        if (target <= 100) return 0;
+        var step = 100.0 / target;
+        for (var d = 1; d <= 2; d++)
+        {
+            var scaled = step * Math.Pow(10, d);
+            if (Math.Abs(scaled - Math.Round(scaled)) < 1e-9) return d;
+        }
+        return 1;
+    }
+
+    public static double Percent(int count, int target) => Math.Round(count * 100.0 / target, PercentDecimals(target), MidpointRounding.AwayFromZero);
+
     public static List<CountingCell> Cells(LabCountingTemplate t) => JsonSerializer.Deserialize<List<CountingCell>>(t.CellsJson, JsonDefaults.Options) ?? new();
     public static List<string> Morphology(LabCountingTemplate t) => string.IsNullOrEmpty(t.MorphologyJson) ? new() : JsonSerializer.Deserialize<List<string>>(t.MorphologyJson, JsonDefaults.Options) ?? new();
     public static List<int> Targets(LabCountingTemplate t) =>
@@ -338,7 +356,7 @@ public sealed class CountingService
     private static object CounterState(LabCountingTemplate t, DifferentialCounter c) => new
     {
         templateCode = t.Code, target = c.Target, total = c.Total, locked = c.Locked, finished = c.Finished, lastChanged = c.LastChanged, events = c.Events,
-        cells = Cells(t).Select(cell => new { cell.Code, cell.Name, count = c.Counts[cell.Code], percent = Math.Round(c.Percent(cell.Code), 1), cell.ExcludedFromTotal })
+        cells = Cells(t).Select(cell => new { cell.Code, cell.Name, count = c.Counts[cell.Code], percent = Math.Round(c.Percent(cell.Code), Math.Max(1, PercentDecimals(c.Target))), cell.ExcludedFromTotal })
     };
 
     public async Task<List<object>> CountsAsync(string orderId)
@@ -398,7 +416,7 @@ public sealed class CountingService
         var plan = new List<(LabOrderTest Test, double Value, string Kind)>();
         foreach (var kv in pct)
             if (live.FirstOrDefault(x => x.TestCode.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)) is { } ot)
-                plan.Add((ot, Math.Round(kv.Value * 100.0 / target, MidpointRounding.AwayFromZero), "PCT"));
+                plan.Add((ot, Percent(kv.Value, target), "PCT"));
         if (wbc != null)
             foreach (var kv in abs)
                 if (live.FirstOrDefault(x => x.TestCode.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)) is { } ot)

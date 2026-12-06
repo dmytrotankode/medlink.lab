@@ -46,7 +46,7 @@ public sealed partial class WorkReportsService
 
     public static readonly Dictionary<string, string> ViewStatusLabels = new()
     {
-        ["queue"] = "В черзі", ["run"] = "В аналізі", ["res"] = "Результат · очікує верифікації", ["ver"] = "Верифіковано", ["none"] = "Без обладнання", ["rej"] = "Відхилено"
+        ["queue"] = "В черзі", ["run"] = "В аналізі", ["res"] = "Очікує верифікації", ["ver"] = "Верифіковано", ["none"] = "Без обладнання", ["rej"] = "Відхилено"
     };
 
     internal static void NormalizePeriod(WorkFilter f)

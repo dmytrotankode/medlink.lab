@@ -21,8 +21,8 @@ public sealed class OrdersController : LisControllerBase
     /// <summary>Черга замовлень із фільтрами та пагінацією.</summary>
     [HttpGet("orders")]
     [OperationRight(nameof(ApplicationOperations.OrdersRead))]
-    public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] bool? cito, [FromQuery] string? departmentId, [FromQuery] string? patientId, [FromQuery] string? search, [FromQuery] PagingQuery paging)
-        => Ok(await _orders.ListAsync(status, from, to, cito, departmentId, patientId, search, paging));
+    public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] bool? cito, [FromQuery] string? departmentId, [FromQuery] string? patientId, [FromQuery] string? search, [FromQuery] PagingQuery paging, [FromQuery] string? profileId = null, [FromQuery] string? analyzerId = null)
+        => Ok(await _orders.ListAsync(status, from, to, cito, departmentId, patientId, search, paging, profileId, analyzerId));
 
     /// <summary>Пошук замовлення за штрихкодом пробірки.</summary>
     [HttpGet("orders/by-barcode/{barcode}")]

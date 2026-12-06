@@ -23,13 +23,14 @@
     <template v-slot:body="props">
       <!-- Режим «По направленнях»: заголовок групи — направлення, під ним його показники -->
       <q-tr v-if="props.row._group" :key="props.row.orderTestId" class="wl-group-row" data-guide-id="workstation-group" :data-testid="`wl-group-${props.row.group.orderNumber || 'none'}`">
-        <q-td :colspan="tableColumns.length + 1" class="cursor-pointer" @click="toggleGroup(props.row.group)">
-          <div class="row items-center no-wrap q-gutter-x-sm">
-            <q-icon :name="collapsed[props.row.group.key] ? 'chevron_right' : 'expand_more'" size="20px" color="grey-8" />
+        <q-td :colspan="tableColumns.length + 1" class="cursor-pointer wl-group-cell" @click="toggleGroup(props.row.group)">
+          <!-- sticky: заголовок завжди у видимій частині таблиці, кнопки групи не йдуть за правий край -->
+          <div class="row items-center no-wrap q-gutter-x-sm wl-group-inner" :style="viewWidth ? { width: viewWidth + 'px' } : null">
+            <q-icon :name="isOpen(props.row.group) ? 'expand_more' : 'chevron_right'" size="20px" color="grey-8" />
             <q-checkbox dense :value="groupSelectState(props.row.group)" toggle-indeterminate @click.native.stop @input="toggleGroupSelection(props.row.group)"><q-tooltip>{{ $tr('Вибрати всі показники направлення') }}</q-tooltip></q-checkbox>
             <a href="#" class="text-primary text-weight-bold mono" @click.prevent.stop="$emit('open-order', props.row.group.rows[0])">{{ props.row.group.orderNumber || $tr('Без направлення') }}</a>
             <cito-countdown v-if="props.row.group.isCito" :due-at="groupCito(props.row.group).citoDueAt" :overdue="groupCito(props.row.group).citoOverdue" />
-            <span class="text-weight-medium ellipsis" style="max-width: 260px">{{ props.row.group.patientName }}</span>
+            <span class="text-weight-medium ellipsis" style="max-width: 260px; min-width: 60px">{{ props.row.group.patientName }}</span>
             <span class="text-caption text-grey-7">{{ props.row.group.patientAgeGender }}</span>
             <q-chip dense outline color="primary" icon="science" class="q-ma-none" data-testid="groupProgress">{{ $tr('Результатів {0} з {1}', [props.row.group.resulted, props.row.group.rows.length]) }}</q-chip>
             <q-chip v-if="props.row.group.verified" dense outline color="green-8" icon="verified" class="q-ma-none">{{ $tr('Верифіковано {0}', [props.row.group.verified]) }}</q-chip>
@@ -62,7 +63,7 @@
         </q-td>
         <q-td key="journalNumber" :props="props">
           <span class="mono">{{ props.row.journalNumber || '—' }}</span>
-          <div v-if="props.row.sectionName" class="text-caption text-grey-6">{{ props.row.sectionName }}</div>
+          <div v-if="props.row.labSectionName" class="text-caption text-grey-6">{{ props.row.labSectionName }}</div>
         </q-td>
         <q-td key="patient" :props="props">
           <div class="ellipsis" style="max-width: 180px">{{ props.row.patientName }}</div>
@@ -162,7 +163,8 @@ export default {
       editingId: null,
       editValue: '',
       saving: false,
-      collapsed: {},
+      opened: {}, // явний вибір користувача: ключ групи → розгорнуто (true) / згорнуто (false)
+      viewWidth: 0,
       columns: [
         { name: 'barcode', label: _tr('Штрихкод'), field: 'barcode', align: 'left', sortable: true },
         { name: 'orderNumber', label: _tr('№ замовл.'), field: 'orderNumber', align: 'left', sortable: true },
@@ -194,15 +196,26 @@ export default {
       const out = [];
       this.groups.forEach(g => {
         out.push({ _group: true, orderTestId: `grp:${g.key}`, group: g });
-        if (!this.collapsed[g.key]) out.push(...g.rows);
+        if (this.isOpen(g)) out.push(...g.rows);
       });
       return out;
     },
     /** Порядок переходу Tab: як на екрані */
     dataRows () { return this.groupByOrder ? this.groups.reduce((a, g) => a.concat(g.rows), []) : this.rows; },
     /** У режимі «По направленнях» № направлення — у заголовку групи; сортування колонками вимкнено, щоб не розірвати групи */
-    tableColumns () { return this.groupByOrder ? this.columns.filter(c => c.name !== 'orderNumber').map(c => ({ ...c, sortable: false })) : this.columns; }
+    /** У режимі груп пацієнт і № направлення — у заголовку групи, тому колонки не дублюються */
+    tableColumns () { return this.groupByOrder ? this.columns.filter(c => c.name !== 'orderNumber' && c.name !== 'patient').map(c => ({ ...c, sortable: false })) : this.columns; },
+    /** Група вибраного рядка: розгорнута завжди, решта — згорнуті, доки користувач їх не відкрив */
+    selectedGroupKey () {
+      const r = this.rows.find(x => x.orderTestId === this.selectedId);
+      return r ? this.groupKey(r) : null;
+    }
   },
+  mounted () {
+    this.measure();
+    window.addEventListener('resize', this.measure);
+  },
+  beforeDestroy () { window.removeEventListener('resize', this.measure); },
   methods: {
     /** Строк CITO направлення в рядку групи — з першого рядка, що його має */
     groupCito (group) { return (group.rows || []).find(r => r.citoDueAt) || {}; },
@@ -226,7 +239,13 @@ export default {
       ];
     },
     groupKey (row) { return row.orderId || `none:${row.orderNumber || ''}`; },
-    toggleGroup (g) { if (this.collapsed[g.key]) this.$delete(this.collapsed, g.key); else this.$set(this.collapsed, g.key, true); },
+    isOpen (g) { return this.opened[g.key] !== undefined ? this.opened[g.key] : g.key === this.selectedGroupKey; },
+    toggleGroup (g) { this.$set(this.opened, g.key, !this.isOpen(g)); },
+    /** Ширина видимої частини таблиці — для заголовка групи */
+    measure () {
+      const el = this.$el && this.$el.querySelector ? this.$el.querySelector('.q-table__middle') : null;
+      this.viewWidth = el ? Math.max(el.clientWidth - 24, 0) : 0;
+    },
     groupSelectState (g) {
       const ids = new Set(this.selected.map(r => r.orderTestId));
       const n = g.rows.filter(r => ids.has(r.orderTestId)).length;
@@ -250,6 +269,7 @@ export default {
       return cls.join(' ');
     },
     testDef (row) { return this.tests.find(t => t.code === row.testCode) || null; },
+    isReport (row) { return row.resultType === 'REPORT' || (!!this.testDef(row) && this.testDef(row).resultType === 'REPORT'); },
     isDropdown (row) { return row.resultType === 'DROPDOWN' || (this.testDef(row) && this.testDef(row).resultType === 'DROPDOWN'); },
     dropdownOptions (row) { return row.dropdownOptions || (this.testDef(row) && this.testDef(row).dropdownOptions) || [_tr('Позитивний'), _tr('Негативний'), _tr('Сумнівний')]; },
     valueClass (row) { return (row.value === null || row.value === undefined || row.value === '') ? 'val-empty' : flagMeta(row.flag || 'NONE').css + ' text-weight-bold'; },
@@ -269,7 +289,9 @@ export default {
         this.$q.notify({ type: 'warning', message: reason, timeout: 5000 });
         return;
       }
-      if (this.groupByOrder && this.collapsed[this.groupKey(row)]) this.$delete(this.collapsed, this.groupKey(row));
+      if (this.groupByOrder) this.$set(this.opened, this.groupKey(row), true);
+      // протокол (цитологія, патогістологія) — у діалозі з багаторядковими полями, а не в однорядковій комірці
+      if (this.isReport(row)) { this.editingId = null; this.$emit('select', row); this.$emit('edit-report', row); return; }
       this.editingId = row.orderTestId;
       this.editValue = row.valueMasked || row.value === null || row.value === undefined ? '' : (isNaN(Number(row.value)) ? row.value : String(row.value).replace('.', ','));
       this.$emit('select', row);
@@ -335,8 +357,16 @@ export default {
     border-left 3px solid #c10015
   // заголовок групи «По направленнях»
   tr.wl-group-row td
+    padding-left 0
+    padding-right 0
     background-color #eef3f8
     border-top 2px solid #c9d6e3
     padding-top 4px
     padding-bottom 4px
+  .wl-group-inner
+    position sticky
+    left 0
+    padding-left 8px
+    padding-right 8px
+    box-sizing border-box
 </style>

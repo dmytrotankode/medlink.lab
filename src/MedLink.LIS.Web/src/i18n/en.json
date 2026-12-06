@@ -6069,5 +6069,22 @@
   "b.dd9f52bc6c": "Routed at sample reception",
   "b.11d659990d": "Sample {0} routed: {1}",
   "b.847c232a94": "Collection time",
-  "b.e86100881d": "Collection time cannot be later than now"
+  "b.e86100881d": "Collection time cannot be later than now",
+  "b.56a4532352": "A comment is required for a critical value",
+  "b.6b5ea1c3dc": "Awaiting verification: {0}",
+  "b.fe49ac2b7c": "Control series",
+  "b.e8348d68f6": "No control measurements for the period",
+  "b.7e87ae5cdd": "Analyzer lockouts",
+  "b.756b155ee0": "No lockouts for the period",
+  "b.8ae92a93c3": "Control measurements",
+  "b.20d2f7c546": "Rejections",
+  "b.f50a52e864": "Target ± SD",
+  "b.0048e0bd10": "Mean",
+  "b.d781a456da": "Rejections",
+  "b.85996cc183": "active",
+  "b.2168dc692d": "Duration, min",
+  "b.1583e00804": "Resolution cause",
+  "b.9d68c3f1ae": "Previous verified",
+  "b.c94b200c07": "Test trend",
+  "b.eb9cb6c513": "Any deviation"
 }

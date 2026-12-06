@@ -271,6 +271,14 @@ public sealed class OrderItemDto
     public List<string> AutoAdded { get; set; } = new();
 }
 
+public sealed class OrderListTestDto
+{
+    public string TestCode { get; set; } = "";
+    public string TestName { get; set; } = "";
+    public string? ServiceName { get; set; }
+    public string? AnalyzerName { get; set; }
+}
+
 public sealed class OrderListItemDto
 {
     public string Id { get; set; } = "";
@@ -281,8 +289,17 @@ public sealed class OrderListItemDto
     public DateTime OrderDatetime { get; set; }
     public string Status { get; set; } = "";
     public bool IsUrgentCito { get; set; }
+    public string? DepartmentId { get; set; }
     public string? DepartmentName { get; set; }
     public string? DoctorName { get; set; }
+    /// <summary>Показники замовлення зі службою (профілем) і аналізатором — для колонок реєстру.</summary>
+    public List<OrderListTestDto> Tests { get; set; } = new();
+    /// <summary>Послуги замовлення через кому (назва профілю або показника).</summary>
+    public string? ServicesText { get; set; }
+    /// <summary>Аналізатори, на які розподілено показники (порожньо до розподілу).</summary>
+    public string? AnalyzersText { get; set; }
+    /// <summary>Реєстраційні номери з журналів підрозділів.</summary>
+    public string? RegNumber { get; set; }
     public int TestsTotal { get; set; }
     public int TestsVerified { get; set; }
     public int SamplesCount { get; set; }
@@ -318,12 +335,20 @@ public sealed class WorklistRowDto
     public string Flag { get; set; } = "NONE";
     public double? DeltaPercent { get; set; }
     public bool DeltaAlert { get; set; }
+    /// <summary>Останнє верифіковане значення цього показника в пацієнта (раніше за поточне) і дата його верифікації.</summary>
+    public double? PreviousValue { get; set; }
+    public DateTime? PreviousAt { get; set; }
     public string Status { get; set; } = "";
     public string OrderStatus { get; set; } = "";
     public string? AnalyzerId { get; set; }
     public string? AnalyzerName { get; set; }
     public string? LabSectionId { get; set; }
     public string? LabSectionName { get; set; }
+    /// <summary>Послуга (профіль), у складі якої замовлено показник.</summary>
+    public string? ProfileId { get; set; }
+    public string? ProfileName { get; set; }
+    /// <summary>Протокол цитології/патогістології (рядок JSON) — для повторного відкриття діалогу.</summary>
+    public string? ReportText { get; set; }
     public string? JournalNumber { get; set; }
     public DateTime? ReleasedAt { get; set; }
     public bool IsCito { get; set; }
@@ -592,6 +617,7 @@ public sealed class ResultInputRequest
     public double? NumericValue { get; set; }
     public string? StringValue { get; set; }
     /// <summary>Текст висновку для патогістології/цитології (resultType REPORT).</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(MedLink.LIS.Api.Infrastructure.JsonTextOrObjectConverter))]
     public string? ReportText { get; set; }
     public string? Comment { get; set; }
     public string? Unit { get; set; }

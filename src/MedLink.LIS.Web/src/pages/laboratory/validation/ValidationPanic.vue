@@ -80,7 +80,7 @@
               <div class="text-caption">{{ active.patientAgeGender }}</div>
             </div>
             <div class="col-6 col-md-2 text-center">
-              <div class="text-caption text-grey-7">{{ $tr('Попередній') }}</div>
+              <div class="text-caption text-grey-7">{{ $tr('Попередній верифікований') }}</div>
               <div class="text-h6 text-grey-8">{{ active.previousValue !== null && active.previousValue !== undefined ? formatNumber(active.previousValue) : '—' }}</div>
               <div class="text-caption">{{ active.previousAt | datetime }}</div>
             </div>
@@ -92,7 +92,7 @@
             </div>
             <div class="col-12 col-md-4">
               <trend-mini :points="trend" :low="active.normLow" :high="active.normHigh" />
-              <div class="text-caption text-grey-6 text-center">{{ $tr('динаміка показника (/patients/{id}/trend)') }}</div>
+              <div class="text-caption text-grey-6 text-center">{{ $tr('динаміка показника') }}</div>
             </div>
           </div>
         </div>
@@ -192,7 +192,7 @@ export default {
         { name: 'value', label: _tr('Результат'), align: 'right' },
         { name: 'reference', label: _tr('Норма'), align: 'left' },
         { name: 'flag', label: _tr('Прапорець'), align: 'center' },
-        { name: 'previous', label: _tr('Попередній'), align: 'right' },
+        { name: 'previous', label: _tr('Попередній верифікований'), align: 'right' },
         { name: 'delta', label: 'Δ%', align: 'right' },
         { name: 'status', label: _tr('Статус'), align: 'left' },
         { name: 'actions', label: _tr('Дії'), align: 'right' }

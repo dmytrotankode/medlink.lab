@@ -27,6 +27,12 @@
         <div class="col-6 col-md-2">
           <q-select data-guide-id="orders-f-dept" v-model="filters.departmentId" dense outlined clearable :label="$tr('Відділення')" :options="departmentOptions" emit-value map-options @input="applyFilters" />
         </div>
+        <div class="col-6 col-md-2">
+          <q-select data-guide-id="orders-f-service" v-model="filters.profileId" dense outlined clearable use-input input-debounce="0" :label="$tr('Послуга')" :options="serviceOptionsShown" emit-value map-options data-testid="ordersServiceFilter" @filter="filterServices" @input="applyFilters" />
+        </div>
+        <div class="col-6 col-md-2">
+          <q-select data-guide-id="orders-f-analyzer" v-model="filters.analyzerId" dense outlined clearable :label="$tr('Аналізатор')" :options="analyzerOptions" emit-value map-options data-testid="ordersAnalyzerFilter" @input="applyFilters" />
+        </div>
         <div class="col-12 col-md-1 row items-center justify-end">
           <q-toggle data-guide-id="orders-f-cito" v-model="filters.cito" label="CITO" color="deep-orange-6" keep-color @input="applyFilters" />
         </div>
@@ -60,10 +66,12 @@
               <div>{{ patientName(props.row) }}</div>
               <div class="text-caption text-grey-7">{{ patientMeta(props.row) }}</div>
             </q-td>
+            <q-td key="regNumber" :props="props"><span class="mono">{{ props.row.regNumber || '—' }}</span></q-td>
             <q-td key="tests" :props="props">
               <span class="text-caption">{{ testsSummary(props.row) }}</span>
             </q-td>
-            <q-td key="department" :props="props">{{ departmentName(props.row.departmentId) }}</q-td>
+            <q-td key="analyzer" :props="props"><span class="text-caption">{{ props.row.analyzersText || '—' }}</span></q-td>
+            <q-td key="department" :props="props">{{ departmentName(props.row) }}</q-td>
             <q-td key="totalPrice" :props="props" class="text-right">{{ props.row.totalPrice | money }}</q-td>
             <q-td key="status" :props="props"><status-chip :value="props.row.status" type="order" icon /></q-td>
             <q-td key="actions" :props="props" @click.stop>
@@ -115,15 +123,20 @@ export default {
         from: daysAgoIso(7),
         to: todayIso(),
         departmentId: null,
+        profileId: null,
+        analyzerId: null,
         cito: false
       },
+      serviceFilterText: '',
       pagination: { page: 1, rowsPerPage: 20, rowsNumber: 0, sortBy: 'orderDatetime', descending: true },
       statusOptions: toOptions(ORDER_STATUS),
       columns: [
         { name: 'orderNumber', label: _tr('№ замовлення'), field: 'orderNumber', align: 'left', sortable: true },
         { name: 'orderDatetime', label: _tr('Дата'), field: 'orderDatetime', align: 'left', sortable: true },
         { name: 'patient', label: _tr('Пацієнт'), align: 'left' },
+        { name: 'regNumber', label: _tr('Реєстр. №'), align: 'left' },
         { name: 'tests', label: _tr('Дослідження'), align: 'left' },
+        { name: 'analyzer', label: _tr('Аналізатор'), align: 'left' },
         { name: 'department', label: _tr('Відділення'), align: 'left' },
         { name: 'totalPrice', label: _tr('Сума'), field: 'totalPrice', align: 'right', sortable: true },
         { name: 'status', label: _tr('Статус'), field: 'status', align: 'center', sortable: true },
@@ -133,13 +146,20 @@ export default {
   },
   computed: {
     departmentOptions () { return this.$store.getters['dictionaries/options']('departments'); },
-    departments () { return this.$store.getters['dictionaries/items']('departments'); }
+    departments () { return this.$store.getters['dictionaries/items']('departments'); },
+    serviceOptions () { return this.$store.getters['dictionaries/options']('profiles'); },
+    serviceOptionsShown () {
+      const t = (this.serviceFilterText || '').toLowerCase();
+      return t ? this.serviceOptions.filter(o => String(o.label || '').toLowerCase().includes(t)) : this.serviceOptions;
+    },
+    analyzerOptions () { return (this.$store.state.laboratory.analyzers || []).map(a => ({ value: a.id, label: a.name })); }
   },
   created () {
     if (this.$route.query.cito === 'true') this.filters.cito = true;
     if (this.$route.query.status) this.filters.status = this.$route.query.status;
     if (this.$route.query.create) this.createOpen = true;
-    this.$store.dispatch('dictionaries/loadMany', ['departments']);
+    this.$store.dispatch('dictionaries/loadMany', ['departments', 'profiles']);
+    if (!this.$store.state.laboratory.analyzers.length) this.$store.dispatch('laboratory/refreshStatus');
     this.load();
   },
   methods: {
@@ -150,16 +170,18 @@ export default {
       const age = ageFromBirthDate(p.birthDate);
       return [age !== null ? _tr('{0} р.', [age]) : null, genderLabel(p.gender) !== '—' ? genderLabel(p.gender) : null, p.phone].filter(Boolean).join(' · ');
     },
+    /** Послуги направлення (назви, не коди); якщо список порожній — кількість показників */
     testsSummary (row) {
-      const tests = row.tests || [];
-      if (!tests.length) return row.testsCount ? _tr('{0} показн.', [row.testsCount]) : '—';
-      const codes = tests.map(t => t.testCode).filter(Boolean);
-      return codes.length > 6 ? `${codes.slice(0, 6).join(', ')} +${codes.length - 6}` : codes.join(', ');
+      const names = (row.servicesText || '').split(', ').filter(Boolean);
+      if (!names.length) return row.testsTotal ? _tr('{0} показн.', [row.testsTotal]) : '—';
+      return names.length > 4 ? `${names.slice(0, 4).join(', ')} +${names.length - 4}` : names.join(', ');
     },
-    departmentName (id) {
-      const d = this.departments.find(x => String(x.id) === String(id));
-      return d ? d.name : (id || '—');
+    departmentName (row) {
+      if (row.departmentName) return row.departmentName;
+      const d = this.departments.find(x => String(x.id) === String(row.departmentId));
+      return d ? d.name : '—';
     },
+    filterServices (val, update) { update(() => { this.serviceFilterText = val || ''; }); },
     applyFilters () {
       this.pagination.page = 1;
       this.load();
@@ -176,6 +198,8 @@ export default {
         to: this.filters.to,
         cito: this.filters.cito ? true : null,
         departmentId: this.filters.departmentId,
+        profileId: this.filters.profileId,
+        analyzerId: this.filters.analyzerId,
         search: this.filters.search,
         page: p.page,
         pageSize: p.rowsPerPage,

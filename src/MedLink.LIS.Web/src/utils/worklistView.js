@@ -32,12 +32,12 @@ export function nextEmptyRow (rows, currentId, blockReason) {
 }
 
 const MODES = ['tests', 'orders'];
-const FILTER_KEYS = ['search', 'status', 'analyzerId', 'flag', 'cito', 'sectionId'];
+const FILTER_KEYS = ['search', 'status', 'analyzerId', 'flag', 'cito', 'sectionId', 'profileId'];
 
 /** FR-WRK-009: що запам'ятовується для користувача (без orderId/testCode — це разові переходи) */
 export function serializeView (mode, filters) {
   const f = {};
-  FILTER_KEYS.forEach(k => { const v = (filters || {})[k]; if (v !== null && v !== undefined && v !== '' && v !== false) f[k] = v; });
+  FILTER_KEYS.forEach(k => { const v = (filters || {})[k]; if (v !== null && v !== undefined && v !== '' && v !== false && !(Array.isArray(v) && !v.length)) f[k] = v; });
   return { mode: MODES.includes(mode) ? mode : 'tests', filters: f };
 }
 
@@ -45,5 +45,19 @@ export function parseView (value) {
   const v = value && typeof value === 'object' ? value : {};
   const filters = {};
   FILTER_KEYS.forEach(k => { if (v.filters && v.filters[k] !== undefined && v.filters[k] !== null) filters[k] = v.filters[k]; });
+  // статус — кілька значень одночасно; раніше зберігався рядком
+  if (typeof filters.status === 'string') filters.status = filters.status.split(',').filter(Boolean);
   return { mode: MODES.includes(v.mode) ? v.mode : 'tests', filters };
+}
+
+/** Поля, що ідентифікують рядок і не повинні зникати, якщо відповідь збереження їх не містить (напр. «№ журналу») */
+const STICKY_KEYS = ['journalNumber', 'barcode', 'orderNumber', 'orderId', 'patientName', 'patientAgeGender', 'labSectionId', 'labSectionName', 'profileId', 'profileName', 'analyzerId', 'analyzerName'];
+
+/** Зливає відповідь збереження в рядок черги, не затираючи ідентифікаційні поля порожніми значеннями */
+export function mergeSavedRow (row, result) {
+  const merged = { ...row, ...result };
+  STICKY_KEYS.forEach(k => {
+    if ((result[k] === null || result[k] === undefined || result[k] === '') && row[k] !== null && row[k] !== undefined && row[k] !== '') merged[k] = row[k];
+  });
+  return merged;
 }

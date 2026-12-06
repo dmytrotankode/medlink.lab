@@ -32,7 +32,7 @@
           v-model="comment"
           outlined dense autogrow
           :label="critical ? $tr('Коментар лікаря (обов’язково для критичних значень) *') : $tr('Коментар лікаря')"
-          :rules="critical ? [v => !!(v && v.trim()) || $tr('Для CRIT_* коментар обов’язковий')] : []"
+          :rules="critical ? [v => !!(v && v.trim()) || $tr('Для критичного значення коментар обов’язковий')] : []"
           data-testid="verifyComment"
           autofocus
         />

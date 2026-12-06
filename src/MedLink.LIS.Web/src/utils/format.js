@@ -108,10 +108,24 @@ export function genderLabel (g) {
   return '—';
 }
 
+/**
+ * Якісна норма без технічного запису: «не виявлено;negative» → «не виявлено».
+ * Частини, розділені «;», складаються без повторів; латинський дубль не показується, якщо є українська назва.
+ */
+export function cleanReferenceText (text) {
+  if (text === null || text === undefined) return '';
+  const raw = String(text).trim();
+  if (!raw.includes(';')) return raw;
+  const parts = raw.split(';').map(x => x.trim()).filter(Boolean);
+  const hasCyr = parts.some(x => /[А-Яа-яІіЇїЄєҐґ]/.test(x));
+  const kept = hasCyr ? parts.filter(x => /[А-Яа-яІіЇїЄєҐґ0-9<>]/.test(x)) : parts;
+  return Array.from(new Set(kept)).join(' / ');
+}
+
 export function referenceDisplay (row) {
   if (!row) return '';
-  if (row.referenceDisplay) return row.referenceDisplay;
-  if (row.normText) return row.normText;
+  if (row.referenceDisplay) return cleanReferenceText(row.referenceDisplay);
+  if (row.normText) return cleanReferenceText(row.normText);
   const lo = row.normLow; const hi = row.normHigh;
   if (lo === null && hi === null) return '';
   if (lo === undefined && hi === undefined) return '';
