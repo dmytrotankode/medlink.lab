@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MedLink LIS — схема модуля «Лабораторія» для PostgreSQL (evomis). Згенеровано з EF-моделі ЛІС.
--- Дата генерації: 2026-12-03. Не редагувати вручну — перегенерувати: --export-pg-ddl.
+-- Дата генерації: 2026-12-05. Не редагувати вручну — перегенерувати: --export-pg-ddl.
 -- [MedLink]  — таблиця evomis, не створюється (наведено колонки, які використовує ЛІС).
 -- [MedLink+] — колонки, які ЛІС додає до таблиці evomis.
 -- [ЛІС]      — таблиця модуля, створюється цим скриптом.
@@ -3120,7 +3120,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_notify_template_tenant_id_code_kind ON 
 -- [ЛІС] lab_numerator (LabNumerator)
 CREATE TABLE IF NOT EXISTS lab_numerator (
     tenant_id uuid NOT NULL,
-    code uuid NOT NULL,
+    code varchar(64) NOT NULL,
     mask varchar(64) NOT NULL,
     modified_on timestamp without time zone,
     name varchar(128) NOT NULL,
@@ -6173,6 +6173,49 @@ CREATE TABLE IF NOT EXISTS lab_stain_method (
     CONSTRAINT pk_lab_stain_method PRIMARY KEY (id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_lab_stain_method_tenant_id_code ON lab_stain_method (tenant_id, code);
+
+-- [ЛІС] lab_stand_run (LabStandRun)
+CREATE TABLE IF NOT EXISTS lab_stand_run (
+    id uuid NOT NULL,
+    business_day timestamp without time zone NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    days_filled integer NOT NULL,
+    dry_run boolean NOT NULL,
+    error varchar(2048),
+    finished_at timestamp without time zone,
+    kind varchar(24) NOT NULL,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    orders_added integer NOT NULL,
+    profile varchar(24) NOT NULL,
+    record_state integer NOT NULL DEFAULT 2,
+    red_invariants varchar(1024),
+    repaired integer NOT NULL,
+    report_json text NOT NULL,
+    run_id uuid NOT NULL,
+    started_at timestamp without time zone NOT NULL,
+    status varchar(16) NOT NULL,
+    tenant_id uuid NOT NULL,
+    trigger varchar(16) NOT NULL,
+    CONSTRAINT pk_lab_stand_run PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_lab_stand_run_tenant_id_run_id ON lab_stand_run (tenant_id, run_id);
+CREATE INDEX IF NOT EXISTS ix_lab_stand_run_tenant_id_started_at ON lab_stand_run (tenant_id, started_at);
+
+-- [ЛІС] lab_stand_state (LabStandState)
+CREATE TABLE IF NOT EXISTS lab_stand_state (
+    code varchar(64) NOT NULL,
+    created_by uuid NOT NULL,
+    created_on timestamp without time zone NOT NULL,
+    freeze_until timestamp without time zone,
+    modified_by uuid NOT NULL,
+    modified_on timestamp without time zone,
+    reason varchar(512),
+    record_state integer NOT NULL DEFAULT 2,
+    set_by varchar(256),
+    CONSTRAINT pk_lab_stand_state PRIMARY KEY (code)
+);
 
 -- [ЛІС] lab_stat_daily (LabStatDaily)
 CREATE TABLE IF NOT EXISTS lab_stat_daily (
