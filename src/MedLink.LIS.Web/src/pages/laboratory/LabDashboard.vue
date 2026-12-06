@@ -269,7 +269,7 @@ export default {
       const s = this.summary || {};
       const tiles = [
         { key: 'pending', label: _tr('Очікують'), value: s.pending || 0, hint: _tr('тестів у роботі'), cls: 'kpi-tile--accent', to: { name: 'lab-workstation' } },
-        { key: 'review', label: _tr('Очікує лікаря'), value: s.needsReview || 0, hint: _tr('на верифікацію'), cls: 'kpi-tile--warning', to: { name: 'lab-validation' } },
+        { key: 'review', label: _tr('Очікує лікаря'), value: s.needsReview || 0, hint: _tr('на верифікацію'), cls: 'kpi-tile--warning', to: { name: 'lab-verification' } },
         { key: 'panic', label: _tr('Паніка'), value: s.panic || 0, hint: _tr('критичних без дзвінка'), cls: 'kpi-tile--negative', to: { name: 'lab-validation', query: { tab: 'panic' } } },
         { key: 'cito', label: 'CITO', value: s.cito || 0, hint: _tr('термінових замовлень'), cls: 'kpi-tile--negative', to: { name: 'lab-orders', query: { cito: 'true' } } },
         { key: 'auto', label: _tr('Автоверифіковано'), value: s.autoVerifiedToday || 0, hint: _tr('сьогодні'), cls: 'kpi-tile--positive', to: { name: 'lab-workstation', query: { status: 'AUTO_VERIFIED' } } },

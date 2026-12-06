@@ -65,6 +65,7 @@ export default [
       lab('clients', 'lab-clients', 'Клієнти (клініки)', () => import('pages/laboratory/ClientsPage.vue')),
       lab('send-out', 'lab-send-out', 'Зовнішні лабораторії', () => import('pages/laboratory/SendOutPage.vue')),
       lab('workstation', 'lab-workstation', 'Робочий стіл лаборанта', () => import('pages/laboratory/workstation/LabWorkstation.vue')),
+      lab('verification', 'lab-verification', 'Верифікація', () => import('pages/laboratory/verification/VerificationPage.vue')),
       lab('validation', 'lab-validation', 'Валідація та паніка', () => import('pages/laboratory/validation/ValidationPanic.vue')),
       lab('quality-control', 'lab-qc', 'Контроль якості (ВКЯ)', () => import('pages/laboratory/qc/QualityControl.vue')),
       lab('qc-iso', 'lab-qc-iso', 'ВКЯ: Sigma, невизначеність, ризики', () => import('pages/laboratory/qc/QcIsoPage.vue')),

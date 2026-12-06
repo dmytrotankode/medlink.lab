@@ -2255,3 +2255,23 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
   - газоаналізатор `OKL-ABL800-ICU` (ВАІТ) без зв'язку ~95 хв (`isOnline=false`, `offlineSince`, `lastError`) і з чергою: `GET /work/summary` — `longOffline=true`, `queue>0`; якщо черга порожня, на прилад призначаються відкриті показники газів крові. Прилад без параметрів з'єднання, тож лічильник шлюзу (розд. 33) не змінюється;
   - перевірка відновлення: якщо немає копії зі `verifyStatus=OK` за 7 діб, у фоні (окрема область, від імені адміністратора) `DbMaintenanceService` створює копію організації (`MANUAL`, примітка «Щотижнева перевірка відновлення») і перевіряє її відновленням (`POST /system/db/backups/{id}/verify`); попередні копії цієї перевірки видаляються.
 
+
+## 35. Черга направлень робочого столу й верифікації (потік N3, 06.12.2026; міграцій немає)
+
+Рішення 4 наради 04.12 (`docs/analysis/MEETING_2026-12-04/DESIGN_DECISIONS.md`, пакет WS1). Ендпоїнти групують рядки робочого листа (`GET /worklist`) за направленням; фільтри, права на підрозділи й маскування конфіденційних значень — ті самі, що в робочому листі. Право — `ResultsRead`.
+
+| Метод | Шлях | Відповідь |
+|---|---|---|
+| GET | `/worklist/orders?search=&status=&analyzerId=&profileId=&labSectionId=&flag=&cito=&scope=bench\|verify&state=` | `{ items: BenchQueueRow[], total, truncated }` |
+| GET | `/worklist/orders/{orderId}` | `{ header: BenchOrderHeader, tests: WorklistRow[] }`; 404 — направлення немає або немає показників, доступних користувачу |
+| GET | `/worklist/by-barcode/{barcode}` | `{ orderId, orderNumber, barcode, received }`; 404 — пробірку не знайдено |
+
+- `scope=bench` (типово): `state=todo` (типово) — направлення, де є не закриті показники; `state=all` — усі.
+- `scope=verify`: `state=todo` (типово) — є показники з результатом, що чекають лікаря (`RESULTED`, `NEEDS_REVIEW`); `state=critical` — є не верифіковані критичні значення; `state=done` — усі показники закриті.
+- Фільтри `status`, `flag`, `analyzerId`, `profileId`, `labSectionId`, `search` вибирають направлення; лічильники рядка рахуються по всіх показниках направлення (до 300 направлень у відповіді; більше — звузьте фільтр).
+- Сортування на сервері: є критичні → CITO (за строком CITO) → є відхилення («Увага») → час прийому проби.
+- `BenchQueueRow`: `orderId, orderNumber, regNumbers[]` (№ журналу), `patientName, patientAgeGender, department, bed, servicesShort, receivedAt, orderDatetime, isCito, citoDueAt, citoOverdue, total, withResult, attention` (L/H/патологія), `critical` (не верифіковані критичні), `corrected` (виправлені значення приладу), `manual`, `awaitingDoctor, verified, reviewState` — `TODO` (є показники без результату) | `READY` | `AT_DOCTOR` (усі з результатом, є такі, що чекають лікаря) | `VERIFIED`.
+- `BenchOrderHeader`: `orderId, orderNumber, regNumbers[], patientId, patientName, patientAgeGender, department, bed, doctorName, clinicalNote, isCito, citoDueAt, receivedAt, tubes[{ barcode, warnings[], coldChainViolated }], total, withResult`.
+- `tests` — рядки робочого листа (`WorklistRowDto`) у порядку бланка: послуга → порядок показника. Для виправленого значення `resultSource = "CORRECTED"`, `instrumentValue` — що передав прилад (W0A).
+- Ручне введення й виправлення — наявний `PUT /results/{orderTestId}` (виправлення наявного значення — з причиною, 422 `REASON_REQUIRED`); верифікація направлення — `POST /results/verify-batch` з `confirmedAbnormalIds` (переглянуті лікарем відхилення), критичні й виправлені — поштучно `POST /results/{id}/verify`. Окремий `POST /orders/{id}/verify`, `handoff`, `return-to-bench` — у пакетах AV1/WS1-2 (потребують міграції `lab_order.handed_off_*`).
+- Особисті налаштування — наявні `GET/PUT /me/preferences/bench.layout` і `/me/preferences/verify.layout`: `{ mode: "md"|"acc"|"tests", splitter: 260..480, columns: ["norm","source","prev","time"], order: "attention"|"form", queueNumber: "journal"|"order", startFilter, enterMoves: "nextEmpty"|"nextRow", sound }`. Налаштування сканера — у `localStorage` робочої станції (`bench.scanner`).

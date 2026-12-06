@@ -116,6 +116,7 @@ export default {
             { name: 'partner-access', label: _tr('Доступ до порталів'), icon: 'fas fa-key', to: { name: 'lab-partner-access' } },
             { name: 'send-out', label: _tr('Зовнішні лабораторії'), icon: 'fas fa-share-square', to: { name: 'lab-send-out' } },
             { name: 'workstation', label: _tr('Робочий стіл лаборанта'), icon: 'fas fa-microscope', to: { name: 'lab-workstation' }, badgeKey: 'pending' },
+            { name: 'verification', label: _tr('Верифікація'), icon: 'fas fa-check-double', to: { name: 'lab-verification' } },
             { name: 'validation', label: _tr('Валідація та паніка'), icon: 'fas fa-user-check', to: { name: 'lab-validation' }, badgeKey: 'panic' },
             { name: 'qc', label: _tr('Контроль якості'), icon: 'fas fa-chart-line', to: { name: 'lab-qc' }, badgeKey: 'lockout' },
             { name: 'qc-iso', label: _tr('ВКЯ: Sigma та ризики'), icon: 'fas fa-ruler-combined', to: { name: 'lab-qc-iso' } },

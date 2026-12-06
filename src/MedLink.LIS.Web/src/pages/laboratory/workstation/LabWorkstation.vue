@@ -1,5 +1,5 @@
 <template>
-  <div class="workstation-page" data-testid="workstationPage" tabindex="0" @keydown.enter.exact="onEnter" @keydown.esc="onEsc">
+  <div class="workstation-page" :class="{ 'workstation-page--bench': view === 'md' }" data-testid="workstationPage" tabindex="0" @keydown.enter.exact="onEnter" @keydown.esc="onEsc">
     <page-header :title="$tr('Робочий стіл лаборанта')" icon="fas fa-microscope" :subtitle="$tr('Журнал досліджень: прийом результатів з аналізаторів, ручне введення, delta-check, автоверифікація')" :breadcrumbs="[{ label: $tr('Робочий стіл') }]">
       <q-btn data-guide-id="workstation-refresh" flat dense color="primary" icon="refresh" :label="$tr('Оновити')" :loading="loading" @click="load" />
       <q-btn outline dense color="primary" icon="add" :label="$tr('Нове замовлення')" data-testid="wsCreateOrder" @click="createOpen = true" />
@@ -16,7 +16,7 @@
     <div class="medlink-card q-pa-sm q-mb-sm">
       <div class="row q-col-gutter-sm items-center">
         <div class="col-12 col-md-3">
-          <q-input v-model="filters.search" dense outlined clearable :placeholder="$tr('Штрихкод, пацієнт, тест, № замовлення')" data-testid="wsSearch" @keyup.enter="load" @clear="load">
+          <q-input ref="search" v-model="filters.search" dense outlined clearable :placeholder="$tr('Штрихкод, пацієнт, тест, № замовлення')" data-testid="wsSearch" @keyup.enter="load" @clear="load">
             <template v-slot:prepend><q-icon name="search" /></template>
           </q-input>
         </div>
@@ -38,7 +38,7 @@
             data-testid="wsView"
             dense no-caps unelevated
             toggle-color="primary" color="grey-2" text-color="grey-9"
-            :options="[{ value: 'tests', label: $tr('Показники'), icon: 'view_list' }, { value: 'orders', label: $tr('По направленнях'), icon: 'folder_open' }]"
+            :options="[{ value: 'tests', label: $tr('Показники'), icon: 'view_list' }, { value: 'md', label: $tr('За направленнями'), icon: 'folder_open' }]"
             @input="saveView"
           />
         </div>
@@ -48,8 +48,27 @@
       </div>
     </div>
 
+    <!-- «За направленнями» (рішення 4): черга направлень зліва, показники вибраного справа; акордеон < 1200 px -->
+    <div v-if="view === 'md'" class="ws-bench">
+      <bench-workspace
+        ref="bench"
+        role="tech"
+        :query="benchQuery"
+        :prefs="benchPrefs"
+        :filtered="benchFiltered"
+        :focus-order-id="filters.orderId"
+        @update-prefs="updateBenchPrefs"
+        @open-order="openOrder"
+        @rerun="rerun"
+        @delete="askDelete"
+        @edit-report="openEditor"
+        @search="focusSearch"
+        @reset-filters="resetFilters"
+      />
+    </div>
+
     <!-- Зона B: черга -->
-    <div class="medlink-card q-mb-sm">
+    <div v-if="view !== 'md'" class="medlink-card q-mb-sm">
       <worklist-table
         ref="table"
         :rows="rows"
@@ -68,7 +87,6 @@
         @edit-report="openEditor"
       />
       <div data-guide-id="workstation-hintbar" class="row items-center q-px-sm q-py-xs text-caption text-grey-7 bg-grey-1">
-        <span>Подвійний клік або Enter — введення; Enter — зберегти; Tab — наступний; Esc — скасувати. Віртуальний скрол: {{ rows.length }} рядків{{ total > rows.length ? (' ' + $tr('з {0}', [total])) : '' }}.</span>
         <q-space />
         <span v-if="selected.length" class="inline-block">
           <q-btn flat dense size="sm" color="green-8" icon="done_all" :label="$tr('Верифікувати обрані ({0})', [selected.length])" data-testid="wsVerifySelected" :disable="!!verifyReason" @click="verifySelected" />
@@ -82,6 +100,7 @@
 
     <!-- Зона C: деталі -->
     <worklist-detail
+      v-if="view !== 'md'"
       :row="selectedRow"
       :order="selectedOrder"
       @edit="openEditor"
@@ -136,17 +155,16 @@ import { askReason } from '../../../utils/orderActions';
 import { formatNumber, formatDateTime } from '../../../utils/format';
 import { enterBlockReason, verifyBlockReason, allows, resultRulesContext, AUTOVERIFY_OPERATION, RIGHT_HINT } from '../../../utils/resultRules';
 import { serializeView, parseView, mergeSavedRow } from '../../../utils/worklistView';
+import BenchWorkspace from '../../../components/bench/BenchWorkspace.vue';
+import { loadPrefs, normalizePrefs, debouncedSaver } from '../../../utils/benchPrefs';
 
-// Режим черги («Показники» | «По направленнях») запам'ятовується в браузері співробітника
-const VIEW_KEY = 'lis.workstation.view';
-function loadView () {
-  try { return localStorage.getItem(VIEW_KEY) === 'orders' ? 'orders' : 'tests'; } catch (e) { return 'tests'; }
-}
+// Режим («За направленнями» за замовчуванням | «Показники») — особисте налаштування bench.layout (рішення 4.2)
+const viewOf = mode => (mode === 'tests' ? 'tests' : 'md');
 
 export default {
   name: 'LabWorkstation',
   mixins: [apiMixin, reasonsMixin],
-  components: { FlagOverrideDialog, InterpretationDialog, BulkEntryDialog, WorklistTable, WorklistDetail, BatchDialog, ResultEditorDialog, VerifyResultDialog, CreateOrderDialog },
+  components: { BenchWorkspace, FlagOverrideDialog, InterpretationDialog, BulkEntryDialog, WorklistTable, WorklistDetail, BatchDialog, ResultEditorDialog, VerifyResultDialog, CreateOrderDialog },
   data () {
     return {
       rows: [],
@@ -165,7 +183,9 @@ export default {
       persistTimer: null,
       filters: { search: '', status: null, analyzerId: null, flag: null, cito: false, sectionId: null, profileId: null, orderId: null, testCode: null },
       orderFilterLabel: '',
-      view: loadView(),
+      view: 'md',
+      benchPrefs: normalizePrefs(null, 'bench'),
+      benchSaver: null,
       sections: [],
       statusOptions: toOptions(TEST_STATUS),
       flagOptions: [{ value: 'ANY_DEVIATION', label: _tr('Будь-яке відхилення') }].concat(toOptions(FLAG)),
@@ -188,6 +208,11 @@ export default {
     canAutoverify () { return allows(this.rules.rights, AUTOVERIFY_OPERATION); },
     canBulk () { return allows(this.rules.rights, 'ResultsBulkEnter'); },
     rightHint () { return RIGHT_HINT; },
+    benchQuery () {
+      const f = this.filters;
+      return { search: f.search || null, status: f.status && f.status.length ? f.status.join(',') : null, analyzerId: f.analyzerId, flag: f.flag, cito: f.cito ? true : null, labSectionId: f.sectionId, profileId: f.profileId };
+    },
+    benchFiltered () { const f = this.filters; return !!(f.search || (f.status && f.status.length) || f.analyzerId || f.flag || f.cito || f.sectionId || f.profileId); },
     verifyReason () { return verifyBlockReason(this.rules.rights, this.rules.roles, this.rules.clinic); },
     analyzerOptions () { return this.analyzers.map(a => ({ value: a.id, label: a.name })); },
     sectionOptions () { return this.sections.map(s => ({ value: s.id, label: s.name })); },
@@ -212,11 +237,18 @@ export default {
     // ?orderId= — перехід з картки направлення («Відкрити на робочому столі») і з розрізів «Роботи за направленнями»
     if (q.orderId) { this.filters.orderId = q.orderId; this.orderFilterLabel = q.orderNumber || ''; }
     if (q.testCode) this.filters.testCode = q.testCode;
-    if (q.view === 'orders' || q.view === 'tests') this.view = q.view;
+    if (q.view === 'orders' || q.view === 'md' || q.view === 'tests') this.view = viewOf(q.view);
+    this.benchSaver = debouncedSaver(this.$api, 'bench');
     this.$store.dispatch('dictionaries/load', 'tests');
     this.$store.dispatch('dictionaries/load', 'profiles');
     this.$api.sections().then(r => { this.sections = this.asList(r); }).catch(() => {});
-    this.restoreView().then(() => { this.viewReady = true; this.load(); });
+    const explicitView = !!q.view;
+    Promise.all([this.restoreView(), loadPrefs(this.$api, 'bench')]).then(([, prefs]) => {
+      this.benchPrefs = prefs;
+      if (!explicitView) this.view = viewOf(prefs.mode);
+      this.viewReady = true;
+      this.load();
+    });
   },
   watch: {
     // FR-WRK-009: режим і фільтри запам'ятовуються для користувача (me/preferences)
@@ -225,6 +257,11 @@ export default {
   },
   methods: {
     async load () {
+      if (this.view === 'md') {
+        if (this.$refs.bench) this.$refs.bench.refresh();
+        this.$store.dispatch('laboratory/refreshStatus');
+        return;
+      }
       const res = await this.callApi(() => this.$api.getWorklist({
         status: this.filters.status && this.filters.status.length ? this.filters.status.join(',') : null,
         profileId: this.filters.profileId,
@@ -256,10 +293,11 @@ export default {
       }
     },
     onEnter (e) {
+      if (this.view === 'md') return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target.tagName || '').toUpperCase())) return;
       if (this.$refs.table) this.$refs.table.editSelected();
     },
-    onEsc () { if (this.$refs.table) this.$refs.table.cancelEdit(); },
+    onEsc () { if (this.view !== 'md' && this.$refs.table) this.$refs.table.cancelEdit(); },
     onSaved (payload) {
       const result = payload && payload.result ? payload.result : payload;
       if (result && result.orderTestId) {
@@ -350,7 +388,6 @@ export default {
         const pref = await this.$api.myPreference('work.view');
         if (!pref || !pref.value) return;
         const v = parseView(pref.value);
-        this.view = v.mode;
         Object.assign(this.filters, v.filters);
       } catch (e) { /* налаштування недоступні — працюємо зі значеннями за замовчуванням */ }
     },
@@ -360,7 +397,18 @@ export default {
       this.persistTimer = setTimeout(() => { this.$api.setMyPreference('work.view', serializeView(this.view, this.filters)).catch(() => {}); }, 600);
     },
     filterServices (val, update) { update(() => { this.serviceFilterText = val || ''; }); },
-    saveView (v) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* сховище недоступне — режим не запам'ятовується */ } },
+    saveView (v) {
+      this.updateBenchPrefs({ mode: v === 'tests' ? 'tests' : (this.benchPrefs.mode === 'acc' ? 'acc' : 'md') });
+      if (v === 'tests') this.$nextTick(() => this.load());
+    },
+    updateBenchPrefs (patch) {
+      this.benchPrefs = normalizePrefs({ ...this.benchPrefs, ...patch }, 'bench');
+      if (this.benchSaver) this.benchSaver(this.benchPrefs);
+    },
+    focusSearch () { if (this.$refs.search) this.$refs.search.focus(); },
+    resetFilters () {
+      Object.assign(this.filters, { search: '', status: null, analyzerId: null, flag: null, cito: false, sectionId: null, profileId: null });
+    },
     clearOrderFilter () {
       this.filters.orderId = null; this.filters.testCode = null; this.orderFilterLabel = '';
       const q = { ...this.$route.query }; delete q.orderId; delete q.orderNumber; delete q.testCode;
@@ -395,4 +443,5 @@ export default {
 
 <style scoped>
 .workstation-page:focus { outline: none; }
+.ws-bench { height: calc(100vh - 230px); min-height: 520px; }
 </style>
