@@ -80,6 +80,10 @@
             <div v-if="form.clinicProfile" class="col-12 text-caption text-grey-7">{{ $tr('Останній застосований профіль:') }} <b>{{ clinicProfileCaption(form.clinicProfile) }}</b>{{ $tr('. Окремі правила нижче можна змінити й зберегти.') }}</div>
             <div class="col-12"><q-toggle data-guide-id="settings-simplified-process" v-model="form.simplifiedProcess" color="primary" :label="$tr('Спрощений процес: без забору, тари та приймання')" data-testid="settingsSimplifiedProcess" /></div>
             <div class="col-12"><q-select data-guide-id="settings-result-publish-select" v-model="form.resultPublishOn" outlined dense emit-value map-options :options="publishOptions" :label="$tr('Коли відкривати результат пацієнту (кабінет і сповіщення)')" data-testid="settingsResultPublishOn" /></div>
+            <div class="col-12"><q-toggle v-model="form.receiveAllowsUncollected" color="primary" :label="$tr('Прийом одним скануванням: забір і прийом разом')" data-testid="settingsReceiveUncollected" /></div>
+            <div class="col-12"><q-select v-model="skipSources" :options="referralSourceOptions" multiple emit-value map-options use-chips outlined dense :label="$tr('Без етапу прийому для джерел')" data-testid="settingsSkipReceptionSources" /></div>
+            <div class="col-12 col-md-6"><q-select v-model="form.qcEnforcementMode" :options="qcModes" emit-value map-options outlined dense :label="$tr('Порушення правил ВКЯ')" data-testid="settingsQcMode" /></div>
+            <div class="col-12 col-md-6"><q-toggle v-model="form.qcRerouteOnFail" color="primary" :disable="form.qcEnforcementMode !== 'BLOCK'" :label="$tr('Автоматично переносити чергу на інший прилад')" data-testid="settingsQcReroute" /></div>
             <div class="col-12"><q-toggle data-guide-id="settings-long-barcode-toggle" v-model="form.acceptLongBarcodes" color="primary" :label="$tr('Приймати довгий штрихкод (12 цифр)')" data-testid="settingsLongBarcode" /></div>
             <div class="col-12 col-md-6"><q-input data-guide-id="settings-result-window-input" v-model.number="form.resultAcceptWindowDays" outlined dense type="number" min="0" max="365" :label="$tr('Вікно прийому результатів приладу, діб')" :hint="$tr('0 — без обмеження')" data-testid="settingsResultWindow" /></div>
             <div class="col-12 col-md-6"><q-toggle data-guide-id="settings-closed-lock-toggle" v-model="form.lockClosedOrders" color="primary" :label="$tr('Заборона запису в закриті замовлення')" data-testid="settingsLockClosed" /></div>
@@ -188,8 +192,11 @@ export default {
         reportShowQr: true, reportShowPreviousValues: true, reportLanguage: 'uk',
         reportPageSize: 'A4', defaultLabelSize: '30x20', barcodeSymbology: 'Code128',
         messageRetentionDays: 90, connectorLogRetentionDays: 30, labelPrinterPort: 9100,
-        moduleBloodGroupJournal: true, bloodGroupTestCodes: 'BLOOD_ABO', bloodGroupJournalOnlyVerified: false, rhTestCodes: 'RH_FACTOR', misOpenUrlTemplate: '', conclusionTemplatesEnabled: true, progressiveRelease: true, resultPublishOn: 'RELEASED'
+        moduleBloodGroupJournal: true, bloodGroupTestCodes: 'BLOOD_ABO', bloodGroupJournalOnlyVerified: false, rhTestCodes: 'RH_FACTOR', misOpenUrlTemplate: '', conclusionTemplatesEnabled: true, progressiveRelease: true, resultPublishOn: 'RELEASED',
+        qcEnforcementMode: 'BLOCK', qcRerouteOnFail: false, receiveAllowsUncollected: false, skipReceptionSources: ''
       },
+      qcModes: [{ label: _tr('Лише попередження'), value: 'WARN' }, { label: _tr('Блокування приладу'), value: 'BLOCK' }],
+      referralSourceOptions: [{ label: _tr('Стаціонар'), value: 'INPATIENT' }, { label: _tr('Поліклініка'), value: 'POLYCLINIC' }, { label: _tr('Е-направлення ЄСОЗ'), value: 'EHEALTH' }, { label: _tr('Клініка-партнер'), value: 'PARTNER' }, { label: _tr('Інше'), value: 'OTHER' }],
       publishOptions: [{ label: _tr('Виконано (після видачі)'), value: 'RELEASED' }, { label: _tr('Підписано (після підпису КЕП)'), value: 'SIGNED' }],
       doubleSignOptions: [{ value: 'FIRST_MALIGNANT', label: _tr('Перша злоякісна знахідка пацієнта') }, { value: 'CONSULT', label: _tr('Консультація готових препаратів') }],
       symbologyOptions: [
@@ -216,6 +223,10 @@ export default {
     };
   },
   computed: {
+    skipSources: {
+      get () { return (this.form.skipReceptionSources || '').split(',').map(x => x.trim()).filter(Boolean); },
+      set (v) { this.form.skipReceptionSources = (v || []).join(','); }
+    },
     doubleSignModel: {
       get () { return (this.form.pathDoubleSignTypes || '').split(',').filter(Boolean); },
       set (v) { this.form = { ...this.form, pathDoubleSignTypes: (v || []).join(',') }; }

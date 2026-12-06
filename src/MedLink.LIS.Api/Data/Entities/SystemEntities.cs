@@ -105,6 +105,14 @@ public class LabSettings : TenantEntity
     public int RerouteOnOfflineMinutes { get; set; } = 30;
     public bool AutoRerouteOffline { get; set; }
     public bool RequireDistributionConfirmation { get; set; } = true;
+    /// <summary>E2: реакція на порушення ВКЯ — WARN (лише попередження, ХОКЛ) | BLOCK (блокування пари).</summary>
+    [MaxLength(16)] public string QcEnforcementMode { get; set; } = "BLOCK";
+    /// <summary>E2: автоматично переносити чергу на інший прилад при порушенні ВКЯ (за замовчуванням вимкнено).</summary>
+    public bool QcRerouteOnFail { get; set; }
+    /// <summary>F1: прийом пробірки з PENDING одним скануванням (забір + прийом).</summary>
+    public bool ReceiveAllowsUncollected { get; set; }
+    /// <summary>F1: джерела направлень, для яких етап прийому пропускається (коди ReferralSources через кому).</summary>
+    [MaxLength(256)] public string? SkipReceptionSources { get; set; }
     public int DistributionTargetMinutes { get; set; } = 15;
     [MaxLength(256)] public string InterventionCategories { get; set; } = "laboratory_procedure";
     [MaxLength(64)] public string InterventionSyncCron { get; set; } = "0 3 * * *";

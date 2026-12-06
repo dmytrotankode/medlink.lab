@@ -285,6 +285,10 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         "GET api/v1/lab/duty/current", "GET api/v1/lab/duty/shifts", "GET api/v1/lab/orders/{id}/registrations", "GET api/v1/lab/portal/{patientId}/profile", "GET api/v1/lab/registration-journal-entries",
         "GET api/v1/lab/registration-journals", "GET api/v1/lab/registration-journals/{id}/print", "POST api/v1/lab/analytics/kpi/daily/rebuild", "POST api/v1/lab/calls/dial", "POST api/v1/lab/duty/shifts",
         "POST api/v1/lab/registration-journal-entries/{id}/corrections", "POST api/v1/lab/registration-journals", "POST api/v1/lab/stand-console/prepare", "PUT api/v1/lab/registration-journals/{id}",
+        // RN1, E1 (нарада 04.12): реєстраційні номери, перенесення черги приладу
+        "GET api/v1/lab/reg-entries/{id}/number-history", "GET api/v1/lab/reg-number-reasons", "GET api/v1/lab/registration-journals/{id}/check-number", "GET api/v1/lab/registration-journals/{id}/freed-numbers",
+        "GET api/v1/lab/registration-journals/{id}/next-number", "GET api/v1/lab/registration-journals/last-numbers", "POST api/v1/lab/reg-entries", "POST api/v1/lab/reg-entries/{id}/annul",
+        "POST api/v1/lab/registration-journals/{id}/start-value", "PUT api/v1/lab/reg-entries/{id}/number", "POST api/v1/lab/analyzers/{id}/move-queue",
         // HL7 FHIR R4: виклики від імені ключа інтеграції організації Б.
         "DELETE fhir/r4/{type}/{id}", "DELETE fhir/r4/Subscription/{id}", "GET fhir/r4/{type}", "GET fhir/r4/{type}/{id}", "GET fhir/r4/ActivityDefinition", "GET fhir/r4/Binary/{id}",
         "GET fhir/r4/DiagnosticReport", "GET fhir/r4/DiagnosticReport/{id}", "GET fhir/r4/metadata", "GET fhir/r4/Observation", "GET fhir/r4/Observation/{id}", "GET fhir/r4/ObservationDefinition",
@@ -509,6 +513,7 @@ public class TenantIsolationTests : IClassFixture<LisApiFactory>
         ["shifts/{id}"] = "SELECT id FROM lab_duty_shift WHERE tenant_id = @a",
         ["registration-journals/{id}"] = "SELECT id FROM lab_reg_journal WHERE tenant_id = @a",
         ["registration-journal-entries/{id}"] = "SELECT id FROM lab_reg_entry WHERE tenant_id = @a",
+        ["reg-entries/{id}"] = "SELECT id FROM lab_reg_entry WHERE tenant_id = @a",
         ["analyzer-services/{key}"] ="SELECT i.code FROM lab_ehealth_intervention i JOIN lab_intervention_map m ON m.intervention_id = i.id AND m.tenant_id = i.tenant_id WHERE i.tenant_id = @a AND m.is_active",
         ["organizations/{id}"] = "SELECT id::text FROM tn_tenant WHERE id = @a"
     };

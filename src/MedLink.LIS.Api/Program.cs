@@ -244,6 +244,7 @@ builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<DictionaryService>();
 builder.Services.AddScoped<SectionJournalService>();
 builder.Services.AddScoped<RegJournalService>();
+builder.Services.AddScoped<RegNumberService>();
 builder.Services.AddScoped<ProgressiveReleaseService>();
 builder.Services.AddScoped<ResultPublicationService>();
 builder.Services.AddScoped<ConclusionService>();

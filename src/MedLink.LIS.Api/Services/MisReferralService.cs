@@ -93,6 +93,8 @@ public sealed class DistributionChange
     public string? TestCode { get; set; }
     public string AnalyzerId { get; set; } = "";
     public string? Reason { get; set; }
+    /// <summary>E1: прилад поза відповідністю «послуга ↔ прилад» (прив'язка нерозподіленого показника до конкретного приладу).</summary>
+    public bool AllowAny { get; set; }
 }
 
 public sealed class NoEquipmentDecision
@@ -106,6 +108,8 @@ public sealed class NoEquipmentDecision
 public sealed class DistributionConfirmRequest
 {
     public List<NoEquipmentDecision> NoEquipment { get; set; } = new();
+    /// <summary>RN1: реєстраційні номери вручну / з фактичним часом для журналів направлення (решта — автоматично).</summary>
+    public List<RegNumberInput> RegNumbers { get; set; } = new();
 }
 
 public sealed partial class MisReferralService
@@ -120,10 +124,11 @@ public sealed partial class MisReferralService
     private readonly IAuditService _audit;
     private readonly ICurrentEmployee _current;
     private readonly INumeratorService _numerators;
+    private readonly RegNumberService _regNumbers;
 
-    public MisReferralService(LisDbContext db, OrderService orders, TubePlanService tubes, RoutingService routing, MisCatalogService catalog, IAuditService audit, ICurrentEmployee current, INumeratorService numerators)
+    public MisReferralService(LisDbContext db, OrderService orders, TubePlanService tubes, RoutingService routing, MisCatalogService catalog, IAuditService audit, ICurrentEmployee current, INumeratorService numerators, RegNumberService regNumbers)
     {
-        _db = db; _orders = orders; _tubes = tubes; _routing = routing; _catalog = catalog; _audit = audit; _current = current; _numerators = numerators;
+        _db = db; _orders = orders; _tubes = tubes; _routing = routing; _catalog = catalog; _audit = audit; _current = current; _numerators = numerators; _regNumbers = regNumbers;
     }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -462,7 +467,10 @@ public sealed partial class MisReferralService
                     aliquotRequired = split && tests.Any(t => t.Sample != null && t.Sample.Status != SampleStatuses.Pending)
                 };
             }),
-            tubePlan = TubePlanOf(o, s)
+            tubePlan = TubePlanOf(o, s),
+            // E1: усі активні прилади — для прив'язки показника до приладу поза відповідністю й «Усю послугу на…»
+            analyzers = s.Analyzers.Values.OrderBy(a => a.Name).Select(a => new { analyzerId = a.Id, name = a.Name }),
+            regNumbers = await _regNumbers.ForOrderAsync(o)
         };
     }
 
@@ -551,7 +559,7 @@ public sealed partial class MisReferralService
             var t = c.OrderTestId != null ? o.Tests.FirstOrDefault(x => x.Id == c.OrderTestId)
                 : o.Tests.FirstOrDefault(x => x.OrderItemId == c.ItemId && x.TestCode == c.TestCode && x.Status != OrderTestStatuses.Rejected);
             if (t == null) throw NotFoundException.For("Тест направлення", c.OrderTestId ?? c.TestCode);
-            await _routing.ReassignAsync(t.Id, c.AnalyzerId, c.Reason ?? "Зміна приладу при розподілі", distribution: true);
+            await _routing.ReassignAsync(t.Id, c.AnalyzerId, c.Reason ?? "Зміна приладу при розподілі", distribution: true, allowAny: c.AllowAny);
             if (t.RoutingStatus == RoutingStatuses.NoEquipment) t.RoutingStatus = o.DistributionStatus == "CONFIRMED" ? RoutingStatuses.Routed : RoutingStatuses.Proposed;
         }
         await RebalanceTubesAsync(o);
@@ -606,9 +614,14 @@ public sealed partial class MisReferralService
         await RebalanceTubesAsync(o); // після ручних рішень (прилад «вручну», send-out, відхилення) план пробірок перераховується
         var pendingNoEq = o.Tests.Where(t => t.RoutingStatus == RoutingStatuses.NoEquipment && t.Status != OrderTestStatuses.Rejected).Select(t => t.TestCode).ToList();
         o.DistributionStatus = "CONFIRMED"; o.DistributedById = _current.EmployeeId; o.DistributedAt = now;
+        // RN1: номери вручну / з фактичним часом — одразу; решта журналів з моментом «при розподілі» — автоматично в тій самій транзакції
+        await using var regTx = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync() : null;
+        await _regNumbers.ApplyInputsAsync(await RegistrationJournalEngine.LoadOrderAsync(_db, o.Id, CancellationToken.None) ?? o, req.RegNumbers);
+        _db.EnqueueRegistration(RegistrationJournalEngine.DistributedSource, o.Id, _current);
         Emit(o, MisEvents.Received, new { o.OrderNumber, noEquipment = pendingNoEq });
         _audit.Log("DISTRIBUTION_CONFIRM", "lab_order", o.Id, null, new { decisions = req.NoEquipment, pendingNoEq });
         await _db.SaveChangesAsync();
+        if (regTx != null) await regTx.CommitAsync();
         var res = await ProposalAsync(o.Id);
         return new { proposal = res, warnings = pendingNoEq.Count == 0 ? new List<string>() : new List<string> { $"Без обладнання (рішення не прийнято): {string.Join(", ", pendingNoEq)}" } };
     }

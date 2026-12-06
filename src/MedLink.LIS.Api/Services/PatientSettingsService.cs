@@ -132,6 +132,13 @@ public sealed class LabSettingsRequest
     public string? EhealthClientId { get; set; }
     public string? EhealthLegalEntityId { get; set; }
     public bool? BlockOnExpiredCalibration { get; set; }
+    /// <summary>E2: WARN | BLOCK.</summary>
+    public string? QcEnforcementMode { get; set; }
+    public bool? QcRerouteOnFail { get; set; }
+    /// <summary>F1: прийом з PENDING одним скануванням.</summary>
+    public bool? ReceiveAllowsUncollected { get; set; }
+    /// <summary>F1: джерела, для яких етап прийому пропускається (коди через кому).</summary>
+    public string? SkipReceptionSources { get; set; }
     public int? CalibrationWarnDays { get; set; }
     public Dictionary<string, bool>? Modules { get; set; }
     public bool? AcceptLongBarcodes { get; set; }
@@ -212,6 +219,14 @@ public sealed class SettingsService
         if (req.ColdChainMinC.HasValue) s.ColdChainMinC = req.ColdChainMinC.Value; if (req.ColdChainMaxC.HasValue) s.ColdChainMaxC = req.ColdChainMaxC.Value;
         if (req.LabelPrinterHost != null) s.LabelPrinterHost = req.LabelPrinterHost; if (req.LabelPrinterPort.HasValue) s.LabelPrinterPort = req.LabelPrinterPort.Value; if (req.LabelPrinterName != null) s.LabelPrinterName = req.LabelPrinterName;
         if (req.BlockOnExpiredCalibration.HasValue) s.BlockOnExpiredCalibration = req.BlockOnExpiredCalibration.Value;
+        if (req.QcEnforcementMode != null)
+        {
+            if (!QcEnforcementModes.All.Contains(req.QcEnforcementMode)) throw ValidationException.Field("qcEnforcementMode", "Режим ВКЯ: WARN (лише попередження) або BLOCK (блокування)");
+            s.QcEnforcementMode = req.QcEnforcementMode;
+        }
+        if (req.QcRerouteOnFail.HasValue) s.QcRerouteOnFail = req.QcRerouteOnFail.Value;
+        if (req.ReceiveAllowsUncollected.HasValue) s.ReceiveAllowsUncollected = req.ReceiveAllowsUncollected.Value;
+        if (req.SkipReceptionSources != null) s.SkipReceptionSources = string.Join(",", req.SkipReceptionSources.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(ReferralSources.All.Contains).Distinct());
         if (req.CalibrationWarnDays.HasValue) s.CalibrationWarnDays = Math.Clamp(req.CalibrationWarnDays.Value, 0, 90);
         if (req.SimplifiedProcess.HasValue) s.SimplifiedProcess = req.SimplifiedProcess.Value;
         if (req.AcceptLongBarcodes.HasValue && req.AcceptLongBarcodes.Value != s.AcceptLongBarcodes)
@@ -343,7 +358,7 @@ public sealed class SettingsService
 
     public static object ClinicRulesSnapshot(LabSettings s) => new
     {
-        s.SimplifiedProcess, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification, s.ReagentWriteOff, s.RequireCollectChecklist, s.RequireTwoPatientIdentifiers, s.DuplicateOrderWindowHours, s.RequireTransferConsent, s.ProgressiveRelease, s.ConclusionTemplatesEnabled, modules = LabModules.Map(s), s.ResultPublishOn, s.ClinicProfile,
+        s.SimplifiedProcess, s.QcEnforcementMode, s.QcRerouteOnFail, s.ReceiveAllowsUncollected, s.SkipReceptionSources, s.ResultAcceptWindowDays, s.LockClosedOrders, s.RequireDoctorVerification, s.ReagentWriteOff, s.RequireCollectChecklist, s.RequireTwoPatientIdentifiers, s.DuplicateOrderWindowHours, s.RequireTransferConsent, s.ProgressiveRelease, s.ConclusionTemplatesEnabled, modules = LabModules.Map(s), s.ResultPublishOn, s.ClinicProfile,
         s.CriticalNotifyEnabled, s.ConfidentialPatientNotice, s.CriticalEscalationMinutes, s.CompetencyCheckMode, s.CompetencyCheckPoint, s.ReportUnitSystem, s.IdentificationScheme, s.PreprintedBarcodes, s.PathDoubleSignTypes,
         s.BloodGroupTestCodes, s.RhTestCodes, s.BloodGroupJournalOnlyVerified, misOpenConfigured = !string.IsNullOrWhiteSpace(s.MisOpenUrlTemplate)
     };

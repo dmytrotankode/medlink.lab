@@ -64,6 +64,14 @@
             <div class="row items-center q-mb-xs">
               <div class="text-weight-bold">{{ item.interventionName }}</div>
               <q-space />
+              <q-btn-dropdown v-if="item.tests.some(editable)" flat dense size="sm" color="primary" no-caps :label="$tr('Усю послугу на…')" :data-testid="`wholeService-${item.itemId}`">
+                <q-list dense style="min-width: 220px">
+                  <q-item v-for="a in wholeServiceOptions(item)" :key="a.value" v-close-popup clickable @click="changeWhole(item, a)">
+                    <q-item-section>{{ a.label }}</q-item-section>
+                    <q-item-section v-if="a.other" side class="text-caption text-grey-7">{{ $tr('не налаштовано') }}</q-item-section>
+                  </q-item>
+                </q-list>
+              </q-btn-dropdown>
               <q-btn data-guide-id="refs-select-ind" v-if="item.status === 'NEEDS_SELECTION' || item.status === 'ACTIVE'" flat dense size="sm" color="primary" icon="checklist" :label="$tr('Обрати показники')" @click="openIndicators(item)" />
             </div>
             <q-banner v-if="item.status === 'NEEDS_SELECTION'" dense class="bg-red-1 text-negative q-mb-xs">{{ $tr('Показники не передано — оберіть показники для цієї послуги') }}</q-banner>
@@ -92,6 +100,11 @@
               </tbody>
             </q-markup-table>
             <div v-if="item.notOrdered && item.notOrdered.length" class="text-caption text-grey-7 q-mt-xs">{{ $tr('Не обрані лікарем: {0}', [sortedNames(item.notOrdered).join(', ')]) }}</div>
+          </div>
+
+          <div v-if="(current.regNumbers || []).length" class="q-mb-md" data-testid="distRegNumbers">
+            <div class="text-weight-bold q-mb-xs">{{ $tr('Реєстраційні номери') }}</div>
+            <reg-number-field v-for="j in current.regNumbers" :key="`${current.orderId}-${j.journalId}`" :journal="j" @input="v => setRegInput(j.journalId, v)" />
           </div>
 
           <div class="row q-gutter-sm justify-end">
@@ -159,6 +172,7 @@
 import { tr as _tr } from '@/i18n';
 import apiMixin from '../../../mixins/apiMixin';
 import { getOperationAccessLevel } from '../../../services/securityService';
+import RegNumberField from '../../../components/regjournal/RegNumberField.vue';
 
 const ROUTING = { PROPOSED: [_tr('Пропозиція'), 'orange-7'], ROUTED: [_tr('У черзі'), 'positive'], NO_EQUIPMENT: [_tr('Без обладнання'), 'negative'], SENDOUT: [_tr('Зовнішня лабораторія'), 'indigo-6'], MANUAL: [_tr('Ручне'), 'teal-6'] };
 const SOURCE_LABELS = { INPATIENT: _tr('Стаціонар'), POLYCLINIC: _tr('Поліклініка'), EHEALTH: _tr('Е-направлення ЄСОЗ'), PARTNER: _tr('Партнер') };
@@ -167,10 +181,11 @@ const dash = v => (v === null || v === undefined || v === '' ? '—' : v);
 
 export default {
   name: 'IncomingReferralsPage',
+  components: { RegNumberField },
   mixins: [apiMixin],
   data () {
     return {
-      tab: 'inbox', state: 'pending', source: null, inbox: {}, current: null, noEq: {},
+      tab: 'inbox', state: 'pending', source: null, inbox: {}, current: null, noEq: {}, regInputs: {},
       journal: [],
       cancelOpen: false, cancelRow: null, cancelReason: '', cancelTouched: false,
       indOpen: false, indItem: null, indSelected: [], indBy: 'REGISTRAR', indReason: '',
@@ -233,13 +248,31 @@ export default {
     stateColor (r) { return r.distributionStatus === 'NEEDS_SELECTION' ? 'negative' : r.pending ? 'orange-7' : 'positive'; },
     routingLabel (s) { return (ROUTING[s] || [s || '—'])[0]; },
     routingColor (s) { return (ROUTING[s] || [s, 'grey-6'])[1]; },
-    editable (t) { return ['PROPOSED', 'NO_EQUIPMENT', 'ROUTED'].includes(t.routingStatus) && t.status !== 'REJECTED' && (t.candidates || []).length; },
+    editable (t) { return ['PROPOSED', 'NO_EQUIPMENT', 'ROUTED'].includes(t.routingStatus) && t.status !== 'REJECTED' && ((t.candidates || []).length || (this.current.analyzers || []).length); },
     candidateOptions (t) {
-      return (t.candidates || []).map(c => ({
+      const cands = (t.candidates || []).map(c => ({
         value: c.analyzerId, disable: !c.available,
         label: _tr('{0} · пріоритет {1} · черга {2}{3}', [c.name, c.priority, c.queue, c.available ? '' : ' — ' + c.reason])
       }));
+      // E1: інші активні прилади (показник на них не налаштований) — свідомий вибір лаборанта
+      const others = (this.current.analyzers || []).filter(a => !cands.some(c => c.value === a.analyzerId))
+        .map(a => ({ value: a.analyzerId, label: _tr('{0} · не налаштовано', [a.name]), other: true }));
+      return others.length && cands.length ? cands.concat([{ label: _tr('Інші активні прилади'), value: null, disable: true, header: true }], others) : cands.concat(others);
     },
+    wholeServiceOptions (item) {
+      const whole = (item.wholeServiceAnalyzers || []).map(a => ({ value: a.analyzerId, label: a.name }));
+      const others = (this.current.analyzers || []).filter(a => !whole.some(w => w.value === a.analyzerId)).map(a => ({ value: a.analyzerId, label: a.name, other: true }));
+      return whole.concat(others);
+    },
+    async changeWhole (item, a) {
+      const changes = item.tests.filter(this.editable).filter(t => t.analyzerId !== a.value).map(t => ({
+        orderTestId: t.orderTestId, analyzerId: a.value, reason: _tr('Уся послуга на один прилад'), allowAny: !(t.candidates || []).some(c => c.analyzerId === a.value)
+      }));
+      if (!changes.length) return;
+      const p = await this.callApi(() => this.$api.changeDistribution(this.current.orderId, changes));
+      if (p) this.current = p;
+    },
+    setRegInput (journalId, v) { this.$set(this.regInputs, journalId, v); },
     queueInfo (t) {
       const c = (t.candidates || []).find(x => x.analyzerId === t.analyzerId);
       return c ? _tr('черга {0} · ~{1} хв', [c.queue, c.avgTatMinutes]) : '—';
@@ -256,10 +289,11 @@ export default {
     },
     async open (orderId) {
       const p = await this.callApi(() => this.$api.distribution(orderId), { silent: true });
-      if (p) { this.current = p; this.noEq = {}; }
+      if (p) { this.current = p; this.noEq = {}; this.regInputs = {}; }
     },
     async change (t, analyzerId) {
-      const p = await this.callApi(() => this.$api.changeDistribution(this.current.orderId, [{ orderTestId: t.orderTestId, analyzerId, reason: _tr('Зміна приладу лаборантом') }]));
+      const allowAny = !(t.candidates || []).some(c => c.analyzerId === analyzerId);
+      const p = await this.callApi(() => this.$api.changeDistribution(this.current.orderId, [{ orderTestId: t.orderTestId, analyzerId, reason: _tr('Зміна приладу лаборантом'), allowAny }]));
       if (p) this.current = p;
     },
     async auto () {
@@ -268,7 +302,8 @@ export default {
     },
     async confirm () {
       const noEquipment = Object.keys(this.noEq).filter(k => this.noEq[k]).map(k => ({ orderTestId: k, action: this.noEq[k], reason: this.noEq[k] === 'REJECT' ? _tr('Немає обладнання') : null }));
-      const r = await this.callApi(() => this.$api.confirmDistribution(this.current.orderId, { noEquipment }), { success: _tr('Розподіл підтверджено — тести в чергах приладів') });
+      const regNumbers = Object.values(this.regInputs).filter(Boolean);
+      const r = await this.callApi(() => this.$api.confirmDistribution(this.current.orderId, { noEquipment, regNumbers }), { success: _tr('Розподіл підтверджено — тести в чергах приладів') });
       if (r) {
         (r.warnings || []).forEach(w => this.$q.notify({ type: 'warning', message: w }));
         this.current = r.proposal;

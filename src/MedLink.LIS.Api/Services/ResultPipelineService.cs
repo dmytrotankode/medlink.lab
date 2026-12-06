@@ -99,6 +99,13 @@ public sealed partial class ResultPipelineService
     private async Task<bool> BlockOnCalibrationAsync() =>
         (await _db.Settings.AsNoTracking().Select(s => (bool?)s.BlockOnExpiredCalibration).FirstOrDefaultAsync()) ?? false;
 
+    /// <summary>E2: активне блокування ВКЯ в режимі BLOCK (попередження WARN верифікацію не блокує).</summary>
+    public async Task<bool> IsBlockingLockoutAsync(string? analyzerId, string testCode)
+    {
+        if (string.IsNullOrEmpty(analyzerId)) return false;
+        return await _db.Lockouts.AnyAsync(l => l.AnalyzerId == analyzerId && l.ResolvedAt == null && l.Mode != QcEnforcementModes.Warn && (l.TestCode == null || l.TestCode == testCode));
+    }
+
     public async Task<bool> IsLockedOutAsync(string? analyzerId, string testCode)
     {
         if (string.IsNullOrEmpty(analyzerId)) return false;
@@ -535,7 +542,7 @@ public sealed partial class ResultPipelineService
             var notVerified = UnverifiedInputCodes(test.Order!, test, result.CalcInputsJson);
             if (notVerified.Count > 0) throw new ConflictException($"Верифікація неможлива: {UnverifiedInputsMessage(notVerified)}") { Code = "INPUTS_NOT_VERIFIED" };
         }
-        var locked = await IsLockedOutAsync(result.AnalyzerId ?? test.AssignedAnalyzerId, test.TestCode);
+        var locked = await IsBlockingLockoutAsync(result.AnalyzerId ?? test.AssignedAnalyzerId, test.TestCode);
         if (locked && !req.Override) throw new ConflictException($"Аналізатор заблоковано за ВКЯ для {test.TestCode}: верифікація можлива лише зі зняттям блокування та коментарем");
         if (locked && string.IsNullOrWhiteSpace(req.Comment)) throw ValidationException.Field("comment", "Для зняття блокування ВКЯ потрібен коментар");
         var calib = await CalibrationService.CheckAsync(_db, result.AnalyzerId ?? test.AssignedAnalyzerId, test.TestCode);

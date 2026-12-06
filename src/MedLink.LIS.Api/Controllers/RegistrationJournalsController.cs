@@ -25,8 +25,8 @@ public sealed class RegistrationJournalsController : LisControllerBase
 
     /// <summary>Записи журналів за період і підрозділом (journalId — один журнал).</summary>
     [HttpGet("registration-journal-entries")]
-    public async Task<IActionResult> Entries([FromQuery] string? journalId, [FromQuery] string? kind, [FromQuery] string? sectionId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? search, [FromQuery] PagingQuery paging)
-        => Ok(await _journals.EntriesAsync(journalId, kind, sectionId, from, to, search, paging));
+    public async Task<IActionResult> Entries([FromQuery] string? journalId, [FromQuery] string? kind, [FromQuery] string? sectionId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? search, [FromQuery] PagingQuery paging, [FromQuery] string? status)
+        => Ok(await _journals.EntriesAsync(journalId, kind, sectionId, from, to, search, paging, status));
 
     /// <summary>Виправлення — новий запис журналу з посиланням на виправлений і причиною; запис не змінюється й не видаляється.</summary>
     [HttpPost("registration-journal-entries/{id}/corrections")]
@@ -34,8 +34,13 @@ public sealed class RegistrationJournalsController : LisControllerBase
     public async Task<IActionResult> Correct(string id, [FromBody] RegCorrectionRequest req) => StatusCode(201, await _journals.CorrectAsync(id, req));
 
     [HttpGet("registration-journals/{id}/print")]
-    public async Task<IActionResult> Print(string id, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] DateTime? date, [FromQuery] int? shiftFromHour, [FromQuery] int? shiftToHour)
+    public async Task<IActionResult> Print(string id, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] DateTime? date, [FromQuery] int? shiftFromHour, [FromQuery] int? shiftToHour, [FromQuery] string? format)
     {
+        if (string.Equals(format, "xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            var (xlsx, xname) = await _journals.XlsxAsync(id, from, to, date, shiftFromHour, shiftToHour);
+            return File(xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xname);
+        }
         var (pdf, name) = await _journals.PdfAsync(id, from, to, date, shiftFromHour, shiftToHour);
         return File(pdf, "application/pdf", name);
     }
