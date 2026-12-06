@@ -100,7 +100,6 @@ import { columnsForWidth } from '../../utils/benchColumns';
 import { createScanner, loadScannerSettings } from '../../utils/barcodeScanner';
 import { benchKeyAction } from '../../utils/benchKeys';
 import { mergeSavedRow } from '../../utils/worklistView';
-import { verifyGroup } from '../../services/resultReason';
 
 const ACCORDION_BELOW = 1200;
 const DEV = ['LOW', 'HIGH', 'ABNORMAL'];
@@ -240,18 +239,28 @@ export default {
         const items = list.map(r => ({ id: r.orderTestId, label: r.testName || r.testCode, value: r.value, flag: r.flag }));
         const deviating = items.filter(i => DEV.includes(i.flag));
         let res;
-        if (deviating.every(i => this.reviewed[i.id])) {
-          // лікар переглянув кожне відхилення (✓) — підтвердження вже є
-          res = await this.$api.verifyBatch(items.map(i => i.id), deviating.map(i => i.id));
-          const skipped = (res && res.skipped) || [];
-          if (skipped.length) {
-            const names = {}; items.forEach(i => { names[i.id] = i.label; });
-            this.$q.dialog({ title: _tr('Верифіковано {0}, потребують окремої верифікації {1}', [(res && res.verified) || 0, skipped.length]), message: skipped.map(s => `${names[s.id] || s.testCode || ''}: ${s.reason}`).join('\n'), style: 'white-space: pre-line' });
-          } else this.$q.notify({ type: 'positive', message: _tr('Направлення верифіковано: {0}', [(res && res.verified) || items.length]), timeout: 3000 });
-        } else {
-          res = await verifyGroup(this.$api, items);
-          if (!res) return;
+        let confirmed = deviating.filter(i => this.reviewed[i.id]).map(i => i.id);
+        const unreviewed = deviating.filter(i => !this.reviewed[i.id]);
+        // відхилення, не переглянуті лікарем (✓), — лише після явного підтвердження переліку
+        if (unreviewed.length) {
+          if (!(await this.confirmDeviations(unreviewed))) return;
+          confirmed = deviating.map(i => i.id);
         }
+        try {
+          res = await this.$api.verifyBatch(items.map(i => i.id), confirmed);
+        } catch (e) {
+          const data = e && e.response && e.response.data;
+          if (!(e.response && e.response.status === 409 && data && data.code === 'ABNORMAL_CONFIRM_REQUIRED')) throw e;
+          const ids = (data.errors && data.errors.abnormalIds) || [];
+          const list = items.filter(i => ids.includes(i.id));
+          if (!(await this.confirmDeviations(list.length ? list : items))) return;
+          res = await this.$api.verifyBatch(items.map(i => i.id), ids);
+        }
+        const skipped = (res && res.skipped) || [];
+        if (skipped.length) {
+          const names = {}; items.forEach(i => { names[i.id] = i.label; });
+          this.$q.dialog({ title: _tr('Верифіковано {0}, потребують окремої верифікації {1}', [(res && res.verified) || 0, skipped.length]), message: skipped.map(s => `${names[s.id] || s.testCode || ''}: ${s.reason}`).join('\n'), style: 'white-space: pre-line' });
+        } else this.$q.notify({ type: 'positive', message: _tr('Направлення верифіковано: {0}', [(res && res.verified) || items.length]), timeout: 3000 });
         const skippedCount = ((res && res.skipped) || []).length;
         await this.loadQueue(true);
         if (!skippedCount) this.nextOrder(1, true);
@@ -259,6 +268,19 @@ export default {
       } catch (e) {
         this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Не вдалося верифікувати'), timeout: 5000 });
       } finally { this.verifying = false; }
+    },
+    confirmDeviations (list) {
+      return new Promise(resolve => {
+        let done = false;
+        this.$q.dialog({
+          title: _tr('Підтвердьте відхилення'),
+          message: list.map(i => `${i.label}${i.value !== null && i.value !== undefined ? ' ' + i.value : ''} (${i.flag})`).join('\n'),
+          style: 'white-space: pre-line',
+          ok: { label: _tr('Верифікувати з відхиленнями'), color: 'primary' },
+          cancel: { label: _tr('Скасувати'), flat: true },
+          persistent: true
+        }).onOk(() => { done = true; resolve(true); }).onDismiss(() => { if (!done) resolve(false); });
+      });
     },
     nextOrder (delta, afterDone) {
       if (!this.items.length) { this.selectedId = null; this.detail = null; return; }

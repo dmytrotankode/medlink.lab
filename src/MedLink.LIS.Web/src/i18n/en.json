@@ -6163,5 +6163,8 @@
   "b.d5ed2c1bbc": "Doctor — verify test",
   "b.7b564fc35b": "Doctor — next unreviewed",
   "b.4566067816": "Delete result (with reason)",
-  "b.7a03980ca9": "Doctor — verify referral"
+  "b.7a03980ca9": "Doctor — verify referral",
+  "b.96d56a2b9d": "Confirm deviations",
+  "b.ff965a0db1": "Verify with deviations",
+  "b.4e56859b96": "instrument: {0}"
 }

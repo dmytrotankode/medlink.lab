@@ -12,17 +12,28 @@
     </div>
     <div v-if="row.operatorComment" class="text-caption q-mb-xs">{{ $tr('Коментар') }}: {{ row.operatorComment }}</div>
     <q-linear-progress v-if="loading" indeterminate size="2px" />
-    <result-history-table :items="history" />
+    <q-markup-table v-if="history.length" dense flat class="brd-hist" data-testid="benchHistory">
+      <thead><tr><th class="text-left">{{ $tr('Хто') }}</th><th class="text-left">{{ $tr('Дія') }}</th><th class="text-right">{{ $tr('Значення') }}</th><th class="text-left">{{ $tr('Причина') }}</th><th class="text-left">{{ $tr('Джерело') }}</th><th class="text-left">{{ $tr('Коли') }}</th></tr></thead>
+      <tbody>
+        <tr v-for="(h, i) in history" :key="h.id || i">
+          <td>{{ h.actorName || h.enteredByName || '—' }}</td>
+          <td>{{ h.actionLabel || h.action || '' }}</td>
+          <td class="text-right">{{ val(h) }}<div v-if="h.instrumentValue" class="text-caption text-grey-7">{{ $tr('прилад: {0}', [dec(h.instrumentValue)]) }}</div></td>
+          <td>{{ h.reasonName || '' }}<div v-if="h.reasonText" class="text-caption text-grey-7">{{ h.reasonText }}</div></td>
+          <td>{{ h.sourceLabel || '' }}</td>
+          <td>{{ (h.at || h.enteredAt) | datetime }}</td>
+        </tr>
+      </tbody>
+    </q-markup-table>
   </div>
 </template>
 
 <script>
-import ResultHistoryTable from '../results/ResultHistoryTable.vue';
+import { formatNumber } from '../../utils/format';
 
 /** Розгорнутий рядок показника (рішення 4.4): значення приладу й причина виправлення, попередження, історія версій (W0A) */
 export default {
   name: 'ResultRowDetails',
-  components: { ResultHistoryTable },
   props: { row: { type: Object, required: true } },
   data () { return { history: [], loading: false }; },
   computed: {
@@ -34,6 +45,7 @@ export default {
   watch: { 'row.resultId' () { this.load(); }, 'row.value' () { this.load(); } },
   mounted () { this.load(); },
   methods: {
+    val (h) { return h.numericValue !== null && h.numericValue !== undefined ? formatNumber(h.numericValue) : (h.stringValue || '—'); },
     dec (v) { return v === null || v === undefined ? '—' : String(v).replace('.', ','); },
     async load () {
       if (!this.row || !this.row.orderTestId) return;
@@ -51,5 +63,6 @@ export default {
 <style>
 .brd { padding: 6px 12px 10px 44px; background: #fbfcfe; border-bottom: 1px solid #e3e8ef; }
 .brd-corr { display: flex; align-items: center; gap: 8px; color: #a86400; background: #fff4e0; border: 1px solid #f3d9a8; border-radius: 4px; padding: 4px 8px; margin-bottom: 6px; font-size: 12.5px; }
+.brd-hist { background: transparent; }
 .brd-warn { color: #6b4e00; font-size: 12px; margin-bottom: 6px; }
 </style>
