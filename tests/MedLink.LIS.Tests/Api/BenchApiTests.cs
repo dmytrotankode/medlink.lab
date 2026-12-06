@@ -161,7 +161,8 @@ public class BenchApiTests
             Assert.Equal(2, counts.Count);
             Assert.Single(counts, c => c!["isCurrent"]!.GetValue<bool>());
             var history = (await Json(await Tech.GetAsync($"{Base}/results/{o.Test(pctA)}/history"))).AsArray();
-            Assert.Contains(history, h => S(h!["action"]) == "SUPERSEDED" && D(h["numericValue"]) == 60);
+            Assert.Contains(history, h => S(h!["action"]) == "ENTERED" && D(h["numericValue"]) == 60);
+            Assert.DoesNotContain(history, h => S(h!["action"]) == "SUPERSEDED");
 
             // без WBC: % записано, абсолютні — ні, з попередженням
             var noWbc = await ReceivedOrder(_f, new[] { pctA, pctB, absA });
@@ -192,7 +193,7 @@ public class BenchApiTests
         var row = await Json(await Tech.PutAsJsonAsync($"{Base}/results/{o.Test(code)}", new { stringValue = "сл" }));
         Assert.Equal("сліди", S(row["stringValue"]));
         Assert.Equal("ABNORMAL", S(row["flag"]));
-        row = await Json(await Tech.PutAsJsonAsync($"{Base}/results/{o.Test(code)}", new { stringValue = "Н" }));
+        row = await Json(await Tech.PutAsJsonAsync($"{Base}/results/{o.Test(code)}", new { stringValue = "Н", reasonCode = "TYPO" }));
         Assert.Equal("не виявлено", S(row["stringValue"]));
         Assert.Equal("NORMAL", S(row["flag"]));
         var bad = await Tech.PutAsJsonAsync($"{Base}/results/{o.Test(code)}", new { stringValue = "дуже багато" });
@@ -200,7 +201,7 @@ public class BenchApiTests
         Assert.Equal("не виявлено", S((await Json(await Tech.GetAsync($"{Base}/results/{o.Test(code)}")))["stringValue"])); // дані не змінено
 
         await Json(await Doctor.PutAsJsonAsync($"{Base}/result-dictionary/free-text/{code}", new { allow = true }));
-        row = await Json(await Tech.PutAsJsonAsync($"{Base}/results/{o.Test(code)}", new { stringValue = "дуже багато" }));
+        row = await Json(await Tech.PutAsJsonAsync($"{Base}/results/{o.Test(code)}", new { stringValue = "дуже багато", reasonCode = "TYPO" }));
         Assert.Equal("дуже багато", S(row["stringValue"]));
         var list = await Json(await Tech.GetAsync($"{Base}/result-dictionary?testCode={code}"));
         Assert.Equal(3, list["items"]!.AsArray().Count);
@@ -603,7 +604,7 @@ public class BenchApiTests
         // ручна зміна — лише з причиною і лише на методику з довідника
         await Problem(await Tech.PutAsJsonAsync($"{Base}/results/{id}", new { numericValue = 5.5, methodCode = m2 }), HttpStatusCode.BadRequest);
         await Problem(await Tech.PutAsJsonAsync($"{Base}/results/{id}", new { numericValue = 5.5, methodCode = "NOPE_METHOD", methodReason = "тест" }), HttpStatusCode.BadRequest);
-        row = await Json(await Tech.PutAsJsonAsync($"{Base}/results/{id}", new { numericValue = 5.5, methodCode = m2, methodReason = "Інший реагент" }));
+        row = await Json(await Tech.PutAsJsonAsync($"{Base}/results/{id}", new { numericValue = 5.5, methodCode = m2, methodReason = "Інший реагент", reasonCode = "RERUN_CONFIRMED" }));
         Assert.Equal(m2, S(row["methodCode"]));
 
         // повтор з іншою методикою: потрібна причина; наступний результат отримує нову методику
@@ -616,9 +617,10 @@ public class BenchApiTests
 
         // в історії обидві спроби з методиками, попередня версія зберігає методику
         var attempts = (await Json(await Tech.GetAsync($"{Base}/results/{id}/attempts"))).AsArray();
-        Assert.Equal(new[] { m2, m1 }, attempts.Select(a => S(a!["methodCode"])));
+        // повтор, виправлення (нова спроба CORRECTION з методикою m2), перше значення приладу/працівника — незмінне
+        Assert.Equal(new[] { m1, m2, m1 }, attempts.Select(a => S(a!["methodCode"])));
         var history = (await Json(await Tech.GetAsync($"{Base}/results/{id}/history"))).AsArray();
-        Assert.Contains(history, h => S(h!["action"]) == "SUPERSEDED" && h["methodCode"]?.GetValue<string>() == m2);
+        Assert.Contains(history, h => S(h!["action"]) == "CORRECTED" && h["methodCode"]?.GetValue<string>() == m2);
         // методика показується на бланку й у статистиці за методиками
         var html = await Doctor.GetStringAsync($"{Base}/orders/{o.OrderId}/report");
         Assert.Contains("метод: Методика A", html);      // назва методики в примітці до показника, без службового коду

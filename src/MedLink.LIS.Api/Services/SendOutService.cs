@@ -367,7 +367,7 @@ public sealed class SendOutService
         if (item.Status is SendOutItemStatuses.Rejected or SendOutItemStatuses.Recalled or SendOutItemStatuses.Queued) throw new ConflictException($"Позиція у статусі {item.Status}");
         var row = await _pipeline.ApplyAsync(new ResultEntry
         {
-            OrderTestId = item.OrderTestId, NumericValue = req.NumericValue, StringValue = req.StringValue, Unit = req.Unit, ReportText = req.ReportText,
+            OrderTestId = item.OrderTestId, SystemReasonCode = "EXTERNAL_RESULT", NumericValue = req.NumericValue, StringValue = req.StringValue, Unit = req.Unit, ReportText = req.ReportText,
             Comment = req.Comment, MeasuredAt = req.MeasuredAt, PerformerId = item.SendOut.PerformerId, ExternalReference = req.ExternalReference ?? item.ExternalOrderNumber, ReferenceText = req.ReferenceText
         });
         item.Status = SendOutItemStatuses.Resulted;

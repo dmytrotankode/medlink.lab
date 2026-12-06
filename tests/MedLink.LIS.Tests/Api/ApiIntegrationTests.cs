@@ -397,7 +397,8 @@ public class ApiIntegrationTests
         await Json(await doctor.PostAsJsonAsync("/api/v1/lab/panic-calls", new { resultId = kRow["resultId"]!.GetValue<string>(), doctorName = "Іванчук М.П.", phone = "+380501234567", readbackConfirmed = true }));
         var verified = await Json(await doctor.PostAsJsonAsync($"/api/v1/lab/results/{TestId("K")}/verify", new { comment = "Гіперкаліємія, лікаря повідомлено" }));
         Assert.Equal("VERIFIED", verified["status"]!.GetValue<string>());
-        var batch = await Json(await doctor.PostAsJsonAsync("/api/v1/lab/results/verify-batch", new { orderTestIds = tests.Select(t => t!["id"]!.GetValue<string>()).ToArray() }));
+        var batchIds = tests.Select(t => t!["id"]!.GetValue<string>()).ToArray();
+        var batch = await Json(await doctor.PostAsJsonAsync("/api/v1/lab/results/verify-batch", new { orderTestIds = batchIds, confirmedAbnormalIds = batchIds }));
         Assert.True(batch["verified"]!.GetValue<int>() >= 1);
 
         var beforeRelease = await Json(await admin.GetAsync($"/api/v1/lab/orders/{orderId}"));

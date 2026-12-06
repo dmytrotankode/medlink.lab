@@ -108,6 +108,8 @@ public class LabAnalyzerMessage : TenantEntity
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
     public int ResultsCount { get; set; }
     [MaxLength(1024)] public string? Error { get; set; }
+    /// <summary>Сталий ключ повідомлення: UUID з перших 16 байт sha256(analyzerId + LF + rawText); збігається з RawMessageId результатів. Повтор не створює дубль.</summary>
+    [MaxLength(64)] public string? MessageKey { get; set; }
 
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
 }
