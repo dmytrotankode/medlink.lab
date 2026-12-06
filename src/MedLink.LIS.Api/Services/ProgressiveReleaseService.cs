@@ -18,13 +18,17 @@ public sealed class ProgressiveReleaseService
 
     public ProgressiveReleaseService(LisDbContext db, IAuditService audit, ResultPublicationService publication) { _db = db; _audit = audit; _publication = publication; }
 
-    /// <summary>Викликається після VERIFIED/AUTO_VERIFIED. Без секції — автовидача увімкнена за замовчуванням.</summary>
-    public async Task<bool> ReleaseVerifiedTestAsync(LabOrderTest test, LabOrder order)
+    /// <summary>
+    /// Викликається після VERIFIED/AUTO_VERIFIED. Без секції — автовидача увімкнена за замовчуванням.
+    /// Назовні йде лише людський VERIFIED або AUTO_VERIFIED, отриманий в ефективному режимі FULL (verification_mode = AUTO_RULES).
+    /// Критичне значення (рішення 2 наради з ХОКЛ): лікар-ініціатор у МІС отримує його одразу після верифікації, а кабінет пацієнта — лише після запису сповіщення.
+    /// </summary>
+    /// <param name="misAlreadySent">Значення вже передано в МІС під час верифікації (відкриття для пацієнта після запису сповіщення).</param>
+    public async Task<bool> ReleaseVerifiedTestAsync(LabOrderTest test, LabOrder order, bool misAlreadySent = false)
     {
         if (test.ReleasedAt != null) return false;
-        // Критичне значення пацієнт бачить лише після зареєстрованого дзвінка лікарю з повторенням значення (read-back).
         var result = test.Result;
-        if (result != null && Core.Clinical.ResultFlags.IsCritical(result.Flag) && !await HasConfirmedPanicCallAsync(_db, result.Id)) return false;
+        if (test.Status == OrderTestStatuses.AutoVerified && result?.VerificationMode != Core.Clinical.VerificationModes.AutoRules) return false;
         if (!await _publication.ProgressiveAllowedAsync()) return false;
         var sectionId = test.Test?.LabSectionId ?? await _db.Tests.AsNoTracking().Where(t => t.Id == test.TestId).Select(t => t.LabSectionId).FirstOrDefaultAsync();
         var autoRelease = true;
@@ -34,18 +38,25 @@ public sealed class ProgressiveReleaseService
             autoRelease = section?.AutoReleaseVerified ?? true;
         }
         if (!autoRelease) return false;
+        if (result != null && Core.Clinical.ResultFlags.IsCritical(result.Flag) && !await HasConfirmedPanicCallAsync(_db, result.Id))
+        {
+            if (!misAlreadySent) await MisLabEvents.EmitResultValuesAsync(_db, order, new[] { test }, "VERIFIED");
+            return false;
+        }
         var now = DateTime.UtcNow;
         test.ReleasedAt = now;
         _audit.Log("TEST_RELEASED", "lab_order_test", test.Id, null, new { test.TestCode, releasedAt = now }, "Прогресивна видача результату пацієнту");
-        await MisLabEvents.EmitResultValuesAsync(_db, order, new[] { test }, "VERIFIED");
+        if (!misAlreadySent) await MisLabEvents.EmitResultValuesAsync(_db, order, new[] { test }, "VERIFIED");
         // FR-GAP-004: анонімне замовлення і конфіденційний тест — без сповіщення пацієнту про готовність окремого результату
         if (!order.IsAnonymous && (await ConfidentialPolicy.ConfidentialOrderTestIdsAsync(_db, new[] { test })).Count == 0) await QueueNotificationAsync(order, test, now);
         return true;
     }
 
-    /// <summary>Дзвінок лікарю щодо критичного результату зареєстровано і лікар повторив значення (read-back).</summary>
+    /// <summary>
+    /// Сповіщення про критичне значення записано: телефоном — з повторенням значення (read-back), іншим способом (особисто, МІС, у ЛІС…) — сам запис.
+    /// </summary>
     public static Task<bool> HasConfirmedPanicCallAsync(LisDbContext db, string resultId) =>
-        db.PanicCalls.AsNoTracking().AnyAsync(p => p.ResultId == resultId && p.RecordState != RecordStates.Deleted && p.ReadbackConfirmed);
+        db.PanicCalls.AsNoTracking().AnyAsync(p => p.ResultId == resultId && p.RecordState != RecordStates.Deleted && (p.ReadbackConfirmed || p.Method != Core.Clinical.CriticalNoticeMethods.Phone));
 
     private async Task QueueNotificationAsync(LabOrder order, LabOrderTest test, DateTime now)
     {

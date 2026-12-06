@@ -32,6 +32,8 @@ public class LabCriticalAlert : TenantEntity
     [MaxLength(16)] public string? AckSource { get; set; }
     [MaxLength(64)] public string? AckById { get; set; }
     [MaxLength(256)] public string? AckByName { get; set; }
+    /// <summary>Сповіщення записано після строку (виявлення + N хв) — позначка «із запізненням» у журналі критичних значень.</summary>
+    public bool NotifiedLate { get; set; }
 }
 
 public static class CriticalAckSources

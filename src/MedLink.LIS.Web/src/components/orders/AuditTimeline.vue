@@ -30,7 +30,7 @@ import { formatDateTime } from '../../utils/format';
 const LABELS = {
   CREATE: _tr('Створено'), UPDATE: _tr('Оновлено'), DELETE: _tr('Видалено'), CANCEL: _tr('Скасовано'), RELEASE: _tr('Видано'),
   COLLECT: _tr('Забір проби'), RECEIVE: _tr('Прийом проби'), REJECT: _tr('Відхилено'), VERIFY: _tr('Верифіковано'), AUTO_VERIFY: _tr('Автоверифікація'),
-  RESULT: _tr('Результат'), RERUN: _tr('Повтор'), REOPEN: _tr('Повернуто в роботу'), STATUS_CHANGE: _tr('Зміна статусу'), PANIC_CALL: _tr('Панічний дзвінок'),
+  RESULT: _tr('Результат'), RERUN: _tr('Повтор'), REOPEN: _tr('Повернуто в роботу'), STATUS_CHANGE: _tr('Зміна статусу'), PANIC_CALL: _tr('Сповіщення про критичне значення'),
   REFLEX: _tr('Reflex-тест'), DELTA: 'Delta-check', PRINT: _tr('Друк')
 };
 

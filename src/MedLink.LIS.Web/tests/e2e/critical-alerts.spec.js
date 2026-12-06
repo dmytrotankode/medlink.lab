@@ -17,7 +17,7 @@ test('критичні без дзвінка: час до ескалації т�
   const asked = [];
   page.on('request', r => { const u = new URL(r.url()); if (u.pathname === '/api/v1/lab/critical-alerts') asked.push(u.searchParams.get('status')); });
   await page.goto('/laboratory/validation');
-  await page.getByRole('tab', { name: /Паніка без дзвінка/ }).click();
+  await page.getByRole('tab', { name: /Критичні без сповіщення/ }).click();
   await expect(page.getByTestId('criticalAlertInfo')).toContainText('за 45 хв — ескалація завідувачу КДЛ');
   await expect(page.getByTestId('alert-K')).toContainText('Ескалація через 12 хв');
   await expect(page.getByTestId('alert-NA')).toContainText('Ескальовано завідувачу');

@@ -221,13 +221,25 @@ public class ResultPipelineSafetyApiTests
 
         var k = await Json(await Enter(tech, t["K"], 7.5));
         Assert.Equal("NEEDS_REVIEW", S(k["status"]));
-        await Problem(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія" }), HttpStatusCode.Conflict, "PANIC_CALL_REQUIRED");
-        // Дзвінок без повторення значення лікарем (read-back) не відкриває верифікацію.
-        await Json(await tech.PostAsJsonAsync($"{Base}/panic-calls", new { resultId = S(k["resultId"]), doctorName = "Лікар " + tag, phone = "+380501112233", readbackConfirmed = false }));
-        await Problem(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія" }), HttpStatusCode.Conflict, "PANIC_CALL_REQUIRED");
-        await Json(await tech.PostAsJsonAsync($"{Base}/panic-calls", new { resultId = S(k["resultId"]), doctorName = "Лікар " + tag, phone = "+380501112233", readbackConfirmed = true }));
-        var verified = await Json(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія, лікаря повідомлено" }));
-        Assert.Equal("VERIFIED", S(verified["status"]));
+        // Режим «верифікація лише після запису сповіщення» (BEFORE_VERIFY); типовий AFTER_WITHIN_N не блокує — див. VerificationPolicyApiTests
+        var critical = await Json(await admin.GetAsync($"{Base}/settings/critical"));
+        critical["notifyMode"] = "BEFORE_VERIFY"; critical["reason"] = "перевірка блокування";
+        await Json(await admin.PutAsJsonAsync($"{Base}/settings/critical", critical));
+        try
+        {
+            await Problem(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія" }), HttpStatusCode.Conflict, "CRITICAL_NOTICE_REQUIRED");
+            // Дзвінок без повторення значення лікарем (read-back) не відкриває верифікацію.
+            await Json(await tech.PostAsJsonAsync($"{Base}/panic-calls", new { resultId = S(k["resultId"]), doctorName = "Лікар " + tag, phone = "+380501112233", readbackConfirmed = false }));
+            await Problem(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія" }), HttpStatusCode.Conflict, "CRITICAL_NOTICE_REQUIRED");
+            await Json(await tech.PostAsJsonAsync($"{Base}/panic-calls", new { resultId = S(k["resultId"]), doctorName = "Лікар " + tag, phone = "+380501112233", readbackConfirmed = true }));
+            var verified = await Json(await doctor.PostAsJsonAsync($"{Base}/results/{t["K"]}/verify", new { comment = "гіперкаліємія, лікаря повідомлено" }));
+            Assert.Equal("VERIFIED", S(verified["status"]));
+        }
+        finally
+        {
+            critical["notifyMode"] = "AFTER_WITHIN_N";
+            await Json(await admin.PutAsJsonAsync($"{Base}/settings/critical", critical));
+        }
 
         var glu = await Json(await Enter(tech, t["GLU"], 9.5));
         Assert.Equal("RESULTED", S(glu["status"]));

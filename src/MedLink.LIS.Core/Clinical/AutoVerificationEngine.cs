@@ -35,7 +35,7 @@ public static class AutoVerificationEngine
     {
         var reasons = new List<string>();
         if (!input.HasValue) reasons.Add("Результат порожній");
-        if (ResultFlags.IsCritical(input.Flag)) reasons.Add("Критичне (панічне) значення — потрібен лікар-лаборант");
+        if (ResultFlags.IsCritical(input.Flag)) reasons.Add("Критичне значення — потрібен лікар-лаборант");
         else if (input.Flag != ResultFlags.Normal) reasons.Add("Результат поза нормою" + (input.Flag switch { "LOW" => " (нижче)", "HIGH" => " (вище)", _ => "" }));
         if (!AnalyzerFlagsAreClean(input.AnalyzerFlags)) reasons.Add($"Прапорці аналізатора: {input.AnalyzerFlags}");
         if (input.DeltaAlert) reasons.Add("Різка зміна відносно попереднього результату");

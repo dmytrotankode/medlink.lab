@@ -11,7 +11,7 @@ const ROUTES = [
   ['Пункт забору', '/laboratory/phlebotomy', /Пункт забору/],
   ['Логістика', '/laboratory/logistics', /Логістика зразків/],
   ['Робочий стіл', '/laboratory/workstation', /Робочий стіл лаборанта/],
-  ['Валідація', '/laboratory/validation', /Валідація та паніка/],
+  ['Валідація', '/laboratory/validation', /Валідація та критичні значення/],
   ['ВКЯ', '/laboratory/quality-control', /контроль якості/i],
   ['Біобанк', '/laboratory/biobank', /Біобанк/],
   ['Реагенти', '/laboratory/reagents', /Склад реагентів/],
@@ -50,7 +50,7 @@ test('хедер: користувач, індикатори шлюзу та п�
   await page.waitForLoadState('networkidle');
   await expect(page.getByTestId('headerUser')).toBeVisible();
   await expect(page.locator('.header-chip').filter({ hasText: /Шлюз/ })).toBeVisible();
-  await expect(page.locator('.header-chip').filter({ hasText: /Паніка/ })).toBeVisible();
+  await expect(page.locator('.header-chip').filter({ hasText: /Критичн/ })).toBeVisible();
   await expect(page.locator('.q-drawer').first()).toBeVisible();
   await expect(page.locator('.q-drawer')).toContainText('Робочий стіл лаборанта');
 });

@@ -1,6 +1,6 @@
 <template>
   <div class="settings-page" data-testid="settingsPage">
-    <page-header :title="$tr('Налаштування лабораторії')" icon="fas fa-cog" :subtitle="$tr('Реквізити, логотип, нумератори, принтер етикеток, бланки, телефон паніки, retention')" :breadcrumbs="[{ label: $tr('Адміністрування') }, { label: $tr('Налаштування') }]">
+    <page-header :title="$tr('Налаштування лабораторії')" icon="fas fa-cog" :subtitle="$tr('Реквізити, логотип, нумератори, принтер етикеток, бланки, верифікація, критичні значення, retention')" :breadcrumbs="[{ label: $tr('Адміністрування') }, { label: $tr('Налаштування') }]">
       <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="load" />
       <q-btn v-if="can.edit" data-guide-id="settings-save" unelevated dense color="primary" icon="save" :label="$tr('Зберегти')" :loading="saving" data-testid="settingsSave" @click="save" />
     </page-header>
@@ -20,7 +20,7 @@
             <div class="col-6"><q-input v-model="form.email" outlined dense label="E-mail" /></div>
             <div class="col-6"><q-input v-model="form.directorName" outlined dense :label="$tr('Керівник / завідувач')" /></div>
             <div class="col-6"><q-input v-model="form.workingHours" outlined dense :label="$tr('Графік роботи')" /></div>
-            <div data-testid="settingsPanicPhone" class="col-12"><q-input v-model="form.panicPhone" outlined dense :label="$tr('Телефон для панічних сповіщень (черговий лікар)')" data-testid="panicPhone"><template v-slot:prepend><q-icon name="call" color="negative" /></template></q-input></div>
+            <div data-testid="settingsPanicPhone" class="col-12"><q-input v-model="form.panicPhone" outlined dense :label="$tr('Телефон для сповіщень про критичні значення (черговий лікар)')" data-testid="panicPhone"><template v-slot:prepend><q-icon name="call" color="negative" /></template></q-input></div>
             <div class="col-12 col-md-8"><q-toggle v-model="form.blockOnExpiredCalibration" color="warning" :label="$tr('Забороняти введення та верифікацію результатів при простроченому калібруванні приладу')" data-testid="settingsBlockCalibration" /></div>
             <div class="col-12 col-md-4"><q-input v-model.number="form.calibrationWarnDays" outlined dense type="number" min="0" max="90" :label="$tr('Нагадувати про калібрування за, діб')" data-testid="settingsCalibWarnDays" /></div>
           </div>
@@ -153,6 +153,9 @@
           <q-input v-model="form.reportFooter" outlined dense autogrow :label="$tr('Нижній колонтитул бланка (підписи, застереження)')" class="q-mt-sm" />
         </div>
 
+        <verification-settings :readonly="!can.edit" />
+        <critical-settings :readonly="!can.edit" />
+
         <div class="medlink-card q-pa-md q-mb-md" data-testid="retentionSettings">
           <div class="section-title"><q-icon name="auto_delete" class="q-mr-xs" />{{ $tr('Зберігання журналів (retention)') }}</div>
           <div class="row q-col-gutter-sm">
@@ -176,10 +179,13 @@ import { tr as _tr } from '@/i18n';
 import apiMixin from '../../mixins/apiMixin';
 import { allows } from '../../utils/resultRules';
 import { printTest, printerFromSettings, AGENT_UNREACHABLE_MESSAGE } from '../../services/printAgentService';
+import VerificationSettings from './settings/VerificationSettings.vue';
+import CriticalSettings from './settings/CriticalSettings.vue';
 
 
 export default {
   name: 'LabSettings',
+  components: { VerificationSettings, CriticalSettings },
   mixins: [apiMixin],
   data () {
     return {
