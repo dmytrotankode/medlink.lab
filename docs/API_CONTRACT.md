@@ -2410,6 +2410,9 @@ API сумісні з клієнтами ЛІС (`TurboSmsProvider`, `ViberBotPr
 **Помилки:** 409 `STAND_FROZEN` (заморожено — запис відео); 409 `STAND_RUN_IN_PROGRESS` (інший прогін — спільне `pg_try_advisory_lock(hashtext('lis-stand-roll-forward'))`; `POST /stand-console/reset` і `/prepare` під час прогону теж повертають цю відмову).
 
 **Інваріанти** (порядок виконання): `DATE-BOMBS`, `ORD-STALE`, `CASH` (лише КДЛ з касою), `ORD-HISTORY`, `ORD-TODAY`, `CITO`, `CRIT` (лише ХОКЛ), `QC-LOTS`, `QC-MORNING`, `LOT-EXP`, `STOCK-LOW`, `QUEUE`, `JOURNAL`, `COURIER`, `PREAUTH`, `SENDOUT`, `EHE`, `MIS-IN`, `DUTY` (ХОКЛ), `KPI`. Червоний — відновлюваний інваріант, що лишився порушеним після відновлення; статус прогону тоді `PARTIAL`.
+- Кожен підрахунок і ремонт — у контексті організації (`RunInTenantAsync`), зокрема й ремонти `ORD-HISTORY`/`ORD-TODAY`, що самі ділять роботу на транзакції по добах.
+- Дії прокрутки виконує «Робот стенду» (профіль ролі `LAB_ADMIN`), верифікацію — лікар лабораторії організації: права беруться з профілів цього службового актора (`ICurrentEmployee.SetServiceActor`, лише серверний код прокрутки після перевірки ключа або права пульта), а не з користувача запиту; заголовки чи адреса запиту їх не дають.
+- `ORD-STALE` (ХОКЛ) не рахує замовлення тимчасових карток масового надходження, що чекають ідентифікації: ремонт їх навмисно не закриває (прибирає підготовка сцени).
 
 **Налаштування:** `Lab:StandConsole:AutomationKey`, `FreezeDefaultHours` (24), `FreezeMaxHours` (72); `Lab:StandConsole:RollForward:Tenants:{i}:{Id,Profile,OrdersPerDay}`, `LookbackDays` (7), `MaxGapDaysPerRun` (3), `MinDayShare` (0.6), `NightMinHokl` (15), `NightMinCommercial` (5).
 

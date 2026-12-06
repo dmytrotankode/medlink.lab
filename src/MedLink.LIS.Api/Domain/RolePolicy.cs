@@ -28,6 +28,7 @@ public sealed class RolePolicy : IRolePolicy
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly LisDbContext _db;
     private readonly Dictionary<string, bool> _checked = new();
+    private readonly Dictionary<string, UserInfo> _actors = new();
     private LabSettings? _clinic;
 
     public RolePolicy(ICurrentEmployee current, IUserInfoService userService, IHttpContextAccessor httpContextAccessor, LisDbContext db)
@@ -41,9 +42,11 @@ public sealed class RolePolicy : IRolePolicy
     public bool Can(string operationName)
     {
         if (!_current.IsResolved) return false;
-        if (_checked.TryGetValue(operationName, out var allowed)) return allowed;
+        // ключ — співробітник і операція: службові дії стенду в одному запиті виконують робот і лікар верифікації
+        var key = _current.EmployeeId + "|" + operationName;
+        if (_checked.TryGetValue(key, out var allowed)) return allowed;
         allowed = TryAssert(CurrentUser(), operationName);
-        _checked[operationName] = allowed;
+        _checked[key] = allowed;
         return allowed;
     }
 
@@ -86,7 +89,25 @@ public sealed class RolePolicy : IRolePolicy
     private bool ClosedLocked(string entity, string action, string status) =>
         entity == LisEntities.Order && action == OrderActions.Reopen && status == OrderStatuses.Released && Clinic.LockClosedOrders;
 
-    private BaseUserInfo? CurrentUser() => _httpContextAccessor.HttpContext == null ? _userService.SystemUser : _userService.GetCurrentUserInfo();
+    private BaseUserInfo? CurrentUser() =>
+        _current.IsResolved && _current.IsServiceActor ? ServiceActor()
+        : _httpContextAccessor.HttpContext == null ? _userService.SystemUser : _userService.GetCurrentUserInfo();
+
+    /// <summary>
+    /// Службовий актор стенду (робот стенду, лікар верифікації нічної прокрутки) діє з правами своїх профілів безпеки, а не користувача запиту:
+    /// виклик автоматики анонімний (лише ключ стенду), а з пульта — права людини, що натиснула кнопку.
+    /// </summary>
+    private UserInfo ServiceActor()
+    {
+        var id = _current.EmployeeId;
+        if (_actors.TryGetValue(id, out var cached)) return cached;
+        var userId = Guid.TryParse(id, out var g) ? g : Guid.Empty;
+        var profileId = _current.ProfileId != Guid.Empty ? _current.ProfileId
+            : _db.UserProfiles!.AsNoTracking().Where(l => l.UserId == userId && l.RecordState != global::Core.Base.Data.RecordState.Deleted).OrderBy(l => l.Id).Select(l => l.ProfileId).FirstOrDefault();
+        var user = new UserInfo { Id = id, UserId = userId, ProfileId = profileId, Rights = _db.GetUserRights(profileId, userId) };
+        _actors[id] = user;
+        return user;
+    }
 
     private static bool TryAssert(BaseUserInfo? userInfo, string operationName)
     {

@@ -196,8 +196,9 @@ public sealed class OrdStaleInvariant : IStandInvariant
         if (!c.IsHokl) return CommercialDayGenerator.StaleQuery(c.Db, c.Now, c.RobotId).CountAsync();
         var routine = c.Now.AddHours(-36);
         var cito = c.Now.AddHours(-6);
-        return c.Db.Orders.AsNoTracking().CountAsync(o => o.PathologyKind == null && o.LabDepartment == null && o.MisReferralId == null && o.ReleasedAt == null
-                                                         && StandInvariants.OpenStatuses.Contains(o.Status) && (o.OrderDatetime < routine || (o.IsUrgentCito && o.OrderDatetime < cito)));
+        return c.Db.Orders.AsNoTracking().Where(HoklLiveRepair.NotAwaitingIdentification(c.Db))
+            .CountAsync(o => o.PathologyKind == null && o.LabDepartment == null && o.MisReferralId == null && o.ReleasedAt == null
+                             && StandInvariants.OpenStatuses.Contains(o.Status) && (o.OrderDatetime < routine || (o.IsUrgentCito && o.OrderDatetime < cito)));
     }
 
     public async Task<StandCheck> CheckAsync(StandRunContext c)
@@ -242,7 +243,8 @@ public sealed class HistoryInvariant : IStandInvariant
     public async Task<int> RepairAsync(StandRunContext c)
     {
         // найсвіжіші пропуски — першими (вчора важливіше), у межах доби — за зростанням дати (номери змін каси й замовлень ідуть по порядку)
-        var todo = (await GapsAsync(c)).OrderByDescending(g => g.Day).Take(c.Options.MaxGapDaysPerRun).OrderBy(g => g.Day).ToList();
+        // ремонт іде поза спільною транзакцією (OwnTransactions): підрахунок — у контексті організації, інакше RLS: «app.tenant_id is not set»
+        var todo = (await c.Db.RunInTenantAsync(() => GapsAsync(c))).OrderByDescending(g => g.Day).Take(c.Options.MaxGapDaysPerRun).OrderBy(g => g.Day).ToList();
         var added = 0;
         foreach (var (day, have, want) in todo)
         {
@@ -280,7 +282,7 @@ public sealed class OrdTodayInvariant : IStandInvariant
 
     public async Task<int> RepairAsync(StandRunContext c)
     {
-        var (have, _) = await CountAsync(c);
+        var (have, _) = await c.Db.RunInTenantAsync(() => CountAsync(c));
         var target = (int)Math.Round(Math.Max(StandProfiles.Expected(c.Tenant.Profile, c.Tenant.OrdersPerDay, c.TodayLocal, c.LocalNow),
             c.LocalNow.Hour >= 5 ? (c.IsHokl ? c.Options.NightMinHokl : c.Options.NightMinCommercial) : 0));
         if (target <= have) return 0;

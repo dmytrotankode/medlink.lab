@@ -111,7 +111,7 @@ public sealed class CommercialDayGenerator
     {
         e ??= _robot;
         if (e == null) return;
-        _current.Set(e, e.Id, "stand-robot");
+        _current.SetServiceActor(e, StandRobot.ActorIp);
         _db.CurrentUserId = e.Id;
     }
 

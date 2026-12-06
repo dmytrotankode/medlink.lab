@@ -109,6 +109,13 @@ public class StandRollForwardTests
         }
         Assert.True((int)Tenant(first, StandProfiles.CommercialLab)["daysFilled"]! > 0, "КДЛ: історію не дозаповнено — " + Describe(Tenant(first, StandProfiles.CommercialLab)));
 
+        // забір і прийом пробірок КДЛ виконує «Робот стенду» зі своїми правами (виклик автоматики анонімний): минулі доби без незабраних пробірок
+        var robot = StandRobot.EmployeeId(_f.TenantId);
+        var dayAgo = DateTime.UtcNow.AddDays(-1);
+        var pending = await _f.InTenantAsync(_f.TenantId, db => db.Samples.AsNoTracking()
+            .CountAsync(s => s.Order!.CreatedBy == robot && s.Status == SampleStatuses.Pending && s.Order.Status != OrderStatuses.Cancelled && s.Order.OrderDatetime < dayAgo));
+        Assert.Equal(0, pending);
+
         // зміна каси, відкрита кілька діб тому, закрита сервісом каси з Z-звітом на кінець своєї доби
         if (staleShift != null)
         {

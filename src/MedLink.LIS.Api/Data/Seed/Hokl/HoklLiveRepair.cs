@@ -254,6 +254,14 @@ public sealed class HoklLiveRepair
     // ------------------------------------------------------------------ закриття застарілих
 
     /// <summary>Доводить до видачі незавершені направлення, старші за 12 год (CITO — за 46 хв, тобто після строку). Повертає: кількість, ідентифікатори CITO, дзвінки, межі дат.</summary>
+    /// <summary>
+    /// Замовлення масового надходження на тимчасовій картці, ще не ідентифікованій, лишаються відкритими (чекають ідентифікації; прибирає їх підготовка сцени).
+    /// Той самий фільтр — у закритті застарілих і в інваріанті стенду ORD-STALE, інакше інваріант червоний, а ремонт нічого не змінює.
+    /// </summary>
+    public static System.Linq.Expressions.Expression<Func<LabOrder, bool>> NotAwaitingIdentification(LisDbContext db) =>
+        o => o.ClinicalNotes == null || !o.ClinicalNotes.StartsWith("Масове надходження")
+             || !db.PatientIdentifiers.Any(i => i.PatientId == o.PatientId && i.System == MedLink.LIS.Api.Services.MassCasualtyService.TemporarySystem);
+
     private async Task<(int Closed, List<string> CitoClosed, int Calls, DateTime? From, DateTime? To)> CloseOldAsync(DateTime now)
     {
         _tests = await _db.Tests.AsNoTracking().ToDictionaryAsync(t => t.Code, StringComparer.OrdinalIgnoreCase);
@@ -262,9 +270,8 @@ public sealed class HoklLiveRepair
         var ids = await _db.Orders.AsNoTracking()
             .Where(o => o.PathologyKind == null && o.LabDepartment == null && OpenStatuses.Contains(o.Status) && o.ReleasedAt == null
                         && (o.OrderDatetime < routineCutoff || (o.IsUrgentCito && o.OrderDatetime < citoCutoff))
-                        && o.MisReferralId == null
-                        && (o.ClinicalNotes == null || !o.ClinicalNotes.StartsWith("Масове надходження")
-                            || !_db.PatientIdentifiers.Any(i => i.PatientId == o.PatientId && i.System == MedLink.LIS.Api.Services.MassCasualtyService.TemporarySystem)))
+                        && o.MisReferralId == null)
+            .Where(NotAwaitingIdentification(_db))
             .Select(o => o.Id).ToListAsync();
         if (ids.Count == 0) return (0, new List<string>(), 0, null, null);
 

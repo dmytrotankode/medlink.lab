@@ -19,6 +19,10 @@ public interface ICurrentEmployee
     string? Ip { get; }
     bool IsResolved { get; }
     void Set(OrgEmployee? employee, string requestedId, string? ip, Guid profileId = default);
+    /// <summary>Службовий актор серверного коду (робот стенду, лікар верифікації нічної прокрутки): права — з його власних профілів.
+    /// Ставиться лише викликом SetServiceActor із серверного коду; HTTP-конвеєр (Set) його завжди скидає.</summary>
+    bool IsServiceActor => false;
+    void SetServiceActor(OrgEmployee employee, string? ip) => Set(employee, employee.Id, ip);
 }
 
 public sealed class CurrentEmployee : ICurrentEmployee
@@ -31,8 +35,17 @@ public sealed class CurrentEmployee : ICurrentEmployee
     public string? Ip { get; private set; }
     public bool IsResolved { get; private set; }
 
+    public bool IsServiceActor { get; private set; }
+
+    public void SetServiceActor(OrgEmployee employee, string? ip)
+    {
+        Set(employee, employee.Id, ip);
+        IsServiceActor = true;
+    }
+
     public void Set(OrgEmployee? employee, string requestedId, string? ip, Guid profileId = default)
     {
+        IsServiceActor = false;
         EmployeeId = employee?.Id ?? requestedId;
         FullName = employee?.Caption;
         LabRoles = MedLink.LIS.Api.Domain.LabRoles.Ordered(employee?.LabRoles);

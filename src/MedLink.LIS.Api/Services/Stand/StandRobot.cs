@@ -17,6 +17,8 @@ public static class StandRobot
     public const string LastName = "Робот", FirstName = "стенду";
     public const string Caption = "Робот стенду";
     public const string Position = "Службовий обліковий запис нічної актуалізації стенду";
+    /// <summary>Мітка службового актора в журналі аудиту (ICurrentEmployee.Ip). Права не дає: їх визначає лише ICurrentEmployee.IsServiceActor (SetServiceActor).</summary>
+    public const string ActorIp = "stand-robot";
 
     public static string EmployeeId(string tenantId) => DeterministicGuid.For("stand:robot:" + tenantId.ToLowerInvariant());
 
@@ -44,7 +46,7 @@ public static class StandRobot
             db.ChangeTracker.Clear();
             robot = await db.Employees.AsNoTracking().FirstAsync(e => e.Id == id);
         }
-        current.Set(robot, id, "stand-robot");
+        current.SetServiceActor(robot, ActorIp);
         db.CurrentUserId = id;
         return id;
     }
