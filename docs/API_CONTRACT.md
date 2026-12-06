@@ -2261,3 +2261,24 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
   - газоаналізатор `OKL-ABL800-ICU` (ВАІТ) без зв'язку ~95 хв (`isOnline=false`, `offlineSince`, `lastError`) і з чергою: `GET /work/summary` — `longOffline=true`, `queue>0`; якщо черга порожня, на прилад призначаються відкриті показники газів крові. Прилад без параметрів з'єднання, тож лічильник шлюзу (розд. 33) не змінюється;
   - перевірка відновлення: якщо немає копії зі `verifyStatus=OK` за 7 діб, у фоні (окрема область, від імені адміністратора) `DbMaintenanceService` створює копію організації (`MANUAL`, примітка «Щотижнева перевірка відновлення») і перевіряє її відновленням (`POST /system/db/backups/{id}/verify`); попередні копії цієї перевірки видаляються.
 
+### Щоденна актуалізація даних стенду (WP-1, 05.12.2026; міграція `0054_stand_run`)
+
+Діє лише за `Lab:StandConsole:Enabled=true`. Таблиці: `lab_stand_run` (тенантна, RLS; `run_id`, `kind=ROLL_FORWARD`, `trigger AUTOMATION|CONSOLE`, `status RUNNING|DONE|PARTIAL|FAILED|DRY_RUN`, `profile`, `dry_run`, `business_day`, `started_at`, `finished_at`, `orders_added`, `days_filled`, `repaired`, `red_invariants`, `report_json`, `error`) і `lab_stand_state` (глобальна; `code='stand.freeze'`, `freeze_until`, `reason`, `set_by`).
+
+**Пульт** (право `StandConsoleManage`; поточна організація має бути в переліку стенду, інакше 409 `STAND_TENANT_NOT_CONFIGURED`):
+- `GET /stand-console/freshness` → `{freeze:{active, until, reason, setBy}, lastRun, tenant:{tenantId, tenantName, profile, status, red:[code], invariants:[{code, title, ok, actual, expected, repairable, repaired, changes, note, error, ms}]}}`.
+- `POST /stand-console/roll-forward?dryRun=false` → `{runId, dryRun, freeze, tenants:[{tenantId, tenantName, profile, runId, status, dryRun, startedAt, finishedAt, ordersAdded, daysFilled, repaired, red, invariants, error}]}`.
+- `POST /stand-console/freeze` (`{hours?, until?, reason?}`; за замовчуванням 24 год; довша заморозка обрізається до `Lab:StandConsole:FreezeMaxHours`=72) і `DELETE /stand-console/freeze` → `{active, until, reason, setBy}`.
+- `GET /stand-console/status` додатково повертає `standProfile` (`HOKL|COMMERCIAL_LAB|null`), `freeze`, `lastRun`.
+
+**Автоматика** (без входу користувача; заголовок `X-MedLink-Stand-Key` = `Lab:StandConsole:AutomationKey`; ключ не задано → 404, ключ відсутній чи хибний → 401 `STAND_KEY_INVALID`):
+- `POST /stand-console/automation/roll-forward?dryRun=false&tenantId=` — усі організації стенду (або одна), кожна у своїй області й транзакціях; відповідь як у пульта.
+- `GET /stand-console/automation/freshness`, `GET /stand-console/automation/status` (`{freeze}`), `POST|DELETE /stand-console/automation/freeze`.
+
+**Помилки:** 409 `STAND_FROZEN` (заморожено — запис відео); 409 `STAND_RUN_IN_PROGRESS` (інший прогін — спільне `pg_try_advisory_lock(hashtext('lis-stand-roll-forward'))`; `POST /stand-console/reset` і `/prepare` під час прогону теж повертають цю відмову).
+
+**Інваріанти** (порядок виконання): `DATE-BOMBS`, `ORD-STALE`, `CASH` (лише КДЛ з касою), `ORD-HISTORY`, `ORD-TODAY`, `CITO`, `CRIT` (лише ХОКЛ), `QC-LOTS`, `QC-MORNING`, `LOT-EXP`, `STOCK-LOW`, `QUEUE`, `JOURNAL`, `COURIER`, `PREAUTH`, `SENDOUT`, `EHE`, `MIS-IN`, `DUTY` (ХОКЛ), `KPI`. Червоний — відновлюваний інваріант, що лишився порушеним після відновлення; статус прогону тоді `PARTIAL`.
+
+**Налаштування:** `Lab:StandConsole:AutomationKey`, `FreezeDefaultHours` (24), `FreezeMaxHours` (72); `Lab:StandConsole:RollForward:Tenants:{i}:{Id,Profile,OrdersPerDay}`, `LookbackDays` (7), `MaxGapDaysPerRun` (3), `MinDayShare` (0.6), `NightMinHokl` (15), `NightMinCommercial` (5).
+
+Нічна задача (таймер — WP-9): `curl -fsS -X POST -H "X-MedLink-Stand-Key: $LIS_STAND_KEY" https://<стенд>/api/v1/lab/stand-console/automation/roll-forward` о 05:10 і 07:45 за Києвом.

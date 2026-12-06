@@ -350,6 +350,7 @@ public class TenancyTests
         Assert.Empty(await ReadStringsAsync(connection, """
             SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public' AND c.relkind = 'r' AND left(c.relname, 4) = 'lab_'
+              AND c.relname <> 'lab_stand_state' -- глобальний стан стенду (заморозка) без організації
               AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
             """));
     }
@@ -367,7 +368,7 @@ public class TenancyTests
     public void Every_tenant_scoped_entity_has_a_required_uuid_tenant_column_that_leads_an_index_and_a_query_filter()
     {
         using var db = Context(_f.AppConnectionString);
-        var global = new HashSet<Type> { typeof(CmnEnumRecord), typeof(CmnPerson), typeof(EheServiceCatalogService), typeof(TnTenant), typeof(IdUser), typeof(IdPermission), typeof(LabBiomaterialType), typeof(LabTubeType), typeof(LabMethodType), typeof(LabAnalyzerType), typeof(LabMicroOrganism), typeof(LabAntibiotic), typeof(CdnSpeciality), typeof(EhdDictionary), typeof(CdnSpecialityEhealthEvomisMap), typeof(SysApplicationSetting), typeof(OrgOrganization), typeof(MisOrganizationAddress) };
+        var global = new HashSet<Type> { typeof(CmnEnumRecord), typeof(CmnPerson), typeof(EheServiceCatalogService), typeof(TnTenant), typeof(IdUser), typeof(IdPermission), typeof(LabBiomaterialType), typeof(LabTubeType), typeof(LabMethodType), typeof(LabAnalyzerType), typeof(LabMicroOrganism), typeof(LabAntibiotic), typeof(CdnSpeciality), typeof(EhdDictionary), typeof(CdnSpecialityEhealthEvomisMap), typeof(SysApplicationSetting), typeof(OrgOrganization), typeof(MisOrganizationAddress), typeof(LabStandState) };
         var organizationScoped = new HashSet<Type> { typeof(EhdEmployee), typeof(EhdEmployeeProfile), typeof(EhdSpeciality), typeof(EhdHealthCareService), typeof(OrgDepartment), typeof(EhdOrganization), typeof(EhdDivision), typeof(EhdPerson), typeof(EhdAddress), typeof(EhdPhone), typeof(EhdDocument), typeof(EhdAccreditation), typeof(EhdLicense), typeof(EhdArchive) };
         var failures = new List<string>();
         foreach (var entity in db.Model.GetEntityTypes().Where(e => e.ClrType.Namespace == typeof(TnTenant).Namespace && e.GetTableName() != null && !e.IsOwned()))
