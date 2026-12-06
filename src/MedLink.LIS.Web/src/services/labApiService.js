@@ -533,6 +533,10 @@ const labApi = {
   standConsoleStatus: () => data(http.get('/stand-console/status')),
   standConsoleReset: () => data(http.post('/stand-console/reset')),
   standConsoleEvent: (kind, body) => data(http.post(`/stand-console/events/${kind}`, body || {})),
+  standConsoleFreshness: () => data(http.get('/stand-console/freshness')),
+  standConsoleRollForward: () => data(http.post('/stand-console/roll-forward')),
+  standConsoleFreeze: body => data(http.post('/stand-console/freeze', body || {})),
+  standConsoleUnfreeze: () => data(http.delete('/stand-console/freeze')),
   volume: params => data(http.get('/analytics/volume', { params: clean(params) })),
   exportXlsxUrl: (report, params = {}) => {
     const q = new URLSearchParams(clean({ report, ...params })).toString();

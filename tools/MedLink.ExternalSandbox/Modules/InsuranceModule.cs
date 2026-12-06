@@ -23,7 +23,7 @@ public static class InsuranceModule
             lock (store.Gate) return Results.Json(Check(store.State, number, onDate == default ? DateTime.UtcNow : onDate));
         });
 
-        g.MapPost("/guarantees", async (HttpRequest r, SandboxOptions o, SandboxStore store) =>
+        g.MapPost("/guarantees", async (HttpRequest r, SandboxOptions o, SandboxStore store, ScenarioEngine engine) =>
         {
             if (Denied(r, o) is { } d) return d;
             var body = await PayModule.ReadJsonAsync(r);
@@ -36,11 +36,14 @@ public static class InsuranceModule
             {
                 if (store.State.Guarantees.Values.FirstOrDefault(x => x.ExternalRef == externalRef) is { } existing) return Results.Json(GuaranteeDto(existing));
                 var now = DateTime.UtcNow;
+                var sd = engine.Resolve("insurance", "guarantee.decision");
+                var sc = PendingScenario.Of(sd);
                 var gr = new GuaranteeRec
                 {
                     Id = Guid.NewGuid().ToString(), ExternalRef = externalRef, PolicyNumber = policy.Trim(), PatientName = body["patient"]?["name"]?.ToString(), BirthDate = body["patient"]?["birthDate"]?.ToString(),
                     Services = services.Select(s => new GuaranteeService { Code = s?["code"]?.ToString() ?? "", Name = s?["name"]?.ToString() ?? "", Amount = Dec(s?["amount"]) }).ToList(),
-                    CreatedAt = now, UpdatedAt = now, DecideAt = o.Insurance.DecisionSeconds > 0 ? now.AddSeconds(o.Insurance.DecisionSeconds) : null
+                    CreatedAt = now, UpdatedAt = now, Scenario = sc,
+                    DecideAt = sc?.Hold == true ? null : o.Insurance.DecisionSeconds > 0 || sd.DelayMs > 0 ? now.AddSeconds(Math.Max(0, o.Insurance.DecisionSeconds)).AddMilliseconds(sd.DelayMs) : sc != null ? now : null
                 };
                 store.State.Guarantees[gr.Id] = gr;
                 store.Touch();
@@ -75,13 +78,13 @@ public static class InsuranceModule
                 if (gr.Status != "PENDING") return Error(HttpStatusCode.Conflict, "ALREADY_DECIDED", "Рішення вже ухвалено");
                 var decision = body?["decision"]?.ToString()?.ToUpperInvariant();
                 if (decision == "REJECTED") Reject(gr, body?["reasonCode"]?.ToString() ?? "OTHER", body?["reasonText"]?.ToString() ?? "Відмовлено страховою");
-                else Decide(store.State, o, gr);
+                else Decide(store.State, o, gr, partial: decision == "PARTIAL");
                 store.Touch();
                 return Results.Json(GuaranteeDto(gr));
             }
         });
 
-        g.MapPost("/registries", async (HttpRequest r, SandboxOptions o, SandboxStore store) =>
+        g.MapPost("/registries", async (HttpRequest r, SandboxOptions o, SandboxStore store, ScenarioEngine engine) =>
         {
             if (Denied(r, o) is { } d) return d;
             var body = await PayModule.ReadJsonAsync(r);
@@ -92,9 +95,12 @@ public static class InsuranceModule
             {
                 if (store.State.Registries.Values.FirstOrDefault(x => x.Number == number) is { } existing) return Results.Json(RegistryDto(existing));
                 var now = DateTime.UtcNow;
+                var sd = engine.Resolve("insurance", "registry.process");
+                var sc = PendingScenario.Of(sd);
                 var reg = new RegistryRec
                 {
-                    Id = Guid.NewGuid().ToString(), Number = number, PayerCode = body["payerCode"]?.ToString(), CreatedAt = now, ProcessAt = now.AddSeconds(Math.Max(0, o.Insurance.RegistrySeconds)),
+                    Id = Guid.NewGuid().ToString(), Number = number, PayerCode = body["payerCode"]?.ToString(), CreatedAt = now, Scenario = sc,
+                    ProcessAt = sc?.Hold == true ? null : now.AddSeconds(Math.Max(0, o.Insurance.RegistrySeconds)).AddMilliseconds(sd.DelayMs),
                     PeriodFrom = DateTime.TryParse(body["periodFrom"]?.ToString(), out var pf) ? pf : null, PeriodTo = DateTime.TryParse(body["periodTo"]?.ToString(), out var pt) ? pt : null,
                     Lines = lines.Select((l, i) => new RegistryLine
                     {
@@ -147,18 +153,20 @@ public static class InsuranceModule
     private static string PolicyStatus(SandboxState s, string number, DateTime on) =>
         !s.Policies.TryGetValue(number, out var p) ? "NOT_FOUND" : p.Blocked ? "BLOCKED" : on.Date < p.ValidFrom.Date || on.Date > p.ValidTo.Date ? "EXPIRED" : "VALID";
 
-    private static void Reject(GuaranteeRec gr, string code, string text)
+    public static void Reject(GuaranteeRec gr, string code, string text)
     {
-        gr.Status = "REJECTED"; gr.ReasonCode = code; gr.ReasonText = text; gr.UpdatedAt = DateTime.UtcNow;
+        gr.Status = "REJECTED"; gr.ReasonCode = code; gr.ReasonText = text; gr.UpdatedAt = DateTime.UtcNow; gr.DecideAt = null;
         foreach (var sv in gr.Services) sv.Approved = false;
     }
 
-    /// <summary>Рішення за правилами: поліс чинний, послуга в межах ліміту програми.</summary>
-    private static void Decide(SandboxState s, SandboxOptions o, GuaranteeRec gr)
+    /// <summary>Рішення за правилами: поліс чинний, послуга в межах ліміту програми. partial — погоджується лише перша половина послуг.</summary>
+    public static void Decide(SandboxState s, SandboxOptions o, GuaranteeRec gr, bool partial = false)
     {
+        gr.DecideAt = null;
         var ps = PolicyStatus(s, gr.PolicyNumber, DateTime.UtcNow);
         if (ps != "VALID") { Reject(gr, "POLICY_" + ps, ps switch { "EXPIRED" => "Поліс не діє на дату звернення", "BLOCKED" => "Поліс заблоковано", _ => "Поліс не знайдено" }); return; }
-        foreach (var sv in gr.Services) sv.Approved = sv.Amount <= o.Insurance.ServiceLimit;
+        var half = Math.Max(1, (gr.Services.Count + 1) / 2);
+        for (var i = 0; i < gr.Services.Count; i++) gr.Services[i].Approved = gr.Services[i].Amount <= o.Insurance.ServiceLimit && (!partial || i < half || gr.Services.Count == 1);
         if (!gr.Services.Any(x => x.Approved == true)) { Reject(gr, "SERVICE_NOT_COVERED", "Послуги не покриваються програмою страхування"); return; }
         s.Counter++;
         gr.Status = "APPROVED";
@@ -169,19 +177,56 @@ public static class InsuranceModule
         gr.UpdatedAt = DateTime.UtcNow;
     }
 
+    /// <summary>Рішення оператора по кожній послузі: погоджено лише позначені (решта — з причиною). Нічого не позначено — відмова.</summary>
+    public static void DecideServices(SandboxState s, GuaranteeRec gr, ISet<int> approved, string? reason)
+    {
+        if (approved.Count == 0) { Reject(gr, "SERVICE_NOT_COVERED", string.IsNullOrWhiteSpace(reason) ? "Послуги не погоджено лікарем-експертом страхової" : reason.Trim()); return; }
+        for (var i = 0; i < gr.Services.Count; i++) gr.Services[i].Approved = approved.Contains(i);
+        s.Counter++;
+        gr.Status = "APPROVED"; gr.DecideAt = null;
+        gr.AuthorizationNumber = $"ГЛ-{DateTime.UtcNow:yy}-{s.Counter:000000}";
+        gr.FranchiseAmount = s.Policies.TryGetValue(gr.PolicyNumber, out var pol) ? pol.FranchiseAmount : 0m;
+        gr.ApprovedAmount = gr.Services.Where(x => x.Approved == true).Sum(x => x.Amount);
+        gr.ValidTo = DateTime.UtcNow.Date.AddDays(30);
+        if (gr.Services.Any(x => x.Approved != true)) { gr.ReasonCode = "PARTIALLY_APPROVED"; gr.ReasonText = string.IsNullOrWhiteSpace(reason) ? "Частину послуг не погоджено лікарем-експертом" : reason.Trim(); }
+        gr.UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Оператор страхової оскаржує рядок реєстру до обробки (рядок не ввійде в акт); повторне натискання знімає спір.</summary>
+    public static bool Dispute(RegistryRec reg, string lineId, string? reason)
+    {
+        if (reg.Status != "RECEIVED" || reg.Lines.FirstOrDefault(l => l.LineId == lineId) is not { } l) return false;
+        if (l.DisputeCode != null) { l.DisputeCode = null; l.DisputeText = null; return true; }
+        l.DisputeCode = "SERVICE_DISPUTED"; l.DisputeText = string.IsNullOrWhiteSpace(reason) ? "Послугу оскаржено експертом страхової" : reason.Trim();
+        return true;
+    }
+
     public static void Tick(SandboxStore store, SandboxOptions o)
     {
         var now = DateTime.UtcNow;
         lock (store.Gate)
         {
             var s = store.State;
-            foreach (var gr in s.Guarantees.Values.Where(x => x.Status == "PENDING" && x.DecideAt <= now)) { Decide(s, o, gr); store.Touch(); }
+            foreach (var gr in s.Guarantees.Values.Where(x => x.Status == "PENDING" && x.DecideAt <= now))
+            {
+                switch (gr.Scenario?.Outcome)
+                {
+                    case ScenarioOutcomes.Reject: Reject(gr, "EXPERT_REJECTED", gr.Scenario.Message ?? "Відмовлено лікарем-експертом страхової: послуга не відповідає діагнозу"); break;
+                    case ScenarioOutcomes.Error or ScenarioOutcomes.Down: Reject(gr, "PROCESSING_ERROR", gr.Scenario.Message ?? "Запит не оброблено: помилка системи страхової, надішліть повторно"); break;
+                    default: Decide(s, o, gr, partial: gr.Scenario?.Outcome == ScenarioOutcomes.Partial); break;
+                }
+                store.Touch();
+            }
             foreach (var reg in s.Registries.Values.Where(x => x.Status == "RECEIVED" && x.ProcessAt <= now))
             {
                 var approved = s.Guarantees.Values.Where(x => x.Status == "APPROVED").Select(x => x.AuthorizationNumber).ToHashSet();
-                foreach (var l in reg.Lines)
+                for (var i = 0; i < reg.Lines.Count; i++)
                 {
-                    if (l.Amount <= 0) { l.DisputeCode = "AMOUNT_INVALID"; l.DisputeText = "Сума послуги має бути більшою за 0"; }
+                    var l = reg.Lines[i];
+                    if (reg.Scenario?.Outcome is ScenarioOutcomes.Reject or ScenarioOutcomes.Error) { l.DisputeCode = "REGISTRY_REJECTED"; l.DisputeText = reg.Scenario.Message ?? "Реєстр не прийнято: розбіжність із даними страхової"; }
+                    else if (l.DisputeCode != null) { } // оскаржено оператором пульту
+                    else if (reg.Scenario?.Outcome == ScenarioOutcomes.Partial && i == 0) { l.DisputeCode = "SERVICE_DISPUTED"; l.DisputeText = reg.Scenario.Message ?? "Послугу оскаржено експертом страхової"; }
+                    else if (l.Amount <= 0) { l.DisputeCode = "AMOUNT_INVALID"; l.DisputeText = "Сума послуги має бути більшою за 0"; }
                     else if (!string.IsNullOrEmpty(l.AuthorizationNumber) && !approved.Contains(l.AuthorizationNumber)) { l.DisputeCode = "GUARANTEE_NOT_FOUND"; l.DisputeText = "Гарантійний лист не знайдено"; }
                     else if (!string.IsNullOrEmpty(l.PolicyNumber) && PolicyStatus(s, l.PolicyNumber, l.PerformedAt ?? now) is var st && st != "VALID") { l.DisputeCode = "POLICY_" + st; l.DisputeText = "Поліс не діяв на дату послуги"; }
                 }

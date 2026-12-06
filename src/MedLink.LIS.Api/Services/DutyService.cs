@@ -164,6 +164,37 @@ public sealed class DutyService
         return Dto(attempt);
     }
 
+    /// <summary>Кінцеві стани дзвінка АТС (далі опитувати не треба).</summary>
+    public static bool PbxFinal(string? status) => status is "answered" or "busy" or "no_answer" or "failed" or "completed";
+
+    /// <summary>
+    /// Стан дзвінка через АТС: поки дзвінок не завершено (ringing), ЛІС дочитує його в АТС (GET calls/{id}) і зберігає
+    /// answered | busy | no_answer | failed. Збій АТС не змінює запис — у відповіді лише pbxError.
+    /// </summary>
+    public async Task<object> CallStatusAsync(string id, CancellationToken ct = default)
+    {
+        var a = await _db.CallAttempts.FirstOrDefaultAsync(c => c.Id == id && c.RecordState != RecordStates.Deleted, ct) ?? throw NotFoundException.For("Дзвінок", id);
+        string? pbxError = null;
+        var pbx = _ext.Pbx;
+        if (a.Method == CallMethods.Pbx && !string.IsNullOrEmpty(a.PbxCallId) && !PbxFinal(a.PbxStatus) && pbx.IsConfigured)
+        {
+            try
+            {
+                var r = await ExternalHttp.SendAsync(_http, "АТС", HttpMethod.Get, ExternalHttp.Url(pbx.BaseUrl!, "calls/" + Uri.EscapeDataString(a.PbxCallId)),
+                    h => h.TryAddWithoutValidation("X-Api-Key", pbx.ApiKey), null, 10, ct);
+                if (r.Status is < 200 or >= 300) throw ExternalHttp.Fail("АТС", r);
+                var status = ExternalHttp.Str(r.Json?["status"]);
+                if (!string.IsNullOrWhiteSpace(status) && status != a.PbxStatus)
+                {
+                    a.PbxStatus = status.Length > 32 ? status[..32] : status;
+                    await _db.SaveChangesAsync(ct);
+                }
+            }
+            catch (ExternalServiceException ex) { pbxError = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message; }
+        }
+        return new { call = Dto(a), final = a.Method != CallMethods.Pbx || PbxFinal(a.PbxStatus), pbxError };
+    }
+
     public async Task<object> AttemptsAsync(string? orderId, string? resultId, DateTime? from, DateTime? to)
     {
         var q = _db.CallAttempts.AsNoTracking().Where(c => c.RecordState != RecordStates.Deleted);

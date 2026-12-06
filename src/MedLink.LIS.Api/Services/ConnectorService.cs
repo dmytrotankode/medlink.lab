@@ -21,7 +21,7 @@ public sealed class ConnectorCreateRequest
     public int HeartbeatIntervalSec { get; set; } = 30;
 }
 
-public sealed class ConnectorService
+public sealed partial class ConnectorService
 {
     public const string ApiKeyHeader = "X-MedLink-ApiKey";
     private readonly LisDbContext _db;

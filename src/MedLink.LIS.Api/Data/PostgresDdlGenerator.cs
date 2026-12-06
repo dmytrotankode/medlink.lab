@@ -24,7 +24,7 @@ public static class PostgresDdlGenerator
     /// Колонки, які EF створює як character varying(64), а не uuid. Ім'я властивості тут не годиться:
     /// OrganizationId є майже в кожній тенантній таблиці, тож перевіряти треба саме колонку.
     /// </summary>
-    private static readonly HashSet<string> NonUuidColumns = new(StringComparer.OrdinalIgnoreCase) { "mis_organization_id" };
+    private static readonly HashSet<string> NonUuidColumns = new(StringComparer.OrdinalIgnoreCase) { "mis_organization_id", "code" }; // code — рядковий ключ lab_stand_state (stand.freeze)
 
     /// <summary>[MedLink-new] — нові загальні сутності МІС, які пропонується додати до ядра MedLink (створюються скриптом).</summary>
     public static readonly HashSet<string> MedLinkNewTables = new(StringComparer.OrdinalIgnoreCase) { "mis_organization_address" };

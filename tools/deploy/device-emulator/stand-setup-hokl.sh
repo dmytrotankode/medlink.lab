@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Коннектор і емулятори приладів для демо-організації ХОКЛ на стенді ЛІС /lab-v2 (виконується на сервері стенду, root).
 # Коннектор «Коннектор ургентної лабораторії» засіяний сідером ХОКЛ (PENDING); до нього приєднуються прилади КДЛ ХОКЛ на емуляторах.
-# Кроки: register | analyzers | services | status. Коннектор має бути вже зібраний (stand-setup.sh publish).
+# Кроки: register | analyzers | emuenv (лише параметри емуляторів) | services | status. Коннектор має бути вже зібраний (stand-setup.sh publish).
 # Змінні: LIS_AUTH_HEADER — заголовок авторизації адміністратора ХОКЛ для API ЛІС, не друкується;
 #         LIS_URL (http://127.0.0.1:5191/lab-v2), STATUS_PORT (5197), PG_CONTAINER (medlink-lab-v2-pg), PG_DB (lis_v3).
 set -euo pipefail
@@ -17,6 +17,9 @@ PG_DB="${PG_DB:-lis_v3}"
 CONNECTOR_NAME="Коннектор ургентної лабораторії"
 HOKL_TENANT=0c0f1a00-0000-4000-8000-0000000000c1   # HoklDemoSeeder.DefaultTenantId
 PROFILES="sysmex-xn coag-ca600 cobas-e411"
+QC_AT="${QC_AT:-07:40,13:40}"
+# файли команд оператора стенду (qc-now, qc-fail, offline 10, online, sample-error 1): echo qc-now > $CONTROL_DIR/hokl-<профіль>.cmd
+CONTROL_DIR="${CONTROL_DIR:-/var/lib/medlink-device-emulator}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 declare -A CODE=([sysmex-xn]=OKL-HEMA [coag-ca600]=OKL-COAG [cobas-e411]=OKL-COBAS-E402)
 declare -A PORT=([sysmex-xn]=47111 [coag-ca600]=47113 [cobas-e411]=47114)
@@ -59,10 +62,33 @@ step_analyzers() {
     body="$(printf '%s' "$list" | python3 "$HERE/analyzer_req.py" "$code" "$cid" "$port" "$auto" "${MAPFROM[$p]}" "$([ "$p" = sysmex-xn ] && echo "$SYSMEX_MAP")")"
     local id="${body%%$'\n'*}" json="${body#*$'\n'}"
     api PUT "/analyzers/$id" "$json" >/dev/null
-    printf 'EMU_ARGS=--listen %s --mode %s%s --qc-min 120 --status-min 15 --run-sec 30\n' "$port" "${MODE[$p]}" \
-      "$([ "${MODE[$p]}" = query ] && printf ' --lis-feed %s --analyzer-id %s --feed-sec 60' "$DATA" "$id")" > "/etc/medlink/device-emulator-hokl-$p.env"
+    write_env "$p" "$id"
     say "$code: коннектор ХОКЛ, 127.0.0.1:$port, режим ${MODE[$p]}"
   done
+}
+
+# EMU_ARGS приладу: ВКЯ за розкладом лабораторії (07:40 і 13:40 за Києвом) лотами, зареєстрованими в ХОКЛ (--qc-lots lis; раніше емулятор
+# надсилав лоти профілю, яких у довіднику ХОКЛ немає, і ЛІС відхиляла контроль «Лот ВКЯ … не знайдено»), провал Вестгарда раз на добу
+# на одному з трьох приладів, без розрахункових MCV/MCH/MCHC, файл команд оператора стенду
+write_env() {
+  local p="$1" id="$2" i=0 n=0 q
+  for q in $PROFILES; do [ "$q" = "$p" ] && i=$n; n=$((n + 1)); done
+  install -d -m 0755 /etc/medlink "$CONTROL_DIR"
+  printf 'EMU_ARGS=--listen %s --mode %s %s --analyzer-id %s --qc-lots lis --qc-at %s --qc-tz Europe/Kyiv --qc-fail-rota %s/%s --control-file %s --status-min 15 --run-sec 30\n' \
+    "${PORT[$p]}" "${MODE[$p]}" "$([ "${MODE[$p]}" = query ] && printf -- '--lis-feed %s --received-only --feed-sec 60' "$DATA" || printf -- '--lis-data %s' "$DATA")" \
+    "$id" "$QC_AT" "$i" "$n" "$CONTROL_DIR/hokl-$p.cmd" > "/etc/medlink/device-emulator-hokl-$p.env"
+}
+
+# лише переписати EMU_ARGS (id приладу — з бази), без змін приладів через API; далі перезапуск емуляторів ХОКЛ
+step_emuenv() {
+  local id
+  for p in $PROFILES; do
+    id="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$PG_DB" -t -A -c "select id from lab_analyzer where tenant_id::text='$HOKL_TENANT' and code='${CODE[$p]}' and record_state<>4 limit 1")"
+    [ -n "$id" ] || die "прилад ${CODE[$p]} ХОКЛ не знайдено"
+    write_env "$p" "$id"
+    say "${CODE[$p]}: /etc/medlink/device-emulator-hokl-$p.env"
+  done
+  say "перезапустіть: systemctl restart 'medlink-device-emulator-hokl@*'"
 }
 
 step_services() {
@@ -82,6 +108,6 @@ step_status() {
 }
 
 case "${1:-}" in
-  register) step_register ;; analyzers) step_analyzers ;; services) step_services ;; status) step_status ;;
+  register) step_register ;; analyzers) step_analyzers ;; emuenv) step_emuenv ;; services) step_services ;; status) step_status ;;
   *) sed -n '2,6p' "$0"; exit 2 ;;
 esac

@@ -1,10 +1,10 @@
-using System.Text;
+﻿using System.Text;
 
 namespace MedLink.ExternalSandbox.Modules;
 
 /// <summary>
 /// Приймач вебхуків подій і rest-hook FHIR ЛІС для демо-підписок екрана «Інтеграції» (/mis/hooks/{name}): приймає будь-яку подію,
-/// відповідає 200 і записує її в журнал модуля МІС (запит потрапляє туди через JournalMiddleware). Підпис не перевіряється —
+/// відповідає 200 і записує її в журнал модуля МІС (запит потрапляє туди через ExchangeMiddleware). Підпис не перевіряється —
 /// у кожної демо-підписки власний секрет; перевірка підпису МІС — на /mis/events.
 /// </summary>
 public static class HooksModule

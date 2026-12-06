@@ -15,6 +15,9 @@ public sealed class HoklHistoryGenerator
 {
     private static readonly double[] HourWeights = { 2, 1.5, 1.2, 1, 1, 1.5, 4, 9, 14, 15, 13, 10, 8, 7, 7, 6, 5, 4, 4, 3.5, 3, 3, 2.5, 2.2 };
 
+    /// <summary>Погодинний профіль направлень (за місцевим часом) — для розрахунку очікуваного обсягу доби під час прокрутки стенду.</summary>
+    public static IReadOnlyList<double> HourProfile => HourWeights;
+
     private readonly LisDbContext _db;
     private readonly int _days, _perDay;
     private readonly Random _r;
@@ -86,6 +89,51 @@ public sealed class HoklHistoryGenerator
             var batch = new List<LabOrder>(); var panics = new List<LabPanicCall>(); var cultures = new List<LabCultureOrder>();
             for (var i = 0; i < cito; i++) { var o = BuildOrder(_now.AddMinutes(-U(3, 22)), panics, cultures, true); if (o != null) batch.Add(o); }
             for (var i = 0; i < routine; i++) { var o = BuildOrder(_now.AddMinutes(-U(12, withinMinutes)), panics, cultures, false); if (o != null) batch.Add(o); }
+            await FlushAsync(batch, panics, cultures);
+            return _orders;
+        }
+        finally { _db.ChangeTracker.AutoDetectChangesEnabled = detect; _db.ChangeTracker.Clear(); }
+    }
+
+    /// <summary>
+    /// Прокрутка стенду вперед: дозаповнення місцевої доби dayLocal (пропущений день історії або сьогоднішня доба до моменту untilUtc) на count
+    /// направлень з добовим профілем. Стан кожного направлення рахується відносно моменту генератора (_now): давні — видані, свіжі — в роботі.
+    /// Пацієнти — наявні картки організації і newPatients нових; нумерація місяця продовжується, штрихкоди не повторюються.
+    /// </summary>
+    public async Task<int> AddDayAsync(DateTime dayLocal, int count, DateTime untilUtc, int newPatients)
+    {
+        if (count <= 0) return 0;
+        var detect = _db.ChangeTracker.AutoDetectChangesEnabled;
+        _db.ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            await LoadAsync();
+            var existing = await _db.Patients.AsNoTracking().Where(p => p.Caption != null && !p.Caption.StartsWith("Невідом")).OrderBy(p => p.Id).Take(800).ToListAsync();
+            if (newPatients > 0) await MakePatientsAsync(newPatients); else _patients = new();
+            _patients.AddRange(existing);
+            if (_patients.Count == 0) return 0;
+            var day = dayLocal.Date;
+            var ym = day.ToString("yyMM");
+            var last = await _db.Orders.AsNoTracking().Where(o => o.OrderNumber.StartsWith("K" + ym + "-")).Select(o => o.OrderNumber).OrderByDescending(n => n).FirstOrDefaultAsync();
+            _monthSeq[ym] = last != null && int.TryParse(last[(last.IndexOf('-') + 1)..], out var n) ? n : 0;
+            var limit = untilUtc < _now ? untilUtc : _now;
+            var hours = Enumerable.Range(0, 24).Where(h => LocalToUtc(day.AddHours(h)) < limit.AddMinutes(-2)).ToList();
+            if (hours.Count == 0) return 0;
+            var batch = new List<LabOrder>(); var panics = new List<LabPanicCall>(); var cultures = new List<LabCultureOrder>();
+            for (var i = 0; i < count; i++)
+            {
+                DateTime t0 = default;
+                for (var attempt = 0; attempt < 20; attempt++)
+                {
+                    var hour = Pick(hours, h => HourWeights[h]);
+                    t0 = LocalToUtc(day.AddHours(hour).AddMinutes(_r.Next(60)).AddSeconds(_r.Next(60)));
+                    if (t0 <= limit.AddMinutes(-2)) break;
+                }
+                if (t0 > limit.AddMinutes(-2)) continue;
+                var order = BuildOrder(t0, panics, cultures);
+                if (order != null) batch.Add(order);
+                if (batch.Count >= 250) await FlushAsync(batch, panics, cultures);
+            }
             await FlushAsync(batch, panics, cultures);
             return _orders;
         }

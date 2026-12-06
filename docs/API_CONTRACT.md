@@ -510,6 +510,9 @@ Mindray HL7: `MSH-16 = 2` — результат контролю якості, 
 - Один екземпляр на ПК (mutex + файл блокування + порт, FR-CON-007), попередження про застарілу версію з heartbeat (FR-CON-008).
 - Локальна сторінка статусу: `http://localhost:5088/` (стан аналізаторів, останні повідомлення, кнопки «Перечитати конфіг», «Відправити тест») та `GET /status.json`.
 - Емулятор приладу `simulate-device --profile sysmex-xn|mindray-bs|coag-ca600|cobas-e411 (--listen PORT | --connect HOST:PORT) [--mode query|download] [--barcodes …|--barcodes-file F|--lis-feed DATA_DIR --analyzer-id ID] [--run-sec 20] [--qc-min 30] [--status-min 10] [--qc-lots …] [--seed N]` — справжній протокол (ASTM E1381/E1394 з ENQ/ACK/контрольною сумою або HL7/MLLP): запит/прийом замовлень, результати за каналами приладу, контроль якості за лотами, стан і реагенти. Служба для стенду — `tools/deploy/device-emulator` (systemd `medlink-device-emulator@<профіль>`).
+  - Контроль якості емулятора (ПР-10, 05.12.2026): `--qc-lots lis` — лоти й цілі з ЛІС (`GET /connector/qc/materials`, облікові дані з `--lis-feed DATA_DIR` або `--lis-data DATA_DIR` + `--analyzer-id`), тож контроль не відхиляється «Лот ВКЯ не знайдено» в будь-якій організації. `--qc-at 07:40,13:40 [--qc-tz Europe/Kyiv]` — контроль за розкладом (усі рівні в кожен слот; пропущений більш ніж на 2 год слот не надолужується) замість `--qc-min`; `--qc-fail-rota I/K [--qc-fail-slot 0]` — прилад I з K у свою добу провалює один слот: один показник першого рівня на ±3,6 SD (порушення 1_3s → блокування приладу), решта значень контролю в межах ±1,9 SD.
+  - `--control-file F` — файл команд (опитування раз на 2 с за часом зміни; вміст на момент запуску ігнорується): `qc-now`, `qc-fail`, `offline [хв]` (типово 10), `online`, `sample-error [N]` (стан ERROR `S-CLOT` без результатів для N наступних проб), `status-error [текст]`.
+  - Розрахункові індекси гематології (MCV, MCH, MCHC мають у довіднику `resultType=CALCULATED`, ЛІС відхиляє для них значення приладу) емулятор не надсилає; еритроцитарні HGB/RBC/HCT узгоджені, тож розраховані ЛІС індекси правдоподібні. `--send-derived` — надсилати їх, як справжній XN (відкрите рішення продукту: брати значення приладу чи розраховувати).
 - Інсталятори у `installers/labconnector`: `MedLink_LabConnector_Setup.iss` (Inno Setup, Windows Service, майстер введення сервера та ключа), `install-windows.ps1` (без Inno: розпакувати, зареєструвати службу, прописати ключ), `install-linux.sh` + `.service`, `build-deb.sh`, `Dockerfile`, `publish.sh/.ps1` (self-contained win-x64/linux-x64/linux-arm64).
 
 ## 7. Нумерація та формати
@@ -770,6 +773,8 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 | `GET /queue/public/tickets/{accessCode}` | Стан талона за QR | без входу |
 
 Екрани: `/queue/kiosk`, `/queue/board` (голос — синтез мовлення браузера, `uk-UA`), `/queue/room/{id}`, `/queue/ticket/{accessCode}`, робоче місце `/laboratory/queue`.
+
+**Демо-доба черги стенду (ПР-2, 05.12.2026).** `QueueDaySeeder` (`Data/Seed/QueueDaySeeder.cs`) наповнює чергу організації на поточну добу: довідник послуг/кабінетів профілю (наявні не перейменовуються, кабінети додаються лише якщо їх немає), талони від 07:30 до 18:00 з ранковим піком, усі стани (`BOOKED` записи на час із кодом підтвердження, `WAITING`, `CALLED`, `SERVING`, `DONE`, `NO_SHOW`) і пріоритети (`CHILD`, `BENEFIT`, `CITO` з реєстратури, `APPOINTMENT`); до відкриття — лише записи на час. Генерація детермінована (організація + доба), повторний запуск догенеровує доступне на цей момент без дублів; номери беруться з того самого лічильника, що й кіоск (`queue:{доба}:{послуга}`). У робочий час, якщо серед талонів немає обслуговуваного, викликаного чи двох очікуючих, додається «живий хвіст» (раз на пів години). Робот доводить до кінцевого стану (`DONE`/`NO_SHOW`) лише свої талони, яких не торкався персонал (`created_by` = робот, `modified_on` порожній). Обслуговані талони забору крові прив'язуються до сьогоднішніх замовлень без талона (≈70 %). Профілі: КДЛ — `BLD/MAT/RES`, кабінети `K1/K2/REG`, 45 талонів; ХОКЛ — `BLD/MAT/RES/BLP` (пільгова кнопка), кабінети `P1/P2/BIO/W1/W2`, 70 талонів. Виклик: при старті (`DemoCashQueueSeeder`, `HoklScreensSeeder.PrepareDayAsync`) і з нічного переносу стенду — `QueueDaySeeder.SeedTodayAsync(nowUtc)` у контексті організації. Права черги (`Queue*`, 10 кодів) має також LAB_HEAD; на робочому місці кнопки без права не показуються.
 
 **Портали лікаря-замовника й клініки-клієнта (FR-GAP-070, FR-REF-004).** Вхід — ключ доступу в заголовку `X-MedLink-Partner-Key` (`mlp_…`, 256 біт). Видає LAB_ADMIN, ключ повертається один раз, у `lab_partner_access` — лише SHA-256, останні 4 символи, строк (1–730 діб, типово 365), відкликання, останній вхід. Без ключа — 401 `PARTNER_KEY_REQUIRED`; невідомий/відкликаний/прострочений — 403 `PARTNER_KEY_INVALID`; модуль порталу вимкнено — 404 `MODULE_DISABLED`. Лікар бачить замовлення з `doctor_id = subjectId`, клініка — з `payer_id = subjectId`; чуже — 404. Результати — лише відкриті (як `/portal`); критичні — показник і прапорець без значення.
 
@@ -1204,6 +1209,7 @@ OpenAPI-опис тіл: `docs/openapi/mis-events-v1.yaml`. Тести: `tests/M
 | Метод | Шлях | Тіло | Відповідь |
 |---|---|---|---|
 | POST | `/connector/orders/dispatched` | `{analyzerId, dispatchedAt, barcodes[]}` | `{marked, at}`: тестам проб, що очікують на цьому приладі, ставиться `analysisStartedAt` (джерело `DISPATCH`; для RERUN перезаписується). Чужий аналізатор — 403 |
+| GET | `/connector/qc/materials?analyzerId=` | — | `AnalyzerQcMaterialDto[] {lot, level, name, expiryDate?, targets:[{analyzerCode, testCode, mean, sd, unit?}]}` — активні непрострочені контрольні матеріали приладу; ціль у одиницях приладу за картою параметрів (`mean = (targetMean − offset) / factor`, `sd = |targetSd / factor|`), показники без рядка карти й матеріали без цілей пропускаються. Без `analyzerId` — 400; прилад іншої інсталяції — 401; невідомий — 404. Емулятор стенду (`--qc-lots lis`) запускає контроль саме цими лотами (ПР-10) |
 | GET | `/connector/update/latest` | — | `ConnectorUpdateManifestDto {version, fileName, sha256, signature, sizeBytes, notes, publishedAt}` або 204 (канал порожній) |
 | GET | `/connector/update/package/{version}/{fileName}` | — | zip пакета (ім'я лише з каналу) |
 
@@ -1996,12 +2002,100 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 | `/pay/api/v1` | Еквайр: `POST payments` (`amount` у копійках, `terminalId`, `webHookUrl`; `X-Token`), `GET payments/{id}`, `POST payments/{id}/cancel` (скасування або повернення), `GET terminals`; callback із підписом. Сума з копійками `.13` — відмова банку (код 59) |
 | `/prro/api/v1` | Checkbox: `cashier/signinPinCode`, `cashier/shift`, `shifts`, `shifts/{id}`, `shifts/close` (Z-звіт), `receipts/sell` (ідемпотентно за `id`), `receipts/{id}`, `reports` |
 | `/ehealth` | Проксі MedLink до ЄСОЗ preprod: заголовки `ClientId`/`UserId`, конверт `{data, meta}`, помилки `HasException/EhealthResponse`, job `/Jobs/{id}`; е-направлення, пакет DiagnosticReport (CAdES), зразки, персони |
-| `/mis` | `POST events` (перевірка `X-MedLink-Signature`), `POST referrals/send?template=N` (направлення в ЛІС `POST api/v1/lab/mis/referrals`; необов'язкове тіло `{patientId, referralNumber, context, source, department, ward, bed, doctorName, priority, clinicalNotes, items[{interventionCode, indicators[]}]}` замінює поля шаблону; `Authorization` запиту передається в ЛІС замість `Sandbox:Mis:LisAccessToken`). Відповідь — запис відправки `{misReferralId, number, status (код ЛІС), orderId, orderNumber, patientId, error, failure}`: 200 — прийнято; 409 — не прийнято (`failure`: `CONFIG` — не налаштовано/немає пацієнта, `LIS_REJECTED` — ЛІС відхилила доступ 401/403 або дані, причина в `error`); 502 — ЛІС не відповідає (`LIS_UNAVAILABLE`) |
-| `/insurance/v1` | `policies/check`, `guarantees` (+`/{id}/decision` для оператора), `registries`, `registries/{id}/act`; заголовок `Client-Token` |
+| `/mis` | МІС лікарні — розд. 20.6 |
+| `/insurance/v1` | `policies/check`, `guarantees` (+`/{id}/decision` `{decision: APPROVED|PARTIAL|REJECTED}` для оператора), `registries`, `registries/{id}/act`; заголовок `Client-Token` |
 | `/accounting/api/v1` | `POST packages` (XML/CSV, `X-Api-Key`), `GET packages/{id}` (`RECEIVED → POSTED`, проведення 361/703, 301/333/311–361) |
-| `/sandbox` | Службова сторінка: журнал обміну, кнопки «Надіслати направлення», «Прогнати чергу ЄСОЗ», рішення за гарантійним запитом, скидання |
+| `/pbx/api/v1` | АТС: `POST calls` `{from, to, reference}`, `GET calls/{id}` (`ringing → answered|busy|no_answer|failed`); `X-Api-Key` |
+| `/sandbox` | Пульт оператора — розд. 20.5 |
 
-Шлюз черги ЄСОЗ (`Sandbox:Gateway:ConnectionString`) обробляє `ehe_outbox` за розд. 19: захоплення, `WAITING_JOB` з `job_id`, `DONE`/`FAILED` (`VALIDATION`, `CONFLICT`, `AUTH`, `CONFIG`, `JOB_FAILED`) і `DEAD` після вичерпання спроб. Розгортання: `tools/deploy/external-sandbox/` (systemd-одиниця, `install-external-sandbox.sh`, приклади env).
+Шлюз черги ЄСОЗ (`Sandbox:Gateway:ConnectionString`) обробляє `ehe_outbox` за розд. 19: захоплення, `WAITING_JOB` з `job_id`, `DONE`/`FAILED` (`VALIDATION`, `CONFLICT`, `AUTH`, `CONFIG`, `JOB_FAILED`) і `DEAD` після вичерпання спроб. Розгортання: `tools/deploy/external-sandbox/` (systemd-одиниця, `install-external-sandbox.sh`, приклади env, `external-sandbox.nginx.conf`).
+
+### 20.5. Платформа стендів: сценарії, журнал, пульт (WP-3, 05.12.2026)
+
+Кожна система — модуль (`ISandboxModule`: код = перший сегмент шляху, операції, магічні значення, маршрути API, дії оператора, фоновий прохід). Модулі: `pay`, `prro`, `ehealth`, `mis`, `insurance`, `accounting`, `pbx`.
+
+**Сценарії відповіді.** Для кожного вхідного запиту до API модуля визначаються модуль і операція (напр. `pay/payments.create`, `ehealth/jobs.poll`, `mis/events`), потім рішення: заголовок запиту `X-Sandbox-Scenario` → разові правила → режим модуля.
+
+| Результат | Поведінка |
+|---|---|
+| `ok` | Щасливий шлях |
+| `slow` | Відповідь із затримкою `delayMs` (не більше `Sandbox:MaxDelaySeconds`) |
+| `reject` | Бізнес-відмова: у форматі протоколу системи (банк — `payment_rejected`, МІС — 422 без підтвердження) або загальна 422 |
+| `partial` | Часткова відповідь (страхова — погоджено частину послуг; callback банку — дублікат; МІС — 202 без номера підтвердження) |
+| `error` | Помилка сервісу (`http`, типово 500) у форматі протоколу системи |
+| `down` | 503 «сервіс недоступний» |
+| `timeout` | Запит утримується `Sandbox:TimeoutHoldSeconds` (типово 120 с), потім 504 — клієнт ЛІС відпадає за власним тайм-аутом |
+
+Режими модуля: `auto` (щасливий шлях), `manual` (асинхронні рішення чекають на оператора), `down`, `slow` (`delayMs`), `timeout`, `flaky` (`flakyPercent` відповідей — 503). Разове правило `{op ("*" — будь-яка), outcome, count (0 або порожньо — постійне), delayMs, http, message}` застосовується до наступних `count` запитів операції. Асинхронні операції (термінал і callback банку, job ЄСОЗ, рішення страхової, обробка реєстру, проведення в бухгалтерії, дзвінок АТС) отримують сценарій під час створення об'єкта: `reject` → відмова (банк — код 59, ЄСОЗ — job `failed` 422 зі скасуванням побічних ефектів, страхова — `REJECTED`/`EXPERT_REJECTED`, бухгалтерія — `REJECTED` з причиною), `error` → збій обробки, `manual`/`timeout` → об'єкт чекає дії оператора в пульті. Стан сценаріїв зберігається разом зі станом стендів.
+
+**Журнал обміну.** Кожен вхідний (IN) і вихідний (OUT — callback, події, направлення, вхід сервісного акаунта) обмін: час, напрям, модуль, операція, метод, шлях, організація (`X-MedLink-Tenant-Id`), кореляція (`X-MedLink-Exchange-Id` → `X-Request-Id` → `X-Correlation-Id` → `X-MedLink-Event-Id` → `Idempotency-Key`; вихідним запитам пісочниця додає `X-Request-Id`), код, тривалість, тіла (секрети, `signed_data`, паролі й токени маскуються; тіло до `Sandbox:JournalBodyLimit` символів), сценарій, джерело. Зберігається в окремій базі PostgreSQL `Sandbox:Database:ConnectionString` (типово `medlink_sandbox`; база й таблиці `sbx_exchange`, `sbx_state` створюються під час запуску; термін — `RetentionDays`, типово 30 діб). Без бази — кільцевий буфер у пам'яті (`JournalSize`) і стан у файлі `StateFile`; недоступна база не зупиняє стенди (`/health`: `databaseError`).
+
+**Пульт** `/sandbox/` (за nginx — `/lab-v2/sandbox/`, `Sandbox:PathBase=/lab-v2`; усі посилання будуються від префікса, API модулів лишаються доступними і без префікса). Вхід — ключ `Sandbox:OperatorKey` (сторінка входу → cookie `sbx_operator`; для автоматики — заголовок `X-Sandbox-Operator-Key`); без ключа пульт відкритий. Сторінки: огляд систем зі станом режимів, сторінка системи (стан, дії «зовнішньої сторони», режим, разові правила, підказки асинхронних операцій і магічних значень, журнал системи), журнал обміну з фільтрами (система, напрям, текст, кореляція, лише помилки) і перегляд обміну з тілами.
+
+| Метод і шлях (від `/sandbox`) | Опис |
+|---|---|
+| `GET api/journal?module=&direction=&q=&corr=&errors=&take=&before=` | Журнал (новіші першими) |
+| `GET api/journal/{id}` | Один обмін з тілами |
+| `GET api/scenarios` | Режими, правила й операції всіх модулів |
+| `POST api/{module}/mode` `{mode, delayMs, flakyPercent}` | Режим модуля |
+| `POST api/{module}/next` `{op, outcome, count, delayMs, http, message}` | Разове/постійне правило |
+| `POST api/{module}/reset`, `DELETE api/rules/{id}` | Скидання сценаріїв модуля, видалення правила |
+| `POST actions/reset`, `POST actions/journal-clear` | Скидання стану стендів, очищення журналу |
+
+### 20.6. МІС лікарні (`/mis`, WP-4, 05.12.2026)
+
+МІС працює з ЛІС як окрема система через вхідний API ЛІС (розд. 21) — без токена користувача.
+
+**Доступ до ЛІС** (`Sandbox:Mis:LisAuth`, для кількох організацій — `Sandbox:Mis:Organizations[{Code, Name, TenantId, LisBaseUrl, PatientId, LisAuth}]`): `Mode=StandLogin` — службовий співробітник `EmployeeId` входить через `POST api/stand/login` (ЛІС: `Stand:LoginEnabled=true`) і відкриває сесію `POST api/account/try-authenticate/`; токен (12 год) оновлюється за `RefreshBeforeMinutes` до закінчення і повторно після 401 від ЛІС. `Mode=ClientCredentials` — `TokenUrl`, `ClientId`, `ClientSecret`, `Scope` сервера ідентифікації. `Mode=Token` (`Token` або застарілий `LisAccessToken`) — статичний токен. Роль службового співробітника — `LAB_DOCTOR` (права `MisReferralCreate`, `MisReferralCancel`, `MisServiceCatalogRead`). Заголовок `Authorization` запиту від пульту показу ЛІС має перевагу (і нікуди не записується).
+
+| Метод і шлях | Опис |
+|---|---|
+| `POST /mis/events` | Приймач подій ЛІС (MisDelivery): перевірка `X-MedLink-Signature = sha256=HMAC(secret, "{X-MedLink-Timestamp}.{body}")`, вікно `TimestampToleranceSeconds`. 200 `{received, duplicate, ackId}` (повтор того самого `X-MedLink-Event-Id` — той самий `ackId`); 401 — підпис. Подія зв'язується з направленням МІС (`misReferralId`, `orderId`, виконання розкладу): остання подія, час результатів. Збої приймача — сценарії операції `events` (503/500 → ЛІС повторює з паузою; 422 → доставка `FAILED`; 202 без підтвердження; 504 після утримання) |
+| `GET /mis/events?take=` | Отримані події з тілами |
+| `POST /mis/referrals/send?template=N` | Направлення в ЛІС `POST api/v1/lab/mis/referrals`. Тіло (необов'язкове): `{org, patientId, referralNumber, context, source, department, ward, bed, doctorName, priority, clinicalNotes, items[{interventionCode, indicators[]}], serviceCodes[], serviceCount, schedule{firstAt, intervalHours, count}}`. `items` або `template` — як задано; `serviceCodes` — послуги каталогу організації з типовими показниками (FIXED — усі; інакше обов'язкові й типові, не менше `minSelected`, разом зі складовими `dependsOn`); без послуг — випадкові послуги каталогу (`ServicesPerReferral`), контур стаціонар/поліклініка (`InpatientPercent`), відділення й лікар з переліків, CITO (`CitoPercent`). Відповідь — запис відправки `{misReferralId, number, kind, org, status (код ЛІС), orderId, orderNumber, scheduleId, patientId, services[], error, failure}`: 200 — прийнято; 409 — не прийнято (`CONFIG`, `LIS_REJECTED` — причина в `error`); 502 — ЛІС не відповідає (`LIS_UNAVAILABLE`) |
+| `POST /mis/referrals/{misReferralId}/cancel` `{reason}` | Лікар скасував: направлення — `POST api/v1/lab/mis/referrals/{id}/cancel`, рядок листа призначень — `POST api/v1/lab/mis/schedules/{id}/cancel {reason, cancelOrders: true}`. 200 — скасовано; 409 — ЛІС відмовила (дослідження в роботі, `cancelError`); 502 — ЛІС недоступна |
+| `POST /mis/prescriptions/send` `{org, department, date, hour, days, patients, patientIds[], serviceCodes[]}` | Лист призначень стаціонару: для кожного пацієнта — призначення з розкладом (`context=INPATIENT`, перше виконання `date` о `hour` за Києвом, кожні 24 год, `days` разів; типово завтра, `Prescriptions:Hour=6`, `Days=3`, `Patients=3`). Відповідь `{id, number, department, firstAt, days, misReferralIds[], accepted, failed}` |
+| `POST /mis/referrals/produce?count=&org=` | Потік випадкових направлень з каталогу (для «денного режисера»); `AutoSendMinutes` — те саме у фоні, у години `AutoSendHours` (`07-19`), організації по черзі |
+| `GET /mis/sent`, `GET /mis/sheets`, `GET /mis/catalog?org=&refresh=` | Надіслані направлення, листи призначень, каталог організації (кешується `CatalogCacheMinutes`, перевіряється `If-None-Match`) |
+
+Пульт `/sandbox/mis`: доступ до ЛІС за організаціями («Перевірити доступ» — вхід і завантаження каталогу), форма «Лікар призначив» (організація, контур, відділення, лікар, пацієнт, CITO, послуги каталогу) — «Надіслати направлення» і «Випадкові направлення», форма «Лист призначень», таблиця надісланих з відповіддю й подіями ЛІС і кнопкою «Скасувати», листи призначень, отримані події з тілом і відповіддю МІС.
+
+### 20.7. Сценарії відмов фінансових модулів і АТС (WP-6, 05.12.2026)
+
+| Система | Що відтворюється | Як |
+|---|---|---|
+| Банк і POS (`/pay`) | Термінал «зайнятий» (409 `terminal_busy`) або «немає зв'язку» (503 `terminal_offline`) | Перемикач стану термінала в пульті (`GET /pay/api/v1/terminals` повертає `status`); копійки `.99` — 409 |
+| | Картку не прикладають | Сценарій `terminal` «без відповіді» / «рішення оператора»; через `Pay:TerminalTimeoutSeconds` (180) — `failure`, `errCode=TO`. ЛІС сама скасовує платіж після `Lab:Cash:Pos:MaxWaitSeconds` |
+| | Відмова повернення | Сценарій `payments.cancel` «відмова» або сума з копійками `.77` — 422 `refund_rejected` (код 57) |
+| | Повтор і дублікат callback, недоставлений callback | Кнопки «Повторити callback» / «Дублікат callback» біля платежу; сценарій `callback` (відмова/помилка — не доставляється, частково — дублікат). ЛІС журналює кожен callback (`PAYMENT_CALLBACK`), стан оплати не змінюється |
+| ПРРО (`/prro`) | ДПС недоступна | Перемикач «ДПС недоступна»: чек приймається зі `status=CREATED`, `is_offline=true` (у ЛІС — `PENDING`), Z-звіт — 503; «Відновити зв'язок» фіскалізує офлайн-чеки (той самий `id`, повторний `receipts/sell` повертає `DONE`). Сценарій `receipts.sell` «частково» — один офлайн-чек, фіскалізується через `Prro:OfflineDelaySeconds` |
+| | Зміна понад 24 год | `Prro:MaxShiftHours` (24): чек у такій зміні — 400 «Зміна №N триває понад 24 год — закрийте її (Z-звіт)». Кнопки «Закрити примусово» (Z-звіт) і «Зсунути на добу» (для перевірки) |
+| Страхова (`/insurance`) | Погодження частини послуг | Форма біля гарантійного листа: позначені послуги `approved=true`, решта `false`, `reasonCode=PARTIALLY_APPROVED`, причина; `approvedAmount` — сума погоджених. Нічого не позначено — `REJECTED SERVICE_NOT_COVERED` |
+| | Спір по рядку реєстру | Кнопка «Оскаржити» біля рядка реєстру `RECEIVED` (повторно — «Зняти спір»): рядок не входить в акт, реєстр `PARTIALLY_ACCEPTED`, `disputedLines[{lineId, reasonCode=SERVICE_DISPUTED, reasonText}]` |
+| Бухгалтерія (`/accounting`) | Контрагента не знайдено | Код контрагента з префіксом `UNKNOWN` або з `Accounting:UnknownCounterparties`, сценарій `post` «відмова», кнопка «Контрагента не знайдено» — `REJECTED`, `errors[]` з кодом контрагента |
+| | Повернуто після проведення | Кнопка «Повернути після проведення» біля `POSTED`: `status=REJECTED`, `journalNumber=null`, `errors[]` «Повернуто на доопрацювання після проведення (ЖО-… сторновано): причина». ЛІС опитує пакет лише до першого кінцевого стану — повернення після `POSTED` ЛІС не бачить (див. відкриті питання) |
+| АТС (`/pbx`) | Зайнято, не відповідає, збій лінії | Сценарій `call` (відмова — `busy`, без відповіді — `no_answer`, помилка — `failed`); у режимі «рішення оператора» дзвінок `ringing`, доки оператор не натисне «Відповісти» / «Зайнято» / «Не бере слухавку» / «Збій лінії» (не довше `RingSeconds × 10`, далі `no_answer`) |
+
+**ЛІС: стан дзвінка АТС.** `GET api/v1/lab/calls/{id}/status` (право `PanicCallCreate`) — для дзвінка `PBX` з `pbxCallId`, поки стан не кінцевий, ЛІС читає `GET {Lab:Integrations:Pbx:BaseUrl}/calls/{pbxCallId}` (`X-Api-Key`) і зберігає `pbxStatus`. Відповідь `{call, final, pbxError}`: `final=true` для `answered | busy | no_answer | failed | completed` і для дзвінків `TEL`; збій АТС не змінює запис — лише `pbxError`.
+
+### 20.8. Повідомлення пацієнтам і пошта (`/notify`, WP-7, 05.12.2026)
+
+API сумісні з клієнтами ЛІС (`TurboSmsProvider`, `ViberBotProvider`, `TelegramBotProvider`, `ImapMailInbox`); у ЛІС змінюються лише адреси й ключі.
+
+| Метод і шлях | Опис |
+|---|---|
+| `POST /notify/turbosms/message/send.json` | TurboSMS v2, `Authorization: Bearer {Notify:TurboSmsToken}`. Тіло `{recipients[], sms|viber{sender, text}}`. Відповідь `{response_code: 800, response_status, response_result[{phone, response_code: 0, message_id, response_status}]}`. Номер не `380XXXXXXXXX` або на `1111` (стоп-лист) — `406`; номер на `0000` — прийнято, потім `UNDELIVERED`. Без токена — HTTP 401, `response_code=103` |
+| `POST /notify/turbosms/message/status.json` `{messages[]}` | Статус: `Sent`, `Delivered`, `Undelivered` |
+| `GET|POST /notify/turbosms/user/balance.json` | Баланс |
+| `POST /notify/viber/pa/send_message` | Viber REST Bot, `X-Viber-Auth-Token`. `{status: 0, message_token}`; невідомий одержувач — `status=5 receiverNotRegistered`; відписався — `6 receiverNotSubscribed`; невірний токен — `2` |
+| `POST /notify/viber/pa/set_webhook`, `get_account_info` | Адреса вебхука ЛІС (інакше `{LisBaseUrl}/api/v1/lab/notify/viber/webhook`), кількість підписників |
+| `POST /notify/telegram/bot{token}/sendMessage` | Telegram Bot API (JSON, форма або query). `{ok: true, result{message_id, chat, from, date, text}}`; невідомий чат — 400 «Bad Request: chat not found»; бота заблоковано (/stop) — 403 «Forbidden: bot was blocked by the user»; невірний токен — 401. Також `getMe`, `setWebhook{url, secret_token}`, `deleteWebhook`, `getWebhookInfo`. Токен у шляху в журнал не пишеться (`/bot***/`) |
+
+Доставка: вихідне повідомлення `ACCEPTED` → `DELIVERED` / `UNDELIVERED` через `Notify:DeliverySeconds`; сценарій `delivery` (відмова/помилка — `UNDELIVERED`; рішення оператора — кнопки «Доставлено» / «Не доставлено»). Сценарії `turbosms.send`, `viber.send`, `telegram.send` — відмова у форматі провайдера, недоступність — 503 (ЛІС класифікує як тимчасову помилку).
+
+Дії пацієнта (пульт `/sandbox/notify`): «Підключити бота» (посилання з кабінету `t.me/…?start=КОД`, `viber://pa?…&context=КОД` або код) → Telegram-оновлення `/start КОД` з `X-Telegram-Bot-Api-Secret-Token` (`Notify:TelegramWebhookSecret` або `secret_token` з `setWebhook`) у `POST api/v1/lab/notify/telegram/webhook`; Viber `conversation_started` з `context` і підписом `X-Viber-Content-Signature = hex(HMAC-SHA256(body, ViberToken))` у `POST api/v1/lab/notify/viber/webhook` (привітання з відповіді ЛІС потрапляє в стрічку). «Надіслати боту» — `message`; «/stop» / «Відписатися» — `/stop` / `unsubscribed`. Стрічка «Телефон пацієнта» — усі вихідні й вхідні повідомлення зі статусами.
+
+**IMAP** (`Notify:Imap`, `Enabled`, `Host=127.0.0.1`, `Port=1143`, `User`, `Password`, без TLS): мінімальний IMAP4rev1 — `CAPABILITY`, `LOGIN`, `LIST`, `SELECT/EXAMINE`, `STATUS`, `[UID] SEARCH (ALL|UNSEEN|SEEN)`, `[UID] FETCH (UID FLAGS RFC822.SIZE INTERNALDATE BODY[] BODY.PEEK[])`, `[UID] STORE ±FLAGS[.SILENT]`, `NOOP`, `CLOSE`, `LOGOUT`. Лист кладеться формою «Надіслати лист у скриньку» (відправник, тема, текст, вкладення до 5 МБ; MIME UTF-8, ім'я файлу за RFC 2231). У ЛІС: `Lab__Mail__Imap__Host/Port/User/Password`, `Lab__Mail__Imap__UseSsl=false`. Альтернатива — контейнер GreenMail (IMAP 3143) з тими самими змінними ЛІС.
 
 ## 21. HL7 FHIR R4 і екран «Інтеграції» (потік FX-fhir, 01.12.2026; міграція `0045_fhir_integrations`)
 
@@ -2279,3 +2373,24 @@ SPA: екран «Зайнятість ресурсів» (`/laboratory/utilizat
 - `GET /critical-notifications/journal?from=&to=&testCode=&late=` (право `ResultsRead`) → `{rows:[{resultId, alertId, resultAt, patientName, department, testName, value, unit, criticalLimit, verifiedBy, recipientName, method, notifiedAt, minutesToNotify, readback, notifiedBy, late, escalated, ackByName}], summary:{total, notified, onTime, onTimePercent, medianMinutes, escalated, late}}`; `&format=xlsx` — вивантаження Excel. Період за замовчуванням — поточний місяць.
 - БД: `lab_settings` + `autoverify_mode`, `autoverify_suspended(_at, _by)`, `autoverify_suspend_reason`, `verify_abnormal_in_group`, `verify_manual_in_group`, `verify_clean_orders_bulk`, `verify_self_policy`, `verify_own_correction`, `critical_notify_mode`, `critical_methods`, `critical_readback_required`, `critical_phone_required`, `critical_require_doctor_comment`; `lab_test_result` + `precheck_status`, `precheck_at`, `verification_mode`; `lab_result_attempt` (історія) + `verification_mode`; `lab_panic_call` + `method`, `recipient_employee_id`, `recipient_role`, `recorded_at`, `alert_id`, `is_late`; `lab_critical_alert` + `notified_late`.
 - SPA: «Налаштування лабораторії» — картки «Верифікація» (`verificationSettings`) і «Критичні значення» (`criticalSettings`), зміна режиму — з вікном «Причина зміни режиму»; вікно сповіщення про критичне значення (`criticalNoticeDialog`: спосіб, кому, роль, час, телефон необов'язковий, read-back для телефону) замість реєстрації CITO-дзвінка; «Журнал критичних значень» (`/laboratory/critical-journal`, право `ResultsRead`); «Паніка» → «Критичні значення» в меню, дашборді, шапці.
+### Щоденна актуалізація даних стенду (WP-1, 05.12.2026; міграція `0054_stand_run`)
+
+Діє лише за `Lab:StandConsole:Enabled=true`. Таблиці: `lab_stand_run` (тенантна, RLS; `run_id`, `kind=ROLL_FORWARD`, `trigger AUTOMATION|CONSOLE`, `status RUNNING|DONE|PARTIAL|FAILED|DRY_RUN`, `profile`, `dry_run`, `business_day`, `started_at`, `finished_at`, `orders_added`, `days_filled`, `repaired`, `red_invariants`, `report_json`, `error`) і `lab_stand_state` (глобальна; `code='stand.freeze'`, `freeze_until`, `reason`, `set_by`).
+
+**Пульт** (право `StandConsoleManage`; поточна організація має бути в переліку стенду, інакше 409 `STAND_TENANT_NOT_CONFIGURED`):
+- `GET /stand-console/freshness` → `{freeze:{active, until, reason, setBy}, lastRun, tenant:{tenantId, tenantName, profile, status, red:[code], invariants:[{code, title, ok, actual, expected, repairable, repaired, changes, note, error, ms}]}}`.
+- `POST /stand-console/roll-forward?dryRun=false` → `{runId, dryRun, freeze, tenants:[{tenantId, tenantName, profile, runId, status, dryRun, startedAt, finishedAt, ordersAdded, daysFilled, repaired, red, invariants, error}]}`.
+- `POST /stand-console/freeze` (`{hours?, until?, reason?}`; за замовчуванням 24 год; довша заморозка обрізається до `Lab:StandConsole:FreezeMaxHours`=72) і `DELETE /stand-console/freeze` → `{active, until, reason, setBy}`.
+- `GET /stand-console/status` додатково повертає `standProfile` (`HOKL|COMMERCIAL_LAB|null`), `freeze`, `lastRun`.
+
+**Автоматика** (без входу користувача; заголовок `X-MedLink-Stand-Key` = `Lab:StandConsole:AutomationKey`; ключ не задано → 404, ключ відсутній чи хибний → 401 `STAND_KEY_INVALID`):
+- `POST /stand-console/automation/roll-forward?dryRun=false&tenantId=` — усі організації стенду (або одна), кожна у своїй області й транзакціях; відповідь як у пульта.
+- `GET /stand-console/automation/freshness`, `GET /stand-console/automation/status` (`{freeze}`), `POST|DELETE /stand-console/automation/freeze`.
+
+**Помилки:** 409 `STAND_FROZEN` (заморожено — запис відео); 409 `STAND_RUN_IN_PROGRESS` (інший прогін — спільне `pg_try_advisory_lock(hashtext('lis-stand-roll-forward'))`; `POST /stand-console/reset` і `/prepare` під час прогону теж повертають цю відмову).
+
+**Інваріанти** (порядок виконання): `DATE-BOMBS`, `ORD-STALE`, `CASH` (лише КДЛ з касою), `ORD-HISTORY`, `ORD-TODAY`, `CITO`, `CRIT` (лише ХОКЛ), `QC-LOTS`, `QC-MORNING`, `LOT-EXP`, `STOCK-LOW`, `QUEUE`, `JOURNAL`, `COURIER`, `PREAUTH`, `SENDOUT`, `EHE`, `MIS-IN`, `DUTY` (ХОКЛ), `KPI`. Червоний — відновлюваний інваріант, що лишився порушеним після відновлення; статус прогону тоді `PARTIAL`.
+
+**Налаштування:** `Lab:StandConsole:AutomationKey`, `FreezeDefaultHours` (24), `FreezeMaxHours` (72); `Lab:StandConsole:RollForward:Tenants:{i}:{Id,Profile,OrdersPerDay}`, `LookbackDays` (7), `MaxGapDaysPerRun` (3), `MinDayShare` (0.6), `NightMinHokl` (15), `NightMinCommercial` (5).
+
+Нічна задача (таймер — WP-9): `curl -fsS -X POST -H "X-MedLink-Stand-Key: $LIS_STAND_KEY" https://<стенд>/api/v1/lab/stand-console/automation/roll-forward` о 05:10 і 07:45 за Києвом.

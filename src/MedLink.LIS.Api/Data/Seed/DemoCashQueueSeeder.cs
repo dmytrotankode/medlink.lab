@@ -1,7 +1,8 @@
 // =============================================================================
 // Демо-дані каси, знижок і електронної черги: довідник знижок, дві каси, закрита вчорашня зміна з Z-звітом і відкрита сьогоднішня,
-// оплати готівкою й карткою, повернення, знижки на замовленнях; послуги, кабінети й талони черги на сьогодні.
+// оплати готівкою й карткою, повернення, знижки на замовленнях; послуги й кабінети черги.
 // Усі операції — через ті самі сервіси, що й API (борг замовлення закривається оплатою). Один блок з маркером demo.cash-queue (ідемпотентно).
+// Талони черги на сьогодні — щоразу (SeedQueueDayAsync → QueueDaySeeder): кожен старт додає талони, що настали з минулого виклику.
 // Запускається з TenantSeeder для демо-організації за Lab:SeedDemoData=true.
 // =============================================================================
 using System.Text.Json;
@@ -26,8 +27,10 @@ public sealed class DemoCashQueueSeeder
     private readonly ICurrentEmployee _current;
     private readonly ILogger<DemoCashQueueSeeder> _log;
 
-    public DemoCashQueueSeeder(LisDbContext db, FinanceCashService cash, BillingService billing, IClinicSettings settings, ICurrentEmployee current, ILogger<DemoCashQueueSeeder> log)
-    { _db = db; _cash = cash; _billing = billing; _settings = settings; _current = current; _log = log; }
+    private readonly QueueDaySeeder _queueDay;
+
+    public DemoCashQueueSeeder(LisDbContext db, FinanceCashService cash, BillingService billing, IClinicSettings settings, ICurrentEmployee current, QueueDaySeeder queueDay, ILogger<DemoCashQueueSeeder> log)
+    { _db = db; _cash = cash; _billing = billing; _settings = settings; _current = current; _queueDay = queueDay; _log = log; }
 
     private static DateTime Local(int daysAgo, int hour, int minute)
     {
@@ -38,6 +41,13 @@ public sealed class DemoCashQueueSeeder
 
     public async Task SeedAsync()
     {
+        await SeedOnceAsync();
+        // електронна черга — щодоби (кожен старт ЛІС і нічна прокрутка стенду): талони сьогоднішньої доби за профілем організації
+        await SeedQueueDayAsync();
+    }
+
+    private async Task SeedOnceAsync()
+    {
         if (await _db.SeedMarkers.AnyAsync(m => m.Code == SeedService.MarkerCode(Marker))) return;
         var registrar = await _db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == DemoDataSeeder.Registrar);
         if (registrar == null) return;
@@ -46,7 +56,7 @@ public sealed class DemoCashQueueSeeder
         {
             _current.Set(registrar, registrar.Id, "seed"); _db.CurrentUserId = registrar.Id;
             await SeedDiscountsAsync();
-            await SeedQueueAsync();
+            await _queueDay.EnsureDirectoryAsync(_queueDay.ProfileForCurrentTenant());
             if (await _settings.ModuleEnabledAsync(LabModules.Finance)) await SeedCashAsync();
             _db.SeedMarkers.Add(new LabSeedMarker { Code = SeedService.MarkerCode(Marker), Note = "Демо-дані каси, знижок і черги", AppliedOn = DateTime.UtcNow });
             await _db.SaveChangesAsync();
@@ -57,6 +67,28 @@ public sealed class DemoCashQueueSeeder
             await tx.RollbackAsync();
             _db.ChangeTracker.Clear();
             _log.LogError(ex, "Демо-дані каси й черги не створено");
+        }
+    }
+
+    /// <summary>
+    /// Демо-доба електронної черги організації (QueueDaySeeder: довідник, талони від відкриття до «зараз», записи на час, прив'язка до замовлень).
+    /// Ідемпотентно; помилка відкочує лише цей блок. Повертає null, якщо блок не виконано.
+    /// </summary>
+    public async Task<QueueDayReport?> SeedQueueDayAsync(DateTime? nowUtc = null)
+    {
+        await using var tx = await _db.BeginNestedAsync();
+        try
+        {
+            var report = await _queueDay.SeedTodayAsync(nowUtc);
+            await tx.CommitAsync();
+            return report;
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            _db.ChangeTracker.Clear();
+            _log.LogError(ex, "Демо-доба електронної черги не створена");
+            return null;
         }
     }
 
@@ -76,78 +108,6 @@ public sealed class DemoCashQueueSeeder
             new LabDiscount { Code = "WINTER", Name = "Зимова акція (завершена)", Kind = DiscountKinds.Promo, Percent = 25, ValidFrom = today.AddDays(-120), ValidTo = today.AddDays(-30) }
         };
         foreach (var d in rows.Where(d => !existing.Contains(d.Code))) _db.Discounts.Add(d);
-        await _db.SaveChangesAsync();
-    }
-
-    // ------------------------------------------------------------------ електронна черга
-    private async Task SeedQueueAsync()
-    {
-        var services = await _db.QueueServices.ToListAsync();
-        LabQueueService Ensure(string code, string name, string kind, int sla, int order)
-        {
-            var s = services.FirstOrDefault(x => x.Code == code);
-            if (s != null) return s;
-            s = new LabQueueService { Code = code, Name = name, Kind = kind, SlaMinutes = sla, SortOrder = order, IsActive = true };
-            _db.QueueServices.Add(s); services.Add(s);
-            return s;
-        }
-        var blood = Ensure("BLD", "Забір крові", QueueServiceKinds.Blood, 15, 1);
-        var material = Ensure("MAT", "Здача біоматеріалу", QueueServiceKinds.Material, 10, 2);
-        var results = Ensure("RES", "Отримання результатів", QueueServiceKinds.Results, 5, 3);
-        var rooms = await _db.QueueRooms.ToListAsync();
-        LabQueueRoom Room(string code, string name, string serviceCodes)
-        {
-            var r = rooms.FirstOrDefault(x => x.Code == code);
-            if (r != null) return r;
-            r = new LabQueueRoom { Code = code, Name = name, ServiceCodes = serviceCodes, IsActive = true };
-            _db.QueueRooms.Add(r); rooms.Add(r);
-            return r;
-        }
-        var k1 = Room("K1", "Кабінет забору № 1", "BLD");
-        var k2 = Room("K2", "Кабінет забору № 2", "BLD,MAT");
-        var reg = Room("REG", "Вікно реєстратури", "RES,MAT");
-        await _db.SaveChangesAsync();
-
-        var patients = await _db.Patients.AsNoTracking().OrderBy(p => p.Id).Select(p => p.Id).Take(12).ToListAsync();
-        var day = ElectronicQueueService.Day(DateTime.UtcNow, Kyiv);
-        var seqs = await _db.QueueTickets.Where(t => t.QueueDay == day).GroupBy(t => t.ServiceCode).Select(g => new { g.Key, Max = g.Max(t => t.Seq) }).ToDictionaryAsync(x => x.Key, x => x.Max);
-        var now = DateTime.UtcNow;
-        var n = 0;
-        void Ticket(LabQueueService s, string status, int minutesAgo, LabQueueRoom? room, string priority = QueuePriorities.Normal, string source = "KIOSK")
-        {
-            var seq = seqs.GetValueOrDefault(s.Code) + 1; seqs[s.Code] = seq;
-            var issued = now.AddMinutes(-minutesAgo);
-            var t = new LabQueueTicket
-            {
-                ServiceId = s.Id, ServiceCode = s.Code, QueueDay = day, Seq = seq, Number = $"{s.Code}-{seq:000}", Priority = priority, Status = status, Source = source,
-                IssuedAt = issued, WaitingSince = issued, AccessCode = Guid.NewGuid().ToString("N")[..16], PatientId = patients.Count == 0 ? null : patients[n % patients.Count],
-                IssuedById = source == "DESK" ? DemoDataSeeder.Registrar : null
-            };
-            n++;
-            if (status is QueueTicketStatuses.Called or QueueTicketStatuses.Serving or QueueTicketStatuses.Done)
-            {
-                t.CalledAt = issued.AddMinutes(Math.Min(minutesAgo - 1, 4 + n % 9)); t.CallCount = 1; t.RoomId = room?.Id; t.RoomName = room?.Name;
-                t.CalledById = n % 2 == 0 ? DemoDataSeeder.Nurse : DemoDataSeeder.Registrar;
-            }
-            if (status is QueueTicketStatuses.Serving or QueueTicketStatuses.Done) t.ServingAt = t.CalledAt!.Value.AddMinutes(1);
-            if (status == QueueTicketStatuses.Done) t.DoneAt = t.ServingAt!.Value.AddMinutes(6);
-            if (status == QueueTicketStatuses.NoShow) { t.CalledAt = issued.AddMinutes(10); t.CallCount = 3; t.NoShowAt = issued.AddMinutes(14); t.RoomId = room?.Id; t.RoomName = room?.Name; }
-            _db.QueueTickets.Add(t);
-        }
-        // ранок: обслуговані, один не з'явився; зараз: обслуговується, викликаний, очікують (з пріоритетами)
-        foreach (var m in new[] { 190, 175, 160, 150, 140, 128, 117, 105, 96, 84 }) Ticket(blood, QueueTicketStatuses.Done, m, m % 2 == 0 ? k1 : k2);
-        Ticket(blood, QueueTicketStatuses.NoShow, 110, k1);
-        foreach (var m in new[] { 170, 120, 70 }) Ticket(material, QueueTicketStatuses.Done, m, k2);
-        foreach (var m in new[] { 150, 90, 40 }) Ticket(results, QueueTicketStatuses.Done, m, reg, source: "DESK");
-        Ticket(blood, QueueTicketStatuses.Serving, 22, k1);
-        Ticket(blood, QueueTicketStatuses.Called, 15, k2);
-        Ticket(blood, QueueTicketStatuses.Waiting, 12, null, QueuePriorities.Cito);
-        Ticket(blood, QueueTicketStatuses.Waiting, 9, null, QueuePriorities.Benefit);
-        Ticket(blood, QueueTicketStatuses.Waiting, 7, null);
-        Ticket(blood, QueueTicketStatuses.Waiting, 4, null, QueuePriorities.Child);
-        Ticket(blood, QueueTicketStatuses.Waiting, 2, null);
-        Ticket(material, QueueTicketStatuses.Waiting, 6, null);
-        Ticket(results, QueueTicketStatuses.Waiting, 3, null, source: "DESK");
         await _db.SaveChangesAsync();
     }
 

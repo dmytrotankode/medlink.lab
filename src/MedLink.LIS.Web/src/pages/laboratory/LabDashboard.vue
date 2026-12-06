@@ -1,18 +1,3 @@
-            <q-item v-for="a in gatewayAnalyzers" :key="'a' + a.id" :clickable="canReadReports" :to="canReadReports ? analyzerQueueLink(a.id) : undefined" :data-testid="`dashAnalyzer-${a.code || a.id}`">
-              <q-item-section avatar><q-icon name="memory" :color="a.isOnline ? 'positive' : 'grey-5'" /></q-item-section>
-              <q-item-section>
-                <q-item-label>{{ a.name }}<q-tooltip>{{ a.code }}</q-tooltip></q-item-label>
-                <q-item-label caption>{{ $tr('Останнє повідомлення: {0}', [_f('datetime')(a.lastMessageAt)]) }} <span v-if="a.lastError" class="text-negative">· {{ a.lastError }}</span></q-item-label>
-                <q-item-label v-if="analyzerWork[a.id]" caption class="row q-gutter-xs q-mt-xs">
-                  <q-badge color="grey-7" :label="$tr('У черзі: {0}', [analyzerWork[a.id].queue])" />
-                  <q-badge v-if="analyzerWork[a.id].inAnalysis" color="primary" :label="$tr('В аналізі: {0}', [analyzerWork[a.id].inAnalysis])" />
-                  <q-badge v-if="analyzerWork[a.id].results" color="teal-6" :label="$tr('Очікує верифікації: {0}', [analyzerWork[a.id].results])" data-testid="dashAwaitingVerification" />
-                </q-item-label>
-              </q-item-section>
-              <q-item-section side>
-                <q-badge :color="a.isOnline ? 'positive' : 'grey-6'" :label="a.isOnline ? $tr('онлайн') : $tr('офлайн')" />
-              </q-item-section>
-            </q-item>
 <template>
   <div data-testid="dashboardPage" class="lab-dashboard">
     <page-header :title="$tr('Дашборд лабораторії')" icon="fas fa-tachometer-alt" :subtitle="subtitle">
@@ -139,11 +124,16 @@
               </q-item-section>
               <q-item-section side><status-chip :value="c.status" type="connector" dense /></q-item-section>
             </q-item>
-            <q-item v-for="a in gatewayAnalyzers" :key="'a' + a.id">
+            <q-item v-for="a in gatewayAnalyzers" :key="'a' + a.id" :clickable="canReadReports" :to="canReadReports ? analyzerQueueLink(a.id) : undefined" :data-testid="`dashAnalyzer-${a.code || a.id}`">
               <q-item-section avatar><q-icon name="memory" :color="a.isOnline ? 'positive' : 'grey-5'" /></q-item-section>
               <q-item-section>
                 <q-item-label>{{ a.name }}<q-tooltip>{{ a.code }}</q-tooltip></q-item-label>
                 <q-item-label caption>{{ $tr('Останнє повідомлення: {0}', [_f('datetime')(a.lastMessageAt)]) }} <span v-if="a.lastError" class="text-negative">· {{ a.lastError }}</span></q-item-label>
+                <q-item-label v-if="analyzerWork[a.id]" caption class="row q-gutter-xs q-mt-xs">
+                  <q-badge color="grey-7" :label="$tr('У черзі: {0}', [analyzerWork[a.id].queue])" />
+                  <q-badge v-if="analyzerWork[a.id].inAnalysis" color="primary" :label="$tr('В аналізі: {0}', [analyzerWork[a.id].inAnalysis])" />
+                  <q-badge v-if="analyzerWork[a.id].results" color="teal-6" :label="$tr('Очікує верифікації: {0}', [analyzerWork[a.id].results])" data-testid="dashAwaitingVerification" />
+                </q-item-label>
               </q-item-section>
               <q-item-section side>
                 <q-badge :color="a.isOnline ? 'positive' : 'grey-6'" :label="a.isOnline ? $tr('онлайн') : $tr('офлайн')" />

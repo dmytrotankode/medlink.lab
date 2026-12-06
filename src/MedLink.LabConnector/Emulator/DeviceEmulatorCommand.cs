@@ -42,25 +42,51 @@ public static class DeviceEmulatorCommand
 
         Func<CancellationToken, Task<IReadOnlyList<string>>>? feed = null;
         HttpClient? http = null;
-        if (cli.Get("lis-feed") is { } dataDir)
+        // --lis-feed DIR: пробірки з ЛІС (режим query) і облікові дані коннектора; --lis-data DIR — лише облікові дані (лоти ВКЯ з ЛІС)
+        var dataDir = cli.Get("lis-feed") ?? cli.Get("lis-data");
+        var analyzerId = cli.Get("analyzer-id");
+        if (dataDir != null)
         {
-            var analyzerId = cli.Get("analyzer-id");
-            if (string.IsNullOrWhiteSpace(analyzerId)) { Console.Error.WriteLine("Для --lis-feed потрібен --analyzer-id"); return 2; }
+            if (string.IsNullOrWhiteSpace(analyzerId)) { Console.Error.WriteLine("Для --lis-feed / --lis-data потрібен --analyzer-id"); return 2; }
             var (baseUrl, apiKey) = ReadConnectorSettings(dataDir);
             if (baseUrl == null || apiKey == null) { Console.Error.WriteLine($"Коннектор у {dataDir} не зареєстровано (виконайте setup)"); return 2; }
             http = LisApiClient.CreateClient(baseUrl, apiKey);
+        }
+        if (cli.Get("lis-feed") != null && mode == "query")
+        {
             var receivedOnly = cli.Has("received-only");
-            feed = ct => PendingBarcodesAsync(http, analyzerId, receivedOnly, ct);
+            feed = ct => PendingBarcodesAsync(http!, analyzerId!, receivedOnly, ct);
         }
         else if (cli.Get("barcodes-file") is { } file)
             feed = async ct => File.Exists(file) ? (await File.ReadAllLinesAsync(file, ct)).Where(l => l.Trim().Length > 0).ToList() : Array.Empty<string>();
+
+        var lotsArg = cli.Get("qc-lots");
+        Func<CancellationToken, Task<IReadOnlyList<QcLevelSpec>>>? qcSource = null;
+        if (string.Equals(lotsArg, "lis", StringComparison.OrdinalIgnoreCase))
+        {
+            if (http == null) { Console.Error.WriteLine("--qc-lots lis потребує --lis-feed або --lis-data з --analyzer-id"); return 2; }
+            qcSource = ct => QcLevelsFromLisAsync(http, analyzerId!, ct);
+            lotsArg = null;
+        }
+
+        QcSchedule? schedule = null;
+        if (cli.Get("qc-at") is { } at)
+        {
+            if (!QcSchedule.TryParseSlots(at, out var slots)) { Console.Error.WriteLine("--qc-at має формат ГГ:ХХ[,ГГ:ХХ…], напр. 07:40,13:40"); return 2; }
+            int failIndex = -1, failEvery = 0;
+            if (cli.Get("qc-fail-rota") is { } rota && !QcSchedule.TryParseRota(rota, out failIndex, out failEvery)) { Console.Error.WriteLine("--qc-fail-rota має формат I/K, напр. 0/3"); return 2; }
+            schedule = new QcSchedule(slots, QcSchedule.ResolveZone(cli.Get("qc-tz")), failIndex, failEvery, (int)Num(cli.Get("qc-fail-slot"), 0));
+        }
+        else if (cli.Get("qc-fail-rota") != null) { Console.Error.WriteLine("--qc-fail-rota діє лише з --qc-at"); return 2; }
 
         var options = new DeviceEmulatorOptions
         {
             Profile = profile, Mode = mode, ListenPort = listen, ListenAddress = cli.Get("listen-address") ?? "127.0.0.1",
             ConnectHost = host, ConnectPort = port,
             RunSec = Num(cli.Get("run-sec"), 20), QcMin = Num(cli.Get("qc-min"), 30), StatusMin = Num(cli.Get("status-min"), 10),
-            QcLots = cli.Get("qc-lots")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            QcSchedule = schedule, QcSource = qcSource,
+            QcLots = lotsArg?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            SendDerived = cli.Has("send-derived"), ControlFile = cli.Get("control-file"),
             Seed = int.TryParse(cli.Get("seed"), out var seed) ? seed : null,
             TubeFeed = feed, TubeFeedSec = Num(cli.Get("feed-sec"), 30),
         };
@@ -98,4 +124,18 @@ public static class DeviceEmulatorCommand
         var orders = await http.GetFromJsonAsync<List<AnalyzerOrderDto>>($"connector/orders/pending?analyzerId={Uri.EscapeDataString(analyzerId)}{(receivedOnly ? "&receivedOnly=true" : "")}", LisApiClient.Json, ct);
         return orders?.Select(o => o.Barcode).Where(b => !string.IsNullOrWhiteSpace(b)).Distinct().ToList() ?? new List<string>();
     }
+
+    /// <summary>Активні лоти ВКЯ приладу з ЛІС (GET connector/qc/materials) — цілі вже в одиницях приладу, за кодами каналів.</summary>
+    public static async Task<IReadOnlyList<QcLevelSpec>> QcLevelsFromLisAsync(HttpClient http, string analyzerId, CancellationToken ct)
+    {
+        var materials = await http.GetFromJsonAsync<List<AnalyzerQcMaterialDto>>($"connector/qc/materials?analyzerId={Uri.EscapeDataString(analyzerId)}", LisApiClient.Json, ct);
+        return ToQcLevels(materials ?? new List<AnalyzerQcMaterialDto>());
+    }
+
+    public static IReadOnlyList<QcLevelSpec> ToQcLevels(IEnumerable<AnalyzerQcMaterialDto> materials) => materials
+        .Where(m => !string.IsNullOrWhiteSpace(m.Lot) && m.Targets.Count > 0)
+        .Select(m => new QcLevelSpec(m.Lot, m.Targets.Where(t => t.Sd > 0 && !string.IsNullOrWhiteSpace(t.AnalyzerCode))
+            .GroupBy(t => t.AnalyzerCode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => (g.First().Mean, g.First().Sd), StringComparer.OrdinalIgnoreCase)))
+        .Where(l => l.Targets.Count > 0).ToList();
 }

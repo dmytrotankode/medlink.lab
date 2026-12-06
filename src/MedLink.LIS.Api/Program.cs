@@ -286,7 +286,12 @@ builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDocumentsSeeder>()
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDutySeeder>(); // лікарі відділень і графік чергувань
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklLiveRepair>(); // F3: закриття застарілих замовлень і свіжі CITO ХОКЛ
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklScreensSeeder>(); // F3: наповнення екранів роликів ХОКЛ
+builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Demo.CommercialDayGenerator>(); // WP-1: день комерційної лабораторії через сервіси продукту
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Stand.StandFreezeService>(); // WP-1: заморожування стенду на час запису відео
+builder.Services.AddScoped<MedLink.LIS.Api.Services.Stand.StandRollForwardService>(); // WP-1: нічна прокрутка стенду вперед
+builder.Services.AddScoped<StandAutomationKeyFilter>(); // WP-1: ключ автоматики стенду (X-MedLink-Stand-Key)
 builder.Services.AddScoped<DemoCashQueueSeeder>();
+builder.Services.AddScoped<QueueDaySeeder>(); // ПР-2: демо-доба електронної черги (старт, підготовка й нічна прокрутка стенду)
 builder.Services.AddScoped<MisCatalogSeeder>();
 builder.Services.AddScoped<BiochemCatalogSeeder>();
 builder.Services.AddScoped<PathologyDemoSeeder>();
