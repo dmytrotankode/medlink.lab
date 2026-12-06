@@ -1,48 +1,66 @@
 <template>
-  <div class="bq-list" :class="{ 'bq-list--acc': accordion }" tabindex="0" data-testid="benchQueue" @keydown="onKey" @focus="$emit('zone', 'queue')">
+  <div class="bq-list scroll-y" :class="{ 'bq-list--acc': accordion }" tabindex="0" data-testid="benchQueue" @keydown="onKey" @focus="$emit('zone', 'queue')">
     <div v-if="loading && !items.length" class="q-pa-md"><q-skeleton v-for="i in 6" :key="i" type="rect" height="40px" class="q-mb-sm" /></div>
     <div v-else-if="!items.length" class="q-pa-lg text-center text-grey-7" data-testid="benchQueueEmpty">
       <div>{{ emptyText }}</div>
       <q-btn v-if="filtered" flat dense no-caps color="primary" :label="$tr('Скинути фільтри')" class="q-mt-sm" @click="$emit('reset-filters')" />
     </div>
-    <template v-for="it in items">
-      <div
-        :key="it.orderId"
-        :ref="'q-' + it.orderId"
-        class="bq-item"
-        :class="itemClass(it)"
-        :data-testid="'benchQueueItem'"
-        :data-order-id="it.orderId"
-        @click="$emit('select', it)"
-      >
-        <div class="bq-r1">
-          <q-icon v-if="accordion" :name="it.orderId === selectedId ? 'expand_more' : 'chevron_right'" size="18px" color="grey-7" class="q-mr-xs" />
-          <span class="bq-name">{{ it.patientName }}</span>
-          <span class="bq-age">{{ it.patientAgeGender }}</span>
-          <span v-if="it.isCito" class="bq-time bq-time--cito">CITO<template v-if="citoLeft(it)"> · {{ citoLeft(it) }}</template></span>
-          <span v-else class="bq-time">{{ it.receivedAt || it.orderDatetime | time }}</span>
+    <!-- Віртуальна прокрутка: у DOM лише видимі рядки з запасом (черга ХОКЛ — сотні направлень).
+         scroll-target=null — прокручує сам .bq-list (найближчий .scroll-y), тож фокус і клавіші лишаються на benchQueue. -->
+    <q-virtual-scroll
+      v-else
+      ref="vs"
+      class="bq-vs"
+      :items="items"
+      :scroll-target="null"
+      :virtual-scroll-item-size="itemSize"
+      :virtual-scroll-slice-size="slice"
+    >
+      <template v-slot="{ item: it }">
+        <div :key="it.orderId" class="bq-row">
+          <div
+            class="bq-item"
+            :class="itemClass(it)"
+            :data-testid="'benchQueueItem'"
+            :data-order-id="it.orderId"
+            @mousedown.prevent
+            @click="onItemClick(it)"
+          >
+            <div class="bq-r1">
+              <q-icon v-if="accordion" :name="it.orderId === selectedId ? 'expand_more' : 'chevron_right'" size="18px" color="grey-7" class="q-mr-xs" />
+              <span class="bq-name">{{ it.patientName }}</span>
+              <span class="bq-age">{{ it.patientAgeGender }}</span>
+              <span v-if="it.isCito" class="bq-time bq-time--cito">CITO<template v-if="citoLeft(it)"> · {{ citoLeft(it) }}</template></span>
+              <span v-else class="bq-time">{{ it.receivedAt || it.orderDatetime | time }}</span>
+            </div>
+            <div class="bq-r2">
+              <span class="bq-num">{{ numberOf(it) }}</span>
+              <span class="bq-svc">{{ it.servicesShort }}</span>
+              <span class="bq-pr">
+                <span v-if="it.critical" class="bq-cnt bq-cnt--cr">✕{{ it.critical }}</span>
+                <span v-if="it.attention" class="bq-cnt bq-cnt--ab">↑↓{{ it.attention }}</span>
+                <span v-if="it.corrected" class="bq-cnt bq-cnt--co">✎{{ it.corrected }}</span>
+                <span class="bq-frac">{{ it.withResult }}/{{ it.total }}</span>
+                <span class="bq-bar" :class="{ 'bq-bar--full': it.withResult === it.total }"><i :style="{ width: pct(it) + '%' }" /></span>
+              </span>
+            </div>
+          </div>
+          <div v-if="accordion && it.orderId === selectedId" class="bq-acc-body" data-testid="benchAccordionBody">
+            <slot name="expanded" :item="it" />
+          </div>
         </div>
-        <div class="bq-r2">
-          <span class="bq-num">{{ numberOf(it) }}</span>
-          <span class="bq-svc">{{ it.servicesShort }}</span>
-          <span class="bq-pr">
-            <span v-if="it.critical" class="bq-cnt bq-cnt--cr">✕{{ it.critical }}</span>
-            <span v-if="it.attention" class="bq-cnt bq-cnt--ab">↑↓{{ it.attention }}</span>
-            <span v-if="it.corrected" class="bq-cnt bq-cnt--co">✎{{ it.corrected }}</span>
-            <span class="bq-frac">{{ it.withResult }}/{{ it.total }}</span>
-            <span class="bq-bar" :class="{ 'bq-bar--full': it.withResult === it.total }"><i :style="{ width: pct(it) + '%' }" /></span>
-          </span>
-        </div>
-      </div>
-      <div v-if="accordion && it.orderId === selectedId" :key="it.orderId + ':d'" class="bq-acc-body" data-testid="benchAccordionBody">
-        <slot name="expanded" :item="it" />
-      </div>
-    </template>
+      </template>
+    </q-virtual-scroll>
   </div>
 </template>
 
 <script>
 import { formatTime } from '../../utils/format';
+
+/** Висота рядка черги: 2 × 19 px + відступи 8 px + межа 1 px; точні висоти віртуальна прокрутка вимірює сама */
+const ITEM_SIZE = 47;
+/** Скільки рядків тримати в DOM (видимі + запас до й після) */
+const SLICE = 60;
 
 /** Ліва черга направлень (рішення 4.4): два рядки по 20 px, смуга критичного/CITO, лічильники ✕ ↑↓ ✎ і прогрес */
 export default {
@@ -57,11 +75,13 @@ export default {
     filtered: { type: Boolean, default: false },
     emptyText: { type: String, default: '' }
   },
-  data () { return { now: Date.now(), timer: null }; },
+  data () { return { now: Date.now(), timer: null, itemSize: ITEM_SIZE, slice: SLICE }; },
   mounted () { this.timer = setInterval(() => { this.now = Date.now(); }, 30000); },
-  beforeDestroy () { clearInterval(this.timer); },
+  beforeDestroy () { clearInterval(this.timer); this.timer = null; },
   watch: {
-    selectedId () { this.$nextTick(this.scrollToSelected); }
+    selectedId () { this.$nextTick(this.scrollToSelected); },
+    // черга з'явилась після завантаження (перехід з картки направлення) — показати вибране
+    items (v, old) { if (v.length && !(old && old.length)) this.$nextTick(this.scrollToSelected); }
   },
   methods: {
     pct (it) { return it.total ? Math.round(100 * it.withResult / it.total) : 0; },
@@ -79,10 +99,16 @@ export default {
         'bq-item--done': it.reviewState === 'VERIFIED'
       };
     },
+    /** Прокрутити до вибраного рядка; видимий рядок не зсувається (як scrollIntoView «nearest»). Рядка може не бути в DOM — тому за індексом. */
     scrollToSelected () {
-      const ref = this.$refs['q-' + this.selectedId];
-      const el = Array.isArray(ref) ? ref[0] : ref;
-      if (el && el.scrollIntoView && !this.accordion) el.scrollIntoView({ block: 'nearest' });
+      if (this.accordion || !this.$refs.vs || !this.selectedId) return;
+      const i = this.items.findIndex(x => x.orderId === this.selectedId);
+      if (i >= 0) this.$refs.vs.scrollTo(i);
+    },
+    onItemClick (it) {
+      // mousedown.prevent не дає фокусу перейти на внутрішній контейнер віртуальної прокрутки; фокус — на саму чергу, як раніше
+      this.focus();
+      this.$emit('select', it);
     },
     move (delta) {
       if (!this.items.length) return;
@@ -91,7 +117,8 @@ export default {
       this.$emit('select', this.items[n]);
     },
     onKey (e) {
-      if (e.target !== this.$el) return; // клавіші всередині розгорнутого акордеону обробляє таблиця
+      // клавіші всередині розгорнутого акордеону обробляє таблиця; контейнер віртуальної прокрутки — частина самої черги
+      if (e.target !== this.$el && !(e.target && e.target.classList && e.target.classList.contains('q-virtual-scroll__content'))) return;
       if (e.code === 'ArrowDown' && !e.altKey && !e.ctrlKey) { e.preventDefault(); this.move(1); } else if (e.code === 'ArrowUp' && !e.altKey && !e.ctrlKey) { e.preventDefault(); this.move(-1); } else if (e.code === 'Home') { e.preventDefault(); this.move('first'); } else if (e.code === 'End') { e.preventDefault(); this.move('last'); } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ArrowRight') { if (e.ctrlKey) return; e.preventDefault(); this.$emit('enter'); }
     },
     focus () { if (this.$el && this.$el.focus) this.$el.focus(); }

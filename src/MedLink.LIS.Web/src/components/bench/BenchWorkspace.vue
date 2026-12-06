@@ -164,19 +164,24 @@ export default {
     }
   },
   watch: {
-    query: { deep: true, handler () { this.loadQueue(); } }
+    // computed-фільтр сторінки перебудовується й без зміни значень — перезавантажувати чергу лише при справжній зміні
+    query: { deep: true, handler (v) { const key = JSON.stringify(v || {}); if (key === this.queryKey) return; this.queryKey = key; this.loadQueue(); } }
   },
+  created () { this.queryKey = JSON.stringify(this.query || {}); this.queueSeq = 0; this.queueBusy = 0; },
   mounted () {
     this.scanner = createScanner(loadScannerSettings());
     window.addEventListener('keydown', this.onScanKey, true);
     window.addEventListener('keydown', this.onGlobalKey);
-    this.timer = setInterval(() => { if (!document.hidden) this.loadQueue(true); }, 30000);
+    // фонове оновлення не накладається на запит, що ще виконується
+    this.timer = setInterval(() => { if (!document.hidden && !this.queueBusy) this.loadQueue(true); }, 30000);
     this.loadQueue();
   },
   beforeDestroy () {
     window.removeEventListener('keydown', this.onScanKey, true);
     window.removeEventListener('keydown', this.onGlobalKey);
-    clearInterval(this.timer);
+    clearInterval(this.timer); this.timer = null;
+    clearTimeout(this._savedTimer);
+    this.queueSeq++; // відповіді, що надійдуть після закриття, ігноруються
   },
   methods: {
     onResize (s) { this.width = s.width; },
@@ -190,9 +195,13 @@ export default {
     /** Перезавантаження черги без втрати вибору; quiet — фонове оновлення раз на 30 с */
     async loadQueue (quiet) {
       if (!quiet) this.loading = true;
+      const seq = ++this.queueSeq;
+      this.queueBusy++;
       try {
         const res = await benchApi.ordersQueue({ ...this.query, scope: this.role === 'doctor' ? 'verify' : 'bench' });
-        this.items = (res && res.items) || [];
+        if (seq !== this.queueSeq) return; // застаріла відповідь (фільтр змінився чи компонент закрито)
+        // рядки черги лише читаються — заморожений масив Vue не робить реактивним (сотні направлень кожні 30 с)
+        this.items = Object.freeze((res && res.items) || []);
         this.$emit('count', this.items.length);
         if (this.focusOrderId && !this.selectedId) {
           const it = this.items.find(i => i.orderId === this.focusOrderId);
@@ -200,8 +209,11 @@ export default {
         }
         if (!this.selectedId && this.items.length && !quiet) this.select(this.items[0], true);
       } catch (e) {
-        if (!quiet) this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Немає зв\'язку з сервером'), timeout: 4000 });
-      } finally { this.loading = false; }
+        if (!quiet && seq === this.queueSeq) this.$q.notify({ type: 'negative', message: e.userMessage || _tr('Немає зв\'язку з сервером'), timeout: 4000 });
+      } finally {
+        this.queueBusy--;
+        if (seq === this.queueSeq) this.loading = false;
+      }
     },
     async select (it, keepFocus) {
       if (!it) return;
