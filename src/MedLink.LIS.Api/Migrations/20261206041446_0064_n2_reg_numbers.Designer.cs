@@ -3984,6 +3984,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(1024)")
                         .HasColumnName("error");
 
+                    b.Property<string>("MessageKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("message_key");
+
                     b.Property<string>("ModifiedBy")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -4031,8 +4036,9 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasIndex("AnalyzerId")
                         .HasDatabaseName("ix_lab_analyzer_message_analyzer_id");
 
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("ix_lab_analyzer_message_tenant_id");
+                    b.HasIndex("TenantId", "AnalyzerId", "MessageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lab_analyzer_message_tenant_id_analyzer_id_message_key");
 
                     b.ToTable("lab_analyzer_message");
                 });
@@ -24009,6 +24015,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("accepted_by_id");
 
+                    b.Property<string>("AnalyzerFlags")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("analyzer_flags");
+
                     b.Property<string>("AnalyzerId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -24062,6 +24073,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("kind");
 
+                    b.Property<DateTime?>("MeasuredAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("measured_at");
+
                     b.Property<string>("MethodCode")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -24091,6 +24106,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("out_of_linearity");
 
+                    b.Property<string>("RawMessageId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("raw_message_id");
+
                     b.Property<double?>("RawValue")
                         .HasColumnType("double precision")
                         .HasColumnName("raw_value");
@@ -24100,9 +24120,23 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("reagent_lot_id");
 
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("ReasonText")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("reason_text");
+
                     b.Property<int>("RecordState")
                         .HasColumnType("integer")
                         .HasColumnName("record_state");
+
+                    b.Property<string>("ReportText")
+                        .HasColumnType("text")
+                        .HasColumnName("report_text");
 
                     b.Property<string>("StringValue")
                         .HasMaxLength(512)
@@ -24128,8 +24162,8 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasIndex("OrderTestId")
                         .HasDatabaseName("ix_lab_result_attempt_order_test_id");
 
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("ix_lab_result_attempt_tenant_id");
+                    b.HasIndex("TenantId", "RawMessageId")
+                        .HasDatabaseName("ix_lab_result_attempt_tenant_id_raw_message_id");
 
                     b.ToTable("lab_result_attempt");
                 });
@@ -24250,6 +24284,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("flag");
 
+                    b.Property<DateTime?>("MeasuredAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("measured_at");
+
                     b.Property<string>("MethodCode")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -24275,9 +24313,28 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("order_test_id");
 
+                    b.Property<string>("RawMessageId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("raw_message_id");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("ReasonText")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("reason_text");
+
                     b.Property<int>("RecordState")
                         .HasColumnType("integer")
                         .HasColumnName("record_state");
+
+                    b.Property<string>("ReportText")
+                        .HasColumnType("text")
+                        .HasColumnName("report_text");
 
                     b.Property<string>("ResultId")
                         .IsRequired()
@@ -24288,6 +24345,11 @@ namespace MedLink.LIS.Api.Migrations
                     b.Property<string>("SnapshotJson")
                         .HasColumnType("text")
                         .HasColumnName("snapshot_json");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
 
                     b.Property<string>("StringValue")
                         .HasMaxLength(512)
@@ -24305,8 +24367,8 @@ namespace MedLink.LIS.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_lab_result_history");
 
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("ix_lab_result_history_tenant_id");
+                    b.HasIndex("TenantId", "RawMessageId")
+                        .HasDatabaseName("ix_lab_result_history_tenant_id_raw_message_id");
 
                     b.ToTable("lab_result_history");
                 });
@@ -28549,6 +28611,11 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("flag");
 
+                    b.Property<string>("InstrumentValue")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("instrument_value");
+
                     b.Property<bool>("IsAutoVerified")
                         .HasColumnType("boolean")
                         .HasColumnName("is_auto_verified");
@@ -28558,6 +28625,10 @@ namespace MedLink.LIS.Api.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_calculated");
+
+                    b.Property<bool>("IsCorrected")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_corrected");
 
                     b.Property<DateTime?>("MeasuredAt")
                         .HasColumnType("timestamp without time zone")
@@ -28700,6 +28771,9 @@ namespace MedLink.LIS.Api.Migrations
 
                     b.HasIndex("TenantId", "Flag")
                         .HasDatabaseName("ix_lab_test_result_tenant_id_flag");
+
+                    b.HasIndex("TenantId", "RawMessageId")
+                        .HasDatabaseName("ix_lab_test_result_tenant_id_raw_message_id");
 
                     b.HasIndex("TenantId", "VerifiedAt")
                         .HasDatabaseName("ix_lab_test_result_tenant_id_verified_at");
