@@ -14,9 +14,10 @@ public sealed class EheOutboxGateway
     private readonly SandboxStore _store;
     private readonly SandboxJournal _journal;
     private readonly ILogger<EheOutboxGateway> _log;
+    private readonly ScenarioEngine? _engine;
 
-    public EheOutboxGateway(SandboxOptions o, EhealthRegistry ehealth, SandboxStore store, SandboxJournal journal, ILogger<EheOutboxGateway> log)
-    { _o = o; _ehealth = ehealth; _store = store; _journal = journal; _log = log; }
+    public EheOutboxGateway(SandboxOptions o, EhealthRegistry ehealth, SandboxStore store, SandboxJournal journal, ILogger<EheOutboxGateway> log, ScenarioEngine? engine = null)
+    { _o = o; _ehealth = ehealth; _store = store; _journal = journal; _log = log; _engine = engine; }
 
     public bool Enabled => !string.IsNullOrWhiteSpace(_o.Gateway.ConnectionString);
 
@@ -135,6 +136,17 @@ public sealed class EheOutboxGateway
         string? S(string name) => p?[name]?.ToString();
         if (string.IsNullOrWhiteSpace(S("legalEntityId"))) return new Result("FAILED", ErrorCode: "CONFIG", Error: "Не вказано юрособу ЄСОЗ (legalEntityId)");
         if (string.IsNullOrWhiteSpace(S("userId"))) return new Result("FAILED", ErrorCode: "AUTH", Error: "Не вказано співробітника, що підписав пакет (userId)");
+        // сценарій ЄСОЗ (недоступна, помилка, таймаут, відмова) діє і на шлях через шлюз, а не лише на прямі HTTP-запити
+        var op = row.Kind switch { "COMPLETE_SR" => "service_requests.action", "CREATE_SPEC" => "specimens.create", _ => "dr_package" };
+        var d = _engine?.Resolve("ehealth", op) ?? ScenarioDecision.Default;
+        if (d.Label != "") _journal.Add(new JournalEntry { Direction = "NOTE", Module = "ehealth", Operation = op, Note = $"Шлюз MedLink: {row.Kind} {row.Id[..Math.Min(8, row.Id.Length)]}", Scenario = d.Label, CorrelationId = row.Id, Source = "gateway" });
+        if (d.Outcome is ScenarioOutcomes.Down or ScenarioOutcomes.Error or ScenarioOutcomes.Timeout)
+        {
+            var why = d.Message ?? (d.Outcome == ScenarioOutcomes.Timeout ? "ЄСОЗ не відповіла вчасно" : d.Outcome == ScenarioOutcomes.Down ? "ЄСОЗ тимчасово недоступна (503)" : $"ЄСОЗ повернула помилку {d.Http ?? 500}");
+            return attempts >= _o.Gateway.MaxAttempts ? new Result("DEAD", ErrorCode: "TRANSIENT", Error: "Спроби вичерпано: " + why) : new Result("NEW", ErrorCode: "TRANSIENT", Error: why, Retry: TimeSpan.FromSeconds(10 * attempts));
+        }
+        if (d.Outcome == ScenarioOutcomes.Reject)
+            return new Result("FAILED", ErrorCode: "VALIDATION", Error: "ЄСОЗ відхилила запит: " + (d.Message ?? "Validation failed"));
         EhOutcome outcome = row.Kind switch
         {
             "SUBMIT_DR" => _ehealth.SubmitPackage(S("patientId") ?? "", S("signedData"), cancel: false),

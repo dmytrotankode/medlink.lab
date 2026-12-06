@@ -25,7 +25,37 @@ public sealed class SandboxState
     public Dictionary<string, AccountingPackage> Packages { get; set; } = new();
     public List<GatewayRec> Gateway { get; set; } = new();
     public Dictionary<string, PbxCall> PbxCalls { get; set; } = new();
+    public List<MisSheetRec> MisSheets { get; set; } = new();
+    /// <summary>Стан терміналів, заданий оператором (online | busy | offline); немає запису — online.</summary>
+    public Dictionary<string, string> TerminalStates { get; set; } = new();
+    /// <summary>ПРРО: «ДПС недоступна» — чеки офлайн, фіскалізація після відновлення зв'язку.</summary>
+    public bool PrroDpsOffline { get; set; }
+    /// <summary>Повідомлення SMS, Viber і Telegram («телефон пацієнта»): вихідні від ЛІС і відповіді пацієнтів.</summary>
+    public List<PhoneMessage> PhoneMessages { get; set; } = new();
+    /// <summary>Чати ботів Viber і Telegram (ключ — «КАНАЛ:id»): хто підписався на бота.</summary>
+    public Dictionary<string, BotChat> BotChats { get; set; } = new();
+    /// <summary>Вебхуки, які ЛІС зареєструвала через setWebhook / set_webhook (адреса, секрет Telegram).</summary>
+    public string? TelegramWebhookUrl { get; set; }
+    public string? ViberWebhookUrl { get; set; }
+    /// <summary>Поштова скринька лабораторії (IMAP пісочниці).</summary>
+    public List<MailRec> Mailbox { get; set; } = new();
+    public long MailUidNext { get; set; } = 1;
+    public ScenarioState Scenario { get; set; } = new();
     public long Counter { get; set; }
+}
+
+/// <summary>Сценарій, визначений для асинхронного рішення об'єкта під час його створення.</summary>
+public sealed class PendingScenario
+{
+    public string Outcome { get; set; } = ScenarioOutcomes.Ok;
+    public string? Message { get; set; }
+    public int? Http { get; set; }
+    /// <summary>Рішення чекає на оператора (режим «Рішення оператора» або «Без відповіді»).</summary>
+    public bool Hold { get; set; }
+    public string? Label { get; set; }
+
+    public static PendingScenario? Of(ScenarioDecision d) =>
+        d.Source == "" ? null : new PendingScenario { Outcome = d.Outcome, Message = d.Message, Http = d.Http, Hold = d.Manual || d.Outcome == ScenarioOutcomes.Timeout, Label = d.Label };
 }
 
 public sealed class PaymentRec
@@ -49,6 +79,12 @@ public sealed class PaymentRec
     public DateTime? ApproveAt { get; set; }
     /// <summary>Статус, про який уже надіслано callback.</summary>
     public string? NotifiedStatus { get; set; }
+    public PendingScenario? Scenario { get; set; }
+    /// <summary>Оператор попросив надіслати callback ще раз: скільки копій (2 — дублікат).</summary>
+    public int CallbackRequests { get; set; }
+    public int CallbackCount { get; set; }
+    public DateTime? LastCallbackAt { get; set; }
+    public string? CallbackNote { get; set; }
 }
 
 public sealed class PrroShift
@@ -77,6 +113,8 @@ public sealed class PrroReceipt
     public string? Goods { get; set; }
     public string? PaymentsJson { get; set; }
     public string? Error { get; set; }
+    /// <summary>Чек видано офлайн (ДПС недоступна); FiscalDate = null, доки зв'язок не відновлено.</summary>
+    public bool Offline { get; set; }
 }
 
 public sealed class PrroReport
@@ -152,6 +190,9 @@ public sealed class EhJob
     public string? LinkEntity { get; set; }
     public string? LinkHref { get; set; }
     public DateTime CreatedAt { get; set; }
+    /// <summary>Job чекає рішення оператора (кнопки «Обробити» / «Провалити»).</summary>
+    public bool Hold { get; set; }
+    public string? Scenario { get; set; }
 }
 
 public sealed class MisEventRec
@@ -164,6 +205,12 @@ public sealed class MisEventRec
     public string? Error { get; set; }
     public DateTime At { get; set; }
     public bool Duplicate { get; set; }
+    /// <summary>Тіло події (для перегляду в пульті).</summary>
+    public string? Body { get; set; }
+    /// <summary>Номер підтвердження МІС (повертається ЛІС у відповіді 200).</summary>
+    public string? AckId { get; set; }
+    /// <summary>Код, яким МІС відповіла ЛІС (200 — прийнято; інше — сценарій збою приймача).</summary>
+    public int? HttpStatus { get; set; }
 }
 
 public sealed class MisSentRec
@@ -179,6 +226,42 @@ public sealed class MisSentRec
     public string? Error { get; set; }
     /// <summary>Причина невдачі: CONFIG (пісочницю не налаштовано), LIS_REJECTED (ЛІС відповіла помилкою), LIS_UNAVAILABLE (ЛІС не відповідає).</summary>
     public string? Failure { get; set; }
+    /// <summary>Організація ЛІС (код з Sandbox:Mis:Organizations).</summary>
+    public string? Org { get; set; }
+    /// <summary>REFERRAL — направлення; SHEET — рядок листа призначень (розклад у ЛІС).</summary>
+    public string Kind { get; set; } = "REFERRAL";
+    public string? SheetId { get; set; }
+    public string? ScheduleId { get; set; }
+    public string? Department { get; set; }
+    public string? Priority { get; set; }
+    public string? Context { get; set; }
+    /// <summary>Хто ініціював: operator, auto, stand-console, api.</summary>
+    public string? Source { get; set; }
+    public List<string> Services { get; set; } = new();
+    /// <summary>Ідентифікатори виконань розкладу (misReferralId замовлень, які ЛІС створює за розкладом) — для зв'язку подій ЛІС.</summary>
+    public List<string> OccurrenceIds { get; set; } = new();
+    /// <summary>Остання подія ЛІС за цим направленням і коли надійшла.</summary>
+    public string? LastEvent { get; set; }
+    public DateTime? LastEventAt { get; set; }
+    public DateTime? ResultsAt { get; set; }
+    public DateTime? CancelledAt { get; set; }
+    public int? CancelStatus { get; set; }
+    public string? CancelError { get; set; }
+}
+
+/// <summary>Лист призначень відділення стаціонару на дату (кожен рядок — розклад призначень пацієнта в ЛІС).</summary>
+public sealed class MisSheetRec
+{
+    public string Id { get; set; } = "";
+    public string Number { get; set; } = "";
+    public string? Org { get; set; }
+    public string Department { get; set; } = "";
+    public DateTime FirstAt { get; set; }
+    public int Days { get; set; }
+    public List<string> MisReferralIds { get; set; } = new();
+    public int Accepted { get; set; }
+    public int Failed { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public sealed class PolicyRec
@@ -221,6 +304,7 @@ public sealed class GuaranteeRec
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime? DecideAt { get; set; }
+    public PendingScenario? Scenario { get; set; }
 }
 
 public sealed class RegistryLine
@@ -252,6 +336,7 @@ public sealed class RegistryRec
     public decimal AcceptedAmount { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ProcessAt { get; set; }
+    public PendingScenario? Scenario { get; set; }
 }
 
 public sealed class AccountingDoc
@@ -278,6 +363,9 @@ public sealed class AccountingPackage
     public DateTime CreatedAt { get; set; }
     public DateTime? PostAt { get; set; }
     public DateTime? PostedAt { get; set; }
+    public PendingScenario? Scenario { get; set; }
+    /// <summary>Номер проведення, сторнованого під час повернення пакета на доопрацювання.</summary>
+    public string? ReversedJournalNumber { get; set; }
 }
 
 public sealed class GatewayRec
@@ -290,6 +378,10 @@ public sealed class GatewayRec
     public DateTime At { get; set; }
 }
 
+/// <summary>
+/// Стан модулів: тримається в пам'яті, зберігається фоновим обробником у базу пісочниці (sbx_state, якщо Sandbox:Database задано)
+/// або у файл Sandbox:StateFile. Наявний файл стану одноразово переноситься в базу.
+/// </summary>
 public sealed class SandboxStore
 {
     public object Gate { get; } = new();
@@ -297,15 +389,18 @@ public sealed class SandboxStore
     private readonly string? _file;
     private volatile bool _dirty;
     private readonly ILogger<SandboxStore> _log;
+    private readonly SandboxDatabase? _db;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-    public SandboxStore(SandboxOptions o, IHostEnvironment env, ILogger<SandboxStore> log)
+    public SandboxStore(SandboxOptions o, IHostEnvironment env, ILogger<SandboxStore> log) : this(o, env, log, null) { }
+
+    public SandboxStore(SandboxOptions o, IHostEnvironment? env, ILogger<SandboxStore> log, SandboxDatabase? db)
     {
-        _log = log;
-        if (!string.IsNullOrWhiteSpace(o.StateFile)) _file = Path.IsPathRooted(o.StateFile) ? o.StateFile : Path.Combine(env.ContentRootPath, o.StateFile);
+        _log = log; _db = db;
+        if (!string.IsNullOrWhiteSpace(o.StateFile)) _file = Path.IsPathRooted(o.StateFile) ? o.StateFile : Path.Combine(env?.ContentRootPath ?? AppContext.BaseDirectory, o.StateFile);
         Load();
-        lock (Gate) SandboxSeed.Apply(State);
+        lock (Gate) { State.Scenario ??= new ScenarioState(); SandboxSeed.Apply(State); }
     }
 
     public string NextId(string prefix) { lock (Gate) { State.Counter++; return $"{prefix}{State.Counter:000000}"; } }
@@ -319,24 +414,43 @@ public sealed class SandboxStore
         Flush();
     }
 
+    public bool InDatabase => _db?.Enabled == true;
+
     private void Load()
     {
+        if (InDatabase)
+        {
+            try
+            {
+                if (_db!.LoadState() is { } json) { State = JsonSerializer.Deserialize<SandboxState>(json, Json) ?? new SandboxState(); return; }
+            }
+            catch (Exception ex) when (ex is Npgsql.NpgsqlException or JsonException) { _log.LogWarning("Стан пісочниці з бази не прочитано ({Error})", ex.Message); }
+        }
         if (_file == null || !File.Exists(_file)) return;
-        try { State = JsonSerializer.Deserialize<SandboxState>(File.ReadAllText(_file), Json) ?? new SandboxState(); }
+        try
+        {
+            State = JsonSerializer.Deserialize<SandboxState>(File.ReadAllText(_file), Json) ?? new SandboxState();
+            if (InDatabase) { _dirty = true; _log.LogInformation("Стан пісочниці перенесено з файлу {File} у базу", _file); }
+        }
         catch (Exception ex) { _log.LogWarning("Файл стану {File} не прочитано ({Error}); стан почато заново", _file, ex.Message); State = new SandboxState(); }
     }
 
     public void Flush()
     {
-        if (!_dirty || _file == null) return;
+        if (!_dirty || (_file == null && !InDatabase)) return;
         string text;
         lock (Gate) { text = JsonSerializer.Serialize(State, Json); _dirty = false; }
+        if (InDatabase)
+        {
+            try { _db!.SaveState(text); return; }
+            catch (Exception ex) when (ex is Npgsql.NpgsqlException or InvalidOperationException) { _log.LogWarning("Стан не збережено в базу: {Error}", ex.Message); _dirty = true; if (_file == null) return; }
+        }
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(_file!)!);
             var tmp = _file + ".tmp";
             File.WriteAllText(tmp, text);
-            File.Move(tmp, _file, true);
+            File.Move(tmp, _file!, true);
         }
         catch (Exception ex) { _log.LogWarning("Стан не збережено у {File}: {Error}", _file, ex.Message); }
     }
@@ -349,4 +463,67 @@ public sealed class PbxCall
     public string To { get; set; } = "";
     public string? Reference { get; set; }
     public DateTime StartedAt { get; set; }
+    /// <summary>Чим закінчиться дзвінок після «дзвонить»: answered | busy | no_answer | failed.</summary>
+    public string Result { get; set; } = "answered";
+    /// <summary>Режим «Рішення оператора»: дзвонить, доки оператор пульту не відповість за абонента.</summary>
+    public bool Hold { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? Scenario { get; set; }
+}
+
+/// <summary>Повідомлення в «телефоні пацієнта»: OUT — від ЛІС (SMS, Viber, Telegram), IN — від пацієнта боту.</summary>
+public sealed class PhoneMessage
+{
+    public string Id { get; set; } = "";
+    /// <summary>SMS | VIBER | TELEGRAM.</summary>
+    public string Channel { get; set; } = "SMS";
+    /// <summary>turbosms | viber-bot | telegram-bot.</summary>
+    public string Provider { get; set; } = "turbosms";
+    public string Direction { get; set; } = "OUT";
+    /// <summary>Номер телефону (SMS, Viber через TurboSMS) або id чату бота.</summary>
+    public string To { get; set; } = "";
+    public string? Sender { get; set; }
+    public string Text { get; set; } = "";
+    /// <summary>ACCEPTED → DELIVERED | UNDELIVERED; REJECTED — не прийнято; RECEIVED — вхідне від пацієнта.</summary>
+    public string Status { get; set; } = "ACCEPTED";
+    public string? Error { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? DeliverAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    /// <summary>Чим закінчиться доставка: DELIVERED | UNDELIVERED.</summary>
+    public string Outcome { get; set; } = "DELIVERED";
+    public bool Hold { get; set; }
+    public string? Scenario { get; set; }
+}
+
+/// <summary>Чат бота: пацієнт підписався на бота Telegram чи Viber і надіслав код прив'язки з кабінету.</summary>
+public sealed class BotChat
+{
+    /// <summary>chat_id Telegram або user id Viber.</summary>
+    public string Id { get; set; } = "";
+    public string Channel { get; set; } = "TELEGRAM";
+    public string Name { get; set; } = "";
+    public string? Phone { get; set; }
+    public bool Subscribed { get; set; } = true;
+    public DateTime CreatedAt { get; set; }
+    /// <summary>Результат останнього вебхука в ЛІС (HTTP-статус або помилка).</summary>
+    public string? LastWebhook { get; set; }
+
+    public static string Key(string channel, string id) => channel + ":" + id;
+}
+
+/// <summary>Лист у скриньці лабораторії (IMAP пісочниці).</summary>
+public sealed class MailRec
+{
+    public long Uid { get; set; }
+    public string MessageId { get; set; } = "";
+    public string From { get; set; } = "";
+    public string? FromName { get; set; }
+    public string Subject { get; set; } = "";
+    public string Text { get; set; } = "";
+    public string? AttachmentName { get; set; }
+    public string? AttachmentType { get; set; }
+    public string? AttachmentBase64 { get; set; }
+    public DateTime Date { get; set; }
+    public bool Seen { get; set; }
 }

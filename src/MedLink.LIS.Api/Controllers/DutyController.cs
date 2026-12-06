@@ -34,6 +34,11 @@ public sealed class DutyController : LisControllerBase
     [OperationRight(nameof(ApplicationOperations.PanicCallCreate))]
     public async Task<IActionResult> Dial([FromBody] DialRequest req, CancellationToken ct) => StatusCode(201, await _svc.DialAsync(req, ct));
 
+    /// <summary>Стан дзвінка через АТС: ЛІС дочитує його в АТС, доки дзвінок не завершено (answered | busy | no_answer | failed).</summary>
+    [HttpGet("calls/{id}/status")]
+    [OperationRight(nameof(ApplicationOperations.PanicCallCreate))]
+    public async Task<IActionResult> CallStatus(string id, CancellationToken ct) => Ok(await _svc.CallStatusAsync(id, ct));
+
     /// <summary>Журнал початку дзвінків (за замовленням, результатом або періодом).</summary>
     [HttpGet("calls/attempts")]
     [OperationRight(nameof(ApplicationOperations.PanicCallCreate))]
