@@ -349,6 +349,9 @@ public class LabTestResult : TenantEntity
     [MaxLength(64)] public string? ReagentLotNumber { get; set; }
     [MaxLength(512)] public string? CalibrationWarning { get; set; }
     [MaxLength(64)] public string? CalibrationId { get; set; }
+    /// <summary>Значення приладу виправлено вручну: поточне значення — від працівника, значення приладу лишається в спробі й тут (для позначки «виправлено · прилад: …»).</summary>
+    public bool IsCorrected { get; set; }
+    [MaxLength(64)] public string? InstrumentValue { get; set; }
 
     [ForeignKey(nameof(OrderTestId))] public LabOrderTest? OrderTest { get; set; }
     [ForeignKey(nameof(AnalyzerId))] public LabAnalyzer? Analyzer { get; set; }
@@ -377,6 +380,14 @@ public class LabResultAttempt : TenantEntity
     [MaxLength(64)] public string? AcceptedById { get; set; }
     public DateTime? AcceptedAt { get; set; }
     [MaxLength(1024)] public string? Comment { get; set; }
+    /// <summary>Зв'язок з повідомленням приладу (ключ повідомлення), час вимірювання й прапорці приладу; для CORRECTION успадковуються від спроби приладу.</summary>
+    [MaxLength(64)] public string? RawMessageId { get; set; }
+    public DateTime? MeasuredAt { get; set; }
+    [MaxLength(64)] public string? AnalyzerFlags { get; set; }
+    /// <summary>Повний текст висновку (цитологія/патогістологія) на момент спроби.</summary>
+    public string? ReportText { get; set; }
+    [MaxLength(32)] public string? ReasonCode { get; set; }
+    [MaxLength(1024)] public string? ReasonText { get; set; }
 
     [ForeignKey(nameof(OrderTestId))] public LabOrderTest? OrderTest { get; set; }
 }
@@ -397,6 +408,15 @@ public class LabResultHistory : TenantEntity
     public DateTime At { get; set; } = DateTime.UtcNow;
     [MaxLength(1024)] public string? Comment { get; set; }
     public string? SnapshotJson { get; set; }
+    /// <summary>Обов'язкова причина виправлення/видалення: код зі списку і вільний текст.</summary>
+    [MaxLength(32)] public string? ReasonCode { get; set; }
+    [MaxLength(1024)] public string? ReasonText { get; set; }
+    /// <summary>INSTRUMENT | MANUAL | CORRECTION — джерело значення на момент події.</summary>
+    [MaxLength(16)] public string? Source { get; set; }
+    [MaxLength(64)] public string? RawMessageId { get; set; }
+    public DateTime? MeasuredAt { get; set; }
+    /// <summary>Повний текст висновку (не обрізаний, на відміну від StringValue).</summary>
+    public string? ReportText { get; set; }
 }
 
 [Table("lab_panic_call")]

@@ -181,6 +181,8 @@ public sealed class HoklDemoSeeder
         await Step(HoklLiveRepair.TatMarker, "Реалістичний час виконання (TAT)", () => _services.GetRequiredService<HoklLiveRepair>().RetimeTatAsync());
         await Step("", "Свіжі CITO і поточні замовлення", async () => (await _services.GetRequiredService<HoklLiveRepair>().PrepareLiveAsync()).GeneratedOrders);
         await Step("", "Екрани роликів", async () => { await _services.GetRequiredService<HoklScreensSeeder>().RunAsync(); return 0; });
+        // A5: останнім кроком і щоразу — жоден попередній крок не лишає автоверифікованих відхилень
+        await Step("", "Відхилення без автоверифікації", () => _services.GetRequiredService<HoklLiveRepair>().FixAutoVerifiedDeviationsAsync());
     }
 
     /// <summary>Агрегати сирої історії — з оперативних даних; старші періоди до KpiYears років — модель із сезонністю (HoklKpiHistory).</summary>

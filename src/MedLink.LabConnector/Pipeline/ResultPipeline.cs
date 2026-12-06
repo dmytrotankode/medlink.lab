@@ -86,13 +86,14 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
             ParsedOk = parsedOk,
             ResultsCount = parsed.Results.Count,
             Error = error,
+            MessageKey = MessageKeys.Compute(cfg.AnalyzerId, raw),
         };
         _ = PostMessageOrBufferAsync(cfg, log, ct);
 
         if (parsed.Kind == InboundMessageKind.Results && parsed.Results.Count > 0)
         {
             ResolveByPosition(cfg, parsed);
-            await PostResultsAsync(cfg, parsed, ct);
+            await PostResultsAsync(cfg, parsed, ct, log.MessageKey);
         }
         if (parsed.DeviceStatus != null) await PostDeviceStatusAsync(cfg, parsed.DeviceStatus, ct);
     }
@@ -202,9 +203,10 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
     // ------------------------------------------------------------ результати
 
     /// <summary>Будує пакет результатів із мапінгом параметрів.</summary>
-    public static AnalyzerResultsBatchDto BuildBatch(AnalyzerConfigDto cfg, AnalyzerInboundMessage parsed, DateTime receivedAt)
+    /// <summary>messageKey — сталий ключ сирого повідомлення (<see cref="MessageKeys.Compute"/>): повтор того самого повідомлення (відтворення журналу) дає той самий RawMessageId, і сервер його не застосовує вдруге.</summary>
+    public static AnalyzerResultsBatchDto BuildBatch(AnalyzerConfigDto cfg, AnalyzerInboundMessage parsed, DateTime receivedAt, string? messageKey = null)
     {
-        var batch = new AnalyzerResultsBatchDto { AnalyzerId = cfg.AnalyzerId, ReceivedAt = receivedAt, IsQc = parsed.IsQc, RawMessageId = Guid.NewGuid().ToString("N"), ValuesConverted = true };
+        var batch = new AnalyzerResultsBatchDto { AnalyzerId = cfg.AnalyzerId, ReceivedAt = receivedAt, IsQc = parsed.IsQc, RawMessageId = messageKey ?? Guid.NewGuid().ToString("N"), ValuesConverted = true };
         var map = (cfg.ParameterMap ?? new()).Where(m => !string.IsNullOrWhiteSpace(m.AnalyzerCode)).ToList();
         foreach (var r in parsed.Results)
         {
@@ -252,9 +254,9 @@ public sealed class ResultPipeline : IInboundSink, IOrderSource
 
     private static readonly TimeSpan ImmediateAttemptHold = TimeSpan.FromSeconds(90);
 
-    public async Task PostResultsAsync(AnalyzerConfigDto cfg, AnalyzerInboundMessage parsed, CancellationToken ct)
+    public async Task PostResultsAsync(AnalyzerConfigDto cfg, AnalyzerInboundMessage parsed, CancellationToken ct, string? messageKey = null)
     {
-        var batch = BuildBatch(cfg, parsed, DateTime.UtcNow);
+        var batch = BuildBatch(cfg, parsed, DateTime.UtcNow, messageKey);
         var json = JsonSerializer.Serialize(batch, LisApiClient.Json);
         if (!_api.IsConfigured)
         {

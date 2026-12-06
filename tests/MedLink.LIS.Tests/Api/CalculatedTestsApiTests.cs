@@ -46,7 +46,7 @@ public class CalculatedTestsApiTests
     }
 
     private static Task<HttpResponseMessage> Enter(HttpClient c, string id, double value) =>
-        c.PutAsJsonAsync($"{Base}/results/{id}", new { numericValue = value });
+        c.PutAsJsonAsync($"{Base}/results/{id}", new { numericValue = value, reasonCode = "TYPO" });   // причина діє лише при зміні наявного значення
 
     private static async Task<JsonNode> Row(HttpClient c, string id) => await Json(await c.GetAsync($"{Base}/results/{id}"));
 

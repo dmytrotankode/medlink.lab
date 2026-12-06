@@ -53,7 +53,12 @@ public sealed class WorklistController : LisControllerBase
     /// <summary>Ручне введення результату: каскад норм → прапорець → delta → reflex → автоверифікація.</summary>
     [HttpPut("results/{orderTestId}")]
     public async Task<IActionResult> Enter(string orderTestId, [FromBody] ResultInputRequest req)
-        => Ok(await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = orderTestId, NumericValue = req.NumericValue, StringValue = req.StringValue, ReportText = req.ReportText, Comment = req.Comment, Unit = req.Unit, AnalyzerId = req.AnalyzerId, DilutionFactor = req.DilutionFactor, ValueIsFinal = req.ValueIsFinal, MethodCode = req.MethodCode, MethodReason = req.MethodReason }));
+        => Ok(await _pipeline.ApplyAsync(new ResultEntry { OrderTestId = orderTestId, NumericValue = req.NumericValue, StringValue = req.StringValue, ReportText = req.ReportText, Comment = req.Comment, Unit = req.Unit, AnalyzerId = req.AnalyzerId, DilutionFactor = req.DilutionFactor, ValueIsFinal = req.ValueIsFinal, MethodCode = req.MethodCode, MethodReason = req.MethodReason, ReasonCode = req.ReasonCode, ReasonText = req.ReasonText }));
+
+    /// <summary>Список причин виправлення/видалення результату (код + назва; для «Інше» текст обов'язковий).</summary>
+    [HttpGet("results/correction-reasons")]
+    [OperationRight(nameof(ApplicationOperations.ResultsRead))]
+    public IActionResult CorrectionReasons() => Ok(ResultPipelineService.CorrectionReasons());
 
     [HttpGet("results/{orderTestId}")]
     [OperationRight(nameof(ApplicationOperations.ResultsRead))]
@@ -83,9 +88,10 @@ public sealed class WorklistController : LisControllerBase
     [HttpPost("results/{orderTestId}/reopen")]
     public async Task<IActionResult> Reopen(string orderTestId, [FromBody] ReasonRequest? req) => Ok(await _pipeline.ReopenAsync(orderTestId, req?.Reason));
 
-    /// <summary>Видалення результату (історія зберігається) → тест PENDING.</summary>
+    /// <summary>Видалення результату (історія зберігається) → тест PENDING. Причина обов'язкова: тіло {reasonCode, reasonText} (або застарілий ?reason= як текст «Інше»).</summary>
     [HttpDelete("results/{orderTestId}")]
-    public async Task<IActionResult> DeleteResult(string orderTestId, [FromQuery] string? reason) => Ok(await _pipeline.DeleteResultAsync(orderTestId, reason));
+    public async Task<IActionResult> DeleteResult(string orderTestId, [FromQuery] string? reason, [FromBody] DeleteResultRequest? body = null)
+        => Ok(await _pipeline.DeleteResultAsync(orderTestId, body?.ReasonCode, body?.ReasonText ?? reason));
 
     [HttpPost("results/{orderTestId}/assign-analyzer")]
     public async Task<IActionResult> AssignAnalyzer(string orderTestId, [FromBody] AssignAnalyzerRequest req) => Ok(await _pipeline.AssignAnalyzerAsync(orderTestId, req.AnalyzerId));

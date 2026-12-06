@@ -60,6 +60,9 @@ public sealed class ResultDto
     public double? RawValue { get; set; }
     public bool OutOfLinearity { get; set; }
     public string? ReagentLotNumber { get; set; }
+    /// <summary>Значення приладу виправлено вручну (✎); InstrumentValue — що передав прилад.</summary>
+    public bool IsCorrected { get; set; }
+    public string? InstrumentValue { get; set; }
 }
 
 public sealed class OrderTestDto
@@ -368,6 +371,8 @@ public sealed class WorklistRowDto
     public string? Source { get; set; }
     /// <summary>Джерело результату: ANALYZER — прийнято від приладу через коннектор, MANUAL — введено вручну; null — результату ще немає.</summary>
     public string? ResultSource { get; set; }
+    /// <summary>Для ResultSource = CORRECTED: значення, яке передав прилад (позначка «✎ виправлено · прилад: …»).</summary>
+    public string? InstrumentValue { get; set; }
     public string? RequestingDepartment { get; set; }
     public string? Bed { get; set; }
     public string? PackageCode { get; set; }
@@ -627,6 +632,46 @@ public sealed class ResultInputRequest
     /// <summary>Методика вручну (FR-TND-026) і причина, якщо відрізняється від автовизначеної.</summary>
     public string? MethodCode { get; set; }
     public string? MethodReason { get; set; }
+    /// <summary>Причина виправлення (код зі списку GET /results/correction-reasons + текст): обов'язкова, коли змінюється наявне значення.</summary>
+    public string? ReasonCode { get; set; }
+    public string? ReasonText { get; set; }
+}
+
+/// <summary>Рядок історії показника (B4): хто, дія, причина, джерело.</summary>
+public sealed class ResultHistoryDto
+{
+    public string Id { get; set; } = "";
+    public int Version { get; set; }
+    public string Action { get; set; } = "";
+    public string ActionLabel { get; set; } = "";
+    public double? NumericValue { get; set; }
+    public string? StringValue { get; set; }
+    /// <summary>Повний текст висновку (не обрізаний).</summary>
+    public string? ReportText { get; set; }
+    public string? Flag { get; set; }
+    public string? ActorId { get; set; }
+    public string? ActorName { get; set; }
+    /// <summary>EMPLOYEE | INSTRUMENT | SYSTEM</summary>
+    public string ActorKind { get; set; } = "SYSTEM";
+    public DateTime At { get; set; }
+    public DateTime? MeasuredAt { get; set; }
+    public string? Comment { get; set; }
+    public string? MethodCode { get; set; }
+    public string? ReasonCode { get; set; }
+    public string? ReasonName { get; set; }
+    public string? ReasonText { get; set; }
+    /// <summary>INSTRUMENT | MANUAL | CORRECTION</summary>
+    public string? Source { get; set; }
+    public string? SourceLabel { get; set; }
+    public string? RawMessageId { get; set; }
+    /// <summary>Для виправлення: що передав прилад.</summary>
+    public string? InstrumentValue { get; set; }
+}
+
+public sealed class DeleteResultRequest
+{
+    public string? ReasonCode { get; set; }
+    public string? ReasonText { get; set; }
 }
 
 public sealed class RerunRequest
@@ -659,6 +704,8 @@ public sealed class VerifyBatchRequest
 {
     public List<string> OrderTestIds { get; set; } = new();
     public string? Comment { get; set; }
+    /// <summary>Явне підтвердження відхилень L/H: перелік id результатів поза нормою, які лікар переглянув і верифікує групою. Без нього відхилення в групі не верифікуються.</summary>
+    public List<string>? ConfirmedAbnormalIds { get; set; }
 }
 
 public sealed class AutoVerifyRequest

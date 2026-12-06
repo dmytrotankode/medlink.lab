@@ -36,9 +36,11 @@ public sealed class RetentionCleanupService : BackgroundService
     {
         var messageDays = _config.GetValue<int?>("Lab:MessageRetentionDays") ?? 90;
         var logDays = _config.GetValue<int?>("Lab:ConnectorLogRetentionDays") ?? 90;
+        var linkedYears = Math.Max(1, _config.GetValue<int?>("Lab:LinkedMessageRetentionYears") ?? 5);
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LisDbContext>();
         var now = DateTime.UtcNow;
+        var linkedCutoff = now.AddYears(-linkedYears);
         var messages = 0;
         var logs = 0;
         var tenantIds = onlyTenantId != null ? new List<string> { onlyTenantId } : await db.RunAsTenantEnumerationAsync(() => db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct), ct);
@@ -46,7 +48,11 @@ public sealed class RetentionCleanupService : BackgroundService
         {
             await db.RunAsTenantAsync(tenantId, async () =>
             {
-                messages += messageDays > 0 ? await db.AnalyzerMessages.Where(m => m.ReceivedAt < now.AddDays(-messageDays)).ExecuteDeleteAsync(ct) : 0;
+                // B5: повідомлення, з яких отримано результати, не видаляються за 90-денним строком — лише після строку зберігання пов'язаних даних
+                messages += messageDays > 0 ? await db.AnalyzerMessages.Where(m => m.ReceivedAt < now.AddDays(-messageDays)
+                    && (m.MessageKey == null || m.ReceivedAt < linkedCutoff
+                        || !(db.Results.Any(r => r.RawMessageId == m.MessageKey) || db.ResultAttempts.Any(a => a.RawMessageId == m.MessageKey) || db.ResultHistory.Any(h => h.RawMessageId == m.MessageKey))))
+                    .ExecuteDeleteAsync(ct) : 0;
                 logs += logDays > 0 ? await db.ConnectorLogs.Where(l => l.At < now.AddDays(-logDays)).ExecuteDeleteAsync(ct) : 0;
             }, ct);
             return 0;

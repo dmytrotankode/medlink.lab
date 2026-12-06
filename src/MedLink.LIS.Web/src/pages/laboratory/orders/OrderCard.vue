@@ -218,6 +218,7 @@
                     <template v-else>
                       <span :class="flagCss(resultOf(props.row).flag)" class="text-weight-bold">{{ valueOf(props.row) }}</span>
                       <span class="text-caption text-grey-7 q-ml-xs">{{ resultOf(props.row).unit | unit }}</span>
+                      <corrected-badge v-if="resultOf(props.row).isCorrected" :instrument-value="resultOf(props.row).instrumentValue" />
                     </template>
                   </q-td>
                   <q-td v-if="canReadResults" key="reference" :props="props">{{ referenceDisplay(resultOf(props.row)) || '—' }}</q-td>
@@ -300,7 +301,6 @@
     <confirm-dialog v-model="cancelOpen" :title="$tr('Скасувати замовлення')" :message="$tr('Замовлення {0} буде скасовано. Вкажіть причину.', [order && order.orderNumber])" :ok-label="$tr('Скасувати замовлення')" color="grey-8" icon="cancel" with-reason reason-required :reason-options="cancelReasonNames" @confirm="doCancel" />
     <confirm-dialog v-model="deleteOpen" :title="$tr('Видалити замовлення')" :message="$tr('Замовлення буде видалено (soft delete з аудитом). Дію неможливо скасувати через UI.')" :ok-label="$tr('Видалити')" color="negative" icon="delete_forever" @confirm="doDelete" />
     <confirm-dialog v-model="deleteSampleOpen" :title="$tr('Видалити пробу')" :message="$tr('Пробу {0} буде видалено.', [activeSample && activeSample.barcode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteSample" />
-    <confirm-dialog v-model="deleteResultOpen" :title="$tr('Видалити результат')" :message="$tr('Запис результату {0} буде видалено; тест повернеться у статус PENDING.', [activeRow.testName || activeRow.testCode])" :ok-label="$tr('Видалити')" color="negative" icon="delete" @confirm="doDeleteResult" />
     <confirm-dialog v-model="rejectResultOpen" :title="$tr('Відхилити результат')" :message="$tr('Результат {0} буде відхилено.', [activeRow.testName || activeRow.testCode])" :ok-label="$tr('Відхилити')" color="negative" icon="block" with-reason reason-required :reason-options="rejectionReasonNames" @confirm="doRejectResult" />
     <confirm-dialog v-model="releaseOpen" :title="$tr('Видати результати')" :message="$tr('Усі показники мають бути верифіковані (вручну або автоматично). Пацієнт отримає сповіщення, бланк отримає QR верифікації.')" :ok-label="$tr('Видати')" color="positive" icon="verified" @confirm="doRelease">
       <q-banner v-if="debt > 0" dense rounded class="bg-orange-2 text-deep-orange-10 q-mt-sm" data-testid="releaseDebtWarning">
@@ -333,9 +333,7 @@
         </q-card-section>
         <q-card-section>
           <div v-if="activeRow.analysisStartedAt" class="text-body2 q-mb-sm" data-guide-id="analysis-start-line">{{ $tr('Початок аналітичного процесу:') }} <b>{{ activeRow.analysisStartedAt | datetime }}</b> <span class="text-grey-7">({{ activeRow.analysisStartSource === 'INSTRUMENT' ? $tr('за повідомленням приладу') : $tr('момент передачі завдання приладу') }})</span></div>
-          <q-table :data="history" :columns="historyColumns" dense flat hide-pagination :pagination="{ rowsPerPage: 0 }" row-key="version" :no-data-label="$tr('Історії немає')">
-            <template v-slot:body-cell-enteredAt="props"><q-td :props="props">{{ props.row.enteredAt || props.row.at | datetime }}</q-td></template>
-          </q-table>
+          <result-history-table :items="history" />
         </q-card-section>
       </q-card>
     </q-dialog>
@@ -373,6 +371,9 @@ import { getOperationAccessLevel } from '../../../services/securityService';
 import { allows, enterBlockReason, ENTER_OPERATION, EDIT_OPERATION, CALL_OPERATION } from '../../../utils/resultRules';
 import DutyCallButton from '../../../components/results/DutyCallButton.vue';
 import { isCritical, flagMeta } from '../../../utils/statuses';
+import { verifyGroup } from '../../../services/resultReason';
+import ResultHistoryTable from '../../../components/results/ResultHistoryTable.vue';
+import CorrectedBadge from '../../../components/results/CorrectedBadge.vue';
 import { formatDateTime, formatNumber, patientDisplay, genderLabel, ageFromBirthDate, referenceDisplay } from '../../../utils/format';
 
 const ORDER_TABS = ['samples', 'tests', 'journal', 'process'];
@@ -381,7 +382,7 @@ const CLOSED_TEST = ['VERIFIED', 'AUTO_VERIFIED', 'REJECTED', 'CANCELLED'];
 export default {
   name: 'OrderCard',
   mixins: [apiMixin, labelPrintMixin, reasonsMixin],
-  components: { DutyCallButton, LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel, CitoCountdown },
+  components: { ResultHistoryTable, CorrectedBadge, DutyCallButton, LabelsDialog, HtmlPreviewDialog, OrderStepper, OrderActionsBar, AuditTimeline, CollectSampleDialog, ReceiveSampleDialog, RejectSampleDialog, SampleEditDialog, ResultEditorDialog, VerifyResultDialog, InlineResultInput, DifferentialCounterDialog, EditOrderDialog, OrderBilling, OrderConsentsPanel, OrderItemsPanel, EhealthSubmitPanel, CitoCountdown },
   props: { id: { type: String, required: true } },
   data () {
     return {
@@ -428,7 +429,7 @@ export default {
       reportOpen: false, reportHtml: '', reportLoading: false, reportError: '',
       collectOpen: false, receiveOpen: false, rejectOpen: false, sampleEditOpen: false,
       resultOpen: false, verifyOpen: false, rerunOpen: false, editOpen: false, cancelOpen: false, deleteOpen: false,
-      deleteSampleOpen: false, deleteResultOpen: false, rejectResultOpen: false, releaseOpen: false,
+      deleteSampleOpen: false, rejectResultOpen: false, releaseOpen: false,
       historyOpen: false, history: [],
       activeSample: null, activeRow: {}, dialogSamples: [],
       sampleColumns: [
@@ -451,14 +452,6 @@ export default {
         { name: 'status', label: _tr('Статус'), align: 'left' },
         { name: 'plannedReadyAt', label: _tr('Готовність (план)'), align: 'left' },
         { name: 'actions', label: '', align: 'right' }
-      ],
-      historyColumns: [
-        { name: 'version', label: _tr('Версія'), field: 'version', align: 'left' },
-        { name: 'value', label: _tr('Значення'), field: r => r.numericValue !== null && r.numericValue !== undefined ? formatNumber(r.numericValue) : (r.stringValue || r.value || '—'), align: 'right' },
-        { name: 'flag', label: _tr('Прапорець'), field: 'flag', align: 'left' },
-        { name: 'enteredAt', label: _tr('Коли'), align: 'left' },
-        { name: 'by', label: _tr('Хто'), field: r => r.enteredByName || r.enteredById || r.userId || '—', align: 'left' },
-        { name: 'comment', label: _tr('Коментар'), field: r => r.operatorComment || r.verificationComment || r.comment || '', align: 'left' }
       ]
     };
   },
@@ -715,7 +708,7 @@ export default {
     doRejectResult (reason) { this.runAction(() => this.$api.rejectResult(this.activeRow.orderTestId, reason), _tr('Результат відхилено')); },
     rerun (t) { if (this.rerunOpen) return; this.activeRow = this.rowForTest(t); this.rerunOpen = true; },
     afterRerun ({ row, factor }) { this.notifyOk(_tr('Показник {0} поставлено на повтор{1}', [row.testName || row.testCode, factor ? (' ' + _tr('з розведенням 1:')) + factor : ''])); this.load(); },
-    askDeleteResult (t) { this.activeRow = this.rowForTest(t); this.deleteResultOpen = true; },
+    askDeleteResult (t) { this.activeRow = this.rowForTest(t); this.doDeleteResult(); },
     doDeleteResult () { this.runAction(() => this.$api.deleteResult(this.activeRow.orderTestId), _tr('Результат видалено')); },
     async showHistory (t) {
       this.activeRow = this.rowForTest(t); this.historyOpen = true; this.history = [];
@@ -724,10 +717,8 @@ export default {
     async verifyBatch () {
       if (!this.resultedIds.length) return;
       await this.runAction(async () => {
-        const res = await this.$api.verifyBatch(this.resultedIds);
-        const skipped = (res && res.skipped) || [];
-        if (skipped.length) this.$q.notify({ type: 'warning', message: _tr('Верифіковано: {0}; пропущено: {1}', [res.verified || 0, skipped.map(s => s.reason).join('; ')]), timeout: 6000 });
-        else this.notifyOk(_tr('Верифіковано: {0}', [(res && res.verified) || this.resultedIds.length]));
+        const items = this.tests.filter(t => this.resultedIds.includes(t.id)).map(t => ({ id: t.id, label: t.testName || t.testCode, value: this.valueOf(t), flag: this.resultOf(t).flag }));
+        await verifyGroup(this.$api, items);
       });
     },
     async autoverify () {
