@@ -104,7 +104,7 @@ PV = "/laboratory/validation?tab=panic"
 SC.append(scenario("lab.validation.panic", "validation", "Реєстрація дзвінка про критичний результат",
     "Критичне значення: обов'язкове повідомлення лікаря та підтвердження read-back.", PV, 3, 20, [
         step("Критичні без повідомлення", "Критичні значення, про які лікаря ще не повідомлено. Поки повідомлення не зареєстровано, бланк не випускається.", PV, tid("lab.validation.tab-panic", "Вкладка «Критичні без повідомлення»", "tab-panic")),
-        step("Зареєструйте дзвінок", "Телефонуйте лікарю та натисніть «Дзвінок» у відповідному рядку.", PV, tid("lab.validation.call-btn", "Кнопка «Дзвінок»", "call-", prefix=True), type="click", expect="click", optional=True),
+        step("Зареєструйте дзвінок", "Телефонуйте лікарю та натисніть «Сповіщення» у відповідному рядку.", PV, tid("lab.validation.call-btn", "Кнопка «Сповіщення»", "call-", prefix=True), type="click", expect="click", optional=True),
         step("ПІБ лікаря", "Вкажіть, кому саме повідомлено критичний результат.", PV, tid("lab.panic.doctor", "ПІБ лікаря", "criticalNoticeRecipient"), type="input", value="{{doctor}}", optional=True, placement="left"),
         step("Телефон", "Телефон, за яким зв'язалися.", PV, tid("lab.panic.phone", "Телефон", "criticalNoticePhone"), type="input", value="{{phone}}", optional=True, placement="left"),
         step("Read-back", "Позначте, що лікар повторив значення голосом (read-back) — це вимога безпеки.", PV, tid("lab.panic.readback", "Read-back", "criticalNoticeReadback"), type="click", expect="click", optional=True, placement="left"),

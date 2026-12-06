@@ -246,7 +246,7 @@ public class HoklDemoContentTests
         Assert.Equal("PRECHECK", s.settings.AutoverifyMode);
 
         // адміністратор змінив строк — повторний прохід сідера (рестарт, повторне засівання) його не перезаписує
-        var head = await _f.HoklAsync("head");
+        var head = await _f.HoklAsync("admin");
         try
         {
             await Json(await head.PutAsJsonAsync($"{Base}/settings/lab", new { criticalEscalationMinutes = 45 }));

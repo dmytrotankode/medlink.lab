@@ -184,7 +184,13 @@ public class VerificationPolicyApiTests
         var (orderId, t) = await OrderAsync("K");
         var k = await Json(await Enter(t["K"], 7.5));
         var resultId = S(k["resultId"]);
-        async Task<JsonNode> BenchRow() => (await Json(await Tech.GetAsync($"{Base}/worklist/orders/{orderId}")))["tests"]!.AsArray().First(r => S(r!["orderTestId"]) == t["K"])!;
+        async Task<JsonNode> BenchRow()
+        {
+            var detail = await Json(await Tech.GetAsync($"{Base}/worklist/orders/{orderId}"));
+            var row = detail["tests"]?.AsArray().FirstOrDefault(r => S(r!["orderTestId"]) == t["K"]);
+            Assert.True(row?["criticalNoticePending"] != null, detail.ToJsonString()[..Math.Min(3000, detail.ToJsonString().Length)]);
+            return row!;
+        }
         Assert.True((await BenchRow())["criticalNoticePending"]!.GetValue<bool>());
         await Json(await Tech.PostAsJsonAsync($"{Base}/critical-notifications", new { resultIds = new[] { resultId }, method = "PHONE", recipientName = "Ткаченко В. П.", recipientRole = "ORDERING_DOCTOR", readback = true }));
         Assert.False((await BenchRow())["criticalNoticePending"]!.GetValue<bool>());
