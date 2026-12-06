@@ -160,6 +160,10 @@ public sealed class ConnectorApiController : LisControllerBase
     public async Task<IActionResult> Pending([FromQuery] string? analyzerId, [FromQuery] bool receivedOnly = false)
         => Ok(await _connectors.PendingOrdersAsync(HttpContext.CurrentConnector(), analyzerId, receivedOnly));
 
+    /// <summary>Активні контрольні матеріали ВКЯ приладу з цілями в одиницях приладу (лоти, якими прилад запускає контроль).</summary>
+    [HttpGet("connector/qc/materials")]
+    public async Task<IActionResult> QcMaterials([FromQuery] string? analyzerId) => Ok(await _connectors.QcMaterialsAsync(HttpContext.CurrentConnector(), analyzerId));
+
     /// <summary>FR-TND-034: завдання передано приладу (початок аналітичного процесу).</summary>
     [HttpPost("connector/orders/dispatched")]
     public async Task<IActionResult> Dispatched([FromBody] AnalyzerOrderDispatchedDto dto) => Ok(await _connectors.MarkDispatchedAsync(HttpContext.CurrentConnector(), dto));

@@ -25,6 +25,13 @@ public sealed class DeviceProfile
     public required IReadOnlyList<ChannelSpec> Channels { get; init; }
     public IReadOnlyList<QcLevelSpec> QcLevels { get; init; } = Array.Empty<QcLevelSpec>();
     public IReadOnlyList<string> Reagents { get; init; } = Array.Empty<string>();
+    /// <summary>
+    /// Розрахункові індекси приладу (MCV, MCH, MCHC у гематології). У каталозі ЛІС це розрахункові показники (resultType CALCULATED):
+    /// ЛІС обчислює їх за формулою і відхиляє значення від приладу. Емулятор їх не надсилає, доки не задано --send-derived.
+    /// </summary>
+    public IReadOnlyList<string> DerivedCodes { get; init; } = Array.Empty<string>();
+
+    public bool IsDerived(string code) => DerivedCodes.Contains(code, StringComparer.OrdinalIgnoreCase);
 
     public ChannelSpec? Channel(string code)
         => Channels.FirstOrDefault(c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase))
@@ -74,6 +81,7 @@ public static class DeviceProfiles
             new QcLevelSpec("XN2-24092", T(("WBC", 7.2, 0.3), ("RBC", 4.5, 0.08), ("HGB", 138, 2.5), ("PLT", 245, 12.0))),
         },
         Reagents = new[] { "CELLPACK DCL", "SULFOLYSER", "Lysercell WDF" },
+        DerivedCodes = new[] { "MCV", "MCH", "MCHC" },
     };
 
     /// <summary>Коагулометр Sysmex CA-600 (ASTM; пакетне завантаження замовлень від ЛІС, результати R ^^^КОД^, контроль — O-12 = Q).</summary>

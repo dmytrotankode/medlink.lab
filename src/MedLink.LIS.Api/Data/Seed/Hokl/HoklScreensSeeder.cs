@@ -3,8 +3,8 @@
 // інтеграції, допуски персоналу, технологічні карти, пошта направлень, економіка тесту, журнал відділення, а також (HoklScreensSeeder.Workflows.cs)
 // цитологія, погодження страхової, планшетні серії ПЛР/ІФА, зовнішні лабораторії, вхідні направлення МІС.
 // Кожен блок — окремий маркер hokl.f3.* (ідемпотентно, незалежно від інших), працює на вже наповненій базі стенду: нічого не видаляє, використовує
-// наявні замовлення й проби історії ХОКЛ. Блоки, що залежать від поточної дати (черга, журнал відділення за сьогодні), мають маркер на добу й
-// повторюються перед записом (PrepareDayAsync). Усі назви й особи вигадані.
+// наявні замовлення й проби історії ХОКЛ. Блоки, що залежать від поточної дати, повторюються перед записом (PrepareDayAsync): журнал відділення
+// за сьогодні — з маркером на добу, електронна черга — QueueDaySeeder за профілем HoklQueueSeeder. Усі назви й особи вигадані.
 // =============================================================================
 using System.Security.Cryptography;
 using System.Text;
@@ -106,12 +106,15 @@ public sealed partial class HoklScreensSeeder
         await PrepareStandAsync(live: false); // дані S2 (архів, акти, схожа картка, прилад без зв'язку) — лише в prepare, не під час стартового засіву
     }
 
-    /// <summary>Блоки, що залежать від поточної дати: електронна черга й журнал відділення за сьогодні. Маркер — на добу.</summary>
+    /// <summary>
+    /// Блоки, що залежать від поточної дати. Електронна черга — щоразу (QueueDaySeeder ідемпотентний і додає талони, що настали з минулого
+    /// виклику; профіль ХОКЛ — HoklQueueSeeder), журнал відділення — з маркером на добу.
+    /// </summary>
     public async Task PrepareDayAsync()
     {
         _div = await _db.Divisions.AsNoTracking().ToDictionaryAsync(d => d.Code, d => d.Id);
         var day = DateTime.UtcNow.ToLab(LabClock.Zone(null)).ToString("yyyy-MM-dd");
-        await StepAsync("queue:" + day, "Електронна черга", SeedQueueAsync);
+        await RepairAsync("Електронна черга", async () => (await _services.GetRequiredService<QueueDaySeeder>().SeedDayAsync(HoklQueueSeeder.Profile, DateTime.UtcNow)).Created);
         await StepAsync("journal:" + day, "Журнал відділення", SeedJournalAsync);
     }
 
@@ -449,82 +452,6 @@ public sealed partial class HoklScreensSeeder
         }
         await _db.SaveChangesAsync();
         return added;
-    }
-
-    // ------------------------------------------------------------------ електронна черга (на сьогодні)
-
-    private async Task<int> SeedQueueAsync()
-    {
-        var services = await _db.QueueServices.ToListAsync();
-        LabQueueService EnsureService(string code, string name, string kind, int sla, int order)
-        {
-            var s = services.FirstOrDefault(x => x.Code == code);
-            if (s != null) return s;
-            s = new LabQueueService { Code = code, Name = name, Kind = kind, SlaMinutes = sla, SortOrder = order, IsActive = true };
-            _db.QueueServices.Add(s); services.Add(s);
-            return s;
-        }
-        var blood = EnsureService("BLD", "Забір крові", QueueServiceKinds.Blood, 15, 1);
-        var material = EnsureService("MAT", "Здача біоматеріалу", QueueServiceKinds.Material, 10, 2);
-        var results = EnsureService("RES", "Отримання результатів", QueueServiceKinds.Results, 5, 3);
-        var rooms = await _db.QueueRooms.ToListAsync();
-        LabQueueRoom EnsureRoom(string code, string name, string codes)
-        {
-            var r = rooms.FirstOrDefault(x => x.Code == code);
-            if (r != null) return r;
-            r = new LabQueueRoom { Code = code, Name = name, ServiceCodes = codes, IsActive = true };
-            _db.QueueRooms.Add(r); rooms.Add(r);
-            return r;
-        }
-        var k1 = EnsureRoom("K1", "Кабінет забору № 1", "BLD");
-        var k2 = EnsureRoom("K2", "Кабінет забору № 2", "BLD,MAT");
-        var reg = EnsureRoom("REG", "Вікно реєстратури", "RES,MAT");
-        await _db.SaveChangesAsync();
-
-        var patients = await _db.Patients.AsNoTracking().Where(p => p.Caption != null && !p.Caption.StartsWith("Невідом")).OrderBy(p => p.Id).Select(p => p.Id).Take(24).ToListAsync();
-        var zone = LabClock.Zone(null);
-        var day = ElectronicQueueService.Day(DateTime.UtcNow, zone);
-        var seqs = await _db.QueueTickets.Where(t => t.QueueDay == day).GroupBy(t => t.ServiceCode).Select(g => new { g.Key, Max = g.Max(t => t.Seq) }).ToDictionaryAsync(x => x.Key, x => x.Max);
-        var now = DateTime.UtcNow;
-        var open = LocalToUtc(DateTime.UtcNow.ToLab(zone).Date.AddHours(7.5));
-        var sinceOpen = (int)Math.Max(170, (now - open).TotalMinutes);
-        var n = 0;
-        void Ticket(LabQueueService s, string status, int minutesAgo, LabQueueRoom? room, string priority = QueuePriorities.Normal, string source = "KIOSK")
-        {
-            var seq = seqs.GetValueOrDefault(s.Code) + 1; seqs[s.Code] = seq;
-            var issued = now.AddMinutes(-minutesAgo);
-            var t = new LabQueueTicket
-            {
-                ServiceId = s.Id, ServiceCode = s.Code, QueueDay = day, Seq = seq, Number = $"{s.Code}-{seq:000}", Priority = priority, Status = status, Source = source, IssuedAt = issued, WaitingSince = issued,
-                AccessCode = Guid.NewGuid().ToString("N")[..16], PatientId = patients.Count == 0 ? null : patients[n % patients.Count], IssuedById = source == "DESK" ? Emp("registrar") : null
-            };
-            n++;
-            if (status is QueueTicketStatuses.Called or QueueTicketStatuses.Serving or QueueTicketStatuses.Done)
-            {
-                t.CalledAt = issued.AddMinutes(Math.Min(Math.Max(1, minutesAgo - 1), 4 + n % 9)); t.CallCount = 1; t.RoomId = room?.Id; t.RoomName = room?.Name;
-                t.CalledById = n % 2 == 0 ? Emp("nurse") : Emp("registrar");
-            }
-            if (status is QueueTicketStatuses.Serving or QueueTicketStatuses.Done) t.ServingAt = t.CalledAt!.Value.AddMinutes(1);
-            if (status == QueueTicketStatuses.Done) t.DoneAt = t.ServingAt!.Value.AddMinutes(6);
-            if (status == QueueTicketStatuses.NoShow) { t.CalledAt = issued.AddMinutes(10); t.CallCount = 3; t.NoShowAt = issued.AddMinutes(14); t.RoomId = room?.Id; t.RoomName = room?.Name; }
-            _db.QueueTickets.Add(t);
-        }
-        // обслуговані від відкриття й до зараз: частота ~ кожні 8–12 хв, плюс поточна черга
-        for (var m = sinceOpen; m > 30; m -= 7 + n % 5) Ticket(blood, QueueTicketStatuses.Done, m, n % 2 == 0 ? k1 : k2);
-        Ticket(blood, QueueTicketStatuses.NoShow, Math.Min(sinceOpen, 130), k1);
-        foreach (var m in new[] { 170, 120, 70 }) Ticket(material, QueueTicketStatuses.Done, Math.Min(sinceOpen, m), k2);
-        foreach (var m in new[] { 150, 90, 40 }) Ticket(results, QueueTicketStatuses.Done, Math.Min(sinceOpen, m), reg, source: "DESK");
-        Ticket(blood, QueueTicketStatuses.Serving, 22, k1);
-        Ticket(blood, QueueTicketStatuses.Called, 15, k2);
-        Ticket(blood, QueueTicketStatuses.Waiting, 12, null, QueuePriorities.Cito);
-        Ticket(blood, QueueTicketStatuses.Waiting, 9, null, QueuePriorities.Benefit);
-        Ticket(blood, QueueTicketStatuses.Waiting, 7, null);
-        Ticket(blood, QueueTicketStatuses.Waiting, 4, null, QueuePriorities.Child);
-        Ticket(blood, QueueTicketStatuses.Waiting, 2, null);
-        Ticket(material, QueueTicketStatuses.Waiting, 6, null);
-        Ticket(results, QueueTicketStatuses.Waiting, 3, null, source: "DESK");
-        await _db.SaveChangesAsync();
-        return n;
     }
 
     // ------------------------------------------------------------------ журнал відділення за сьогодні

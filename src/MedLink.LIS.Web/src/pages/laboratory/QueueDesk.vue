@@ -8,26 +8,26 @@
     <api-error-banner v-if="apiError && !apiOffline" :message="apiError" @retry="loadAll" />
 
     <q-tabs v-model="tab" dense align="left" class="text-primary q-mb-sm" active-color="primary" indicator-color="primary">
-      <q-tab data-guide-id="queue-desk-tab-desk" name="desk" :label="$tr('Робоче місце')" />
+      <q-tab data-guide-id="queue-desk-tab-desk" v-if="canDesk || canIssue" name="desk" :label="$tr('Робоче місце')" />
       <q-tab data-guide-id="queue-desk-tab-report" v-if="canSetupRead" name="report" :label="$tr('Звіт')" data-testid="queueTabReport" />
       <q-tab data-guide-id="queue-desk-tab-setup" v-if="canSetup" name="setup" :label="$tr('Налаштування')" data-testid="queueTabSetup" />
     </q-tabs>
 
     <div v-show="tab === 'desk'">
-      <div class="medlink-card q-pa-md q-mb-md row q-col-gutter-sm items-center">
-        <div class="col-12 col-md-3">
+      <div v-if="canDesk || canIssue" class="medlink-card q-pa-md q-mb-md row q-col-gutter-sm items-center">
+        <div v-if="canCallNext" class="col-12 col-md-3">
           <q-select data-guide-id="queue-desk-room-select" v-model="roomId" :options="rooms.filter(r => r.isActive)" option-value="id" option-label="name" emit-value map-options outlined dense :label="$tr('Мій кабінет')" data-testid="queueRoom" @input="rememberRoom" />
         </div>
-        <div class="col-12 col-md-3">
-          <q-btn data-guide-id="queue-desk-call-next" color="positive" icon="campaign" :label="$tr('Викликати наступного')" class="full-width" :disable="!roomId || !canCallNext" :loading="calling" data-testid="queueCallNext" @click="callNext" />
+        <div v-if="canCallNext" class="col-12 col-md-3">
+          <q-btn data-guide-id="queue-desk-call-next" color="positive" icon="campaign" :label="$tr('Викликати наступного')" class="full-width" :disable="!roomId" :loading="calling" data-testid="queueCallNext" @click="callNext" />
         </div>
-        <div class="col-12 col-md-3">
+        <div v-if="canDesk" class="col-12 col-md-3">
           <q-input data-guide-id="queue-desk-search-input" v-model="search" outlined dense clearable :label="$tr('Пошук за номером талона')" data-testid="queueSearch" @keyup.enter="loadTickets" @clear="loadTickets">
             <template v-slot:append><q-icon name="search" class="cursor-pointer" @click="loadTickets" /></template>
           </q-input>
         </div>
-        <div class="col-12 col-md-3">
-          <q-btn data-guide-id="queue-desk-issue-btn" outline color="primary" icon="confirmation_number" :label="$tr('Видати талон')" class="full-width" :disable="!canIssue" data-testid="queueIssueOpen" @click="issueDialog = true" />
+        <div v-if="canIssue" class="col-12 col-md-3">
+          <q-btn data-guide-id="queue-desk-issue-btn" outline color="primary" icon="confirmation_number" :label="$tr('Видати талон')" class="full-width" data-testid="queueIssueOpen" @click="issueDialog = true" />
         </div>
       </div>
 
@@ -42,7 +42,7 @@
         <q-btn v-if="['CALLED','SERVING'].includes(current.status) && can('QueueTicketLinkOrder')" flat color="primary" icon="link" :label="$tr('До замовлення')" @click="openLink(current)" />
       </div>
 
-      <q-table data-guide-id="queue-desk-tickets-table" :data="tickets" :columns="columns" row-key="id" dense flat bordered :pagination="{ rowsPerPage: 50 }" :loading="loading" :no-data-label="$tr('Талонів за сьогодні немає')" data-testid="queueTickets">
+      <q-table v-if="canDesk" data-guide-id="queue-desk-tickets-table" :data="tickets" :columns="columns" row-key="id" dense flat bordered :pagination="{ rowsPerPage: 50 }" :loading="loading" :no-data-label="$tr('Талонів за сьогодні немає')" data-testid="queueTickets">
         <template v-slot:body-cell-status="p">
           <q-td :props="p"><q-chip dense :color="statusColor(p.row)" text-color="white">{{ p.row.statusLabel }}</q-chip><q-icon v-if="p.row.slaBreached" name="schedule" color="negative"><q-tooltip>{{ $tr('Перевищено норматив очікування') }}</q-tooltip></q-icon></q-td>
         </template>
@@ -209,7 +209,11 @@ export default {
     canCallNext () { return this.can('QueueCallNext'); },
     canIssue () { return this.can('QueueTicketIssue'); }
   },
-  created () { this.loadAll(); this.timer = setInterval(() => this.loadTickets(true), 10000); },
+  created () {
+    // без прав робочого місця (напр. лікар-лаборант) — одразу звіт черги
+    if (!this.canDesk && !this.canIssue && this.canSetupRead) this.tab = 'report';
+    this.loadAll(); this.timer = setInterval(() => this.loadTickets(true), 10000);
+  },
   beforeDestroy () { clearInterval(this.timer); },
   methods: {
     can (operation) { return getOperationAccessLevel(this.rights, operation) > 0; },

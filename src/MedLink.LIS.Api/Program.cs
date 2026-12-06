@@ -285,6 +285,7 @@ builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklDutySeeder>(); // 
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklLiveRepair>(); // F3: закриття застарілих замовлень і свіжі CITO ХОКЛ
 builder.Services.AddScoped<MedLink.LIS.Api.Data.Seed.Hokl.HoklScreensSeeder>(); // F3: наповнення екранів роликів ХОКЛ
 builder.Services.AddScoped<DemoCashQueueSeeder>();
+builder.Services.AddScoped<QueueDaySeeder>(); // ПР-2: демо-доба електронної черги (старт, підготовка й нічна прокрутка стенду)
 builder.Services.AddScoped<MisCatalogSeeder>();
 builder.Services.AddScoped<BiochemCatalogSeeder>();
 builder.Services.AddScoped<PathologyDemoSeeder>();
